@@ -1,0 +1,59 @@
+[versions]
+kotlin    = "2.3.21"
+
+# UI Automation
+playwright = "1.60.0"
+
+# Test framework
+junit5 = "6.1.0"
+
+# Tiện ích & dữ liệu
+gson      = "2.14.0"
+datafaker = "2.5.4"
+# postgresql = "42.7.11"
+# poi        = "5.5.1"
+
+# Báo cáo
+allure = "2.35.2"
+
+# Logging
+slf4j   = "2.0.18"
+logback = "1.5.34"
+
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+
+
+[libraries]
+# --- Kotlin ---
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk8" }
+kotlin-test   = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+
+# --- JUnit 5 ---
+junit-bom      = { module = "org.junit:junit-bom",                       version.ref = "junit5" }
+junit-jupiter  = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+# --- UI / API Automation ---
+playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
+
+# --- Tiện ích & dữ liệu ---
+gson      = { module = "com.google.code.gson:gson",   version.ref = "gson" }
+datafaker = { module = "net.datafaker:datafaker",     version.ref = "datafaker" }
+# postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+# poi        = { module = "org.apache.poi:poi",        version.ref = "poi" }
+# poi-ooxml  = { module = "org.apache.poi:poi-ooxml",  version.ref = "poi" }
+
+# --- Báo cáo Allure ---
+allure-junit5     = { module = "io.qameta.allure:allure-junit-platform", version.ref = "allure" }
+allure-playwright = { module = "io.qameta.allure:allure-playwright",     version.ref = "allure" }
+
+# --- Logging ---
+slf4j-api       = { module = "org.slf4j:slf4j-api",            version.ref = "slf4j" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+
+
+[bundles]
+playwright = ["playwright", "allure-playwright", "allure-junit5"]
+# poi = ["poi", "poi-ooxml"]

@@ -1,0 +1,87 @@
+package com.nextrobotics.swinefarm.tests.support
+
+import com.microsoft.playwright.Page
+import com.nextrobotics.swinefarm.api.client.AuthApiClient
+import com.nextrobotics.swinefarm.api.client.MqttEventPublisher
+import com.nextrobotics.swinefarm.core.base.BaseTest
+import com.nextrobotics.swinefarm.core.config.Credentials
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.driver.DriverManager
+import com.nextrobotics.swinefarm.core.utils.RunId
+import com.nextrobotics.swinefarm.data.model.EventPayload
+import com.nextrobotics.swinefarm.pages.common.LoginPage
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.assertAll
+
+/**
+ * Lớp cha của mọi test class: page object dùng chung, đăng nhập, gửi event MQTT, lấy token.
+ * Page object riêng của module khai báo trong class test của module đó.
+ */
+abstract class AppTest : BaseTest() {
+
+    protected val loginPage: LoginPage get() = LoginPage()
+    protected val navBar: NavBarPage get() = NavBarPage()
+
+    /** Mã chạy `yyyyMMddHHmmss`, gắn vào dữ liệu test (ví dụ `detectedObject`). */
+    protected val runId: String get() = RunId.value
+
+    private val tokens = mutableMapOf<Role, String>()
+
+    /** Tài khoản của [role]; thiếu biến trong `.env` thì bỏ qua test và nêu tên biến. */
+    protected fun credentialsOf(role: Role): Credentials {
+        Assumptions.assumeTrue(EnvConfig.hasCredentials(role)) {
+            "Bỏ qua: thiếu ${role.userKey} hoặc ${role.passKey} (xem .env.example)"
+        }
+        return EnvConfig.credentials(role)
+    }
+
+    /** Mở `/login`, đăng nhập bằng [role] và chờ rời khỏi `/login`. */
+    protected fun loginAs(role: Role = Role.SYSTEM_ADMIN) {
+        val credentials = credentialsOf(role)
+        loginPage.open()
+        assertTrue(loginPage.loginAndWait(credentials)) { "Đăng nhập bằng ${role.name} không rời khỏi /login" }
+    }
+
+    /**
+     * Tab của tài khoản thứ 2 (context riêng) đã đăng nhập bằng [role].
+     * Truyền tab này vào constructor page object: `NavBarPage(tab)`.
+     */
+    protected fun newSecondSession(role: Role): Page {
+        val credentials = credentialsOf(role)
+        val tab = DriverManager.newSecondSession()
+        val login = LoginPage(tab).open()
+        assertTrue(login.loginAndWait(credentials)) { "Đăng nhập phiên thứ 2 bằng ${role.name} không rời khỏi /login" }
+        return tab
+    }
+
+    /** Gửi event qua MQTT; thiếu `SF_MQTT_HOST` hoặc `SF_CAMERA_ID` thì bỏ qua test. */
+    protected fun publishEvent(payload: EventPayload) {
+        requireConfig("SF_MQTT_HOST")
+        requireConfig("SF_CAMERA_ID", payload.cameraId)
+        val sent = MqttEventPublisher.fromEnv().use { it.publish(payload) }
+        assertTrue(sent) { "Không gửi được event MQTT (${payload.detectedObject})" }
+    }
+
+    /** Bearer token của [role] qua `POST /api/auth/login`; lưu lại trong phạm vi 1 test. */
+    protected fun tokenOf(role: Role = Role.SYSTEM_ADMIN): String =
+        tokens.getOrPut(role) {
+            val token = AuthApiClient().use { it.token(credentialsOf(role)) }
+            assertNotNull(token) { "Không lấy được token cho ${role.name}" }
+            token!!
+        }
+
+    /** Mục menu [name] đang chọn: nền `#155DFC`, chữ trắng. */
+    protected fun assertMenuActive(name: String) {
+        val bg = navBar.menuBackground(name)
+        val text = navBar.menuTextColor(name)
+        assertAll(
+            "Mục \"$name\" đang chọn",
+            { assertTrue(bg.matches(NavBarPage.ACTIVE_BG)) { "Nền \"$name\" là $bg, cần ${NavBarPage.ACTIVE_BG}" } },
+            { assertTrue(text.matches(NavBarPage.ACTIVE_TEXT)) { "Chữ \"$name\" là $text, cần ${NavBarPage.ACTIVE_TEXT}" } },
+        )
+    }
+}

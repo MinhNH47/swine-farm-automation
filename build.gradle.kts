@@ -17,8 +17,25 @@ subprojects {
             }
         }
 
+        // Đọc ở thời điểm cấu hình, chỉ giữ giá trị String/File để tương thích configuration cache
+        val rootDir = rootProject.projectDir
+        val tagFilter = providers.gradleProperty("includeTags").orNull
+            ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            .orEmpty()
+        // Mật khẩu (*_PASS) không nhận qua -P để không lộ trong lịch sử lệnh; khai báo trong .env
+        val sfProperties = providers.gradlePropertiesPrefixedBy("SF_").get().filterKeys { !it.endsWith("_PASS") }
+
         tasks.withType<Test>().configureEach {
-            useJUnitPlatform()
+            // -PincludeTags=TCUXUI,TCUXUI_002; tag "manual" bị loại trừ khi không được nêu
+            useJUnitPlatform {
+                if (tagFilter.isNotEmpty()) includeTags(*tagFilter.toTypedArray())
+                if ("manual" !in tagFilter) excludeTags("manual")
+            }
+
+            workingDir = rootDir
+            systemProperty("ENV_FILE", rootDir.resolve(".env").absolutePath)
+            // -PSF_HEADLESS=false ... chuyển thành System property cho EnvConfig
+            systemProperties(sfProperties)
 
             jvmArgs(
                 "-Dfile.encoding=UTF-8",

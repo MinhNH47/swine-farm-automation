@@ -1,25 +1,44 @@
-# SwineFarm
+# CP Swine Farm System – automation
 
+Test automation cho web CP Swine Farm System.
+Ngôn ngữ: Kotlin. Thư viện: Playwright for Java, JUnit 6. Build: Gradle Kotlin DSL, JDK 25.
 
-This project uses [Gradle](https://gradle.org/).
-To build and run the application, use the *Gradle* tool window by clicking the Gradle icon in the right-hand toolbar,
-or run it directly from the terminal:
+## Cài đặt lần đầu
 
-* Run `./gradlew run` to build and run the application.
-* Run `./gradlew build` to only build the application.
-* Run `./gradlew check` to run all checks, including tests.
-* Run `./gradlew clean` to clean all build outputs.
+1. Cài JDK 25. IntelliJ: File → Project Structure → SDK.
+2. Cài trình duyệt cho Playwright (Chromium, WebKit):
+   ```
+   gradlew.bat :tests:installBrowsers
+   ```
+3. Tạo file `.env` ở thư mục gốc từ file mẫu, rồi điền URL và tài khoản 4 nhóm quyền:
+   ```
+   copy .env.example .env
+   ```
+   File `.env` nằm trong `.gitignore`, không commit.
 
-Note the usage of the Gradle Wrapper (`./gradlew`).
-This is the suggested way to use Gradle in production projects.
+Thứ tự đọc cấu hình: System property (`-PSF_...`) → biến môi trường → `.env` → mặc định.
+Mật khẩu (`*_PASS`) không nhận qua `-P` để không lưu trong lịch sử lệnh; chỉ khai báo trong `.env` hoặc biến môi trường.
 
-[Learn more about the Gradle Wrapper](https://docs.gradle.org/current/userguide/gradle_wrapper.html).
+## Chạy
 
-[Learn more about Gradle tasks](https://docs.gradle.org/current/userguide/command_line_interface.html#common_tasks).
+| Việc | Lệnh |
+|---|---|
+| Compile, không chạy test | `gradlew.bat build -x test` |
+| 1 TC, hiện trình duyệt | `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false -PSF_SLOW_MO_MS=300` |
+| Cả module theo tag | `gradlew.bat :tests:test -PincludeTags=TCUXUI` |
+| Nhiều tag | `gradlew.bat :tests:test -PincludeTags=TCUXUI_001,TCUXUI_002` |
+| Tra locator bằng Playwright codegen | `gradlew.bat :tests:codegen` (URL khác: `-PSF_URL=http://...`) |
 
+Test gắn `@Tag("manual")` bị loại mặc định; muốn chạy thì thêm `manual` vào `-PincludeTags`.
 
-This project follows the suggested multi-module setup and consists of the `app` and `utils` subprojects.
-The shared build logic was extracted to a convention plugin located in `buildSrc`.
+## Kết quả
 
-This project uses a version catalog (see `gradle/libs.versions.toml`) to declare and version dependencies
-and both a build cache and a configuration cache (see `gradle.properties`).
+- Báo cáo HTML: `tests/build/reports/tests/test/index.html`
+- Trace khi test lỗi: `reports/traces/<TC_ID>.zip`, mở bằng `npx playwright show-trace <file>` hoặc https://trace.playwright.dev.
+  Trace có thể chứa token phiên đăng nhập và dữ liệu trên trang: chỉ gửi cho người cần xem, không đính kèm vào kênh công khai.
+- Ảnh chụp khi lỗi: `reports/screenshots/`
+- Allure: `reports/allure-results`
+
+## Cấu trúc
+
+Xem `structure.md`. Quy ước viết test: `CLAUDE.md`.

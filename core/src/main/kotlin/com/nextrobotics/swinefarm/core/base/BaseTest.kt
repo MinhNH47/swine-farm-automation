@@ -1,0 +1,154 @@
+package com.nextrobotics.swinefarm.core.base
+
+import com.microsoft.playwright.BrowserContext
+import com.microsoft.playwright.Page
+import com.nextrobotics.swinefarm.core.config.BrowserConfig
+import com.nextrobotics.swinefarm.core.config.DeviceProfile
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.driver.DriverManager
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.core.utils.ScreenshotUtils
+import io.qameta.allure.Allure
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.slf4j.LoggerFactory
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * Lớp nền cho mọi test class.
+ *
+ * Mỗi test 1 session Playwright mới. Profile thiết bị chọn theo tag `Android` / `iOS`;
+ * ngôn ngữ theo [UiLanguage]. Test không tự mở trang: việc mở trang và đăng nhập do test làm.
+ * Screenshot, trace, video đặt tên theo tag TC_ID (`TCUXUI_002`).
+ */
+@ExtendWith(BaseTest.TestStatusExtension::class)
+abstract class BaseTest {
+
+    private val log = LoggerFactory.getLogger(this::class.java)
+
+    companion object {
+        private val failed = ThreadLocal.withInitial { false }
+        private val TC_ID = Regex("""^TC[A-Z]+_\d{3}$""")
+        const val DEFAULT_LANGUAGE = "en"
+    }
+
+    /** Ghi nhận test lỗi (kể cả AssertionError) trước khi @AfterEach chạy. */
+    class TestStatusExtension : AfterTestExecutionCallback {
+        override fun afterTestExecution(context: ExtensionContext) {
+            failed.set(context.executionException.isPresent)
+        }
+    }
+
+    protected val page: Page get() = DriverManager.page
+    protected val context: BrowserContext get() = DriverManager.context
+
+    /** TC_ID của test đang chạy (lấy từ tag), dùng đặt tên file báo cáo. */
+    protected lateinit var testId: String
+        private set
+
+    @BeforeEach
+    fun startSession(testInfo: TestInfo) {
+        failed.set(false)
+        testId = testInfo.tags.firstOrNull { TC_ID.matches(it) } ?: sanitize(testInfo.displayName)
+        val profile = DeviceProfile.fromTags(testInfo.tags)
+        val language = languageOf(testInfo)
+        log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
+        DriverManager.start(profile, language)
+    }
+
+    @AfterEach
+    fun stopSession(testInfo: TestInfo) {
+        if (!DriverManager.isStarted) return
+        val isFailed = failed.get()
+        try {
+            if (isFailed) {
+                log.warn("✗ {}", testInfo.displayName)
+                attachScreenshot()
+            } else {
+                log.info("✔ {}", testInfo.displayName)
+            }
+            val videoPath = runCatching { page.video()?.path() }.getOrNull()
+            BrowserConfig.stopTracing(context, testId, save = isFailed)
+            runCatching { context.close() } // đóng để Playwright ghi xong video
+            if (videoPath != null) {
+                if (isFailed) attachVideo(videoPath) else runCatching { Files.deleteIfExists(videoPath) }
+            }
+        } finally {
+            DriverManager.stop()
+        }
+    }
+
+    // ── Lỗi trình duyệt, network ──────────────────────────────────────────────
+
+    protected fun consoleErrors(): List<String> = DriverManager.session.console.consoleErrors()
+
+    protected fun pageErrors(): List<String> = DriverManager.session.console.pageErrors()
+
+    /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
+    protected fun apiCalls(): List<NetworkRecorder.Entry> = DriverManager.session.network.apiCalls()
+
+    /** Xóa network, console đã gom để chỉ kiểm phần sau thời điểm này. */
+    protected fun clearNetwork() {
+        DriverManager.session.network.clear()
+        DriverManager.session.console.clear()
+    }
+
+    /** Path main frame đã đi qua, theo thứ tự. */
+    protected fun visitedPaths(): List<String> = DriverManager.session.network.visitedPaths()
+
+    /** Chờ response `/api` có [method] và path khớp [pathRegex]; null khi hết giờ. */
+    protected fun awaitApiCall(
+        method: String,
+        pathRegex: Regex,
+        timeoutMs: Number = EnvConfig.defaultTimeoutMs,
+    ): NetworkRecorder.Entry? =
+        DriverManager.waitForNetwork(timeoutMs) { it.method.equals(method, true) && pathRegex.matches(it.path) }
+
+    // ── Tab, context ──────────────────────────────────────────────────────────
+
+    protected fun openNewTab(): Page = DriverManager.openNewTab()
+
+    /** Mở lại context với múi giờ [timezoneId], giữ phiên đăng nhập và URL hiện tại. */
+    protected fun reopenWithTimezone(timezoneId: String): Page = DriverManager.reopenContext(timezoneId)
+
+    // ── Điều kiện chạy ────────────────────────────────────────────────────────
+
+    /** Bỏ qua test (không tính lỗi) khi biến cấu hình [key] chưa khai báo; trả giá trị khi có. */
+    protected fun requireConfig(key: String, value: String? = EnvConfig.optional(key)): String {
+        Assumptions.assumeTrue(!value.isNullOrBlank()) { "Bỏ qua: thiếu biến cấu hình $key (xem .env.example)" }
+        return value!!
+    }
+
+    // ── Nội bộ ────────────────────────────────────────────────────────────────
+
+    private fun languageOf(testInfo: TestInfo): String? {
+        val ann = testInfo.testMethod.orElse(null)?.getAnnotation(UiLanguage::class.java)
+            ?: testInfo.testClass.orElse(null)?.getAnnotation(UiLanguage::class.java)
+        val lang = ann?.value ?: DEFAULT_LANGUAGE
+        return lang.ifEmpty { null }
+    }
+
+    private fun attachScreenshot() {
+        runCatching {
+            val path = ScreenshotUtils.captureFullPage(page, testId)
+            Files.newInputStream(path).use { Allure.addAttachment("Screenshot – $testId", "image/png", it, ".png") }
+        }.onFailure { log.error("Không chụp được screenshot: {}", it.message) }
+    }
+
+    private fun attachVideo(videoPath: Path) {
+        runCatching {
+            if (Files.exists(videoPath)) {
+                Files.newInputStream(videoPath).use { Allure.addAttachment("Video – $testId", "video/webm", it, ".webm") }
+            }
+        }.onFailure { log.error("Không đính được video: {}", it.message) }
+    }
+
+    private fun sanitize(name: String): String =
+        name.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").replace(Regex("_+"), "_").take(100)
+}

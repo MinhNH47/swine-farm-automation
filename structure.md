@@ -1,110 +1,39 @@
-swine-farm-automation/
-│
-├── build.gradle                    ← root: dependency management
-├── settings.gradle                 ← khai báo tất cả submodule
-├── libs.versions.toml              ← version catalog
-├── CLAUDE.md                       ← convention rules cho AI agent
-│
-api/                            ← MODULE mới
-├── src/main/kotlin/
-│   ├── client/
-│   │   ├── FaceIdApiClient.kt
-│   │   ├── VehicleApiClient.kt
-│   │   ├── PigCountingApiClient.kt
-│   │   └── AuthApiClient.kt
-│   └── spec/
-│       └── ResponseSpec.kt     ← Playwright assertion helpers cho API
-│
-├── core/                           ← MODULE 1: nền tảng, không chứa test
-│   ├── src/main/kotlin/
-│   │   ├── base/
-│   │   │   ├── BasePage.kt         ← Selenide page abstraction
-│   │   │   ├── BaseTest.kt         ← JUnit5 lifecycle hooks
-│   │   │   └── BaseApiClient.kt    ← Playwright API request context
-│   │   ├── config/
-│   │   │   ├── EnvConfig.kt        ← URL, credentials từ .env
-│   │   │   └── BrowserConfig.kt    ← browser setup (Chrome/headless)
-│   │   ├── driver/
-│   │   │   └── DriverManager.kt    ← Selenide/Playwright init & teardown
-│   │   └── utils/
-│   │       ├── WaitUtils.kt        ← custom wait helpers
-│   │       ├── ScreenshotUtils.kt  ← chụp ảnh khi fail
-│   │       ├── LogUtils.kt         ← SLF4J wrapper
-            └── VideoUtils.kt         ← SLF4J wrapper
+# Cấu trúc project
 
+Gói gốc: `com.nextrobotics.swinefarm.<module>`.
+
+```
+SwineFarm/
+├── settings.gradle.kts, build.gradle.kts   ← khai báo module, cấu hình chung (JDK 25, JUnit Platform, lọc tag)
+├── gradle/libs.versions.toml               ← version catalog
+├── .env.example                            ← mẫu biến môi trường (không có mật khẩu); .env thật không commit
+├── CLAUDE.md, AGENTS.md                    ← quy ước cho AI agent
+├── docs/automation/                        ← kế hoạch, TC xuất từ sheet
 │
-├── pages/                          ← MODULE 2: Page Object Model
-│   ├── src/main/kotlin/
-│   │   ├── common/
-│   │   │   ├── LoginPage.kt
-│   │   │   ├── NavBarPage.kt
-│   │   │   └── DashboardPage.kt
-│   │   ├── camera/
-│   │   │   └── CameraManagementPage.kt     ← TCCAM
-│   │   ├── faceid/
-│   │   │   └── FaceIdPage.kt               ← TCFACE
-│   │   ├── vehicle/
-│   │   │   └── VehiclePage.kt              ← TCVEH
-│   │   ├── pig/
-│   │   │   └── PigCountingPage.kt          ← TCPIG
-│   │   ├── ppe/
-│   │   │   └── PpePage.kt                  ← TCPPE
-│   │   ├── disinfection/
-│   │   │   └── DisinfectionPage.kt         ← TCDIS
-│   │   ├── session/
-│   │   │   └── SessionRecordingPage.kt     ← TCSES
-│   │   └── auth/
-│   │       └── UserManagementPage.kt       ← TCAUTH
+├── core/   src/main/kotlin/com/nextrobotics/swinefarm/core/
+│   ├── config/   EnvConfig, Role, Credentials, DeviceProfile, BrowserConfig
+│   ├── driver/   DriverManager                ← session Playwright theo thread, tab, context phụ
+│   ├── base/     BaseTest, BasePage, BaseApiClient, ApiResult, UiLanguage
+│   └── utils/    NetworkRecorder, ConsoleCollector, CssColor, TimeText, RunId,
+│                 ScreenshotUtils, VideoUtils, WaitUtils
 │
-├── data/                           ← MODULE 3: Test data
-│   ├── src/main/kotlin/
-│   │   ├── model/
-│   │   │   ├── UserData.kt         ← data class cho account/role
-│   │   │   ├── VehicleData.kt      ← biển số, loại xe
-│   │   │   └── EventData.kt        ← event từ AI pipeline
-│   │   └── factory/
-│   │       ├── UserFactory.kt      ← tạo user test bằng DataFaker
-            ├── FaceImageFactory.kt
-│   │       └── TestDataFactory.kt  ← generate dynamic test data
-│   ├── src/main/resources/testdata/
-│   │                               ├──faces/
-│   │                               ├──valid/
-│   │                               └──invalid/
-│       │   ├── valid_plates.csv
-│       │   └── invalid_cases.csv
-│       └── env/
-│           ├── staging.env
-│           └── production.env
+├── data/   src/main/kotlin/com/nextrobotics/swinefarm/data/
+│   ├── model/    EventPayload
+│   └── factory/  TestDataFactory
 │
-├── tests/                          ← MODULE 4: Test cases (theo 12 module)
-│   ├── src/test/kotlin/
-│   │   ├── TCCAM/
-│   │   │   └── CameraManagementTest.kt
-│   │   ├── TCUIUX/
-│   │   │   └── UiUxTest.kt
-│   │   ├── TCAUTH/
-│   │   │   └── AuthorizationTest.kt
-│   │   ├── TCDASH/
-│   │   │   └── DashboardTest.kt
-│   │   ├── TCFACE/
-│   │   │   └── FaceIdAccessTest.kt
-│   │   ├── TCVEH/
-│   │   │   └── VehicleAccessTest.kt
-│   │   ├── TCPIG/
-│   │   │   └── PigCountingTest.kt
-│   │   ├── TCPPE/
-│   │   │   └── PpeDetectionTest.kt
-│   │   ├── TCDIS/
-│   │   │   └── DisinfectionTest.kt
-│   │   ├── TCSES/
-│   │   │   └── SessionRecordingTest.kt
-│   │   ├── TCPERF/
-│   │   │   └── PerformanceTest.kt
-│   │   └── TCREC/
-│   │       └── SystemRecoveryTest.kt
-│   └── src/test/resources/
-│       └── allure.properties
+├── api/    src/main/kotlin/com/nextrobotics/swinefarm/api/
+│   ├── client/   AuthApiClient, EventApiClient, CameraApiClient, UserApiClient, MqttEventPublisher
+│   └── spec/     ResponseSpec
 │
-└── reports/                        ← MODULE 5: Output (gitignore)
-├── allure-results/
-└── allure-report/
+├── pages/  src/main/kotlin/com/nextrobotics/swinefarm/pages/
+│   └── common/   LoginPage, NavBarPage       ← page khác tạo cùng module dùng nó
+│
+└── tests/  src/test/kotlin/com/nextrobotics/swinefarm/tests/
+    ├── support/  AppTest                      ← lớp cha của mọi test class
+    └── <module>/                              ← ins, log, uxui, nav, lang, dash, evt, wall, cpb, cam, edg,
+                                                  aim, user, role, face, fpz, fmon, veh, pig, ppe, compat,
+                                                  perf, acc, sec (tạo khi automate tới module đó)
+    src/test/resources/  junit-platform.properties, allure.properties
+```
+
+Thư mục sinh ra khi chạy (không commit): `reports/` (trace, screenshot, video, allure-results), `*/build/`.

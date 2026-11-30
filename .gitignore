@@ -43,3 +43,7 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### SwineFarm ###
+.env
+reports/
+data/src/main/resources/env/*.env

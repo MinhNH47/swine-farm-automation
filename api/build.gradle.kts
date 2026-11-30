@@ -1,5 +1,5 @@
 // MODULE: api
-// API clients dùng Playwright APIRequestContext — depend vào core, data.
+// REST client (Playwright APIRequestContext) và MQTT publisher.
 // Root subprojects tự thêm project(':core').
 
 plugins {
@@ -7,12 +7,15 @@ plugins {
 }
 
 dependencies {
-    // data: dùng data models (UserData, VehicleData...) làm request/response payload
+    // data: payload event dùng cho MQTT
     implementation(project(":data"))
 
-    // Playwright: APIRequestContext, APIResponse — core của HTTP client layer
+    // Playwright: APIRequestContext, APIResponse
     implementation(libs.playwright)
 
-    // Gson: serialize request body, deserialize response JSON
+    // Gson: serialize payload, đọc response JSON
     implementation(libs.gson)
+
+    // HiveMQ: publish event MQTT QoS 1
+    implementation(libs.hivemq.mqtt.client)
 }

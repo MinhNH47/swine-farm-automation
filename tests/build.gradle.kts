@@ -1,22 +1,41 @@
 // MODULE: tests
-// Test cases — entry point duy nhất chạy Allure report.
-// Root subprojects đã cover: junit, allure-junit5, allure-playwright, project(':core').
+// Test case theo module (tests/<module>), chạy bằng JUnit 6.
+// Root subprojects đã thêm: junit, allure-junit5, allure-playwright, project(':core').
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
 dependencies {
-    // Wiring toàn bộ module lại
     implementation(project(":pages"))
     implementation(project(":data"))
     implementation(project(":api"))
 
-    // Allure + Playwright bundle (allure-playwright + allure-junit5 + playwright)
+    // Playwright + Allure (allure-playwright, allure-junit5)
     testImplementation(libs.bundles.playwright)
+    testImplementation(libs.gson)
 }
 
 tasks.test {
-    // Allure đọc kết quả từ thư mục này để generate report
+    // Allure đọc kết quả từ thư mục này để tạo báo cáo
     systemProperty("allure.results.directory", "${rootProject.projectDir}/reports/allure-results")
+}
+
+// Cài trình duyệt cho Playwright lần đầu: gradlew.bat :tests:installBrowsers
+tasks.register<JavaExec>("installBrowsers") {
+    group = "playwright"
+    description = "Cài Chromium và WebKit cho Playwright"
+    mainClass.set("com.microsoft.playwright.CLI")
+    args("install", "chromium", "webkit")
+    classpath = sourceSets["test"].runtimeClasspath
+}
+
+// Ghi thao tác thành code để tra locator: gradlew.bat :tests:codegen [-PSF_URL=http://...]
+val codegenUrl = providers.gradleProperty("SF_URL").orElse("http://192.168.88.234:3000")
+tasks.register<JavaExec>("codegen") {
+    group = "playwright"
+    description = "Mở Playwright codegen tại SF_URL"
+    mainClass.set("com.microsoft.playwright.CLI")
+    argumentProviders.add(CommandLineArgumentProvider { listOf("codegen", codegenUrl.get()) })
+    classpath = sourceSets["test"].runtimeClasspath
 }

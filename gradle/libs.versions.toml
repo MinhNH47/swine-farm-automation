@@ -5,7 +5,10 @@ kotlin    = "2.3.21"
 playwright = "1.60.0"
 
 # Test framework
-junit5 = "6.1.0"
+junit  = "6.1.0"
+
+# MQTT
+hivemq = "1.4.2"
 
 # Tiện ích & dữ liệu
 gson      = "2.14.0"
@@ -31,12 +34,13 @@ kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk8" }
 kotlin-test   = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
 # --- JUnit 5 ---
-junit-bom      = { module = "org.junit:junit-bom",                       version.ref = "junit5" }
+junit-bom      = { module = "org.junit:junit-bom",                       version.ref = "junit" }
 junit-jupiter  = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
 # --- UI / API Automation ---
 playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
+hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemq" }
 
 # --- Tiện ích & dữ liệu ---
 gson      = { module = "com.google.code.gson:gson",   version.ref = "gson" }

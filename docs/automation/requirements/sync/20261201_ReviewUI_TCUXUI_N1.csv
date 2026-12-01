@@ -1,0 +1,11 @@
+﻿sheet,cell,TC_ID,old_value,new_value
+"Sheet1","C8","TCUXUI_012; TCUXUI_011","Máy tính và điện thoại đều có nút ẩn/hiện sidebar. Máy tính: sidebar mặc định hiện. Điện thoại: sidebar mặc định ẩn, bấm nút sidebar để mở.","Máy tính và điện thoại đều có nút ẩn/hiện sidebar. Máy tính: sidebar mặc định hiện. Điện thoại: sidebar mặc định ẩn, bấm nút sidebar để mở.
+- Máy tính: trạng thái mặc định là mở rộng 256 px, có đủ chữ 13 mục menu và nút ""Collapse sidebar"". Trạng thái mặc định giữ nguyên khi chuyển trang, nhấn F5 và đăng nhập lại (TCUXUI_012).
+- Bấm thu gọn thì sidebar còn thanh icon và vẫn thu gọn khi chuyển trang; bấm nút mở rộng thì về như cũ (TCUXUI_011)."
+"Sheet1","B10","TCUXUI_001","Thêm mục Restricted Zone ở cuối nhóm APPLICATIONS (sau PPE Compliance).","Thêm mục Restricted Zone ở cuối nhóm APPLICATIONS (sau PPE Compliance).
+Đề xuất, chưa thuộc baseline hiện tại: sidebar chốt 13 mục, PPE Compliance ở cuối nhóm APPLICATIONS (TCUXUI_001)."
+"Sheet1","C10","TCUXUI_009; TCUXUI_010","- Bỏ số đỏ cạnh AI Events, chỉ giữ số trên chuông.
+- Mục Edge Devices nằm dưới Camera Management; mọi role đều thấy.","- Giữ ô số đỏ cạnh mục AI Events; số này bằng số chưa đọc trên chuông, cùng mức rút gọn nếu có dấu ""+"" (TCUXUI_009).
+- Mục Edge Devices nằm dưới Camera Management; mọi role đều thấy.
+- Thẻ tài khoản ở đáy sidebar: avatar, họ tên và nhóm quyền lấy theo bản ghi User Management của đúng tài khoản đang đăng nhập; không hiện chữ mẫu (TCUXUI_010)."
+"Sheet1","C22","TCUXUI_009","Bỏ số màu đỏ kế bên chữ AI Event","Giữ ô số đỏ kế bên chữ AI Events; số bằng số chưa đọc trên chuông (TCUXUI_009)."

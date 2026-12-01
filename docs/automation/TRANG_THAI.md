@@ -9,7 +9,8 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
-- Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–032, rồi TCNAV.
+- TCLOG (Login & Session, 32 TC): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`; đang chờ ChatGPT code nhóm N1 (TCLOG_001–007).
+- Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–035 (033–035 thêm 01/12/2026: sidebar về mặc định khi F5, Reload, tab mới, đăng nhập lại trên desktop, Android, iOS), rồi TCNAV.
 
 ## 2. Đã làm
 
@@ -83,6 +84,7 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
 8. Nhỏ, chưa sửa: plugin Kotlin được áp dụng 2 lần (root `subprojects` và từng module, không gây lỗi); `gradle.properties` còn comment mẫu của Gradle.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
+10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 
 ## 8. Bắt đầu topic viết TC
 

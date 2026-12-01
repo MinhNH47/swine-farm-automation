@@ -24,6 +24,21 @@
   - Cột: A TC_ID, B Feature Module, C Scenario Type, D OS, E Test Scenario, F Pre-condition, G Data input, H Steps, I Expected result.
 - Scenario Type → thêm @Tag("HappyCase") / @Tag("NegativeCase")...
 
+## Nguồn requirement (Review UI v2)
+- File đang dùng: Google Sheet [Review_UI_v2_Swine_Farm](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit), spreadsheetId `1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s` (chuyển từ xlsx ngày 01/12/2026). Đọc bằng Google Sheets `get_values`.
+  - Đọc các sheet: 01 Danh mục màn hình, 02 Quy tắc chung, 03 Requirement (theo Req ID), 05 Ghi chú dev - API, 07 Câu hỏi.
+- Không dùng làm requirement:
+  - bản xlsx cũ `Review_UI_v2_Swine_Farm.xlsx` (Drive fileId `1tvDoMs47i6tk_q1E2Z_IC0McvFoBwFLR`), chỉ còn để lưu trữ;
+  - file "Tổng hợp Review UI Swine Farm_v1" (`14r23krnH4mYZ4v5rGGhqsIsfEZG7BiB6FNJ1dlqFzvk`, Sheet1): không đọc, không đồng bộ vào.
+- Testcases là requirement chốt. Review UI v2 lệch Testcases thì sửa Review UI v2 theo Testcases.
+
+## Sửa trực tiếp trên sheet (Testcases, Review UI v2)
+- Từ 01/12/2026 sửa thẳng trên Google Sheet, không xuất CSV đề xuất (thư mục `requirements/sync/` chỉ còn lịch sử).
+- Trước khi ghi: đọc lại ô, so với nội dung đã đối chiếu; ô đã đổi thì dừng, báo người dùng.
+- Ghi bằng `update_values`, hoặc `update_spreadsheet` (`updateCells`, `fields: userEnteredValue` để giữ định dạng). Sau khi ghi, đọc lại từng ô.
+- Ghi mỗi lần sửa vào `docs/automation/requirements/CHANGELOG.md` (ô, trước → sau, lý do).
+- Điểm cần người dùng chốt (đổi nghĩa requirement, bỏ hoặc thêm TC) thì hỏi trước, không tự ghi.
+
 ## Chạy test
 - Chạy 1 class: `gradlew.bat :tests:test --tests "*LayoutUxUiTest"`; 1 TC: `--tests "*LayoutUxUiTest.TCUXUI_001"`.
 - Cấu hình lấy từ `.env` ở gốc project (mẫu: `.env.example`). Báo cáo ghi vào `reports/`.

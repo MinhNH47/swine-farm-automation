@@ -22,10 +22,14 @@ class NetworkRecorder {
         override fun toString(): String = "$method $path → $status ($type)"
     }
 
+    data class RequestStart(val method: String, val path: String, val type: String)
+
+    private val starts = CopyOnWriteArrayList<RequestStart>()
     private val entries = CopyOnWriteArrayList<Entry>()
     private val navigations = CopyOnWriteArrayList<String>()
 
     fun attach(page: Page) {
+        page.onRequest { r -> starts += RequestStart(r.method(), pathOf(r.url()), r.resourceType()) }
         page.onResponse { r ->
             entries += Entry(r.request().method(), r.url(), pathOf(r.url()), r.status(), r.request().resourceType())
         }
@@ -42,7 +46,11 @@ class NetworkRecorder {
     /** Path main frame theo thứ tự đã đi qua. */
     fun visitedPaths(): List<String> = navigations.map { pathOf(it) }
 
+    /** Request được ghi từ khi bắt đầu, kể cả khi response chưa về. */
+    fun startedRequests(): List<RequestStart> = starts.toList()
+
     fun clear() {
+        starts.clear()
         entries.clear()
         navigations.clear()
     }

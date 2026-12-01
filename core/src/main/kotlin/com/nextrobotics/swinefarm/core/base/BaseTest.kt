@@ -62,6 +62,8 @@ abstract class BaseTest {
         DriverManager.start(profile, language)
     }
 
+    protected open val captureFailureScreenshot: Boolean get() = true
+
     @AfterEach
     fun stopSession(testInfo: TestInfo) {
         if (!DriverManager.isStarted) return
@@ -69,7 +71,7 @@ abstract class BaseTest {
         try {
             if (isFailed) {
                 log.warn("✗ {}", testInfo.displayName)
-                attachScreenshot()
+                if (captureFailureScreenshot) attachScreenshot()
             } else {
                 log.info("✔ {}", testInfo.displayName)
             }
@@ -89,6 +91,8 @@ abstract class BaseTest {
     protected fun consoleErrors(): List<String> = DriverManager.session.console.consoleErrors()
 
     protected fun pageErrors(): List<String> = DriverManager.session.console.pageErrors()
+
+    protected fun startedRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.startedRequests()
 
     /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
     protected fun apiCalls(): List<NetworkRecorder.Entry> = DriverManager.session.network.apiCalls()

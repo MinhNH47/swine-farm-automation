@@ -15,8 +15,9 @@ Claude viết code ở `D:\Java\Project\SwineFarm`. Codex review ở worktree `D
 # <MÃ_NHÓM> — <tên nhóm>
 Ngày: <dd/mm/yyyy> · Đọc sheet lúc: <giờ> · Dòng sheet: <đầu>–<cuối>
 
-## Testcase (chép nguyên cột B–I từ sheet)
-Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
+## Testcase
+Codex đọc được Google Sheet: chỉ ghi danh sách TC_ID, dòng sheet và giờ Claude đọc; Codex tự đọc sheet (cách đọc ở AGENTS.md, mục Nguồn TC) và báo nếu sheet đã đổi sau giờ Claude đọc.
+Codex chưa đọc được sheet: chép nguyên cột B–I — Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
 ### <TC_ID> · <Scenario Type>
 **Test Scenario:** … · **Pre-condition:** … · **Data input:** … · **Steps:** … · **Expected result:** …
 (nội dung nhiều dòng đặt trong khối ``` để giữ nguyên xuống dòng)
@@ -76,8 +77,14 @@ Commit: <hash> · Ngày: <dd/mm/yyyy> · Kết luận: Đạt | Cần sửa
 | Mã | Mức (Cao/Trung bình/Thấp) | Loại (Bảo mật/Luồng/Logic/Chạy) | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
 | R1 | … |
 
+## Phân loại TC lỗi
+| TC_ID | Claude phân loại | Codex xác nhận / phân loại lại (lỗi test / lỗi sản phẩm / lỗi dữ liệu / lỗi môi trường) | Lý do |
+
 ## Đề xuất thêm vào PLAYBOOK
 - <bài học, nếu có>
+
+## Việc tiếp theo cho Claude
+<Tin nhắn ngắn người dùng chép sang Claude: sửa gì trước, theo thứ tự; Đạt thì nhóm TC nào làm tiếp.>
 ```
 
 Mức Cao: lộ thông tin bí mật, test pass sai (không kiểm được lỗi thật), test làm hỏng dữ liệu. Mức Trung bình: sai luồng, sai quy ước, flaky. Mức Thấp: đặt tên, trình bày.

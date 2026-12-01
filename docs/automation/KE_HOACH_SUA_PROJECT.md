@@ -2,6 +2,8 @@
 
 Ngày lập: 30/11/2026. Đây là bản thay thế bản Java cùng ngày.
 
+> **Tình trạng 01/12/2026:** giai đoạn 1 xong, TCUXUI_001–012 đã automate. Sau đợt dọn code, một số hàm, page, client ở mục 3–5 đã xóa vì chưa dùng; Allure dựng report bằng plugin Gradle; cơ chế `env/<ENV>.env` và `withoutTracing` đã bỏ. Tiến độ, kết quả và danh sách cần khôi phục: `TRANG_THAI.md` (ghi đè các chỗ file này mô tả khác).
+
 Đã chốt:
 
 - Code viết bằng Kotlin. Playwright for Java là thư viện JVM nên gọi được từ Kotlin.

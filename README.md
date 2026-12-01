@@ -43,4 +43,4 @@ Test gắn `@Tag("manual")` bị loại mặc định; muốn chạy thì thêm 
 
 ## Cấu trúc
 
-Xem `structure.md`. Quy ước viết test: `CLAUDE.md`.
+Xem `structure.md`. Quy ước viết test: `AGENTS.md` (Claude nạp qua `CLAUDE.md`). Tiến độ, việc đang chờ: `docs/automation/TRANG_THAI.md`.

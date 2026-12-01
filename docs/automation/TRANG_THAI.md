@@ -1,0 +1,93 @@
+# Tình trạng project automation Swine Farm
+
+Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`; các commit sau đó chỉ đổi tài liệu)
+
+Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
+
+## 1. Tóm tắt
+
+- Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
+- TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
+- Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
+- Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–032, rồi TCNAV.
+
+## 2. Đã làm
+
+| Commit | Nội dung |
+|---|---|
+| `c05e127` | Automate TCUXUI nhóm 1; quy trình Claude/Codex (`AGENTS.md` là luật chung, `CLAUDE.md` nạp lại, thư mục `handoff/`) |
+| `17f74db` | Dọn code: xóa ~1.350 dòng (file, hàm không ai gọi), bỏ dependency không dùng (`datafaker`, `kotlin-test`, `gson` ở `data`/`tests`), JUnit/Allure chỉ khai báo ở `:tests`, xóa thư mục rỗng, `.kotlin` chuyển vào `build/kotlin` |
+| `746b0bb` | Che mật khẩu trong trace: `TraceRedactor` chạy trong `BrowserConfig.stopTracing`, che mọi giá trị `*_PASS`, che không hết thì xóa trace; bỏ `withoutTracing` (PB-014, PB-015) |
+| `71ac781` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
+
+## 3. Trạng thái code
+
+- Cấu trúc module, file: `structure.md`. Lệnh cài đặt, chạy: `README.md`.
+- Thư viện ghim (`gradle/libs.versions.toml`): Kotlin 2.3.21, Playwright 1.60.0, JUnit 6.1.0, HiveMQ 1.4.2, Gson 2.14.0, Allure Java 2.35.2, Allure report 2.46.2 (plugin 4.3.1), slf4j 2.0.18, logback 1.5.34. JDK 25.
+- Lệnh hay dùng:
+  - Cả module: `gradlew.bat :tests:test -PincludeTags=TCUXUI`
+  - 1 TC: `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false`
+  - Chạy lại khi code không đổi: thêm `--rerun`
+  - Report: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`
+- Bảo mật: mật khẩu chỉ ở `.env` (git bỏ qua); trace lưu ra đĩa đã che `*_PASS` (kiểm trên 4 trace thật ngày 01/12: 0 mật khẩu).
+
+## 4. Kết quả test (run `runs/20261201-1035`)
+
+| TC_ID | Kết quả | Ghi chú |
+|---|---|---|
+| 001, 003, 004, 005, 006, 007, 008, 011 | Pass | 004 sửa chờ chuyển màu, pass 2/2 |
+| 002 | Fail | Bước 4: header cao 61 px, Expected 64 px — lỗi sản phẩm |
+| 010 | Fail | Bước 3: thẻ tài khoản "Admin User" / "Biosecurity Officer", Expected "Hoàng Thu Hà" / "Farm Manager" — dữ liệu tài khoản Farm Manager hoặc lỗi sản phẩm |
+| 012 | Fail | Bước 5: sau F5 sidebar vẫn thu gọn (64 px), Expected mở rộng 256 px — lỗi sản phẩm |
+| 009 | Skip | Tag `manual`: cần dev tạm dừng pipeline AI, cần `SF_CAMERA_ID` |
+
+## 5. Quy trình Claude ↔ Codex
+
+- Vai trò, mẫu bàn giao, checklist review: `handoff/README.md`.
+- Claude làm ở `D:\Java\Project\SwineFarm`; Codex làm ở worktree `D:\Java\Project\SwineFarm-review` (cùng repo, mở bằng cửa sổ IntelliJ thứ 2). `.env` đã chép sang worktree; đổi `.env` thì chép lại.
+- Prompt khởi động session Codex: `handoff/PROMPT_CODEX.md`.
+- **Đang chờ:** Codex review commit mới nhất của `master` (code giống `71ac781`) theo `handoff/TCUXUI_N1.md`, ghi `REVIEW_TCUXUI_N1.md` trong worktree. Claude đọc tại `D:\Java\Project\SwineFarm-review\docs\automation\handoff\REVIEW_TCUXUI_N1.md`.
+- **Codex đọc Google Sheet:** đang cấu hình. Khi Codex đọc được, file bàn giao chỉ cần TC_ID, dòng sheet và thời điểm đọc (xem `handoff/README.md`, mẫu A).
+
+## 6. Hàm, file đã xóa vì chưa dùng — khôi phục hoặc viết lại khi TC cần
+
+`KE_HOACH_SUA_PROJECT.md` mục 3–5, 7 còn nhắc các hàm dưới đây. Lấy bản cũ: `git show c05e127:<đường dẫn file>`.
+
+| Đã xóa | TC dự kiến cần | Ghi chú |
+|---|---|---|
+| `BasePage.hardReload` | TCNAV_002 bước 5 | |
+| `DriverManager.reopenContext`, `BaseTest.reopenWithTimezone`, `BasePage.browserUtcOffsetMinutes` | TCNAV_011 | |
+| `DriverManager.runInIsolatedContext` | TCNAV_005 | |
+| `BaseTest.awaitApiCall`, `DriverManager.waitForNetwork` | TC chờ 1 request API cụ thể | |
+| `BasePage.setViewport` | TCUXUI_031/032, TCNAV_016–019 (xoay 844×390) | |
+| `core/utils/TimeText`, `ResponseSpec.instants` | TCNAV_009, 010 (ngày giờ) | |
+| `EventApiClient.markRead`, `unreadCountValue` | TCUXUI_014, 017, 024 | |
+| `pages/common/BellPanel` | TCUXUI_013–024 | Viết lại: bản cũ tìm chuông trong thẻ `header`, web không có (PB-007) |
+| `pages/common/DashboardPage`, `BasePage.rowTextNear` | TC kiểm dòng mới ở Dashboard | Viết lại: bản cũ dùng thẻ `main` |
+| `pages/camera/CameraManagementPage`, `api/client/CameraApiClient` | TCUXUI_027, TCNAV_012 | Viết lại page: bản cũ dùng `header`/`main` |
+| `EventsPage.dataRowCount`, `firstRowEventCode`, `EventDetailPage.back` | TCNAV_003 | |
+| `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | |
+| `AppTest.assertMenuActive`, `ScreenshotUtils.captureViewport/captureElement`, `DomProbe.numberNear`, `LayoutPage.isHeaderVisible`, `CssColor.isTransparent` | — | |
+| `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
+| `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
+| `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |
+
+## 7. Việc còn mở
+
+1. Báo dev 3 lỗi ở mục 4 (TCUXUI_002, 010, 012); với TCUXUI_010, kiểm tài khoản Farm Manager trong `.env` có đúng là tài khoản họ tên "Hoàng Thu Hà" không.
+2. TCUXUI_009 (`manual`): cần dev tạm dừng pipeline AI và cấp `SF_CAMERA_ID`.
+3. Đề nghị dev đặt mật khẩu mạnh cho các tài khoản test, rồi cập nhật `.env` (cả ở worktree).
+4. Trace vẫn chứa token phiên đăng nhập (chỉ che `*_PASS`): không gửi trace ra ngoài.
+5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
+6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
+7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
+8. Nhỏ, chưa sửa: plugin Kotlin được áp dụng 2 lần (root `subprojects` và từng module, không gây lỗi); `gradle.properties` còn comment mẫu của Gradle.
+9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
+
+## 8. Bắt đầu topic viết TC
+
+1. Đọc file này, `PLAYBOOK.md`, `handoff/README.md`.
+2. Đã có `REVIEW_TCUXUI_N1.md` thì xử lý review trước (sửa hoặc ghi lý do vào `TCUXUI_N1.md`, commit, nhắn Codex kiểm lại).
+3. Đọc TC nhóm tiếp theo trên sheet (cách đọc ở `AGENTS.md`, mục Nguồn TC); khôi phục hoặc viết lại hàm ở mục 6 khi TC cần.
+4. Xong nhóm: chạy, ghi `runs/<yyyymmdd-hhmm>/`, viết file bàn giao, commit, nhắn Codex.
+5. Cập nhật file này khi xong mỗi nhóm.

@@ -9,7 +9,7 @@ SwineFarm/
 ├── .env.example                            ← mẫu biến môi trường (không có mật khẩu); .env thật không commit
 ├── AGENTS.md                               ← luật chung cho mọi AI agent
 ├── CLAUDE.md                               ← nạp AGENTS.md + việc của Claude
-├── docs/automation/                        ← kế hoạch, PLAYBOOK, ghi chép lần chạy (runs/), bàn giao Claude → Codex (handoff/)
+├── docs/automation/                        ← tình trạng (TRANG_THAI.md), kế hoạch, PLAYBOOK, lần chạy (runs/), bàn giao Claude → Codex (handoff/)
 │
 ├── core/   src/main/kotlin/com/nextrobotics/swinefarm/core/
 │   ├── config/   EnvConfig, Role, Credentials, DeviceProfile, BrowserConfig

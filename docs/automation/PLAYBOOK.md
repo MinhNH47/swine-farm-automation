@@ -1,0 +1,39 @@
+# Playbook automation Swine Farm
+
+Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · Có ích · Có hại · Cập nhật`.
+Đọc các nhóm liên quan trước khi viết hoặc sửa test; cập nhật từng dòng sau mỗi lần chạy, triage.
+
+## Locator
+
+- [PB-004] Tìm ô đăng nhập theo role, type và nút theo tên EN hoặc VI, để dùng được khi cpf_lang = vi · Phạm vi: LoginPage · Bằng chứng: snapshot 20261130-1707 (textbox "Username", input type=password, button "Sign In"); TCUXUI nhóm 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-006] Không dùng `Pattern.quote` trong regex của locator; Playwright chuyển regex sang JavaScript nên `\Q…\E` không khớp; dùng `TextMatch.escape` · Phạm vi: chung · Bằng chứng: TCUXUI_001–012, run 20261130-1707 lần 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-007] Web không có thẻ `aside`, `header`, `main`: sidebar là khối nhỏ nhất chứa role navigation và nút "Collapse sidebar"/"Expand sidebar"; header là phần tử cha gần nhất của nút chuông "Event Violations" rộng từ nửa viewport và cao từ 48 px; vùng nội dung là khối ngoài cùng có heading nhưng không chứa navigation và chuông · Phạm vi: NavBarPage, LayoutPage · Bằng chứng: snapshot 20261130-1707 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-008] Tên link mục menu có thể kèm số chưa đọc ("AI Events 1039"), khi sidebar thu gọn tên lấy từ title; tìm mục bằng regex `^<tên>(\s+\d+\+?)?$` · Phạm vi: NavBarPage · Bằng chứng: snapshot 20261130-1707 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+
+## Chờ
+
+- [PB-002] Chờ bằng waitFor, waitForURL, waitForCondition, không dùng Thread.sleep, vì Playwright Java chỉ xử lý sự kiện khi đang gọi API của nó · Phạm vi: chung · Bằng chứng: TCUXUI nhóm 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-009] Sau khi bấm mục menu, chờ tối đa 2 giây cho nền mục chuyển màu xong rồi mới đọc màu; đọc giữa hiệu ứng ra màu có alpha < 255 · Phạm vi: NavBarPage · Bằng chứng: TCUXUI_008, run 20261130-1707 lần 3–5 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-013] URL rời /login trước khi SPA vẽ xong khung trang; sau đăng nhập chờ navigation hoặc chuông hiện, không kiểm ngay · Phạm vi: AppTest, LayoutPage · Bằng chứng: TCUXUI_010, run 20261130-1707 lần 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+
+## Dữ liệu và MQTT
+
+- [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-012] Bấm chuông đánh dấu đã đọc toàn bộ event của tài khoản (số chuông về 0) và web test nhận event thật vài giây một lần; TC đếm số chưa đọc cần cô lập dữ liệu, không bấm chuông trong test khảo sát nếu không cần · Phạm vi: TCUXUI chuông · Bằng chứng: snapshot 20261130-1707 · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
+
+## API
+
+## Điện thoại
+
+## Màu và bố cục
+
+- [PB-001] Đọc màu qua canvas 1×1 rồi so mã hex sai số ±2, vì web dùng Tailwind và getComputedStyle trả oklch / oklab · Phạm vi: chung · Bằng chứng: TCUXUI nhóm 1 (oklch 0.554 0.046 257 → #62748E) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-010] "Màu xám" trong TC gồm xám slate của Tailwind (#62748E, #90A1B9); kiểm bằng độ bão hòa HSL ≤ 25% thay vì chênh lệch kênh RGB · Phạm vi: TCUXUI · Bằng chứng: TCUXUI_001, 004, 005, run 20261130-1707 lần 3–4 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-011] `Locator.evaluate(js, arg)` gọi hàm JS với (phần tử, tham số); viết `(e, arg) => …`, không gom thành mảng · Phạm vi: core, pages · Bằng chứng: run 20261130-1707 lần 2 (TypeError object is not iterable) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+
+## Môi trường
+
+- [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-014] Không chụp aria snapshot hay đọc giá trị ô nhập sau khi đã điền form đăng nhập; đoạn nhập mật khẩu chạy trong `DriverManager.withoutTracing` để trace không lưu mật khẩu · Phạm vi: chung · Bằng chứng: SurveyTest 20261130-1707 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+
+## Đã bỏ

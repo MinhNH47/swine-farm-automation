@@ -5,100 +5,46 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.util.regex.Pattern
 
-/** Sidebar (`aside`) và header chung của mọi trang sau đăng nhập. */
+/**
+ * Sidebar chung của mọi trang sau đăng nhập: đầu sidebar (logo, tên sản phẩm, nút thu gọn),
+ * công tắc EN/VI, menu (role navigation), thẻ tài khoản.
+ *
+ * Web không dùng thẻ `aside`: sidebar là khối nhỏ nhất chứa navigation và nút thu gọn.
+ */
 class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
-    data class MenuItem(val name: String, val hasIcon: Boolean)
+    /**
+     * 1 mục menu: tên (không kèm số), có icon, chữ ô số cạnh tên (null khi không có),
+     * icon nằm bên trái chữ (null khi mục không còn chữ, ví dụ sidebar thu gọn).
+     */
+    data class MenuItem(val name: String, val hasIcon: Boolean, val badge: String?, val iconLeftOfText: Boolean? = null)
 
     data class AccountCard(val fullName: String?, val role: String?, val hasAvatar: Boolean, val hasLogoutIcon: Boolean)
 
-    /** Viền 1 cạnh: bề dày (px) và màu. */
-    data class Border(val widthPx: Double, val color: CssColor.Rgba)
+    data class ProductName(val text: String, val lineCount: Int, val color: CssColor.Rgba, val fontWeight: Int, val box: BoundingBox?)
 
-    /** Nội dung nhìn thấy trong header. */
-    data class HeaderContent(
-        val buttonCount: Int,
-        val text: String,
-        val inputCount: Int,
-        val imageCount: Int,
-        val headingCount: Int,
-    )
-
-    /** Tên sản phẩm ở đầu sidebar. */
-    data class ProductName(
-        val lineCount: Int,
-        val color: CssColor.Rgba,
-        val fontWeight: Int,
-        val box: BoundingBox?,
-        val hasLogoLeft: Boolean,
-    )
-
-    /** Nhãn nhóm menu (ví dụ "APPLICATIONS"). */
     data class GroupLabel(val visible: Boolean, val renderedText: String, val color: CssColor.Rgba?, val box: BoundingBox?)
 
-    /** Màu, vị trí các phần của thẻ tài khoản. */
-    data class AccountCardStyle(
-        val nameColor: CssColor.Rgba?,
-        val roleColor: CssColor.Rgba?,
-        val avatarBackground: CssColor.Rgba?,
-        val avatarRound: Boolean,
-        val logoutRightGapPx: Double,
-        val cardBox: BoundingBox?,
-    )
+    // ── Sidebar ───────────────────────────────────────────────────────────────
 
-    // ── Menu ──────────────────────────────────────────────────────────────────
+    /** Chờ sidebar (navigation) hiện; false khi hết giờ. */
+    fun waitForSidebar(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(nav(), timeoutMs)
 
-    /** Các mục menu trong sidebar theo thứ tự hiển thị (bỏ tiêu đề nhóm như "APPLICATIONS"). */
-    fun menuItems(): List<MenuItem> {
-        @Suppress("UNCHECKED_CAST")
-        val raw = menuEntries().evaluateAll(
-            """els => els.map(e => ({ name: (e.innerText || e.getAttribute('aria-label') || '').trim(),
-                                     icon: !!e.querySelector('svg, img') }))""",
-        ) as List<Map<String, Any?>>
-        return raw.map { MenuItem(it["name"].toString(), it["icon"] == true) }.filter { it.name.isNotEmpty() }
-    }
+    fun sidebarBox(): BoundingBox? = boxOf(sidebar())
 
-    fun menuNames(): List<String> = menuItems().map { it.name }
+    fun sidebarWidth(): Double? = sidebarBox()?.width
 
-    /** Mục menu (LINK hoặc BUTTON) có tên đúng [name]. */
-    fun menuItem(name: String): Locator {
-        val exact = Locator.GetByRoleOptions().setName(name).setExact(true)
-        return sidebar().getByRole(AriaRole.LINK, exact).or(sidebar().getByRole(AriaRole.BUTTON, exact)).first()
-    }
+    fun sidebarBackground(): CssColor.Rgba = colorOf(sidebar(), "background-color")
 
-    fun clickMenu(name: String) {
-        menuItem(name).click()
-    }
+    /** Chữ đang hiển thị trong sidebar (`innerText`, đã áp dụng text-transform). */
+    fun sidebarText(): String = sidebar().innerText()
 
-    /** Màu nền của mục [name]; mục đang chọn là `#155DFC`. */
-    fun menuBackground(name: String): CssColor.Rgba = colorOf(menuItem(name), "background-color")
-
-    /** Màu chữ của mục [name]; mục đang chọn là trắng. */
-    fun menuTextColor(name: String): CssColor.Rgba = colorOf(menuItem(name), "color")
-
-    /** Các mục đang có nền xanh `#155DFC` (mục đang mở). */
-    fun activeMenuNames(): List<String> = menuNames().filter { menuBackground(it).matches(ACTIVE_BG) }
-
-    // ── Thu gọn sidebar ───────────────────────────────────────────────────────
-
-    fun collapse() {
-        collapseButton().click()
-    }
-
-    /** Bấm lại nút thu gọn để mở rộng (nút dùng chung 1 vị trí). */
-    fun expand() {
-        collapseButton().click()
-    }
-
-    fun sidebarWidth(): Double? = boxOf(sidebar())?.width
-
-    /** true khi sidebar chỉ còn thanh icon (bề rộng nhỏ hơn [maxWidthPx]). */
-    fun isCollapsed(maxWidthPx: Double = COLLAPSED_MAX_WIDTH): Boolean = (sidebarWidth() ?: 0.0) < maxWidthPx
-
-    /** true khi sidebar hiển thị và nằm trong viewport (trên mobile mặc định ẩn). */
+    /** true khi sidebar hiển thị và nằm trong viewport (trên điện thoại mặc định ẩn). */
     fun isSidebarShown(): Boolean {
         val s = sidebar()
         if (s.count() == 0 || !s.isVisible) return false
@@ -106,173 +52,55 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return box.x + box.width > 1 && box.width > 1
     }
 
-    // ── Header ────────────────────────────────────────────────────────────────
+    // ── Menu ──────────────────────────────────────────────────────────────────
 
-    fun headerHeight(): Double? = boxOf(header())?.height
-
-    /** Nút ≡ mở sidebar trên mobile. */
-    fun openMobileMenu() {
-        menuToggle().click()
-    }
-
-    // ── Ngôn ngữ ──────────────────────────────────────────────────────────────
-
-    /** Nút đổi ngôn ngữ có tên kết thúc bằng [code] (`EN` / `VI`). */
-    fun languageButton(code: String): Locator =
-        sidebar().getByRole(
-            AriaRole.BUTTON,
-            Locator.GetByRoleOptions().setName(Pattern.compile("(^|\\s)${Pattern.quote(code)}$", Pattern.CASE_INSENSITIVE)),
-        ).first()
-
-    fun switchLanguage(code: String) {
-        languageButton(code).click()
-    }
-
-    fun languageButtonBackground(code: String): CssColor.Rgba = colorOf(languageButton(code), "background-color")
-
-    fun languageButtonTextColor(code: String): CssColor.Rgba = colorOf(languageButton(code), "color")
-
-    // ── Tài khoản ─────────────────────────────────────────────────────────────
-
-    /** Thẻ tài khoản ở đáy sidebar: dòng 1 họ tên, dòng 2 nhóm quyền. */
-    fun accountCard(): AccountCard {
+    /** Mục menu đang hiển thị theo thứ tự; khi sidebar thu gọn, tên lấy từ thuộc tính title. */
+    fun menuItems(): List<MenuItem> {
         @Suppress("UNCHECKED_CAST")
-        val m = logoutButton().evaluate(
-            """b => {
-                 let c = b.parentElement;
-                 while (c && c.parentElement && c.innerText.split('\n').filter(s => s.trim()).length < 2) c = c.parentElement;
-                 const lines = (c ? c.innerText : '').split('\n').map(s => s.trim()).filter(Boolean);
-                 const avatar = !!c && [...c.querySelectorAll('svg, img')].some(x => !b.contains(x));
-                 return { lines, avatar, icon: !!b.querySelector('svg, img') };
-               }""",
-        ) as Map<String, Any?>
-        val lines = (m["lines"] as? List<*>)?.map { it.toString() }.orEmpty()
-        return AccountCard(lines.getOrNull(0), lines.getOrNull(1), m["avatar"] == true, m["icon"] == true)
+        val raw = menuLinks().evaluateAll(
+            """els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+                 .map(e => {
+                   const t = (e.innerText || '').replace(/\s+/g, ' ').trim();
+                   const m = t.match(/^(.*?)(?:\s+(\d+\+?))?$/);
+                   const svg = [...e.querySelectorAll('svg, img')].find(i => { const b = i.getBoundingClientRect(); return b.width > 0 && b.height > 0; });
+                   let textLeft = null;
+                   const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+                   for (let n = w.nextNode(); n; n = w.nextNode()) {
+                     if (!n.textContent.trim()) continue;
+                     const rg = document.createRange(); rg.selectNodeContents(n);
+                     const rect = [...rg.getClientRects()].find(x => x.width > 0);
+                     if (rect) { textLeft = rect.left; break; }
+                   }
+                   const iconLeft = (svg && textLeft !== null) ? svg.getBoundingClientRect().right <= textLeft + 1 : null;
+                   return { name: (m && m[1]) || e.getAttribute('title') || e.getAttribute('aria-label') || '',
+                            badge: (m && m[2]) || null, icon: !!svg, iconLeft };
+                 })""",
+        ) as List<Map<String, Any?>>
+        return raw.map { MenuItem(it["name"].toString(), it["icon"] == true, it["badge"] as String?, it["iconLeft"] as Boolean?) }
     }
 
-    fun logout() {
-        logoutButton().click()
+    fun menuNames(): List<String> = menuItems().map { it.name }
+
+    /**
+     * Bấm mục [name] rồi chờ tối đa [settleMs] cho nền mục chuyển xong sang màu mục đang mở
+     * (web có hiệu ứng chuyển màu). Không khẳng định gì: test tự kiểm màu sau đó.
+     */
+    fun clickMenu(name: String, settleMs: Number = 2_000) {
+        menuItem(name).click()
+        waitUntil(settleMs) { menuBackground(name).matches(ACTIVE_BG) }
     }
-
-    // ── Bố cục sidebar, header ────────────────────────────────────────────────
-
-    fun sidebarBox(): BoundingBox? = boxOf(sidebar())
-
-    fun sidebarBackground(): CssColor.Rgba = colorOf(sidebar(), "background-color")
-
-    /** Chữ đang hiển thị trong sidebar (`innerText`). */
-    fun sidebarText(): String = sidebar().innerText()
-
-    fun headerBox(): BoundingBox? = boxOf(header())
-
-    fun headerBackground(): CssColor.Rgba = colorOf(header(), "background-color")
-
-    fun headerBorderBottom(): Border =
-        Border(
-            (header().evaluate("e => parseFloat(getComputedStyle(e).borderBottomWidth) || 0") as Number).toDouble(),
-            colorOf(header(), "border-bottom-color"),
-        )
-
-    /** Nút, chữ, ô nhập, ảnh, tiêu đề đang hiển thị trong header. */
-    fun headerContent(): HeaderContent {
-        val m = header().evaluate(
-            """e => { ${DomProbe.VISIBLE_FN}
-                 const count = sel => [...e.querySelectorAll(sel)].filter(vis).length;
-                 return { buttons: count('button, [role=button], a[href]'), text: (e.innerText || '').trim(),
-                          inputs: count('input, [role=searchbox], [role=textbox]'), images: count('img'),
-                          headings: count('h1, h2, h3, [role=heading]') };
-               }""",
-        ) as Map<*, *>
-        fun n(k: String) = (m[k] as Number).toInt()
-        return HeaderContent(n("buttons"), m["text"].toString(), n("inputs"), n("images"), n("headings"))
-    }
-
-    fun isHeaderVisible(): Boolean = header().isVisible
-
-    // ── Đầu sidebar ───────────────────────────────────────────────────────────
-
-    /** Tên sản phẩm "CP Swine Farm System"; null khi không thấy. */
-    fun productName(): ProductName? {
-        val container = productNameElement() ?: return null
-        val m = container.evaluate(
-            """(e, root) => {
-                 const rg = document.createRange(); rg.selectNodeContents(e);
-                 const tops = new Set([...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top)));
-                 const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
-                 let leaf = e; for (let t = walker.nextNode(); t; t = walker.nextNode()) { if (t.textContent.trim()) { leaf = t.parentElement; break; } }
-                 const nr = e.getBoundingClientRect();
-                 const logo = [...root.querySelectorAll('svg, img')].some(x => {
-                   const r = x.getBoundingClientRect();
-                   return r.width > 0 && r.right <= nr.left + 2 && r.bottom > nr.top && r.top < nr.bottom && !x.closest('button');
-                 });
-                 return { lines: tops.size, weight: parseInt(getComputedStyle(leaf).fontWeight, 10) || 400, logo };
-               }""",
-            sidebar().elementHandle(),
-        ) as Map<*, *>
-        val leaf = DomProbe.mark(
-            container,
-            """e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
-                      for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim()) return t.parentElement; } return e; }""",
-        ) ?: container
-        return ProductName(
-            lineCount = (m["lines"] as Number).toInt(),
-            color = colorOf(leaf, "color"),
-            fontWeight = (m["weight"] as Number).toInt(),
-            box = boxOf(container),
-            hasLogoLeft = m["logo"] == true,
-        )
-    }
-
-    fun collapseButtonBox(): BoundingBox? = boxOf(collapseButton())
-
-    /** Vị trí y (px) các đường kẻ ngang trong sidebar (thẻ `hr` hoặc viền trên/dưới của khối rộng). */
-    fun sidebarDividerYs(): List<Double> {
-        @Suppress("UNCHECKED_CAST")
-        val ys = sidebar().evaluate(
-            """root => { ${DomProbe.VISIBLE_FN}
-                 const sw = root.getBoundingClientRect().width; const out = [];
-                 for (const el of [root, ...root.querySelectorAll('*')]) {
-                   if (!vis(el)) continue;
-                   const r = el.getBoundingClientRect(); if (r.width < sw * 0.4) continue;
-                   const s = getComputedStyle(el);
-                   if (el.tagName === 'HR') out.push(r.top);
-                   if (parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle !== 'none') out.push(r.top);
-                   if (parseFloat(s.borderBottomWidth) >= 1 && s.borderBottomStyle !== 'none') out.push(r.bottom);
-                 }
-                 return out;
-               }""",
-        ) as List<Number>
-        return ys.map { it.toDouble() }.distinct().sorted()
-    }
-
-    // ── Mục menu theo vị trí (dùng khi sidebar thu gọn, mục không còn chữ) ─────
-
-    /** Số mục menu đang hiển thị (kể cả khi chỉ còn icon). */
-    fun menuEntryCount(): Int =
-        (menuEntries().evaluateAll("els => { ${DomProbe.VISIBLE_FN} return els.filter(vis).length; }") as Number).toInt()
-
-    /** Số mục menu đang hiển thị có icon. */
-    fun menuIconCount(): Int =
-        (menuEntries().evaluateAll(
-            "els => { ${DomProbe.VISIBLE_FN} return els.filter(e => vis(e) && !!e.querySelector('svg, img')).length; }",
-        ) as Number).toInt()
-
-    fun menuEntryBackground(index: Int): CssColor.Rgba = colorOf(menuEntries().nth(index), "background-color")
-
-    fun clickMenuEntry(index: Int) {
-        menuEntries().nth(index).click()
-    }
-
-    fun menuEntryHasBadge(index: Int): Boolean = hasBadge(menuEntries().nth(index))
-
-    // ── Mục menu theo tên ─────────────────────────────────────────────────────
 
     fun menuItemBox(name: String): BoundingBox? = boxOf(menuItem(name))
 
-    /** Màu icon (thuộc tính `color` của svg) trong mục [name]. */
-    fun menuIconColor(name: String): CssColor.Rgba = colorOf(menuItem(name).locator("svg, img").first(), "color")
+    /** Màu nền của mục [name]; mục đang mở là `#155DFC`. */
+    fun menuBackground(name: String): CssColor.Rgba = colorOf(menuItem(name), "background-color")
 
-    /** Bán kính bo 4 góc (px) của mục [name], theo thứ tự trên trái, trên phải, dưới phải, dưới trái. */
+    fun menuTextColor(name: String): CssColor.Rgba = colorOf(menuItem(name), "color")
+
+    /** Màu icon (thuộc tính `color` của svg, nét vẽ dùng currentColor). */
+    fun menuIconColor(name: String): CssColor.Rgba = colorOf(menuItem(name).locator("svg").first(), "color")
+
+    /** Bán kính bo 4 góc (px): trên trái, trên phải, dưới phải, dưới trái. */
     fun menuBorderRadii(name: String): List<Double> {
         @Suppress("UNCHECKED_CAST")
         val r = menuItem(name).evaluate(
@@ -284,185 +112,225 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     /** font-weight của chữ trong mục [name]. */
-    fun menuFontWeight(name: String): Int =
-        (menuItem(name).evaluate(
-            """e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let leaf = e;
-                      for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim()) { leaf = t.parentElement; break; } }
-                      return parseInt(getComputedStyle(leaf).fontWeight, 10) || 400; }""",
-        ) as Number).toInt()
+    fun menuFontWeight(name: String): Int = (menuItem(name).evaluate(TEXT_WEIGHT_JS) as Number).toInt()
+
+    /** Các mục đang có nền `#155DFC`. */
+    fun activeMenuNames(): List<String> = menuNames().filter { menuBackground(it).matches(ACTIVE_BG) }
 
     /** true khi cạnh mục [name] có ô số, chấm màu hay nhãn số. */
-    fun menuItemHasBadge(name: String): Boolean = hasBadge(menuItem(name))
+    fun menuItemHasBadge(name: String): Boolean {
+        if (menuItems().firstOrNull { it.name == name }?.badge != null) return true
+        return menuItem(name).evaluate(
+            """e => [...e.querySelectorAll('*')].some(x => {
+                 const r = x.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return false;
+                 if (x.closest('svg')) return false;
+                 if (/^\d+\+?$/.test((x.innerText || '').trim()) && x.children.length === 0) return true;
+                 const s = getComputedStyle(x); const bg = s.backgroundColor;
+                 const filled = bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg);
+                 return filled && r.width <= 24 && r.height <= 24;
+               })""",
+        ) as Boolean
+    }
 
     /** Tên các mục có chữ bị cắt, xuống dòng hoặc tràn khỏi sidebar. */
     fun menuItemsClipped(): List<String> {
+        val right = sidebarBox()?.let { it.x + it.width } ?: return emptyList()
         @Suppress("UNCHECKED_CAST")
-        return menuEntries().evaluateAll(
-            """(els) => { ${DomProbe.VISIBLE_FN}
-                 const aside = els.length ? els[0].closest('aside') : null;
-                 const sr = aside ? aside.getBoundingClientRect() : null;
-                 return els.filter(vis).filter(e => {
-                   const r = e.getBoundingClientRect();
-                   if (sr && r.right > sr.right + 1) return true;
-                   const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
-                   for (let t = w.nextNode(); t; t = w.nextNode()) {
-                     if (!t.textContent.trim()) continue;
-                     const p = t.parentElement;
-                     if (p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).overflow !== 'visible') return true;
-                     const rg = document.createRange(); rg.selectNodeContents(t);
-                     const tops = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
-                     if (tops.size > 1) return true;
-                   }
-                   return false;
-                 }).map(e => (e.innerText || '').trim());
-               }""",
+        return menuLinks().evaluateAll(
+            """(els, right) => els.filter(e => {
+                 const r = e.getBoundingClientRect(); if (r.width === 0) return false;
+                 if (r.right > right + 1) return true;
+                 const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+                 for (let t = w.nextNode(); t; t = w.nextNode()) {
+                   if (!t.textContent.trim()) continue;
+                   const p = t.parentElement;
+                   if (p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).overflow !== 'visible') return true;
+                   const rg = document.createRange(); rg.selectNodeContents(t);
+                   const tops = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
+                   if (tops.size > 1) return true;
+                 }
+                 return false;
+               }).map(e => (e.innerText || e.getAttribute('title') || '').trim())""",
+            right,
         ) as List<String>
     }
 
-    /** Tên các mục bị mờ (opacity < 1), `aria-disabled` hoặc không nhận click. */
-    fun menuItemsDimmed(): List<String> {
-        @Suppress("UNCHECKED_CAST")
-        return menuEntries().evaluateAll(
-            """els => els.filter(e => {
-                 let o = 1; for (let n = e; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
-                 return o < 0.99 || e.getAttribute('aria-disabled') === 'true' || getComputedStyle(e).pointerEvents === 'none';
-               }).map(e => (e.innerText || '').trim())""",
-        ) as List<String>
-    }
-
-    /** Nhãn nhóm [text] (ví dụ "APPLICATIONS", "ỨNG DỤNG"). */
-    fun groupLabel(text: String): GroupLabel {
-        val label = sidebar().getByText(text, Locator.GetByTextOptions().setExact(true)).first()
+    /** Nhãn nhóm ứng dụng ("APPLICATIONS" / "ỨNG DỤNG"): đoạn chữ trong navigation. */
+    fun groupLabel(): GroupLabel {
+        val label = nav().getByRole(AriaRole.PARAGRAPH).first()
         if (label.count() == 0 || !label.isVisible) return GroupLabel(false, "", null, null)
         return GroupLabel(true, label.innerText().trim(), colorOf(label, "color"), boxOf(label))
     }
 
-    // ── Mobile ────────────────────────────────────────────────────────────────
-
-    fun isMenuToggleVisible(): Boolean = menuToggle().isVisible
-
-    /** Chờ sidebar ẩn (ra khỏi màn hình hoặc không hiển thị); false khi hết giờ. */
-    fun waitSidebarHidden(timeoutMs: Number = 3_000): Boolean = waitUntil(timeoutMs) { !isSidebarShown() }
-
-    /** Chờ sidebar hiện; false khi hết giờ. */
-    fun waitSidebarShown(timeoutMs: Number = 3_000): Boolean = waitUntil(timeoutMs) { isSidebarShown() }
-
-    /** Cuộn trong sidebar tới thẻ tài khoản; trả true khi icon đăng xuất nằm trọn trong màn hình. */
-    fun scrollToAccountCard(): Boolean {
-        logoutButton().scrollIntoViewIfNeeded()
-        val box = boxOf(logoutButton()) ?: return false
-        val (w, h) = viewportSize()
-        return box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 1 && box.y + box.height <= h + 1
+    /** Vị trí y (px) các đường kẻ ngang trong sidebar (viền trên/dưới của khối rộng từ 40% sidebar, hoặc thẻ hr). */
+    fun sidebarDividerYs(): List<Double> {
+        @Suppress("UNCHECKED_CAST")
+        val ys = sidebar().evaluate(
+            """root => {
+                 const sw = root.getBoundingClientRect().width; const out = [];
+                 for (const el of root.querySelectorAll('*')) {
+                   const r = el.getBoundingClientRect(); if (r.width < sw * 0.4 || r.height === 0) continue;
+                   const s = getComputedStyle(el);
+                   if (el.tagName === 'HR') out.push(r.top);
+                   if (parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle !== 'none') out.push(r.top);
+                   if (parseFloat(s.borderBottomWidth) >= 1 && s.borderBottomStyle !== 'none') out.push(r.bottom);
+                 }
+                 return out;
+               }""",
+        ) as List<Number>
+        return ys.map { it.toDouble() }.distinct().sorted()
     }
 
-    // ── Ngôn ngữ, tài khoản (bổ sung) ─────────────────────────────────────────
+    fun navBox(): BoundingBox? = boxOf(nav())
 
-    fun languageButtonBox(code: String): BoundingBox? = boxOf(languageButton(code))
+    // ── Đầu sidebar ───────────────────────────────────────────────────────────
+
+    fun isLogoVisible(): Boolean = logo().let { it.count() > 0 && it.isVisible }
+
+    fun logoBox(): BoundingBox? = boxOf(logo())
+
+    /** Tên sản phẩm "CP Swine Farm System"; null khi không hiển thị (sidebar thu gọn). */
+    fun productName(): ProductName? {
+        val name = sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
+        if (name.count() == 0 || !name.isVisible) return null
+        val lines = (name.evaluate(
+            """e => { const rg = document.createRange(); rg.selectNodeContents(e);
+                      return new Set([...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size; }""",
+        ) as Number).toInt()
+        return ProductName(
+            text = name.innerText().trim(),
+            lineCount = lines,
+            color = colorOf(name, "color"),
+            fontWeight = (name.evaluate(TEXT_WEIGHT_JS) as Number).toInt(),
+            box = boxOf(name),
+        )
+    }
+
+    // ── Thu gọn ───────────────────────────────────────────────────────────────
+
+    fun collapseButtonBox(): BoundingBox? = boxOf(toggleButton())
+
+    /** Tên truy cập của nút thu gọn/mở rộng ("Collapse sidebar" / "Expand sidebar"). */
+    fun toggleButtonName(): String? = toggleButton().getAttribute("aria-label") ?: toggleButton().getAttribute("title")
+
+    /** Bấm nút thu gọn rồi chờ sidebar hẹp lại. */
+    fun collapse() {
+        toggleButton().click()
+        waitUntil(3_000) { isCollapsed() }
+    }
+
+    /** Bấm nút mở rộng rồi chờ sidebar rộng ra. */
+    fun expand() {
+        toggleButton().click()
+        waitUntil(3_000) { !isCollapsed() }
+    }
+
+    /** true khi sidebar chỉ còn thanh icon (hẹp hơn [maxWidthPx]). */
+    fun isCollapsed(maxWidthPx: Double = COLLAPSED_MAX_WIDTH): Boolean = (sidebarWidth() ?: 0.0) < maxWidthPx
+
+    // ── Ngôn ngữ ──────────────────────────────────────────────────────────────
 
     fun isLanguageButtonVisible(code: String): Boolean = languageButton(code).let { it.count() > 0 && it.isVisible }
 
-    fun isLogoutVisible(): Boolean = logoutButton().isVisible
+    fun languageButtonBox(code: String): BoundingBox? = boxOf(languageButton(code))
 
-    /** Màu chữ 2 dòng, avatar và vị trí icon đăng xuất của thẻ tài khoản. */
-    fun accountCardStyle(): AccountCardStyle {
-        val card = DomProbe.mark(
-            logoutButton(),
-            """b => { let c = b.parentElement;
-                      while (c && c.parentElement && c.innerText.split('\n').filter(s => s.trim()).length < 2) c = c.parentElement;
-                      return c; }""",
-        ) ?: return AccountCardStyle(null, null, null, false, Double.NaN, null)
-        val lineEl = { i: Int ->
-            DomProbe.mark(
-                card,
-                """c => { const lines = c.innerText.split('\n').map(s => s.trim()).filter(Boolean); const want = lines[$i];
-                          if (!want) return null;
-                          const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-                          for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim() === want) return t.parentElement; }
-                          return null; }""",
-            )
-        }
-        val avatar = DomProbe.mark(
-            card,
-            """c => { const icon = [...c.querySelectorAll('svg, img')].find(x => !x.closest('button'));
-                      if (!icon) return null;
-                      for (let n = icon; n && n !== c.parentElement; n = n.parentElement) {
-                        const s = getComputedStyle(n); const a = s.backgroundColor;
-                        if (a && a !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(a)) return n;
-                      }
-                      return icon; }""",
-        )
-        val round = avatar?.evaluate(
-            "e => { const r = e.getBoundingClientRect(); return (parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0) >= Math.min(r.width, r.height) * 0.45; }",
-        ) == true
-        val cardBox = boxOf(card)
-        val btnBox = boxOf(logoutButton())
-        val gap = if (cardBox != null && btnBox != null) (cardBox.x + cardBox.width) - (btnBox.x + btnBox.width) else Double.NaN
-        return AccountCardStyle(
-            nameColor = lineEl(0)?.let { colorOf(it, "color") },
-            roleColor = lineEl(1)?.let { colorOf(it, "color") },
-            avatarBackground = avatar?.let { colorOf(it, "background-color") },
-            avatarRound = round,
-            logoutRightGapPx = gap,
-            cardBox = cardBox,
+    /** Bấm nút ngôn ngữ [code] (`EN` / `VI`) và chờ menu đổi sang ngôn ngữ đó. */
+    fun switchLanguage(code: String) {
+        languageButton(code).click()
+        val expected = if (code.equals("VI", true)) MENU_VI.first() else MENU_EN.first()
+        waitUntil(5_000) { menuNames().firstOrNull() == expected || isCollapsed() }
+    }
+
+    fun languageButtonBackground(code: String): CssColor.Rgba = colorOf(languageButton(code), "background-color")
+
+    fun languageButtonTextColor(code: String): CssColor.Rgba = colorOf(languageButton(code), "color")
+
+    /** Màu nền nhìn thấy sau nút ngôn ngữ (nền của chính nút hoặc của sidebar). */
+    fun languageButtonEffectiveBackground(code: String): CssColor.Rgba = effectiveBackground(languageButton(code))
+
+    // ── Tài khoản ─────────────────────────────────────────────────────────────
+
+    /** Thẻ tài khoản ở đáy sidebar: dòng 1 họ tên, dòng 2 nhóm quyền. */
+    fun accountCard(): AccountCard {
+        val card = accountCardBlock()
+        val lines = card.getByRole(AriaRole.PARAGRAPH).allInnerTexts().map { it.trim() }.filter { it.isNotEmpty() }
+        val avatar = card.getByRole(AriaRole.IMG).first()
+        return AccountCard(
+            fullName = lines.getOrNull(0),
+            role = lines.getOrNull(1),
+            hasAvatar = avatar.count() > 0 && avatar.isVisible,
+            hasLogoutIcon = logoutButton().locator("svg").count() > 0,
         )
     }
 
-    // ── Locator (giả định theo TC, kiểm lại khi chạy lần đầu) ─────────────────
+    fun accountCardBox(): BoundingBox? = boxOf(accountCardBlock())
 
-    /** Phần tử nhỏ nhất trong sidebar có chữ "CP Swine Farm System" (tên có thể tách 2 dòng). */
-    private fun productNameElement(): Locator? =
-        DomProbe.mark(
-            sidebar(),
-            """root => { const norm = s => (s || '').replace(/\s+/g, ' ').trim();
-                         const all = [...root.querySelectorAll('*')].filter(e => vis(e) && norm(e.innerText) === '$PRODUCT_NAME');
-                         return all.length ? all[all.length - 1] : null; }""",
-        )
+    fun accountNameColor(): CssColor.Rgba = colorOf(accountCardBlock().getByRole(AriaRole.PARAGRAPH).nth(0), "color")
 
-    /** Ô số hoặc chấm màu trong [scope]: phần tử con chỉ có số, hoặc khối nhỏ bo tròn có màu nền. */
-    private fun hasBadge(scope: Locator): Boolean =
-        scope.evaluate(
-            """e => { ${DomProbe.VISIBLE_FN}
-                 return [...e.querySelectorAll('*')].some(x => {
-                   if (!vis(x)) return false;
-                   if (/^\d+\+?$/.test((x.innerText || '').trim()) && x.children.length === 0) return true;
-                   const r = x.getBoundingClientRect(); const s = getComputedStyle(x);
-                   const bg = s.backgroundColor; const filled = bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg);
-                   return x.tagName !== 'svg' && filled && r.width <= 20 && r.height <= 20 &&
-                          (parseFloat(s.borderTopLeftRadius) || 0) >= Math.min(r.width, r.height) * 0.4;
-                 });
-               }""",
+    fun accountRoleColor(): CssColor.Rgba = colorOf(accountCardBlock().getByRole(AriaRole.PARAGRAPH).nth(1), "color")
+
+    /** Màu nền avatar: nền gần nhất không trong suốt quanh icon avatar. */
+    fun avatarBackground(): CssColor.Rgba = effectiveBackground(accountCardBlock().getByRole(AriaRole.IMG).first())
+
+    /** true khi khối nền của avatar bo tròn (bán kính từ 45% cạnh nhỏ). */
+    fun isAvatarRound(): Boolean =
+        accountCardBlock().getByRole(AriaRole.IMG).first().evaluate(
+            """i => { for (let n = i; n; n = n.parentElement) {
+                        const s = getComputedStyle(n); const bg = s.backgroundColor;
+                        if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) {
+                          const r = n.getBoundingClientRect();
+                          return (parseFloat(s.borderTopLeftRadius) || 0) >= Math.min(r.width, r.height) * 0.45;
+                        }
+                      }
+                      return false; }""",
         ) as Boolean
 
-    private fun sidebar(): Locator = page.locator("aside").first()
+    fun logoutBox(): BoundingBox? = boxOf(logoutButton())
 
-    private fun header(): Locator = page.locator("header").first()
+    fun isLogoutVisible(): Boolean = logoutButton().let { it.count() > 0 && it.isVisible }
 
-    /** Mục menu: link hoặc nút có chữ trong sidebar, trừ nút ngôn ngữ, thu gọn, đăng xuất. */
-    private fun menuEntries(): Locator =
-        sidebar().locator("nav a[href], nav [role=link], nav button").let { nav ->
-            if (nav.count() > 0) nav else sidebar().locator("a[href], [role=link]")
-        }
-
-    private fun collapseButton(): Locator {
-        val named = sidebar().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(COLLAPSE_NAME))
-        return if (named.count() > 0) named.first() else sidebar().getByRole(AriaRole.BUTTON).first()
+    fun logout() {
+        logoutButton().click()
     }
 
-    private fun logoutButton(): Locator {
-        val named = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(LOGOUT_NAME))
-        return if (named.count() > 0) named.first() else sidebar().getByRole(AriaRole.BUTTON).last()
-    }
+    // ── Locator (theo aria snapshot) ──────────────────────────────────────────
 
-    private fun menuToggle(): Locator {
-        val named = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MENU_NAME))
-        return if (named.count() > 0) named.first() else header().getByRole(AriaRole.BUTTON).first()
-    }
+    private fun nav(): Locator = page.getByRole(AriaRole.NAVIGATION).first()
+
+    private fun menuLinks(): Locator = nav().getByRole(AriaRole.LINK)
+
+    private fun toggleButton(): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(TOGGLE_NAME)).first()
+
+    /** Khối nhỏ nhất chứa navigation và nút thu gọn/mở rộng. */
+    private fun sidebar(): Locator =
+        page.locator("div").filter(Locator.FilterOptions().setHas(nav()))
+            .filter(Locator.FilterOptions().setHas(toggleButton())).last()
+
+    /** Mục menu [name]; tên truy cập có thể kèm số chưa đọc ("AI Events 1039"). */
+    private fun menuItem(name: String): Locator =
+        nav().getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(TextMatch.exactWithOptionalCount(name))).first()
+
+    private fun logo(): Locator = sidebar().getByRole(AriaRole.IMG).first()
+
+    private fun languageButton(code: String): Locator =
+        sidebar().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(TextMatch.endsWithWord(code))).first()
+
+    private fun logoutButton(): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(LOGOUT_NAME)).first()
+
+    /** Khối nhỏ nhất chứa nút đăng xuất và các dòng chữ của thẻ tài khoản. */
+    private fun accountCardBlock(): Locator =
+        page.locator("div").filter(Locator.FilterOptions().setHas(logoutButton()))
+            .filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.PARAGRAPH))).last()
 
     companion object {
         const val ACTIVE_BG = "#155DFC"
         const val ACTIVE_TEXT = "#FFFFFF"
-        const val COLLAPSED_MAX_WIDTH = 120.0
+        const val INACTIVE_TEXT = "#CAD5E2"
+        const val SIDEBAR_BG = "#0F172B"
         const val EXPANDED_WIDTH = 256.0
+        const val COLLAPSED_MAX_WIDTH = 120.0
         const val PRODUCT_NAME = "CP Swine Farm System"
 
         val MENU_EN = listOf(
@@ -478,8 +346,18 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val GROUP_EN = "APPLICATIONS"
         const val GROUP_VI = "ỨNG DỤNG"
 
-        private val LOGOUT_NAME = Pattern.compile("log ?out|sign ?out|đăng xuất", Pattern.CASE_INSENSITIVE)
-        private val MENU_NAME = Pattern.compile("menu", Pattern.CASE_INSENSITIVE)
-        private val COLLAPSE_NAME = Pattern.compile("collapse|thu gọn|toggle sidebar", Pattern.CASE_INSENSITIVE)
+        /** Đường dẫn đã biết của các mục (theo TC). */
+        val KNOWN_PATHS = mapOf(
+            "Dashboard" to "/", "AI Events" to "/events", "Camera Wall" to "/camera-wall",
+            "Camera Playback" to "/playback", "Camera Management" to "/camera-management", "User Management" to "/users",
+            "FaceID Access Control" to "/applications/faceid-access-control",
+        )
+
+        private val LOGOUT_NAME = Pattern.compile("^(sign out|log ?out|đăng xuất)$", Pattern.CASE_INSENSITIVE)
+        private val TOGGLE_NAME = Pattern.compile("^((collapse|expand) sidebar|thu gọn.*|mở rộng.*)$", Pattern.CASE_INSENSITIVE)
+
+        private const val TEXT_WEIGHT_JS = """e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let leaf = e;
+            for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim()) { leaf = t.parentElement; break; } }
+            return parseInt(getComputedStyle(leaf).fontWeight, 10) || 400; }"""
     }
 }

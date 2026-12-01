@@ -34,8 +34,9 @@ object CssColor {
         }
     """
 
+    /** Locator.evaluate truyền (phần tử, tham số): tham số là tên thuộc tính CSS. */
     private const val OF_JS = """
-        ([e, prop]) => { $TO_RGBA_FN return toRgba(getComputedStyle(e).getPropertyValue(prop)); }
+        (e, prop) => { $TO_RGBA_FN return toRgba(getComputedStyle(e).getPropertyValue(prop)); }
     """
 
     private const val EFFECTIVE_BG_JS = """
@@ -49,7 +50,7 @@ object CssColor {
     """
 
     /** Màu của thuộc tính CSS [prop] (dạng gạch nối: `background-color`, `color`, `border-color`). */
-    fun of(locator: Locator, prop: String): Rgba = toRgba(locator.evaluate(OF_JS, listOf(prop)))
+    fun of(locator: Locator, prop: String): Rgba = toRgba(locator.evaluate(OF_JS, prop))
 
     /** Màu nền nhìn thấy: nền gần nhất không trong suốt khi đi từ phần tử lên các phần tử cha. */
     fun effectiveBackground(locator: Locator): Rgba = toRgba(locator.evaluate(EFFECTIVE_BG_JS))

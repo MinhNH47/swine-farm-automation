@@ -96,6 +96,15 @@ object DriverManager {
         session.page = page
     }
 
+    /** Chuyển sang tab thứ [index] (tính từ 0) của context hiện tại và đưa tab lên trước. */
+    fun switchToTab(index: Int): Page {
+        val pages = session.context.pages()
+        require(index in pages.indices) { "Không có tab $index (đang có ${pages.size} tab)" }
+        session.page = pages[index]
+        session.page.bringToFront()
+        return session.page
+    }
+
     /**
      * Mở context mới với múi giờ [timezoneId], chép storageState (phiên đăng nhập, localStorage)
      * và URL hiện tại sang. Context cũ đóng lại; trace tiếp tục ở context mới.
@@ -136,6 +145,23 @@ object DriverManager {
         val ctx = newContext(s.browser, s.profile, s.language, EnvConfig.timezone, null, s)
         s.extraContexts += ctx
         return ctx.newPage()
+    }
+
+    // ── Trace ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Chạy [block] mà không ghi trace (dùng khi nhập mật khẩu). Phần trace đã ghi trước đó bị bỏ,
+     * trace ghi tiếp từ sau [block]. Chỉ tác động lên context đang ghi trace của session.
+     */
+    fun <T> withoutTracing(context: BrowserContext, block: () -> T): T {
+        val s = holder.get()
+        if (!EnvConfig.trace || s == null || context !== s.context) return block()
+        runCatching { context.tracing().stopChunk() }
+        try {
+            return block()
+        } finally {
+            runCatching { context.tracing().startChunk() }
+        }
     }
 
     // ── Chờ ───────────────────────────────────────────────────────────────────

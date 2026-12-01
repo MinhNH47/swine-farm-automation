@@ -7,7 +7,11 @@ Ngày lập: 30/11/2026. Đây là bản thay thế bản Java cùng ngày.
 - Code viết bằng Kotlin. Playwright for Java là thư viện JVM nên gọi được từ Kotlin.
 - Dùng JUnit 6.
 - Viết test từng module, chỉ khi người dùng ra lệnh, mỗi lần 1 module (dự kiến TCUXUI trước, TCNAV sau).
-- TC lấy theo sheet online hiện tại (bản mới nhất). Input: `TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` cùng thư mục.
+- **Nguồn TC:** Google Sheet "Swine Farm TestCases", tab Testcases (https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588). Sheet online luôn là bản mới nhất.
+  - Đầu mỗi module và đầu mỗi nhóm TC, đọc lại sheet bằng tool Google Sheets `get_values` (spreadsheetId `1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k`): đọc `Testcases!A1:A` để tìm header và dòng đầu, dòng cuối của module, rồi chỉ đọc `Testcases!A<đầu>:Y<cuối>`.
+  - Lấy dòng có ô A = `TC_ID` làm header. Cột A là TC_ID, B–I là nội dung TC, R–Y là kết quả ROUND 1.
+  - Lọc dòng theo tiền tố TC_ID của module.
+  - Các file `*_tu_sheet_3011.md` chỉ là bản chụp ngày 30/11. Không dùng khi đọc được sheet online.
 
 Chia 2 giai đoạn:
 
@@ -154,7 +158,7 @@ Chữ trên trang lấy theo TC.
   - Tag: `@Tag(TC_ID)`, `@Tag(<Scenario Type bỏ dấu cách>)`, `@Tag(<OS>)`.
   - `@DisplayName` = TC_ID + Test Scenario.
   - Mỗi bước `// Bước N` rồi `assertAll("Bước N", {…})` theo Expected N.
-- Đọc `TCUXUI_tu_sheet_3011.md` để lấy đủ Pre-condition, Steps, Expected.
+- Đọc TC TCUXUI từ sheet online (xem Nguồn TC ở đầu file) để lấy đủ Pre-condition, Steps, Expected.
 
 | TC | Loại / OS | Kiểm chính | Cần thêm |
 |---|---|---|---|

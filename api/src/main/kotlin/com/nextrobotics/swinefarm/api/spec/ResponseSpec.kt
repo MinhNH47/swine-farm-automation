@@ -58,6 +58,14 @@ object ResponseSpec {
         return primitives(json).firstOrNull { JWT.matches(it) }
     }
 
+    /** true khi [json] có khóa (ở bất kỳ độ sâu nào) khớp [keyPattern]. */
+    fun hasKeyMatching(json: JsonElement?, keyPattern: Regex): Boolean = when {
+        json == null -> false
+        json.isJsonObject -> json.asJsonObject.entrySet().any { keyPattern.containsMatchIn(it.key) || hasKeyMatching(it.value, keyPattern) }
+        json.isJsonArray -> json.asJsonArray.any { hasKeyMatching(it, keyPattern) }
+        else -> false
+    }
+
     /** Trường `count` ở gốc object. */
     fun count(json: JsonElement?): Int? =
         json?.takeIf { it.isJsonObject }?.asJsonObject?.get("count")

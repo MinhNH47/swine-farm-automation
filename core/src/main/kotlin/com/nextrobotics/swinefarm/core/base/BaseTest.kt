@@ -112,7 +112,24 @@ abstract class BaseTest {
 
     // ── Tab, context ──────────────────────────────────────────────────────────
 
+    /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
+    protected fun documentRequests(): List<NetworkRecorder.Entry> = DriverManager.session.network.documentRequests()
+
+    /**
+     * Chờ tối đa [timeoutMs] xem có request `/api` nào phát sinh; trả danh sách đã ghi.
+     * Dùng sau thao tác không được gọi API (đổi ngôn ngữ, thu gọn sidebar). Về sớm khi có request.
+     */
+    protected fun apiCallsWithin(timeoutMs: Number = 1_500): List<NetworkRecorder.Entry> {
+        DriverManager.waitUntil(timeoutMs) { apiCalls().isNotEmpty() }
+        return apiCalls()
+    }
+
     protected fun openNewTab(): Page = DriverManager.openNewTab()
+
+    /** Chuyển sang tab thứ [index] (tính từ 0). */
+    protected fun switchToTab(index: Int) {
+        DriverManager.switchToTab(index)
+    }
 
     /** Mở lại context với múi giờ [timezoneId], giữ phiên đăng nhập và URL hiện tại. */
     protected fun reopenWithTimezone(timezoneId: String): Page = DriverManager.reopenContext(timezoneId)

@@ -44,6 +44,7 @@ abstract class AppTest : BaseTest() {
         val credentials = credentialsOf(role)
         loginPage.open()
         assertTrue(loginPage.loginAndWait(credentials)) { "Đăng nhập bằng ${role.name} không rời khỏi /login" }
+        assertTrue(navBar.waitForSidebar()) { "Sidebar không hiện sau khi đăng nhập bằng ${role.name}" }
     }
 
     /**
@@ -58,12 +59,14 @@ abstract class AppTest : BaseTest() {
         return tab
     }
 
-    /** Gửi event qua MQTT; thiếu `SF_MQTT_HOST` hoặc `SF_CAMERA_ID` thì bỏ qua test. */
-    protected fun publishEvent(payload: EventPayload) {
+    /**
+     * Gửi event qua MQTT; trả true khi broker nhận. Thiếu `SF_MQTT_HOST` hoặc `SF_CAMERA_ID` thì bỏ qua test.
+     * Test tự khẳng định kết quả theo Expected của bước gửi.
+     */
+    protected fun publishEvent(payload: EventPayload): Boolean {
         requireConfig("SF_MQTT_HOST")
         requireConfig("SF_CAMERA_ID", payload.cameraId)
-        val sent = MqttEventPublisher.fromEnv().use { it.publish(payload) }
-        assertTrue(sent) { "Không gửi được event MQTT (${payload.detectedObject})" }
+        return MqttEventPublisher.fromEnv().use { it.publish(payload) }
     }
 
     /** Bearer token của [role] qua `POST /api/auth/login`; lưu lại trong phạm vi 1 test. */

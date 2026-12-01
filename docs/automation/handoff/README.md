@@ -1,0 +1,80 @@
+# Bàn giao Claude → Codex
+
+Claude viết code ở `D:\Java\Project\SwineFarm`. Codex review ở worktree `D:\Java\Project\SwineFarm-review` (cùng repo git, thư mục riêng), nên 2 bên làm song song: Codex review và chạy nhóm N trong lúc Claude viết nhóm N+1.
+
+## Vòng làm việc
+
+1. **Claude** đọc sheet, viết code 1 nhóm TC, chạy thử, viết `handoff/<MÃ_NHÓM>.md` theo mẫu A, commit code + file bàn giao chung 1 commit.
+2. **Người dùng** nhắn Codex: `Review commit <hash> theo docs/automation/handoff/<MÃ_NHÓM>.md`.
+3. **Codex** ở worktree chạy `git checkout --detach <hash>`, review theo checklist, chạy test, ghi `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B. Không sửa code.
+4. **Người dùng** nhắn Claude: `Đọc review <MÃ_NHÓM>`. Claude sửa, cập nhật PLAYBOOK, commit mới; quay lại bước 2 cho tới khi review không còn lỗi mức Cao.
+
+## Mẫu A — file bàn giao `<MÃ_NHÓM>.md` (Claude viết)
+
+```markdown
+# <MÃ_NHÓM> — <tên nhóm>
+Ngày: <dd/mm/yyyy> · Đọc sheet lúc: <giờ> · Dòng sheet: <đầu>–<cuối>
+
+## Testcase (chép nguyên cột B–I từ sheet)
+| TC_ID | <tên cột B> | … | <tên cột I> |
+
+## File đã thêm hoặc sửa
+- `<đường dẫn>`: <làm gì>
+
+## Lệnh chạy
+gradlew.bat :tests:test --tests "<…>"
+
+## Kết quả Claude chạy
+| TC_ID | Kết quả | Ghi chú |
+
+## Muốn Codex soi kỹ
+- <chỗ Claude chưa chắc>
+
+## Đã xử lý review (điền ở các vòng sau)
+| Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
+```
+
+## Checklist review (Codex)
+
+### Bảo mật
+- Không có URL, IP, tài khoản, mật khẩu, token, RTSP URL viết cứng trong code; mọi giá trị lấy qua `EnvConfig`.
+- Mật khẩu không lọt vào log, `println`, message assertion, `@DisplayName`, Allure attachment, screenshot, trace, video. Đoạn nhập mật khẩu chạy trong `DriverManager.withoutTracing` (PB-014).
+- `.env`, `reports/`, trace, video không có trong commit; `.env.example` không chứa giá trị thật.
+- Không bật cứng `SF_IGNORE_HTTPS_ERRORS` hay tắt kiểm tra chứng chỉ trong code.
+- Test không làm đổi dữ liệu thật ngoài phạm vi TC (xóa camera, đổi cấu hình farm…) mà không dọn lại.
+
+### Luồng code
+- Test class không gọi `Page`, `Locator` trực tiếp; page object không chứa assertion.
+- Không `Thread.sleep`; chờ bằng `waitFor`, `waitForURL`, `waitForCondition` (PB-002).
+- Mỗi test độc lập, không phụ thuộc thứ tự chạy; setup và teardown dọn đúng, kể cả khi test lỗi giữa chừng.
+- Đặt tên: method = TC_ID, `@DisplayName` = TC_ID + mô tả, `@Tag` TC_ID và Scenario Type.
+
+### Logic
+- Các bước trong test khớp cột bước thực hiện của TC; assertion kiểm đúng và đủ kết quả mong đợi, không kiểm thứ khác.
+- Không có assertion luôn đúng: so sánh với chính nó, bắt exception rồi bỏ qua, `if` làm bỏ qua assertion, `assumeTrue` che lỗi thật.
+- Locator không bắt nhầm phần tử (nhiều phần tử cùng khớp, khớp cả bản EN lẫn VI không chủ ý).
+- Code không làm ngược mục nào đang có trong `docs/automation/PLAYBOOK.md`.
+
+### Chạy thử
+- Chạy lệnh trong file bàn giao. TC lỗi thì chạy lại thêm 2 lần để phân biệt lỗi thật với flaky.
+- Lỗi do môi trường (mạng, web test sập, thiếu biến cấu hình) ghi riêng, không tính là lỗi code.
+- Không chạy cùng lúc với lượt chạy của Claude khi TC đụng dữ liệu dùng chung của tài khoản (chuông, số event chưa đọc — PB-012).
+
+## Mẫu B — `REVIEW_<MÃ_NHÓM>.md` (Codex viết)
+
+```markdown
+# Review <MÃ_NHÓM>
+Commit: <hash> · Ngày: <dd/mm/yyyy> · Kết luận: Đạt | Cần sửa
+
+## Kết quả chạy
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+
+## Lỗi
+| Mã | Mức (Cao/Trung bình/Thấp) | Loại (Bảo mật/Luồng/Logic/Chạy) | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| R1 | … |
+
+## Đề xuất thêm vào PLAYBOOK
+- <bài học, nếu có>
+```
+
+Mức Cao: lộ thông tin bí mật, test pass sai (không kiểm được lỗi thật), test làm hỏng dữ liệu. Mức Trung bình: sai luồng, sai quy ước, flaky. Mức Thấp: đặt tên, trình bày.

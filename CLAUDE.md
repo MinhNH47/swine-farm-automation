@@ -1,16 +1,7 @@
-## Công nghệ
-- Kotlin, Playwright for Java + JUnit 6, build bằng Gradle Kotlin DSL.
-- Assertion: ưu tiên JUnit 6 (`org.junit.jupiter.api.Assertions`); chỉ dùng AssertJ khi JUnit 6 không đáp ứng được (so sánh collection, object phức tạp…), lúc đó mới thêm dependency `assertj-core`.
-- Quy tắc viết test theo skill swine-farm-automation (synced từ claude.ai).
+@AGENTS.md
 
-## Naming convention
-- Test method: method name = TC_ID; `@DisplayName` = TC_ID + mô tả tiếng Việt
-- Page object: suffix Page.kt, không chứa assertion
-
-## Test structure
-- Nguồn TC: Google Sheet Swine Farm TestCases, tab Testcases, cột B–I; mỗi TC 1 hàm test, @Tag và @DisplayName là TC_ID.
-- Scenario Type → thêm @Tag("HappyCase") / @Tag("NegativeCase")...
-
-## Không được làm
-- Không hardcode URL/credential trong test file
-- Không gọi trực tiếp Playwright (`Page`, `Locator`) từ test class (phải qua Page Object)
+## Việc của Claude
+- Đọc TC trên sheet bằng Google Sheets `get_values` theo `docs/automation/KE_HOACH_SUA_PROJECT.md`; viết test theo skill swine-farm-automation (synced từ claude.ai); đọc PLAYBOOK trước khi viết.
+- Xong 1 nhóm TC: chạy thử, viết file bàn giao `docs/automation/handoff/<MÃ_NHÓM>.md` theo mẫu trong `docs/automation/handoff/README.md`, rồi commit code + file bàn giao chung 1 commit (chỉ commit local, không push).
+- Khi người dùng báo đã có review: đọc `D:\Java\Project\SwineFarm-review\docs\automation\handoff\REVIEW_<MÃ_NHÓM>.md`, sửa từng lỗi hoặc ghi lý do không sửa vào file bàn giao, cập nhật PLAYBOOK, commit lại.
+- Không chạy test cùng lúc với lượt chạy của Codex khi TC đụng dữ liệu dùng chung của tài khoản (chuông, số event chưa đọc — PB-012).

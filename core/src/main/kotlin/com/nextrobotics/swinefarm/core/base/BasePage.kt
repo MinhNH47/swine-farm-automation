@@ -129,6 +129,10 @@ abstract class BasePage(private val tab: Page? = null) {
             false
         }
 
+    /** Chờ [condition] đúng trên tab của page object này, tối đa [timeoutMs]; false khi hết giờ. */
+    fun waitUntilTrue(timeoutMs: Number = EnvConfig.defaultTimeoutMs, condition: () -> Boolean): Boolean =
+        waitUntil(timeoutMs, condition)
+
     /** true khi [locator] hiện ra trong [timeoutMs]. */
     protected fun appears(locator: Locator, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean =
         try {

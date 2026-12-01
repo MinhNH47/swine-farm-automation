@@ -35,7 +35,7 @@ Test gắn `@Tag("manual")` bị loại mặc định; muốn chạy thì thêm 
 
 - Báo cáo HTML: `tests/build/reports/tests/test/index.html`
 - Trace khi test lỗi: `reports/traces/<TC_ID>.zip`, mở bằng `npx playwright show-trace <file>` hoặc https://trace.playwright.dev.
-  Trace có thể chứa token phiên đăng nhập và dữ liệu trên trang: chỉ gửi cho người cần xem, không đính kèm vào kênh công khai.
+  Mật khẩu (`*_PASS`) được che khi lưu; trace vẫn có thể chứa token phiên đăng nhập và dữ liệu trên trang: chỉ gửi cho người cần xem, không đính kèm vào kênh công khai.
 - Ảnh chụp khi lỗi: `reports/screenshots/`
 - Allure: dữ liệu thô ở `reports/allure-results` (project chưa có công cụ dựng report HTML). Xem nhanh: `npx -p allure-commandline allure serve reports/allure-results`
 

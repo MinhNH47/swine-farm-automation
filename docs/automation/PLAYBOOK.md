@@ -20,6 +20,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 - [PB-012] Bấm chuông đánh dấu đã đọc toàn bộ event của tài khoản (số chuông về 0) và web test nhận event thật vài giây một lần; TC đếm số chưa đọc cần cô lập dữ liệu, không bấm chuông trong test khảo sát nếu không cần · Phạm vi: TCUXUI chuông · Bằng chứng: snapshot 20261130-1707 · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-016] TC khóa tài khoản rồi đăng nhập lại dùng tài khoản tạm do test tạo (tên kèm mã chạy, mật khẩu sinh lúc chạy) và xóa trong teardown kể cả khi test lỗi; không khóa 4 tài khoản trong `.env`, vì test lỗi giữa chừng sẽ để tài khoản bị khóa và làm hỏng các TC khác · Phạm vi: user, role, log · Bằng chứng: chưa có lần chạy (thiết kế 01/12/2026) · Có ích: 0 · Có hại: 0 · Cập nhật: 01/12/2026
 
 ## API
 
@@ -34,6 +35,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Môi trường
 
 - [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
-- [PB-014] Không chụp aria snapshot hay đọc giá trị ô nhập sau khi đã điền form đăng nhập; đoạn nhập mật khẩu chạy trong `DriverManager.withoutTracing` để trace không lưu mật khẩu · Phạm vi: chung · Bằng chứng: SurveyTest 20261130-1707 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-014] Không chụp aria snapshot hay đọc giá trị ô nhập sau khi đã điền form đăng nhập (phần "nhập mật khẩu trong `withoutTracing`" đã bỏ, xem PB-015) · Phạm vi: chung · Bằng chứng: SurveyTest 20261130-1707; 11 trace TCUXUI run 20261130-1707 vẫn chứa mật khẩu dù có `withoutTracing` · Có ích: 1 · Có hại: 1 · Cập nhật: 01/12/2026
+- [PB-015] Tạm dừng trace (stopChunk/startChunk) quanh bước nhập không chặn được mật khẩu: DOM snapshot ở thao tác kế tiếp vẫn ghi giá trị ô password và trace lưu body `POST /api/auth/login`; che mật khẩu khi lưu bằng `TraceRedactor` trong `BrowserConfig.stopTracing` (che không hết thì xóa file) · Phạm vi: core, LoginPage · Bằng chứng: 11 trace TCUXUI run 20261130-1707 chứa `*_PASS`; trace kiểm thử 01/12/2026 đăng nhập 2 tài khoản: 0 mật khẩu, 9 chỗ che, 469 dòng JSON hợp lệ · Có ích: 1 · Có hại: 0 · Cập nhật: 01/12/2026
 
 ## Đã bỏ

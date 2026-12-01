@@ -82,6 +82,13 @@ object EnvConfig {
     /** true khi đã khai báo đủ user và password của [role]. */
     fun hasCredentials(role: Role): Boolean = optional(role.userKey) != null && optional(role.passKey) != null
 
+    /** Giá trị của mọi khóa `*_PASS` (System property, biến môi trường, `.env`), dùng để che trong file báo cáo. */
+    fun secretValues(): Set<String> =
+        (System.getProperties().stringPropertyNames() + System.getenv().keys + fileValues.keys)
+            .filter { it.endsWith("_PASS") }
+            .mapNotNull { optional(it) }
+            .toSet()
+
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 
     private fun String?.cleaned(): String? = this?.trim()?.takeIf { it.isNotEmpty() }

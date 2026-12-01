@@ -24,7 +24,7 @@
 
 ## Bảo mật
 - Không đọc, in, chép hay trích nội dung `.env`; test tự nạp file này qua `EnvConfig`.
-- Mật khẩu (`*_PASS`) chỉ khai báo trong `.env` hoặc biến môi trường, không truyền qua `-P`, không ghi vào log, message assertion, `@DisplayName`, Allure attachment, screenshot, trace, video.
+- Mật khẩu (`*_PASS`) chỉ khai báo trong `.env` hoặc biến môi trường, không truyền qua `-P`, không ghi vào log, message assertion, `@DisplayName`, Allure attachment, screenshot, video. Trace chỉ lưu qua `BrowserConfig.stopTracing` (tự che `*_PASS`, PB-015).
 - Không commit `.env`, `reports/`, trace, video.
 
 ## Không được làm

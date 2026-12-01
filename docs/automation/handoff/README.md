@@ -38,7 +38,7 @@ gradlew.bat :tests:test --tests "<…>"
 
 ### Bảo mật
 - Không có URL, IP, tài khoản, mật khẩu, token, RTSP URL viết cứng trong code; mọi giá trị lấy qua `EnvConfig`.
-- Mật khẩu không lọt vào log, `println`, message assertion, `@DisplayName`, Allure attachment, screenshot, trace, video. Đoạn nhập mật khẩu chạy trong `DriverManager.withoutTracing` (PB-014).
+- Mật khẩu không lọt vào log, `println`, message assertion, `@DisplayName`, Allure attachment, screenshot, trace, video. Trace lưu qua `BrowserConfig.stopTracing` để `TraceRedactor` che mật khẩu (PB-015); không thêm đường lưu trace khác.
 - `.env`, `reports/`, trace, video không có trong commit; `.env.example` không chứa giá trị thật.
 - Không bật cứng `SF_IGNORE_HTTPS_ERRORS` hay tắt kiểm tra chứng chỉ trong code.
 - Test không làm đổi dữ liệu thật ngoài phạm vi TC (xóa camera, đổi cấu hình farm…) mà không dọn lại.

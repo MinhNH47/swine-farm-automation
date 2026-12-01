@@ -113,21 +113,6 @@ object DriverManager {
 
     // ── Trace ─────────────────────────────────────────────────────────────────
 
-    /**
-     * Chạy [block] mà không ghi trace (dùng khi nhập mật khẩu). Phần trace đã ghi trước đó bị bỏ,
-     * trace ghi tiếp từ sau [block]. Chỉ tác động lên context đang ghi trace của session.
-     */
-    fun <T> withoutTracing(context: BrowserContext, block: () -> T): T {
-        val s = holder.get()
-        if (!EnvConfig.trace || s == null || context !== s.context) return block()
-        runCatching { context.tracing().stopChunk() }
-        try {
-            return block()
-        } finally {
-            runCatching { context.tracing().startChunk() }
-        }
-    }
-
     // ── Chờ ───────────────────────────────────────────────────────────────────
 
     /**

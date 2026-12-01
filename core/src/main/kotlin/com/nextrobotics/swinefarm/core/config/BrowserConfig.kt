@@ -5,7 +5,9 @@ import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.BrowserType
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Tracing
+import com.nextrobotics.swinefarm.core.utils.TraceRedactor
 import org.slf4j.LoggerFactory
+import java.nio.file.Files
 import java.nio.file.Paths
 
 object BrowserConfig {
@@ -61,14 +63,22 @@ object BrowserConfig {
         context.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(false))
     }
 
-    /** Dừng trace; chỉ lưu `reports/traces/<name>.zip` khi test lỗi. */
+    /**
+     * Dừng trace; chỉ lưu `reports/traces/<name>.zip` khi test lỗi. Mật khẩu (`*_PASS`) trong trace được che;
+     * che không hết thì xóa file để không lưu mật khẩu ra đĩa.
+     */
     fun stopTracing(context: BrowserContext, name: String, save: Boolean) {
         if (!EnvConfig.trace) return
         runCatching {
             if (save) {
                 val path = EnvConfig.reportPath(EnvConfig.traceDir, "$name.zip")
                 context.tracing().stop(Tracing.StopOptions().setPath(path))
-                log.info("Trace: {}", path.toAbsolutePath())
+                if (TraceRedactor.redact(path, EnvConfig.secretValues())) {
+                    log.info("Trace: {}", path.toAbsolutePath())
+                } else {
+                    Files.deleteIfExists(path)
+                    log.warn("Đã xóa trace {}: không che được hết mật khẩu", path.fileName)
+                }
             } else {
                 context.tracing().stop()
             }

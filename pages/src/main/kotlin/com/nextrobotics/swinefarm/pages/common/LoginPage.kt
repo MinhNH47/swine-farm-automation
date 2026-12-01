@@ -58,17 +58,6 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     /** true khi form đăng nhập (ô mật khẩu) hiện ra trong [timeoutMs]. */
     fun isDisplayed(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(passwordInput(), timeoutMs)
 
-    /** true khi ô có nhãn hoặc placeholder [name] (ví dụ "Username", "Password") hiển thị. */
-    fun isFieldVisible(name: String): Boolean {
-        val f = page.getByLabel(name, Page.GetByLabelOptions().setExact(true))
-            .or(page.getByPlaceholder(name, Page.GetByPlaceholderOptions().setExact(true)))
-            .or(page.getByText(name, Page.GetByTextOptions().setExact(true))).first()
-        return f.count() > 0 && f.isVisible
-    }
-
-    /** true khi nút "Sign In" / "Đăng nhập" hiển thị. */
-    fun isSubmitVisible(): Boolean = submitButton().first().let { it.count() > 0 && it.isVisible }
-
     // Locator theo aria snapshot: textbox "Username" (ô đầu), textbox "Password" (type=password), button "Sign In".
     // Ô mật khẩu tìm theo type để dùng được cả khi nhãn đổi theo ngôn ngữ.
     private fun usernameInput(): Locator = page.getByRole(AriaRole.TEXTBOX).first()

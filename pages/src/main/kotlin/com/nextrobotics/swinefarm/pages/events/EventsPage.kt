@@ -20,11 +20,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     /** Chờ bảng có ít nhất 1 dòng dữ liệu; false khi hết giờ. */
     fun waitForRows(timeoutMs: Number = 15_000): Boolean = appears(dataRows().first(), timeoutMs)
 
-    fun dataRowCount(): Int = dataRows().count()
-
-    /** Mã event ở dòng đầu (chữ của link mã event). */
-    fun firstRowEventCode(): String? = dataRows().first().getByRole(AriaRole.LINK).first().innerText().trim().ifEmpty { null }
-
     /** Bấm icon mắt ("View Evidence") ở dòng đầu bảng. */
     fun clickViewFirstRow() {
         viewLink(dataRows().first()).click()

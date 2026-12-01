@@ -31,8 +31,6 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     // ── Header ────────────────────────────────────────────────────────────────
 
-    fun isHeaderVisible(): Boolean = header()?.isVisible == true
-
     fun headerBox(): BoundingBox? = header()?.let { boxOf(it) }
 
     fun headerBackground(): CssColor.Rgba? = header()?.let { colorOf(it, "background-color") }
@@ -135,7 +133,6 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         val BELL_NAME: Pattern = Pattern.compile("^(Event Violations|Sự kiện vi phạm)$")
         const val HEADER_BG = "#FFFFFF"
         const val HEADER_BORDER = "#E5E7EB"
-        const val CONTENT_BG = "#F9FAFB"
         private val NOT_FOUND = Pattern.compile("\\b404\\b|page not found|không tìm thấy trang", Pattern.CASE_INSENSITIVE)
     }
 }

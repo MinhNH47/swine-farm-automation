@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.core.utils
 
-import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import org.slf4j.LoggerFactory
@@ -39,37 +38,6 @@ object ScreenshotUtils {
                 .setTimeout(SCREENSHOT_TIMEOUT_MS)
         )
         log.debug("Screenshot (full page) → $path")
-        return path
-    }
-
-    /**
-     * Chụp phần viewport hiện tại (không scroll).
-     */
-    fun captureViewport(page: Page, name: String): Path {
-        val path = buildPath(name)
-        ensureParentDirs(path)
-        page.screenshot(
-            Page.ScreenshotOptions()
-                .setPath(path)
-                .setFullPage(false)
-                .setTimeout(SCREENSHOT_TIMEOUT_MS)
-        )
-        log.debug("Screenshot (viewport) → $path")
-        return path
-    }
-
-    /**
-     * Chụp một element cụ thể trên trang.
-     */
-    fun captureElement(page: Page, selector: String, name: String): Path {
-        val path = buildPath("${name}_element")
-        ensureParentDirs(path)
-        page.locator(selector).screenshot(
-            Locator.ScreenshotOptions()
-                .setPath(path)
-                .setTimeout(SCREENSHOT_TIMEOUT_MS)
-        )
-        log.debug("Screenshot (element=$selector) → $path")
         return path
     }
 

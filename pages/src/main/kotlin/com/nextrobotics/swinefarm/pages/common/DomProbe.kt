@@ -30,17 +30,4 @@ internal object DomProbe {
         return if (ok) scope.page().locator("[data-sf-probe='$id']").first() else null
     }
 
-    /** Số đầu tiên hiện gần nhãn [label] (ô số liệu dạng nhãn + số); null khi không thấy. */
-    fun numberNear(label: Locator): Int? {
-        val text = label.evaluate(
-            """e => {
-                 const num = s => { const m = (s || '').replace(/[.,\s](?=\d{3}\b)/g, '').match(/(^|\n)\s*(\d+)\s*($|\n)/); return m ? m[2] : null; };
-                 for (let c = e.parentElement, i = 0; c && i < 5; c = c.parentElement, i++) {
-                   const n = num(c.innerText); if (n !== null) return n;
-                 }
-                 return null;
-               }""",
-        ) as String?
-        return text?.toIntOrNull()
-    }
 }

@@ -57,17 +57,10 @@ subprojects {
     // dependencies phải nằm ngoài plugins.withId — catalog 'libs' chỉ accessible ở đây
     val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+    // Thư viện test (JUnit, Allure) khai báo riêng ở tests/build.gradle.kts, module duy nhất có test
     dependencies {
-        add("implementation", libs.findLibrary("kotlin-stdlib").get())
         add("implementation", libs.findLibrary("slf4j-api").get())
         add("runtimeOnly",    libs.findLibrary("logback-classic").get())
-
-        add("testImplementation", platform(libs.findLibrary("junit-bom").get()))
-        add("testImplementation", libs.findLibrary("junit-jupiter").get())
-        add("testRuntimeOnly",    libs.findLibrary("junit-launcher").get())
-
-        add("testImplementation", libs.findLibrary("allure-junit5").get())
-        add("testRuntimeOnly",    libs.findLibrary("allure-playwright").get())
 
         if (project.name != "core") {
             add("implementation", project(":core"))

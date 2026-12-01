@@ -25,7 +25,7 @@ enum class DeviceProfile(
 
     enum class Engine { CHROMIUM, WEBKIT }
 
-    /** Viewport dọc; desktop lấy từ `SF_VIEWPORT`. Xoay ngang bằng `BasePage.setViewport(844, 390)`. */
+    /** Viewport dọc; desktop lấy từ `SF_VIEWPORT`. */
     val viewport: Pair<Int, Int> get() = fixedSize ?: EnvConfig.viewport
 
     companion object {

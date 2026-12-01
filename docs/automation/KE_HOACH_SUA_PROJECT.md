@@ -11,7 +11,6 @@ Ngày lập: 30/11/2026. Đây là bản thay thế bản Java cùng ngày.
   - Đầu mỗi module và đầu mỗi nhóm TC, đọc lại sheet bằng tool Google Sheets `get_values` (spreadsheetId `1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k`): đọc `Testcases!A1:A` để tìm header và dòng đầu, dòng cuối của module, rồi chỉ đọc `Testcases!A<đầu>:Y<cuối>`.
   - Lấy dòng có ô A = `TC_ID` làm header. Cột A là TC_ID, B–I là nội dung TC, R–Y là kết quả ROUND 1.
   - Lọc dòng theo tiền tố TC_ID của module.
-  - Các file `*_tu_sheet_3011.md` chỉ là bản chụp ngày 30/11. Không dùng khi đọc được sheet online.
 
 Chia 2 giai đoạn:
 

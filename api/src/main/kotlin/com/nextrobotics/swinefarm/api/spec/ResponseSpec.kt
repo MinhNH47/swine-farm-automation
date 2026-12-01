@@ -3,8 +3,6 @@ package com.nextrobotics.swinefarm.api.spec
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.nextrobotics.swinefarm.core.utils.TimeText
-import java.time.Instant
 
 /**
  * Đọc JSON response mà không giả định cấu trúc chưa có trong tài liệu API.
@@ -47,9 +45,6 @@ object ResponseSpec {
     /** true khi [obj] có giá trị chuỗi chứa [text]. */
     fun containsText(obj: JsonElement, text: String, ignoreCase: Boolean = false): Boolean =
         primitives(obj).any { it.contains(text, ignoreCase) }
-
-    /** Mọi giá trị trong [obj] đọc được thành thời điểm ISO-8601. */
-    fun instants(obj: JsonElement): List<Instant> = primitives(obj).mapNotNull { TimeText.parseInstant(it) }
 
     /** Token trong response đăng nhập: khóa `token`, `accessToken`… hoặc chuỗi dạng JWT. */
     fun findToken(json: JsonElement?): String? {

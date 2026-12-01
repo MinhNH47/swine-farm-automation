@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.pages.events
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import java.util.regex.Pattern
@@ -20,10 +19,6 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     /** true khi nút ← (link về /events có icon, nằm trước tiêu đề) hiện trong [timeoutMs]. */
     fun hasBackButton(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(backButton(), timeoutMs)
-
-    fun back() {
-        backButton().click()
-    }
 
     /**
      * Nút ←: link về /events có icon, không có chữ và không có title

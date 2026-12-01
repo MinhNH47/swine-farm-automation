@@ -1,5 +1,5 @@
 // MODULE: api
-// REST client (Playwright APIRequestContext) và MQTT publisher.
+// REST client (qua BaseApiClient của core) và MQTT publisher.
 // Root subprojects tự thêm project(':core').
 
 plugins {
@@ -9,9 +9,6 @@ plugins {
 dependencies {
     // data: payload event dùng cho MQTT
     implementation(project(":data"))
-
-    // Playwright: APIRequestContext, APIResponse
-    implementation(libs.playwright)
 
     // Gson: serialize payload, đọc response JSON
     implementation(libs.gson)

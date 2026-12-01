@@ -1,6 +1,6 @@
 // MODULE: tests
 // Test case theo module (tests/<module>), chạy bằng JUnit 6.
-// Root subprojects đã thêm: junit, allure-junit5, allure-playwright, project(':core').
+// Root subprojects tự thêm project(':core').
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -11,9 +11,12 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":api"))
 
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+
     // Playwright + Allure (allure-playwright, allure-junit5)
     testImplementation(libs.bundles.playwright)
-    testImplementation(libs.gson)
 }
 
 tasks.test {

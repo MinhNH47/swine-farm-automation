@@ -9,17 +9,14 @@ import java.nio.file.Paths
  * Cấu hình chạy test.
  *
  * Thứ tự đọc 1 khóa: System property → biến môi trường → file `.env`
- * (`ENV_FILE`, `./.env`, `../.env`) → classpath `env/<ENV>.env` → mặc định.
+ * (`ENV_FILE`, `./.env`, `../.env`) → mặc định.
  * Giá trị không bao giờ được ghi ra log.
  */
 object EnvConfig {
 
     private val log = LoggerFactory.getLogger(EnvConfig::class.java)
 
-    /** Tên môi trường cho file classpath `env/<ENV>.env`; chỉ đọc từ System property hoặc biến môi trường. */
-    val env: String = raw("ENV") ?: "staging"
-
-    private val fileValues: Map<String, String> by lazy { loadClasspathEnv() + loadDotEnv() }
+    private val fileValues: Map<String, String> by lazy { loadDotEnv() }
 
     // ── Đọc khóa ──────────────────────────────────────────────────────────────
 
@@ -77,7 +74,6 @@ object EnvConfig {
     val traceDir: String = "$REPORTS_DIR/traces"
     val screenshotDir: String = "$REPORTS_DIR/screenshots"
     val videoDir: String = "$REPORTS_DIR/videos"
-    val allureResultsDir: String = "$REPORTS_DIR/allure-results"
 
     /** Tài khoản của [role]; chỉ đọc khi được gọi để test không cần tài khoản vẫn chạy được. */
     fun credentials(role: Role): Credentials =
@@ -101,11 +97,6 @@ object EnvConfig {
         }
         log.info("Đọc cấu hình từ {}", file.toAbsolutePath().normalize())
         return parse(Files.readAllLines(file, Charsets.UTF_8))
-    }
-
-    private fun loadClasspathEnv(): Map<String, String> {
-        val stream = EnvConfig::class.java.classLoader.getResourceAsStream("env/$env.env") ?: return emptyMap()
-        return stream.use { parse(it.reader(Charsets.UTF_8).readLines()) }
     }
 
     /** Đọc dòng `KEY=VALUE`; bỏ dòng trống, dòng `#`, tiền tố `export`, dấu nháy bao quanh. */

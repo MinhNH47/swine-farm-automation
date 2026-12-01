@@ -15,7 +15,6 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions
-import org.junit.jupiter.api.assertAll
 
 /**
  * Lớp cha của mọi test class: page object dùng chung, đăng nhập, gửi event MQTT, lấy token.
@@ -77,14 +76,4 @@ abstract class AppTest : BaseTest() {
             token!!
         }
 
-    /** Mục menu [name] đang chọn: nền `#155DFC`, chữ trắng. */
-    protected fun assertMenuActive(name: String) {
-        val bg = navBar.menuBackground(name)
-        val text = navBar.menuTextColor(name)
-        assertAll(
-            "Mục \"$name\" đang chọn",
-            { assertTrue(bg.matches(NavBarPage.ACTIVE_BG)) { "Nền \"$name\" là $bg, cần ${NavBarPage.ACTIVE_BG}" } },
-            { assertTrue(text.matches(NavBarPage.ACTIVE_TEXT)) { "Chữ \"$name\" là $text, cần ${NavBarPage.ACTIVE_TEXT}" } },
-        )
-    }
 }

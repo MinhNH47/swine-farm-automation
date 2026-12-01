@@ -91,11 +91,6 @@ object DriverManager {
         return page
     }
 
-    /** Chuyển thao tác sang [page] (tab đã mở trong session). */
-    fun switchTo(page: Page) {
-        session.page = page
-    }
-
     /** Chuyển sang tab thứ [index] (tính từ 0) của context hiện tại và đưa tab lên trước. */
     fun switchToTab(index: Int): Page {
         val pages = session.context.pages()
@@ -103,37 +98,6 @@ object DriverManager {
         session.page = pages[index]
         session.page.bringToFront()
         return session.page
-    }
-
-    /**
-     * Mở context mới với múi giờ [timezoneId], chép storageState (phiên đăng nhập, localStorage)
-     * và URL hiện tại sang. Context cũ đóng lại; trace tiếp tục ở context mới.
-     */
-    fun reopenContext(timezoneId: String): Page {
-        val s = session
-        val state = s.context.storageState()
-        val url = s.page.url()
-        val old = s.context
-        val ctx = newContext(s.browser, s.profile, s.language, timezoneId, state, s)
-        BrowserConfig.stopTracing(old, "", save = false)
-        BrowserConfig.startTracing(ctx)
-        if (old !== s.primaryContext) s.extraContexts.remove(old)
-        runCatching { old.close() }
-        s.context = ctx
-        s.page = ctx.newPage()
-        if (url.startsWith("http")) s.page.navigate(url)
-        return s.page
-    }
-
-    /** Chạy [block] trong context riêng (không chung phiên đăng nhập), đóng context khi xong. */
-    fun <T> runInIsolatedContext(block: (Page) -> T): T {
-        val s = session
-        val ctx = newContext(s.browser, s.profile, s.language, EnvConfig.timezone, null, s)
-        return try {
-            block(ctx.newPage())
-        } finally {
-            runCatching { ctx.close() }
-        }
     }
 
     /**
@@ -177,19 +141,6 @@ object DriverManager {
         } catch (_: TimeoutError) {
             false
         }
-
-    /** Chờ response đầu tiên thỏa [predicate] (kể cả response đã ghi trước đó); null khi hết giờ. */
-    fun waitForNetwork(
-        timeoutMs: Number = EnvConfig.defaultTimeoutMs,
-        predicate: (NetworkRecorder.Entry) -> Boolean,
-    ): NetworkRecorder.Entry? {
-        var found: NetworkRecorder.Entry? = null
-        waitUntil(timeoutMs) {
-            found = session.network.entries().firstOrNull(predicate)
-            found != null
-        }
-        return found
-    }
 
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 

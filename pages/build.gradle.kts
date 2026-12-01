@@ -1,5 +1,5 @@
 // MODULE: pages
-// Page Object Model — depend vào core để dùng BasePage, DriverManager, WaitUtils.
+// Page Object Model — depend vào core để dùng BasePage, DriverManager.
 // Root subprojects tự thêm project(':core').
 
 plugins {

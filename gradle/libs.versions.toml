@@ -10,11 +10,8 @@ junit  = "6.1.0"
 # MQTT
 hivemq = "1.4.2"
 
-# Tiện ích & dữ liệu
-gson      = "2.14.0"
-datafaker = "2.5.4"
-# postgresql = "42.7.11"
-# poi        = "5.5.1"
+# JSON
+gson = "2.14.0"
 
 # Báo cáo
 allure = "2.35.2"
@@ -29,11 +26,7 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 
 
 [libraries]
-# --- Kotlin ---
-kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk8" }
-kotlin-test   = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
-
-# --- JUnit 5 ---
+# --- JUnit 6 ---
 junit-bom      = { module = "org.junit:junit-bom",                       version.ref = "junit" }
 junit-jupiter  = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
@@ -42,12 +35,8 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
 hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemq" }
 
-# --- Tiện ích & dữ liệu ---
-gson      = { module = "com.google.code.gson:gson",   version.ref = "gson" }
-datafaker = { module = "net.datafaker:datafaker",     version.ref = "datafaker" }
-# postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
-# poi        = { module = "org.apache.poi:poi",        version.ref = "poi" }
-# poi-ooxml  = { module = "org.apache.poi:poi-ooxml",  version.ref = "poi" }
+# --- JSON ---
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 # --- Báo cáo Allure ---
 allure-junit5     = { module = "io.qameta.allure:allure-junit-platform", version.ref = "allure" }
@@ -60,4 +49,3 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 
 [bundles]
 playwright = ["playwright", "allure-playwright", "allure-junit5"]
-# poi = ["poi", "poi-ooxml"]

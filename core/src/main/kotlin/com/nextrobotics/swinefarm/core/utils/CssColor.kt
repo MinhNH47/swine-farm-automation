@@ -13,7 +13,6 @@ object CssColor {
 
     data class Rgba(val r: Int, val g: Int, val b: Int, val a: Int, val raw: String) {
         val hex: String get() = "#%02X%02X%02X".format(r, g, b)
-        val isTransparent: Boolean get() = a == 0
 
         /** So với mã hex của TC (`#155DFC`), sai số [tolerance] mỗi kênh. */
         fun matches(expectedHex: String, tolerance: Int = 2): Boolean {

@@ -328,8 +328,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val ACTIVE_BG = "#155DFC"
         const val ACTIVE_TEXT = "#FFFFFF"
         const val INACTIVE_TEXT = "#CAD5E2"
-        const val SIDEBAR_BG = "#0F172B"
-        const val EXPANDED_WIDTH = 256.0
         const val COLLAPSED_MAX_WIDTH = 120.0
         const val PRODUCT_NAME = "CP Swine Farm System"
 

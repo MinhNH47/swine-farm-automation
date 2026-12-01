@@ -102,14 +102,6 @@ abstract class BaseTest {
     /** Path main frame đã đi qua, theo thứ tự. */
     protected fun visitedPaths(): List<String> = DriverManager.session.network.visitedPaths()
 
-    /** Chờ response `/api` có [method] và path khớp [pathRegex]; null khi hết giờ. */
-    protected fun awaitApiCall(
-        method: String,
-        pathRegex: Regex,
-        timeoutMs: Number = EnvConfig.defaultTimeoutMs,
-    ): NetworkRecorder.Entry? =
-        DriverManager.waitForNetwork(timeoutMs) { it.method.equals(method, true) && pathRegex.matches(it.path) }
-
     // ── Tab, context ──────────────────────────────────────────────────────────
 
     /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
@@ -130,9 +122,6 @@ abstract class BaseTest {
     protected fun switchToTab(index: Int) {
         DriverManager.switchToTab(index)
     }
-
-    /** Mở lại context với múi giờ [timezoneId], giữ phiên đăng nhập và URL hiện tại. */
-    protected fun reopenWithTimezone(timezoneId: String): Page = DriverManager.reopenContext(timezoneId)
 
     // ── Điều kiện chạy ────────────────────────────────────────────────────────
 

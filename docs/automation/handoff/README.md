@@ -16,7 +16,10 @@ Claude viết code ở `D:\Java\Project\SwineFarm`. Codex review ở worktree `D
 Ngày: <dd/mm/yyyy> · Đọc sheet lúc: <giờ> · Dòng sheet: <đầu>–<cuối>
 
 ## Testcase (chép nguyên cột B–I từ sheet)
-| TC_ID | <tên cột B> | … | <tên cột I> |
+Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
+### <TC_ID> · <Scenario Type>
+**Test Scenario:** … · **Pre-condition:** … · **Data input:** … · **Steps:** … · **Expected result:** …
+(nội dung nhiều dòng đặt trong khối ``` để giữ nguyên xuống dòng)
 
 ## File đã thêm hoặc sửa
 - `<đường dẫn>`: <làm gì>

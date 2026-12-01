@@ -21,6 +21,7 @@
 ## Chạy test
 - Chạy 1 class: `gradlew.bat :tests:test --tests "*LayoutUxUiTest"`; 1 TC: `--tests "*LayoutUxUiTest.TCUXUI_001"`.
 - Cấu hình lấy từ `.env` ở gốc project (mẫu: `.env.example`). Báo cáo ghi vào `reports/`.
+- Report Allure HTML: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`.
 
 ## Bảo mật
 - Không đọc, in, chép hay trích nội dung `.env`; test tự nạp file này qua `EnvConfig`.

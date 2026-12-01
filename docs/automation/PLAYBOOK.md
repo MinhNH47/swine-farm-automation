@@ -13,7 +13,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Chờ
 
 - [PB-002] Chờ bằng waitFor, waitForURL, waitForCondition, không dùng Thread.sleep, vì Playwright Java chỉ xử lý sự kiện khi đang gọi API của nó · Phạm vi: chung · Bằng chứng: TCUXUI nhóm 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
-- [PB-009] Sau khi bấm mục menu, chờ tối đa 2 giây cho nền mục chuyển màu xong rồi mới đọc màu; đọc giữa hiệu ứng ra màu có alpha < 255 · Phạm vi: NavBarPage · Bằng chứng: TCUXUI_008, run 20261130-1707 lần 3–5 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
+- [PB-009] Sau khi bấm mục menu hoặc nút ngôn ngữ "EN" / "VI", chờ tối đa 2 giây cho nền chuyển màu xong (alpha = 255) rồi mới đọc màu; đọc giữa hiệu ứng ra màu có alpha < 255 · Phạm vi: NavBarPage · Bằng chứng: TCUXUI_008, run 20261130-1707 lần 3–5; TCUXUI_004 run 20261201-1035 (nền nút VI a=45, sửa xong pass 2/2) · Có ích: 2 · Có hại: 0 · Cập nhật: 01/12/2026
 - [PB-013] URL rời /login trước khi SPA vẽ xong khung trang; sau đăng nhập chờ navigation hoặc chuông hiện, không kiểm ngay · Phạm vi: AppTest, LayoutPage · Bằng chứng: TCUXUI_010, run 20261130-1707 lần 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 
 ## Dữ liệu và MQTT

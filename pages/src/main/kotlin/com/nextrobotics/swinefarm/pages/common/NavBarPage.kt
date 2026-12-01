@@ -234,11 +234,15 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     fun languageButtonBox(code: String): BoundingBox? = boxOf(languageButton(code))
 
-    /** Bấm nút ngôn ngữ [code] (`EN` / `VI`) và chờ menu đổi sang ngôn ngữ đó. */
-    fun switchLanguage(code: String) {
+    /**
+     * Bấm nút ngôn ngữ [code] (`EN` / `VI`), chờ menu đổi sang ngôn ngữ đó, rồi chờ tối đa [settleMs]
+     * cho nền nút chuyển màu xong (hết trong suốt). Không khẳng định gì: test tự kiểm màu sau đó.
+     */
+    fun switchLanguage(code: String, settleMs: Number = 2_000) {
         languageButton(code).click()
         val expected = if (code.equals("VI", true)) MENU_VI.first() else MENU_EN.first()
         waitUntil(5_000) { menuNames().firstOrNull() == expected || isCollapsed() }
+        waitUntil(settleMs) { languageButtonBackground(code).a == 255 }
     }
 
     fun languageButtonBackground(code: String): CssColor.Rgba = colorOf(languageButton(code), "background-color")

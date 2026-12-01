@@ -4,6 +4,23 @@
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.allure)
+}
+
+// Report HTML: gradlew.bat :tests:allureReport (ghi ra tests/build/reports/allure-report) hoặc :tests:allureServe (mở trình duyệt).
+// Adapter (allure-junit-platform, allure-playwright) đã khai báo trong bundle playwright nên tắt phần tự cấu hình.
+allure {
+    version.set(libs.versions.allure.report.get())
+    adapter {
+        autoconfigure.set(false)
+        aspectjWeaver.set(false)
+        resultsDir.set(rootProject.layout.projectDirectory.dir("reports/allure-results"))
+    }
+}
+
+// Ghi đè report cũ mỗi lần dựng (Allure 2 từ chối ghi vào thư mục đã có report)
+tasks.withType<io.qameta.allure.gradle.report.tasks.AllureReport>().configureEach {
+    clean.set(true)
 }
 
 dependencies {

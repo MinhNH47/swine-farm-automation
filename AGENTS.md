@@ -68,6 +68,11 @@
 - Page object: `locator.isVisible` đã trả false khi không có phần tử, không viết thêm `count() > 0 &&`; locator dùng 2 lần trở lên thì tách hàm private.
 - Hằng số, chuỗi của TC (màu, nhãn, path) đặt trong `companion object` của page hoặc test, không lặp chuỗi.
 
+## Git (áp dụng cho Claude và ChatGPT/Codex)
+- Commit message (tiêu đề, thân, trailer) và mô tả PR không ghi công hay nhắc tới AI: không có dòng `Co-Authored-By`, `Generated with …`, `Signed-off-by` của agent; không nhắc tên Claude, ChatGPT, Codex, Anthropic, OpenAI.
+- Tác giả, người commit là tài khoản git đã cấu hình trên máy (`git config user.name`, `user.email`); không đổi, không truyền `--author`.
+- Commit message chỉ mô tả thay đổi trong code, tài liệu (ví dụ "Automate TCLOG_008–016", "Fix sidebar wait in TCUXUI_012"), không ghi ai viết hay ai review.
+
 ## Không được làm
 - Không hardcode URL/credential trong test file
 - Không gọi trực tiếp Playwright (`Page`, `Locator`) từ test class (phải qua Page Object)

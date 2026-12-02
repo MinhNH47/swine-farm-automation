@@ -64,3 +64,44 @@ Test dùng page object thay cho gọi Playwright trực tiếp, dùng helper ch�
 ## Việc tiếp theo cho ChatGPT
 
 Sửa R1 và R2 rồi xác minh tín hiệu Camera Wall cho R3. Chạy lại nhóm và bàn giao commit mới. Rin cần chốt mã camera test cho 002, 003, 005 và thời hạn phiên T đã cấu hình cho 006. Truy nguồn bước 8 của 001 bằng thông tin lỗi đã lọc, sau đó chuyển kết quả 004, 007, 008 cho dev theo Expected trên sheet.
+
+## Lượt 2
+
+Commit `fe8fc934a174da778dd3d4a7e46481ca442741f2` · Ngày 02/12/2026 · Kết luận **Cần sửa** (R4)
+
+Đọc lại `Testcases!A1:A573` và `Testcases!A107:I125` lúc 23:12 (GMT+7). Header dòng 29 và các ô A–I của module trùng lần review trước. Worktree review checkout detached đúng commit. `:tests:compileTestKotlin --rerun --no-build-cache` đạt. Chạy tám ca theo tag `TCNAV`, rồi chạy lại 004, 007, 008 hai lần bằng `--tests` và `--rerun`. Chạy kèm 001 vì ca này đã Fail ở worktree code trên cùng commit.
+
+### Kết quả chạy
+
+Lượt nhóm có **1 Pass · 3 Fail · 0 Skip · 4 Blocked**. TCNAV_001 Fail ở cả hai lượt chạy lại. Các lỗi Console của 001 xuất hiện không ổn định qua các lượt, cùng một commit.
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCNAV_001 | Pass | Fail | Fail | Bước 8 ghi 2 và 3 lỗi Console, 0 exception JS ở hai lượt chạy lại. Lượt code thấy `Failed to fetch`, nguồn và nguyên nhân chưa xác định. |
+| TCNAV_002 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_003 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_004 | Fail | Fail | Fail | Bước 4 quay lại Camera Management thay vì Dashboard. Lỗi sản phẩm. |
+| TCNAV_005 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_006 | Blocked | — | — | Thiếu `SF_SESSION_TTL_MINUTES`. |
+| TCNAV_007 | Fail | Fail | Fail | Bước 2 có lỗi kỹ thuật, bước 3 thiếu nút hoặc link về Dashboard. Lỗi sản phẩm. |
+| TCNAV_008 | Fail | Fail | Fail | Bước 2 có lỗi kỹ thuật và thiếu điều khiển về Dashboard. Lỗi sản phẩm tại điểm đã chạy. |
+
+`Secret scan: đạt` với 4 khóa trước commit review và sau các lượt test. Phần sửa chỉ bổ sung dữ liệu DOM về tile và 404 ở bộ nhớ. Kiểm không thấy thay đổi đường lưu trace, screenshot, video hoặc thông tin xác thực. Artifacts của phiên TCNAV vẫn được tắt như lượt 1.
+
+### Kiểm lại R1–R3
+
+| Mã | Kết quả | Bằng chứng |
+|---|---|---|
+| R1 | Đã xử lý | Locator thoát khỏi navigation, tìm link hoặc nút trong khối chứa heading 404 và dùng cùng locator để đo viewport và click. Trong môi trường test, 007 và 008 báo thiếu điều khiển ở đúng khối 404. |
+| R2 | Đã xử lý | 008 yêu cầu heading 404 hiển thị, giữ đúng path và kiểm lỗi kỹ thuật. Bước 2 trên môi trường test bắt được lỗi kỹ thuật, các bước 3/4 chưa chạy qua bước 2. |
+| R3 | Đã bổ sung tín hiệu sau F5 | Camera Wall đọc từng tile có tên/vị trí, lỗi trực quan, trạng thái offline và video đã có khung hình. Điều kiện sau F5 phân biệt placeholder với luồng sẵn sàng và phát hiện mất luồng đang phát. Chưa chạy trọn 002 vì thiếu camera seed. Giữ R4 để bước F5 vẫn thực hiện khi thành phần Camera Wall ban đầu gặp lỗi. |
+
+### Lỗi
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R4 | Cao | Logic | `NavigationTest.kt:117–124` | `assumeTrue` trước F5 đòi ít nhất một tile Streaming và tất cả đã Streaming/Offline. Sheet chỉ quy định có event seed và camera được cấp. Tile lỗi hoặc đang chờ có thể khiến bước 6 kết thúc Blocked trước khi kiểm F5, và một màn hình có toàn tile Offline ổn định cũng bị loại. | Khi 002 qua các bước seed, mở Camera Wall có placeholder, luồng chờ hoặc lỗi rồi để hết timeout. Bộ lọc không thực hiện F5 hay kiểm kết quả tải lại. Khảo sát của worktree code ghi 16 tile chờ và 1 tile Offline/No Signal. | Chụp định danh và trạng thái tile đã quan sát được trước reload, thực hiện F5 và giữ assertion về tải lại, lỗi hiển thị và các luồng đang phát. Dùng kết quả runtime để phân loại lỗi sản phẩm hoặc phụ thuộc môi trường. |
+
+### Việc tiếp theo
+
+Sửa R4, chạy kiểm trên commit mới và giữ nguyên Expected. Rin cần cấp `SF_CAMERA_ID` cho 002, 003, 005 và giá trị `SF_SESSION_TTL_MINUTES` đã cấu hình cho 006. Dev cần kiểm lỗi sản phẩm 004, 007, 008 và xác định nguồn `Failed to fetch` của 001.

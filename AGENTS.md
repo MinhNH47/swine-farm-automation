@@ -7,6 +7,7 @@
 - Từ 02/12/2026 mỗi module có 2 topic:
   - **Topic code — ChatGPT**: đọc TC trên Google Sheet, viết và sửa code, chạy thử, viết file bàn giao `docs/automation/handoff/<MÃ_NHÓM>.md` (mẫu A), commit trên nhánh của module (không push), giữ `docs/automation/PLAYBOOK.md` và `docs/automation/TRANG_THAI.md`.
   - **Topic review — Claude**: review commit được báo (bảo mật, luồng code, logic, đối chiếu từng bước với sheet), chạy test kiểm chứng, phân loại TC lỗi, kết luận Đạt / Cần sửa và giao việc tiếp theo trong `docs/automation/handoff/REVIEW_<MÃ_NHÓM>.md` (mẫu B). Không sửa code của topic code; chỉ commit file REVIEW. Đề xuất cho PLAYBOOK ghi trong file REVIEW.
+- Tạm thời từ 02/12/2026 (Claude nghỉ): ChatGPT làm cả topic code và topic review theo `docs/automation/handoff/PROMPT_CHATGPT_SOLO.md`, vẫn tách bước code và bước review.
 - Mỗi topic dùng 1 worktree riêng. Topic review không checkout, không chạy Gradle trong worktree của topic code đang làm dở (chạy kiểm ở worktree hoặc bản clone riêng).
 - Quy trình bàn giao, mẫu file và checklist review: `docs/automation/handoff/README.md`.
 

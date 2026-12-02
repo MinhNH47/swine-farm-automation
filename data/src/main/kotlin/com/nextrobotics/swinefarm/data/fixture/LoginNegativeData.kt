@@ -12,8 +12,8 @@ object LoginNegativeData {
     val USERNAME_LENGTHS = linkedMapOf(
         5 to "abcde@example.com",
         6 to "abcdef@example.com",
-        30 to "loginboundarysampleonlyabcdefg@example.com",
-        31 to "loginboundarysampleonlyabcdefgh@example.com",
+        30 to "abcdefghij0123456789abcdefghij@example.com",
+        31 to "abcdefghij0123456789abcdefghijk@example.com",
     )
     val INVALID_DOTS = listOf("abc..def@example.com", ".abcdef@example.com", "abcdef.@example.com", "abc_def@example.com")
     const val VALID_SINGLE_DOT = "abc.def1@example.com"

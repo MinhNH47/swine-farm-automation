@@ -27,7 +27,7 @@ object BrowserConfig {
         return options
     }
 
-    fun contextOptions(profile: DeviceProfile): Browser.NewContextOptions {
+    fun contextOptions(profile: DeviceProfile, captureVisualArtifacts: Boolean): Browser.NewContextOptions {
         val (w, h) = profile.viewport
         val options = Browser.NewContextOptions()
             .setViewportSize(w, h)
@@ -38,7 +38,7 @@ object BrowserConfig {
         if (profile.hasTouch) options.setHasTouch(true)
         profile.deviceScaleFactor?.let { options.setDeviceScaleFactor(it) }
         profile.userAgent?.let { options.setUserAgent(it) }
-        if (EnvConfig.recordVideo) {
+        if (captureVisualArtifacts && EnvConfig.recordVideo) {
             options.setRecordVideoDir(Paths.get(EnvConfig.videoDir)).setRecordVideoSize(w, h)
         }
         return options
@@ -47,7 +47,7 @@ object BrowserConfig {
     /** Dùng cấu hình chung của browser/context cho Chromium mở lại với cùng hồ sơ. */
     fun persistentContextOptions(profile: DeviceProfile): BrowserType.LaunchPersistentContextOptions {
         val launch = launchOptions(profile)
-        val context = contextOptions(profile)
+        val context = contextOptions(profile, captureVisualArtifacts = false)
         return BrowserType.LaunchPersistentContextOptions().apply {
             args = launch.args
             channel = launch.channel
@@ -69,9 +69,9 @@ object BrowserConfig {
         page.setDefaultNavigationTimeout(EnvConfig.defaultTimeoutMs.toDouble())
     }
 
-    fun startTracing(context: BrowserContext) {
+    fun startTracing(context: BrowserContext, captureVisualArtifacts: Boolean) {
         if (!EnvConfig.trace) return
-        context.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(false))
+        context.tracing().start(Tracing.StartOptions().setScreenshots(captureVisualArtifacts).setSnapshots(true).setSources(false))
     }
 
     /**

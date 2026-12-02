@@ -46,4 +46,6 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-019] Che và quét mọi biến thể hoa thường của mật khẩu ở dạng nguyên văn, escape JSON và mã hóa URL. Xóa trace khi còn khớp sau khi che hoặc khi xử lý lỗi · Phạm vi: core, tests · Bằng chứng: ba test hồi quy SecretCaseMatchingTest Pass, TCLOG_008 chạy với SF_TRACE=false và Pass · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
+- [PB-021] Test có thể hiển thị dữ liệu nhạy cảm dùng `BaseTest.captureVisualArtifacts = false` để tắt ảnh lỗi, frame ảnh trong trace và video. Trace dữ liệu vẫn lưu qua `BrowserConfig.stopTracing` và che theo PB-015 · Phạm vi: TCLOG, core · Bằng chứng: TCLOG_001 bật cả trace và video, ZIP có dữ liệu trace và 0 frame, 0 video mới; `secretScan` đạt · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Đã bỏ

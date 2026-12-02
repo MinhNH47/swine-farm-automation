@@ -147,3 +147,18 @@ Lượt đầu dừng ở bước đóng WebKit sau TCLOG_028. Thread dump xác 
 | 018, 019 | Ngoài lượt chạy | Tag `manual`, cần xác nhận các điều kiện ở trên. |
 
 Báo cáo Gradle ở `tests/build/reports/tests/test/index.html`. Log lượt chạy lại ở `reports/tclog-review-final.log`.
+
+### Lượt tiếp theo · R5, LayoutPage và bảo vệ ảnh khi chạy TCLOG
+
+Đọc lại `Testcases!A41:I71` lúc 17:36 ICT ngày 02/12/2026. Header ở dòng 29, nhóm gồm TCLOG_001–031. TCLOG_013 lấy đúng hai giá trị 30/31 ký tự từ `Testcases!G53` sau khi đồng bộ cấu hình kiểm thử của worktree. Không đưa giá trị dữ liệu nguồn vào bàn giao.
+
+| Mục | Kết quả xử lý |
+|---|---|
+| R5 | Đã khôi phục hai giá trị theo sheet. TCLOG_013 Pass và `secretScan` đạt. |
+| LayoutPage | Đưa `openMobileMenu`, `mobileMenuVisible`, `sessionExpiredNoticeVisible` lên trên mục Locator. Thân ba phương thức giữ nguyên. |
+| Bảo mật | `LoginSessionTest` tắt chụp ảnh lỗi, ghi frame ảnh trong trace và ghi video bằng `captureVisualArtifacts`. Cờ dùng chung cho context chính và context phụ. Trace dạng dữ liệu vẫn qua `BrowserConfig.stopTracing` và `TraceRedactor`. |
+| R2 | Còn mở. TCLOG_026 giữ `partial`. Bước 2–5 và Request 1–2 nguyên văn chưa được tự động hóa. Chờ chốt phạm vi nghiệm thu. |
+
+Lượt toàn nhóm sau R5 và đổi vị trí hàm vào lúc 17:37–17:40 ICT chạy với `-PincludeTags=TCLOG -PSF_TRACE=false -PSF_RECORD_VIDEO=false -PSF_HEADLESS=true --offline`. Kết quả **20 Pass · 8 Fail · 1 Skip**, tiếp tục loại hai ca `manual` 018 và 019. Danh sách Fail giữ ở TCLOG_001, 006, 016, 017, 021, 026, 029, 030 với cùng kết quả trong bảng trên. TCLOG_010 vẫn Skip do thiếu `SF_OP8_USER`. `Secret scan: đạt`.
+
+Sau thay đổi bảo mật, lượt riêng TCLOG_001 bật `SF_TRACE` và `SF_RECORD_VIDEO` kết thúc với lỗi Console đã ghi nhận. Lượt này không điền thông tin đăng nhập. Trace lưu sau khi che có dữ liệu, 0 `screencast-frame`, 0 video mới và `secretScan` đạt. Lượt review độc lập sẽ kiểm lại toàn nhóm trên commit chứa cả hai thay đổi. Log topic code ở `reports/tclog-solo-code.log` và `reports/tclog-solo-visual-artifacts.log`.

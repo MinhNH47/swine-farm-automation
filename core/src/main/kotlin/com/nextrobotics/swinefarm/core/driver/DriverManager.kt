@@ -26,6 +26,7 @@ object DriverManager {
         val profile: DeviceProfile,
         /** Mã `cpf_lang` đặt trước khi mở trang; null thì không đặt. */
         val language: String?,
+        internal val captureVisualArtifacts: Boolean,
         val context: BrowserContext,
     ) {
         lateinit var page: Page
@@ -44,7 +45,7 @@ object DriverManager {
 
     // ── Vòng đời ──────────────────────────────────────────────────────────────
 
-    fun start(profile: DeviceProfile, language: String?) {
+    fun start(profile: DeviceProfile, language: String?, captureVisualArtifacts: Boolean) {
         if (holder.get() != null) stop()
         log.debug("Khởi tạo Playwright ({}) cho luồng {}", profile, Thread.currentThread().name)
         val playwright = Playwright.create()
@@ -54,11 +55,11 @@ object DriverManager {
                 DeviceProfile.Engine.WEBKIT -> playwright.webkit()
             }
             val browser = type.launch(BrowserConfig.launchOptions(profile))
-            val context = newContext(browser, profile, language)
-            val session = Session(playwright, browser, profile, language, context)
+            val context = newContext(browser, profile, language, captureVisualArtifacts)
+            val session = Session(playwright, browser, profile, language, captureVisualArtifacts, context)
             holder.set(session)
             wire(session, context)
-            BrowserConfig.startTracing(context)
+            BrowserConfig.startTracing(context, captureVisualArtifacts)
             session.page = context.newPage()
         } catch (e: Exception) {
             holder.remove()
@@ -104,7 +105,7 @@ object DriverManager {
      */
     fun newSecondSession(): Page {
         val s = session
-        val ctx = newContext(s.browser, s.profile, s.language)
+        val ctx = newContext(s.browser, s.profile, s.language, s.captureVisualArtifacts)
         wire(s, ctx)
         s.extraContexts += ctx
         return ctx.newPage()
@@ -126,8 +127,13 @@ object DriverManager {
 
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 
-    private fun newContext(browser: Browser, profile: DeviceProfile, language: String?): BrowserContext {
-        val ctx = browser.newContext(BrowserConfig.contextOptions(profile))
+    private fun newContext(
+        browser: Browser,
+        profile: DeviceProfile,
+        language: String?,
+        captureVisualArtifacts: Boolean,
+    ): BrowserContext {
+        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, captureVisualArtifacts))
         if (!language.isNullOrEmpty()) ctx.addInitScript(langScript(language))
         return ctx
     }

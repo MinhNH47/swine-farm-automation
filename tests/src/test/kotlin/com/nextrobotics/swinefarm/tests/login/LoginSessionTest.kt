@@ -37,7 +37,7 @@ import java.util.Locale
 @UiLanguage("")
 class LoginSessionTest : AppTest() {
     /** Màn hình lúc lỗi có thể còn form đăng nhập đã điền tài khoản. */
-    override val captureFailureScreenshot: Boolean get() = false
+    override val captureVisualArtifacts: Boolean get() = false
 
     private val layout = LayoutPage()
 

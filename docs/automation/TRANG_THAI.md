@@ -109,7 +109,7 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. TCLOG chờ review lại nhánh `tclog-n2-n5`. TCLOG_026 còn phạm vi `partial`. TCLOG_013 chờ đồng bộ cấu hình mật khẩu của worktree trước khi đưa dữ liệu 30/31 ký tự từ Testcases vào code. TCLOG_010 cần hai tài khoản Operator ở đúng biên. TCLOG_018–019 chạy riêng sau khi xác nhận TTL.
+8. TCLOG chờ review lại nhánh `tclog-n2-n5`. TCLOG_026 còn phạm vi `partial`. Đã khôi phục dữ liệu 30/31 ký tự của TCLOG_013 theo Testcases trên cấu hình mới và chạy Pass. TCLOG tắt ảnh lỗi, frame trace và video theo PB-021. TCLOG_010 cần hai tài khoản Operator ở đúng biên. TCLOG_018–019 chạy riêng sau khi xác nhận TTL.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

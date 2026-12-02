@@ -129,14 +129,14 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
     /** true khi vùng nội dung không có chữ. */
     fun isContentBlank(): Boolean = content().count() == 0 || content().innerText().isBlank()
 
-    // ── Locator ───────────────────────────────────────────────────────────────
-
     fun openMobileMenu() = mobileMenu().click()
 
     fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
 
     fun sessionExpiredNoticeVisible(): Boolean =
         page.getByText(SESSION_EXPIRED).first().isVisible
+
+    // ── Locator ───────────────────────────────────────────────────────────────
 
     private fun mobileMenu(): Locator =
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))

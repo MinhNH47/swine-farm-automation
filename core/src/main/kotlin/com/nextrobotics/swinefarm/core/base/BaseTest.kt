@@ -61,11 +61,11 @@ abstract class BaseTest {
         val profile = DeviceProfile.fromTags(testInfo.tags)
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
-        DriverManager.start(profile, language)
+        DriverManager.start(profile, language, captureVisualArtifacts)
     }
 
-    /** Tắt ở class test mà màn hình lúc lỗi có thể hiện dữ liệu nhạy cảm. */
-    protected open val captureFailureScreenshot: Boolean get() = true
+    /** Tắt ảnh lỗi, ảnh trong trace và video cho test có thể hiện dữ liệu nhạy cảm. */
+    protected open val captureVisualArtifacts: Boolean get() = true
 
     @AfterEach
     fun stopSession(testInfo: TestInfo) {
@@ -74,11 +74,11 @@ abstract class BaseTest {
         try {
             if (isFailed) {
                 log.warn("✗ {}", testInfo.displayName)
-                if (captureFailureScreenshot) attachScreenshot()
+                if (captureVisualArtifacts) attachScreenshot()
             } else {
                 log.info("✔ {}", testInfo.displayName)
             }
-            val videoPath = runCatching { page.video()?.path() }.getOrNull()
+            val videoPath = if (captureVisualArtifacts) runCatching { page.video()?.path() }.getOrNull() else null
             BrowserConfig.stopTracing(context, testId, save = isFailed)
             runCatching { context.close() } // đóng để Playwright ghi xong video
             if (videoPath != null) {

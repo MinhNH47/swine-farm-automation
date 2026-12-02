@@ -72,7 +72,7 @@ class NavigationMobileTest : NavScenarioTest() {
             "Bước 2: tải lại không đi qua Dashboard hay đăng nhập")
 
         val response = readEventList(3, limit = 1, token = tokenOf())
-        val latest = NavEventSpec.first(response)
+        val latest = NavEventSpec.firstItem(response)
         assertNotNull(latest, "Bước 3: API trả một event mới nhất trong items[0]")
         val latestTime = latest.time
         assertNotNull(latestTime, "Bước 3: item mới nhất có thời điểm phát hiện")
@@ -91,8 +91,8 @@ class NavigationMobileTest : NavScenarioTest() {
         layout.navigate(MISSING_PATH)
         val left = ROUTE_TIMEOUT_MS - NANOSECONDS.toMillis(System.nanoTime() - opened)
         assertTrue(left > 0 && notFound.waitUntil(left) {
-            notFound.hasNotFoundHeading() && notFound.currentPath() == MISSING_PATH
-        }, "Bước 4: hiện trang 404 của đường dẫn yêu cầu trong tối đa 10 giây")
+            notFound.currentPath() == MISSING_PATH && notFound.hasNotFoundHeading() && notFound.hasEnglishMessage()
+        }, "Bước 4: trang 404 đúng đường dẫn, có thông báo không tìm thấy bằng tiếng Anh trong tối đa 10 giây")
         assertAll(
             { assertFalse(notFound.hasTechnicalError(), "Bước 4: hiện trang 404 của sản phẩm") },
             { check404Layout(4, notFound) },

@@ -26,6 +26,10 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-023] Khi kiểm đổi timezone mà phải giữ phiên, tạo BrowserContext với timezone chỉ định và truyền storage state trong bộ nhớ. Xác nhận UTC offset của browser và reload theo TC · Phạm vi: TCNAV_011 · Bằng chứng: khảo sát 02/12/2026 đổi +07 → +09 → +07 và giữ phiên · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 - [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: TCNAV_012, 013, 018, 019 · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
+- [PB-026] Kiểm điều kiện lọc theo nút hoặc option thực đang chọn trên UI. Locator date rỗng không đủ để khẳng định đang xem All time · Phạm vi: TCNAV_010 · Bằng chứng: R1, HTML kiểm riêng ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-027] Khi Expected nêu vị trí ngày giờ ở bên phải dòng chuông, dùng box của dòng ngày, dòng giờ và mô tả trong cùng mục · Phạm vi: TCNAV_009 · Bằng chứng: R3, kiểm HTML vị trí trái/phải ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-028] Chụp số Tổng camera sau khi đã thấy dữ liệu tải và có dòng fixture. Tránh dùng số 0 trong lúc trang mới vẽ heading · Phạm vi: TCNAV_012–013 · Bằng chứng: lượt sửa 03/12/2026 gặp số đếm 0 → 17 trước Hủy, chờ dữ liệu khắc phục · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+
 ## Dữ liệu và MQTT
 
 - [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
@@ -35,6 +39,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## API
 
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: TCNAV_016–017 · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Điện thoại
 

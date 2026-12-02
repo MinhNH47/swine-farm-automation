@@ -78,7 +78,7 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
 
     fun actionLooksDisabled(action: String): Boolean =
         actionButton(action).evaluate(
-            """e => { const s=getComputedStyle(e); return Number(s.opacity)<1 || s.pointerEvents==="none"; }""",
+            """e => { const s=getComputedStyle(e); return Number(s.opacity)<1; }""",
         ) == true
 
     fun tryCloseButton(): Boolean {

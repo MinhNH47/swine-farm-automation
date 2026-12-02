@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.api.spec
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.TimeText
@@ -10,11 +11,20 @@ object NavEventSpec {
     data class Event(val id: String, val detection: String, val severity: String, val status: String, val time: Instant?)
 
     fun find(result: ApiResult, detectedObject: String): Event? {
-        val match = ResponseSpec.items(result.json).singleOrNull { it.text("detectedObject") == detectedObject } ?: return null
+        val match = items(result)?.singleOrNull {
+            it.isJsonObject && it.asJsonObject.text("detectedObject") == detectedObject
+        }?.asJsonObject ?: return null
         return event(match)
     }
 
-    fun first(result: ApiResult): Event? = ResponseSpec.items(result.json).firstOrNull()?.let(::event)
+    /** Đọc đúng items[0] của hợp đồng API. */
+    fun firstItem(result: ApiResult): Event? =
+        items(result)?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.let(::event)
+
+    private fun items(result: ApiResult): JsonArray? {
+        val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        return root.get("items")?.takeIf { it.isJsonArray }?.asJsonArray
+    }
 
     private fun event(item: JsonObject): Event? {
         return Event(

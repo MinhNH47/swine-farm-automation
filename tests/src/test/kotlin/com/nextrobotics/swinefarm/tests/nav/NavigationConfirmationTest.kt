@@ -13,6 +13,7 @@ import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -36,9 +37,7 @@ class NavigationConfirmationTest : NavScenarioTest() {
         val cameraId = requireConfig(TEST_CAMERA_ID)
         val cameraName = requireConfig(TEST_CAMERA_NAME)
         openCameraManagement()
-        val total = cameras.total()
-        assertNotNull(total, "Bước 1: ghi được số Tổng camera")
-        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) { cameras.hasCamera(cameraId) }, "Bước 1: camera test có trong bảng")
+        val total = readTotalWithFixture(cameraId)
 
         cameras.openDelete(cameraId)
         try {
@@ -87,9 +86,9 @@ class NavigationConfirmationTest : NavScenarioTest() {
         val cameraId = requireConfig(TEST_CAMERA_ID)
         val cameraName = requireConfig(TEST_CAMERA_NAME)
         openCameraManagement()
-        assertNotNull(cameras.total(), "Bước 1: ghi được số Tổng camera")
-        assertNotNull(cameras.listedCount(), "Bước 1: ghi được dòng đếm camera")
-        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) { cameras.hasCamera(cameraId) }, "Bước 1: camera test có trong bảng")
+        readTotalWithFixture(cameraId)
+        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) { (cameras.listedCount() ?: 0) > 0 },
+            "Bước 1: ghi được dòng đếm sau khi dữ liệu camera tải")
 
         cameras.openDelete(cameraId)
         try {
@@ -121,6 +120,9 @@ class NavigationConfirmationTest : NavScenarioTest() {
         for ((index, expected) in listOf(first to EventsPage.RESOLVED, second to EventsPage.FALSE_POSITIVE).withIndex()) {
             val step = index + 2
             val (seed, status) = expected
+            val before = events.status(seed.detectedObject)
+            assertNotNull(before, "Bước $step: đọc trạng thái của event ngay trước thao tác")
+            assertNotEquals(status, before, "Bước $step: trạng thái trước thao tác khác trạng thái đích")
             val appeared = dialogs.observeConfirmation {
                 events.changeStatus(seed.detectedObject, status)
                 assertTrue(events.waitUntil(STATUS_TIMEOUT_MS) { events.status(seed.detectedObject) == status },
@@ -222,6 +224,17 @@ class NavigationConfirmationTest : NavScenarioTest() {
         }
     }
 
+    private fun readTotalWithFixture(cameraId: String): Int {
+        var loadedTotal: Int? = null
+        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) {
+            loadedTotal = cameras.total()?.takeIf { it > 0 && cameras.hasCamera(cameraId) }
+            loadedTotal != null
+        }, "Bước 1: Tổng camera đã tải và bảng có camera test")
+        val observed = loadedTotal
+        assertNotNull(observed, "Bước 1: ghi số Tổng camera của danh sách đã tải")
+        return observed
+    }
+
     private fun assertDeleteText(step: Int, cameraId: String, cameraName: String) {
         val content = deleteDialog.content()
         assertAll(
@@ -246,6 +259,7 @@ class NavigationConfirmationTest : NavScenarioTest() {
     private fun assertMismatch(step: Int, dialog: ConfirmDialogPage) {
         assertAll(
             { assertFalse(dialog.actionEnabled(EdgeServicesPage.RESTART), "Bước $step: nút restart vẫn vô hiệu") },
+            { assertTrue(dialog.actionLooksDisabled(EdgeServicesPage.RESTART), "Bước $step: nút restart vẫn nhìn mờ") },
             { assertTrue(dialog.content().contains(MISMATCH), "Bước $step: có dòng chưa khớp") },
         )
     }

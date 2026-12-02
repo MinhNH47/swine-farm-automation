@@ -44,11 +44,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun chooseAllTime(): Boolean {
         val range = selectWithOption(ALL_TIME)
-        if (range.isVisible) {
-            range.selectOption(SelectOption().setLabel(ALL_TIME))
-            return range.locator("option:checked").innerText().trim() == ALL_TIME
-        }
-        return page.locator("input[type=date], input[type=datetime-local]").all().all { it.inputValue().isBlank() }
+        if (!range.isVisible) return false
+        range.selectOption(SelectOption().setLabel(ALL_TIME))
+        return range.locator("option:checked").innerText().trim() == ALL_TIME
     }
 
     fun chooseMostRecent() {
@@ -87,7 +85,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     private fun selectWithOption(label: String): Locator =
         page.locator("select").filter(Locator.FilterOptions().setHas(
-            page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true)),
+            page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true).setIncludeHidden(true)),
         )).first()
 
     private fun changePage(button: Locator): Boolean {

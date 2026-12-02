@@ -14,8 +14,8 @@ class EventBellPage : BasePage() {
 
     fun isOpen(): Boolean = panel().isVisible
 
-    fun eventTime(detection: String): List<String> =
-        timeLinesNear(panel().getByText(detection, Locator.GetByTextOptions().setExact(true)).first())
+    fun eventTime(detection: String): RenderedEventTime? =
+        readEventTime(panel().getByText(detection, Locator.GetByTextOptions().setExact(true)).first())
 
     private fun panel(): Locator {
         val title = page.getByText(LayoutPage.BELL_NAME)

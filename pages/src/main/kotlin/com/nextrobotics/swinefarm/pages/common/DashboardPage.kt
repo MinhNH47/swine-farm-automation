@@ -9,7 +9,7 @@ class DashboardPage : BasePage() {
     fun liveTime(detection: String): List<String> {
         val section = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(LIVE_TITLE).setExact(true))
             .locator("xpath=../..")
-        return timeLinesNear(section.getByText(detection, Locator.GetByTextOptions().setExact(true)).first())
+        return readEventTime(section.getByText(detection, Locator.GetByTextOptions().setExact(true)).first())?.lines.orEmpty()
     }
 
     companion object {

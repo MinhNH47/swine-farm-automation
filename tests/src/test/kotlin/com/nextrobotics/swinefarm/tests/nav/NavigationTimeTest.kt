@@ -52,7 +52,7 @@ class NavigationTimeTest : NavScenarioTest() {
         assertNotNull(detail.waitForDetail(), "Bước 4: mở trang chi tiết event")
         checkDetailTime(4, expected)
 
-        assertBellTime(5, afternoon, expected)
+        assertBellTime(5, afternoon, expected, rightColumn = true)
 
         navBar.switchLanguage("VI")
         assertTrue(bell.waitUntil(ROUTE_TIMEOUT_MS) { !bell.isOpen() }, "Bước 6: hộp chuông đóng khi đổi ngôn ngữ")
@@ -77,7 +77,7 @@ class NavigationTimeTest : NavScenarioTest() {
         loginAs()
         publishFixtures(1, utc, leadingZero)
         events.open()
-        assertTrue(events.chooseAllTime(), "Bước 2: bảng được xem khi không giới hạn thời gian")
+        assertTrue(events.chooseAllTime(), "Bước 2: bộ lọc thời gian trên UI có và đang chọn All time")
         assertTrue(events.waitForRows(), "Bước 2: dữ liệu bảng đã tải")
         val times = events.findTimes(detections)
         assertEquals(listOf("05/03/2026", "01:30:15"), times[utc.detectedObject]?.lines,
@@ -141,11 +141,14 @@ class NavigationTimeTest : NavScenarioTest() {
         )
     }
 
-    private fun assertBellTime(step: Int, fixture: EventPayload, expected: List<String>) {
+    private fun assertBellTime(step: Int, fixture: EventPayload, expected: List<String>, rightColumn: Boolean = false) {
         assertTrue(bell.open(), "Bước $step: hộp chuông mở")
-        assertTrue(bell.waitUntil(ROUTE_TIMEOUT_MS) { bell.eventTime(fixture.detectedObject).isNotEmpty() },
+        assertTrue(bell.waitUntil(ROUTE_TIMEOUT_MS) { bell.eventTime(fixture.detectedObject) != null },
             "Bước $step: hộp chuông hiển thị đúng dòng event seed và thời gian")
-        assertEquals(expected, bell.eventTime(fixture.detectedObject), "Bước $step: ngày giờ trong hộp chuông khớp với bảng")
+        val observed = bell.eventTime(fixture.detectedObject)
+        assertNotNull(observed, "Bước $step: đọc được hai dòng ngày giờ của event trong hộp chuông")
+        assertEquals(expected, observed.lines, "Bước $step: ngày giờ trong hộp chuông khớp với bảng")
+        if (rightColumn) assertTrue(observed.rightOfLabel, "Bước $step: ngày và giờ đều nằm ở cột bên phải mô tả event")
     }
 
     private fun checkApiTimes(step: Int, vararg fixtures: EventPayload) {

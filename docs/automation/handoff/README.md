@@ -1,23 +1,23 @@
-# Bàn giao Claude → Codex
+# Bàn giao code → review
 
-Claude viết code ở `D:\Java\Project\SwineFarm`. Codex review ở worktree `D:\Java\Project\SwineFarm-review` (cùng repo git, thư mục riêng), nên 2 bên làm song song: Codex review và chạy nhóm N trong lúc Claude viết nhóm N+1.
+Từ 02/12/2026 mỗi module có topic code (ChatGPT) và topic review (Claude), mỗi topic 1 worktree riêng của cùng repo git, nên 2 bên làm song song: review nhóm N trong lúc code nhóm N+1.
 
 ## Vòng làm việc
 
-1. **Claude** đọc sheet, viết code 1 nhóm TC, chạy thử, viết `handoff/<MÃ_NHÓM>.md` theo mẫu A, commit code + file bàn giao chung 1 commit.
-2. **Người dùng** nhắn Codex: `Review commit <hash> theo docs/automation/handoff/<MÃ_NHÓM>.md`.
-3. **Codex** ở worktree chạy `git checkout --detach <hash>`, review theo checklist, chạy test, ghi `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B. Không sửa code.
-4. **Người dùng** nhắn Claude: `Đọc review <MÃ_NHÓM>`. Claude sửa, cập nhật PLAYBOOK, commit mới; quay lại bước 2 cho tới khi review không còn lỗi mức Cao.
+1. **ChatGPT (topic code)** đọc sheet, viết code 1 nhóm TC, chạy thử, viết `handoff/<MÃ_NHÓM>.md` theo mẫu A, commit code + file bàn giao chung 1 commit.
+2. **Người dùng** nhắn Claude: `Review commit <hash> theo docs/automation/handoff/<MÃ_NHÓM>.md`.
+3. **Claude (topic review)** chạy test ở worktree hoặc bản clone riêng tại `<hash>`, review theo checklist, ghi `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B, commit file REVIEW. Không sửa code.
+4. **Người dùng** nhắn ChatGPT: `Đọc review <MÃ_NHÓM>`. ChatGPT sửa, cập nhật PLAYBOOK, commit mới; quay lại bước 2 cho tới khi review không còn lỗi mức Cao.
 
-## Mẫu A — file bàn giao `<MÃ_NHÓM>.md` (Claude viết)
+## Mẫu A — file bàn giao `<MÃ_NHÓM>.md` (topic code viết)
 
 ```markdown
 # <MÃ_NHÓM> — <tên nhóm>
 Ngày: <dd/mm/yyyy> · Đọc sheet lúc: <giờ> · Dòng sheet: <đầu>–<cuối>
 
 ## Testcase
-Codex đọc được Google Sheet: chỉ ghi danh sách TC_ID, dòng sheet và giờ Claude đọc; Codex tự đọc sheet (cách đọc ở AGENTS.md, mục Nguồn TC) và báo nếu sheet đã đổi sau giờ Claude đọc.
-Codex chưa đọc được sheet: chép nguyên cột B–I — Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
+Topic review đọc được Google Sheet: chỉ ghi danh sách TC_ID, dòng sheet và giờ đọc; topic review tự đọc sheet (cách đọc ở AGENTS.md, mục Test structure) và báo nếu sheet đã đổi sau giờ đó.
+Topic review chưa đọc được sheet: chép nguyên cột B–I — Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
 ### <TC_ID> · <Scenario Type>
 **Test Scenario:** … · **Pre-condition:** … · **Data input:** … · **Steps:** … · **Expected result:** …
 (nội dung nhiều dòng đặt trong khối ``` để giữ nguyên xuống dòng)
@@ -28,17 +28,17 @@ Codex chưa đọc được sheet: chép nguyên cột B–I — Pre-condition c
 ## Lệnh chạy
 gradlew.bat :tests:test --tests "<…>"
 
-## Kết quả Claude chạy
+## Kết quả topic code chạy
 | TC_ID | Kết quả | Ghi chú |
 
-## Muốn Codex soi kỹ
-- <chỗ Claude chưa chắc>
+## Muốn reviewer soi kỹ
+- <chỗ chưa chắc>
 
 ## Đã xử lý review (điền ở các vòng sau)
 | Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
 ```
 
-## Checklist review (Codex)
+## Checklist review (topic review)
 
 ### Bảo mật
 - Không có URL, IP, tài khoản, mật khẩu, token, RTSP URL viết cứng trong code; mọi giá trị lấy qua `EnvConfig`.
@@ -64,9 +64,9 @@ gradlew.bat :tests:test --tests "<…>"
 ### Chạy thử
 - Chạy lệnh trong file bàn giao. TC lỗi thì chạy lại thêm 2 lần để phân biệt lỗi thật với flaky.
 - Lỗi do môi trường (mạng, web test sập, thiếu biến cấu hình) ghi riêng, không tính là lỗi code.
-- Không chạy cùng lúc với lượt chạy của Claude khi TC đụng dữ liệu dùng chung của tài khoản (chuông, số event chưa đọc — PB-012).
+- Không chạy cùng lúc với lượt chạy của topic code khi TC đụng dữ liệu dùng chung của tài khoản (chuông, số event chưa đọc — PB-012).
 
-## Mẫu B — `REVIEW_<MÃ_NHÓM>.md` (Codex viết)
+## Mẫu B — `REVIEW_<MÃ_NHÓM>.md` (topic review viết)
 
 ```markdown
 # Review <MÃ_NHÓM>
@@ -80,13 +80,13 @@ Commit: <hash> · Ngày: <dd/mm/yyyy> · Kết luận: Đạt | Cần sửa
 | R1 | … |
 
 ## Phân loại TC lỗi
-| TC_ID | Claude phân loại | Codex xác nhận / phân loại lại (lỗi test / lỗi sản phẩm / lỗi dữ liệu / lỗi môi trường) | Lý do |
+| TC_ID | Topic code phân loại | Review xác nhận / phân loại lại (lỗi test / lỗi sản phẩm / lỗi dữ liệu / lỗi môi trường) | Lý do |
 
 ## Đề xuất thêm vào PLAYBOOK
 - <bài học, nếu có>
 
-## Việc tiếp theo cho Claude
-<Tin nhắn ngắn người dùng chép sang Claude: sửa gì trước, theo thứ tự; Đạt thì nhóm TC nào làm tiếp.>
+## Việc tiếp theo cho ChatGPT
+<Tin nhắn ngắn người dùng chép sang ChatGPT: sửa gì trước, theo thứ tự; Đạt thì nhóm TC nào làm tiếp.>
 ```
 
 Mức Cao: lộ thông tin bí mật, test pass sai (không kiểm được lỗi thật), test làm hỏng dữ liệu. Mức Trung bình: sai luồng, sai quy ước, flaky. Mức Thấp: đặt tên, trình bày.

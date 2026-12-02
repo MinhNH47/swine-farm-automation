@@ -43,11 +43,11 @@ abstract class AppTest : BaseTest() {
     }
 
     /** Mở `/login`, đăng nhập bằng [role] và chờ rời khỏi `/login`. */
-    protected fun loginAs(role: Role = Role.SYSTEM_ADMIN) {
+    protected fun loginAs(role: Role = Role.SYSTEM_ADMIN, waitForSidebar: Boolean = true) {
         val credentials = credentialsOf(role)
         loginPage.open()
         assertTrue(loginPage.loginAndWait(credentials)) { "Đăng nhập bằng ${role.name} không rời khỏi /login" }
-        assertTrue(navBar.waitForSidebar()) { "Sidebar không hiện sau khi đăng nhập bằng ${role.name}" }
+        if (waitForSidebar) assertTrue(navBar.waitForSidebar()) { "Sidebar không hiện sau khi đăng nhập bằng ${role.name}" }
     }
 
     /**

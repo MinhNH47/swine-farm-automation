@@ -56,6 +56,22 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         return HeaderContent(names, m["text"].toString(), n("inputs"), n("images"), n("headings"))
     }
 
+    fun tapMobileMenu() {
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU)).tap()
+    }
+
+    fun hasMobileMenuBackdrop(): Boolean = page.locator("div.fixed.inset-0").evaluateAll(
+        """els => els.some(e => {
+            const style = getComputedStyle(e), rect = e.getBoundingClientRect();
+            return rect.width >= innerWidth - 1 && rect.height >= innerHeight - 1
+                && style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.visibility === "visible";
+        })""",
+    ) == true
+
+    fun clickBell() {
+        bell().click()
+    }
+
     fun bellBox(): BoundingBox? = boxOf(bell())
 
     fun isBellVisible(): Boolean = bell().isVisible
@@ -155,6 +171,7 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setLevel(1)).first()
 
     companion object {
+        private val MOBILE_MENU = Pattern.compile("^(Open menu|Mở menu)$", Pattern.CASE_INSENSITIVE)
         val BELL_NAME: Pattern = Pattern.compile("^(Event Violations|Sự kiện vi phạm)$")
         const val HEADER_BG = "#FFFFFF"
         const val HEADER_BORDER = "#E5E7EB"

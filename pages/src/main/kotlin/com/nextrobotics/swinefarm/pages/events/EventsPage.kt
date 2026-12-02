@@ -3,8 +3,10 @@ package com.nextrobotics.swinefarm.pages.events
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
 
 /**
@@ -12,6 +14,98 @@ import java.util.regex.Pattern
  * 3 nút thao tác "View Evidence" (link), "Resolved", "Mark as False Positive".
  */
 class EventsPage(tab: Page? = null) : BasePage(tab) {
+
+    data class FirstEvent(val detection: String, val severity: String, val time: List<String>)
+    data class TimePosition(val page: Int, val row: Int, val lines: List<String>)
+
+    fun timeLines(detection: String): List<String> = columnLines(rowForDetection(detection), TIME)
+
+    fun firstEvent(): FirstEvent? {
+        val row = dataRows().first()
+        val detection = columnLines(row, DETECTION).joinToString(" ")
+        val severity = columnLines(row, SEVERITY).joinToString(" ")
+        val time = columnLines(row, TIME)
+        return if (detection.isEmpty() || severity.isEmpty() || time.isEmpty()) null else FirstEvent(detection, severity, time)
+    }
+
+    fun timeTextFits(detection: String): Boolean {
+        val cell = column(rowForDetection(detection), TIME) ?: return false
+        if (!cell.isVisible) return false
+        cell.scrollIntoViewIfNeeded()
+        return cell.evaluate(
+            """el => {
+                const b = el.getBoundingClientRect();
+                const range = document.createRange(); range.selectNodeContents(el);
+                return [...range.getClientRects()].every(r => r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1)
+                    && el.scrollWidth <= el.clientWidth + 1;
+            }""",
+        ) == true
+    }
+
+    fun chooseAllTime(): Boolean {
+        val range = selectWithOption(ALL_TIME)
+        if (range.isVisible) {
+            range.selectOption(SelectOption().setLabel(ALL_TIME))
+            return range.locator("option:checked").innerText().trim() == ALL_TIME
+        }
+        return page.locator("input[type=date], input[type=datetime-local]").all().all { it.inputValue().isBlank() }
+    }
+
+    fun chooseMostRecent() {
+        selectWithOption(RECENT).selectOption(SelectOption().setLabel(RECENT))
+    }
+
+    /** Tìm theo mô tả của lượt chạy trong bảng phân trang, giữ thứ tự trang/dòng đang hiển thị. */
+    fun findTimes(detections: Set<String>): Map<String, TimePosition> {
+        val found = mutableMapOf<String, TimePosition>()
+        val first = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(FIRST_PAGE).setExact(true))
+        if (first.isVisible && first.isEnabled) changePage(first)
+        var pageIndex = 0
+        val next = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(NEXT_PAGE).setExact(true))
+        do {
+            for (detection in detections - found.keys) {
+                val row = rowForDetection(detection)
+                if (row.isVisible) {
+                    val code = codeLink(row).innerText().trim()
+                    val index = dataRows().all().indexOfFirst { codeLink(it).visibleLines().singleOrNull() == code }
+                    if (index >= 0) found[detection] = TimePosition(pageIndex, index, columnLines(row, TIME))
+                }
+            }
+            pageIndex++
+        } while (found.size != detections.size && next.isVisible && next.isEnabled && changePage(next))
+        return found
+    }
+
+    fun changeStatus(detection: String, status: String) {
+        val label = if (status == RESOLVED) RESOLVED else MARK_FALSE_POSITIVE
+        rowForDetection(detection).getByRole(
+            AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true),
+        ).click()
+    }
+
+    fun status(detection: String): String? = columnLines(rowForDetection(detection), STATUS).singleOrNull()
+
+    private fun selectWithOption(label: String): Locator =
+        page.locator("select").filter(Locator.FilterOptions().setHas(
+            page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true)),
+        )).first()
+
+    private fun changePage(button: Locator): Boolean {
+        val before = codeLink(dataRows().first()).visibleLines().singleOrNull()
+        button.click()
+        return waitUntil {
+            val current = codeLink(dataRows().first()).visibleLines().singleOrNull()
+            current != null && current != before
+        }
+    }
+
+    private fun column(row: Locator, labels: Set<String>): Locator? {
+        val index = page.getByRole(AriaRole.COLUMNHEADER).allInnerTexts().indexOfFirst { it.trim().uppercase() in labels }
+        return index.takeIf { it >= 0 }?.let { row.getByRole(AriaRole.CELL).nth(it) }
+    }
+
+    private fun columnLines(row: Locator, labels: Set<String>): List<String> =
+        column(row, labels)?.visibleLines().orEmpty()
 
     fun open(): EventsPage {
         navigate(PATH)
@@ -62,6 +156,17 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         const val PATH = "/events"
+        const val RESOLVED = "Resolved"
+        const val FALSE_POSITIVE = "False Positive"
+        private const val MARK_FALSE_POSITIVE = "Mark as False Positive"
+        private const val ALL_TIME = "All time"
+        private const val RECENT = "Most Recent"
+        private const val FIRST_PAGE = "First page"
+        private const val NEXT_PAGE = "Next"
+        private val TIME = setOf("TIME", "THỜI GIAN")
+        private val STATUS = setOf("STATUS", "TRẠNG THÁI")
+        private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
+        private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")
         private val EVENT_CODE = Pattern.compile("^EVT-[A-Za-z0-9-]+$")
         private val VIEW_NAME = Pattern.compile("^(View Evidence|Xem bằng chứng)$", Pattern.CASE_INSENSITIVE)
 

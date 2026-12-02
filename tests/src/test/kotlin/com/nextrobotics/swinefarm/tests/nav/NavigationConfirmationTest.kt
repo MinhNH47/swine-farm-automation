@@ -1,0 +1,264 @@
+package com.nextrobotics.swinefarm.tests.nav
+
+import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.NavEventSpec
+import com.nextrobotics.swinefarm.core.base.UiLanguage
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
+import com.nextrobotics.swinefarm.pages.events.EventDetailPage
+import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.leftOf
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.abort
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
+import java.util.Locale
+
+@Tag("Windows")
+class NavigationConfirmationTest : NavScenarioTest() {
+    private val cameras = CameraManagementPage()
+    private val deleteDialog = ConfirmDialogPage(CameraManagementPage.DELETE_TITLE)
+
+    @Test
+    @Tag("TCNAV_012")
+    @Tag("HappyCase")
+    @UiLanguage("vi")
+    @DisplayName("TCNAV_012 Hộp xác nhận xóa camera và thao tác Hủy")
+    fun TCNAV_012() {
+        val cameraId = requireConfig(TEST_CAMERA_ID)
+        val cameraName = requireConfig(TEST_CAMERA_NAME)
+        openCameraManagement()
+        val total = cameras.total()
+        assertNotNull(total, "Bước 1: ghi được số Tổng camera")
+        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) { cameras.hasCamera(cameraId) }, "Bước 1: camera test có trong bảng")
+
+        cameras.openDelete(cameraId)
+        try {
+            assertTrue(deleteDialog.waitForOpen(), "Bước 2: hộp xác nhận mở")
+            assertAll(
+                { assertTrue(deleteDialog.isCentered(), "Bước 2: hộp ở giữa màn hình") },
+                { assertTrue(deleteDialog.coversPage(), "Bước 2: lớp phủ tối che cả sidebar và header") },
+                { assertTrue(cameras.hasCamera(cameraId), "Bước 2: camera vẫn ở bảng sau hộp") },
+            )
+            assertDeleteText(3, cameraId, cameraName)
+            assertAll(
+                { assertTrue(deleteDialog.cancelHasBorder(), "Bước 3: nút Hủy có viền") },
+                { assertTrue(leftOf(deleteDialog.cancelBox(), deleteDialog.actionBox(ConfirmDialogPage.DELETE)),
+                    "Bước 3: Hủy nằm bên trái Xóa") },
+            )
+
+            assertAll(
+                { assertColor(DELETE_BACKGROUND, deleteDialog.actionBackground(ConfirmDialogPage.DELETE), "Bước 4: nền nút Xóa") },
+                { assertColor(DELETE_TEXT, deleteDialog.actionColor(ConfirmDialogPage.DELETE), "Bước 4: chữ nút Xóa") },
+            )
+
+            val beforeOutside = deleteDialog.content()
+            deleteDialog.clickBackdrop()
+            assertAll(
+                { assertTrue(deleteDialog.isOpen(), "Bước 5: bấm ngoài không đóng hộp") },
+                { assertEquals(beforeOutside, deleteDialog.content(), "Bước 5: nội dung hộp không đổi") },
+                { assertTrue(cameras.hasCamera(cameraId), "Bước 5: camera vẫn còn") },
+            )
+        } finally {
+            if (deleteDialog.isOpen()) deleteDialog.cancel()
+        }
+        assertAll(
+            { assertTrue(deleteDialog.waitUntil(ROUTE_TIMEOUT_MS) { !deleteDialog.isOpen() }, "Bước 6: Hủy đóng hộp") },
+            { assertTrue(cameras.hasCamera(cameraId), "Bước 6: dòng camera test vẫn còn") },
+            { assertEquals(total, cameras.total(), "Bước 6: Tổng camera giữ nguyên") },
+        )
+        assertCameraInApi(7, cameraId, requireCameraIdField = true)
+    }
+
+    @Test
+    @Tag("TCNAV_013")
+    @Tag("E2ECase")
+    @UiLanguage("vi")
+    @DisplayName("TCNAV_013 Camera chỉ bị xóa sau khi xác nhận và được tạo lại")
+    fun TCNAV_013() {
+        val cameraId = requireConfig(TEST_CAMERA_ID)
+        val cameraName = requireConfig(TEST_CAMERA_NAME)
+        openCameraManagement()
+        assertNotNull(cameras.total(), "Bước 1: ghi được số Tổng camera")
+        assertNotNull(cameras.listedCount(), "Bước 1: ghi được dòng đếm camera")
+        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) { cameras.hasCamera(cameraId) }, "Bước 1: camera test có trong bảng")
+
+        cameras.openDelete(cameraId)
+        try {
+            assertTrue(deleteDialog.waitForOpen(), "Bước 2: hộp xác nhận mở")
+            assertDeleteText(2, cameraId, cameraName)
+            assertTrue(cameras.hasCamera(cameraId), "Bước 2: camera vẫn có trong bảng trước khi xác nhận")
+            assertCameraInApi(3, cameraId)
+            abort<Unit>("Blocked ở bước 4–7: cần camera chuyên dùng được phép xóa và POST phục hồi có body, mã thành công do dev cấp")
+        } finally {
+            if (deleteDialog.isOpen()) deleteDialog.cancel()
+        }
+    }
+
+    @Test
+    @Tag("TCNAV_014")
+    @Tag("HappyCase")
+    @DisplayName("TCNAV_014 Đổi trạng thái hai event seed mà không mở hộp xác nhận")
+    fun TCNAV_014() {
+        val first = fixture("TCNAV doi tt 1")
+        val second = fixture("TCNAV doi tt 2")
+        val dialogs = ConfirmDialogPage()
+        val detail = EventDetailPage()
+        loginAs()
+        publishFixtures(1, first, second)
+        events.open()
+        awaitFixture(2, first)
+        awaitFixture(3, second)
+
+        for ((index, expected) in listOf(first to EventsPage.RESOLVED, second to EventsPage.FALSE_POSITIVE).withIndex()) {
+            val step = index + 2
+            val (seed, status) = expected
+            val appeared = dialogs.observeConfirmation {
+                events.changeStatus(seed.detectedObject, status)
+                assertTrue(events.waitUntil(STATUS_TIMEOUT_MS) { events.status(seed.detectedObject) == status },
+                    "Bước $step: trạng thái dòng đổi sang $status trong giới hạn kiểm tra")
+            }
+            assertFalse(appeared, "Bước $step: không xuất hiện hộp xác nhận hay lớp phủ")
+        }
+
+        events.clickViewEvidence(first.detectedObject)
+        assertNotNull(detail.waitForDetail(), "Bước 4: mở chi tiết event đã xử lý")
+        assertTrue(detail.waitUntil(ROUTE_TIMEOUT_MS) { detail.details() != null }, "Bước 4: chi tiết event tải xong")
+        assertAll(
+            { assertEquals(EventsPage.RESOLVED, detail.details()?.status, "Bước 4: Status là Resolved") },
+            { assertFalse(detail.resetToNewVisible(), "Bước 4: không có thao tác Reset to New") },
+        )
+
+        val response = readEventList(5)
+        assertAll(
+            { assertEquals(EventsPage.RESOLVED, NavEventSpec.find(response, first.detectedObject)?.status, "Bước 5: API giữ Resolved cho event 1") },
+            { assertEquals(EventsPage.FALSE_POSITIVE, NavEventSpec.find(response, second.detectedObject)?.status, "Bước 5: API giữ False Positive cho event 2") },
+        )
+    }
+
+    @Test
+    @Tag("TCNAV_015")
+    @Tag("EdgeCase")
+    @UiLanguage("vi")
+    @DisplayName("TCNAV_015 Xác nhận restart phân biệt hoa thường và có thể hủy")
+    fun TCNAV_015() {
+        val service = requireConfig(TEST_SERVICE)
+        val container = requireConfig(TEST_CONTAINER)
+        val uppercase = container.uppercase(Locale.ROOT)
+        assumeTrue(uppercase != container && container.length > 1,
+            "Blocked: dev cần tên container có chữ thường và ít nhất hai ký tự để kiểm phân biệt hoa thường")
+        val restart = EdgeServicesPage.RESTART
+        val question = "$restart $service?"
+        val dialog = ConfirmDialogPage(question)
+        val edge = EdgeServicesPage()
+        loginAs()
+        navBar.clickMenu(EdgeServicesPage.MENU_VI)
+        edge.openServices()
+        assertTrue(edge.waitUntil(ROUTE_TIMEOUT_MS) { edge.hasRunningService(service) }, "Bước 1: dịch vụ được chỉ định đang chạy")
+
+        edge.openRestartConfirmation(service)
+        try {
+            assertTrue(dialog.waitForOpen(), "Bước 2: hộp xác nhận mở")
+            assertAll(
+                { assertTrue(dialog.isCentered() && dialog.coversPage(), "Bước 2: hộp ở giữa, phủ tối trang") },
+                { assertTrue(dialog.content().contains(question) && dialog.content().contains(IMPACT), "Bước 2: đúng tiêu đề và khung tác động") },
+                { assertTrue(dialog.content().contains("Để xác nhận, gõ $container vào ô bên dưới"), "Bước 2: hướng dẫn yêu cầu đúng tên container") },
+                { assertEquals("", dialog.inputValue(), "Bước 2: ô nhập rỗng") },
+                { assertFalse(dialog.actionEnabled(restart), "Bước 2: nút restart bị vô hiệu") },
+                { assertTrue(dialog.actionLooksDisabled(restart), "Bước 2: nút restart nhìn mờ") },
+            )
+            dialog.fillConfirmation(uppercase)
+            assertMismatch(3, dialog)
+            dialog.fillConfirmation(container.dropLast(1))
+            assertMismatch(4, dialog)
+            dialog.appendConfirmation(container.takeLast(1))
+            assertAll(
+                { assertTrue(dialog.actionEnabled(restart), "Bước 5: nút bật khi khớp toàn bộ tên") },
+                { assertFalse(dialog.content().contains(MISMATCH), "Bước 5: dòng chưa khớp biến mất") },
+            )
+            clearNetwork()
+            dialog.cancel()
+            assertAll(
+                { assertTrue(dialog.waitUntil(ROUTE_TIMEOUT_MS) { !dialog.isOpen() }, "Bước 6: Hủy đóng hộp") },
+                { assertTrue(edge.hasRunningService(service), "Bước 6: dịch vụ vẫn Đang chạy") },
+                { assertTrue(pageErrors().isEmpty() && consoleErrors().isEmpty(), "Bước 6: web không báo lỗi khi Hủy") },
+            )
+
+            edge.openRestartConfirmation(service)
+            assertTrue(dialog.waitForOpen(), "Bước 7: hộp mở lại")
+            assertAll(
+                { assertEquals("", dialog.inputValue(), "Bước 7: ô nhập được xóa") },
+                { assertFalse(dialog.actionEnabled(restart), "Bước 7: nút restart bị vô hiệu") },
+                { assertTrue(dialog.actionLooksDisabled(restart), "Bước 7: nút restart nhìn mờ") },
+            )
+            dialog.fillConfirmation(container)
+            assertTrue(dialog.actionEnabled(restart), "Bước 8: nút restart được bật")
+            if (!dialog.tryCloseButton()) {
+                log.info("Bước 9: hộp không có nút X, đóng bằng Hủy")
+                dialog.cancel()
+            }
+            assertAll(
+                { assertTrue(dialog.waitUntil(ROUTE_TIMEOUT_MS) { !dialog.isOpen() }, "Bước 9: hộp đóng") },
+                { assertTrue(edge.hasRunningService(service), "Bước 9: dịch vụ vẫn Đang chạy") },
+            )
+            abort<Unit>("Blocked ở API trước/sau bước 10: cần GET danh sách container và schema trạng thái, S0, R0 do dev cấp")
+        } finally {
+            if (dialog.isOpen()) dialog.cancel()
+        }
+    }
+
+    private fun openCameraManagement() {
+        loginAs()
+        requireVisibleRoute(1, CameraManagementPage.PATH, CameraManagementPage.TITLE_VI) {
+            navBar.clickMenu(CameraManagementPage.TITLE_VI)
+        }
+    }
+
+    private fun assertDeleteText(step: Int, cameraId: String, cameraName: String) {
+        val content = deleteDialog.content()
+        assertAll(
+            { assertTrue(content.contains(CameraManagementPage.DELETE_TITLE), "Bước $step: tiêu đề hộp xác nhận đúng") },
+            { assertTrue(content.contains("Camera $cameraName ($cameraId) sẽ bị xoá. Không thể hoàn tác."),
+                "Bước $step: câu hậu quả nêu đúng tên, mã camera và không thể hoàn tác") },
+        )
+    }
+
+    private fun assertCameraInApi(step: Int, cameraId: String, requireCameraIdField: Boolean = false) {
+        val result = CameraApiClient(browserToken()).use { it.list() }
+        assertAll(
+            { assertEquals(200, result.status, "Bước $step: GET /api/cameras?limit=500 trả HTTP 200") },
+            { assertTrue(CameraListSpec.containsCamera(result, cameraId), "Bước $step: API vẫn có mã camera đã chọn") },
+        )
+        if (requireCameraIdField) {
+            assertTrue(CameraListSpec.containsCameraIdField(result, cameraId),
+                "Bước $step: contract API có trường cameraId bằng mã camera test")
+        }
+    }
+
+    private fun assertMismatch(step: Int, dialog: ConfirmDialogPage) {
+        assertAll(
+            { assertFalse(dialog.actionEnabled(EdgeServicesPage.RESTART), "Bước $step: nút restart vẫn vô hiệu") },
+            { assertTrue(dialog.content().contains(MISMATCH), "Bước $step: có dòng chưa khớp") },
+        )
+    }
+
+    companion object {
+        private const val TEST_CAMERA_ID = "SF_TEST_CAMERA_ID"
+        private const val TEST_CAMERA_NAME = "SF_TEST_CAMERA_NAME"
+        private const val TEST_SERVICE = "SF_TEST_EDGE_SERVICE_NAME"
+        private const val TEST_CONTAINER = "SF_TEST_EDGE_CONTAINER_NAME"
+        private const val DELETE_BACKGROUND = "#E7000B"
+        private const val DELETE_TEXT = "#FFFFFF"
+        private const val STATUS_TIMEOUT_MS = 3_000L
+        private const val IMPACT = "TÁC ĐỘNG"
+        private const val MISMATCH = "Chưa khớp — nút Khởi động lại chỉ bật khi gõ đúng tên container."
+    }
+}

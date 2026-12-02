@@ -52,6 +52,15 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return box.x + box.width > 1 && box.width > 1
     }
 
+    fun isMobileSidebarOnScreen(): Boolean =
+        nav().isVisible && nav().evaluate(
+            "el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > 1 && b.left < innerWidth; }",
+        ) == true
+
+    fun tapMenu(name: String) {
+        menuItem(name).tap()
+    }
+
     // ── Menu ──────────────────────────────────────────────────────────────────
 
     /** Mục menu đang hiển thị theo thứ tự; khi sidebar thu gọn, tên lấy từ thuộc tính title. */

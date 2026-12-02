@@ -110,6 +110,25 @@ object DriverManager {
         return ctx.newPage()
     }
 
+    /** Chuyển tab đang làm việc sang context có múi giờ mới, giữ phiên bằng storage state trong bộ nhớ. */
+    fun reopenAtTimezone(timezone: String) {
+        val s = session
+        val previous = s.page
+        val options = BrowserConfig.contextOptions(s.profile, captureSessionArtifacts = false)
+            .setTimezoneId(timezone)
+            .setStorageState(previous.context().storageState())
+        val ctx = s.browser.newContext(options)
+        try {
+            wire(s, ctx)
+            s.page = ctx.newPage()
+            s.extraContexts += ctx
+        } catch (e: Exception) {
+            runCatching { ctx.close() }
+            throw e
+        }
+        previous.close()
+    }
+
     // ── Chờ ───────────────────────────────────────────────────────────────────
 
     /**

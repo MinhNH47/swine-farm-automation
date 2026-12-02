@@ -23,6 +23,9 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-021] Nhận diện 404 bằng heading hiển thị và khối nội dung lỗi. Tìm điều khiển quay về Dashboard trong khối đó, tránh link đồng tên ở sidebar, và kiểm riêng thông báo lỗi kỹ thuật · Phạm vi: TCNAV_007–008 · Bằng chứng: R1–R2, khảo sát DOM 404 và kiểm HTML cục bộ ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 - [PB-022] Với Camera Wall, dùng tên/vị trí và trạng thái tile quan sát được trước F5 làm mốc. Thực hiện F5 kể cả khi nguồn đang chờ hoặc lỗi. Sau F5, kiểm danh tính đã quan sát, tile phát có dữ liệu hiển thị, tile offline có tín hiệu UI và tile từng phát phục hồi · Phạm vi: TCNAV_002 · Bằng chứng: R3–R4, khảo sát thấy 17 tile gồm 16 video chưa có khung hình và một tile OFFLINE ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
+- [PB-023] Khi kiểm đổi timezone mà phải giữ phiên, tạo BrowserContext với timezone chỉ định và truyền storage state trong bộ nhớ. Xác nhận UTC offset của browser và reload theo TC · Phạm vi: TCNAV_011 · Bằng chứng: khảo sát 02/12/2026 đổi +07 → +09 → +07 và giữ phiên · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: TCNAV_012, 013, 018, 019 · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Dữ liệu và MQTT
 
 - [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
@@ -34,6 +37,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Điện thoại
+
+- [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Màu và bố cục
 

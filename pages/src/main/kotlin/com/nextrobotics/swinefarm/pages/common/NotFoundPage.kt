@@ -24,6 +24,31 @@ class NotFoundPage : BasePage() {
         ) == true
     }
 
+    fun scrollToDashboardControl() {
+        val control = dashboardControl()
+        if (control.isVisible) control.scrollIntoViewIfNeeded()
+    }
+
+    fun isDashboardControlTappable(): Boolean = isDashboardControlInViewport() && dashboardControl().isEnabled &&
+        dashboardControl().evaluate(
+            """e => { const b=e.getBoundingClientRect(); const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+                return hit===e || e.contains(hit); }""",
+        ) == true
+
+    fun tapDashboard() {
+        dashboardControl().tap()
+    }
+
+    fun layoutFitsHorizontally(): Boolean = errorContent().evaluate(
+        """scope => {
+            const nodes=[...scope.querySelectorAll("h1,h2,h3,h4,p,button,a")].filter(e=>e.getClientRects().length>0);
+            const rects=nodes.map(e=>e.getBoundingClientRect());
+            return rects.length>0 && rects.every((a,i)=>a.left>=-1 && a.right<=innerWidth+1 &&
+                rects.slice(i+1).every(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1 ||
+                    Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1));
+        }""",
+    ) == true
+
     fun backToDashboard() {
         dashboardControl().click()
     }

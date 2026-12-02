@@ -30,6 +30,25 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         return Details(fields[0], fields[1], fields[2], fields[3])
     }
 
+    fun isInformationVisible(vietnamese: Boolean): Boolean =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions()
+            .setName(if (vietnamese) INFORMATION_VI else INFORMATION).setExact(true)).isVisible
+
+    fun detectedAtText(): String? {
+        val value = page.getByText(DETECTED_AT).locator("xpath=following-sibling::*[1]")
+        return value.takeIf { it.isVisible }?.innerText()?.trim()
+    }
+
+    fun videoTimestamp(): String? {
+        val overlay = page.locator(".aspect-video .absolute.top-4.right-4").first()
+        return overlay.takeIf { it.isVisible }?.innerText()?.trim()
+    }
+
+    fun resetToNewVisible(): Boolean =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(ACTIONS).setExact(true))
+            .locator("xpath=..").getByText(RESET_TO_NEW)
+            .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
     fun copyLink(): String = page.url()
 
     fun openCopiedLink(link: String) {
@@ -63,7 +82,11 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         private val EVENT_HEADING = Pattern.compile("^Event EVT-[A-Za-z0-9-]+$")
+        private val DETECTED_AT = Pattern.compile("^(Detected at|Phát hiện lúc|Thời điểm phát hiện|Thời gian phát hiện)$", Pattern.CASE_INSENSITIVE)
+        private val RESET_TO_NEW = Pattern.compile("^(Reset to New|Đặt lại về Mới)$", Pattern.CASE_INSENSITIVE)
+        private const val ACTIONS = "Actions"
         private const val INFORMATION = "Event information"
+        private const val INFORMATION_VI = "Thông tin sự kiện"
         private val DETAIL_LABELS = listOf("Severity", "Status", "Camera", "Detected at")
         private val DETAIL_PATH: Pattern = Pattern.compile("^/events/([^/]+)$")
     }

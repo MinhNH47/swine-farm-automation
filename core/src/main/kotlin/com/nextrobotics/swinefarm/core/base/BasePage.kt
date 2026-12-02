@@ -57,6 +57,14 @@ abstract class BasePage(private val tab: Page? = null) {
         page.setViewportSize(width, height)
     }
 
+    fun reopenWithTimezone(timezone: String) {
+        val path = currentPath()
+        DriverManager.reopenAtTimezone(timezone)
+        navigate(path)
+    }
+
+    fun browserUtcOffsetMinutes(): Int = (page.evaluate("() => -new Date().getTimezoneOffset()") as Number).toInt()
+
     fun localStorageItem(key: String): String? = page.evaluate("k => window.localStorage.getItem(k)", key) as String?
 
     fun hasHorizontalScroll(): Boolean =

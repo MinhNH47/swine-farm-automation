@@ -16,6 +16,10 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-009] Sau khi bấm mục menu hoặc nút ngôn ngữ "EN" / "VI", chờ tối đa 2 giây cho nền chuyển màu xong (alpha = 255) rồi mới đọc màu; đọc giữa hiệu ứng ra màu có alpha < 255 · Phạm vi: NavBarPage · Bằng chứng: TCUXUI_008, run 20261130-1707 lần 3–5; TCUXUI_004 run 20261201-1035 (nền nút VI a=45, sửa xong pass 2/2) · Có ích: 2 · Có hại: 0 · Cập nhật: 01/12/2026
 - [PB-013] URL rời /login trước khi SPA vẽ xong khung trang; sau đăng nhập chờ navigation hoặc chuông hiện, không kiểm ngay · Phạm vi: AppTest, LayoutPage · Bằng chứng: TCUXUI_010, run 20261130-1707 lần 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 
+## Điều hướng
+
+- [PB-019] Khi mở URL trên tab mới nhưng tab đã đăng nhập còn mở, gắn Network/Console vào tab mới để loại request nền của tab cũ. Ghi main-frame path, không giữ query hoặc fragment · Phạm vi: TCNAV_001, 003 · Bằng chứng: TCNAV_001 bước 8 ghi lỗi trong tab kiểm thử sau khi chuyển sang bộ ghi riêng · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Dữ liệu và MQTT
 
 - [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
@@ -41,5 +45,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-015] Tạm dừng trace (stopChunk/startChunk) quanh bước nhập không chặn được mật khẩu: DOM snapshot ở thao tác kế tiếp vẫn ghi giá trị ô password và trace lưu body `POST /api/auth/login`; che mật khẩu khi lưu bằng `TraceRedactor` trong `BrowserConfig.stopTracing` (che không hết thì xóa file) · Phạm vi: core, LoginPage · Bằng chứng: 11 trace TCUXUI run 20261130-1707 chứa `*_PASS`; trace kiểm thử 01/12/2026 đăng nhập 2 tài khoản: 0 mật khẩu, 9 chỗ che, 469 dòng JSON hợp lệ · Có ích: 1 · Có hại: 0 · Cập nhật: 01/12/2026
 
 - [PB-017] Sau mỗi lần chạy test và trước mỗi commit, `:tests:secretScan` phải đạt: quét giá trị `*_PASS` trong file git có thể commit, `reports/` (cả zip trace), kết quả test Gradle, và quy tắc code (chèn mật khẩu vào chuỗi, log, URL/IP viết cứng, bỏ qua HTTPS); kết quả chỉ nêu vị trí, tên khóa · Phạm vi: chung · Bằng chứng: 02/12/2026 quét repo thật (4 khóa, 0 rò rỉ, gồm trace cũ trong `reports/`); repo mẫu có mật khẩu giả: bắt đủ 8/8 vi phạm, không báo nhầm chữ "Password" trong câu thông báo · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-020] Test đọc token từ Local Storage hoặc kiểm thông tin xác thực có thể tắt screenshot, video và trace theo phiên bằng `captureSessionArtifacts`. Chỉ ghi số lỗi hoặc path cần kiểm vào assertion · Phạm vi: TCNAV nhóm 1 · Bằng chứng: lượt chạy nhóm 02/12/2026 và Secret scan 4 khóa · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Đã bỏ

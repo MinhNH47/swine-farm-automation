@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.core.config.BrowserConfig
 import com.nextrobotics.swinefarm.core.config.DeviceProfile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.driver.DriverManager
+import com.nextrobotics.swinefarm.core.utils.ConsoleCollector
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.core.utils.ScreenshotUtils
 import io.qameta.allure.Allure
@@ -61,11 +62,14 @@ abstract class BaseTest {
         val profile = DeviceProfile.fromTags(testInfo.tags)
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
-        DriverManager.start(profile, language)
+        DriverManager.start(profile, language, captureSessionArtifacts)
     }
 
     /** Tắt ở class test mà màn hình lúc lỗi có thể hiện dữ liệu nhạy cảm. */
     protected open val captureFailureScreenshot: Boolean get() = true
+
+    /** Cho phép test chứa thông tin xác thực tắt screenshot, video và trace. */
+    protected open val captureSessionArtifacts: Boolean get() = true
 
     @AfterEach
     fun stopSession(testInfo: TestInfo) {
@@ -74,12 +78,12 @@ abstract class BaseTest {
         try {
             if (isFailed) {
                 log.warn("✗ {}", testInfo.displayName)
-                if (captureFailureScreenshot) attachScreenshot()
+                if (captureSessionArtifacts && captureFailureScreenshot) attachScreenshot()
             } else {
                 log.info("✔ {}", testInfo.displayName)
             }
             val videoPath = runCatching { page.video()?.path() }.getOrNull()
-            BrowserConfig.stopTracing(context, testId, save = isFailed)
+            if (captureSessionArtifacts) BrowserConfig.stopTracing(context, testId, save = isFailed)
             runCatching { context.close() } // đóng để Playwright ghi xong video
             if (videoPath != null) {
                 if (isFailed) attachVideo(videoPath) else runCatching { Files.deleteIfExists(videoPath) }
@@ -104,7 +108,10 @@ abstract class BaseTest {
     /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
     protected fun documentRequests(): List<NetworkRecorder.Entry> = DriverManager.session.network.documentRequests()
 
-    /** Xóa network, console đã gom để chỉ kiểm phần sau thời điểm này. */
+    /** Path main frame đã đi qua từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
+    protected fun visitedPaths(): List<String> = DriverManager.session.network.visitedPaths()
+
+    /** Xóa network, điều hướng và console đã gom để chỉ kiểm phần sau thời điểm này. */
     protected fun clearNetwork() {
         DriverManager.session.network.clear()
         DriverManager.session.console.clear()
@@ -118,6 +125,14 @@ abstract class BaseTest {
         DriverManager.waitUntil(timeoutMs) { apiCalls().isNotEmpty() }
         return apiCalls()
     }
+
+    /** Bộ ghi riêng cho tab hiện tại, dùng khi tab khác trong phiên vẫn có thể chạy request nền. */
+    protected class TabObservations(page: Page) {
+        val network = NetworkRecorder().also { it.attach(page) }
+        val console = ConsoleCollector().also { it.attach(page) }
+    }
+
+    protected fun observeCurrentTab(): TabObservations = TabObservations(page)
 
     // ── Tab ───────────────────────────────────────────────────────────────────
 

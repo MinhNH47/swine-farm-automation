@@ -92,6 +92,11 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun titleText(): String? = title().takeIf { it.isVisible }?.innerText()?.trim()
 
+    fun isBlankTab(): Boolean = page.url() == "about:blank" && page.locator("body").innerText().isBlank()
+
+    fun isHeadingVisible(text: String): Boolean =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(text).setExact(true)).isVisible
+
     fun contentBox(): BoundingBox? = boxOf(content())
 
     /** Màu nền nhìn thấy của vùng nội dung. */

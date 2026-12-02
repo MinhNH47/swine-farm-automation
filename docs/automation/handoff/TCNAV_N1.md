@@ -1,0 +1,60 @@
+# TCNAV_N1 — Điều hướng desktop, phiên đăng nhập và trang 404
+
+Ngày 02/12/2026 · Đọc sheet lúc 19:53 (GMT+7) · Dòng sheet 107–114
+
+## Testcase
+
+- Testcases!A1:A573 xác nhận header `A29`, toàn module `TCNAV_001–019` (dòng 107–125). Đã đọc `Testcases!A107:I125` và kiểm tra baseline `0716a5d` chưa có test TCNAV.
+- Nhóm đầu gồm `TCNAV_001–008` tương ứng từng dòng 107–114. Từ `TCNAV_009` chuyển sang kiểm định dạng thời gian. Các nhóm tiếp theo kiểm hộp xác nhận và giao diện mobile.
+- Các bước DevTools được thực hiện bằng bộ ghi Network/Console và đọc Local Storage qua page object. Postman và MQTTX lần lượt dùng REST client và MQTT publisher hiện có. Chạy với Chrome headless trên web test qua cấu hình của repo.
+
+## File đã thêm hoặc sửa
+
+| Phạm vi | Thay đổi |
+|---|---|
+| `tests/src/test/kotlin/com/nextrobotics/swinefarm/tests/nav/NavigationTest.kt` | 8 test có tag `TCNAV`, TC_ID và Scenario Type, đúng thứ tự bước theo từng ca |
+| `pages/.../events/EventsPage.kt`, `EventDetailPage.kt` | Tìm đúng dòng seed, xác nhận thứ tự, phân biệt bấm mã và bấm mắt, đọc thông tin, mở lại URL và quay về danh sách |
+| `pages/.../common/LayoutPage.kt`, `NotFoundPage.kt`, `pages/.../camera/CameraWallPage.kt` | Kiểm heading, tab trắng, thông báo và nút 404, ô camera |
+| `api/.../client/CameraApiClient.kt`, `api/.../spec/NavEventSpec.kt` | GET danh sách camera và đọc các trường event đã xác nhận từ response |
+| `core/.../base/BasePage.kt`, `BaseTest.kt`, `core/.../utils/NetworkRecorder.kt` | Hard reload qua CDP, ghi điều hướng main frame dưới dạng path, ghi network và console riêng từng tab |
+| `core/.../driver/DriverManager.kt`, `core/.../config/BrowserConfig.kt` | Hỗ trợ test có thao tác xác thực tắt screenshot, video và trace theo phiên |
+| `docs/automation/PLAYBOOK.md`, `TRANG_THAI.md`, file này | Quy tắc đã dùng, trạng thái và kết quả bàn giao |
+
+## Lệnh chạy
+
+```powershell
+.\gradlew.bat :tests:compileTestKotlin
+.\gradlew.bat :tests:test -PincludeTags=TCNAV -PSF_HEADLESS=true
+.\gradlew.bat :tests:test --tests "com.nextrobotics.swinefarm.tests.nav.*" -PSF_HEADLESS=true
+.\gradlew.bat :tests:secretScan
+```
+
+## Kết quả topic code chạy
+
+Compile đạt. Hai lệnh chọn nhóm theo tag và package cùng chạy đủ tám ca trên Chrome headless. Khảo sát chỉ đọc đã kiểm được locator tiêu đề và bốn trường Event information, thao tác quay về từ chi tiết, hard reload User Management và 16 ô Camera Wall. Các ca dùng MQTT chưa chạy trọn luồng vì thiếu camera seed. Kết quả Gradle ghi bốn ca Blocked dưới dạng skipped (JUnit assumption). Tổng **0 Pass · 4 Fail · 0 Skip · 4 Blocked**.
+
+| TC_ID | Kết quả | Ghi chú |
+|---|---|---|
+| TCNAV_001 | Fail | Bước 8. Console của tab mới báo 5 lỗi ở lượt theo tag và 2 lỗi ở lượt theo package, không có exception JavaScript chưa xử lý. Các trang và GET ở bước 3–7 đạt. Điều tra nguồn các lỗi Console. |
+| TCNAV_002 | Blocked | Thiếu `SF_CAMERA_ID` do dev cấp cho event Seed của lượt chạy. |
+| TCNAV_003 | Blocked | Thiếu `SF_CAMERA_ID` cho Link 1 và Link 2. |
+| TCNAV_004 | Fail | Lỗi sản phẩm ở bước 4. Sau đăng nhập quay lại `/camera-management` thay vì Dashboard. Bước 2 trả 401, POST ở bước 5 trả 200 và có token. |
+| TCNAV_005 | Blocked | Thiếu `SF_CAMERA_ID` để chuẩn bị đường dẫn event Seed. |
+| TCNAV_006 | Blocked | Thiếu `SF_SESSION_TTL_MINUTES` đã cấu hình trên môi trường test. |
+| TCNAV_007 | Fail | Lỗi sản phẩm ở bước 2 và 3. `/abc` hiển thị `Unexpected Application Error!` và thiếu nút hoặc link về Dashboard. |
+| TCNAV_008 | Fail | Lỗi sản phẩm ở bước 2. Trang 404 của `/abc/def/123` thiếu điều khiển về Dashboard. |
+
+`Secret scan: đạt` với 4 khóa mật khẩu. Lượt chạy dùng cấu hình của worktree qua hardlink `.env` bị Git bỏ qua. Khi bàn giao, reviewer chạy ở worktree review riêng sau khi lượt code kết thúc (PB-012).
+
+## Muốn reviewer soi kỹ
+
+- Đối chiếu nguồn lỗi Console ở TCNAV_001 bước 8 bằng bộ ghi của tab mới. Không đưa nội dung thô của console, mật khẩu, token hay JSON xác thực vào báo cáo.
+- Đối chiếu thao tác hard reload, thông tin sự kiện và tham chiếu API với Expected của TCNAV_002–003. Hai ca chưa chạy trọn luồng vì thiếu camera seed.
+- Xác nhận kết quả thực tế của TCNAV_004 và 404 theo từng bước. Ca 007–008 dừng tại điểm thiếu điều khiển theo Expected.
+- Rin cần chốt mã camera test và thời hạn phiên test đã cấu hình. Sau khi có hai giá trị, chạy lại các ca Blocked. Web chính thức được kiểm sau bàn giao khi có môi trường HTTPS trong mạng trại.
+
+## Đã xử lý review
+
+| Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
+|---|---|---|
+| — | — | Chờ lượt review độc lập |

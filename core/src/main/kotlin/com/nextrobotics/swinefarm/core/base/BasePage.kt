@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.core.base
 
+import com.google.gson.JsonObject
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.TimeoutError
@@ -36,6 +37,18 @@ abstract class BasePage(private val tab: Page? = null) {
 
     fun reload() {
         page.reload()
+    }
+
+    /** Ctrl+Shift+R trên Chromium: bỏ qua cache trong lúc tải lại tab hiện tại. */
+    fun hardReload() {
+        val session = page.context().newCDPSession(page)
+        try {
+            val options = JsonObject().apply { addProperty("cacheDisabled", true) }
+            session.send("Network.setCacheDisabled", options)
+            reload()
+        } finally {
+            session.detach()
+        }
     }
 
     // ── Trình duyệt ───────────────────────────────────────────────────────────

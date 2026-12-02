@@ -22,8 +22,12 @@ class NetworkRecorder {
 
     private val starts = CopyOnWriteArrayList<RequestStart>()
     private val entries = CopyOnWriteArrayList<Entry>()
+    private val topLevelPaths = CopyOnWriteArrayList<String>()
 
     fun attach(page: Page) {
+        page.onFrameNavigated { frame ->
+            if (frame.parentFrame() == null) topLevelPaths += pathOf(frame.url())
+        }
         page.onRequest { r -> starts += RequestStart(r.method(), pathOf(r.url()), r.resourceType()) }
         page.onResponse { r -> entries += Entry(r.request().method(), pathOf(r.url()), r.status(), r.request().resourceType()) }
         page.onRequestFailed { r -> entries += Entry(r.method(), pathOf(r.url()), -1, r.resourceType()) }
@@ -38,9 +42,13 @@ class NetworkRecorder {
     /** Request được ghi từ khi bắt đầu, kể cả khi response chưa về. */
     fun startedRequests(): List<RequestStart> = starts.toList()
 
+    /** Path điều hướng main frame, gồm cả thay đổi URL trong SPA. */
+    fun visitedPaths(): List<String> = topLevelPaths.toList()
+
     fun clear() {
         starts.clear()
         entries.clear()
+        topLevelPaths.clear()
     }
 
     companion object {

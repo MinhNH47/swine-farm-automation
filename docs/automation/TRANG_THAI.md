@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượng code, thêm bước quét lộ mật khẩu" ngày 02/12/2026 trên `master` (chưa push; code push 1 lần sau khi viết lại TCUXUI_009, 010, 012 theo requirement mới)
+Cập nhật 02/12/2026 · TCNAV nhóm 1 bàn giao trên nhánh `tcnav`. Xem `handoff/TCNAV_N1.md`.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -11,7 +11,7 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
 - TCLOG (Login & Session, 31 TC từ 02/12/2026; TCLOG_005 viết lại, bỏ TCLOG_031 cũ, review `handoff/REVIEW_TCLOG_N1_N5.md`): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`. N1 (TCLOG_001–007) có trên `master`; N2–N5 ChatGPT đã commit ở nhánh `tclog-n2-n5`, chờ Claude review.
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
-- Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–035 (033–035 thêm 01/12/2026: sidebar về mặc định khi F5, Reload, tab mới, đăng nhập lại trên desktop, Android, iOS), rồi TCNAV.
+- TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã có automation và chờ review độc lập. Nhóm tiếp theo `TCNAV_009–011` kiểm định dạng thời gian.
 
 ## 2. Đã làm
 
@@ -29,7 +29,7 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 - Cấu trúc module, file: `structure.md`. Lệnh cài đặt, chạy: `README.md`.
 - Thư viện ghim (`gradle/libs.versions.toml`): Kotlin 2.3.21, Playwright 1.60.0, JUnit 6.1.0, HiveMQ 1.4.2, Gson 2.14.0, Allure Java 2.35.2, Allure report 2.46.2 (plugin 4.3.1), slf4j 2.0.18, logback 1.5.34. JDK 25.
 - Lệnh hay dùng:
-  - Cả module: `gradlew.bat :tests:test -PincludeTags=TCUXUI`
+  - Cả module: `gradlew.bat :tests:test -PincludeTags=TCUXUI` hoặc `gradlew.bat :tests:test -PincludeTags=TCNAV`.
   - 1 TC: `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false`
   - Chạy lại khi code không đổi: thêm `--rerun`
   - Report: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`
@@ -60,6 +60,10 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 
 4 ca TCLOG lỗi chạy lại trên code gốc `50ea3d2`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
 
+### TCNAV nhóm 1 (Chrome headless ngày 02/12/2026)
+
+**0 Pass · 4 Fail · 0 Skip · 4 Blocked**, compile đạt, `Secret scan: đạt` (4 khóa). TCNAV_001 có lỗi Console trong tab mới, TCNAV_004 quay lại Camera Management sau đăng nhập, TCNAV_007–008 thiếu trang 404 có điều khiển về Dashboard. TCNAV_002, 003, 005 chờ `SF_CAMERA_ID`. TCNAV_006 chờ `SF_SESSION_TTL_MINUTES`. Chi tiết tại `handoff/TCNAV_N1.md`.
+
 ## 5. Quy trình Claude ↔ Codex
 
 - Vai trò, mẫu bàn giao, checklist review: `handoff/README.md`.
@@ -74,7 +78,7 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 
 | Đã xóa | TC dự kiến cần | Ghi chú |
 |---|---|---|
-| `BasePage.hardReload` | TCNAV_002 bước 5 | |
+| `BasePage.hardReload` | TCNAV_002 bước 5 | Đã khôi phục trên `tcnav` |
 | `DriverManager.reopenContext`, `BaseTest.reopenWithTimezone`, `BasePage.browserUtcOffsetMinutes` | TCNAV_011 | |
 | `DriverManager.runInIsolatedContext` | TCNAV_005 | |
 | `BaseTest.awaitApiCall`, `DriverManager.waitForNetwork` | TC chờ 1 request API cụ thể | |
@@ -86,7 +90,7 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 | `EventsPage.dataRowCount`, `firstRowEventCode`, `EventDetailPage.back` | TCNAV_003 | |
 | `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | |
 | `AppTest.assertMenuActive`, `ScreenshotUtils.captureViewport/captureElement`, `DomProbe.numberNear`, `LayoutPage.isHeaderVisible`, `CssColor.isTransparent` | — | |
-| `BaseTest.visitedPaths`, ghi điều hướng trong `NetworkRecorder` (xóa 02/12/2026) | TCNAV_001 (kiểm không đi qua `/login`) | |
+| `BaseTest.visitedPaths`, ghi điều hướng trong `NetworkRecorder` (xóa 02/12/2026) | TCNAV_001 (kiểm không đi qua `/login`) | Đã khôi phục dưới dạng path, hỗ trợ bộ ghi riêng theo tab |
 | `NetworkRecorder.Entry.url` (xóa 02/12/2026) | — | Chỉ giữ path để không giữ query string có token |
 | `NavBarPage.menuItemHasBadge`, `ResponseSpec.containsText`, `findByValue`, `count`, `findToken` (xóa 02/12/2026) | TCUXUI chuông (`count`) | Token: `LoginResponseSpec.tokenField` |
 | `BrowserConfig.contextOptions(timezoneId, storageState)`, `DriverManager.Session.primaryContext` (xóa 02/12/2026) | TCNAV_011 (múi giờ), TC giữ phiên khi mở context mới | |

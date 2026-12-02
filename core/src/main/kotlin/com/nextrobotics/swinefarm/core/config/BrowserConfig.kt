@@ -27,7 +27,7 @@ object BrowserConfig {
         return options
     }
 
-    fun contextOptions(profile: DeviceProfile): Browser.NewContextOptions {
+    fun contextOptions(profile: DeviceProfile, captureSessionArtifacts: Boolean = true): Browser.NewContextOptions {
         val (w, h) = profile.viewport
         val options = Browser.NewContextOptions()
             .setViewportSize(w, h)
@@ -38,7 +38,7 @@ object BrowserConfig {
         if (profile.hasTouch) options.setHasTouch(true)
         profile.deviceScaleFactor?.let { options.setDeviceScaleFactor(it) }
         profile.userAgent?.let { options.setUserAgent(it) }
-        if (EnvConfig.recordVideo) {
+        if (captureSessionArtifacts && EnvConfig.recordVideo) {
             options.setRecordVideoDir(Paths.get(EnvConfig.videoDir)).setRecordVideoSize(w, h)
         }
         return options

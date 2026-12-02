@@ -1,5 +1,7 @@
-# Review TCLOG_N1–N5 (TCLOG_001–032)
+# Review TCLOG_N1–N5 (TCLOG_001–031)
 Commit: `f48cbff` (nhánh `tclog-n2-n5`) · Ngày: 02/12/2026 · Kết luận: **Cần sửa**
+
+Cập nhật 02/12/2026 16:15 theo quyết định của Rin: TCLOG_005 viết lại (tên đăng nhập phân biệt hoa thường), bỏ TCLOG_031 cũ (vào lại đường dẫn đã mở là hợp lệ; TCLOG_032 cũ thành TCLOG_031), tài khoản Farm Manager, Pigpro, Operator đổi mật khẩu mạnh, 017, 021, 029, 030 đã có ticket. Testcases và Review UI v2 đã sửa (`requirements/CHANGELOG.md`). Mã TC trong bảng dưới là mã của code `f48cbff` (TCLOG_031, 032 theo mã cũ) trừ khi ghi khác.
 
 Phạm vi: toàn bộ `LoginSessionTest` (32 TC), `LoginPage`, `LoginBrowserProfile`, `SessionResponseSpec`, `LoginResponseSpec.hasInternalError`, `LoginNegativeData`, `.env.example`. Đối chiếu từng TC với `Testcases!A41:I73` (đọc lúc 15:20 ngày 02/12/2026) và bàn giao `TCLOG_N1.md`, `TCLOG_N2_N5.md`.
 
@@ -25,6 +27,21 @@ Lần 1: ChatGPT (`TCLOG_N2_N5.md`, nền `282156a`, gồm lượt bổ sung 13:
 
 Secret scan sau lượt 2: code, `reports/`, kết quả test đạt. Bước quét chỉ báo dòng R5 của chính file review này (chép chuỗi dữ liệu sheet chứa mật khẩu); đã sửa, quét lại đạt.
 
+### Lần 3: chạy lại các TC lỗi, nguyên nhân cụ thể (02/12/2026 16:00)
+
+Chạy ở worktree riêng `D:\Java\Project\SwineFarm-claude` tại `f48cbff`, headless, có trace (đã che mật khẩu, kiểm trong trace thấy `********`). Kết quả khớp lần 1, 2. Nguyên nhân lấy từ thông báo assertion và trace.
+
+| TC (mã cũ) | Kết quả | Nguyên nhân cụ thể | Ảnh hưởng bảo mật | Hướng xử lý |
+|---|---|---|---|---|
+| 001, 026 (bước 1) | Fail | Console có đúng 1 lỗi khi mở `/login`: `GET /favicon.ico` trả 404 ("Failed to load resource: the server responded with a status of 404"). Web chưa có file icon tab. Các bước khác của 001 đạt; 026 còn 1 dòng Console 401 của chính request đăng nhập bị từ chối (trình duyệt tự ghi, không phải lỗi JavaScript). | Không | Có thể bỏ qua; nếu bỏ qua thì sửa Expected bước 1 của 001, 026 cho phép lỗi tải `favicon.ico` |
+| 005 | Fail (theo TC cũ) | Web từ chối Username viết HOA: UI bước 4 trả 401, API bước 6 trả 401. Đúng với requirement mới (phân biệt hoa thường) | Không | TC đã viết lại; code cần viết lại (R15) |
+| 006 | Fail | Sai mật khẩu: viền 2 ô đỏ và chữ lỗi `#E7000B` đúng, nhưng nền 2 ô vẫn `#F9FAFB` (xám nhạt như lúc bình thường), sheet `#FEF2F2` (hồng nhạt) | Không | Có thể bỏ qua (chỉ là màu nền) |
+| 016 | Fail | Ô chỉ có khoảng trắng (Password 8 khoảng trắng; hoặc Username 3 khoảng trắng): web vẫn gửi đăng nhập và hiện dòng đỏ "Username and password are required." (coi như ô trống), viền đỏ có; sheet chốt phải hiện "Invalid username or password." như đăng nhập sai | Không: chỉ khác chữ thông báo, không lộ tài khoản có tồn tại hay không | Có thể bỏ qua; nếu bỏ qua thì sửa Expected bước 4, 7 theo chữ web đang hiện |
+| 017 | Fail | Bước 5: thẻ tài khoản ghi nhóm "Biosecurity Officer" cho tài khoản System Admin; giữ phiên qua F5, tab mới, đóng/mở trình duyệt đều đạt | Cần dev xác nhận chỉ sai nhãn hay sai quyền | Rin đã log ticket |
+| 021, 029, 030 | Fail | Đã đăng nhập mà mở `/login` (cùng tab, tab mới): web vẫn hiện form đăng nhập, không về Dashboard; token còn nguyên, phiên không mất | Thấp | Rin đã log ticket |
+| 031 (cũ) | Fail (theo TC cũ) | Sau đăng nhập web vào lại `/events`, `/users` đã mở trước đó | Không: Rin xác nhận hợp lệ | Đã bỏ TC; code cần xóa (R16) |
+| 010 | Skip | `Bỏ qua: thiếu biến cấu hình SF_OP8_USER`. Test cần 2 cặp biến `SF_OP8_USER`/`SF_OP8_PASS` (mật khẩu đúng 8 ký tự) và `SF_OP32_USER`/`SF_OP32_PASS` (đúng 32 ký tự); operator2@cpf.co.th vừa thêm chưa nằm ở các biến này | Không | Rin khai báo đúng tên biến (và tạo tài khoản thứ 2 nếu chưa có) |
+
 ## Lỗi
 
 | Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
@@ -32,17 +49,19 @@ Secret scan sau lượt 2: code, `reports/`, kết quả test đạt. Bước qu
 | R1 | Cao | Bảo mật | `LoginSessionTest.kt:279-287` | TCLOG_008 nhập mật khẩu thật đổi hoa thường đúng 1 chữ. `TraceRedactor` và `secretScan` chỉ tìm đúng nguyên văn `*_PASS`, nên chuỗi gần như mật khẩu thật này nằm nguyên trong trace (tham số `fill`, DOM snapshot, body POST) khi test lỗi, và bước quét không bắt được. | Chạy TCLOG_008 với `SF_TRACE=true` khi web từ chối sai (hoặc làm test lỗi ở bước 7), mở `reports/traces/TCLOG_008.zip`. | Cho `TraceRedactor.formsOf` và `SecretScan` so khớp không phân biệt hoa thường (che, quét mọi dạng khác hoa thường của mật khẩu). Thêm 1 dòng PLAYBOOK. Trước khi sửa: chạy TCLOG_008 với `-PSF_TRACE=false`. |
 | R2 | Cao | Logic | `LoginSessionTest.kt:847-870` | TCLOG_026 chỉ automate chuỗi 300 ký tự (bước 6–7) và bước 1, 8, 11. Bước 2–5 (chuỗi `' OR '1'='1' --`, `<script>alert(1)</script>`) và Request 1, 2 (bước 9–10) không có, nhưng test vẫn có thể Pass: test pass sai so với TC. | Đọc hàm: không có dòng nào nhập chuỗi 1, 2 hay gọi Request 1, 2. | Thêm 2 nhánh như nhánh 300 ký tự: nhập vào cả 2 ô, kiểm chuỗi hiện dạng chữ (giá trị ô bằng chuỗi đã nhập), từ chối đúng thông báo, không hộp thoại, không `pageerror`, không token; gọi Request 1, 2 và kiểm 4xx, không token, `hasInternalError` false. Đây là dữ liệu kiểm thử của sheet, không phải tấn công. Bỏ tag `partial`. |
 | R3 | Trung bình | Logic | `LoginSessionTest.kt:671`, `753` | TCLOG_022 bước 5 phải truy cập `/events` **trên cùng tab** vừa đăng xuất; `assertProtectedRoute(EventsPage.PATH)` mặc định mở tab mới. | Đọc hàm `TCLOG_022`, tham số mặc định `tab = loginPage.newTab()`. | Gọi `assertProtectedRoute(EventsPage.PATH, loginPage)`. |
-| R4 | Trung bình | Logic | `LoginSessionTest.kt:1166`, `623` | TCLOG_020 Request 2 dùng token giả `invalid-session-token`; Data input của sheet là `abc.def.ghi` (dạng JWT 3 phần, máy chủ xử lý khác chuỗi không có dấu chấm). | So hằng số với `Testcases!G61`. | Đặt `INVALID_SESSION_TOKEN = "abc.def.ghi"`. |
-| R5 | Trung bình | Logic, dữ liệu | `LoginNegativeData.kt` (`USERNAME_LENGTHS` 30, 31) | TCLOG_013 dùng chuỗi mới cùng độ dài thay chuỗi 30/31 ký tự của sheet, vì chuỗi trong sheet chứa mật khẩu thật của tài khoản test (`secretScan` báo; lượt review này cũng bị báo khi chép chuỗi đó). Dữ liệu lệch nguồn chốt, và cho thấy mật khẩu của 3 tài khoản Farm Manager, Pigpro, Operator rất yếu. | So với `Testcases!G54`. | Giữ tạm, ghi lý do vào `TCLOG_N2_N5.md` (đã ghi). Báo Rin: đặt mật khẩu mạnh cho tài khoản test (`TRANG_THAI.md` mục 7.3), rồi trả dữ liệu về đúng sheet; hoặc Rin chốt sửa Data input trên sheet. |
+| R4 | Trung bình | Logic | `LoginSessionTest.kt:1166`, `623` | TCLOG_020 Request 2 dùng token giả `invalid-session-token`; Data input của sheet là `abc.def.ghi` (dạng JWT 3 phần, máy chủ xử lý khác chuỗi không có dấu chấm). | So hằng số với `Testcases!G60` (dòng mới). | Đặt `INVALID_SESSION_TOKEN = "abc.def.ghi"`. |
+| R5 | Trung bình | Logic, dữ liệu | `LoginNegativeData.kt` (`USERNAME_LENGTHS` 30, 31) | TCLOG_013 dùng chuỗi mới cùng độ dài thay chuỗi 30/31 ký tự của sheet, vì chuỗi trong sheet chứa mật khẩu cũ của tài khoản test. Rin đã đổi mật khẩu mạnh cho Farm Manager, Pigpro, Operator (02/12/2026); quét lại với `.env` mới: chuỗi của sheet không còn trùng mật khẩu nào. | So với `Testcases!G53` (dòng mới sau khi xóa dòng trống 45). | Trả `USERNAME_LENGTHS` 30, 31 về đúng chuỗi của sheet, chạy `secretScan` xác nhận. |
 | R6 | Trung bình | Luồng | `LoginPage.kt:298-302`, `370-396`, `463-477` | `LoginPage` gánh việc của page khác: nút ≡ và sidebar trên mobile (`openMobileMenu`, `mobileMenuVisible`, `isMobileSidebarVisible`, `mobileSidebarOverlaysContent`), bảng event (`eventTableVisible`), link Dashboard (`clickDashboardIfStillAuthenticated`), thông báo hết phiên. File 590 dòng, khó dùng lại cho module NAV, UXUI mobile. | Đọc file. | Chuyển sidebar, nút ≡, link menu sang `NavBarPage`; nút ≡ ở header sang `LayoutPage`; bảng event sang `EventsPage`. Test tạo page object theo tab: `NavBarPage(tab)`, bỏ `navigation()`, `layout()` trong `LoginPage`. |
 | R7 | Trung bình | Luồng | `LoginSessionTest.kt:500-504`, `794-800`, `1041-1054`; `LoginPage.kt:451-461` | 2 bộ hàm song song cho cùng việc "bấm Sign In rồi kiểm vào Dashboard trong 10 giây": `submitDashboard`/`assertDashboard` (chỉ tab chính) và `signInOn` + `clickLoginAndWait` + `authenticatedAt` (theo tab). | Đọc các hàm. | Giữ 1 hàm theo tab, ví dụ `assertSignedIn(tab, step, started)`, gom đủ kiểm tra của `assertDashboard` (path, chuông, sidebar, không còn form, không còn thông báo lỗi). |
 | R8 | Trung bình | Luồng | `LoginBrowserProfile.kt:15-33` | Tự dựng lại option trình duyệt (headless, slowMo, channel, viewport, locale, timezone, HTTPS) thay vì dùng `BrowserConfig`; đã lệch: thiếu `CHROMIUM_ARGS`. Sửa cấu hình ở `BrowserConfig` sẽ không áp cho TCLOG_017. | So với `BrowserConfig.launchOptions`, `contextOptions`. | Thêm `BrowserConfig.persistentContextOptions(profile)` dùng chung phần option, `LoginBrowserProfile` chỉ giữ thư mục hồ sơ. |
 | R9 | Thấp | Luồng | `LoginPage.kt:417-449` | Cờ `protectedUiWatcherInstalled` gắn với instance `LoginPage`, không gắn với tab. `loginPage` (tab = null) theo tab hiện tại của session; nếu tab đổi, watcher không cài lại, `didShowProtectedUi()` đọc biến chưa có và trả true (báo lỗi giả). Hiện chưa xảy ra vì các test không đổi tab hiện tại. | Gọi `watchProtectedUi()` rồi `switchToTab(1)` và gọi lại. | Lưu cờ theo `Page` (ví dụ map `Page → Boolean`) hoặc tạo `LoginPage(tab)` cố định cho mỗi tab. |
 | R10 | Thấp | Logic | `LoginSessionTest.kt:635` | TCLOG_021 bước 1 là "bấm mục sidebar AI Events"; code mở URL `/events`. | Đọc hàm. | `navBar.clickMenu(EVENTS_MENU)` như TCLOG_017. |
 | R11 | Thấp | Logic | `LoginSessionTest.kt:535`, `547` | TCLOG_017 bước 5 "thẻ tài khoản hiện đúng tài khoản System Admin": chỉ so nhóm quyền, không so họ tên. | Đọc hàm. | So thêm họ tên với `userDirectory().find(admin.username)` như `assertAdminAccountCard`. |
-| R12 | Thấp | Quy ước | `LoginSessionTest.kt:849`, `904` | Tag không thống nhất: TCLOG_026 dùng tag mới `partial`; TCLOG_032 gắn `manual` nên bước 7 (đã automate) không chạy trong lượt thường. | `-PincludeTags=TCLOG` không chạy TCLOG_032. | `manual` chỉ cho TC cần người hoặc cấu hình đặc biệt mới chạy được (018, 019). TC có bước kiểm tay: bỏ `manual`, ghi bước tay trong `@DisplayName`/bàn giao. Ghi quy ước tag vào `AGENTS.md` nếu Rin đồng ý. |
+| R12 | Thấp | Quy ước | `LoginSessionTest.kt:849`, `904` | Tag không thống nhất: TCLOG_026 dùng tag mới `partial`; TCLOG_032 cũ (nay là TCLOG_031) gắn `manual` nên bước 7 (đã automate) không chạy trong lượt thường. | `-PincludeTags=TCLOG` không chạy TCLOG_032. | `manual` chỉ cho TC cần người hoặc cấu hình đặc biệt mới chạy được (018, 019). TC có bước kiểm tay: bỏ `manual`, ghi bước tay trong `@DisplayName`/bàn giao. Ghi quy ước tag vào `AGENTS.md` nếu Rin đồng ý. |
 | R13 | Thấp | Logic | `LoginPage.kt:121-125` | TCLOG_001 bước 1 "nền trang màu tối" chỉ lấy 1 pixel tại (4, 4). | — | Lấy vài điểm ngoài thẻ (4 góc, giữa mép trái/phải), yêu cầu tất cả tối. |
-| R14 | Thấp | Trình bày | nhiều chỗ | 2 dòng trống liền (`LoginPage.kt:296-297`; `LoginSessionTest.kt:270-271`, `512-513`, `810-811`); tên đầy đủ `kotlin.math.abs` (`LoginPage.kt:328`, đã import `abs`), `java.time.Duration` (`LoginSessionTest.kt:562`); TCLOG_031 đặt giữa 024 và 025; điều kiện `minutes in 1..(Long.MAX_VALUE / 60_000 - 1)` thừa (`:582`); comment `.env.example` không dấu. | — | Dọn khi sửa các mục trên. |
+| R15 | Trung bình | Logic | `LoginSessionTest.kt:154-177` | TCLOG_005 trên sheet đã viết lại (Rin 02/12/2026): tên đăng nhập phân biệt hoa thường. Code còn kiểm requirement cũ (Username HOA có khoảng trắng phải đăng nhập được, API trả 200). | Đọc `Testcases!A45:I45`. | Viết lại theo sheet: nhập Username HOA (không khoảng trắng) và mật khẩu đúng, bấm Sign In: từ chối như sai mật khẩu (`assertRejected`), không cpf_token; API với Username HOA trả 4xx cùng mã với sai mật khẩu, không token; sửa Username về chữ thường, bấm Sign In: vào `/` trong 10 giây. Bỏ phần kiểm thẻ tài khoản. |
+| R16 | Trung bình | Logic | `LoginSessionTest.kt:718-747`, `900-911` | TCLOG_031 cũ đã bỏ khỏi sheet (vào lại đường dẫn đã mở là hợp lệ); công thức sheet tự đánh lại TCLOG_032 cũ thành TCLOG_031. | Đọc `Testcases!A69:A71`. | Xóa hàm `TCLOG_031` cũ; đổi hàm, `@Tag`, `@DisplayName` của `TCLOG_032` thành `TCLOG_031`. |
+| R14 | Thấp | Trình bày | nhiều chỗ | 2 dòng trống liền (`LoginPage.kt:296-297`; `LoginSessionTest.kt:270-271`, `512-513`, `810-811`); tên đầy đủ `kotlin.math.abs` (`LoginPage.kt:328`, đã import `abs`), `java.time.Duration` (`LoginSessionTest.kt:562`); điều kiện `minutes in 1..(Long.MAX_VALUE / 60_000 - 1)` thừa (`:582`); comment `.env.example` không dấu. | — | Dọn khi sửa các mục trên. |
 
 Điểm làm tốt, giữ nguyên:
 - Bảo mật: `inspectLoginTraffic` chỉ trả cờ, không giữ URL, body, header; token so bằng `assertTrue(a == b)` để không in giá trị; `rejectedDetail` ẩn detail chưa xác minh; `fillPassword`, `passwordMatches`, `browserStorageContains` bọc lỗi Playwright; hồ sơ trình duyệt tạm bị xóa sau TCLOG_017.
@@ -53,14 +72,14 @@ Secret scan sau lượt 2: code, `reports/`, kết quả test đạt. Bước qu
 
 | TC_ID | Phân loại của ChatGPT | Review xác nhận / phân loại lại | Lý do |
 |---|---|---|---|
-| 001, 026 (bước 1) | Fail ở bước 1 | Lỗi sản phẩm | Console đỏ khi mở `/login`, trước mọi thao tác; cần dev xem tài nguyên 404 |
-| 005 | Lỗi sản phẩm (401) | Lỗi sản phẩm | API không chuẩn hóa hoa thường, khoảng trắng của Username (LOG-LOGIN đã chốt) |
-| 006 | Lỗi sản phẩm | Lỗi sản phẩm | Nền ô lỗi không đổi sang `#FEF2F2`; viền, chữ lỗi đạt |
-| 016 | Lỗi sản phẩm | Lỗi sản phẩm | Thông báo khác sheet cho ô chỉ có khoảng trắng |
-| 017 | Cần so quyền với nhãn | Lỗi sản phẩm hoặc dữ liệu | Cùng hiện tượng TCUXUI_010: thẻ tài khoản hiện nhóm quyền "Biosecurity Officer" cho tài khoản System Admin |
-| 021, 029, 030 | Lỗi sản phẩm | Lỗi sản phẩm | `/login` khi còn phiên không chuyển về Dashboard |
-| 031 | Lỗi sản phẩm | Lỗi sản phẩm | Web quay lại đường dẫn đã mở trước đăng nhập, sheet chốt vào `/` |
-| 010 | Blocked | Lỗi dữ liệu (Blocked) | Chưa có tài khoản; Rin tạo khi được nhờ |
+| 001, 026 (bước 1) | Fail ở bước 1 | Lỗi sản phẩm (nhẹ) | `favicon.ico` trả 404, Console ghi lỗi đỏ khi mở `/login`; không ảnh hưởng bảo mật |
+| 005 | Lỗi sản phẩm (401) | Không phải lỗi: requirement đổi | Tên đăng nhập phân biệt hoa thường (Rin 02/12/2026); TC viết lại, code sửa theo R15 |
+| 006 | Lỗi sản phẩm | Lỗi sản phẩm (nhẹ) | Nền ô lỗi giữ `#F9FAFB`, không đổi sang `#FEF2F2`; viền, chữ lỗi đạt; không ảnh hưởng bảo mật |
+| 016 | Lỗi sản phẩm | Lỗi sản phẩm (nhẹ) | Ô chỉ có khoảng trắng hiện "Username and password are required." thay "Invalid username or password."; không ảnh hưởng bảo mật |
+| 017 | Cần so quyền với nhãn | Lỗi sản phẩm hoặc dữ liệu, đã có ticket | Thẻ tài khoản hiện nhóm "Biosecurity Officer" cho System Admin (cùng hiện tượng TCUXUI_010) |
+| 021, 029, 030 | Lỗi sản phẩm | Lỗi sản phẩm, đã có ticket | `/login` khi còn phiên không chuyển về Dashboard |
+| 031 (cũ) | Lỗi sản phẩm | Không phải lỗi: hành vi hợp lệ | Rin xác nhận vào lại đường dẫn đã mở là đúng; TC đã bỏ, code xóa theo R16 |
+| 010 | Blocked | Lỗi dữ liệu (Blocked) | Thiếu biến `SF_OP8_*`, `SF_OP32_*` trong `.env` |
 | 018, 019 | Blocked | Lỗi môi trường (Blocked) | Cần xác nhận, cấu hình của dev |
 
 Các lỗi sản phẩm trên không phụ thuộc R1–R14; sửa code theo review không làm đổi kết quả của chúng.
@@ -78,7 +97,8 @@ Review TCLOG_N1–N5 (commit f48cbff): Cần sửa. Đọc D:\Java\Project\Swine
 2. R2: thêm nhánh chuỗi 1, 2 và Request 1, 2 cho TCLOG_026, bỏ tag partial.
 3. R3, R4, R10, R11: sửa bước lệch sheet ở TCLOG_022, 020, 021, 017.
 4. R6–R9: chuyển hàm sidebar, nút ≡, bảng event ra NavBarPage, LayoutPage, EventsPage; gộp 2 bộ hàm đăng nhập vào 1 hàm theo tab; LoginBrowserProfile dùng option của BrowserConfig; cờ watcher theo tab.
-5. R12–R14: tag, đo nền nhiều điểm, dọn trình bày.
-R5 giữ nguyên dữ liệu đã đổi, chờ Rin đặt mật khẩu mạnh.
+5. R15, R16 (requirement mới 02/12): viết lại TCLOG_005 theo Testcases!A45:I45 (Username HOA bị từ chối, API 4xx, sửa về chữ thường thì vào /); xóa TCLOG_031 cũ, đổi TCLOG_032 thành TCLOG_031.
+6. R5: trả dữ liệu 30/31 ký tự của TCLOG_013 về đúng sheet (mật khẩu tài khoản test đã đổi). Rin chép .env mới sang worktree SwineFarm-review trước lượt chạy kiểm.
+7. R12–R14: tag, đo nền nhiều điểm, dọn trình bày.
 Xong: chạy -PincludeTags=TCLOG, :tests:secretScan đạt, ghi mục "Đã xử lý review" trong TCLOG_N2_N5.md, commit trên tclog-n2-n5 (message không nhắc AI, không đại từ nhân xưng) và báo hash.
 ```

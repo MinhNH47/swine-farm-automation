@@ -1,6 +1,7 @@
-# Baseline requirement TCLOG (TCLOG_001–032)
+# Baseline requirement TCLOG (TCLOG_001–031)
 
 - Nguồn chuẩn: Google Sheet [Swine Farm TestCases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit), tab `Testcases`, dòng 41–73 (dòng 45 trống), cột E–I. Đọc ngày 01/12/2026: TCLOG_001–007 trước 14:58, đọc lại cả khối lúc 15:06 (không ô nào đổi); TCLOG_031, 032 thêm lúc 15:51 (dòng 72, 73).
+- Từ 02/12/2026: dòng 41–71 (dòng trống 45 đã được xóa trên sheet; TCLOG_031 cũ đã bỏ, TCLOG_032 cũ thành TCLOG_031). Đọc lại lúc 16:00.
 - Đánh lại mã ngày 01/12/2026 (`'Change logs'!N21`): bỏ kịch bản TCLOG_005 cũ (mạng chậm, khóa nút Sign In, chống gửi lặp) ở dòng 45; TCLOG_006–031 cũ → TCLOG_005–030; TCLOG_001–004 giữ mã. Mã ở bảng dưới là mã mới, đã dò theo nội dung cột E.
 - Bản đối chiếu: Review UI v2 (`1tvDoMs47i6tk_q1E2Z_IC0McvFoBwFLR`), Drive báo sửa lần cuối 30/11/2026 12:10 (giờ Việt Nam), tải về 01/12/2026. Ngày 01/12/2026 15:23 đã ghi thẳng 40 ô đề xuất vào bản Google Sheet `1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s` (trừ LOG-LOGIN-05 D7, F7 chờ chốt), xem `CHANGELOG.md`.
 - Đề xuất sửa Review UI v2: `sync/20261201_ReviewUIv2_TCLOG.csv` (bổ sung và sửa một phần `20261201_ReviewUIv2_TCLOG_IDs.csv` của ChatGPT ở worktree `SwineFarm-review`).
@@ -11,7 +12,7 @@
 | TCLOG_002 | Bấm "VN VI": chữ đổi tức thì, không trang trắng, không request `/api/`; tiêu đề giữ "CP Swine Farm System"; phụ đề "Nền tảng giám sát an toàn sinh học & rủi ro"; chân trang VI "Hệ thống giám sát an toàn sinh học doanh nghiệp"; "Tên đăng nhập" / "Nhập tên đăng nhập", "Mật khẩu" / "Nhập mật khẩu", nút "Đăng nhập". `cpf_lang` = "vi", không có `cpf_token`. Bấm "GB EN": về EN, `cpf_lang` = "en", không request `/api/`. | `Testcases!A42:I42` | LOG-LOGIN-01, 02, 03, 04, 05; GEN-03; 05 Ghi chú dev B8 (`cpf_lang`); NAV-SHELL-04 (cùng quy tắc nhưng chỉ áp trang sau đăng nhập) |
 | TCLOG_003 | System Admin đăng nhập bằng nút "Sign In": mật khẩu dạng che; vào `/` trong tối đa 10 giây, sidebar, header chuông, không thẻ đăng nhập, không lỗi; `cpf_token` khác rỗng. POST `/api/auth/login` trả 200, token khác rỗng, không có password hay hash. | `Testcases!A43:I43` | LOG-LOGIN-04, 05, 07, 15; 05 Ghi chú dev B2 |
 | TCLOG_004 | Nhấn Enter ở ô "Password": vào `/` trong tối đa 10 giây mà không bấm nút; đúng 1 request POST `/api/auth/login`, Status 200, có token. | `Testcases!A44:I44` | LOG-LOGIN-05, 07 |
-| TCLOG_005 | Username viết HOA, thêm 2 khoảng trắng đầu và cuối: vào `/` trong tối đa 10 giây, không báo lỗi; thẻ tài khoản đúng họ tên, nhóm "System Admin". API với Username viết HOA trả 200, có token. | `Testcases!A46:I46` | LOG-LOGIN-10 (trim, không phân biệt hoa thường), LOG-LOGIN-07; NAV-SHELL-09 |
+| TCLOG_005 | (Viết lại 02/12/2026) Username viết HOA của tài khoản có thật bị từ chối như sai mật khẩu: URL `/login`, cả 2 ô viền đỏ, "Invalid username or password.", không có cpf_token; API với Username viết HOA trả 4xx (cùng mã với sai mật khẩu), không token; sửa về chữ thường thì vào `/` trong 10 giây. | `Testcases!A45:I45` | LOG-LOGIN-10 (phân biệt hoa thường), LOG-LOGIN-07 |
 | TCLOG_006 | Sai mật khẩu (Sai@12345): ở `/login`, viền đỏ 2 ô, chữ đỏ "Invalid username or password." dưới ô Password, giữ giá trị 2 ô; ô lỗi viền #FF6467, nền #FEF2F2, chữ lỗi #E7000B; không `cpf_token`; API 4xx (không 2xx, 5xx), không token. Ở VI: "Sai tên đăng nhập hoặc mật khẩu.", nút "Đăng nhập"; về EN đúng nhãn. | `Testcases!A47:I47` | LOG-LOGIN-08; GEN-07.32; 05 Ghi chú dev B2 |
 | TCLOG_007 | Tài khoản chưa có (qa.chuadangky01@example.com / Test@12345) và sai mật khẩu System Admin: cùng nguyên văn, vị trí, màu thông báo; không nói tài khoản chưa có. Request A, B cùng mã 4xx, cùng detail, không token. | `Testcases!A48:I48` | LOG-LOGIN-08; 05 Ghi chú dev B2 |
 | TCLOG_008 | Đổi hoa thường đúng 1 chữ cái của mật khẩu đúng: từ chối như sai mật khẩu (viền đỏ 2 ô, "Invalid username or password."); API 4xx cùng mã với sai mật khẩu, không token; nhập lại mật khẩu đúng thì vào `/` trong 10 giây. | `Testcases!A49:I49` | LOG-LOGIN-08 (F10) |
@@ -35,8 +36,7 @@
 | TCLOG_026 | Chuỗi SQL injection, `<script>`, 300 ký tự a ở 2 ô: không đăng nhập, cùng thông báo, không alert, không trang trắng, không lỗi JS; API 4xx, không 5xx, không lộ SQL hay stack trace. | `Testcases!A67:I67` | LOG-LOGIN-15 (F17 đúng 3 chuỗi) |
 | TCLOG_027, 028 | Android Chrome, iOS Safari (automation 390×844, 844×390): thẻ gọn, không cuộn ngang ở cả 2 màn, chân trang không đè thẻ; VI đủ chữ; `cpf_lang` = "vi". Bàn phím ảo chỉ kiểm máy thật. | `Testcases!A68:I69` | LOG-LOGIN-16; GEN-04; NAV-SHELL-22; câu 760, 825 |
 | TCLOG_029, 030 | Android, iOS: sai mật khẩu báo đủ chữ trong thẻ; đăng nhập đúng vào `/`, sidebar ẩn, header có ≡ và chuông; tải lại, tab mới giữ phiên; /login về `/`; ≡ rồi đăng xuất về `/login`. | `Testcases!A70:I71` | LOG-LOGIN-08, 12, 13, 14, 16; NAV-SHELL-22; câu 759 |
-| TCLOG_031 | Chưa đăng nhập mở /events, /users: về `/login`, không lộ dữ liệu kể cả thoáng qua; đăng nhập xong vào `/` trong 10 giây, mục Dashboard nền xanh, không mở lại đường dẫn đã mở. | `Testcases!A72:I72` | LOG-LOGIN-07; câu 754, 799 |
-| TCLOG_032 | Chrome đề nghị lưu mật khẩu sau khi đăng nhập; lưu xong, đăng xuất, trang đăng nhập điền sẵn tài khoản đã lưu và đăng nhập được; 2 ô không có autocomplete="off". Bước 1–6 kiểm tay (giao diện Chrome), automation chỉ kiểm bước 7. | `Testcases!A73:I73` | LOG-LOGIN-14; câu 747 |
+| TCLOG_031 | (TCLOG_032 cũ) Chrome đề nghị lưu mật khẩu sau khi đăng nhập; lưu xong, đăng xuất, trang đăng nhập điền sẵn tài khoản đã lưu và đăng nhập được; 2 ô không có autocomplete="off". Bước 1–6 kiểm tay (giao diện Chrome), automation chỉ kiểm bước 7. | `Testcases!A71:I71` | LOG-LOGIN-14; câu 747 |
 
 ## Đã chốt 01/12/2026
 
@@ -47,7 +47,17 @@
 - Tài khoản System Admin gốc admin@cpf.co.th là ngoại lệ của quy tắc Username (LOG-LOGIN-10); mọi tài khoản khác phải đúng quy tắc. Sai mật khẩu nhiều lần không khóa tài khoản (Rin 01/12/2026).
 - TCLOG_003 Expected bước 4 (I43) đã bỏ cụm lặp, không đổi nghĩa.
 
+## Đã chốt 02/12/2026 (Rin)
+
+- Tên đăng nhập phân biệt hoa thường: khi Thêm người dùng mới web nhận email chữ HOA nhưng lưu chữ thường (MINHNH@cpf.co.th → minhnh@cpf.co.th), nên đăng nhập bằng chữ HOA bị từ chối. Dev thêm thông báo "chữ thường toàn bộ" ở ô Email (Review UI sheet 08 STT 33, USER-LIST-18). TCLOG_005 viết lại; LOG-LOGIN-10 sửa.
+- Mở đường dẫn trong web lúc chưa đăng nhập (hoặc sửa thanh địa chỉ sang đường dẫn khác) rồi đăng nhập thì vào lại đường dẫn đó: hợp lệ. Bỏ TCLOG_031 cũ; xóa dòng 71, TCLOG_032 cũ thành TCLOG_031. LOG-LOGIN-07 sửa.
+- TCLOG_017 (thẻ tài khoản ghi "Biosecurity Officer"), TCLOG_021, 029, 030 (mở `/login` khi còn phiên không về Dashboard): Rin đã log ticket cho dev.
+- Tài khoản Farm Manager, Pigpro, Operator đã đổi mật khẩu mạnh (chữ hoa, chữ thường, số, ký tự đặc biệt) trong `.env`; System Admin giữ nguyên. Dữ liệu 30/31 ký tự của TCLOG_013 trên sheet không còn trùng mật khẩu (secretScan đạt), dùng lại đúng sheet.
+
 ## Điểm còn mở
 
-- Dữ liệu: TCLOG_010 cần 2 tài khoản Operator mật khẩu đúng 8 và 32 ký tự; `.env` hiện có 4 tài khoản (System Admin, Farm Manager, Pigpro, Operator), chưa có 2 tài khoản này. Rin tạo thêm khi được nhờ (01/12/2026).
+- TCLOG_005 cũ còn kiểm "tự bỏ khoảng trắng đầu, cuối" của Username (LOG-LOGIN-10 vẫn ghi); TCLOG_005 mới không kiểm ý này: Rin chốt giữ requirement và thêm TC, hay bỏ.
+- LOG-LOGIN-12 và TCLOG_019 bước 7 ghi "đăng nhập lại sau hết phiên thì vào `/`"; theo quy tắc mới (vào lại đường dẫn đã mở), nếu phiên hết hạn lúc đang ở `/events` thì web có thể vào lại `/events`: Rin chốt Expected.
+
+- Dữ liệu: TCLOG_010 cần 2 tài khoản Operator mật khẩu đúng 8 và 32 ký tự, khai báo bằng `SF_OP8_USER`/`SF_OP8_PASS` và `SF_OP32_USER`/`SF_OP32_PASS`. Rin đã thêm operator2@cpf.co.th vào `.env` (02/12/2026) nhưng lượt chạy 02/12 16:00 vẫn báo thiếu `SF_OP8_USER`.
 - TCLOG_006 bước 5 giữ nguyên mã màu ô lỗi (#FF6467, #FEF2F2, #E7000B); các TC đăng nhập khác chỉ cần viền màu đỏ. Mã #FB2C36 Rin đưa ngày 01/12/2026 chỉ áp cho ô số đỏ ở chuông và cạnh "AI Events" (TCUXUI), không áp cho ô lỗi đăng nhập.

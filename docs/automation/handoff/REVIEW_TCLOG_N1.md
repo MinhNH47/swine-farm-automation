@@ -107,7 +107,7 @@ Mọi dẫn chiếu TCLOG ở cột J `03 Requirement`, cột I `07 Câu hỏi` 
 
 ## Review code (chờ diff)
 
-Lúc 14:58 ngày 01/12/2026, worktree `D:\Java\Project\SwineFarm-review` (HEAD `b412ae7`) chỉ có diff TCUXUI và file `handoff/PROMPT_TCLOG.md`, chưa có code hay `handoff/TCLOG_N1.md`. Khi ChatGPT bàn giao, Claude kiểm theo từng TC các điểm sau (ChatGPT nên tự soát trước):
+Lúc 14:58 ngày 01/12/2026, worktree `D:\Java\Project\SwineFarm-review` (HEAD `aa7e7c9`) chỉ có diff TCUXUI và file `handoff/PROMPT_TCLOG.md`, chưa có code hay `handoff/TCLOG_N1.md`. Khi ChatGPT bàn giao, Claude kiểm theo từng TC các điểm sau (ChatGPT nên tự soát trước):
 
 | TC_ID | Kiểm luồng và assertion |
 |---|---|

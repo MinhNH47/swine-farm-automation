@@ -17,11 +17,11 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 
 | Commit | Nội dung |
 |---|---|
-| `c05e127` | Automate TCUXUI nhóm 1; quy trình Claude/Codex (`AGENTS.md` là luật chung, `CLAUDE.md` nạp lại, thư mục `handoff/`) |
-| `17f74db` | Dọn code: xóa ~1.350 dòng (file, hàm không ai gọi), bỏ dependency không dùng (`datafaker`, `kotlin-test`, `gson` ở `data`/`tests`), JUnit/Allure chỉ khai báo ở `:tests`, xóa thư mục rỗng, `.kotlin` chuyển vào `build/kotlin` |
-| `746b0bb` | Che mật khẩu trong trace: `TraceRedactor` chạy trong `BrowserConfig.stopTracing`, che mọi giá trị `*_PASS`, che không hết thì xóa trace; bỏ `withoutTracing` (PB-014, PB-015) |
-| `71ac781` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
-| `282156a` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
+| `622e84a` | Automate TCUXUI nhóm 1; quy trình Claude/Codex (`AGENTS.md` là luật chung, `CLAUDE.md` nạp lại, thư mục `handoff/`) |
+| `0089452` | Dọn code: xóa ~1.350 dòng (file, hàm không ai gọi), bỏ dependency không dùng (`datafaker`, `kotlin-test`, `gson` ở `data`/`tests`), JUnit/Allure chỉ khai báo ở `:tests`, xóa thư mục rỗng, `.kotlin` chuyển vào `build/kotlin` |
+| `cca0661` | Che mật khẩu trong trace: `TraceRedactor` chạy trong `BrowserConfig.stopTracing`, che mọi giá trị `*_PASS`, che không hết thì xóa trace; bỏ `withoutTracing` (PB-014, PB-015) |
+| `84fe50a` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
+| `50ea3d2` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
 | (02/12) | Rà chất lượng code: `BasePage.waitUntil` gộp `waitUntilTrue`; `LoginPage.login` (nuốt `TimeoutError`) gộp vào `loginAndWait`; đọc JSON gom về `api/spec` (`LoginResponseSpec`, `UserListSpec`, `JsonFields`); nhóm màu vào `CssColor.Rgba` (`isRed`, `isGray`, `isDark`, `isBlue`); hình học vào `tests/support/Boxes.kt`; `AppTest.userDirectory`, `assertColor`; `BaseApiClient` che lỗi mạng (PB-018); `SF_URL` bắt buộc, `codegen` đọc qua `EnvConfig`; bỏ áp plugin Kotlin 2 lần; thêm `core/tools/SecretScan` (PB-017) |
 
 ## 3. Trạng thái code
@@ -58,19 +58,19 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 | 005 | Fail | Bước 4: Username viết hoa có khoảng trắng 2 đầu không vào `/` trong 10 giây |
 | 006 | Fail | Bước 5: nền ô lỗi #F9FAFB, Expected #FEF2F2 |
 
-4 ca TCLOG lỗi chạy lại trên code gốc `282156a`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
+4 ca TCLOG lỗi chạy lại trên code gốc `50ea3d2`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
 
 ## 5. Quy trình Claude ↔ Codex
 
 - Vai trò, mẫu bàn giao, checklist review: `handoff/README.md`.
 - Claude làm ở `D:\Java\Project\SwineFarm`; Codex làm ở worktree `D:\Java\Project\SwineFarm-review` (cùng repo, mở bằng cửa sổ IntelliJ thứ 2). `.env` đã chép sang worktree; đổi `.env` thì chép lại.
 - Prompt khởi động session Codex: `handoff/PROMPT_CODEX.md`.
-- **Đang chờ:** Codex review commit mới nhất của `master` (code giống `71ac781`) theo `handoff/TCUXUI_N1.md`, ghi `REVIEW_TCUXUI_N1.md` trong worktree. Claude đọc tại `D:\Java\Project\SwineFarm-review\docs\automation\handoff\REVIEW_TCUXUI_N1.md`.
+- **Đang chờ:** Codex review commit mới nhất của `master` (code giống `84fe50a`) theo `handoff/TCUXUI_N1.md`, ghi `REVIEW_TCUXUI_N1.md` trong worktree. Claude đọc tại `D:\Java\Project\SwineFarm-review\docs\automation\handoff\REVIEW_TCUXUI_N1.md`.
 - **Codex đọc Google Sheet:** đang cấu hình. Khi Codex đọc được, file bàn giao chỉ cần TC_ID, dòng sheet và thời điểm đọc (xem `handoff/README.md`, mẫu A).
 
 ## 6. Hàm, file đã xóa vì chưa dùng — khôi phục hoặc viết lại khi TC cần
 
-`KE_HOACH_SUA_PROJECT.md` mục 3–5, 7 còn nhắc các hàm dưới đây. Lấy bản cũ: `git show c05e127:<đường dẫn file>`.
+`KE_HOACH_SUA_PROJECT.md` mục 3–5, 7 còn nhắc các hàm dưới đây. Lấy bản cũ: `git show 622e84a:<đường dẫn file>`.
 
 | Đã xóa | TC dự kiến cần | Ghi chú |
 |---|---|---|

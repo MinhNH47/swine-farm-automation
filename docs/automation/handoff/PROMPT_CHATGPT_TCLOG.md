@@ -10,7 +10,7 @@ Bạn viết automation cho module Login & Session (TCLOG) của CP Swine Farm S
 
 1. Làm việc trong `D:\Java\Project\SwineFarm-review`.
    - Chạy `git status`. Diff TCUXUI đang có không thuộc topic này: giữ nguyên, không trộn vào commit TCLOG.
-   - Đưa worktree lên commit mới nhất của `master` (chỉ thêm tài liệu, code giống `b412ae7`): `git checkout --detach master`. Git giữ nguyên thay đổi chưa commit của bạn; nếu git báo xung đột thì dừng và báo người dùng.
+   - Đưa worktree lên commit mới nhất của `master` (chỉ thêm tài liệu, code giống `aa7e7c9`): `git checkout --detach master`. Git giữ nguyên thay đổi chưa commit của bạn; nếu git báo xung đột thì dừng và báo người dùng.
 2. Đọc `AGENTS.md`, `docs/automation/TRANG_THAI.md`, `docs/automation/PLAYBOOK.md` (nhất là PB-001, 002, 003, 004, 009, 012, 013, 014, 015, 016), `docs/automation/handoff/README.md`.
 3. Đọc kết quả đối chiếu requirement:
    - `docs/automation/requirements/TCLOG.md`: nội dung chốt của 32 TC, các quyết định của Rin.
@@ -67,7 +67,7 @@ Mỗi nhóm: code, chạy, ghi `docs/automation/handoff/TCLOG_N<k>.md` theo mẫ
   - các nút ngôn ngữ và trạng thái đang chọn;
   - logo, tiêu đề, phụ đề, chân trang;
   - danh sách phần tử bấm được trong thẻ.
-  - Hàm `isFieldVisible`, `isSubmitVisible` đã xóa: lấy lại bằng `git show c05e127:pages/src/main/kotlin/com/nextrobotics/swinefarm/pages/common/LoginPage.kt`.
+  - Hàm `isFieldVisible`, `isSubmitVisible` đã xóa: lấy lại bằng `git show 622e84a:pages/src/main/kotlin/com/nextrobotics/swinefarm/pages/common/LoginPage.kt`.
 - `NetworkRecorder` chỉ ghi khi có response hoặc request lỗi, nên bỏ sót request còn đang chờ (R3 của `REVIEW_TCUXUI_N1`).
   - Các TC cần đếm request (TCLOG_002, 004, 013, 014, 015) phải ghi theo sự kiện request bắt đầu (`onRequest`).
   - Khung đếm mở trước thao tác và đóng sau một khoảng ổn định có điều kiện rõ ràng.

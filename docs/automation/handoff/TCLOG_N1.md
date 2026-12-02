@@ -16,11 +16,11 @@ Header ở dòng 29, module ở dòng 41–73, dòng 45 trống. Phạm vi N1 l�
 | TCLOG_006 | 47 | Sai mật khẩu, màu và nội dung lỗi EN/VI |
 | TCLOG_007 | 48 | Tài khoản chưa có và sai mật khẩu cho cùng phản hồi |
 
-Nguồn triển khai là Testcases online, đối chiếu thêm `03 Requirement` dòng 3–18 và `05 Ghi chú dev - API` ô B2 của Review UI v2 online. Mã và dòng N1 khớp với prompt tại `ffc2e31`.
+Nguồn triển khai là Testcases online, đối chiếu thêm `03 Requirement` dòng 3–18 và `05 Ghi chú dev - API` ô B2 của Review UI v2 online. Mã và dòng N1 khớp với prompt tại `dde8ad8`.
 
 ## Phạm vi diff
 
-Commit nền `ffc2e31` trên `master`, nhánh `tclog-n1` trong `D:\Java\Project\SwineFarm-review`. Phạm vi review lấy bằng `git diff ffc2e31..tclog-n1`.
+Commit nền `dde8ad8` trên `master`, nhánh `tclog-n1` trong `D:\Java\Project\SwineFarm-review`. Phạm vi review lấy bằng `git diff dde8ad8..tclog-n1`.
 
 | File | Nội dung |
 |---|---|

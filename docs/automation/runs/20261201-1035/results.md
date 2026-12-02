@@ -1,7 +1,7 @@
 # Kết quả chạy TCUXUI – Nhóm 1 (TCUXUI_001–012)
 
 - Web: http://192.168.88.234:3000 · Chrome, viewport 1440×900
-- Code: sau commit 746b0bb (dọn code thừa, che mật khẩu trong trace)
+- Code: sau commit cca0661 (dọn code thừa, che mật khẩu trong trace)
 - Lệnh: `gradlew.bat :tests:test --tests "*LayoutUxUiTest*" -PincludeTags=TCUXUI`
 - Tổng lần chạy đầy đủ: 7 Pass · 4 Fail · 1 Skip. Sau khi sửa TCUXUI_004: 8 Pass · 3 Fail · 1 Skip.
 

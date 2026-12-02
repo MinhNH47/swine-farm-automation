@@ -13,6 +13,8 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
+import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.OFFLINE
+import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.STREAMING
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -112,14 +114,22 @@ class NavigationTest : AppTest() {
         assertTrue(loginPage.hasNonBlankStoredToken(), "Bước 5: phiên đăng nhập còn hiệu lực trên User Management")
 
         navBar.clickMenu(WALL_MENU)
-        assertTrue(cameraWall.waitUntil(ROUTE_TIMEOUT_MS) { cameraWall.cameraTileCount() > 0 },
-            "Bước 6: Camera Wall có ô camera trước khi tải lại")
-        val tiles = cameraWall.cameraTileCount()
+        var beforeReload = emptyList<CameraWallPage.Tile>()
+        assumeTrue(cameraWall.waitUntil(SEED_TIMEOUT_MS) {
+            beforeReload = cameraWall.tiles()
+            beforeReload.any { it.status == STREAMING } && beforeReload.all { tile ->
+                tile.name.isNotBlank() && (tile.status == STREAMING || tile.status == OFFLINE)
+            }
+        }, "Blocked: Camera Wall chưa có dữ liệu và trạng thái luồng ổn định trước khi tải lại")
         val wallReloadStarted = System.nanoTime()
         openRoute(6, WALL_MENU) { layout.reload() }
         assertTrue(waitFrom(wallReloadStarted) {
-            cameraWall.cameraTileCount() == tiles && !cameraWall.feedsHaveErrors()
-        }, "Bước 6: toàn bộ ô camera tải lại và không báo lỗi")
+            val reloaded = cameraWall.tiles()
+            reloaded.size == beforeReload.size && beforeReload.zip(reloaded).all { (old, current) ->
+                current.name == old.name && current.location == old.location &&
+                    (current.status == STREAMING || current.status == OFFLINE && old.status == OFFLINE)
+            }
+        }, "Bước 6: các ô camera tải lại đủ dữ liệu, luồng đang phát phục hồi và không có lỗi mới")
 
         navBar.clickMenu(FACEID_MENU)
         openRoute(7, FACEID_MENU) { layout.reload() }
@@ -313,9 +323,9 @@ class NavigationTest : AppTest() {
         layout.navigate(UNKNOWN_NESTED_PATH)
         assertNotFoundWithBack(2, UNKNOWN_NESTED_PATH)
         layout.reload()
-        assertNotFound(3, UNKNOWN_NESTED_PATH)
+        assertNotFoundPage(3, UNKNOWN_NESTED_PATH)
         layout.navigate(UNKNOWN_EVENTS_PATH)
-        assertNotFound(4, UNKNOWN_EVENTS_PATH)
+        assertNotFoundPage(4, UNKNOWN_EVENTS_PATH)
         assertFalse(layout.isHeadingVisible(EVENTS_TITLE), "Bước 4: không mở nhầm AI Events")
 
         openRoute(5, DASHBOARD_MENU, DASHBOARD_TITLE) { notFound.backToDashboard() }
@@ -329,7 +339,7 @@ class NavigationTest : AppTest() {
         )
 
         openLoginRedirect(9, UNKNOWN_VI_PATH)
-        assertFalse(layout.showsNotFound(), "Bước 9: khi chưa đăng nhập chỉ hiển thị trang đăng nhập")
+        assertFalse(notFound.hasNotFoundHeading(), "Bước 9: khi chưa đăng nhập chỉ hiển thị trang đăng nhập")
         assertLoginToDashboard(10, account, UNKNOWN_VI_PATH)
 
         layout.navigate(UNKNOWN_VI_PATH)
@@ -428,14 +438,22 @@ class NavigationTest : AppTest() {
     }
 
     private fun assertNotFound(step: Int, path: String) {
-        assertTrue(layout.waitUntil(ROUTE_TIMEOUT_MS) { layout.showsNotFound() },
+        assertTrue(notFound.waitUntil(ROUTE_TIMEOUT_MS) { notFound.hasNotFoundHeading() },
             "Bước $step: trang hiển thị thông báo 404 hoặc không tìm thấy")
         assertEquals(path, layout.currentPath(), "Bước $step: giữ đường dẫn sai, không tự chuyển trang")
     }
 
+    private fun assertNotFoundPage(step: Int, path: String) {
+        assertNotFound(step, path)
+        assertFalse(notFound.hasTechnicalError(), "Bước $step: trang 404 không hiển thị lỗi kỹ thuật")
+    }
+
     private fun assertNotFoundWithBack(step: Int, path: String) {
         assertNotFound(step, path)
-        assertTrue(notFound.isDashboardControlInViewport(), "Bước $step: có điều khiển về Dashboard")
+        assertAll(
+            { assertFalse(notFound.hasTechnicalError(), "Bước $step: trang 404 không hiển thị lỗi kỹ thuật") },
+            { assertTrue(notFound.isDashboardControlInViewport(), "Bước $step: khối 404 có điều khiển về Dashboard") },
+        )
     }
 
     private fun publishSeed(detection: String, at: String = TestDataFactory.nowVnIso()) {

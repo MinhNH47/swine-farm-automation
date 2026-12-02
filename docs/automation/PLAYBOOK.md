@@ -20,6 +20,9 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-019] Khi mở URL trên tab mới nhưng tab đã đăng nhập còn mở, gắn Network/Console vào tab mới để loại request nền của tab cũ. Ghi main-frame path, không giữ query hoặc fragment · Phạm vi: TCNAV_001, 003 · Bằng chứng: TCNAV_001 bước 8 ghi lỗi trong tab kiểm thử sau khi chuyển sang bộ ghi riêng · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
+- [PB-021] Nhận diện 404 bằng heading hiển thị và khối nội dung lỗi. Tìm điều khiển quay về Dashboard trong khối đó, tránh link đồng tên ở sidebar, và kiểm riêng thông báo lỗi kỹ thuật · Phạm vi: TCNAV_007–008 · Bằng chứng: R1–R2, khảo sát DOM 404 và kiểm HTML cục bộ ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-022] Với Camera Wall, đối chiếu tên/vị trí của các tile và chờ video có dữ liệu hiển thị cho các ô đang phát. Kiểm thông báo lỗi trong tile và phân biệt ô OFFLINE vốn có · Phạm vi: TCNAV_002 · Bằng chứng: R3, khảo sát thấy 17 tile gồm 16 video chưa có khung hình và một tile OFFLINE ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Dữ liệu và MQTT
 
 - [PB-005] Tìm event trong API theo giá trị (detectedObject có mã chạy, id trên URL) khi tài liệu API chưa nêu tên trường · Phạm vi: api · Bằng chứng: TCUXUI_007 (GET /api/events/<id> chứa mã trên URL) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026

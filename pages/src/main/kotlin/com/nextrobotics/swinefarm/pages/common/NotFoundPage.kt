@@ -8,10 +8,12 @@ import java.util.regex.Pattern
 
 class NotFoundPage : BasePage() {
 
-    fun hasEnglishMessage(): Boolean =
-        page.getByText(NOT_FOUND_MESSAGE).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+    fun hasNotFoundHeading(): Boolean = notFoundHeading().isVisible
 
-    fun hasTechnicalError(): Boolean = TECHNICAL_ERROR.containsMatchIn(page.locator("body").innerText())
+    fun hasEnglishMessage(): Boolean =
+        errorContent().getByText(ENGLISH_MESSAGE).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun hasTechnicalError(): Boolean = errorContent().allInnerTexts().any(TECHNICAL_ERROR::containsMatchIn)
 
     fun isDashboardControlInViewport(): Boolean {
         val control = dashboardControl()
@@ -26,13 +28,37 @@ class NotFoundPage : BasePage() {
         dashboardControl().click()
     }
 
-    private fun dashboardControl(): Locator =
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DASHBOARD_CONTROL))
-            .or(page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DASHBOARD_CONTROL)))
+    private fun notFoundHeading(): Locator =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(NOT_FOUND_HEADING))
+            .filter(Locator.FilterOptions().setVisible(true)).first()
+
+    /** Khối bao quanh tiêu đề 404 và nằm bên ngoài navigation của ứng dụng. */
+    private fun errorContent(): Locator =
+        page.locator("body, main, [role=main], section, article, div")
+            .filter(Locator.FilterOptions().setHas(notFoundHeading()))
+            .filter(Locator.FilterOptions().setHasNot(page.getByRole(AriaRole.NAVIGATION)))
+            .first()
+
+    private fun dashboardControl(): Locator {
+        val content = errorContent()
+        return content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DASHBOARD_CONTROL))
+            .or(content.getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(DASHBOARD_CONTROL)))
+            .filter(Locator.FilterOptions().setVisible(true)).first()
+    }
 
     companion object {
-        private val NOT_FOUND_MESSAGE = Pattern.compile("(?:page not found|404\\s+not found)", Pattern.CASE_INSENSITIVE)
-        private val DASHBOARD_CONTROL = Pattern.compile("^(?:back to |go to |return to )?dashboard$", Pattern.CASE_INSENSITIVE)
+        private val NOT_FOUND_HEADING = Pattern.compile(
+            """^(?:404|(?:404\s*[-–:]?\s*)?(?:Page Not Found|Not Found|Không tìm thấy trang))$""",
+            Pattern.CASE_INSENSITIVE,
+        )
+        private val ENGLISH_MESSAGE = Pattern.compile(
+            """(?:404\s+not found|page not found|page (?:you (?:are|'re) looking for )?does not exist)""",
+            Pattern.CASE_INSENSITIVE,
+        )
+        private val DASHBOARD_CONTROL = Pattern.compile(
+            "^(?:(?:back|go|return) (?:to )?)?(?:dashboard|home)$",
+            Pattern.CASE_INSENSITIVE,
+        )
         private val TECHNICAL_ERROR = Regex(
             """Unexpected Application Error|Hey developer|stack trace|\b(?:Type|Reference|Syntax)Error\b|^\s+at\s+[^\n]+:\d+:\d+""",
             setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),

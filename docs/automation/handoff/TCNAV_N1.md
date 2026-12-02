@@ -57,4 +57,14 @@ Compile đạt. Hai lệnh chọn nhóm theo tag và package cùng chạy đủ 
 
 | Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
 |---|---|---|
-| — | — | Chờ lượt review độc lập |
+| R1 | Sửa | Nhận diện khối có heading 404 bên ngoài navigation. Kiểm viewport và bấm Dashboard áp dụng cùng locator phía trong khối đó. HTML cục bộ có link sidebar trùng tên đã kiểm cả trường hợp thiếu và có nút trong khối 404. |
+| R2 | Sửa | TCNAV_008 bước 2–4 và 11 kiểm heading trang 404, path đang mở và trạng thái lỗi kỹ thuật. HTML cục bộ xác nhận tiêu đề sản phẩm "404 Not Found" kèm thông báo framework bị nhận diện là lỗi kỹ thuật, còn "404 cameras" trong nội dung không phải heading 404. |
+| R3 | Sửa | Đọc tile Camera Wall từ grid, đối chiếu tên và vị trí cùng trạng thái media sau reload. Đọc lỗi WHEP/stream hiển thị trên tile và lỗi video. Ghi tình trạng offline có sẵn để phát hiện phát sinh mới. |
+
+Review lượt 1 tại `02fa72e`. Phạm vi bản sửa gồm `NavigationTest.kt`, `NotFoundPage.kt`, `CameraWallPage.kt`, PLAYBOOK, TRANG_THAI và file bàn giao này.
+
+### Kiểm sau sửa
+
+- Compile đạt. Chạy nhóm bằng tag lúc 23:09, kết quả **0 Pass · 4 Fail · 0 Skip · 4 Blocked**. TCNAV_001 bước 8 ghi 3 lỗi Console trong tab mới, 0 exception JavaScript. Lượt chẩn đoán riêng tái hiện cả ba với nhóm lỗi `Failed to fetch`, chưa xác định endpoint hoặc nguyên nhân gốc. TCNAV_004 vẫn quay lại Camera Management. TCNAV_007–008 xác nhận fallback kỹ thuật và thiếu điều khiển Dashboard trong khối 404. Bốn ca Blocked vẫn thiếu cấu hình như bảng trên.
+- Camera Wall được khảo sát chỉ đọc trên web test và đọc lại sau reload. 17 tile giữ cùng tên/vị trí. 16 tile có video ở trạng thái chờ, một tile hiển thị Offline/No Signal. Thẻ video hiện trước khi nhận media. Trong lượt quan sát 7 giây, ba luồng có track live bị mute và chưa có khung hình. Ca đầy đủ vẫn cần `SF_CAMERA_ID` và Camera Wall có trạng thái luồng đủ để so trước/sau reload.
+- Lượt chạy tự động quét đạt với 4 khóa. Dữ liệu khảo sát chỉ gồm số lượng/trạng thái đã lọc và test khảo sát không nằm trong diff.

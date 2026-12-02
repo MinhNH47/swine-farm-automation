@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 02/12/2026 · TCNAV nhóm 1 bàn giao trên nhánh `tcnav`. Xem `handoff/TCNAV_N1.md`.
+Cập nhật 02/12/2026 · TCNAV nhóm 1 đã sửa R1–R3 trên nhánh `tcnav` và chờ review lượt 2. Xem `handoff/TCNAV_N1.md`.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -11,7 +11,7 @@ Cập nhật 02/12/2026 · TCNAV nhóm 1 bàn giao trên nhánh `tcnav`. Xem `ha
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
 - TCLOG (Login & Session, 31 TC từ 02/12/2026; TCLOG_005 viết lại, bỏ TCLOG_031 cũ, review `handoff/REVIEW_TCLOG_N1_N5.md`): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`. N1 (TCLOG_001–007) có trên `master`; N2–N5 ChatGPT đã commit ở nhánh `tclog-n2-n5`, chờ Claude review.
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
-- TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã có automation và chờ review độc lập. Nhóm tiếp theo `TCNAV_009–011` kiểm định dạng thời gian.
+- TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã có automation. Đã sửa ba mục của lượt review đầu và chờ xác minh độc lập. Nhóm tiếp theo `TCNAV_009–011` kiểm định dạng thời gian.
 
 ## 2. Đã làm
 
@@ -62,7 +62,7 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 
 ### TCNAV nhóm 1 (Chrome headless ngày 02/12/2026)
 
-**0 Pass · 4 Fail · 0 Skip · 4 Blocked**, compile đạt, `Secret scan: đạt` (4 khóa). TCNAV_001 có lỗi Console trong tab mới, TCNAV_004 quay lại Camera Management sau đăng nhập, TCNAV_007–008 thiếu trang 404 có điều khiển về Dashboard. TCNAV_002, 003, 005 chờ `SF_CAMERA_ID`. TCNAV_006 chờ `SF_SESSION_TTL_MINUTES`. Chi tiết tại `handoff/TCNAV_N1.md`.
+**0 Pass · 4 Fail · 0 Skip · 4 Blocked**, compile đạt, `Secret scan: đạt` (4 khóa). TCNAV_001 có lỗi Console trong tab mới, TCNAV_004 quay lại Camera Management sau đăng nhập, TCNAV_007–008 thiếu trang 404 có điều khiển về Dashboard. TCNAV_002, 003, 005 chờ `SF_CAMERA_ID`. TCNAV_006 chờ `SF_SESSION_TTL_MINUTES`. Review lượt 1 (`02fa72e`) yêu cầu chỉnh vùng nội dung 404 và tín hiệu tải Camera Wall. Đã sửa và chạy lại nhóm với cùng tổng kết quả. Chi tiết tại `handoff/TCNAV_N1.md`.
 
 ## 5. Quy trình Claude ↔ Codex
 

@@ -68,3 +68,46 @@ Các lượt test hoàn tất nối tiếp sau worktree code (PB-012). JUnit ghi
 ## Việc tiếp theo cho ChatGPT
 
 Sửa R1–R6 và bàn giao commit mới. Giữ đúng contract cameraId của 012 trước khi Rin/dev chốt. Cần `SF_CAMERA_ID` cho các seed, xác nhận timezone của thời gian API không offset, dữ liệu/POST phục hồi camera xóa của 013 và danh tính dịch vụ cùng GET/schema container của 015. Kiểm mobile trên thiết bị thật và web chính thức HTTPS khi có môi trường.
+
+## Lượt 2
+
+Commit `affd6ca048e9aa23091c814ef54deacea1d72b0f` · Ngày 03/12/2026 · Kết luận **Đạt** với các phụ thuộc môi trường và hợp đồng API ghi bên dưới.
+
+Đọc lại `Testcases!A1:A573` và `Testcases!A107:I125` lúc 00:03 (GMT+7). Header, phạm vi và dữ liệu A–I trùng lượt trước. Worktree review checkout detached đúng hash. `:tests:compileTestKotlin --rerun --no-build-cache` và `git diff --check` đạt.
+
+### Kết quả chạy
+
+Chạy đủ 11 ca theo ba class và tag TCNAV. Lượt nhóm có **0 Pass · 1 Fail · 0 Skip · 10 Blocked**. Chạy lại 012 thêm hai lần bằng `--tests` và `--rerun`. Cả ba kết quả 012 cùng thông báo assertion ở bước 7.
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCNAV_009 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_010 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. Kiểm control All time của môi trường khi có seed. |
+| TCNAV_011 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_012 | Fail | Fail | Fail | Bước 1–6 đạt. GET camera 200 và có đúng camera. Assertion literal `cameraId` ở bước 7 Fail. |
+| TCNAV_013 | Blocked | — | — | Bước 1–3 đạt. Chờ fixture được phép xóa và POST phục hồi đã xác nhận. |
+| TCNAV_014 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_015 | Blocked | — | — | Thiếu tên fixture dịch vụ/container và GET với schema so S0/R0. |
+| TCNAV_016 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_017 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_018 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+| TCNAV_019 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. |
+
+### Kiểm lại R1–R6
+
+| Mã | Kết quả | Bằng chứng code và giới hạn runtime |
+|---|---|---|
+| R1 | Đã sửa | 010 yêu cầu dropdown thật và xác nhận option All time đang chọn. Thiếu control làm assertion Fail. Ca chưa đến bước này vì thiếu seed. |
+| R2 | Đã sửa | Đọc đúng root `items`, lấy nguyên index 0 và bác kiểu sai, rồi 016–017 mới so với dòng đầu UI. Tìm theo mô tả dùng cùng contract items. |
+| R3 | Đã sửa | Hai dòng ngày giờ và mô tả lấy trong cùng mục. 009 so vị trí hai dòng bên phải mô tả; 011 giữ Expected đối chiếu thời gian. Hình học chuông trên môi trường còn chờ seed. |
+| R4 | Đã sửa | 015 bước 3–4 giữ kiểm disabled và thêm opacity riêng để đối chiếu trạng thái mờ. Các thao tác đóng vẫn dùng Hủy hoặc nút X. |
+| R5 | Đã sửa | 016–017 bước 4 yêu cầu đúng path, heading 404 và thông báo tiếng Anh trong cùng giới hạn 10 giây. |
+| R6 | Đã sửa | 014 đọc trạng thái hiện hữu của từng seed, xác nhận khác đích, sau đó click đúng dòng và chờ trạng thái mới. |
+
+Thay đổi mốc camera ở 012–013 chờ số Tổng camera dương cùng fixture trong bảng trước khi mở hộp. Ba lượt 012 đều tới API bước 7 và lượt nhóm 013 tới điểm dừng trước thao tác xóa. Trường hợp 013 chỉ Hủy, 015 không bấm nút xác nhận restart. Phần xóa/khôi phục của 013 và đối chiếu S0/R0 của 015 vẫn Blocked.
+
+`Secret scan: đạt` với 4 khóa sau từng lượt test và khi chạy riêng trước commit review. Lượt chạy chỉ thêm kết quả Allure JSON. Diff mới giữ tính năng tắt capture của TCNAV và giữ storage state trong bộ nhớ. Phân loại 012 là lệch hợp đồng API với sheet. Mười ca còn lại thiếu điều kiện chạy. Không phát hiện lỗi code cần thêm vòng sửa.
+
+### Việc tiếp theo
+
+Rin/dev cần chốt `cameraId` hay `id` cho hợp đồng 012, cấp `SF_CAMERA_ID` cho seed, xác nhận múi giờ trường API không offset, cấp fixture/POST phục hồi cho 013 và fixture dịch vụ/GET/schema cho 015. Khi có điều kiện, chạy đủ các bước trên web test, rồi kiểm mobile trên thiết bị thật và HTTPS mạng trại theo sheet.

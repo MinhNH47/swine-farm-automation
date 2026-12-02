@@ -1,6 +1,45 @@
 # Review TCLOG_N1–N5 (TCLOG_001–031)
 Commit: `f48cbff` (nhánh `tclog-n2-n5`) · Ngày: 02/12/2026 · Kết luận: **Cần sửa**
 
+## Lượt 2 — commit `af91745` (02/12/2026 17:45): **Cần sửa**, chỉ còn R2
+
+Chạy kiểm ở worktree riêng `D:\Java\Project\SwineFarm-claude` tại `af91745` (`.env` mật khẩu mới):
+- `:tests:compileTestKotlin`: đạt.
+- `:tests:test -PincludeTags=TCLOG -PSF_TRACE=false -PSF_RECORD_VIDEO=false -PSF_HEADLESS=true --offline`: 29 ca, **20 Pass · 8 Fail · 1 Skip**, khớp bàn giao. Fail: 001, 026 (Console: `favicon.ico` 404), 006 (nền ô lỗi `#F9FAFB`), 016 (thông báo "Username and password are required."), 017 (thẻ ghi "Admin User" / "Biosecurity Officer", User Management "System Administrator" / System Admin), 021, 029, 030 (mở `/login` khi còn phiên không về Dashboard): đều là lỗi sản phẩm đã phân loại, Rin đã log ticket hoặc quyết bỏ qua. Skip: 010 (thiếu `SF_OP8_USER`). 018, 019: tag `manual`.
+- `:tests:secretScan`: đạt (4 khóa). Test hồi quy `SecretCaseMatchingTest`: 3/3 Pass.
+
+| Mục | Lượt 2 |
+|---|---|
+| R1 | Đã sửa: `TraceRedactor`, `SecretScan` khớp không phân biệt hoa thường (nguyên văn, escape JSON, mã hóa URL, cả tên entry zip); trace không che được thì xóa; log lỗi chỉ in tên lớp exception. |
+| R2 | **Chưa sửa, chặn** (xem dưới). |
+| R3, R4, R10, R11 | Đã sửa: 022 dùng cùng tab; 020 token `abc.def.ghi`; 021 bấm sidebar; 017 so họ tên và nhóm quyền. |
+| R5 | Chưa sửa, **không chặn** (xem dưới). |
+| R6–R9 | Đã sửa: hàm mobile, thông báo hết phiên, bảng event chuyển sang `NavBarPage`, `LayoutPage`, `EventsPage`; 1 hàm `assertSignedIn` theo tab; `BrowserConfig.persistentContextOptions`; watcher lưu theo tab (`WeakHashMap`), chưa theo dõi thì báo lỗi rõ. |
+| R12–R14 | Đã sửa: chỉ 018, 019 gắn `manual`; TCLOG_031 (mới) chạy bước 7; nền đo 6 điểm; dọn trình bày. TCLOG_026 còn tag `partial` (gắn với R2). |
+| R15, R16 | Đã sửa: TCLOG_005 theo `Testcases!A45:I45`; xóa TCLOG_031 cũ, TCLOG_032 cũ thành TCLOG_031. |
+
+Ghi chú nhỏ, không chặn: `LayoutPage` đặt 3 hàm public mới (`openMobileMenu`, `mobileMenuVisible`, `sessionExpiredNoticeVisible`) dưới tiêu đề mục `Locator`; chuyển lên trên khi sửa R2.
+
+**Chốt R2 (Cao, chặn):** LOG-LOGIN-15 và TCLOG_026 yêu cầu 2 ô đăng nhập chịu được chuỗi kiểu SQL injection và thẻ script, API không trả 5xx, không lộ câu lệnh SQL hay stack trace. Mẫu thay thế (dấu nháy trong câu, thẻ `<qa-sample>`) không kiểm được 2 rủi ro này: không có điều kiện `OR` để thử thoát chuỗi SQL ở máy chủ, không có thẻ `script` để thử chèn và chạy mã ở trình duyệt. Hai chuỗi của sheet là dữ liệu kiểm thử đã chốt, chạy trên web test của chính dự án, chỉ cho kết quả "bị từ chối" hoặc "lỗi" và không làm đổi dữ liệu. Test hiện có thể Pass mà chưa kiểm bước 2–5, 9–10. Gỡ bằng 1 trong 2 cách:
+1. Thêm nguyên văn chuỗi 1 `' OR '1'='1' --` và chuỗi 2 `<script>alert(1)</script>` vào dữ liệu TCLOG_026, chạy Request 1, 2 nguyên văn; bỏ tag `partial`.
+2. Nếu topic code không thêm được: Rin quyết hoặc để review bổ sung 2 chuỗi này (thay đổi nhỏ ở `LoginNegativeData`), hoặc chấp nhận bước 2–5, 9–10 kiểm tay và ghi vào Testcases là bước thủ công; khi đó R2 đóng và lượt này thành Đạt.
+
+**Chốt R5 (Trung bình, không chặn):** chuỗi 30/31 ký tự của sheet chỉ trùng mật khẩu cũ còn trong `.env` của worktree `SwineFarm-review`. Với `.env` gốc (mật khẩu mới), review đã quét chuỗi đó lúc 16:05: không trùng. Dữ liệu thay thế đúng biên 30/31, cùng ý nghĩa (đúng định dạng, chưa có tài khoản), TCLOG_013 Pass. Rin chép `.env` mới sang `SwineFarm-review`, sau đó topic code trả dữ liệu về đúng sheet, chạy `secretScan` trước khi commit; theo dõi ở lượt sau, không chặn push.
+
+Chưa push: dừng trước bước push theo yêu cầu.
+
+Tin nhắn Rin chép sang ChatGPT:
+
+```
+Review lượt 2 TCLOG (commit af91745): Cần sửa, chỉ còn R2. Đọc mục "Lượt 2" trong D:\Java\Project\SwineFarm\docs\automation\handoff\REVIEW_TCLOG_N1_N5.md.
+1. R2: TCLOG_026 thêm nguyên văn chuỗi 1 và chuỗi 2 của Testcases (dòng TCLOG_026, cột G) vào dữ liệu, chạy ở UI (bước 2–5) và Request 1, 2 (bước 9–10) nguyên văn; bỏ tag partial. Đây là dữ liệu kiểm thử đã chốt, chạy trên web test của dự án.
+2. Nhỏ: chuyển 3 hàm public mới của LayoutPage lên trên mục Locator.
+3. R5: sau khi Rin chép .env mới sang SwineFarm-review, trả dữ liệu 30/31 ký tự của TCLOG_013 về đúng sheet và chạy secretScan.
+Xong: chạy -PincludeTags=TCLOG, :tests:secretScan đạt, cập nhật "Đã xử lý review" trong TCLOG_N2_N5.md, commit trên tclog-n2-n5 và báo hash.
+```
+
+## Lượt 1 — commit `f48cbff`
+
 Cập nhật 02/12/2026 16:15 theo quyết định của Rin: TCLOG_005 viết lại (tên đăng nhập phân biệt hoa thường), bỏ TCLOG_031 cũ (vào lại đường dẫn đã mở là hợp lệ; TCLOG_032 cũ thành TCLOG_031), tài khoản Farm Manager, Pigpro, Operator đổi mật khẩu mạnh, 017, 021, 029, 030 đã có ticket. Testcases và Review UI v2 đã sửa (`requirements/CHANGELOG.md`). Mã TC trong bảng dưới là mã của code `f48cbff` (TCLOG_031, 032 theo mã cũ) trừ khi ghi khác.
 
 Phạm vi: toàn bộ `LoginSessionTest` (32 TC), `LoginPage`, `LoginBrowserProfile`, `SessionResponseSpec`, `LoginResponseSpec.hasInternalError`, `LoginNegativeData`, `.env.example`. Đối chiếu từng TC với `Testcases!A41:I73` (đọc lúc 15:20 ngày 02/12/2026) và bàn giao `TCLOG_N1.md`, `TCLOG_N2_N5.md`.

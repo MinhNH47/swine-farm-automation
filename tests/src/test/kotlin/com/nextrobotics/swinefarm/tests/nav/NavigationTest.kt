@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.OFFLINE
+import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.PENDING
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.STREAMING
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
@@ -115,21 +116,30 @@ class NavigationTest : AppTest() {
 
         navBar.clickMenu(WALL_MENU)
         var beforeReload = emptyList<CameraWallPage.Tile>()
-        assumeTrue(cameraWall.waitUntil(SEED_TIMEOUT_MS) {
-            beforeReload = cameraWall.tiles()
-            beforeReload.any { it.status == STREAMING } && beforeReload.all { tile ->
-                tile.name.isNotBlank() && (tile.status == STREAMING || tile.status == OFFLINE)
-            }
-        }, "Blocked: Camera Wall chưa có dữ liệu và trạng thái luồng ổn định trước khi tải lại")
+        cameraWall.waitUntil(ROUTE_TIMEOUT_MS) {
+            beforeReload = cameraWall.tiles().filter { it.name.isNotBlank() }
+            beforeReload.isNotEmpty() && beforeReload.none { it.status == PENDING }
+        }
+        val beforeByCamera = beforeReload.groupBy { it.name to it.location }
+
         val wallReloadStarted = System.nanoTime()
         openRoute(6, WALL_MENU) { layout.reload() }
+        var reloaded = emptyList<CameraWallPage.Tile>()
         assertTrue(waitFrom(wallReloadStarted) {
-            val reloaded = cameraWall.tiles()
-            reloaded.size == beforeReload.size && beforeReload.zip(reloaded).all { (old, current) ->
-                current.name == old.name && current.location == old.location &&
-                    (current.status == STREAMING || current.status == OFFLINE && old.status == OFFLINE)
+            reloaded = cameraWall.tiles()
+            val afterByCamera = reloaded.groupBy { it.name to it.location }
+            reloaded.isNotEmpty() && reloaded.all { tile ->
+                tile.name.isNotBlank() && (tile.status == STREAMING || tile.status == OFFLINE)
+            } && beforeByCamera.all { (camera, beforeTiles) ->
+                val afterTiles = afterByCamera[camera].orEmpty()
+                afterTiles.size >= beforeTiles.size &&
+                    afterTiles.count { it.status == STREAMING } >= beforeTiles.count { it.status == STREAMING }
             }
-        }, "Bước 6: các ô camera tải lại đủ dữ liệu, luồng đang phát phục hồi và không có lỗi mới")
+        }) {
+            val states = reloaded.groupingBy { it.status }.eachCount()
+            "Bước 6: các ô camera tải lại đủ dữ liệu, luồng đã quan sát đang phát phục hồi và không báo lỗi " +
+                "(trước F5: ${beforeReload.size} ô, sau F5: trạng thái $states)"
+        }
 
         navBar.clickMenu(FACEID_MENU)
         openRoute(7, FACEID_MENU) { layout.reload() }

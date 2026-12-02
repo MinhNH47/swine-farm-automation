@@ -60,11 +60,18 @@ Compile đạt. Hai lệnh chọn nhóm theo tag và package cùng chạy đủ 
 | R1 | Sửa | Nhận diện khối có heading 404 bên ngoài navigation. Kiểm viewport và bấm Dashboard áp dụng cùng locator phía trong khối đó. HTML cục bộ có link sidebar trùng tên đã kiểm cả trường hợp thiếu và có nút trong khối 404. |
 | R2 | Sửa | TCNAV_008 bước 2–4 và 11 kiểm heading trang 404, path đang mở và trạng thái lỗi kỹ thuật. HTML cục bộ xác nhận tiêu đề sản phẩm "404 Not Found" kèm thông báo framework bị nhận diện là lỗi kỹ thuật, còn "404 cameras" trong nội dung không phải heading 404. |
 | R3 | Sửa | Đọc tile Camera Wall từ grid, đối chiếu tên và vị trí cùng trạng thái media sau reload. Đọc lỗi WHEP/stream hiển thị trên tile và lỗi video. Ghi tình trạng offline có sẵn để phát hiện phát sinh mới. |
+| R4 | Sửa | Bước 6 luôn F5 sau khi thử lấy trạng thái tile làm mốc. Sau F5 kiểm danh tính tile đã quan sát, trạng thái phát hoặc offline và mọi lỗi còn tồn tại. Toàn bộ tile có thể offline hợp lệ. Tile từng phát phải phát lại. |
 
 Review lượt 1 tại `02fa72e`. Phạm vi bản sửa gồm `NavigationTest.kt`, `NotFoundPage.kt`, `CameraWallPage.kt`, PLAYBOOK, TRANG_THAI và file bàn giao này.
 
 ### Kiểm sau sửa
 
 - Compile đạt. Chạy nhóm bằng tag lúc 23:09, kết quả **0 Pass · 4 Fail · 0 Skip · 4 Blocked**. TCNAV_001 bước 8 ghi 3 lỗi Console trong tab mới, 0 exception JavaScript. Lượt chẩn đoán riêng tái hiện cả ba với nhóm lỗi `Failed to fetch`, chưa xác định endpoint hoặc nguyên nhân gốc. TCNAV_004 vẫn quay lại Camera Management. TCNAV_007–008 xác nhận fallback kỹ thuật và thiếu điều khiển Dashboard trong khối 404. Bốn ca Blocked vẫn thiếu cấu hình như bảng trên.
-- Camera Wall được khảo sát chỉ đọc trên web test và đọc lại sau reload. 17 tile giữ cùng tên/vị trí. 16 tile có video ở trạng thái chờ, một tile hiển thị Offline/No Signal. Thẻ video hiện trước khi nhận media. Trong lượt quan sát 7 giây, ba luồng có track live bị mute và chưa có khung hình. Ca đầy đủ vẫn cần `SF_CAMERA_ID` và Camera Wall có trạng thái luồng đủ để so trước/sau reload.
+- Camera Wall được khảo sát chỉ đọc trên web test và đọc lại sau reload. 17 tile giữ cùng tên/vị trí. 16 tile có video ở trạng thái chờ, một tile hiển thị Offline/No Signal. Thẻ video hiện trước khi nhận media. Trong lượt quan sát 7 giây, ba luồng có track live bị mute và chưa có khung hình. Ca đầy đủ vẫn cần `SF_CAMERA_ID`. Khi đến Camera Wall, kết quả được quyết định bởi dữ liệu và trạng thái của các tile sau F5.
 - Lượt chạy tự động quét đạt với 4 khóa. Dữ liệu khảo sát chỉ gồm số lượng/trạng thái đã lọc và test khảo sát không nằm trong diff.
+
+### Kiểm sau sửa R4
+
+Review lượt 2 tại `7da6cb32` ghi TCNAV_001 Pass/Fail/Fail và các ca còn lại giữ nguyên kết quả. R4 sửa `NavigationTest.kt` và cập nhật PLAYBOOK, TRANG_THAI, file bàn giao này. Bước 6 dùng mốc tên/vị trí và số luồng đang phát nếu kiểm được trước F5. Số tile, trạng thái chờ hoặc lỗi trước F5 đều chỉ là quan sát. Sau F5, danh sách phải có dữ liệu thực, tất cả tile phải có trạng thái phát hoặc offline. Một tile đã phát mà sau F5 chỉ còn offline không đạt assertion.
+
+Lượt code theo tag lúc 23:15 compile đạt. Tổng **1 Pass · 3 Fail · 0 Skip · 4 Blocked**, quét tự động đạt với 4 khóa. TCNAV_001 Pass lần này và vẫn được theo dõi do lỗi Console xuất hiện không ổn định. TCNAV_004, 007, 008 Fail ở các bước đã ghi. TCNAV_002, 003, 005 và 006 vẫn thiếu cấu hình.

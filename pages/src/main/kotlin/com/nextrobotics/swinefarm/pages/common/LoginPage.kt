@@ -7,7 +7,6 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.Request
 import com.microsoft.playwright.Response
-import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -18,6 +17,7 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import java.net.URI
 import java.net.URLDecoder
+import java.util.WeakHashMap
 import java.util.function.Consumer
 import java.util.function.Predicate
 import java.util.regex.Pattern
@@ -117,10 +117,17 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun cardBox(): BoundingBox? = boxOf(card())
     fun pageText(): String = page.locator("body").innerText()
 
-    /** Đo màu nền thực được render, kể cả khi background-color trong suốt vì nền là gradient. */
-    fun pageBackground(): CssColor.Rgba {
-        val sample = page.screenshot(Page.ScreenshotOptions().setClip(4.0, 4.0, 1.0, 1.0))
-        val pixel = ImageIO.read(sample.inputStream()).getRGB(0, 0)
+    /** Đo gradient tại bốn góc và giữa hai mép của viewport, ngoài thẻ đăng nhập. */
+    fun pageBackgroundSamples(): List<CssColor.Rgba> {
+        val size = checkNotNull(page.viewportSize()) { "Cần viewport cố định để đo nền" }
+        val edges = listOf(BACKGROUND_INSET, size.width - BACKGROUND_INSET - 1)
+        return listOf(BACKGROUND_INSET, size.height / 2, size.height - BACKGROUND_INSET - 1)
+            .flatMap { y -> edges.map { x -> backgroundPixel(x, y) } }
+    }
+
+    private fun backgroundPixel(x: Int, y: Int): CssColor.Rgba {
+        val bytes = page.screenshot(Page.ScreenshotOptions().setClip(x.toDouble(), y.toDouble(), 1.0, 1.0))
+        val pixel = ImageIO.read(bytes.inputStream()).getRGB(0, 0)
         return CssColor.Rgba(pixel shr 16 and 255, pixel shr 8 and 255, pixel and 255, pixel ushr 24, "viewport")
     }
 
@@ -294,12 +301,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return button.getAttribute("data-state")?.let { it in setOf("active", "on", "checked") }
     }
 
-
     fun newTab(): LoginPage = LoginPage(page.context().newPage())
-
-    fun navigation(): NavBarPage = NavBarPage(page)
-
-    fun layout(): LayoutPage = LayoutPage(page)
 
     fun storedSessionToken(): String? = localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }
 
@@ -325,7 +327,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun isHorizontallyCentered(): Boolean {
         val box = cardBox() ?: return false
         val width = page.evaluate("() => innerWidth") as Number
-        return kotlin.math.abs(box.x + box.width / 2 - width.toDouble() / 2) <= 2
+        return abs(box.x + box.width / 2 - width.toDouble() / 2) <= 2
     }
 
     fun focusUsername(withTouch: Boolean) {
@@ -367,34 +369,6 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return footerFitsBelowCard(copyright, tagline)
     }
 
-    fun openMobileMenu() = mobileMenu().click()
-
-    fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
-
-    /** Sidebar trên mobile không có nút thu gọn; đo phần navigation trong viewport. */
-    fun isMobileSidebarVisible(): Boolean = page.getByRole(AriaRole.NAVIGATION).evaluateAll(
-        """els => els.some(e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && r.right > 1 && r.left < innerWidth &&
-                r.bottom > 0 && r.top < innerHeight;
-        })""",
-    ) == true
-
-    fun mobileSidebarOverlaysContent(): Boolean = page.getByRole(AriaRole.NAVIGATION).first().evaluate(
-        """e => { for (let node = e; node; node = node.parentElement) {
-            const style = getComputedStyle(node);
-            if (style.position === 'fixed' || style.position === 'absolute') {
-                const box = node.getBoundingClientRect();
-                if (box.left <= 1 && box.right > 1 && box.width < innerWidth && box.height > 0) return true;
-            }
-        }
-        return false; }""",
-    ) == true
-
-    private fun mobileMenu(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(
-        Pattern.compile("^(open (menu|sidebar|navigation)|toggle (menu|sidebar|navigation)|menu|mở (menu|thanh bên))$", Pattern.CASE_INSENSITIVE),
-    )).or(page.locator("button").filter(Locator.FilterOptions().setHas(page.locator("svg.lucide-menu")))).first()
-
     fun observeDialogs(action: () -> Unit): Int {
         var dialogs = 0
         val listener = Consumer<Dialog> { dialog ->
@@ -414,18 +388,23 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
      * Theo dõi dấu hiệu giao diện được bảo vệ từ trước khi script ứng dụng tải.
      * Chỉ trả về cờ quan sát được và hủy listener với tab khi test kết thúc.
      */
-    private var protectedUiSeen = false
-    private var protectedUiWatcherInstalled = false
+    private class ProtectedUiWatcher(var seen: Boolean = false)
 
     fun watchProtectedUi() {
-        protectedUiSeen = false
-        if (protectedUiWatcherInstalled) return
-        page.exposeFunction("__swineFarmReportProtectedUi") {
-            protectedUiSeen = true
+        val tab = page
+        val watcher = synchronized(PROTECTED_UI_WATCHERS) {
+            PROTECTED_UI_WATCHERS.getOrPut(tab) { installProtectedUiWatcher(tab) }
+        }
+        watcher.seen = false
+    }
+
+    private fun installProtectedUiWatcher(tab: Page): ProtectedUiWatcher {
+        val watcher = ProtectedUiWatcher()
+        tab.exposeFunction("__swineFarmReportProtectedUi") {
+            watcher.seen = true
             null
         }
-        protectedUiWatcherInstalled = true
-        page.addInitScript("""(() => {
+        tab.addInitScript("""(() => {
             window.__swineFarmProtectedUiSeen = false;
             const protectedHeadings = /^(dashboard|ai events|camera wall|camera management|user management)$/i;
             function observe(records = []) {
@@ -443,38 +422,17 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             new MutationObserver(observe).observe(document, {childList: true, subtree: true, characterData: true});
             document.addEventListener('DOMContentLoaded', () => observe(), {once: true});
         })()""")
+        return watcher
     }
 
-    fun didShowProtectedUi(): Boolean =
-        protectedUiSeen || page.evaluate("() => window.__swineFarmProtectedUiSeen !== false") == true
-
-    fun authenticatedAt(path: String, timeout: Number = 10_000): Boolean =
-        waitForPath(path, timeout) && layout().waitForBell(timeout) && !isFormVisible()
+    fun didShowProtectedUi(): Boolean {
+        val tab = page
+        val watcher = synchronized(PROTECTED_UI_WATCHERS) { PROTECTED_UI_WATCHERS[tab] }
+        checkNotNull(watcher) { "Chưa theo dõi giao diện bảo vệ ở tab này" }
+        return watcher.seen || tab.evaluate("() => window.__swineFarmProtectedUiSeen !== false") == true
+    }
 
     fun waitOnLoginPage(timeout: Number = 10_000): Boolean = waitForPath(PATH, timeout) && waitForForm(timeout)
-
-    fun clickLoginAndWait(expectedPath: String, timeout: Number = 10_000): Boolean {
-        val started = System.nanoTime()
-        submitByClick()
-        val remaining = timeout.toLong() - (System.nanoTime() - started) / 1_000_000
-        return remaining > 0 && waitForPath(expectedPath, remaining)
-    }
-
-    fun sessionExpiredNoticeVisible(): Boolean = page.getByText(
-        Pattern.compile("session (has )?expired|phiên (đã )?hết hạn", Pattern.CASE_INSENSITIVE),
-    ).first().isVisible
-
-    fun eventTableVisible(): Boolean = page.getByRole(AriaRole.TABLE).first().isVisible
-
-    fun clickDashboardIfStillAuthenticated() {
-        if (currentPath() == PATH) return
-        try {
-            page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Dashboard").setExact(true))
-                .click(Locator.ClickOptions().setTimeout(4_000.0))
-        } catch (e: TimeoutError) {
-            if (currentPath() != PATH) throw e
-        }
-    }
 
     fun browserStorageContains(value: String): Boolean =
         withRedactedPlaywrightError("Không kiểm tra được browser storage") {
@@ -568,8 +526,10 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(SUBMIT_NAME))
 
     companion object {
+        private val PROTECTED_UI_WATCHERS = WeakHashMap<Page, ProtectedUiWatcher>()
         const val PATH = "/login"
         const val LOGIN_API = "/api/auth/login"
+        private const val BACKGROUND_INSET = 4
         private const val HTTPS_SCHEME = "https"
         private const val PRODUCT_NAME = "CP Swine Farm System"
         private const val TEXT_FITS = """e => {

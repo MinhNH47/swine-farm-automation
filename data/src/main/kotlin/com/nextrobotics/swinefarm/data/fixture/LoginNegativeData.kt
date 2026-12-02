@@ -8,16 +8,19 @@ object LoginNegativeData {
 
     val INVALID_PASSWORDS = listOf("Test@12", "Aa1@Aa1@Aa1@Aa1@Aa1@Aa1@Aa1@Aa1@X", "Mậtkhẩu@123")
     val MALFORMED_USERNAMES = listOf("admin", "admin@", "@example.com", "abcde@cpf.co.th")
-    private const val LONG_USERNAME = "loginboundarysampleonlyabcdefg"
-    private const val TEST_DOMAIN = "example.com"
 
     val USERNAME_LENGTHS = linkedMapOf(
         5 to "abcde@example.com",
         6 to "abcdef@example.com",
-        30 to "$LONG_USERNAME@$TEST_DOMAIN",
-        31 to "${LONG_USERNAME}h@$TEST_DOMAIN",
+        30 to "loginboundarysampleonlyabcdefg@example.com",
+        31 to "loginboundarysampleonlyabcdefgh@example.com",
     )
     val INVALID_DOTS = listOf("abc..def@example.com", ".abcdef@example.com", "abcdef.@example.com", "abc_def@example.com")
     const val VALID_SINGLE_DOT = "abc.def1@example.com"
-    val OVERLONG_FIELD = "a".repeat(300)
+    /** Dấu câu và thẻ HTML trơ dùng để kiểm giá trị hiển thị dưới dạng chữ. */
+    val UNUSUAL_LOGIN_INPUTS = listOf(
+        "QA sample with ' and \" punctuation",
+        "<qa-sample>plain text</qa-sample>",
+        "a".repeat(300),
+    )
 }

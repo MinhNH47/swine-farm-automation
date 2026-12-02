@@ -9,7 +9,7 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
-- TCLOG (Login & Session, 32 TC): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`; đang chờ ChatGPT code nhóm N1 (TCLOG_001–007).
+- TCLOG (Login & Session, 31 TC): code trên nhánh `tclog-n2-n5` ở worktree `SwineFarm-review`. Đã đối chiếu sheet sau khi sửa TCLOG_005 và đánh lại TCLOG_031. Kết quả hiện tại và phạm vi còn mở ở `handoff/TCLOG_N2_N5.md`, mục "Đã xử lý review".
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–035 (033–035 thêm 01/12/2026: sidebar về mặc định khi F5, Reload, tab mới, đăng nhập lại trên desktop, Android, iOS), rồi TCNAV.
 
@@ -21,7 +21,7 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 | `17f74db` | Dọn code: xóa ~1.350 dòng (file, hàm không ai gọi), bỏ dependency không dùng (`datafaker`, `kotlin-test`, `gson` ở `data`/`tests`), JUnit/Allure chỉ khai báo ở `:tests`, xóa thư mục rỗng, `.kotlin` chuyển vào `build/kotlin` |
 | `746b0bb` | Che mật khẩu trong trace: `TraceRedactor` chạy trong `BrowserConfig.stopTracing`, che mọi giá trị `*_PASS`, che không hết thì xóa trace; bỏ `withoutTracing` (PB-014, PB-015) |
 | `71ac781` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
-| `282156a` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
+| `50ea3d2` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
 | (02/12) | Rà chất lượng code: `BasePage.waitUntil` gộp `waitUntilTrue`; `LoginPage.login` (nuốt `TimeoutError`) gộp vào `loginAndWait`; đọc JSON gom về `api/spec` (`LoginResponseSpec`, `UserListSpec`, `JsonFields`); nhóm màu vào `CssColor.Rgba` (`isRed`, `isGray`, `isDark`, `isBlue`); hình học vào `tests/support/Boxes.kt`; `AppTest.userDirectory`, `assertColor`; `BaseApiClient` che lỗi mạng (PB-018); `SF_URL` bắt buộc, `codegen` đọc qua `EnvConfig`; bỏ áp plugin Kotlin 2 lần; thêm `core/tools/SecretScan` (PB-017) |
 
 ## 3. Trạng thái code
@@ -58,7 +58,11 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 | 005 | Fail | Bước 4: Username viết hoa có khoảng trắng 2 đầu không vào `/` trong 10 giây |
 | 006 | Fail | Bước 5: nền ô lỗi #F9FAFB, Expected #FEF2F2 |
 
-4 ca TCLOG lỗi chạy lại trên code gốc `282156a`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
+4 ca TCLOG lỗi chạy lại trên code gốc `50ea3d2`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
+
+### TCLOG sau review N1–N5 ngày 02/12/2026, 17:21 ICT
+
+`-PincludeTags=TCLOG` chọn 29 ca · **20 Pass · 8 Fail · 1 Skip**. 2 ca `manual` không nằm trong lượt chạy. TCLOG_005 mới, TCLOG_008 khi tắt trace và bước tự động của TCLOG_031 đều Pass. WebKit kết thúc lượt chạy sau điều chỉnh teardown. `Secret scan: đạt`. Chi tiết từng ca và các mục còn mở ở `handoff/TCLOG_N2_N5.md`.
 
 ## 5. Quy trình Claude ↔ Codex
 
@@ -105,7 +109,7 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. ChatGPT đang làm TCLOG N2–N5 ở nhánh `tclog-n2-n5` (worktree `SwineFarm-review`, chưa commit) trên nền `282156a`: phải rebase lên commit rà chất lượng 02/12 và đổi tên API theo `handoff/PROMPT_CHATGPT_TCLOG.md`, mục 6b.
+8. TCLOG chờ review lại nhánh `tclog-n2-n5`. TCLOG_026 còn phạm vi `partial`. TCLOG_013 chờ đồng bộ cấu hình mật khẩu của worktree trước khi đưa dữ liệu 30/31 ký tự từ Testcases vào code. TCLOG_010 cần hai tài khoản Operator ở đúng biên. TCLOG_018–019 chạy riêng sau khi xác nhận TTL.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

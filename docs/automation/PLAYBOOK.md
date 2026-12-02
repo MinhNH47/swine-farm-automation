@@ -34,6 +34,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-010] "Màu xám" trong TC gồm xám slate của Tailwind (#62748E, #90A1B9); kiểm bằng độ bão hòa HSL ≤ 25% thay vì chênh lệch kênh RGB · Phạm vi: TCUXUI · Bằng chứng: TCUXUI_001, 004, 005, run 20261130-1707 lần 3–4 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 - [PB-011] `Locator.evaluate(js, arg)` gọi hàm JS với (phần tử, tham số); viết `(e, arg) => …`, không gom thành mảng · Phạm vi: core, pages · Bằng chứng: run 20261130-1707 lần 2 (TypeError object is not iterable) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 
+- [PB-020] Đo màu nền gradient theo nhiều pixel đã render ngoài thẻ, gồm bốn góc và giữa hai mép ngang. Kiểm hình học của thẻ và cụm nút ngôn ngữ riêng · Phạm vi: TCLOG_001 · Bằng chứng: đối chiếu review 02/12/2026, TCLOG_001 kiểm sáu vị trí · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Môi trường
 
 - [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
@@ -41,5 +43,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-015] Tạm dừng trace (stopChunk/startChunk) quanh bước nhập không chặn được mật khẩu: DOM snapshot ở thao tác kế tiếp vẫn ghi giá trị ô password và trace lưu body `POST /api/auth/login`; che mật khẩu khi lưu bằng `TraceRedactor` trong `BrowserConfig.stopTracing` (che không hết thì xóa file) · Phạm vi: core, LoginPage · Bằng chứng: 11 trace TCUXUI run 20261130-1707 chứa `*_PASS`; trace kiểm thử 01/12/2026 đăng nhập 2 tài khoản: 0 mật khẩu, 9 chỗ che, 469 dòng JSON hợp lệ · Có ích: 1 · Có hại: 0 · Cập nhật: 01/12/2026
 
 - [PB-017] Sau mỗi lần chạy test và trước mỗi commit, `:tests:secretScan` phải đạt: quét giá trị `*_PASS` trong file git có thể commit, `reports/` (cả zip trace), kết quả test Gradle, và quy tắc code (chèn mật khẩu vào chuỗi, log, URL/IP viết cứng, bỏ qua HTTPS); kết quả chỉ nêu vị trí, tên khóa · Phạm vi: chung · Bằng chứng: 02/12/2026 quét repo thật (4 khóa, 0 rò rỉ, gồm trace cũ trong `reports/`); repo mẫu có mật khẩu giả: bắt đủ 8/8 vi phạm, không báo nhầm chữ "Password" trong câu thông báo · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-019] Che và quét mọi biến thể hoa thường của mật khẩu ở dạng nguyên văn, escape JSON và mã hóa URL. Xóa trace khi còn khớp sau khi che hoặc khi xử lý lỗi · Phạm vi: core, tests · Bằng chứng: ba test hồi quy SecretCaseMatchingTest Pass, TCLOG_008 chạy với SF_TRACE=false và Pass · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Đã bỏ

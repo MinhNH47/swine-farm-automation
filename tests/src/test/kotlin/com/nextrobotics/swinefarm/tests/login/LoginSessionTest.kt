@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
 import com.nextrobotics.swinefarm.api.spec.SessionResponseSpec
-import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.Credentials
@@ -29,7 +28,9 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.function.Executable
 import java.net.URI
+import java.time.Duration
 import java.util.Locale
 
 @Tag("TCLOG")
@@ -47,8 +48,8 @@ class LoginSessionTest : AppTest() {
     @DisplayName("TCLOG_001 Xác minh trang đăng nhập ở chế độ EN hiển thị đúng bố cục, logo, tiêu đề, 2 ô nhập, nút, chân trang và không có link quên mật khẩu, đăng ký.")
     fun TCLOG_001() {
         openLogin()
-        val background = loginPage.pageBackground()
-        assertTrue(background.isDark, "Bước 1: nền trang phải tối, thực tế $background")
+        val backgrounds = loginPage.pageBackgroundSamples()
+        assertTrue(backgrounds.all { it.isDark }, "Bước 1: nền trang phải tối tại cả sáu điểm, thực tế $backgrounds")
         assertFalse(navBar.isSidebarShown(), "Bước 1: có sidebar trên /login")
         assertFalse(layout.isBellVisible(), "Bước 1: có chuông trên /login")
         val consoleCleanOnOpen = consoleErrors().isEmpty() && pageErrors().isEmpty()
@@ -117,9 +118,7 @@ class LoginSessionTest : AppTest() {
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         openLogin()
         fillLogin(admin)
-        val started = System.nanoTime()
-        loginPage.submitByClick()
-        assertDashboard("Bước 4", started)
+        assertSignedIn(loginPage, "Bước 4")
         assertTrue(loginPage.hasNonBlankStoredToken(), "Bước 5: cpf_token rỗng hoặc chưa có")
         val response = loginApi(admin)
         assertTokenResponse(response, "Bước 6")
@@ -138,9 +137,8 @@ class LoginSessionTest : AppTest() {
         fillLogin(admin)
         assertTrue(loginPage.passwordFocused(), "Bước 3: focus phải ở ô Password")
         val mark = startedRequests().size
-        val started = System.nanoTime()
-        val response = loginPage.loginResponse(loginPage::submitByEnter)
-        assertDashboard("Bước 4", started)
+        lateinit var response: ApiResult
+        assertSignedIn(loginPage, "Bước 4") { response = loginPage.loginResponse(loginPage::submitByEnter) }
         val loginPosts = observeRequests(mark, { it.path == LoginPage.LOGIN_API && it.method == "POST" }, maximum = 1)
         assertEquals(1, loginPosts.size, "Bước 5: số POST /api/auth/login từ phím Enter")
         assertTokenResponse(response, "Bước 5")
@@ -150,30 +148,37 @@ class LoginSessionTest : AppTest() {
     @Tag("TCLOG_005")
     @Tag("Windows")
     @Tag("EdgeCase")
-    @DisplayName("TCLOG_005 Xác minh ô \"Username\" không phân biệt hoa thường và tự bỏ khoảng trắng đầu, cuối khi đăng nhập.")
+    @DisplayName("TCLOG_005 Xác minh ô \"Username\" phân biệt hoa thường: Username viết HOA của tài khoản có thật bị từ chối với thông báo \"Invalid username or password.\" như đăng nhập sai; sửa về đúng chữ thường thì đăng nhập được.")
     fun TCLOG_005() {
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         val uppercase = admin.username.uppercase(Locale.ROOT)
+        assumeTrue(admin.username == admin.username.lowercase(Locale.ROOT) && uppercase != admin.username,
+            "Blocked: cần Username System Admin viết thường có chữ cái")
+        val capitalized = admin.copy(username = uppercase)
         openLogin()
-        fillLogin(admin.copy(username = "  " + uppercase + "  "))
+        fillLogin(capitalized)
+        loginPage.submitByClick()
         assertAll(
-            "TCLOG_005: chuẩn hóa Username trên UI và API",
+            "TCLOG_005: Username phân biệt hoa thường",
             {
-                submitDashboard("Bước 4")
-                assertAdminAccountCard(admin)
+                assertRejected(ERROR_EN, "Bước 4")
+                assertEquals(uppercase, loginPage.usernameValue(), "Bước 4: Username viết HOA bị thay đổi")
             },
-            { assertTokenResponse(loginApi(admin.copy(username = uppercase)), "Bước 6: Username viết HOA") },
+            { assertFalse(loginPage.hasStoredToken(), "Bước 5: xuất hiện cpf_token") },
+            {
+                val result = loginApi(capitalized)
+                val wrong = loginApi(wrongAdminCredentials())
+                assertDeniedApi(result, "Bước 6")
+                assertDeniedApi(wrong, "Bước 6: đối chứng sai mật khẩu")
+                assertEquals(wrong.status, result.status, "Bước 6: mã HTTP phải như khi sai mật khẩu")
+            },
+            {
+                loginPage.fillUsername(admin.username)
+                assertEquals(admin.username, loginPage.usernameValue(), "Bước 7: Username chữ thường")
+                assertMasked("Bước 7")
+                assertSignedIn(loginPage, "Bước 8")
+            },
         )
-    }
-
-    private fun assertAdminAccountCard(admin: Credentials) {
-        val record = userDirectory().find(admin.username)
-        assertNotNull(record, "Bước 5: GET /api/users không xác định được bản ghi System Admin")
-        val card = navBar.accountCard()
-        assertNotNull(record.fullName, "Bước 5: bản ghi không có họ tên")
-        assertEquals(record.fullName, card.fullName, "Bước 5: họ tên theo bản ghi tài khoản")
-        assertEquals(ADMIN_ROLE_LABEL, card.role, "Bước 5: nhóm quyền hiển thị")
-        assertEquals(UserListSpec.roleKey(record.role), UserListSpec.roleKey(card.role), "Bước 5: nhóm quyền theo bản ghi tài khoản")
     }
 
     @Test
@@ -268,7 +273,6 @@ class LoginSessionTest : AppTest() {
         assertTrue(detailA == detailB, "Bước 9: detail A/B khác nhau")
     }
 
-
     @Test
     @Tag("TCLOG_008")
     @Tag("EdgeCase")
@@ -291,7 +295,7 @@ class LoginSessionTest : AppTest() {
         assertEquals(control.status, response.status, "Bước 5: status khi đổi hoa thường")
         loginPage.fillPassword(admin.password)
         assertMasked("Bước 6")
-        submitDashboard("Bước 7")
+        assertSignedIn(loginPage, "Bước 7")
     }
 
     @Test
@@ -333,7 +337,7 @@ class LoginSessionTest : AppTest() {
             if (index == 1) assertLogout(loginPage, "Bước 5")
             fillLogin(account)
             assertEquals(listOf(8, 32)[index], loginPage.passwordLength(), "Độ dài Password theo dữ liệu kiểm thử")
-            submitDashboard("Đăng nhập Operator")
+            assertSignedIn(loginPage, "Đăng nhập Operator")
             assertEquals(OPERATOR_ROLE_LABEL, navBar.accountCard().role, "Nhóm quyền")
         }
         accounts.forEachIndexed { index, account -> assertTokenResponse(loginApi(account), "Bước " + (9 + index)) }
@@ -497,19 +501,12 @@ class LoginSessionTest : AppTest() {
         assertFalse(LoginResponseSpec.hasTokenField(result), "$step: phản hồi từ chối chứa token")
     }
 
-    private fun submitDashboard(step: String) {
-        val started = System.nanoTime()
-        loginPage.submitByClick()
-        assertDashboard(step, started)
-    }
-
     private fun assertLogout(tab: LoginPage, step: String) {
-        tab.navigation().logout()
+        tab.onSameTab(::NavBarPage).logout()
         assertTrue(tab.waitOnLoginPage(), "$step: không trở về /login")
         assertEquals(EN.submit, tab.submitText(), "$step: nút Sign In")
         assertEquals(listOf(EN.username, EN.password), tab.fields().map { it.label }, "$step: nhãn form")
     }
-
 
     @Test
     @Tag("TCLOG_017")
@@ -519,24 +516,24 @@ class LoginSessionTest : AppTest() {
     fun TCLOG_017() {
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         LoginBrowserProfile().use { profile ->
-            val roleOnSecondTab = profile.open { tab ->
+            val accountOnSecondTab = profile.open { tab ->
                 tab.openFresh()
                 assertTrue(tab.initialStorageWasClear(), "Bước 1: hồ sơ phải mới")
                 assertTrue(tab.waitForForm(), "Bước 1: thiếu form")
-                signInOn(tab, admin, "Bước 2")
-                tab.navigation().clickMenu(EVENTS_MENU)
-                assertTrue(tab.authenticatedAt(EventsPage.PATH), "Bước 3: AI Events")
+                assertSignedIn(tab, "Bước 2", credentials = admin)
+                tab.onSameTab(::NavBarPage).clickMenu(EVENTS_MENU)
+                assertTrue(isAuthenticatedAt(tab, EventsPage.PATH), "Bước 3: AI Events")
                 tab.reload()
-                assertTrue(tab.authenticatedAt(EventsPage.PATH), "Bước 4: giữ phiên khi F5")
+                assertTrue(isAuthenticatedAt(tab, EventsPage.PATH), "Bước 4: giữ phiên khi F5")
                 val second = tab.newTab()
                 second.navigate(CAMERA_MANAGEMENT_PATH)
-                assertTrue(second.authenticatedAt(CAMERA_MANAGEMENT_PATH), "Bước 5: phiên ở tab mới")
+                assertTrue(isAuthenticatedAt(second, CAMERA_MANAGEMENT_PATH), "Bước 5: phiên ở tab mới")
                 assertTrue(sessionToken(second, "Bước 5") == sessionToken(tab, "Bước 5"), "Bước 5: phiên không trùng")
-                second.navigation().accountCard().role
+                second.onSameTab(::NavBarPage).accountCard()
             }
             profile.open { tab ->
                 tab.navigate(DASHBOARD_PATH)
-                assertTrue(tab.authenticatedAt(DASHBOARD_PATH), "Bước 7: giữ phiên khi mở lại Chromium")
+                assertTrue(isAuthenticatedAt(tab, DASHBOARD_PATH), "Bước 7: giữ phiên khi mở lại Chromium")
                 val token = sessionToken(tab, "Bước 8")
                 val events = EventApiClient(token).use { it.list(limit = EVENT_LIMIT) }
                 assertEquals(200, events.status, "Bước 9: status")
@@ -544,7 +541,16 @@ class LoginSessionTest : AppTest() {
                 assertLogout(tab, "Bước 10")
                 assertFalse(tab.hasStoredToken(), "Bước 10: còn khóa cpf_token")
             }
-            assertEquals(ADMIN_ROLE_LABEL, roleOnSecondTab, "Bước 5: nhóm quyền")
+            val record = userDirectory().find(admin.username)
+            assertNotNull(record, "Bước 5: GET /api/users thiếu bản ghi System Admin")
+            assertAll(
+                "Bước 5: thẻ tài khoản trong tab mới",
+                {
+                    assertNotNull(record.fullName, "Bước 5: bản ghi thiếu họ tên")
+                    assertEquals(record.fullName, accountOnSecondTab.fullName, "Bước 5: họ tên theo bản ghi")
+                },
+                { assertEquals(ADMIN_ROLE_LABEL, accountOnSecondTab.role, "Bước 5: nhóm quyền") },
+            )
         }
     }
 
@@ -559,13 +565,13 @@ class LoginSessionTest : AppTest() {
             "Blocked: cần xác nhận TTL 14 ngày và máy test không ngủ bằng SF_SESSION_IDLE_CONFIRMED")
         startAdminSession()
         val token = sessionToken(loginPage, "Bước 2")
-        val unexpectedLogout = loginPage.waitUntil(java.time.Duration.ofHours(1).toMillis()) {
-            loginPage.currentPath() == LoginPage.PATH || loginPage.sessionExpiredNoticeVisible()
+        val unexpectedLogout = loginPage.waitUntil(Duration.ofHours(1).toMillis()) {
+            loginPage.currentPath() == LoginPage.PATH || layout.sessionExpiredNoticeVisible()
         }
         assertFalse(unexpectedLogout, "Bước 3: đăng xuất hoặc báo hết phiên trong 60 phút")
         navBar.clickMenu(EVENTS_MENU)
-        assertTrue(loginPage.authenticatedAt(EventsPage.PATH), "Bước 4: AI Events")
-        assertTrue(loginPage.eventTableVisible(), "Bước 4: thiếu bảng sự kiện")
+        assertTrue(isAuthenticatedAt(loginPage, EventsPage.PATH), "Bước 4: AI Events")
+        assertTrue(loginPage.onSameTab(::EventsPage).isTableVisible(), "Bước 4: thiếu bảng sự kiện")
         assertUnreadCount(token, "Bước 5")
     }
 
@@ -578,29 +584,29 @@ class LoginSessionTest : AppTest() {
     fun TCLOG_019() {
         assumeTrue(EnvConfig.optional("SF_SESSION_TTL_CONFIRMED") == "true",
             "Blocked: cần dev xác nhận TTL đã rút ngắn bằng SF_SESSION_TTL_CONFIRMED")
-        val minutes = requireConfig("SF_SESSION_TTL_MINUTES").toLongOrNull() ?: 0L
-        assumeTrue(minutes in 1..(Long.MAX_VALUE / 60_000 - 1), "Blocked: TTL thử cần là số phút dương")
+        val minutes = requireConfig("SF_SESSION_TTL_MINUTES").toIntOrNull() ?: 0
+        assumeTrue(minutes > 0, "Blocked: TTL thử cần là số phút dương")
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         openLogin()
         val started = System.nanoTime()
-        signInOn(loginPage, admin, "Bước 1")
+        assertSignedIn(loginPage, "Bước 1", credentials = admin)
         val token = sessionToken(loginPage, "Bước 2")
         for (minute in 1 until minutes) {
-            waitForSessionCheckpoint(started, minute * 60)
+            waitForSessionCheckpoint(started, minute * 60L)
             val target = if (minute % 2L == 1L) EventsPage.PATH else DASHBOARD_PATH
             navBar.clickMenu(if (target == EventsPage.PATH) EVENTS_MENU else DASHBOARD_MENU)
-            assertTrue(loginPage.authenticatedAt(target), "Bước 3: điều hướng khi phiên còn hiệu lực")
+            assertTrue(isAuthenticatedAt(loginPage, target), "Bước 3: điều hướng khi phiên còn hiệu lực")
         }
-        waitForSessionCheckpoint(started, minutes * 60 - 30)
+        waitForSessionCheckpoint(started, minutes * 60L - 30)
         assertUnreadCount(token, "Bước 4")
-        waitForSessionCheckpoint(started, minutes * 60 + 60, allowExpiry = true)
+        waitForSessionCheckpoint(started, minutes * 60L + 60, allowExpiry = true)
         loginPage.reload()
         assertTrue(loginPage.waitOnLoginPage(), "Bước 5: hết phiên phải trở về /login")
         assertShellHidden(loginPage, "Bước 5")
         val expired = EventApiClient(token).use { it.unreadCount() }
         assertEquals(401, expired.status, "Bước 6: phiên hết hạn")
         assertFalse(SessionResponseSpec.hasUnreadCount(expired) || SessionResponseSpec.hasPrivateData(expired), "Bước 6: phản hồi còn dữ liệu")
-        signInOn(loginPage, admin, "Bước 7")
+        assertSignedIn(loginPage, "Bước 7", credentials = admin)
         assertTrue(sessionToken(loginPage, "Bước 7") != token, "Bước 7: phiên mới phải khác phiên cũ")
         log.info("{}: bước 8 cần dev khôi phục TTL 14 ngày và ghi giờ xác nhận", testId)
     }
@@ -632,15 +638,15 @@ class LoginSessionTest : AppTest() {
     @DisplayName("TCLOG_021 Xác minh khi đã đăng nhập, mở đường dẫn /login thì web chuyển về Dashboard, không hiện lại trang đăng nhập.")
     fun TCLOG_021() {
         startAdminSession()
-        loginPage.navigate(EventsPage.PATH)
-        assertTrue(loginPage.authenticatedAt(EventsPage.PATH), "Bước 1: AI Events")
+        navBar.clickMenu(EVENTS_MENU)
+        assertTrue(isAuthenticatedAt(loginPage, EventsPage.PATH), "Bước 1: AI Events")
         val token = sessionToken(loginPage, "Bước 2")
         val previousCard = navBar.accountCard()
         val second = loginPage.newTab()
         loginPage.open()
-        val sameTabRedirected = loginPage.authenticatedAt(DASHBOARD_PATH)
+        val sameTabRedirected = isAuthenticatedAt(loginPage, DASHBOARD_PATH)
         second.open()
-        val newTabRedirected = second.authenticatedAt(DASHBOARD_PATH)
+        val newTabRedirected = isAuthenticatedAt(second, DASHBOARD_PATH)
         assertAll(
             "TCLOG_021: mở /login khi còn phiên",
             { assertTrue(sameTabRedirected) { loginRedirectFailure(loginPage, "Bước 3: cùng tab") } },
@@ -648,7 +654,7 @@ class LoginSessionTest : AppTest() {
             {
                 if (newTabRedirected) {
                     assertEquals(ADMIN_ROLE_LABEL, previousCard.role, "Bước 5: nhóm quyền")
-                    assertEquals(previousCard, second.navigation().accountCard(), "Bước 5: giữ nguyên thẻ tài khoản")
+                    assertEquals(previousCard, second.onSameTab(::NavBarPage).accountCard(), "Bước 5: giữ nguyên thẻ tài khoản")
                 }
             },
             { assertTrue(token == sessionToken(loginPage, "Bước 6: cùng tab"), "Bước 6: token cùng tab thay đổi") },
@@ -668,7 +674,7 @@ class LoginSessionTest : AppTest() {
         assertLogout(loginPage, "Bước 3")
         assertShellHidden(loginPage, "Bước 3")
         assertFalse(loginPage.hasNonBlankStoredToken(), "Bước 4: trình duyệt còn token")
-        assertProtectedRoute(EventsPage.PATH)
+        assertProtectedRoute(EventsPage.PATH, loginPage)
         assertUnreadCount(token, "Bước 6")
     }
 
@@ -680,10 +686,10 @@ class LoginSessionTest : AppTest() {
     fun TCLOG_023() {
         val admin = startAdminSession()
         navBar.clickMenu(CAMERA_MANAGEMENT_MENU)
-        assertTrue(loginPage.authenticatedAt(CAMERA_MANAGEMENT_PATH), "Bước 1: Camera Management")
+        assertTrue(isAuthenticatedAt(loginPage, CAMERA_MANAGEMENT_PATH), "Bước 1: Camera Management")
         assertLogout(loginPage, "Bước 2")
         fillLogin(admin, "Bước 3–4")
-        submitDashboard("Bước 5")
+        assertSignedIn(loginPage, "Bước 5")
         assertDashboardSelected("Bước 5")
     }
 
@@ -696,14 +702,14 @@ class LoginSessionTest : AppTest() {
         startAdminSession()
         val events = loginPage.newTab()
         events.navigate(EventsPage.PATH)
-        assertTrue(events.authenticatedAt(EventsPage.PATH), "Bước 2: AI Events tab 2")
+        assertTrue(isAuthenticatedAt(events, EventsPage.PATH), "Bước 2: AI Events tab 2")
         val cameras = loginPage.newTab()
         cameras.navigate(CAMERA_MANAGEMENT_PATH)
-        assertTrue(cameras.authenticatedAt(CAMERA_MANAGEMENT_PATH), "Bước 3: Camera Management tab 3")
+        assertTrue(isAuthenticatedAt(cameras, CAMERA_MANAGEMENT_PATH), "Bước 3: Camera Management tab 3")
         assertLogout(loginPage, "Bước 4")
         val mark = startedRequests().size
         val started = System.nanoTime()
-        events.clickDashboardIfStillAuthenticated()
+        events.onSameTab(::NavBarPage).clickMenuIfSignedIn(DASHBOARD_MENU)
         val remaining = 5_000 - (System.nanoTime() - started) / 1_000_000
         assertTrue(remaining > 0 && events.waitOnLoginPage(remaining), "Bước 5: tab 2 không về /login")
         assertFalse(startedRequests().drop(mark).any { it.path == EVENTS_API_PATH }, "Bước 5: tải thêm danh sách event")
@@ -713,37 +719,6 @@ class LoginSessionTest : AppTest() {
         assertFalse(cameras.didShowProtectedUi(), "Bước 6: tab 3 đã vẽ dữ liệu bảo vệ")
         assertFalse(cameras.hasNonBlankStoredToken(), "Bước 7: tab 3 còn token")
         assertProtectedRoute(USERS_PATH)
-    }
-
-    @Test
-    @Tag("TCLOG_031")
-    @Tag("EdgeCase")
-    @Tag("Windows")
-    @DisplayName("TCLOG_031 Xác minh khi chưa đăng nhập mà mở 1 đường dẫn trong web, sau khi đăng nhập web vào Dashboard (/), không quay lại đường dẫn đã mở.")
-    fun TCLOG_031() {
-        val admin = credentialsOf(Role.SYSTEM_ADMIN)
-        assertAll(
-            "TCLOG_031: đăng nhập sau khi mở đường dẫn được bảo vệ",
-            {
-                assertProtectedRoute(EventsPage.PATH, loginPage)
-                assertAll(
-                    "Bước 2–3: từ /events",
-                    {
-                        signInOn(loginPage, admin, "Bước 2: từ /events")
-                        assertDashboardSelected("Bước 2")
-                    },
-                    {
-                        assertTrue(loginPage.hasNonBlankStoredToken(), "Bước 3: thiếu phiên để kiểm đăng xuất")
-                        assertLogout(loginPage, "Bước 3")
-                    },
-                )
-            },
-            {
-                assertProtectedRoute(USERS_PATH, loginPage)
-                signInOn(loginPage, admin, "Bước 5: từ /users")
-                assertDashboardSelected("Bước 5")
-            },
-        )
     }
 
     private fun loginRedirectFailure(tab: LoginPage, step: String): String =
@@ -787,16 +762,8 @@ class LoginSessionTest : AppTest() {
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         openLogin()
         fillLogin(admin)
-        submitDashboard("Đăng nhập System Admin")
+        assertSignedIn(loginPage, "Đăng nhập System Admin")
         return admin
-    }
-
-    private fun signInOn(tab: LoginPage, credentials: Credentials, step: String) {
-        tab.fillUsername(credentials.username)
-        tab.fillPassword(credentials.password)
-        assertTrue(tab.clickLoginAndWait(DASHBOARD_PATH, 10_000) && tab.authenticatedAt(DASHBOARD_PATH)) {
-            "$step: không vào Dashboard, path=" + tab.currentPath() + ", có token=" + tab.hasNonBlankStoredToken()
-        }
     }
 
     private fun assertDashboardSelected(step: String) {
@@ -805,9 +772,8 @@ class LoginSessionTest : AppTest() {
     }
 
     private fun assertShellHidden(tab: LoginPage, step: String) {
-        assertFalse(tab.navigation().isSidebarShown() || tab.layout().isBellVisible(), "$step: còn sidebar hoặc chuông")
+        assertFalse(tab.onSameTab(::NavBarPage).isSidebarShown() || tab.onSameTab(::LayoutPage).isBellVisible(), "$step: còn sidebar hoặc chuông")
     }
-
 
     @Test
     @Tag("TCLOG_025")
@@ -819,9 +785,8 @@ class LoginSessionTest : AppTest() {
         val traffic = loginPage.inspectLoginTraffic(admin.password) {
             openLogin()
             fillLogin(admin, "Bước 3–4")
-            val started = System.nanoTime()
-            val response = loginPage.loginResponse(loginPage::submitByClick)
-            assertDashboard("Bước 5", started)
+            lateinit var response: ApiResult
+            assertSignedIn(loginPage, "Bước 5") { response = loginPage.loginResponse(loginPage::submitByClick) }
             assertFalse(loginPage.addressContains(admin.username) || loginPage.addressContains(admin.password), "Bước 5: URL chứa thông tin đăng nhập")
             assertFalse(LoginResponseSpec.hasPasswordOrHash(response) || response.body.contains(admin.password),
                 "Bước 7: phản hồi đăng nhập chứa dữ liệu mật khẩu")
@@ -853,20 +818,43 @@ class LoginSessionTest : AppTest() {
     fun TCLOG_026() {
         openLogin()
         val consoleCleanOnOpen = consoleErrors().isEmpty() && pageErrors().isEmpty()
-        val long = LoginNegativeData.OVERLONG_FIELD
-        val dialogs = loginPage.observeDialogs {
-            fillLogin(Credentials(long, long), "Bước 6")
-            assertTrue(loginPage.formFitsCard(), "Bước 6: thẻ đăng nhập bị vỡ")
-            loginPage.submitByClick()
-            assertRejected(ERROR_EN, "Bước 7")
-            assertFalse(loginPage.usernameHasFieldError() || loginPage.hasStoredToken(), "Bước 7: thông báo riêng ở Username hoặc có token")
+        val values = LoginNegativeData.UNUSUAL_LOGIN_INPUTS
+        val uiChecks = values.mapIndexed { index, value ->
+            Executable { assertUnusualLoginInput(value, inputStep = 2 + index * 2) }
         }
-        assertEquals(0, dialogs, "Bước 7: xuất hiện hộp thoại")
-        assertTrue(pageErrors().isEmpty(), "Bước 8: có lỗi JavaScript chưa xử lý")
-        val response = loginApi(Credentials(long, long))
-        assertDeniedApi(response, "Bước 11")
-        assertFalse(LoginResponseSpec.hasInternalError(response), "Bước 11: API lộ thông tin lỗi nội bộ")
-        assertTrue(consoleCleanOnOpen, "Bước 1: Console có lỗi trước khi nhập")
+        val apiChecks = values.mapIndexed { index, value ->
+            Executable {
+                val step = "Bước " + (9 + index)
+                val response = loginApi(Credentials(value, value))
+                assertDeniedApi(response, step)
+                assertFalse(LoginResponseSpec.hasInternalError(response), "$step: API lộ thông tin lỗi nội bộ")
+            }
+        }
+        assertAll(
+            "TCLOG_026: kiểm dữ liệu đăng nhập dạng chữ",
+            listOf(Executable { assertTrue(consoleCleanOnOpen, "Bước 1: Console có lỗi trước khi nhập") }) +
+                uiChecks + Executable { assertTrue(pageErrors().isEmpty(), "Bước 8: có lỗi JavaScript chưa xử lý") } + apiChecks,
+        )
+    }
+
+    private fun assertUnusualLoginInput(value: String, inputStep: Int) {
+        openLogin()
+        val entered = "Bước $inputStep"
+        val submitted = "Bước " + (inputStep + 1)
+        val dialogs = loginPage.observeDialogs {
+            fillLogin(Credentials(value, value), entered)
+            assertTrue(loginPage.passwordMatches(value), "$entered: Password không nhận đủ dữ liệu")
+            assertTrue(loginPage.formFitsCard(), "$entered: thẻ đăng nhập bị vỡ")
+            loginPage.submitByClick()
+            loginPage.waitUntil { loginPage.feedbackVisible(ERROR_EN) }
+        }
+        assertAll(
+            submitted,
+            { assertRejected(ERROR_EN, submitted) },
+            { assertEquals(0, dialogs, "$submitted: xuất hiện hộp thoại") },
+            { assertFalse(loginPage.usernameHasFieldError(), "$submitted: có thông báo riêng ở Username") },
+            { assertFalse(loginPage.hasStoredToken(), "$submitted: xuất hiện token phiên") },
+        )
     }
 
     @Test
@@ -898,15 +886,14 @@ class LoginSessionTest : AppTest() {
     fun TCLOG_030() = assertMobileLoginSession()
 
     @Test
-    @Tag("TCLOG_032")
+    @Tag("TCLOG_031")
     @Tag("HappyCase")
     @Tag("Windows")
-    @Tag("manual")
-    @DisplayName("TCLOG_032 Xác minh trình duyệt lưu được tên đăng nhập, mật khẩu khi người dùng chọn lưu, và sau khi đăng xuất trang đăng nhập điền sẵn được thông tin đã lưu để đăng nhập lại.")
-    fun TCLOG_032() {
+    @DisplayName("TCLOG_031 Xác minh trình duyệt lưu được tên đăng nhập, mật khẩu khi người dùng chọn lưu, và sau khi đăng xuất trang đăng nhập điền sẵn được thông tin đã lưu để đăng nhập lại.")
+    fun TCLOG_031() {
         startAdminSession()
         assertLogout(loginPage, "Bước 7")
-        assertTrue(loginPage.autocompleteValues().none { it.equals("off", ignoreCase = true) },
+        assertTrue(loginPage.autocompleteValues().none { it.equals(AUTOCOMPLETE_OFF, ignoreCase = true) },
             "Bước 7: Username hoặc Password có autocomplete=off")
     }
 
@@ -958,17 +945,17 @@ class LoginSessionTest : AppTest() {
         loginPage.fillPassword(admin.password)
         assertMasked("Bước 5")
         assertEquals(admin.username, loginPage.usernameValue(), "Bước 5: Username không còn đúng")
-        assertTrue(loginPage.clickLoginAndWait(DASHBOARD_PATH) && loginPage.authenticatedAt(DASHBOARD_PATH), "Bước 6: không vào Dashboard")
-        assertFalse(loginPage.isMobileSidebarVisible(), "Bước 6: sidebar mặc định phải ẩn")
-        assertTrue(loginPage.mobileMenuVisible(), "Bước 6: thiếu nút mở sidebar")
+        assertSignedIn(loginPage, "Bước 6", expectSidebar = false)
+        assertFalse(navBar.isMobileSidebarVisible(), "Bước 6: sidebar mặc định phải ẩn")
+        assertTrue(layout.mobileMenuVisible(), "Bước 6: thiếu nút mở sidebar")
         loginPage.reload()
-        assertTrue(loginPage.authenticatedAt(DASHBOARD_PATH), "Bước 7: mất phiên khi tải lại")
+        assertTrue(isAuthenticatedAt(loginPage, DASHBOARD_PATH), "Bước 7: mất phiên khi tải lại")
 
         val tab = loginPage.newTab()
         tab.navigate(EventsPage.PATH)
-        assertTrue(tab.authenticatedAt(EventsPage.PATH), "Bước 8: mất phiên khi mở tab mới")
+        assertTrue(isAuthenticatedAt(tab, EventsPage.PATH), "Bước 8: mất phiên khi mở tab mới")
         tab.open()
-        val redirected = tab.authenticatedAt(DASHBOARD_PATH)
+        val redirected = isAuthenticatedAt(tab, DASHBOARD_PATH)
         assertAll(
             "Bước 9–11: mở /login, mở sidebar và đăng xuất",
             { assertTrue(redirected) { loginRedirectFailure(tab, "Bước 9") } },
@@ -976,15 +963,15 @@ class LoginSessionTest : AppTest() {
                 if (!redirected) {
                     // Mở Dashboard để kiểm các bước còn lại trong cùng tab và cùng phiên.
                     tab.navigate(DASHBOARD_PATH)
-                    assertTrue(tab.authenticatedAt(DASHBOARD_PATH), "Bước 10: không có Dashboard với phiên hiện tại")
+                    assertTrue(isAuthenticatedAt(tab, DASHBOARD_PATH), "Bước 10: không có Dashboard với phiên hiện tại")
                 }
-                tab.openMobileMenu()
-                val sidebar = tab.navigation()
-                assertTrue(tab.waitUntil(2_000) { tab.isMobileSidebarVisible() && sidebar.isLogoutVisible() },
+                tab.onSameTab(::LayoutPage).openMobileMenu()
+                val sidebar = tab.onSameTab(::NavBarPage)
+                assertTrue(tab.waitUntil(2_000) { sidebar.isMobileSidebarVisible() && sidebar.isLogoutVisible() },
                     "Bước 10: thiếu sidebar hoặc nút đăng xuất")
                 assertAll(
                     "Bước 10–11: sidebar và đăng xuất",
-                    { assertTrue(tab.mobileSidebarOverlaysContent(), "Bước 10: sidebar không phủ lên trang") },
+                    { assertTrue(sidebar.mobileSidebarOverlaysContent(), "Bước 10: sidebar không phủ lên trang") },
                     { assertTrue(sidebar.accountCard().hasLogoutIcon, "Bước 10: thiếu icon đăng xuất trong thẻ tài khoản") },
                     { assertLogout(tab, "Bước 11") },
                 )
@@ -1026,31 +1013,42 @@ class LoginSessionTest : AppTest() {
         assertEquals(EN.submit, loginPage.submitText(), "Bước 1: nút Sign In")
     }
 
-    private fun fillLogin(credentials: Credentials, step: String = "Bước 2–3") {
-        loginPage.fillUsername(credentials.username)
-        assertEquals(credentials.username, loginPage.usernameValue(), "$step: chuỗi Username")
-        loginPage.fillPassword(credentials.password)
-        assertMasked(step)
+    private fun fillLogin(credentials: Credentials, step: String = "Bước 2–3", tab: LoginPage = loginPage) {
+        tab.fillUsername(credentials.username)
+        assertEquals(credentials.username, tab.usernameValue(), "$step: chuỗi Username")
+        tab.fillPassword(credentials.password)
+        assertMasked(step, tab)
     }
 
-    private fun assertMasked(step: String) {
-        assertEquals(PASSWORD_INPUT_TYPE, loginPage.fields()[1].type, "$step: kiểu input Password")
-        assertTrue(loginPage.passwordLength() > 0, "$step: chưa có dữ liệu trong Password")
+    private fun assertMasked(step: String, tab: LoginPage = loginPage) {
+        assertEquals(PASSWORD_INPUT_TYPE, tab.fields()[1].type, "$step: kiểu input Password")
+        assertTrue(tab.passwordLength() > 0, "$step: chưa có dữ liệu trong Password")
     }
 
-    private fun assertDashboard(step: String, started: Long) {
-        val remaining = 10_000 - (System.nanoTime() - started) / 1_000_000
-        val reachedDashboard = remaining > 0 && loginPage.waitForPath(DASHBOARD_PATH, remaining)
-        assertTrue(reachedDashboard) {
-            val path = loginPage.currentPath()
-            val rejected = loginPage.feedbackVisible(ERROR_EN) || loginPage.feedbackVisible(ERROR_VI)
-            val status = apiCalls().lastOrNull { it.path == LoginPage.LOGIN_API }?.status
-            "$step: không vào / trong 10 giây. Path=$path, báo từ chối=$rejected, status POST=$status"
+    private fun isAuthenticatedAt(tab: LoginPage, path: String): Boolean =
+        tab.waitForPath(path, SIGN_IN_TIMEOUT_MS) &&
+            tab.onSameTab(::LayoutPage).waitForBell(SIGN_IN_TIMEOUT_MS) && !tab.isFormVisible()
+
+    private fun assertSignedIn(
+        tab: LoginPage,
+        step: String,
+        credentials: Credentials? = null,
+        expectSidebar: Boolean = true,
+        submit: () -> Unit = tab::submitByClick,
+    ) {
+        credentials?.let { fillLogin(it, step, tab) }
+        val started = System.nanoTime()
+        submit()
+        val remaining = SIGN_IN_TIMEOUT_MS - (System.nanoTime() - started) / 1_000_000
+        assertTrue(remaining > 0 && tab.waitForPath(DASHBOARD_PATH, remaining)) {
+            loginRedirectFailure(tab, "$step: quá 10 giây")
         }
-        assertTrue(layout.waitForBell(), "$step: không có chuông sau khi vào Dashboard")
-        assertTrue(navBar.waitForSidebar(), "$step: không có sidebar sau khi vào Dashboard")
-        assertFalse(loginPage.isFormVisible(), "$step: còn thẻ đăng nhập")
-        assertFalse(loginPage.feedbackVisible(ERROR_EN) || loginPage.feedbackVisible(ERROR_VI), "$step: còn thông báo lỗi đăng nhập")
+        assertTrue(tab.onSameTab(::LayoutPage).waitForBell(), "$step: không có chuông")
+        if (expectSidebar) {
+            assertTrue(tab.onSameTab(::NavBarPage).waitForSidebar(), "$step: không có sidebar")
+        }
+        assertFalse(tab.isFormVisible(), "$step: còn thẻ đăng nhập")
+        assertFalse(tab.feedbackVisible(ERROR_EN) || tab.feedbackVisible(ERROR_VI), "$step: còn thông báo lỗi đăng nhập")
     }
 
     private fun assertRejected(expected: String, step: String): LoginPage.Feedback {
@@ -1144,6 +1142,7 @@ class LoginSessionTest : AppTest() {
     )
 
     companion object {
+        private const val SIGN_IN_TIMEOUT_MS = 10_000L
         private const val DASHBOARD_PATH = "/"
         private const val CAMERA_WALL_PATH = "/camera-wall"
         private const val CAMERA_MANAGEMENT_PATH = "/camera-management"
@@ -1157,13 +1156,14 @@ class LoginSessionTest : AppTest() {
         private const val LANG_VI = "VI"
         private const val FLAG_EN = "🇬🇧 EN"
         private const val FLAG_VI = "🇻🇳 VI"
+        private const val AUTOCOMPLETE_OFF = "off"
         private const val PASSWORD_INPUT_TYPE = "password"
         private const val HTTPS_SCHEME = "https"
         private const val API_TOKEN_FIELD = "token"
         private const val EVENT_LIMIT = 50
         private const val EVENTS_API_PATH = "/api/events"
         private val PROTECTED_API_PREFIXES = listOf("/api/dashboard", EVENTS_API_PATH, "/api/cameras", "/api/users")
-        private const val INVALID_SESSION_TOKEN = "invalid-session-token"
+        private const val INVALID_SESSION_TOKEN = "abc.def.ghi"
         private const val MOBILE_WIDTH = 390
         private const val MOBILE_HEIGHT = 844
         private const val CARD_VERTICAL_TOLERANCE = 45.0

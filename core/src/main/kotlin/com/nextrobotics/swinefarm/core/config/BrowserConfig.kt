@@ -44,6 +44,26 @@ object BrowserConfig {
         return options
     }
 
+    /** Dùng cấu hình chung của browser/context cho Chromium mở lại với cùng hồ sơ. */
+    fun persistentContextOptions(profile: DeviceProfile): BrowserType.LaunchPersistentContextOptions {
+        val launch = launchOptions(profile)
+        val context = contextOptions(profile)
+        return BrowserType.LaunchPersistentContextOptions().apply {
+            args = launch.args
+            channel = launch.channel
+            headless = launch.headless
+            slowMo = launch.slowMo
+            viewportSize = context.viewportSize
+            ignoreHTTPSErrors = context.ignoreHTTPSErrors
+            locale = context.locale
+            timezoneId = context.timezoneId
+            deviceScaleFactor = context.deviceScaleFactor
+            isMobile = context.isMobile
+            hasTouch = context.hasTouch
+            userAgent = context.userAgent
+        }
+    }
+
     fun applyDefaultTimeout(page: Page) {
         page.setDefaultTimeout(EnvConfig.defaultTimeoutMs.toDouble())
         page.setDefaultNavigationTimeout(EnvConfig.defaultTimeoutMs.toDouble())
@@ -63,8 +83,11 @@ object BrowserConfig {
         runCatching {
             if (save) {
                 val path = EnvConfig.reportPath(EnvConfig.traceDir, "$name.zip")
-                context.tracing().stop(Tracing.StopOptions().setPath(path))
-                if (TraceRedactor.redact(path, EnvConfig.secrets().values)) {
+                val safeToKeep = runCatching {
+                    context.tracing().stop(Tracing.StopOptions().setPath(path))
+                    TraceRedactor.redact(path, EnvConfig.secrets().values)
+                }.getOrDefault(false)
+                if (safeToKeep) {
                     log.info("Trace: {}", path.toAbsolutePath())
                 } else {
                     Files.deleteIfExists(path)
@@ -73,6 +96,6 @@ object BrowserConfig {
             } else {
                 context.tracing().stop()
             }
-        }.onFailure { log.warn("Không dừng được trace: {}", it.message) }
+        }.onFailure { log.warn("Không dừng được trace: {}", it.javaClass.simpleName) }
     }
 }

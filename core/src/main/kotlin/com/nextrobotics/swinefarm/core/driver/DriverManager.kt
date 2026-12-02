@@ -72,7 +72,8 @@ object DriverManager {
         try {
             s.extraContexts.forEach { runCatching { it.close() } }
             runCatching { s.context.close() }
-            runCatching { s.browser.close() }
+            // WebKit có thể đứng khi xác nhận browser.close(); Playwright.close() dọn browser còn mở.
+            if (s.profile.engine != DeviceProfile.Engine.WEBKIT) runCatching { s.browser.close() }
             runCatching { s.playwright.close() }
         } finally {
             holder.remove()

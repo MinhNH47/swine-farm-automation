@@ -1,10 +1,10 @@
 # TCLOG_N2_N5 — Login & Session
 
-Ngày 02/12/2026 · Nhánh `tclog-n2-n5` · Nền `ac0e665` sau rebase · Worktree `D:\Java\Project\SwineFarm-review`.
+Ngày 02/12/2026 · Nhánh `tclog-n2-n5` · Nền `9b34629` sau rebase · Worktree `D:\Java\Project\SwineFarm-review`.
 
 ## Nguồn và phạm vi
 
-Đã dò cột A của Testcases. Header ở dòng 29, nhóm Login & Session ở dòng 41–73, dòng 45 trống. Phần bổ sung là `Testcases!A49:I73`, tức TCLOG_008–032. Đọc lại lúc 12:29 ICT, A–I khớp lần đọc đầu.
+Lúc bàn giao N2–N5, header Testcases ở dòng 29, nhóm Login & Session ở dòng 41–73, dòng 45 trống. Phần bổ sung là `Testcases!A49:I73`, tức TCLOG_008–032. Đọc lại lúc 12:29 ICT, A–I khớp lần đọc đầu.
 
 Các hàm mới nằm cùng package `com.nextrobotics.swinefarm.tests.login` với N1. Android chạy Chromium, iOS chạy WebKit. Tất cả dùng Playwright for Java và JUnit.
 
@@ -20,7 +20,7 @@ Các hàm mới nằm cùng package `com.nextrobotics.swinefarm.tests.login` v�
 
 ## Kết quả trên web test trước khi rebase
 
-Các lượt chạy web dưới đây được thực hiện trên nền `282156a`. Sau rebase, các lệnh kiểm tra bàn giao là `:tests:compileTestKotlin` và `:tests:secretScan`.
+Các lượt chạy web dưới đây được thực hiện trên nền `50ea3d2`. Sau rebase, các lệnh kiểm tra bàn giao là `:tests:compileTestKotlin` và `:tests:secretScan`.
 
 ## Lệnh kiểm chứng
 
@@ -77,8 +77,8 @@ TCLOG_002, 003, 004 và 007 Pass. TCLOG_001 gặp lỗi 404 trong Console khi m�
 ## Muốn Claude soi kỹ
 
 - TCLOG_010 cần hai cặp `SF_OP8_USER`/ `SF_OP8_PASS` và `SF_OP32_USER`/ `SF_OP32_PASS`. TCLOG_018 chỉ chạy riêng sau khi xác nhận điều kiện và đặt `SF_SESSION_IDLE_CONFIRMED=true`. TCLOG_019 chạy riêng sau khi dev xác nhận TTL thử, đặt `SF_SESSION_TTL_CONFIRMED=true` và `SF_SESSION_TTL_MINUTES`.
-- Rà locator dùng để phát hiện dấu hiệu UI được bảo vệ ở TCLOG_020, 024, 031. Các ca này theo dõi cả thay đổi DOM từ trước khi app chạy và phản hồi API theo yêu cầu của từng ca.
-- Kiểm chứng nhóm quyền của tài khoản dùng cho TCLOG_017. Ở các ca nhiều nhánh, bước thất bại có thể chặn các bước UI sau. Ưu tiên chạy lại TCLOG_021, 029–031 sau khi dev sửa luồng /login và đích điều hướng.
+- Rà locator dùng để phát hiện dấu hiệu UI được bảo vệ ở TCLOG_020 và TCLOG_024. Các ca này theo dõi cả thay đổi DOM từ trước khi app chạy và phản hồi API theo yêu cầu của từng ca.
+- Kiểm chứng nhóm quyền của tài khoản dùng cho TCLOG_017. Ở các ca nhiều nhánh, bước thất bại có thể chặn các bước UI sau. Ưu tiên chạy lại TCLOG_021, TCLOG_029 và TCLOG_030 sau khi dev sửa chuyển hướng /login khi còn phiên.
 - Các biến thể độc lập trong TCLOG_009, 011–014, 016 tải lại form trước lần thử tiếp theo để mỗi thông báo phải được tạo bởi lần submit tương ứng.
 
 ## Đề xuất thêm vào PLAYBOOK
@@ -106,3 +106,44 @@ WebKit trên Windows đứng khi teardown sau thử nghiệm chạm thật qua P
 ## Điều chỉnh sau rebase
 
 TCLOG_013 dùng địa chỉ giả mới cho biên 30/31 ký tự vì dữ liệu mẫu cũ trùng chuỗi với mật khẩu môi trường. Giữ cùng miền, cùng độ dài và bước kiểm tra tài khoản chưa tồn tại.
+
+## Đã xử lý review
+
+Đối chiếu review `6dd5fea` với `Testcases!A41:I71` ngày 02/12/2026. Nhóm hiện có 31 TC. Phần kết quả lịch sử ở trên dùng mã trước khi sheet đánh lại. Diff từ `f48cbff` gồm `LoginSessionTest`, fixture, page object dùng chung, `BrowserConfig`, `DriverManager`, mã che/quét mật khẩu, test hồi quy và tài liệu bàn giao.
+
+| Mục | Xử lý |
+|---|---|
+| R1 | `TraceRedactor` và `SecretScan` dùng chung đối sánh không phân biệt hoa thường cho dạng nguyên văn, escape JSON, mã hóa URL. Trace bị xóa khi không thể làm sạch. TCLOG_008 chạy với `-PSF_TRACE=false` và Pass. Ba test hồi quy che/quét cũng Pass. |
+| R2 | TCLOG_026 thêm mẫu dấu câu và thẻ HTML trơ qua UI và API. Kiểm tra giá trị nhập, mật khẩu che, thông báo từ chối, lỗi trang, hộp thoại và phản hồi API. Giữ tag `partial` vì chuỗi 1, 2 và Request 1, 2 đúng nguyên văn sheet chưa chạy. |
+| R3, R4 | TCLOG_022 kiểm `/events` ở tab vừa đăng xuất. TCLOG_020 dùng token giả đúng cấu trúc trong sheet. |
+| R10, R11 | TCLOG_021 mở AI Events qua sidebar. TCLOG_017 đối chiếu họ tên trên tab mới với User Management và nhóm quyền với sheet. |
+| R6, R7 | Chuyển nút menu di động và thông báo hết phiên sang `LayoutPage`, sidebar và mục điều hướng sang `NavBarPage`, bảng sự kiện sang `EventsPage`. Dùng một hàm kiểm đăng nhập theo tab, gồm mốc 10 giây, đích Dashboard, khung ứng dụng và trạng thái form. |
+| R8, R9 | Hồ sơ Chromium của TCLOG_017 lấy option từ `BrowserConfig`. Watcher chống hiển thị nội dung được bảo vệ cài một lần trên mỗi tab và đặt lại khi bắt đầu lần quan sát. |
+| R15, R16 | TCLOG_005 theo dòng 45, kiểm Username viết hoa bị từ chối ở UI và API rồi sửa về chữ thường để vào Dashboard. Xóa TCLOG_031 cũ về đích điều hướng, chuyển TCLOG_032 cũ thành TCLOG_031 hiện tại. |
+| R5 | Dữ liệu 30/31 ký tự nguyên văn từ dòng 53 vẫn trùng các khóa `SF_FM_PASS`, `SF_PIGPRO_PASS`, `SF_OP_PASS` trong cấu hình của worktree theo `secretScan`. Giữ hai địa chỉ tổng hợp cùng độ dài. Chờ cập nhật cấu hình worktree, sau đó lấy lại dữ liệu sheet và chạy quét trước khi commit. |
+| R12–R14 | Chỉ TCLOG_018 và TCLOG_019 gắn `manual`. TCLOG_031 chạy bước 7 trong lượt thường. TCLOG_001 đo 6 điểm nền ngoài thẻ. Dọn khoảng trắng, import, điều kiện TTL và dấu tiếng Việt trong `.env.example`. |
+
+Lượt đầu dừng ở bước đóng WebKit sau TCLOG_028. Thread dump xác nhận worker đợi trong `DriverManager.stop()` ở `Browser.close()`. `DriverManager` đóng các context trước và dùng `Playwright.close()` để kết thúc phiên WebKit theo [API Playwright for Java](https://playwright.dev/java/docs/api/class-playwright#playwright-close).
+
+### Phần kiểm tay và điều kiện chạy riêng
+
+- TCLOG_018 cần xác nhận TTL 14 ngày và thời gian chờ không hoạt động. TCLOG_019 cần dev xác nhận rút ngắn TTL trước lượt chạy và hoàn nguyên sau khi chạy.
+- TCLOG_027 và TCLOG_028 bước 4–5 cần kiểm bàn phím thật. TCLOG_031 bước 3–6 cần kiểm hộp thoại lưu mật khẩu và autofill của Chrome.
+
+### Kết quả chạy lại sau khi sửa teardown
+
+`gradlew.bat :tests:test -PincludeTags=TCLOG -PSF_TRACE=false -PSF_RECORD_VIDEO=false -PSF_HEADLESS=true --offline` kết thúc lúc 17:21 ICT. Gradle chọn 29 ca, gồm **20 Pass · 8 Fail · 1 Skip**. Hai ca `manual` bị lọc ra. Bước quét tự động đạt, quét 4 khóa mật khẩu.
+
+| TC_ID | Kết quả | Bằng chứng hoặc phạm vi |
+|---|---|---|
+| 002–005, 007–009, 011–015, 020, 022–025 | Pass | TCLOG_005 đạt theo yêu cầu phân biệt hoa thường mới. TCLOG_013 đạt với dữ liệu biên thay thế. TCLOG_025 vẫn chờ kiểm HTTPS trên web chính thức. |
+| 027, 028, 031 | Pass phần automation | Chromium Android, WebKit iOS và bước 7 kiểm autocomplete. |
+| 001, 026 | Fail bước 1 | Console báo lỗi ngay khi mở trang, khớp lỗi favicon 404 trong review. 001 đạt các assertion giao diện, gồm sáu điểm nền. 026 đạt các nhánh dữ liệu đã chạy. |
+| 006 | Fail bước 5 | Cả hai ô có nền `#F9FAFB`, sheet yêu cầu `#FEF2F2`. |
+| 016 | Fail bước 4, 7 | Thiếu thông báo `Invalid username or password.` khi mỗi ô chỉ chứa khoảng trắng. |
+| 017 | Fail bước 5 | Thẻ hiển thị `Admin User` thay vì `System Administrator` trong User Management, và `Biosecurity Officer` thay vì `System Admin`. Luồng giữ phiên, đóng/mở Chromium và đăng xuất đạt. |
+| 021, 029, 030 | Fail | Còn phiên nhưng mở `/login` vẫn thấy form đăng nhập. TCLOG_021 lỗi cả cùng tab và tab mới. TCLOG_029 và TCLOG_030 đạt bước 10–11 sau khi mở Dashboard để kiểm phần còn lại. |
+| 010 | Skip | Thiếu `SF_OP8_USER`. Cần đủ hai cặp tài khoản Operator 8 và 32 ký tự. |
+| 018, 019 | Ngoài lượt chạy | Tag `manual`, cần xác nhận các điều kiện ở trên. |
+
+Báo cáo Gradle ở `tests/build/reports/tests/test/index.html`. Log lượt chạy lại ở `reports/tclog-review-final.log`.

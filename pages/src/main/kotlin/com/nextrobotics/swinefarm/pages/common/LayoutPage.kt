@@ -131,6 +131,18 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     // ── Locator ───────────────────────────────────────────────────────────────
 
+    fun openMobileMenu() = mobileMenu().click()
+
+    fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
+
+    fun sessionExpiredNoticeVisible(): Boolean =
+        page.getByText(SESSION_EXPIRED).first().isVisible
+
+    private fun mobileMenu(): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))
+            .or(page.locator("button").filter(Locator.FilterOptions().setHas(page.locator("svg.lucide-menu"))))
+            .first()
+
     private fun bell(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(BELL_NAME)).first()
 
     private fun header(): Locator? {
@@ -150,6 +162,12 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setLevel(1)).first()
 
     companion object {
+        private val MOBILE_MENU = Pattern.compile(
+            "^(open (menu|sidebar|navigation)|toggle (menu|sidebar|navigation)|menu|mở (menu|thanh bên))$",
+            Pattern.CASE_INSENSITIVE,
+        )
+        private val SESSION_EXPIRED =
+            Pattern.compile("session (has )?expired|phiên (đã )?hết hạn", Pattern.CASE_INSENSITIVE)
         val BELL_NAME: Pattern = Pattern.compile("^(Event Violations|Sự kiện vi phạm)$")
         const val HEADER_BG = "#FFFFFF"
         const val HEADER_BORDER = "#E5E7EB"

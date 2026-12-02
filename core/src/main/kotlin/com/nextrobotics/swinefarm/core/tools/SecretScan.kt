@@ -44,7 +44,9 @@ object SecretScan {
      * @param outputDirs thư mục kết quả bị git bỏ qua nhưng vẫn cần quét (reports/, build/test-results…)
      */
     fun run(root: Path, secrets: Map<String, String>, outputDirs: List<Path>): List<Finding> {
-        val forms = secrets.mapValues { (_, value) -> TraceRedactor.formsOf(listOf(value)) }
+        val forms = secrets.mapNotNull { (key, value) ->
+            TraceRedactor.formsOf(listOf(value))?.let { key to it }
+        }.toMap()
         val committable = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").map(root::resolve)
         val outputs = outputDirs.filter(Files::isDirectory).flatMap { dir ->
             Files.walk(dir).use { files -> files.filter(Files::isRegularFile).toList() }
@@ -63,18 +65,25 @@ object SecretScan {
         }
     }
 
-    private fun scanValues(root: Path, file: Path, forms: Map<String, List<String>>): List<Finding> {
+    private fun scanValues(root: Path, file: Path, forms: Map<String, Regex>): List<Finding> {
         val name = file.fileName.toString()
         if (forms.isEmpty() || extensionOf(name) in BINARY_EXTENSIONS || Files.size(file) > MAX_FILE_BYTES) return emptyList()
         val location = relative(root, file)
         if (extensionOf(name) == "zip") {
             val entries = runCatching { TraceRedactor.read(file) }.getOrElse { return listOf(Finding(location, "không đọc được file zip để quét")) }
-            return entries.filter { (entry, _) -> extensionOf(entry) !in BINARY_EXTENSIONS }.flatMap { (entry, bytes) ->
-                leaks(bytes, forms).keys.map { key -> Finding("$location!$entry", "chứa giá trị $key") }
+            return entries.flatMapIndexed { index, (entry, bytes) ->
+                forms.mapNotNull { (key, pattern) ->
+                    val inName = pattern.containsMatchIn(entry)
+                    val inContents = extensionOf(entry) !in BINARY_EXTENSIONS &&
+                        pattern.containsMatchIn(bytes.toString(Charsets.UTF_8))
+                    if (inName || inContents) Finding("$location (entry ${index + 1})", "chứa giá trị $key") else null
+                }
             }
         }
-        val bytes = Files.readAllBytes(file)
-        return leaks(bytes, forms).map { (key, index) -> Finding("$location:${lineAt(bytes, index)}", "chứa giá trị $key") }
+        val text = Files.readAllBytes(file).toString(Charsets.UTF_8)
+        return forms.mapNotNull { (key, pattern) ->
+            pattern.find(text)?.let { match -> Finding("$location:${lineAt(text, match.range.first)}", "chứa giá trị $key") }
+        }
     }
 
     private fun scanCode(root: Path, file: Path): List<Finding> {
@@ -97,13 +106,7 @@ object SecretScan {
                 EnvConfig.isSecretKey(line.substringBefore('=').trim()) && line.substringAfter('=').isNotBlank()
         }.map { Finding("${relative(root, file)}:${it.index + 1}", "khóa mật khẩu phải để trống") }
 
-    /** Tên khóa → vị trí đầu tiên giá trị của khóa đó xuất hiện trong [bytes]. */
-    private fun leaks(bytes: ByteArray, forms: Map<String, List<String>>): Map<String, Int> =
-        forms.mapNotNull { (key, variants) ->
-            variants.map { TraceRedactor.indexOf(bytes, it.toByteArray(Charsets.UTF_8)) }.filter { it >= 0 }.minOrNull()?.let { key to it }
-        }.toMap()
-
-    private fun lineAt(bytes: ByteArray, index: Int): Int = 1 + (0 until index).count { bytes[it] == '\n'.code.toByte() }
+    private fun lineAt(text: String, index: Int): Int = 1 + text.take(index).count { it == '\n' }
 
     private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 

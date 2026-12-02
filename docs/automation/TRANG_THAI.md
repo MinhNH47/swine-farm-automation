@@ -9,7 +9,7 @@ Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượn
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
-- TCLOG (Login & Session, 32 TC): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`; đang chờ ChatGPT code nhóm N1 (TCLOG_001–007).
+- TCLOG (Login & Session, 32 TC): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`. N1 (TCLOG_001–007) có trên `master`; N2–N5 ChatGPT đã commit ở nhánh `tclog-n2-n5`, chờ Claude review.
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–035 (033–035 thêm 01/12/2026: sidebar về mặc định khi F5, Reload, tab mới, đăng nhập lại trên desktop, Android, iOS), rồi TCNAV.
 
@@ -78,7 +78,6 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 | `DriverManager.reopenContext`, `BaseTest.reopenWithTimezone`, `BasePage.browserUtcOffsetMinutes` | TCNAV_011 | |
 | `DriverManager.runInIsolatedContext` | TCNAV_005 | |
 | `BaseTest.awaitApiCall`, `DriverManager.waitForNetwork` | TC chờ 1 request API cụ thể | |
-| `BasePage.setViewport` | TCUXUI_031/032, TCNAV_016–019 (xoay 844×390) | |
 | `core/utils/TimeText`, `ResponseSpec.instants` | TCNAV_009, 010 (ngày giờ) | |
 | `EventApiClient.markRead`, `unreadCountValue` | TCUXUI_014, 017, 024 | |
 | `pages/common/BellPanel` | TCUXUI_013–024 | Viết lại: bản cũ tìm chuông trong thẻ `header`, web không có (PB-007) |
@@ -98,14 +97,14 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 
 ## 7. Việc còn mở
 
-1. Báo dev 3 lỗi ở mục 4 (TCUXUI_002, 010, 012); với TCUXUI_010, kiểm tài khoản Farm Manager trong `.env` có đúng là tài khoản họ tên "Hoàng Thu Hà" không.
+1. Báo dev 2 lỗi TCUXUI ở mục 4 (002, 010); với TCUXUI_010, kiểm tài khoản Farm Manager trong `.env` có đúng là tài khoản họ tên "Hoàng Thu Hà" không.
 2. TCUXUI_009 (`manual`): cần dev tạm dừng pipeline AI và cấp `SF_CAMERA_ID`.
 3. Đề nghị dev đặt mật khẩu mạnh cho các tài khoản test, rồi cập nhật `.env` (cả ở worktree).
 4. Trace vẫn chứa token phiên đăng nhập (chỉ che `*_PASS`): không gửi trace ra ngoài.
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. ChatGPT đang làm TCLOG N2–N5 ở nhánh `tclog-n2-n5` (worktree `SwineFarm-review`, chưa commit) trên nền `282156a`: phải rebase lên commit rà chất lượng 02/12 và đổi tên API theo `handoff/PROMPT_CHATGPT_TCLOG.md`, mục 6b.
+8. ChatGPT đã commit TCLOG N2–N5 ở nhánh `tclog-n2-n5` (worktree `SwineFarm-review`), trên nền commit rà chất lượng 02/12 và đã đổi tên API theo `handoff/PROMPT_CHATGPT_TCLOG.md`, mục 6b; chờ Claude review.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

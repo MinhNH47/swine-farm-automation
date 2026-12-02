@@ -72,6 +72,9 @@
 - Commit message (tiêu đề, thân, trailer) và mô tả PR không ghi công hay nhắc tới AI: không có dòng `Co-Authored-By`, `Generated with …`, `Signed-off-by` của agent; không nhắc tên Claude, ChatGPT, Codex, Anthropic, OpenAI.
 - Tác giả, người commit là tài khoản git đã cấu hình trên máy (`git config user.name`, `user.email`); không đổi, không truyền `--author`.
 - Commit message chỉ mô tả thay đổi trong code, tài liệu (ví dụ "Automate TCLOG_008–016", "Fix sidebar wait in TCUXUI_012"), không ghi ai viết hay ai review.
+- Không dùng đại từ nhân xưng (tôi, mình, chúng tôi, I, we): bỏ chủ ngữ, chỉ giữ hành động. Ví dụ "Tôi commit code" → "Commit code".
+- Quy định này chỉ áp cho commit (message, tác giả, file IDE của công cụ AI). Phần phân công Claude / ChatGPT trong tài liệu giữ nguyên.
+- Hook `commit-msg`, `pre-push` trong `.git/hooks` (chung cho mọi worktree) từ chối commit, push vi phạm.
 
 ## Không được làm
 - Không hardcode URL/credential trong test file

@@ -105,3 +105,35 @@ Lượt nhóm có **1 Pass · 3 Fail · 0 Skip · 4 Blocked**. TCNAV_001 Fail �
 ### Việc tiếp theo
 
 Sửa R4, chạy kiểm trên commit mới và giữ nguyên Expected. Rin cần cấp `SF_CAMERA_ID` cho 002, 003, 005 và giá trị `SF_SESSION_TTL_MINUTES` đã cấu hình cho 006. Dev cần kiểm lỗi sản phẩm 004, 007, 008 và xác định nguồn `Failed to fetch` của 001.
+
+## Lượt 3
+
+Commit `36b9f1faf1750c4a50c3ed91d60db5b74d1da0dd` · Ngày 02/12/2026 · Kết luận **Đạt**
+
+Đọc riêng `Testcases!A1:A573` và `Testcases!A107:I125` lúc 23:17 (GMT+7). Header ở dòng 29, phạm vi TCNAV 107–125 và nội dung A–I trùng lượt 2. Worktree review checkout detached đúng commit. `:tests:compileTestKotlin --rerun --no-build-cache` đạt và `git diff --check` đạt.
+
+### Kết quả chạy
+
+Chạy nhóm theo tag `TCNAV` với Chrome headless, rồi chạy lại các ca Fail hai lần bằng `--tests` và `--rerun`. Lượt nhóm có **0 Pass · 4 Fail · 0 Skip · 4 Blocked**.
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCNAV_001 | Fail | Fail | Fail | Bước 8 có 3, 4 và 3 lỗi Console, 0 exception JS. Worktree code Pass trên cùng commit. Nguồn cụ thể của `Failed to fetch` chưa xác định. |
+| TCNAV_002 | Blocked | — | — | Thiếu `SF_CAMERA_ID`. Chưa tới bước reload Camera Wall. |
+| TCNAV_003 | Blocked | — | — | Thiếu `SF_CAMERA_ID` cho hai event seed. |
+| TCNAV_004 | Fail | Fail | Fail | Bước 4 trở lại /camera-management. Bước 2 và 5 đạt. |
+| TCNAV_005 | Blocked | — | — | Thiếu `SF_CAMERA_ID` cho event seed. |
+| TCNAV_006 | Blocked | — | — | Thiếu `SF_SESSION_TTL_MINUTES` đã cấu hình trên web test. |
+| TCNAV_007 | Fail | Fail | Fail | Bước 2 hiển thị lỗi kỹ thuật, bước 3 thiếu điều khiển quay về Dashboard. |
+| TCNAV_008 | Fail | Fail | Fail | Bước 2 hiển thị lỗi kỹ thuật và thiếu điều khiển quay về Dashboard. Chưa tới bước 3–12. |
+
+### Kết luận đối chiếu
+
+- R4 đã sửa. Bước 6 quan sát danh sách tile theo tên/vị trí và trạng thái trong cửa sổ hữu hạn rồi thực hiện F5, kể cả khi ban đầu chưa có luồng đang phát. Sau F5, assertion yêu cầu danh sách có dữ liệu, các tile đã thấy được tải lại, các luồng đã phát được khôi phục và trạng thái cuối là phát hoặc offline. Placeholder, lỗi và thiếu tile đã quan sát sẽ làm bước 6 Fail. Việc đối chiếu R3/R4 dựa trên code vì TC002 chưa có camera seed để chạy hết kịch bản.
+- R1/R2 giữ nguyên bản sửa đã xác nhận ở lượt 2. Phần thay đổi mới dùng lại helper chờ và page object, giữ tên test, tag và trình tự các bước.
+- Phân loại giữ nguyên với bằng chứng lượt này. 004, 007 và 008 gặp lỗi sản phẩm. 001 có lỗi Console biến động giữa các lần chạy và chưa xác định nguồn. 002, 003, 005 và 006 thiếu điều kiện môi trường.
+- Diff mới chỉ đưa số lượng và trạng thái tile vào thông báo, không ghi tên camera, URL video hay dữ liệu xác thực. Không thấy ảnh, video hoặc trace được tạo. `Secret scan: đạt` với 4 khóa sau các lượt test và trước commit review.
+
+### Việc tiếp theo
+
+Rin cần cấp `SF_CAMERA_ID` và thời hạn phiên đã cấu hình để chạy hết 002, 003, 005, 006. Dev cần đối chiếu lỗi sản phẩm 004, 007, 008 và truy nguồn Console của 001. Nhóm tiếp theo của TCNAV là 009–011 về định dạng thời gian và múi giờ.

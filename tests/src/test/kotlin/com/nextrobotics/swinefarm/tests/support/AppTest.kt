@@ -3,27 +3,31 @@ package com.nextrobotics.swinefarm.tests.support
 import com.microsoft.playwright.Page
 import com.nextrobotics.swinefarm.api.client.AuthApiClient
 import com.nextrobotics.swinefarm.api.client.MqttEventPublisher
+import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.BaseTest
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.driver.DriverManager
+import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.RunId
 import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.assertNotNull
 
 /**
- * Lớp cha của mọi test class: page object dùng chung, đăng nhập, gửi event MQTT, lấy token.
+ * Lớp cha của mọi test class: page object dùng chung, đăng nhập, gửi event MQTT, gọi API chuẩn bị.
  * Page object riêng của module khai báo trong class test của module đó.
  */
 abstract class AppTest : BaseTest() {
 
-    protected val loginPage: LoginPage get() = LoginPage()
-    protected val navBar: NavBarPage get() = NavBarPage()
+    protected val loginPage = LoginPage()
+    protected val navBar = NavBarPage()
 
     /** Mã chạy `yyyyMMddHHmmss`, gắn vào dữ liệu test (ví dụ `detectedObject`). */
     protected val runId: String get() = RunId.value
@@ -72,8 +76,21 @@ abstract class AppTest : BaseTest() {
     protected fun tokenOf(role: Role = Role.SYSTEM_ADMIN): String =
         tokens.getOrPut(role) {
             val token = AuthApiClient().use { it.token(credentialsOf(role)) }
-            assertNotNull(token) { "Không lấy được token cho ${role.name}" }
-            token!!
+            assertNotNull(token, "Không lấy được token cho ${role.name}")
+            token
         }
 
+    /** Danh sách tài khoản qua `GET /api/users` bằng [token] (mặc định token System Admin). */
+    protected fun userDirectory(token: String = tokenOf()): UserListSpec.Directory {
+        val response = UserApiClient(token).use { it.list() }
+        assertEquals(200, response.status, "GET /api/users")
+        val directory = UserListSpec.directory(response)
+        assertNotNull(directory, "Chưa nhận diện được schema GET /api/users")
+        return directory
+    }
+
+    /** Màu [actual] khớp mã [expectedHex] của TC (sai số ±2 mỗi kênh, PB-001). */
+    protected fun assertColor(expectedHex: String, actual: CssColor.Rgba?, what: String) {
+        assertTrue(actual != null && actual.matches(expectedHex)) { "$what: $actual, cần $expectedHex" }
+    }
 }

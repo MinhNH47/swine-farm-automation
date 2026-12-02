@@ -48,6 +48,25 @@
 - Không đọc, in, chép hay trích nội dung `.env`; test tự nạp file này qua `EnvConfig`.
 - Mật khẩu (`*_PASS`) chỉ khai báo trong `.env` hoặc biến môi trường, không truyền qua `-P`, không ghi vào log, message assertion, `@DisplayName`, Allure attachment, screenshot, video. Trace chỉ lưu qua `BrowserConfig.stopTracing` (tự che `*_PASS`, PB-015).
 - Không commit `.env`, `reports/`, trace, video.
+- **Bước quét lộ mật khẩu** `gradlew.bat :tests:secretScan` (`core/tools/SecretScan`): tự chạy sau mỗi lần `:tests:test`, có vi phạm thì build lỗi. Chạy thêm 1 lần trước mỗi commit; phải ra "Secret scan: đạt". Quét:
+  - giá trị mọi `*_PASS` (nguyên văn, escape JSON, mã hóa URL) trong mọi file git có thể commit, `reports/` (cả trong zip trace), kết quả test của Gradle;
+  - file cấm bị git theo dõi (`.env`, `reports/`, `*.zip`, `*.webm`); khóa `*_PASS` có giá trị trong `.env.example`;
+  - code Kotlin chèn mật khẩu vào chuỗi (`"${c.password}"`), đưa mật khẩu vào `log`/`println`, viết cứng URL hoặc IP, bật cứng `setIgnoreHTTPSErrors(true)`.
+- Kết quả quét chỉ nêu file, dòng, tên khóa. Báo vi phạm: xóa file kết quả bị lộ, sửa nguồn rò rỉ, chạy lại tới khi đạt.
+
+## Chất lượng code (mọi module)
+- Dùng lại hàm sẵn có, không viết bản thứ 2:
+  - chờ: `BasePage.waitUntil`, `waitForPath`, `appears`, `waitForUrlPath` (PB-002); không `Thread.sleep`, không tự bắt `TimeoutError` trong test;
+  - màu: `CssColor.Rgba.matches(hex)` khi TC có mã; `isRed`, `isGray`, `isDark`, `isBlue` khi TC chỉ nêu tên màu;
+  - vị trí, kích thước: `tests/support/Boxes.kt` (`near`, `sameBox`, `below`, `leftOf`, `sameRow`); màu theo mã: `AppTest.assertColor`;
+  - API: client trong `api/client` chỉ gọi endpoint; đọc JSON trong `api/spec` (`ResponseSpec`, `LoginResponseSpec`, `UserListSpec`, `JsonFields`); token qua `AppTest.tokenOf`, danh sách tài khoản qua `AppTest.userDirectory`;
+  - lỗi mạng của API: `BaseApiClient` đã đổi thành thông báo chỉ có method và path, test không bọc thêm `try/catch`.
+- Không để code chết: hàm, tham số, import không ai dùng thì xóa (ghi vào `TRANG_THAI.md` mục 6 nếu TC sau cần).
+- Không `println`; ghi log bằng `log` của `BaseTest` với placeholder `{}`.
+- Null: dùng `org.junit.jupiter.api.assertNotNull` (bản Kotlin, smart cast) thay cho cặp `assertNotNull` + `requireNotNull` hay `!!`.
+- `assertAll` chỉ dùng khi gom từ 2 assertion; 1 assertion thì viết thẳng, thông báo bắt đầu bằng "Bước N:".
+- Page object: `locator.isVisible` đã trả false khi không có phần tử, không viết thêm `count() > 0 &&`; locator dùng 2 lần trở lên thì tách hàm private.
+- Hằng số, chuỗi của TC (màu, nhãn, path) đặt trong `companion object` của page hoặc test, không lặp chuỗi.
 
 ## Không được làm
 - Không hardcode URL/credential trong test file

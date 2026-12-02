@@ -2,9 +2,8 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
 }
 
+// Cấu hình chung cho mọi module; mỗi module tự áp plugin Kotlin trong khối plugins { } của mình.
 subprojects {
-    apply(plugin = "org.jetbrains.kotlin.jvm")
-
     plugins.withId("org.jetbrains.kotlin.jvm") {
 
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
@@ -15,6 +14,14 @@ subprojects {
             compilerOptions {
                 freeCompilerArgs.add("-Xjsr305=strict")
             }
+        }
+
+        // Thư viện test (JUnit, Allure) khai báo riêng ở tests/build.gradle.kts, module duy nhất có test
+        val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+        dependencies {
+            add("implementation", libs.findLibrary("slf4j-api").get())
+            add("runtimeOnly", libs.findLibrary("logback-classic").get())
+            if (project.name != "core") add("implementation", project(":core"))
         }
 
         // Đọc ở thời điểm cấu hình, chỉ giữ giá trị String/File để tương thích configuration cache
@@ -51,19 +58,6 @@ subprojects {
                 showCauses = true
                 showStackTraces = true
             }
-        }
-    }
-
-    // dependencies phải nằm ngoài plugins.withId — catalog 'libs' chỉ accessible ở đây
-    val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
-
-    // Thư viện test (JUnit, Allure) khai báo riêng ở tests/build.gradle.kts, module duy nhất có test
-    dependencies {
-        add("implementation", libs.findLibrary("slf4j-api").get())
-        add("runtimeOnly",    libs.findLibrary("logback-classic").get())
-
-        if (project.name != "core") {
-            add("implementation", project(":core"))
         }
     }
 }

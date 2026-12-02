@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 
 /**
  * Khảo sát cấu trúc trang (aria snapshot) để chọn locator cho module TCUXUI.
@@ -36,7 +37,7 @@ class SurveyTest : AppTest() {
         if (!loggedIn) {
             // Không chụp snapshot ở đây: ô nhập còn giữ tài khoản vừa điền
             save()
-            assertTrue(false) { "Đăng nhập không thành công; xem snapshot.md" }
+            fail("Đăng nhập không thành công; xem snapshot.md")
         }
 
         survey.navigate("/")
@@ -68,8 +69,7 @@ class SurveyTest : AppTest() {
         section("Toàn trang khi hộp chuông mở (body)", survey.bodySnapshot(), null)
         section("role=dialog", survey.ariaSnapshot("[role=dialog]"), null)
 
-        val file = save()
-        println("Snapshot: $file")
+        log.info("Snapshot: {}", save())
         assertTrue(shell) { "Không thấy navigation sau đăng nhập; xem snapshot.md" }
     }
 
@@ -91,22 +91,7 @@ class SurveyTest : AppTest() {
         out.appendLine("- Bấm phần tử bấm được đầu tiên có icon ở dòng đầu: $opened; path: ${survey.currentPath()}").appendLine()
         survey.waitForAppShell()
         section("Trang chi tiết (vùng nội dung)", survey.snapshotOf(survey.contentArea())?.lines()?.take(80)?.joinToString("\n"), survey.interactives(survey.contentArea()))
-        val file = RunReport.write("snapshot-events.md", out.toString())
-        println("Snapshot: $file")
-    }
-
-    @Test
-    @DisplayName("Chẩn đoán: bản ghi người dùng của tài khoản Farm Manager trong GET /api/users (chỉ in ra console)")
-    fun surveyFarmManagerRecord() {
-        val fm = credentialsOf(Role.FARM_MANAGER)
-        val token = tokenOf(Role.FARM_MANAGER)
-        val users = com.nextrobotics.swinefarm.api.client.UserApiClient(token).use { it.list() }
-        val items = com.nextrobotics.swinefarm.api.spec.ResponseSpec.items(users.json)
-        val record = items.firstOrNull { com.nextrobotics.swinefarm.api.spec.ResponseSpec.hasValue(it, fm.username, ignoreCase = true) }
-        println("GET /api/users → ${users.status}; số bản ghi: ${items.size}; có bản ghi của tài khoản FM: ${record != null}")
-        record?.entrySet()?.filter { !Regex("pass|token|secret", RegexOption.IGNORE_CASE).containsMatchIn(it.key) }
-            ?.forEach { println("  ${it.key} = ${it.value}") }
-        println("Có bản ghi họ tên \"Hoàng Thu Hà\": ${com.nextrobotics.swinefarm.api.spec.ResponseSpec.findByValue(items, "Hoàng Thu Hà") != null}")
+        log.info("Snapshot: {}", RunReport.write("snapshot-events.md", out.toString()))
     }
 
     private fun section(title: String, snapshot: String?, items: List<SurveyPage.Interactive>?) {

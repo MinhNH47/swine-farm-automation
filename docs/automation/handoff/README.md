@@ -46,12 +46,14 @@ gradlew.bat :tests:test --tests "<…>"
 - `.env`, `reports/`, trace, video không có trong commit; `.env.example` không chứa giá trị thật.
 - Không bật cứng `SF_IGNORE_HTTPS_ERRORS` hay tắt kiểm tra chứng chỉ trong code.
 - Test không làm đổi dữ liệu thật ngoài phạm vi TC (xóa camera, đổi cấu hình farm…) mà không dọn lại.
+- `gradlew.bat :tests:secretScan` ra "Secret scan: đạt" trên commit được review và sau lượt chạy test (AGENTS.md, mục Bảo mật).
 
 ### Luồng code
 - Test class không gọi `Page`, `Locator` trực tiếp; page object không chứa assertion.
 - Không `Thread.sleep`; chờ bằng `waitFor`, `waitForURL`, `waitForCondition` (PB-002).
 - Mỗi test độc lập, không phụ thuộc thứ tự chạy; setup và teardown dọn đúng, kể cả khi test lỗi giữa chừng.
 - Đặt tên: method = TC_ID, `@DisplayName` = TC_ID + mô tả, `@Tag` TC_ID và Scenario Type.
+- Theo mục "Chất lượng code" của `AGENTS.md`: không viết lại hàm đã có (chờ, màu, vị trí, đọc JSON, token), không code chết, không `println`, không `!!` hay cặp `assertNotNull` + `requireNotNull`, không `assertAll` 1 phần tử.
 
 ### Logic
 - Các bước trong test khớp cột bước thực hiện của TC; assertion kiểm đúng và đủ kết quả mong đợi, không kiểm thứ khác.

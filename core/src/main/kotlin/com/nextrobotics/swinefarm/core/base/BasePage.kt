@@ -32,15 +32,7 @@ abstract class BasePage(private val tab: Page? = null) {
 
     /** Chờ path bằng [path]; false khi hết giờ. */
     fun waitForPath(path: String, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean =
-        try {
-            page.waitForURL(
-                Predicate<String> { NetworkRecorder.pathOf(it) == path },
-                Page.WaitForURLOptions().setTimeout(timeoutMs.toDouble()),
-            )
-            true
-        } catch (_: TimeoutError) {
-            false
-        }
+        waitForUrlPath(timeoutMs) { it == path }
 
     fun reload() {
         page.reload()
@@ -48,44 +40,53 @@ abstract class BasePage(private val tab: Page? = null) {
 
     // ── Trình duyệt ───────────────────────────────────────────────────────────
 
+    fun setViewport(width: Int, height: Int) {
+        page.setViewportSize(width, height)
+    }
+
     fun localStorageItem(key: String): String? = page.evaluate("k => window.localStorage.getItem(k)", key) as String?
 
     fun hasHorizontalScroll(): Boolean =
         page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth") as Boolean
 
-    // ── Đo phần tử ────────────────────────────────────────────────────────────
-
-    /** Màu thuộc tính CSS [prop] (`background-color`, `color`…) của [locator]. */
-    fun colorOf(locator: Locator, prop: String): CssColor.Rgba = CssColor.of(locator, prop)
-
-    /** Màu nền nhìn thấy (đi lên phần tử cha tới khi gặp nền không trong suốt). */
-    fun effectiveBackground(locator: Locator): CssColor.Rgba = CssColor.effectiveBackground(locator)
-
-    /** Vị trí, kích thước (px); null khi phần tử không hiển thị. */
-    fun boxOf(locator: Locator): BoundingBox? = locator.boundingBox()
-
-    // ── Thao tác chung ────────────────────────────────────────────────────────
+    // ── Chờ ───────────────────────────────────────────────────────────────────
 
     /**
-     * Chờ tới khi [condition] đúng, tối đa [timeoutMs], trên tab của page object này.
-     * Playwright vẫn xử lý sự kiện trong lúc chờ. Trả false khi hết giờ.
+     * Chờ tới khi [condition] đúng trên tab của page object này, tối đa [timeoutMs]; false khi hết giờ.
+     * Playwright vẫn xử lý sự kiện trong lúc chờ (khác `Thread.sleep`, PB-002).
      */
-    protected fun waitUntil(timeoutMs: Number = EnvConfig.defaultTimeoutMs, condition: () -> Boolean): Boolean =
-        try {
+    fun waitUntil(timeoutMs: Number = EnvConfig.defaultTimeoutMs, condition: () -> Boolean): Boolean =
+        falseOnTimeout {
             page.waitForCondition({ condition() }, Page.WaitForConditionOptions().setTimeout(timeoutMs.toDouble()))
-            true
-        } catch (_: TimeoutError) {
-            false
         }
 
-    /** Chờ [condition] đúng trên tab của page object này, tối đa [timeoutMs]; false khi hết giờ. */
-    fun waitUntilTrue(timeoutMs: Number = EnvConfig.defaultTimeoutMs, condition: () -> Boolean): Boolean =
-        waitUntil(timeoutMs, condition)
+    /** Chờ path của URL thỏa [matches]; false khi hết giờ. */
+    protected fun waitForUrlPath(timeoutMs: Number, matches: (String) -> Boolean): Boolean =
+        falseOnTimeout {
+            page.waitForURL(
+                Predicate<String> { matches(NetworkRecorder.pathOf(it)) },
+                Page.WaitForURLOptions().setTimeout(timeoutMs.toDouble()),
+            )
+        }
 
     /** true khi [locator] hiện ra trong [timeoutMs]. */
     protected fun appears(locator: Locator, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean =
+        falseOnTimeout { locator.waitFor(Locator.WaitForOptions().setTimeout(timeoutMs.toDouble())) }
+
+    // ── Đo phần tử ────────────────────────────────────────────────────────────
+
+    /** Màu thuộc tính CSS [prop] (`background-color`, `color`…) của [locator]. */
+    protected fun colorOf(locator: Locator, prop: String): CssColor.Rgba = CssColor.of(locator, prop)
+
+    /** Màu nền nhìn thấy (đi lên phần tử cha tới khi gặp nền không trong suốt). */
+    protected fun effectiveBackground(locator: Locator): CssColor.Rgba = CssColor.effectiveBackground(locator)
+
+    /** Vị trí, kích thước (px); null khi phần tử không hiển thị. */
+    protected fun boxOf(locator: Locator): BoundingBox? = locator.boundingBox()
+
+    private inline fun falseOnTimeout(wait: () -> Unit): Boolean =
         try {
-            locator.waitFor(Locator.WaitForOptions().setTimeout(timeoutMs.toDouble()))
+            wait()
             true
         } catch (_: TimeoutError) {
             false

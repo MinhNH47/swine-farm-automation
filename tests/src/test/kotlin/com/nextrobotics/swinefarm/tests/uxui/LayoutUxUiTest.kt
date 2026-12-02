@@ -3,10 +3,10 @@ package com.nextrobotics.swinefarm.tests.uxui
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -17,24 +17,30 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_VI
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.below
+import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.sameBox
+import com.nextrobotics.swinefarm.tests.support.sameRow
 import com.microsoft.playwright.options.BoundingBox
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.assertNotNull
 import kotlin.math.abs
 
 /** Module Layout UX / UI: sidebar, header, chuông, màu, bố cục trên điện thoại. */
 @Tag("TCUXUI")
 class LayoutUxUiTest : AppTest() {
 
-    private val layout get() = LayoutPage()
-    private val events get() = EventsPage()
-    private val detail get() = EventDetailPage()
+    private val layout = LayoutPage()
+    private val events = EventsPage()
+    private val detail = EventDetailPage()
 
     private val viewportWidth get() = EnvConfig.viewport.first.toDouble()
     private val viewportHeight get() = EnvConfig.viewport.second.toDouble()
@@ -67,7 +73,7 @@ class LayoutUxUiTest : AppTest() {
             "Bước 3",
             { assertTrue(label.visible) { "Không thấy nhãn nhóm" } },
             { assertEquals(NavBarPage.GROUP_EN, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
-            { assertTrue(label.color != null && isGray(label.color!!)) { "Màu nhãn nhóm: ${label.color}" } },
+            { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, userMgmt)) { "Nhãn nhóm ${label.box?.y} không nằm dưới \"User Management\" ${userMgmt?.y}" } },
         )
 
@@ -97,7 +103,7 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 1
         navBar.clickMenu("Dashboard")
-        assertAll("Bước 1", { assertTrue(navBar.waitForPath("/")) { "Path hiện tại: ${navBar.currentPath()}" } })
+        assertTrue(navBar.waitForPath("/")) { "Bước 1: Path hiện tại: ${navBar.currentPath()}" }
         layout.waitForTitle()
 
         // Bước 2
@@ -143,14 +149,14 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 7
         navBar.clickMenu("AI Events")
-        assertAll("Bước 7", { assertTrue(navBar.waitForPath("/events")) { "Path hiện tại: ${navBar.currentPath()}" } })
+        assertTrue(navBar.waitForPath("/events")) { "Bước 7: Path hiện tại: ${navBar.currentPath()}" }
 
         // Bước 8
         assertSameLayout("Bước 8")
 
         // Bước 9
         navBar.clickMenu("Camera Management")
-        assertAll("Bước 9", { assertTrue(navBar.waitForPath("/camera-management")) { "Path hiện tại: ${navBar.currentPath()}" } })
+        assertTrue(navBar.waitForPath("/camera-management")) { "Bước 9: Path hiện tại: ${navBar.currentPath()}" }
 
         // Bước 10
         assertSameLayout("Bước 10")
@@ -185,10 +191,10 @@ class LayoutUxUiTest : AppTest() {
         // Bước 2
         assertAll(
             "Bước 2",
-            { assertColor("#FFFFFF", name!!.color, "Màu tên sản phẩm") },
-            { assertTrue(name!!.fontWeight > 0) { "font-weight tên sản phẩm: ${name.fontWeight}" } },
+            { assertColor("#FFFFFF", name?.color, "Màu tên sản phẩm") },
+            { assertTrue((name?.fontWeight ?: 0) > 0) { "font-weight tên sản phẩm: ${name?.fontWeight}" } },
         )
-        println("TCUXUI_003 font-weight tên sản phẩm: ${name?.fontWeight}")
+        log.info("{} font-weight tên sản phẩm: {}", testId, name?.fontWeight)
 
         // Bước 3
         val menuWeight = navBar.menuFontWeight("Dashboard")
@@ -210,7 +216,7 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 5
         clearNetwork()
-        assertAll("Bước 5", { assertEquals(emptyList<Any>(), apiCalls(), "Request /api sau khi xóa bộ ghi") })
+        assertEquals(emptyList<Any>(), apiCalls(), "Bước 5: Request /api sau khi xóa bộ ghi")
 
         // Bước 6
         navBar.switchLanguage("VI")
@@ -267,7 +273,7 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 4
         clearNetwork()
-        assertAll("Bước 4", { assertEquals(emptyList<Any>(), apiCalls(), "Request /api sau khi xóa bộ ghi") })
+        assertEquals(emptyList<Any>(), apiCalls(), "Bước 4: Request /api sau khi xóa bộ ghi")
 
         // Bước 5
         navBar.switchLanguage("VI")
@@ -329,7 +335,7 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 2",
             { assertEquals(NavBarPage.GROUP_VI, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
-            { assertTrue(label.color != null && isGray(label.color!!)) { "Màu nhãn nhóm: ${label.color}" } },
+            { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, navBar.menuItemBox("Quản lý người dùng"))) { "Nhãn nhóm không nằm dưới \"Quản lý người dùng\"" } },
         )
 
@@ -350,7 +356,7 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 5
         clearNetwork()
-        assertAll("Bước 5", { assertEquals(emptyList<Any>(), apiCalls(), "Request /api sau khi xóa bộ ghi") })
+        assertEquals(emptyList<Any>(), apiCalls(), "Bước 5: Request /api sau khi xóa bộ ghi")
 
         // Bước 6
         navBar.switchLanguage("EN")
@@ -388,20 +394,26 @@ class LayoutUxUiTest : AppTest() {
         )
 
         // Bước 3
+        val dashboardTitle = layout.titleText()
         navBar.clickMenu("AI Events")
         assertAll(
             "Bước 3",
-            { assertTrue(navBar.waitForPath("/events")) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(navBar.waitForPath("/events", 10_000)) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(layout.waitForTitleChange(dashboardTitle, 10_000)) { "Nội dung AI Events chưa hiện" } },
+            { assertTrue(navBar.waitForMenuColorsToSettle(3_000)) { "Màu menu còn chuyển" } },
             { assertColor(ACTIVE_BG, navBar.menuBackground("AI Events"), "Nền \"AI Events\"") },
             { assertFalse(navBar.menuBackground("Dashboard").matches(ACTIVE_BG)) { "\"Dashboard\" còn nền xanh" } },
             { assertColor(NavBarPage.INACTIVE_TEXT, navBar.menuTextColor("Dashboard"), "Chữ \"Dashboard\"") },
         )
 
         // Bước 4
+        val eventsTitle = layout.titleText()
         navBar.clickMenu("User Management")
         assertAll(
             "Bước 4",
-            { assertTrue(navBar.waitForPath("/users")) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(navBar.waitForPath("/users", 10_000)) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(layout.waitForTitleChange(eventsTitle, 10_000)) { "Nội dung User Management chưa hiện" } },
+            { assertTrue(navBar.waitForMenuColorsToSettle(3_000)) { "Màu menu còn chuyển" } },
             { assertEquals(listOf("User Management"), navBar.activeMenuNames(), "Mục có nền xanh") },
         )
 
@@ -437,11 +449,8 @@ class LayoutUxUiTest : AppTest() {
         // Bước 2
         events.clickViewFirstRow()
         val id = detail.waitForDetail(EventsPage.DETAIL_TIMEOUT_MS)
-        assertAll(
-            "Bước 2",
-            { assertNotNull(id, "Không mở trang /events/<id> trong 5 giây; path: ${detail.currentPath()}") },
-            { assertTrue(detail.hasBackButton(2_000)) { "Không thấy nút ← ở đầu trang" } },
-        )
+        assertNotNull(id, "Bước 2: không mở trang /events/<id> trong 5 giây; path: ${detail.currentPath()}")
+        assertTrue(detail.hasBackButton(2_000)) { "Bước 2: không thấy nút ← ở đầu trang" }
 
         // Bước 3
         assertAll(
@@ -451,11 +460,11 @@ class LayoutUxUiTest : AppTest() {
         )
 
         // Bước 4
-        val result = EventApiClient(tokenOf()).use { it.byId(id!!) }
+        val result = EventApiClient(tokenOf()).use { it.byId(id) }
         assertAll(
             "Bước 4",
             { assertEquals(200, result.status, "Mã HTTP GET /api/events/<id>") },
-            { assertTrue(result.json != null && ResponseSpec.hasValue(result.json!!, id!!)) { "Body không chứa mã $id" } },
+            { assertTrue(result.json?.let { ResponseSpec.hasValue(it, id) } == true) { "Body không chứa mã $id" } },
         )
     }
 
@@ -469,24 +478,24 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 1
         clearNetwork()
-        assertAll("Bước 1", { assertEquals(emptyList<Any>(), documentRequests(), "Request document sau khi xóa bộ ghi") })
+        assertEquals(emptyList<Any>(), documentRequests(), "Bước 1: Request document sau khi xóa bộ ghi")
 
         val shellIssues = mutableListOf<String>()
 
         // Bước 2
         val mainResults = MENU_EN.take(8).map { openFromSidebar(it, shellIssues) }
         assertAll("Bước 2", *mainResults.map { r -> { assertEquals(null, r.problem, r.name) } }.toTypedArray())
-        println("TCUXUI_008 đường dẫn \"Edge Devices\": ${mainResults.first { it.name == "Edge Devices" }.path}")
+        log.info("{} đường dẫn \"Edge Devices\": {}", testId, mainResults.first { it.name == "Edge Devices" }.path)
 
         // Bước 3
         val appResults = MENU_EN.drop(8).map { openFromSidebar(it, shellIssues) }
         assertAll("Bước 3", *appResults.map { r -> { assertEquals(null, r.problem, r.name) } }.toTypedArray())
 
         // Bước 4
-        assertAll("Bước 4", { assertEquals(emptyList<String>(), shellIssues, "Sidebar, công tắc, chuông, thẻ tài khoản") })
+        assertEquals(emptyList<String>(), shellIssues, "Bước 4: Sidebar, công tắc, chuông, thẻ tài khoản")
 
         // Bước 5
-        assertAll("Bước 5", { assertEquals(emptyList<Any>(), documentRequests(), "Request document khi chuyển mục") })
+        assertEquals(emptyList<Any>(), documentRequests(), "Bước 5: Request document khi chuyển mục")
 
         // Bước 6
         assertAll(
@@ -497,61 +506,36 @@ class LayoutUxUiTest : AppTest() {
     }
 
     @Test
-    @Tag("TCUXUI_009") @Tag("HappyCase") @Tag("Windows") @Tag("manual")
-    @DisplayName("TCUXUI_009 Xác minh mục \"AI Events\" trên sidebar không có ô số đỏ, kể cả khi chuông đang có số chưa đọc.")
+    @Tag("TCUXUI_009") @Tag("HappyCase") @Tag("Windows")
+    @DisplayName("TCUXUI_009 Xác minh số AI Events chưa đọc trên chuông ở header và ô số đỏ cạnh mục \"AI Events\" trên sidebar hiển thị cùng một giá trị.")
     fun TCUXUI_009() {
-        // Pre-condition có bước thủ công: dev tạm dừng pipeline AI của camera thật trong lúc chạy
-        requireConfig("SF_MQTT_HOST")
-        requireConfig("SF_CAMERA_ID")
+        // Dùng số chưa đọc sẵn có; không bấm chuông để giữ nguyên trạng thái đã đọc
         loginAs()
 
         // Bước 1
-        val sent = publishEvent(TestDataFactory.eventPayload("TCUXUI so do $runId"))
-        assertAll("Bước 1", { assertTrue(sent) { "Gửi event MQTT không thành công" } })
+        val atDashboard = navBar.waitForPath("/")
+        val hasUnread = layout.waitUntil(10_000) { (layout.bellBadgeText()?.firstOrNull() ?: '0') in '1'..'9' }
+        assumeTrue(hasUnread) { "Bỏ qua: tài khoản System Admin chưa có AI Event chưa đọc (Pre-condition)" }
+        assertTrue(atDashboard) { "Bước 1: Dashboard chưa mở; path: ${navBar.currentPath()}" }
 
-        // Bước 2
-        val hasNumber = navBar.waitUntilTrue(5_000) { (layout.bellBadgeNumber() ?: 0) >= 1 }
-        val bellNumber = layout.bellBadgeNumber()
-        assertAll("Bước 2", { assertTrue(hasNumber) { "Chuông không có số sau 5 giây: $bellNumber" } })
+        // Bước 2: đọc 2 số và chụp ảnh liền nhau, trước khi khẳng định, để giữ bằng chứng cả khi số lệch
+        val bellText = layout.bellBadgeText()
+        val sidebarText = navBar.menuItemBadgeText("AI Events")
+        val screenshot = navBar.menuItemBox("AI Events")?.let { layout.captureUnreadIndicators(it, "${testId}_badges_$runId.png") }
+        log.info("{}: chuông={}, cạnh AI Events={}, ảnh={}", testId, bellText, sidebarText, screenshot?.fileName)
+        assertAll(
+            "Bước 2",
+            { assertNotNull(screenshot, "Không chụp được ảnh: không thấy mục AI Events") },
+            { assertNotNull(bellText, "Ảnh không có số trên chuông") },
+            { assertNotNull(sidebarText, "Ảnh không có ô số cạnh chữ AI Events") },
+            {
+                val colors = sidebarText?.let { navBar.menuItemBadgeColors("AI Events", it) }
+                assertTrue(colors != null && (colors.first.isRed || colors.second.isRed)) { "Ô số cạnh AI Events không có màu đỏ: $colors" }
+            },
+        )
 
         // Bước 3
-        assertAll("Bước 3", { assertFalse(navBar.menuItemHasBadge("AI Events")) { "Mục \"AI Events\" có ô số" } })
-
-        // Bước 4
-        navBar.collapse()
-        assertAll(
-            "Bước 4",
-            { assertTrue(navBar.isCollapsed()) { "Sidebar chưa thu gọn" } },
-            { assertFalse(navBar.menuItemHasBadge("AI Events")) { "Icon \"AI Events\" có số hoặc chấm đỏ" } },
-        )
-
-        // Bước 5
-        navBar.expand()
-        assertAll(
-            "Bước 5",
-            { assertFalse(navBar.isCollapsed()) { "Sidebar chưa mở rộng" } },
-            { assertFalse(navBar.menuItemHasBadge("AI Events")) { "Mục \"AI Events\" có ô số" } },
-        )
-
-        // Bước 6
-        navBar.clickMenu("AI Events")
-        navBar.waitForPath("/events")
-        assertAll(
-            "Bước 6",
-            { assertColor(ACTIVE_BG, navBar.menuBackground("AI Events"), "Nền \"AI Events\"") },
-            { assertFalse(navBar.menuItemHasBadge("AI Events")) { "Mục \"AI Events\" có ô số" } },
-        )
-
-        // Bước 7
-        val unread = EventApiClient(tokenOf()).use { it.unreadCount() }
-        val count = ResponseSpec.count(unread.json)
-        assertAll(
-            "Bước 7",
-            { assertEquals(200, unread.status, "Mã HTTP unread-count") },
-            { assertTrue(count != null && count >= 1) { "count = $count" } },
-            { assertEquals(layout.bellBadgeNumber(), count, "Số trên chuông và count") },
-            { assertFalse(navBar.menuItemHasBadge("AI Events")) { "Sidebar hiện số chưa đọc" } },
-        )
+        assertEquals(bellText, sidebarText, "Bước 3: Chuỗi số trên chuông và cạnh AI Events (gồm dấu +)")
     }
 
     @Test
@@ -568,56 +552,55 @@ class LayoutUxUiTest : AppTest() {
             "Bước 1",
             { assertTrue(loggedIn && navBar.waitForPath("/", 10_000)) { "Path sau đăng nhập: ${navBar.currentPath()}" } },
             { assertTrue(layout.waitForBell(10_000)) { "Header không có chuông sau 10 giây" } },
-            { assertFalse(loginPage.isDisplayed(1_000)) { "Còn thẻ đăng nhập" } },
+            { assertFalse(loginPage.waitForForm(1_000)) { "Còn thẻ đăng nhập" } },
         )
 
         // Bước 2
+        val storedToken = navBar.localStorageItem("cpf_token")
+        assertFalse(storedToken.isNullOrBlank()) { "Bước 2: cpf_token rỗng" }
+
+        // Bước 3: dùng token của chính phiên trên trình duyệt, tìm bản ghi theo username hoặc email
+        val users = UserApiClient(storedToken).use { it.list() }
+        val account = UserListSpec.directory(users)?.find(fm.username)
+        assertAll(
+            "Bước 3",
+            { assertEquals(200, users.status, "Mã HTTP GET /api/users") },
+            { assertTrue(account?.fullName != null) { "Thiếu bản ghi duy nhất có username/email khớp và họ tên trong User Management" } },
+            { assertEquals("farmmanager", UserListSpec.roleKey(account?.role), "Nhóm quyền trong User Management") },
+            { assertFalse(ResponseSpec.hasKeyMatching(users.json, Regex("pass", RegexOption.IGNORE_CASE))) { "Body có trường mật khẩu" } },
+        )
+
+        // Bước 4
         val card = navBar.accountCardBox()
         val sidebar = navBar.sidebarBox()
         val dividers = navBar.sidebarDividerYs()
         assertAll(
-            "Bước 2",
+            "Bước 4",
             { assertTrue(card != null && sidebar != null && (sidebar.y + sidebar.height) - (card.y + card.height) <= 24) { "Thẻ $card không ở đáy sidebar $sidebar" } },
             { assertTrue(card != null && dividers.any { it <= card.y + 1 && it >= card.y - 24 }) { "Không có đường kẻ ngay trên thẻ (y=${card?.y}); đường kẻ: $dividers" } },
         )
 
-        // Bước 3
+        // Bước 5
         val info = navBar.accountCard()
         val logout = navBar.logoutBox()
-        assertAll("Bước 3", *accountCardChecks(info, card, logout))
-
-        // Bước 4
-        navBar.clickMenu("User Management")
-        navBar.waitForPath("/users")
-        assertAll(
-            "Bước 4",
-            { assertTrue(sameBox(card, navBar.accountCardBox())) { "Thẻ đổi vị trí: ${navBar.accountCardBox()}" } },
-            { assertEquals(info, navBar.accountCard(), "Nội dung thẻ") },
-        )
-
-        // Bước 5
-        navBar.clickMenu("AI Events")
-        navBar.waitForPath("/events")
-        assertAll(
-            "Bước 5",
-            { assertTrue(sameBox(card, navBar.accountCardBox())) { "Thẻ đổi vị trí: ${navBar.accountCardBox()}" } },
-            { assertEquals(info, navBar.accountCard(), "Nội dung thẻ") },
-        )
+        assertAll("Bước 5", *accountCardChecks(info, card, logout, account?.fullName))
 
         // Bước 6
-        val storedToken = navBar.localStorageItem("cpf_token")
-        assertAll("Bước 6", { assertFalse(storedToken.isNullOrBlank()) { "cpf_token rỗng" } })
+        navBar.clickMenu("User Management")
+        assertAll(
+            "Bước 6",
+            { assertTrue(navBar.waitForPath("/users", 10_000)) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(sameBox(card, navBar.accountCardBox())) { "Thẻ đổi vị trí: ${navBar.accountCardBox()}" } },
+            { assertEquals(info, navBar.accountCard(), "Nội dung thẻ") },
+        )
 
         // Bước 7
-        val users = UserApiClient(tokenOf(Role.FARM_MANAGER)).use { it.list() }
-        val record = ResponseSpec.findByValue(ResponseSpec.items(users.json), FM_FULL_NAME)
+        navBar.clickMenu("AI Events")
         assertAll(
             "Bước 7",
-            { assertEquals(200, users.status, "Mã HTTP GET /api/users") },
-            { assertNotNull(record, "Không có bản ghi họ tên \"$FM_FULL_NAME\"") },
-            { assertTrue(record != null && ResponseSpec.hasValue(record, fm.username, ignoreCase = true)) { "Bản ghi \"$FM_FULL_NAME\" không phải tài khoản đang đăng nhập" } },
-            { assertTrue(record != null && ResponseSpec.containsText(record, "manager", ignoreCase = true)) { "Bản ghi không có nhóm Farm Manager" } },
-            { assertFalse(ResponseSpec.hasKeyMatching(users.json, Regex("pass", RegexOption.IGNORE_CASE))) { "Body có trường mật khẩu" } },
+            { assertTrue(navBar.waitForPath("/events", 10_000)) { "Path hiện tại: ${navBar.currentPath()}" } },
+            { assertTrue(sameBox(card, navBar.accountCardBox())) { "Thẻ đổi vị trí: ${navBar.accountCardBox()}" } },
+            { assertEquals(info, navBar.accountCard(), "Nội dung thẻ") },
         )
     }
 
@@ -639,7 +622,7 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 2
         clearNetwork()
-        assertAll("Bước 2", { assertEquals(emptyList<Any>(), apiCalls(), "Request /api sau khi xóa bộ ghi") })
+        assertEquals(emptyList<Any>(), apiCalls(), "Bước 2: Request /api sau khi xóa bộ ghi")
 
         // Bước 3
         navBar.collapse()
@@ -713,80 +696,61 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_012") @Tag("EdgeCase") @Tag("Windows")
-    @DisplayName("TCUXUI_012 Xác minh trạng thái thu gọn của sidebar được giữ khi chuyển trang, còn nhấn F5 hoặc đăng nhập lại thì sidebar về mở rộng.")
+    @DisplayName("TCUXUI_012 Xác minh trạng thái default của sidebar được giữ khi chuyển trang, F5, hoặc đăng nhập lại.")
     fun TCUXUI_012() {
-        val admin = credentialsOf(Role.SYSTEM_ADMIN)
         loginAs()
-        navBar.waitForSidebar()
 
         // Bước 1
-        navBar.collapse()
-        assertAll("Bước 1", { assertTrue(navBar.isCollapsed()) { "Sidebar width = ${navBar.sidebarWidth()}" } })
+        assertDefaultSidebar("Bước 1", "/")
 
         // Bước 2
         navBar.clickMenu("AI Events")
-        assertAll(
-            "Bước 2",
-            { assertTrue(navBar.waitForPath("/events")) { "Path hiện tại: ${navBar.currentPath()}" } },
-            { assertTrue(navBar.isCollapsed()) { "Sidebar không còn thu gọn" } },
-        )
+        assertDefaultSidebar("Bước 2", "/events")
 
         // Bước 3
         navBar.clickMenu("Camera Wall")
-        assertAll(
-            "Bước 3",
-            { assertTrue(navBar.waitForPath("/camera-wall")) { "Path hiện tại: ${navBar.currentPath()}" } },
-            { assertTrue(navBar.isCollapsed()) { "Sidebar không còn thu gọn" } },
-        )
+        assertDefaultSidebar("Bước 3", "/camera-wall")
 
         // Bước 4
         navBar.clickMenu("User Management")
-        assertAll(
-            "Bước 4",
-            { assertTrue(navBar.waitForPath("/users")) { "Path hiện tại: ${navBar.currentPath()}" } },
-            { assertTrue(navBar.isCollapsed()) { "Sidebar không còn thu gọn" } },
-        )
+        assertDefaultSidebar("Bước 4", "/users")
 
         // Bước 5
         navBar.reload()
-        navBar.waitForSidebar()
-        assertAll(
-            "Bước 5",
-            { assertEquals("/users", navBar.currentPath(), "Path sau F5") },
-            { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar sau F5: width = ${navBar.sidebarWidth()}" } },
-        )
+        assertDefaultSidebar("Bước 5", "/users")
 
         // Bước 6
-        navBar.collapse()
-        assertAll("Bước 6", { assertTrue(navBar.isCollapsed()) { "Sidebar width = ${navBar.sidebarWidth()}" } })
-
-        // Bước 7
-        openNewTab()
-        navBar.navigate("/")
-        assertAll(
-            "Bước 7",
-            { assertTrue(navBar.waitForSidebar()) { "Tab 2 không vào Dashboard đã đăng nhập; path: ${navBar.currentPath()}" } },
-            { assertEquals("/", navBar.currentPath(), "Path tab 2") },
-        )
-
-        // Bước 8
         navBar.logout()
         assertAll(
-            "Bước 8",
-            { assertTrue(loginPage.isDisplayed() && navBar.waitForPath("/login")) { "Tab 2 không về trang đăng nhập; path: ${navBar.currentPath()}" } },
+            "Bước 6",
+            { assertTrue(navBar.waitForPath("/login", 10_000)) { "Không về /login sau đăng xuất" } },
+            { assertTrue(loginPage.waitForForm()) { "Không thấy form đăng nhập" } },
         )
 
-        // Bước 9
-        switchToTab(0)
-        navBar.clickMenu("AI Events")
-        assertAll("Bước 9", { assertTrue(navBar.waitForPath("/login", 5_000)) { "Tab 1 không về /login trong 5 giây; path: ${navBar.currentPath()}" } })
+        // Bước 7
+        val again = loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN), 10_000)
+        assertTrue(again) { "Bước 7: Đăng nhập lại không rời khỏi /login" }
+        assertDefaultSidebar("Bước 7", "/")
+    }
 
-        // Bước 10
-        val again = loginPage.loginAndWait(admin, 10_000)
+    /**
+     * Sidebar ở trạng thái mặc định tại [path] (chờ tối đa 10 giây): rộng 256 px, đủ chữ 13 mục, nút "Collapse sidebar".
+     * Sau F5 web có thể vẽ menu trước khi tải xong quyền tài khoản (12 mục rồi mới đủ 13), nên chờ đủ nhãn rồi mới đo.
+     */
+    private fun assertDefaultSidebar(step: String, path: String) {
+        val atPath = navBar.waitForPath(path, 10_000)
+        val shown = navBar.waitForSidebar(10_000)
+        val initialLabelCount = navBar.visibleMenuLabels().size
+        navBar.waitUntil(10_000) { navBar.visibleMenuLabels().size >= MENU_EN.size }
+        val labels = navBar.visibleMenuLabels()
+        log.info("{} {}: số nhãn khi sidebar vừa hiện={}, sau chờ={}", testId, step, initialLabelCount, labels.size)
         assertAll(
-            "Bước 10",
-            { assertTrue(again && navBar.waitForPath("/", 10_000)) { "Path sau đăng nhập lại: ${navBar.currentPath()}" } },
-            { assertTrue(navBar.waitForSidebar() && near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}" } },
+            step,
+            { assertTrue(atPath) { "Cần $path, đang ở ${navBar.currentPath()}" } },
+            { assertTrue(shown) { "Sidebar chưa hiện" } },
+            { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}, cần 256 px" } },
+            { assertEquals(MENU_EN, labels, "Chữ hiển thị của 13 mục") },
+            { assertEquals("Collapse sidebar", navBar.toggleButtonName(), "Nút của sidebar mở rộng") },
         )
     }
 
@@ -799,7 +763,7 @@ class LayoutUxUiTest : AppTest() {
         val before = navBar.currentPath()
         navBar.clickMenu(name)
         val expected = NavBarPage.KNOWN_PATHS[name]
-        val pathOk = if (expected != null) navBar.waitForPath(expected, 10_000) else navBar.waitUntilTrue(10_000) { navBar.currentPath() != before }
+        val pathOk = if (expected != null) navBar.waitForPath(expected, 10_000) else navBar.waitUntil(10_000) { navBar.currentPath() != before }
         val titleOk = layout.waitForTitle(10_000)
         val path = navBar.currentPath()
         val problems = buildList {
@@ -888,55 +852,25 @@ class LayoutUxUiTest : AppTest() {
 
     private fun inactiveLanguageChecks(code: String): Array<() -> Unit> = arrayOf(
         { assertFalse(navBar.languageButtonBackground(code).matches(ACTIVE_BG)) { "Nút $code có nền xanh" } },
-        { assertTrue(isGray(navBar.languageButtonTextColor(code))) { "Chữ nút $code: ${navBar.languageButtonTextColor(code)}" } },
-        { assertTrue(isDark(navBar.languageButtonEffectiveBackground(code))) { "Nền sau nút $code: ${navBar.languageButtonEffectiveBackground(code)}" } },
+        { assertTrue(navBar.languageButtonTextColor(code).isGray) { "Chữ nút $code: ${navBar.languageButtonTextColor(code)}" } },
+        { assertTrue(navBar.languageButtonEffectiveBackground(code).isDark) { "Nền sau nút $code: ${navBar.languageButtonEffectiveBackground(code)}" } },
     )
 
-    private fun accountCardChecks(info: NavBarPage.AccountCard, card: BoundingBox?, logout: BoundingBox?): Array<() -> Unit> = arrayOf(
+    private fun accountCardChecks(
+        info: NavBarPage.AccountCard,
+        card: BoundingBox?,
+        logout: BoundingBox?,
+        expectedFullName: String?,
+    ): Array<() -> Unit> = arrayOf(
         { assertTrue(info.hasAvatar) { "Không thấy avatar" } },
         { assertTrue(navBar.isAvatarRound()) { "Avatar không tròn" } },
-        { assertTrue(isBlue(navBar.avatarBackground())) { "Nền avatar: ${navBar.avatarBackground()}" } },
-        { assertEquals(FM_FULL_NAME, info.fullName, "Dòng 1") },
+        { assertTrue(navBar.avatarBackground().isBlue) { "Nền avatar: ${navBar.avatarBackground()}" } },
+        { assertEquals(expectedFullName, info.fullName, "Dòng 1 theo User Management") },
         { assertColor("#FFFFFF", navBar.accountNameColor(), "Màu dòng 1") },
         { assertEquals("Farm Manager", info.role, "Dòng 2") },
-        { assertTrue(isGray(navBar.accountRoleColor())) { "Màu dòng 2: ${navBar.accountRoleColor()}" } },
+        { assertTrue(navBar.accountRoleColor().isGray) { "Màu dòng 2: ${navBar.accountRoleColor()}" } },
         { assertTrue(info.hasLogoutIcon) { "Không thấy icon đăng xuất" } },
         { assertTrue(card != null && logout != null && (card.x + card.width) - (logout.x + logout.width) <= 16) { "Icon đăng xuất $logout không sát mép phải thẻ $card" } },
         { assertFalse(navBar.sidebarText().contains("Quản trị viên") || navBar.sidebarText().contains("Cán bộ ATSH")) { "Thẻ còn chữ mẫu" } },
     )
-
-    private fun assertColor(expectedHex: String, actual: CssColor.Rgba?, what: String) {
-        assertTrue(actual != null && actual.matches(expectedHex)) { "$what: $actual, cần $expectedHex" }
-    }
-
-    private fun near(actual: Double?, expected: Double, tolerance: Double = 1.0) = actual != null && abs(actual - expected) <= tolerance
-
-    private fun sameBox(a: BoundingBox?, b: BoundingBox?) =
-        a != null && b != null && near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height)
-
-    /** [a] nằm dưới [b]: mép trên của a không cao hơn mép dưới của b. */
-    private fun below(a: BoundingBox?, b: BoundingBox?) = a != null && b != null && a.y >= b.y + b.height - 1
-
-    private fun leftOf(a: BoundingBox?, b: BoundingBox?) =
-        a != null && b != null && a.x + a.width <= b.x + 1 && a.y < b.y + b.height && b.y < a.y + a.height
-
-    /** 2 khối giao nhau theo chiều dọc (cùng hàng). */
-    private fun sameRow(a: BoundingBox?, b: BoundingBox?) = a != null && b != null && a.y < b.y + b.height && b.y < a.y + a.height
-
-    /** Màu xám (gồm xám ánh xanh slate của Tailwind): độ bão hòa HSL ≤ 25%, độ sáng 30–90%. */
-    private fun isGray(c: CssColor.Rgba): Boolean {
-        val max = maxOf(c.r, c.g, c.b) / 255.0
-        val min = minOf(c.r, c.g, c.b) / 255.0
-        val l = (max + min) / 2
-        val s = if (max == min) 0.0 else (max - min) / (1 - abs(2 * l - 1))
-        return s <= 0.25 && l in 0.30..0.90
-    }
-
-    private fun isDark(c: CssColor.Rgba) = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) < 80
-
-    private fun isBlue(c: CssColor.Rgba) = c.b >= c.r + 40 && c.b >= c.g
-
-    private companion object {
-        const val FM_FULL_NAME = "Hoàng Thu Hà"
-    }
 }

@@ -11,7 +11,7 @@ object TextMatch {
     fun escape(text: String): String = SPECIAL.replace(text) { "\\" + it.value }
 
     /** Regex khớp đúng [text], có thể kèm số ở cuối ("AI Events 1039"). */
-    fun exactWithOptionalCount(text: String): Pattern = Pattern.compile("^${escape(text)}(\\s+\\d+\\+?)?$")
+    fun exactWithOptionalCount(text: String): Pattern = Pattern.compile("^${escape(text)}(\\s+\\d[\\d,]*\\+?)?$")
 
     /** Regex khớp chuỗi kết thúc bằng từ [word] ("🇬🇧 EN", "EN"), không phân biệt hoa thường. */
     fun endsWithWord(word: String): Pattern = Pattern.compile("(^|\\s)${escape(word)}$", Pattern.CASE_INSENSITIVE)

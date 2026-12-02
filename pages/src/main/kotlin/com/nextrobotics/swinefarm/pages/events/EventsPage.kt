@@ -5,6 +5,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import java.util.regex.Pattern
 
 /**
  * Trang AI Events (`/events`): bảng event, mỗi dòng có mã event (link), các ô thông tin và
@@ -36,7 +37,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         const val PATH = "/events"
-        private val VIEW_NAME = java.util.regex.Pattern.compile("^(View Evidence|Xem bằng chứng)$", java.util.regex.Pattern.CASE_INSENSITIVE)
+        private val VIEW_NAME = Pattern.compile("^(View Evidence|Xem bằng chứng)$", Pattern.CASE_INSENSITIVE)
 
         /** Thời gian chờ mặc định khi mở trang chi tiết (TC: tối đa 5 giây). */
         val DETAIL_TIMEOUT_MS: Int get() = minOf(5_000, EnvConfig.defaultTimeoutMs)

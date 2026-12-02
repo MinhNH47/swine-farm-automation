@@ -27,26 +27,17 @@ object BrowserConfig {
         return options
     }
 
-    /**
-     * @param timezoneId múi giờ trình duyệt, mặc định `SF_TIMEZONE`
-     * @param storageState JSON từ `BrowserContext.storageState()` để giữ phiên đăng nhập khi mở context mới
-     */
-    fun contextOptions(
-        profile: DeviceProfile,
-        timezoneId: String = EnvConfig.timezone,
-        storageState: String? = null,
-    ): Browser.NewContextOptions {
+    fun contextOptions(profile: DeviceProfile): Browser.NewContextOptions {
         val (w, h) = profile.viewport
         val options = Browser.NewContextOptions()
             .setViewportSize(w, h)
             .setIgnoreHTTPSErrors(EnvConfig.ignoreHttpsErrors)
             .setLocale(EnvConfig.locale)
-            .setTimezoneId(timezoneId)
+            .setTimezoneId(EnvConfig.timezone)
         if (profile.isMobile) options.setIsMobile(true)
         if (profile.hasTouch) options.setHasTouch(true)
         profile.deviceScaleFactor?.let { options.setDeviceScaleFactor(it) }
         profile.userAgent?.let { options.setUserAgent(it) }
-        storageState?.let { options.setStorageState(it) }
         if (EnvConfig.recordVideo) {
             options.setRecordVideoDir(Paths.get(EnvConfig.videoDir)).setRecordVideoSize(w, h)
         }
@@ -73,7 +64,7 @@ object BrowserConfig {
             if (save) {
                 val path = EnvConfig.reportPath(EnvConfig.traceDir, "$name.zip")
                 context.tracing().stop(Tracing.StopOptions().setPath(path))
-                if (TraceRedactor.redact(path, EnvConfig.secretValues())) {
+                if (TraceRedactor.redact(path, EnvConfig.secrets().values)) {
                     log.info("Trace: {}", path.toAbsolutePath())
                 } else {
                     Files.deleteIfExists(path)

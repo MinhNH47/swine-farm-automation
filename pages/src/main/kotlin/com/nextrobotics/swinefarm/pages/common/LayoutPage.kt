@@ -7,6 +7,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import java.nio.file.Path
 import java.util.regex.Pattern
 
 /**
@@ -57,20 +58,39 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun bellBox(): BoundingBox? = boxOf(bell())
 
-    fun isBellVisible(): Boolean = bell().let { it.count() > 0 && it.isVisible }
+    fun isBellVisible(): Boolean = bell().isVisible
 
     /** Chờ chuông hiện trong header; false khi hết giờ. */
     fun waitForBell(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(bell(), timeoutMs)
 
-    /** Số trên ô tròn của chuông; null khi chuông không hiện số. */
-    fun bellBadgeNumber(): Int? = bell().innerText().trim().takeIf { it.matches(Regex("\\d+\\+?")) }?.trimEnd('+')?.toIntOrNull()
+    /** Nội dung số trên badge, gồm dấu + nếu UI rút gọn. */
+    fun bellBadgeText(): String? =
+        bell().innerText().trim().takeIf { it.matches(Regex("""\d[\d,]*\+?""")) }
+
+    /** Chụp phần đầu viewport chứa chuông và mục AI Events. */
+    fun captureUnreadIndicators(menuBox: BoundingBox, fileName: String): Path {
+        val bell = bellBox()
+        val bottom = maxOf(menuBox.y + menuBox.height, bell?.let { it.y + it.height } ?: 0.0)
+        val (width, height) = EnvConfig.viewport
+        val path = EnvConfig.reportPath(EnvConfig.screenshotDir, fileName)
+        page.screenshot(
+            Page.ScreenshotOptions()
+                .setPath(path)
+                .setClip(0.0, 0.0, width.toDouble(), (bottom + 8).coerceAtMost(height.toDouble()))
+        )
+        return path
+    }
 
     // ── Vùng nội dung ─────────────────────────────────────────────────────────
 
     /** Chờ tiêu đề trang (heading cấp 1) hiện trong vùng nội dung; false khi hết giờ. */
     fun waitForTitle(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(title(), timeoutMs)
 
-    fun titleText(): String? = title().takeIf { it.count() > 0 && it.isVisible }?.innerText()?.trim()
+    /** Chờ nội dung trang mới xuất hiện sau khi URL đã đổi. */
+    fun waitForTitleChange(previousTitle: String?, timeoutMs: Number): Boolean =
+        waitUntil(timeoutMs) { titleText()?.let { it.isNotEmpty() && it != previousTitle } == true }
+
+    fun titleText(): String? = title().takeIf { it.isVisible }?.innerText()?.trim()
 
     fun contentBox(): BoundingBox? = boxOf(content())
 
@@ -79,7 +99,7 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     /** true khi vùng nội dung có chữ đúng [text] đang hiển thị. */
     fun contentHasText(text: String): Boolean =
-        content().getByText(text, Locator.GetByTextOptions().setExact(true)).first().let { it.count() > 0 && it.isVisible }
+        content().getByText(text, Locator.GetByTextOptions().setExact(true)).first().isVisible
 
     /** true khi header có chữ [text]. */
     fun headerHasText(text: String): Boolean = header()?.innerText()?.contains(text) == true

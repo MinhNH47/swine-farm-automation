@@ -20,6 +20,41 @@ object CssColor {
             return abs(r - e[0]) <= tolerance && abs(g - e[1]) <= tolerance && abs(b - e[2]) <= tolerance
         }
 
+        // Nhóm màu cho TC chỉ nêu tên màu ("đỏ", "xám", "tối"), không nêu mã.
+
+        /** Độ sáng tương đối 0–255 (hệ số Rec. 709). */
+        val luminance: Double get() = 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        val isDark: Boolean get() = luminance < 128
+
+        /** Xám, gồm xám slate của Tailwind (#62748E, #90A1B9): bão hòa HSL ≤ 25%, độ sáng 30–90% (PB-010). */
+        val isGray: Boolean get() = saturation <= 0.25 && lightness in 0.30..0.90
+
+        /** Đỏ: sắc độ trong ±25° quanh 0°, bão hòa từ 40%, không trong suốt. */
+        val isRed: Boolean get() = a > 0 && saturation >= 0.4 && (hue <= 25 || hue >= 335)
+
+        /** Xanh dương: sắc độ 190°–255°, bão hòa từ 40%, không trong suốt. */
+        val isBlue: Boolean get() = a > 0 && saturation >= 0.4 && hue in 190.0..255.0
+
+        private val max: Double get() = maxOf(r, g, b) / 255.0
+        private val min: Double get() = minOf(r, g, b) / 255.0
+        private val lightness: Double get() = (max + min) / 2
+        private val saturation: Double get() = if (max == min) 0.0 else (max - min) / (1 - abs(2 * lightness - 1))
+
+        /** Sắc độ HSL 0–360°. */
+        private val hue: Double
+            get() {
+                val d = max - min
+                if (d == 0.0) return 0.0
+                val (rf, gf, bf) = Triple(r / 255.0, g / 255.0, b / 255.0)
+                val h = when (max) {
+                    rf -> ((gf - bf) / d).mod(6.0)
+                    gf -> (bf - rf) / d + 2
+                    else -> (rf - gf) / d + 4
+                }
+                return 60 * h
+            }
+
         override fun toString(): String = "$hex (a=$a, css=$raw)"
     }
 

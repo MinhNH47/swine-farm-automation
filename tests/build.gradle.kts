@@ -36,9 +36,30 @@ dependencies {
     testImplementation(libs.bundles.playwright)
 }
 
+val envFile = rootProject.layout.projectDirectory.file(".env").asFile.absolutePath
+val utf8Console = listOf("-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8")
+
+// Bước kiểm tra lộ mật khẩu (SecretScan): tự chạy sau mỗi lần test, có vi phạm thì build lỗi.
+// Chạy riêng: gradlew.bat :tests:secretScan
+val secretScan = tasks.register<JavaExec>("secretScan") {
+    group = "verification"
+    description = "Quét mật khẩu (*_PASS) trong code, tài liệu, reports/ và kết quả test; kiểm quy tắc bảo mật của code"
+    mainClass.set("com.nextrobotics.swinefarm.core.tools.SecretScanKt")
+    classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("ENV_FILE", envFile)
+    jvmArgs(utf8Console)
+    args(".", "reports", "tests/build/test-results", "tests/build/reports")
+}
+
 tasks.test {
     // Allure đọc kết quả từ thư mục này để tạo báo cáo
     systemProperty("allure.results.directory", "${rootProject.projectDir}/reports/allure-results")
+    finalizedBy(secretScan)
+}
+
+tasks.check {
+    dependsOn(secretScan)
 }
 
 // Cài trình duyệt cho Playwright lần đầu: gradlew.bat :tests:installBrowsers
@@ -50,12 +71,15 @@ tasks.register<JavaExec>("installBrowsers") {
     classpath = sourceSets["test"].runtimeClasspath
 }
 
-// Ghi thao tác thành code để tra locator: gradlew.bat :tests:codegen [-PSF_URL=http://...]
-val codegenUrl = providers.gradleProperty("SF_URL").orElse("http://192.168.88.234:3000")
+// Ghi thao tác thành code để tra locator tại SF_URL (.env, biến môi trường hoặc -PSF_URL=...): gradlew.bat :tests:codegen
+val sfUrl = providers.gradleProperty("SF_URL")
 tasks.register<JavaExec>("codegen") {
     group = "playwright"
     description = "Mở Playwright codegen tại SF_URL"
-    mainClass.set("com.microsoft.playwright.CLI")
-    argumentProviders.add(CommandLineArgumentProvider { listOf("codegen", codegenUrl.get()) })
+    mainClass.set("com.nextrobotics.swinefarm.core.tools.CodegenKt")
     classpath = sourceSets["test"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("ENV_FILE", envFile)
+    jvmArgs(utf8Console)
+    if (sfUrl.isPresent) systemProperty("SF_URL", sfUrl.get())
 }

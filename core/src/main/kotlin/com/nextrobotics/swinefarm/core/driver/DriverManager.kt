@@ -13,7 +13,7 @@ import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import org.slf4j.LoggerFactory
 
 /**
- * Session Playwright theo thread: playwright, browser, context chính, context và tab hiện tại,
+ * Session Playwright theo thread: playwright, browser, context, tab hiện tại,
  * cùng bộ gom console, network của mọi tab.
  */
 object DriverManager {
@@ -26,10 +26,8 @@ object DriverManager {
         val profile: DeviceProfile,
         /** Mã `cpf_lang` đặt trước khi mở trang; null thì không đặt. */
         val language: String?,
-        val primaryContext: BrowserContext,
+        val context: BrowserContext,
     ) {
-        var context: BrowserContext = primaryContext
-            internal set
         lateinit var page: Page
             internal set
         val console = ConsoleCollector()
@@ -56,7 +54,7 @@ object DriverManager {
                 DeviceProfile.Engine.WEBKIT -> playwright.webkit()
             }
             val browser = type.launch(BrowserConfig.launchOptions(profile))
-            val context = newContext(browser, profile, language, EnvConfig.timezone, null, null)
+            val context = newContext(browser, profile, language)
             val session = Session(playwright, browser, profile, language, context)
             holder.set(session)
             wire(session, context)
@@ -74,7 +72,6 @@ object DriverManager {
         try {
             s.extraContexts.forEach { runCatching { it.close() } }
             runCatching { s.context.close() }
-            runCatching { s.primaryContext.close() }
             runCatching { s.browser.close() }
             runCatching { s.playwright.close() }
         } finally {
@@ -106,12 +103,11 @@ object DriverManager {
      */
     fun newSecondSession(): Page {
         val s = session
-        val ctx = newContext(s.browser, s.profile, s.language, EnvConfig.timezone, null, s)
+        val ctx = newContext(s.browser, s.profile, s.language)
+        wire(s, ctx)
         s.extraContexts += ctx
         return ctx.newPage()
     }
-
-    // ── Trace ─────────────────────────────────────────────────────────────────
 
     // ── Chờ ───────────────────────────────────────────────────────────────────
 
@@ -129,17 +125,9 @@ object DriverManager {
 
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 
-    private fun newContext(
-        browser: Browser,
-        profile: DeviceProfile,
-        language: String?,
-        timezoneId: String,
-        storageState: String?,
-        session: Session?,
-    ): BrowserContext {
-        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, timezoneId, storageState))
+    private fun newContext(browser: Browser, profile: DeviceProfile, language: String?): BrowserContext {
+        val ctx = browser.newContext(BrowserConfig.contextOptions(profile))
         if (!language.isNullOrEmpty()) ctx.addInitScript(langScript(language))
-        if (session != null) wire(session, ctx)
         return ctx
     }
 

@@ -2,59 +2,24 @@ package com.nextrobotics.swinefarm.core.utils
 
 import com.microsoft.playwright.Page
 import com.nextrobotics.swinefarm.core.config.EnvConfig
-import org.slf4j.LoggerFactory
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * Helper chụp screenshot và lưu vào thư mục reports/screenshots.
- *
- * Tên file mặc định: <testName>_<timestamp>.png
- * Hỗ trợ 2 chế độ:
- * - Full page: chụp toàn bộ trang kể cả phần scroll
- * - Viewport: chụp phần nhìn thấy trên màn hình
- */
+/** Chụp screenshot vào `reports/screenshots/<tên>_<yyyyMMdd_HHmmss>.png`. */
 object ScreenshotUtils {
 
-    private val log = LoggerFactory.getLogger(this::class.java)
-    private val timestampFormat = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+    private val TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+    private val UNSAFE_CHARS = Regex("[^a-zA-Z0-9_-]+")
 
-    // Timeout ngắn gọn cho việc chụp ảnh (5 giây) tránh treo luồng teardown
-    private const val SCREENSHOT_TIMEOUT_MS = 5000.0
+    /** Timeout ngắn để teardown không treo khi trang không phản hồi. */
+    private const val TIMEOUT_MS = 5_000.0
 
-    /**
-     * Chụp toàn bộ trang (full page scroll).
-     */
+    /** Chụp toàn trang (kể cả phần phải cuộn); tên file chỉ giữ chữ, số, `_`, `-`. */
     fun captureFullPage(page: Page, name: String): Path {
-        val path = buildPath(name)
-        ensureParentDirs(path)
-        page.screenshot(
-            Page.ScreenshotOptions()
-                .setPath(path)
-                .setFullPage(true)
-                .setTimeout(SCREENSHOT_TIMEOUT_MS)
-        )
-        log.debug("Screenshot (full page) → $path")
+        val fileName = "${name.replace(UNSAFE_CHARS, "_")}_${LocalDateTime.now().format(TIMESTAMP)}.png"
+        val path = EnvConfig.reportPath(EnvConfig.screenshotDir, fileName)
+        page.screenshot(Page.ScreenshotOptions().setPath(path).setFullPage(true).setTimeout(TIMEOUT_MS))
         return path
-    }
-
-    // ── Private ───────────────────────────────────────────────────────────────
-
-    private fun buildPath(name: String): Path {
-        // Defense in depth: Đảm bảo tên file luôn an toàn kể cả khi caller quên sanitize
-        val safeName = name.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").replace(Regex("_+"), "_")
-        val timestamp = LocalDateTime.now().format(timestampFormat)
-        val fileName  = "${safeName}_$timestamp.png"
-        return Paths.get(EnvConfig.screenshotDir, fileName)
-    }
-
-    private fun ensureParentDirs(path: Path) {
-        // Files.createDirectories đã là thread-safe trong Java
-        if (Files.notExists(path.parent)) {
-            Files.createDirectories(path.parent)
-        }
     }
 }

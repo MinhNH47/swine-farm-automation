@@ -3,7 +3,9 @@ package com.nextrobotics.swinefarm.core.base
 import com.google.gson.Gson
 import com.microsoft.playwright.APIRequest
 import com.microsoft.playwright.APIRequestContext
+import com.microsoft.playwright.APIResponse
 import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.RequestOptions
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import org.slf4j.LoggerFactory
@@ -52,12 +54,16 @@ abstract class BaseApiClient(private val token: String? = null) : AutoCloseable 
         return options
     }
 
-    private fun send(
-        method: String,
-        path: String,
-        call: (APIRequestContext) -> com.microsoft.playwright.APIResponse,
-    ): ApiResult {
-        val response = call(context())
+    /**
+     * Gửi request. Lỗi mạng (không có response) đổi thành [IllegalStateException] chỉ nêu method và path:
+     * thông báo gốc của Playwright có thể kèm header `Authorization` hoặc dữ liệu request.
+     */
+    private fun send(method: String, path: String, call: (APIRequestContext) -> APIResponse): ApiResult {
+        val response = try {
+            call(context())
+        } catch (e: PlaywrightException) {
+            throw IllegalStateException("$method $path không hoàn tất (${e.javaClass.simpleName})")
+        }
         val result = ApiResult(response.status(), runCatching { response.text() }.getOrDefault(""))
         log.debug("{} {} → {}", method, path, result.status)
         response.dispose()

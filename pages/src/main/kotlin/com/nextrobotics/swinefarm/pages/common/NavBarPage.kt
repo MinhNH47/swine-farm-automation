@@ -47,7 +47,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     /** true khi sidebar hiển thị và nằm trong viewport (trên điện thoại mặc định ẩn). */
     fun isSidebarShown(): Boolean {
         val s = sidebar()
-        if (s.count() == 0 || !s.isVisible) return false
+        if (!s.isVisible) return false
         val box = boxOf(s) ?: return false
         return box.x + box.width > 1 && box.width > 1
     }
@@ -61,7 +61,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             """els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
                  .map(e => {
                    const t = (e.innerText || '').replace(/\s+/g, ' ').trim();
-                   const m = t.match(/^(.*?)(?:\s+(\d+\+?))?$/);
+                   const m = t.match(/^(.*?)(?:\s+(\d[\d,]*\+?))?$/);
                    const svg = [...e.querySelectorAll('svg, img')].find(i => { const b = i.getBoundingClientRect(); return b.width > 0 && b.height > 0; });
                    let textLeft = null;
                    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -80,6 +80,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun menuNames(): List<String> = menuItems().map { it.name }
+
+    /** Chữ đang hiển thị trong link, không dùng title làm fallback khi sidebar thu gọn. */
+    fun visibleMenuLabels(): List<String> =
+        menuLinks().allInnerTexts().map { it.trim().replace(Regex("""\s+\d[\d,]*\+?$"""), "") }
 
     /**
      * Bấm mục [name] rồi chờ tối đa [settleMs] cho nền mục chuyển xong sang màu mục đang mở
@@ -114,22 +118,25 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     /** font-weight của chữ trong mục [name]. */
     fun menuFontWeight(name: String): Int = (menuItem(name).evaluate(TEXT_WEIGHT_JS) as Number).toInt()
 
+    /** Đợi cả mục mới và mục cũ hoàn tất các transition màu trước khi đo. */
+    fun waitForMenuColorsToSettle(timeoutMs: Number): Boolean = waitUntil(timeoutMs) {
+        nav().evaluate(
+            """nav => !nav.getAnimations({ subtree: true }).some(a =>
+                   a instanceof CSSTransition &&
+                   (a.transitionProperty === 'background-color' || a.transitionProperty === 'color') &&
+                   (a.pending || a.playState === 'running'))""",
+        ) as Boolean
+    }
+
     /** Các mục đang có nền `#155DFC`. */
     fun activeMenuNames(): List<String> = menuNames().filter { menuBackground(it).matches(ACTIVE_BG) }
 
-    /** true khi cạnh mục [name] có ô số, chấm màu hay nhãn số. */
-    fun menuItemHasBadge(name: String): Boolean {
-        if (menuItems().firstOrNull { it.name == name }?.badge != null) return true
-        return menuItem(name).evaluate(
-            """e => [...e.querySelectorAll('*')].some(x => {
-                 const r = x.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return false;
-                 if (x.closest('svg')) return false;
-                 if (/^\d+\+?$/.test((x.innerText || '').trim()) && x.children.length === 0) return true;
-                 const s = getComputedStyle(x); const bg = s.backgroundColor;
-                 const filled = bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg);
-                 return filled && r.width <= 24 && r.height <= 24;
-               })""",
-        ) as Boolean
+    fun menuItemBadgeText(name: String): String? = menuItems().firstOrNull { it.name == name }?.badge
+
+    /** Màu chữ và nền của phần tử hiển thị số bên cạnh tên mục. */
+    fun menuItemBadgeColors(name: String, text: String): Pair<CssColor.Rgba, CssColor.Rgba>? {
+        val badge = menuItem(name).getByText(text, Locator.GetByTextOptions().setExact(true)).first()
+        return if (badge.isVisible) colorOf(badge, "color") to effectiveBackground(badge) else null
     }
 
     /** Tên các mục có chữ bị cắt, xuống dòng hoặc tràn khỏi sidebar. */
@@ -158,7 +165,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     /** Nhãn nhóm ứng dụng ("APPLICATIONS" / "ỨNG DỤNG"): đoạn chữ trong navigation. */
     fun groupLabel(): GroupLabel {
         val label = nav().getByRole(AriaRole.PARAGRAPH).first()
-        if (label.count() == 0 || !label.isVisible) return GroupLabel(false, "", null, null)
+        if (!label.isVisible) return GroupLabel(false, "", null, null)
         return GroupLabel(true, label.innerText().trim(), colorOf(label, "color"), boxOf(label))
     }
 
@@ -185,14 +192,14 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     // ── Đầu sidebar ───────────────────────────────────────────────────────────
 
-    fun isLogoVisible(): Boolean = logo().let { it.count() > 0 && it.isVisible }
+    fun isLogoVisible(): Boolean = logo().isVisible
 
     fun logoBox(): BoundingBox? = boxOf(logo())
 
     /** Tên sản phẩm "CP Swine Farm System"; null khi không hiển thị (sidebar thu gọn). */
     fun productName(): ProductName? {
         val name = sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
-        if (name.count() == 0 || !name.isVisible) return null
+        if (!name.isVisible) return null
         val lines = (name.evaluate(
             """e => { const rg = document.createRange(); rg.selectNodeContents(e);
                       return new Set([...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size; }""",
@@ -230,7 +237,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     // ── Ngôn ngữ ──────────────────────────────────────────────────────────────
 
-    fun isLanguageButtonVisible(code: String): Boolean = languageButton(code).let { it.count() > 0 && it.isVisible }
+    fun isLanguageButtonVisible(code: String): Boolean = languageButton(code).isVisible
 
     fun languageButtonBox(code: String): BoundingBox? = boxOf(languageButton(code))
 
@@ -262,7 +269,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return AccountCard(
             fullName = lines.getOrNull(0),
             role = lines.getOrNull(1),
-            hasAvatar = avatar.count() > 0 && avatar.isVisible,
+            hasAvatar = avatar.isVisible,
             hasLogoutIcon = logoutButton().locator("svg").count() > 0,
         )
     }
@@ -291,7 +298,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     fun logoutBox(): BoundingBox? = boxOf(logoutButton())
 
-    fun isLogoutVisible(): Boolean = logoutButton().let { it.count() > 0 && it.isVisible }
+    fun isLogoutVisible(): Boolean = logoutButton().isVisible
 
     fun logout() {
         logoutButton().click()

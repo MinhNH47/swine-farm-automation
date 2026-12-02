@@ -24,6 +24,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## API
 
+- [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Điện thoại
 
 ## Màu và bố cục
@@ -37,5 +39,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
 - [PB-014] Không chụp aria snapshot hay đọc giá trị ô nhập sau khi đã điền form đăng nhập (phần "nhập mật khẩu trong `withoutTracing`" đã bỏ, xem PB-015) · Phạm vi: chung · Bằng chứng: SurveyTest 20261130-1707; 11 trace TCUXUI run 20261130-1707 vẫn chứa mật khẩu dù có `withoutTracing` · Có ích: 1 · Có hại: 1 · Cập nhật: 01/12/2026
 - [PB-015] Tạm dừng trace (stopChunk/startChunk) quanh bước nhập không chặn được mật khẩu: DOM snapshot ở thao tác kế tiếp vẫn ghi giá trị ô password và trace lưu body `POST /api/auth/login`; che mật khẩu khi lưu bằng `TraceRedactor` trong `BrowserConfig.stopTracing` (che không hết thì xóa file) · Phạm vi: core, LoginPage · Bằng chứng: 11 trace TCUXUI run 20261130-1707 chứa `*_PASS`; trace kiểm thử 01/12/2026 đăng nhập 2 tài khoản: 0 mật khẩu, 9 chỗ che, 469 dòng JSON hợp lệ · Có ích: 1 · Có hại: 0 · Cập nhật: 01/12/2026
+
+- [PB-017] Sau mỗi lần chạy test và trước mỗi commit, `:tests:secretScan` phải đạt: quét giá trị `*_PASS` trong file git có thể commit, `reports/` (cả zip trace), kết quả test Gradle, và quy tắc code (chèn mật khẩu vào chuỗi, log, URL/IP viết cứng, bỏ qua HTTPS); kết quả chỉ nêu vị trí, tên khóa · Phạm vi: chung · Bằng chứng: 02/12/2026 quét repo thật (4 khóa, 0 rò rỉ, gồm trace cũ trong `reports/`); repo mẫu có mật khẩu giả: bắt đủ 8/8 vi phạm, không báo nhầm chữ "Password" trong câu thông báo · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Đã bỏ

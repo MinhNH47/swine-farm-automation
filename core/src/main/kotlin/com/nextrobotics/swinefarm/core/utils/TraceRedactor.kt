@@ -27,7 +27,7 @@ object TraceRedactor {
      * Trả false khi sau khi che vẫn còn [secrets] ở bất kỳ entry nào (ví dụ entry nhị phân); khi đó không nên giữ file.
      */
     fun redact(zip: Path, secrets: Collection<String>): Boolean {
-        val forms = secrets.filter { it.isNotBlank() }.flatMap { variantsOf(it) }.distinct().sortedByDescending { it.length }
+        val forms = formsOf(secrets)
         if (forms.isEmpty()) return true
 
         val entries = read(zip)
@@ -46,7 +46,12 @@ object TraceRedactor {
         return true
     }
 
-    private fun read(zip: Path): List<Pair<String, ByteArray>> =
+    /** Mọi dạng của [secrets] có thể nằm trong file: nguyên văn, escape JSON, mã hóa URL; dạng dài đứng trước. */
+    internal fun formsOf(secrets: Collection<String>): List<String> =
+        secrets.filter { it.isNotBlank() }.flatMap { variantsOf(it) }.distinct().sortedByDescending { it.length }
+
+    /** Các entry (tên, nội dung) của file zip, bỏ thư mục. */
+    internal fun read(zip: Path): List<Pair<String, ByteArray>> =
         ZipInputStream(Files.newInputStream(zip)).use { input ->
             generateSequence { input.nextEntry }.filterNot { it.isDirectory }.map { it.name to input.readBytes() }.toList()
         }
@@ -87,7 +92,8 @@ object TraceRedactor {
     private fun containsAny(bytes: ByteArray, forms: List<String>): Boolean =
         forms.any { indexOf(bytes, it.toByteArray(Charsets.UTF_8)) >= 0 }
 
-    private fun indexOf(data: ByteArray, target: ByteArray): Int {
+    /** Vị trí đầu tiên của [target] trong [data]; -1 khi không có. */
+    internal fun indexOf(data: ByteArray, target: ByteArray): Int {
         if (target.isEmpty() || target.size > data.size) return -1
         outer@ for (i in 0..data.size - target.size) {
             for (j in target.indices) if (data[i + j] != target[j]) continue@outer

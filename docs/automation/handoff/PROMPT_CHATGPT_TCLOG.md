@@ -57,7 +57,7 @@ Mỗi nhóm: code, chạy, ghi `docs/automation/handoff/TCLOG_N<k>.md` theo mẫ
 
 ## 4. Code sẵn có cần sửa hoặc bổ sung
 
-- `LoginPage.login()` đang bắt `TimeoutError` rồi bỏ qua.
+- `LoginPage.login()` (bắt `TimeoutError` rồi bỏ qua) đã bỏ ngày 02/12/2026; đăng nhập sẵn dùng `loginAndWait`, TC đăng nhập tự làm từng bước.
   - TC cần đăng nhập thành công phải assert rõ: URL `/`, chuông hiện (PB-013), thẻ đăng nhập biến mất.
   - Tách hàm bấm nút (`submitByClick`) và nhấn Enter (`submitByEnter`): TCLOG_003 bắt buộc bấm nút, TCLOG_004 bắt buộc nhấn Enter.
 - `LoginPage` thiếu các hàm đọc:
@@ -115,6 +115,31 @@ Ghi chú cho các nhóm sau (Claude sẽ soát thêm):
 - TCLOG_025: chỉ kiểm `https://` khi `SF_URL` là https; ngược lại ghi "web test dùng HTTP".
 - TCLOG_026: bắt hộp `alert` bằng `page.onDialog`; có hộp là Fail.
 - TCLOG_031: kiểm cả lúc chưa đăng nhập không lộ dữ liệu (kể cả thoáng qua) và sau đăng nhập URL là `/`, không phải /events hay /users.
+
+## 6b. Đổi API ngày 02/12/2026 (rà chất lượng code, commit trên `master`)
+
+Nhánh `tclog-n2-n5` rebase lên `master` mới rồi sửa theo bảng; build lỗi ở đâu thì tra bảng này. Quy tắc chung: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
+
+| Cũ | Mới |
+|---|---|
+| `page.waitUntilTrue(t) { … }` | `page.waitUntil(t) { … }` (cùng 1 hàm, đã gộp) |
+| `LoginPage.isDisplayed(t)` | `LoginPage.waitForForm(t)`; kiểm ngay không chờ: `isFormVisible()` |
+| `LoginPage.login(c)` | đã bỏ: `loginAndWait(c)`, hoặc `fillUsername` + `fillPassword` + `submitByClick` / `loginResponse { … }` |
+| `LoginPage.setViewport` | chuyển lên `BasePage.setViewport`, gọi như cũ |
+| `UserApiClient.directory(r)`, `UserApiClient.Directory`, `Account` | `UserListSpec.directory(r)`, `UserListSpec.Directory`, `Account`; tìm 1 tài khoản: `directory.find(username)`; so nhóm quyền: `UserListSpec.roleKey(text)` |
+| tự gọi login API + `LoginResponseSpec.tokenField` để lấy token gọi API khác | `tokenOf(role)`; danh sách tài khoản: `userDirectory()` (AppTest) |
+| `ResponseSpec.findToken`, `userAccount`, `findByValue`, `containsText`, `count` | đã bỏ; token: `LoginResponseSpec.tokenField(result)?.value` |
+| `try { … } catch (PlaywrightException)` quanh gọi API | bỏ: `BaseApiClient` đã đổi lỗi mạng thành thông báo chỉ có method, path (PB-018) |
+| hàm `isRed` riêng, công thức độ sáng riêng trong test | `CssColor.Rgba.isRed`, `isDark`, `isGray`, `isBlue`, `luminance` |
+| `assertNotNull(x, …)` rồi `requireNotNull(x)` hoặc `x!!` | `import org.junit.jupiter.api.assertNotNull` (bản Kotlin), sau đó dùng `x` trực tiếp |
+| `private val log = LoggerFactory.getLogger(…)` trong test, `println` | `log` có sẵn của `BaseTest`, placeholder `{}` |
+| `private val login = loginPage` | dùng thẳng `loginPage` |
+| `NetworkRecorder.Entry.url`, `visitedPaths()` | đã bỏ (chỉ giữ path, không giữ query string) |
+| `BrowserConfig.contextOptions(profile, timezoneId, storageState)`, `Session.primaryContext` | `contextOptions(profile)`, `Session.context`; cần `storageState` thì thêm lại tham số kèm TC dùng nó |
+| `EnvConfig.secretValues()` | `EnvConfig.secrets()` (tên khóa → giá trị; chỉ dùng để che hoặc quét, không in) |
+| `EnvConfig.baseUrl` có IP mặc định | bắt buộc khai báo `SF_URL` trong `.env` |
+
+Trước khi báo hash commit: `gradlew.bat :tests:compileTestKotlin` không lỗi và `gradlew.bat :tests:secretScan` ra "Secret scan: đạt".
 
 ## 7. Chạy và bàn giao
 

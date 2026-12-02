@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
+import java.util.regex.Pattern
 
 /**
  * Khảo sát cấu trúc trang để chọn locator: aria snapshot và danh sách phần tử bấm được.
@@ -151,6 +152,6 @@ class SurveyPage(tab: Page? = null) : BasePage(tab) {
     }
 
     companion object {
-        private val SIDEBAR_TOGGLE = java.util.regex.Pattern.compile("^(collapse|expand) sidebar$", java.util.regex.Pattern.CASE_INSENSITIVE)
+        private val SIDEBAR_TOGGLE = Pattern.compile("^(collapse|expand) sidebar$", Pattern.CASE_INSENSITIVE)
     }
 }

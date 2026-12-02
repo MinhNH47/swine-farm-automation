@@ -25,10 +25,11 @@ object EnvConfig {
 
     fun optional(key: String, default: String): String = optional(key) ?: default
 
-    /** Giá trị của [key]; thiếu thì báo lỗi nêu tên biến. */
+    /** Giá trị của [key]; thiếu thì báo lỗi nêu tên biến (mật khẩu không nhận qua `-P`). */
     fun required(key: String): String =
         optional(key) ?: throw IllegalStateException(
-            "Thiếu biến cấu hình $key. Khai báo trong .env (xem .env.example), biến môi trường hoặc -P$key=..."
+            "Thiếu biến cấu hình $key. Khai báo trong .env (xem .env.example) hoặc biến môi trường" +
+                if (isSecretKey(key)) "" else ", hoặc -P$key=...",
         )
 
     fun int(key: String, default: Int): Int {
@@ -46,19 +47,18 @@ object EnvConfig {
 
     // ── Giá trị dùng chung ────────────────────────────────────────────────────
 
-    val baseUrl: String by lazy { optional("SF_URL", "http://192.168.88.234:3000").trimEnd('/') }
+    val baseUrl: String by lazy { required("SF_URL").trimEnd('/') }
     val defaultTimeoutMs: Int by lazy { int("SF_TIMEOUT_MS", 10_000) }
     val headless: Boolean by lazy { boolean("SF_HEADLESS", false) }
     val slowMoMs: Double by lazy { int("SF_SLOW_MO_MS", 0).toDouble() }
 
-    /** Channel Chromium (`chrome`, `msedge`); rỗng thì dùng Chromium do Playwright cài. */
+    /** Channel Chromium (`chrome`, `msedge`); `chromium` thì dùng Chromium do Playwright cài. */
     val browserChannel: String? by lazy { optional("SF_BROWSER_CHANNEL", "chrome").takeUnless { it == "chromium" } }
 
     /** Viewport desktop dạng `1440x900`. */
     val viewport: Pair<Int, Int> by lazy {
-        val v = optional("SF_VIEWPORT", "1440x900")
-        val parts = v.lowercase().split("x").mapNotNull { it.trim().toIntOrNull() }
-        if (parts.size != 2) throw IllegalStateException("Biến SF_VIEWPORT phải có dạng <rộng>x<cao>, ví dụ 1440x900")
+        val parts = optional("SF_VIEWPORT", "1440x900").lowercase().split("x").mapNotNull { it.trim().toIntOrNull() }
+        check(parts.size == 2) { "Biến SF_VIEWPORT phải có dạng <rộng>x<cao>, ví dụ 1440x900" }
         parts[0] to parts[1]
     }
     val locale: String by lazy { optional("SF_LOCALE", "en-US") }
@@ -75,6 +75,15 @@ object EnvConfig {
     val screenshotDir: String = "$REPORTS_DIR/screenshots"
     val videoDir: String = "$REPORTS_DIR/videos"
 
+    /** Đường dẫn tới file [fileName] trong thư mục báo cáo [dir], tạo thư mục khi chưa có. */
+    fun reportPath(dir: String, fileName: String): Path {
+        val path = Paths.get(dir).resolve(fileName)
+        Files.createDirectories(path.parent)
+        return path
+    }
+
+    // ── Tài khoản, bí mật ─────────────────────────────────────────────────────
+
     /** Tài khoản của [role]; chỉ đọc khi được gọi để test không cần tài khoản vẫn chạy được. */
     fun credentials(role: Role): Credentials =
         Credentials(username = required(role.userKey), password = required(role.passKey))
@@ -82,12 +91,15 @@ object EnvConfig {
     /** true khi đã khai báo đủ user và password của [role]. */
     fun hasCredentials(role: Role): Boolean = optional(role.userKey) != null && optional(role.passKey) != null
 
-    /** Giá trị của mọi khóa `*_PASS` (System property, biến môi trường, `.env`), dùng để che trong file báo cáo. */
-    fun secretValues(): Set<String> =
+    /** Khóa chứa mật khẩu: không nhận qua `-P`, phải che trong mọi file báo cáo. */
+    fun isSecretKey(key: String): Boolean = key.endsWith("_PASS")
+
+    /** Tên khóa → giá trị của mọi khóa mật khẩu đã khai báo (System property, biến môi trường, `.env`). */
+    fun secrets(): Map<String, String> =
         (System.getProperties().stringPropertyNames() + System.getenv().keys + fileValues.keys)
-            .filter { it.endsWith("_PASS") }
-            .mapNotNull { optional(it) }
-            .toSet()
+            .filter(::isSecretKey)
+            .mapNotNull { key -> optional(key)?.let { key to it } }
+            .toMap()
 
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 
@@ -114,17 +126,8 @@ object EnvConfig {
             .map { it.removePrefix("export ").trim() }
             .associate { line ->
                 val key = line.substringBefore('=').trim()
-                var value = line.substringAfter('=').trim()
-                if (value.length >= 2 && (value.first() == '"' || value.first() == '\'') && value.last() == value.first()) {
-                    value = value.substring(1, value.length - 1)
-                }
-                key to value
+                val value = line.substringAfter('=').trim()
+                val quoted = value.length >= 2 && value.first() in "\"'" && value.last() == value.first()
+                key to if (quoted) value.substring(1, value.length - 1) else value
             }
-
-    /** Đường dẫn tuyệt đối tới thư mục báo cáo con, tạo khi chưa có. */
-    fun reportPath(dir: String, fileName: String): Path {
-        val path = Paths.get(dir).resolve(fileName)
-        Files.createDirectories(path.parent)
-        return path
-    }
 }

@@ -4,7 +4,6 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.Response
-import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -16,6 +15,7 @@ import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import java.util.function.Predicate
 import java.util.regex.Pattern
 import javax.imageio.ImageIO
+import kotlin.math.abs
 
 /** Trang `/login`. */
 class LoginPage(tab: Page? = null) : BasePage(tab) {
@@ -26,42 +26,23 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     }
 
     /**
-     * Điền tài khoản và gửi: bấm nút "Sign in" / "Đăng nhập", không có nút thì nhấn Enter; chờ response
-     * `POST /api/auth/login`. Không chờ chuyển trang. Mật khẩu trong trace được che khi lưu (`TraceRedactor`).
+     * Điền tài khoản, bấm "Sign In" / "Đăng nhập" rồi chờ rời khỏi `/login`; false khi vẫn ở `/login` sau [timeoutMs].
+     * Mật khẩu trong trace được che khi lưu (`TraceRedactor`, PB-015).
      */
-    fun login(credentials: Credentials) {
+    fun loginAndWait(credentials: Credentials, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean {
         fillUsername(credentials.username)
         fillPassword(credentials.password)
-        val submit = submitButton()
-        try {
-            page.waitForResponse(
-                Predicate<Response> { it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API },
-                Page.WaitForResponseOptions().setTimeout(EnvConfig.defaultTimeoutMs.toDouble()),
-            ) { if (submit.count() > 0) submit.first().click() else passwordInput().press("Enter") }
-        } catch (_: TimeoutError) {
-            // Không có response đăng nhập (form chặn ở phía trình duyệt); bước sau tự kiểm kết quả
-        }
-    }
-
-    /** Đăng nhập rồi chờ rời khỏi `/login`; false khi vẫn ở `/login` sau [timeoutMs]. */
-    fun loginAndWait(credentials: Credentials, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean {
-        login(credentials)
-        return try {
-            page.waitForURL(
-                Predicate<String> { NetworkRecorder.pathOf(it) != PATH },
-                Page.WaitForURLOptions().setTimeout(timeoutMs.toDouble()),
-            )
-            true
-        } catch (_: TimeoutError) {
-            false
-        }
+        submitByClick()
+        return waitForUrlPath(timeoutMs) { it != PATH }
     }
 
     /** true khi form đăng nhập (ô mật khẩu) hiện ra trong [timeoutMs]. */
-    fun isDisplayed(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(passwordInput(), timeoutMs)
+    fun waitForForm(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = appears(passwordInput(), timeoutMs)
 
+    /** true khi form đăng nhập đang hiển thị (không chờ). */
+    fun isFormVisible(): Boolean = passwordInput().isVisible
 
-    /** Chụp trạng thái storage trước khi script ứng dụng chạy. */
+    /** Ghi lại trạng thái storage trước khi script ứng dụng chạy; đọc bằng [initialStorageWasClear]. */
     fun openFresh(): LoginPage {
         page.addInitScript("""(() => {
             if (window.top === window && /^https?:$/.test(location.protocol)) {
@@ -74,10 +55,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun initialStorageWasClear(): Boolean = page.evaluate("() => window.__swineFarmInitialLoginStorageClear") == true
 
-    fun setViewport(width: Int, height: Int) = page.setViewportSize(width, height)
-
     fun fillUsername(value: String) = usernameInput().fill(value)
 
+    /** Lỗi của Playwright được thay bằng thông báo không kèm giá trị: log thao tác `fill` có thể chứa mật khẩu. */
     fun fillPassword(value: String) {
         try {
             passwordInput().fill(value)
@@ -90,7 +70,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun submitByEnter() = passwordInput().press("Enter")
 
-    /** Bắt response của chính thao tác UI này. Không giữ request body. */
+    /** Bắt response `POST /api/auth/login` do [action] gây ra. Không giữ request body. */
     fun loginResponse(action: () -> Unit): ApiResult {
         val response = page.waitForResponse(Predicate<Response> {
             it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
@@ -121,7 +101,6 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun passwordMatches(value: String): Boolean = passwordInput().evaluate("(e, v) => e.value === v", value) == true
     fun passwordFocused(): Boolean = passwordInput().evaluate("e => e === document.activeElement") == true
     fun submitText(): String = submitButton().innerText().trim()
-    fun isFormVisible(): Boolean = passwordInput().isVisible
     fun cardBox(): BoundingBox? = boxOf(card())
     fun pageText(): String = page.locator("body").innerText()
 
@@ -136,7 +115,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     /** Mẫu pixel trên logo; ảnh chỉ ở bộ nhớ và chụp trước khi điền thông tin. */
     fun logoColors(): Logo? {
-        val image = card().getByRole(AriaRole.IMG, Locator.GetByRoleOptions().setName(PRODUCT_NAME).setExact(true))
+        val image = logo()
         if (!image.isVisible) return null
         val icon = ImageIO.read(image.screenshot().inputStream()) ?: return null
         var yellow = 0
@@ -163,9 +142,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return Logo(yellow, red, yellowCorners, corners)
     }
 
-    fun logoBox(): BoundingBox? = boxOf(
-        card().getByRole(AriaRole.IMG, Locator.GetByRoleOptions().setName(PRODUCT_NAME).setExact(true)),
-    )
+    fun logoBox(): BoundingBox? = boxOf(logo())
 
     fun languageText(code: String): String = languageButton(code).innerText().trim()
     fun languageBox(code: String): BoundingBox? = boxOf(languageButton(code))
@@ -193,9 +170,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             else -> {
                 val background = effectiveBackground(card())
                 fun distance(color: CssColor.Rgba): Int =
-                    kotlin.math.abs(color.r - background.r) +
-                        kotlin.math.abs(color.g - background.g) +
-                        kotlin.math.abs(color.b - background.b)
+                    abs(color.r - background.r) + abs(color.g - background.g) + abs(color.b - background.b)
                 when {
                     distance(enBg) > distance(viBg) -> "EN"
                     distance(viBg) > distance(enBg) -> "VI"
@@ -275,6 +250,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     private fun heading(): Locator =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(PRODUCT_NAME).setExact(true))
+
+    private fun logo(): Locator =
+        card().getByRole(AriaRole.IMG, Locator.GetByRoleOptions().setName(PRODUCT_NAME).setExact(true))
 
     private fun card(): Locator = heading().locator("xpath=ancestor::*[.//input[@type='password']][1]")
 

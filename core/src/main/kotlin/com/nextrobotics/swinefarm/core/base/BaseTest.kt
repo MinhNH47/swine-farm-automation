@@ -16,6 +16,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -30,7 +31,8 @@ import java.nio.file.Path
 @ExtendWith(BaseTest.TestStatusExtension::class)
 abstract class BaseTest {
 
-    private val log = LoggerFactory.getLogger(this::class.java)
+    /** Logger của class test; không ghi mật khẩu, token hay body response chưa che. */
+    protected val log: Logger = LoggerFactory.getLogger(this::class.java)
 
     companion object {
         private val failed = ThreadLocal.withInitial { false }
@@ -62,6 +64,7 @@ abstract class BaseTest {
         DriverManager.start(profile, language)
     }
 
+    /** Tắt ở class test mà màn hình lúc lỗi có thể hiện dữ liệu nhạy cảm. */
     protected open val captureFailureScreenshot: Boolean get() = true
 
     @AfterEach
@@ -92,24 +95,20 @@ abstract class BaseTest {
 
     protected fun pageErrors(): List<String> = DriverManager.session.console.pageErrors()
 
+    /** Request đã phát đi (kể cả khi response chưa về), theo thứ tự. */
     protected fun startedRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.startedRequests()
 
     /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
     protected fun apiCalls(): List<NetworkRecorder.Entry> = DriverManager.session.network.apiCalls()
+
+    /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
+    protected fun documentRequests(): List<NetworkRecorder.Entry> = DriverManager.session.network.documentRequests()
 
     /** Xóa network, console đã gom để chỉ kiểm phần sau thời điểm này. */
     protected fun clearNetwork() {
         DriverManager.session.network.clear()
         DriverManager.session.console.clear()
     }
-
-    /** Path main frame đã đi qua, theo thứ tự. */
-    protected fun visitedPaths(): List<String> = DriverManager.session.network.visitedPaths()
-
-    // ── Tab, context ──────────────────────────────────────────────────────────
-
-    /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
-    protected fun documentRequests(): List<NetworkRecorder.Entry> = DriverManager.session.network.documentRequests()
 
     /**
      * Chờ tối đa [timeoutMs] xem có request `/api` nào phát sinh; trả danh sách đã ghi.
@@ -119,6 +118,8 @@ abstract class BaseTest {
         DriverManager.waitUntil(timeoutMs) { apiCalls().isNotEmpty() }
         return apiCalls()
     }
+
+    // ── Tab ───────────────────────────────────────────────────────────────────
 
     protected fun openNewTab(): Page = DriverManager.openNewTab()
 
@@ -131,8 +132,8 @@ abstract class BaseTest {
 
     /** Bỏ qua test (không tính lỗi) khi biến cấu hình [key] chưa khai báo; trả giá trị khi có. */
     protected fun requireConfig(key: String, value: String? = EnvConfig.optional(key)): String {
-        Assumptions.assumeTrue(!value.isNullOrBlank()) { "Bỏ qua: thiếu biến cấu hình $key (xem .env.example)" }
-        return value!!
+        if (value.isNullOrBlank()) Assumptions.abort<Nothing>("Bỏ qua: thiếu biến cấu hình $key (xem .env.example)")
+        return value
     }
 
     // ── Nội bộ ────────────────────────────────────────────────────────────────

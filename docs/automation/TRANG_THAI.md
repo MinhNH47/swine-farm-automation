@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`; các commit sau đó chỉ đổi tài liệu)
+Cập nhật: 02/12/2026 · Commit code mới nhất: commit "Rà chất lượng code, thêm bước quét lộ mật khẩu" ngày 02/12/2026 trên `master` (chưa push; code push 1 lần sau khi viết lại TCUXUI_009, 010, 012 theo requirement mới)
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -10,6 +10,7 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
 - TCLOG (Login & Session, 32 TC): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`; đang chờ ChatGPT code nhóm N1 (TCLOG_001–007).
+- Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - Việc tiếp theo: viết TC ở topic riêng — TCUXUI_013–035 (033–035 thêm 01/12/2026: sidebar về mặc định khi F5, Reload, tab mới, đăng nhập lại trên desktop, Android, iOS), rồi TCNAV.
 
 ## 2. Đã làm
@@ -20,6 +21,8 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 | `17f74db` | Dọn code: xóa ~1.350 dòng (file, hàm không ai gọi), bỏ dependency không dùng (`datafaker`, `kotlin-test`, `gson` ở `data`/`tests`), JUnit/Allure chỉ khai báo ở `:tests`, xóa thư mục rỗng, `.kotlin` chuyển vào `build/kotlin` |
 | `746b0bb` | Che mật khẩu trong trace: `TraceRedactor` chạy trong `BrowserConfig.stopTracing`, che mọi giá trị `*_PASS`, che không hết thì xóa trace; bỏ `withoutTracing` (PB-014, PB-015) |
 | `71ac781` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
+| `282156a` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
+| (02/12) | Rà chất lượng code: `BasePage.waitUntil` gộp `waitUntilTrue`; `LoginPage.login` (nuốt `TimeoutError`) gộp vào `loginAndWait`; đọc JSON gom về `api/spec` (`LoginResponseSpec`, `UserListSpec`, `JsonFields`); nhóm màu vào `CssColor.Rgba` (`isRed`, `isGray`, `isDark`, `isBlue`); hình học vào `tests/support/Boxes.kt`; `AppTest.userDirectory`, `assertColor`; `BaseApiClient` che lỗi mạng (PB-018); `SF_URL` bắt buộc, `codegen` đọc qua `EnvConfig`; bỏ áp plugin Kotlin 2 lần; thêm `core/tools/SecretScan` (PB-017) |
 
 ## 3. Trạng thái code
 
@@ -30,17 +33,32 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
   - 1 TC: `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false`
   - Chạy lại khi code không đổi: thêm `--rerun`
   - Report: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`
-- Bảo mật: mật khẩu chỉ ở `.env` (git bỏ qua); trace lưu ra đĩa đã che `*_PASS` (kiểm trên 4 trace thật ngày 01/12: 0 mật khẩu).
+  - Quét lộ mật khẩu: `gradlew.bat :tests:secretScan` (tự chạy sau `:tests:test`; chạy thêm trước mỗi commit)
+- Bảo mật: mật khẩu chỉ ở `.env` (git bỏ qua); trace lưu ra đĩa đã che `*_PASS`; `secretScan` ngày 02/12: 4 khóa mật khẩu, 0 rò rỉ trong code, tài liệu, `reports/` (gồm 7 trace), kết quả test.
 
-## 4. Kết quả test (run `runs/20261201-1035`)
+## 4. Kết quả test (02/12/2026 14:27, headless, code sau khi rà chất lượng)
+
+TCUXUI (code 009, 010, 012 vẫn theo requirement cũ, xem mục 7.10):
 
 | TC_ID | Kết quả | Ghi chú |
 |---|---|---|
-| 001, 003, 004, 005, 006, 007, 008, 011 | Pass | 004 sửa chờ chuyển màu, pass 2/2 |
-| 002 | Fail | Bước 4: header cao 61 px, Expected 64 px — lỗi sản phẩm |
-| 010 | Fail | Bước 3: thẻ tài khoản "Admin User" / "Biosecurity Officer", Expected "Hoàng Thu Hà" / "Farm Manager" — dữ liệu tài khoản Farm Manager hoặc lỗi sản phẩm |
-| 012 | Fail | Bước 5: sau F5 sidebar vẫn thu gọn (64 px), Expected mở rộng 256 px — lỗi sản phẩm |
-| 009 | Skip | Tag `manual`: cần dev tạm dừng pipeline AI, cần `SF_CAMERA_ID` |
+| 001, 003, 004, 005, 006, 007, 008, 011 | Pass | |
+| 009 | Pass | Bản code cũ (chưa kiểm #FB2C36) |
+| 012 | Pass | Bản code cũ 7 bước; lần chạy 01/12 lỗi bước 5 (F5), nay sidebar về mặc định |
+| 002 | Fail | Bước 4: header cao 61 px, Expected 64 px — lỗi sản phẩm (như 01/12) |
+| 010 | Fail | Bước 5: thẻ tài khoản "Admin User" / "Biosecurity Officer", User Management ghi họ tên "Farm Manager" — dữ liệu hoặc lỗi sản phẩm (như 01/12) |
+
+TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt mạng):
+
+| TC_ID | Kết quả | Ghi chú |
+|---|---|---|
+| 003, 004, 007 | Pass | |
+| 001 | Fail | Bước 1: nền trang đăng nhập #FFFFFF, test cần nền tối — cần đối chiếu Expected trên sheet |
+| 002 | Fail | Bước 4: `formFitsCard` false ở VI |
+| 005 | Fail | Bước 4: Username viết hoa có khoảng trắng 2 đầu không vào `/` trong 10 giây |
+| 006 | Fail | Bước 5: nền ô lỗi #F9FAFB, Expected #FEF2F2 |
+
+4 ca TCLOG lỗi chạy lại trên code gốc `282156a`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
 
 ## 5. Quy trình Claude ↔ Codex
 
@@ -69,6 +87,11 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 | `EventsPage.dataRowCount`, `firstRowEventCode`, `EventDetailPage.back` | TCNAV_003 | |
 | `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | |
 | `AppTest.assertMenuActive`, `ScreenshotUtils.captureViewport/captureElement`, `DomProbe.numberNear`, `LayoutPage.isHeaderVisible`, `CssColor.isTransparent` | — | |
+| `BaseTest.visitedPaths`, ghi điều hướng trong `NetworkRecorder` (xóa 02/12/2026) | TCNAV_001 (kiểm không đi qua `/login`) | |
+| `NetworkRecorder.Entry.url` (xóa 02/12/2026) | — | Chỉ giữ path để không giữ query string có token |
+| `NavBarPage.menuItemHasBadge`, `ResponseSpec.containsText`, `findByValue`, `count`, `findToken` (xóa 02/12/2026) | TCUXUI chuông (`count`) | Token: `LoginResponseSpec.tokenField` |
+| `BrowserConfig.contextOptions(timezoneId, storageState)`, `DriverManager.Session.primaryContext` (xóa 02/12/2026) | TCNAV_011 (múi giờ), TC giữ phiên khi mở context mới | |
+| `SurveyTest.surveyFarmManagerRecord` (xóa 02/12/2026) | — | Chẩn đoán dữ liệu TCUXUI_010, in bản ghi user ra console |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |
@@ -82,7 +105,7 @@ Cập nhật: 01/12/2026 · Commit code mới nhất: `71ac781` (nhánh `master`
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. Nhỏ, chưa sửa: plugin Kotlin được áp dụng 2 lần (root `subprojects` và từng module, không gây lỗi); `gradle.properties` còn comment mẫu của Gradle.
+8. ChatGPT đang làm TCLOG N2–N5 ở nhánh `tclog-n2-n5` (worktree `SwineFarm-review`, chưa commit) trên nền `282156a`: phải rebase lên commit rà chất lượng 02/12 và đổi tên API theo `handoff/PROMPT_CHATGPT_TCLOG.md`, mục 6b.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

@@ -141,3 +141,47 @@ Review TCLOG_N1–N5 (commit f48cbff): Cần sửa. Đọc D:\Java\Project\Swine
 7. R12–R14: tag, đo nền nhiều điểm, dọn trình bày.
 Xong: chạy -PincludeTags=TCLOG, :tests:secretScan đạt, ghi mục "Đã xử lý review" trong TCLOG_N2_N5.md, commit trên tclog-n2-n5 (message không nhắc AI, không đại từ nhân xưng) và báo hash.
 ```
+
+## Lượt 3 — commit `1cd04e3` (02/12/2026 17:51 ICT)
+
+**Kết luận: Cần sửa.** R2 còn mở ở mức Cao do phạm vi tự động của TCLOG_026 chưa khớp Testcases. R5, bố trí hàm trong `LayoutPage` và R17 đã được xử lý.
+
+### Phạm vi và lệnh kiểm chứng
+
+Dùng worktree `SwineFarm-claude` tại `1cd04e3`. Đọc lại Testcases online, xác nhận header ở A29 và đủ 31 ca trong `Testcases!A41:I71`. Đối chiếu dữ liệu, thao tác, Expected, tên hàm, tag loại ca và hệ điều hành. Kiểm tra diff từ `af91745` và đường gọi của test, page object, cấu hình trình duyệt và teardown.
+
+- `gradlew.bat :tests:compileTestKotlin --offline` đạt.
+- `gradlew.bat :tests:test -PincludeTags=TCLOG -PSF_TRACE=false -PSF_RECORD_VIDEO=false -PSF_HEADLESS=true --offline` chạy 29 ca. Kết quả **20 Pass · 8 Fail · 1 Skip**. Hai ca có tag `manual` được loại khỏi lượt thường.
+- Hai lượt chạy lại riêng tám ca Fail đều ra cùng danh sách 8 Fail.
+- `gradlew.bat :tests:secretScan` trên ứng viên báo **Secret scan: đạt** với 4 khóa. Ba test `SecretCaseMatchingTest` đều Pass.
+
+### Kết quả chạy và phân loại
+
+| TC_ID | Kết quả | Bằng chứng | Ảnh hưởng bảo mật |
+|---|---|---|---|
+| 002–005, 007–009, 011–015, 020, 022–025 | Pass | TCLOG_005 đạt yêu cầu phân biệt hoa thường. TCLOG_008 chạy với trace tắt. TCLOG_013 dùng đúng dữ liệu Testcases. TCLOG_025 chạy trên web test, HTTPS cần xác nhận trên web chính thức. | TCLOG_022 trả 200 với token cũ sau đăng xuất theo Expected hiện tại. |
+| 027, 028, 031 | Pass phần tự động | Chromium Android, WebKit iOS và bước 7 kiểm `autocomplete`. Bàn phím thật và chức năng lưu/điền lại của Chrome thuộc phần kiểm tay. | Không ghi nhận lỗi. |
+| 001, 026 | Fail bước 1 | Console báo lỗi ngay khi mở trang. Lượt 2 đã xác định `GET /favicon.ico` trả 404. TCLOG_026 đạt các nhánh đã tự động, còn thiếu phạm vi R2. | Không đối với lỗi favicon. Còn thiếu kiểm chứng cho các nhánh R2. |
+| 006 | Fail bước 5 | Nền cả hai ô lỗi là `#F9FAFB`, Expected `#FEF2F2`. | Không. |
+| 016 | Fail bước 4 và 7 | Thiếu `Invalid username or password.` ở hai nhánh chỉ nhập khoảng trắng. Lượt 2 quan sát web hiện `Username and password are required.`. | Không. |
+| 017 | Fail bước 5 | Thẻ tài khoản hiện `Admin User` và `Biosecurity Officer`. User Management trả họ tên `System Administrator`, Expected nhóm quyền `System Admin`. | Cần dev xác nhận quyền thực tế. |
+| 021, 029, 030 | Fail | Khi còn phiên, mở `/login` vẫn hiện form tại `/login` và còn token. 021 lỗi bước 3–4 ở cả hai tab. 029 và 030 lỗi bước 9. | Thấp, lệch điều hướng khi phiên đang hiệu lực. |
+| 010 | Skip | Thiếu cấu hình `SF_OP8_USER`. Cần hai cặp tài khoản Operator ở biên 8 và 32 ký tự. | Không. |
+| 018, 019 | Chưa chạy | Tag `manual`, cần mốc 60 phút hoặc dev hỗ trợ điều chỉnh TTL. | Chưa kiểm chứng. |
+
+### Đối chiếu yêu cầu và chất lượng code
+
+| Mục | Mức | Kết quả |
+|---|---|---|
+| R2 | Cao, còn mở | `LoginSessionTest.kt:813–857` giữ `partial`. TCLOG_026 chưa có bước 2–5 và Request 1–2 nguyên văn từ `Testcases!A66:I66`. Giữ nguyên phần đã tự động và ghi rõ thiếu phạm vi. |
+| R5 | Đã xử lý | `LoginNegativeData.USERNAME_LENGTHS` khớp nguyên văn toàn bộ bốn giá trị trong `Testcases!G53`. TCLOG_013 xác minh tài khoản mẫu hợp lệ chưa tồn tại, kiểm đúng một POST ở biên 6/30 ký tự và Pass. |
+| Bố trí `LayoutPage` | Đã xử lý | Ba hàm public `openMobileMenu`, `mobileMenuVisible`, `sessionExpiredNoticeVisible` đều nằm trước mục Locator. Diff chỉ đổi vị trí mục. |
+| R17 | Đã xử lý | `LoginSessionTest` tắt artifact hình ảnh qua `BaseTest.captureVisualArtifacts`. Cờ áp dụng cho context chính, context bổ sung và ảnh screencast trong trace. Persistent profile không ghi video. Các module khác giữ mặc định hiện có. Trace dạng chữ vẫn qua `TraceRedactor`. Smoke TCLOG_001 với hai cờ trace/video bật tạo trace mới với 1 mục dữ liệu chữ, 0 khung screencast, 0 video mới |
+
+Các thay đổi không lặp lại locator hay luồng đăng nhập. Lệnh gọi Playwright nằm ở page object hoặc lớp hạ tầng. Kiểm tra diff và compile xác nhận các nơi gọi dùng chung cùng một cờ artifact.
+
+### Việc còn chờ quyết định
+
+- Chốt phạm vi tự động của TCLOG_026 trước khi kết luận Đạt và push.
+- Chốt Expected cho 001/026 (favicon), 006 (màu nền) và 016 (thông báo với khoảng trắng), quy tắc cắt khoảng trắng của Username và đích đăng nhập lại ở TCLOG_019 bước 7.
+- Bổ sung thông tin hai tài khoản Operator để chạy TCLOG_010.

@@ -36,6 +36,10 @@ object CssColor {
         /** Xanh dương: sắc độ 190°–255°, bão hòa từ 40%, không trong suốt. */
         val isBlue: Boolean get() = a > 0 && saturation >= 0.4 && hue in 190.0..255.0
 
+        val isOrange: Boolean get() = a > 0 && saturation >= 0.4 && hue in 20.0..<45.0
+
+        val isYellow: Boolean get() = a > 0 && saturation >= 0.4 && hue in 45.0..70.0
+
         private val max: Double get() = maxOf(r, g, b) / 255.0
         private val min: Double get() = minOf(r, g, b) / 255.0
         private val lightness: Double get() = (max + min) / 2

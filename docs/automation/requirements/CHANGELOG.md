@@ -1,26 +1,36 @@
 # Changelog requirement (Testcases ↔ Review UI)
 
-- Nguồn chuẩn: [Swine Farm TestCases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit) tab `Testcases`. Đích đồng bộ: [Review UI v2](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit) (Google Sheet, chuyển từ xlsx `1tvDoMs…` ngày 01/12/2026; bản xlsx chỉ còn lưu trữ). File cũ "Tổng hợp Review UI Swine Farm_v1" (`14r23k…`, Sheet1) không còn dùng.
+- Nguồn chuẩn: [Swine Farm TestCases — tab Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588). Đích đồng bộ: [Review UI v2](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit) (Google Sheet, chuyển từ xlsx `1tvDoMs…` ngày 01/12/2026; bản xlsx chỉ còn lưu trữ). File cũ "Tổng hợp Review UI Swine Farm_v1" (`14r23k…`, Sheet1) không còn dùng.
 - Baseline theo nhóm: `TCUXUI_N1.md` (TCUXUI_001–012), `TCLOG.md` (TCLOG_001–032).
 - Từ 01/12/2026 sửa trực tiếp trên sheet (quy tắc ở `AGENTS.md`, mục Sửa trực tiếp trên sheet). Các file `sync/*.csv` là đề xuất cũ, chỉ còn để tra lịch sử.
   - File `sync/20261201_ReviewUI_TCUXUI_N1.csv` là danh sách ô đã ghi vào file cũ v1.
 
-**Mốc đồng bộ gần nhất: 01/12/2026 15:51 (giờ Việt Nam)** · Testcases sau khi thêm 5 TC: TCLOG 41–73, TCUXUI 74–108, TCNAV từ 109, TCFACE_001 dòng 188, TCVEH_001 dòng 189; Review UI v2 = Google Sheet `1x6wKIhc…`.
+**Mốc đối chiếu lịch sử ngày 01/12/2026 lúc 15:51 (giờ Việt Nam)** · Testcases sau khi thêm 5 TC: TCLOG 41–73, TCUXUI 74–108, TCNAV từ 109, TCFACE_001 dòng 188, TCVEH_001 dòng 189; Review UI v2 = Google Sheet `1x6wKIhc…`.
 
-- Đã ghi vào Review UI v2: TCLOG (LOG-LOGIN-01 → 16, NAV-SHELL-10), TCUXUI (NAV-SHELL-05, 06, 08, 09, 11, 18, 19, 22; EVT-LIST-01), TCFACE_001, TCVEH_001 (FACE-PROFILE-10, 19; VEH-LIST-08; GEN-05), câu hỏi Restricted Zone.
-- Còn mở: không có.
+- Tại mốc này đã ghi vào Review UI v2 các mục TCLOG (LOG-LOGIN-01 → 16, NAV-SHELL-10), TCUXUI (NAV-SHELL-05, 06, 08, 09, 11, 18, 19, 22; EVT-LIST-01), TCFACE_001, TCVEH_001 (FACE-PROFILE-10, 19; VEH-LIST-08; GEN-05) và câu hỏi Restricted Zone.
 
-## Cách đối chiếu ở lượt sau
+## Ghi một thay đổi và bàn giao giữa các phiên
 
-1. Đọc các mục trong bảng dưới có ngày sau mốc đồng bộ gần nhất.
-2. Đọc lại các ô trên sheet: các ô nguồn (Testcases) và ô đích (Review UI) có trong các mục đó, cùng mọi ô ở cột "Ô nguồn" và "Ô Review UI" của baseline nhóm đang làm. Dòng của TC có thể dịch: đọc `Testcases!A1:A` để tìm lại dòng theo TC_ID.
-3. So với baseline. Ô khác baseline mà không có mục trong bảng là sửa ngoài changelog: thêm mục (ngày phát hiện, ô, trước → sau, trạng thái "Ghi nhận"), rồi kiểm các ô cùng tính năng (TC khác của module, ô Review UI cùng mục) và bổ sung mục còn thiếu.
-4. Review UI v2 cần sửa theo Testcases:
-    - Đọc lại ô trên Google Sheet v2, so với nội dung đã đối chiếu.
-    - Ghi trực tiếp, đọc lại sau khi ghi.
-    - Thêm mục vào bảng: ô, trước → sau, trạng thái "Đã ghi, đọc lại khớp".
-    - Điểm cần người dùng chốt thì hỏi trước, ghi trạng thái "Chờ chốt".
-5. Cập nhật baseline và dời mốc đồng bộ.
+1. Dùng một mã `REQ-<MODULE>-<yyyyMMdd-HHmmss>` theo giờ Việt Nam cho một đợt thay đổi. Ghi mã cùng ngày giờ trong cột `Ngày`. Hai agent làm tiếp cùng đợt dùng lại mã này.
+2. Sau khi đọc lại các ô đã sửa, thêm mục trong bảng `Thay đổi` bên dưới. Ghi TC_ID, Req ID, tab và ô A1 của hai sheet, phần trước → sau và quyết định làm căn cứ. Nếu chèn, xóa hoặc đổi thứ tự dòng, ghi mã cũ → mới và phạm vi bị dịch. Khi chỉ có một sheet thay đổi, dùng `—` cho ô của sheet còn lại.
+3. Ghi một dòng tóm tắt cùng mã vào [Review UI v2 — 06 Lịch sử thay đổi](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593). Dùng các cột có sẵn `Ngày`, `Req ID`, `Thay đổi`, `Nguồn`, `Người chốt`. Trong `Thay đổi` ghi mã, module, TC_ID, ô A1, phần trước → sau và việc tiếp theo. Trong `Nguồn` ghi căn cứ đã chốt. Tra mã trước khi thêm dòng để tránh ghi trùng khi nối tiếp hoặc thử lại.
+4. Đầu mối bàn giao cập nhật mục theo cùng mã khi tiến độ thay đổi. Có thể ghi `Sheet đã đọc lại khớp`, `Code chờ sửa`, `Code đã commit <hash>`, `Review <hash> — Đạt/Cần sửa` hoặc `Chờ Rin chốt`, tùy việc đã thực hiện. Kết luận review lấy từ file `REVIEW` do agent review bàn giao. Ghi rõ bước tiếp theo nếu còn mở. Phiên app có quyền ghi sheet nhưng thiếu quyền repo ghi `Chờ ghi MD` trong dòng online. Phiên IDE bổ sung vào bảng bên dưới theo cùng mã rồi cập nhật trạng thái online. Khi việc ghi nhật ký bị gián đoạn, dùng mã và các ô cụ thể để bàn giao phần còn thiếu.
+5. Dòng tóm tắt chỉ cần đủ thông tin để tìm lại thay đổi. Ghi địa chỉ ô thay cho giá trị nhạy cảm. Khi bàn giao trong chat, đưa mã thay đổi, trạng thái và phạm vi ô để phiên sau truy tiếp.
+
+Mẫu bàn giao ngắn dùng chung cho phiên IntelliJ và app chat
+
+```text
+<Mã thay đổi> · <Module> · <TC_ID / Req ID>
+Testcases <tab!ô> · Review UI <tab!ô> · <Trước → sau, căn cứ>
+Sheet <trạng thái> · Code <chờ / hash> · Review <chờ / hash và kết luận>
+Việc tiếp theo <bước hoặc quyết định còn chờ>
+```
+
+## Đọc phần mới ở lượt sau
+
+1. Tìm theo mã thay đổi, tên module, TC_ID hoặc Req ID trong nhật ký. Khi đã có mốc từ bàn giao, chỉ đọc các mục liên quan sau mốc đó. Khi repo thiếu phần mới, tra cùng phạm vi trong tab `06 Lịch sử thay đổi`. Với phiên chỉ đọc được sheet, tab này cung cấp địa chỉ ô và trạng thái để tiếp tục công việc.
+2. Mở các ô được nêu trong mục thay đổi và các ô trực tiếp liên quan đến việc đang làm. Nếu dòng đã dịch, tìm lại theo TC_ID hoặc Req ID ở cột A rồi đọc các cột cần thiết. Lượt implement hoặc review một nhóm mới đọc A–I của đúng nhóm theo `AGENTS.md`. Lượt review đọc trực tiếp sheet để xác nhận nội dung.
+3. Nếu ô đã khác nhưng chưa có nhật ký, ghi nhận phạm vi vừa phát hiện và kiểm các ô liên quan trong cùng tính năng. Nếu cần đổi nghĩa requirement hoặc thêm/bỏ TC, ghi `Chờ Rin chốt`. Sau lượt làm việc, ghi lại mã mới nhất đã đọc của module trong bàn giao.
 
 ## Thay đổi
 

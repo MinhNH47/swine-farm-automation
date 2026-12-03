@@ -23,6 +23,8 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     data class Border(val widthPx: Double, val color: CssColor.Rgba)
 
+    data class Surface(val background: CssColor.Rgba, val border: Border)
+
     /** Phần tử hiển thị trong header: tên các nút, chữ, số ô nhập, ảnh (không tính svg), tiêu đề. */
     data class HeaderContent(
         val buttonNames: List<String>,
@@ -275,6 +277,45 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
     fun isHeadingVisible(text: String): Boolean =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(text).setExact(true)).isVisible
 
+    fun titleColor(): CssColor.Rgba = colorOf(title(), "color")
+
+    fun subtitleColor(): CssColor.Rgba = colorOf(title().locator("xpath=following-sibling::p[1]"), "color")
+
+    fun clickTitle() = title().click()
+
+    fun metricStyle(label: String): Surface? = metricCard(label)?.let {
+        Surface(colorOf(it, "background-color"), Border(
+            (it.evaluate("e => parseFloat(getComputedStyle(e).borderTopWidth) || 0") as Number).toDouble(),
+            colorOf(it, "border-top-color"),
+        ))
+    }
+
+    fun metricNumber(label: String): Int? = metricCard(label)
+        ?.getByRole(AriaRole.HEADING)?.first()?.textContent()?.trim()?.replace(",", "")?.toIntOrNull()
+
+    fun metricsFit(): Boolean = content().evaluate("""c => {
+        const headings = [...c.querySelectorAll('h2')].filter(e => /^\d/.test(e.innerText.trim()));
+        const boxes = headings.map(e => e.closest('div.border') || e.parentElement);
+        return boxes.length > 0 && boxes.every((e, i) => {
+            const r = e.getBoundingClientRect();
+            return r.left >= -1 && r.right <= innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1 &&
+                boxes.slice(i + 1).every(other => {
+                    const b = other.getBoundingClientRect();
+                    return r.right <= b.left + 1 || b.right <= r.left + 1 || r.bottom <= b.top + 1 || b.bottom <= r.top + 1;
+                });
+        });
+    }""") == true
+
+    fun showsAccessDenied(): Boolean = ACCESS_DENIED.matcher(page.locator("body").innerText()).find()
+
+    fun addUserVisible(): Boolean = addUser().isVisible
+
+    fun addUserDisabled(): Boolean = addUser().isDisabled
+
+    fun tryAddUser() = addUser().evaluate("e => e.click()")
+
+    fun dialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
+
     fun contentBox(): BoundingBox? = boxOf(content())
 
     /** Màu nền nhìn thấy của vùng nội dung. */
@@ -326,7 +367,7 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
             .or(page.locator("button").filter(Locator.FilterOptions().setHas(page.locator("svg.lucide-menu"))))
             .first()
 
-    private fun bell(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(BELL_NAME)).first()
+    internal fun bell(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(BELL_NAME)).first()
 
     private fun header(): Locator? {
         if (bell().count() == 0) return null
@@ -347,6 +388,20 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     private fun title(): Locator =
         content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setLevel(1)).first()
+
+    private fun addUser(): Locator =
+        content().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Add User").setExact(true))
+
+    private fun metricCard(label: String): Locator? {
+        val name = content().getByText(label, Locator.GetByTextOptions().setExact(true)).first()
+        if (!name.isVisible) return null
+        return DomProbe.mark(name, """e => {
+            for (let p = e.parentElement; p; p = p.parentElement) {
+                if (p.querySelector('h2, [role=heading]') && parseFloat(getComputedStyle(p).borderTopWidth) > 0) return p;
+            }
+            return null;
+        }""")
+    }
 
     companion object {
         private val DASHBOARD_LINK = Pattern.compile("^(Dashboard|Bảng điều khiển)$")
@@ -393,5 +448,6 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         private val UNDEFINED = Regex("""\bundefined\b""")
         private val TRANSLATION_KEY = Regex("""[a-z][a-zA-Z0-9_]*\.[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*""")
         private val NOT_FOUND = Pattern.compile("\\b404\\b|page not found|không tìm thấy trang", Pattern.CASE_INSENSITIVE)
+        private val ACCESS_DENIED = Pattern.compile("access denied|permission denied|403 forbidden|you do not have permission", Pattern.CASE_INSENSITIVE)
     }
 }

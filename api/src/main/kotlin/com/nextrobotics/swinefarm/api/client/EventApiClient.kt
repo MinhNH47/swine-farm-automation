@@ -14,6 +14,8 @@ class EventApiClient(token: String?) : BaseApiClient(token) {
     /** `GET /api/events/unread-count`, trả `{"count": N}`. */
     fun unreadCount(): ApiResult = get("/api/events/unread-count")
 
+    fun markRead(): ApiResult = post("/api/events/mark-read")
+
     /** `GET /api/events/recent` (danh sách trong hộp chuông) */
     fun recent(): ApiResult = get("/api/events/recent")
 

@@ -96,17 +96,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         })""",
     ) == true
 
-    fun mobileSidebarOverlaysContent(): Boolean = nav().evaluate(
-        """e => { for (let node = e; node; node = node.parentElement) {
-            const style = getComputedStyle(node);
-            if (style.position === 'fixed' || style.position === 'absolute') {
-                const box = node.getBoundingClientRect();
-                if (box.left <= 1 && box.right > 1 && box.width < innerWidth && box.height > 0) return true;
-            }
-        }
-        return false; }""",
-    ) == true
-
     /** Sau logout ở tab khác, điều hướng về Login có thể xảy ra trong lúc bấm menu. */
     fun clickMenuIfSignedIn(name: String) {
         if (currentPath() == LoginPage.PATH) return
@@ -162,6 +151,58 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun menuItemBox(name: String): BoundingBox? = boxOf(menuItem(name))
+
+    fun menuIsAvailable(name: String): Boolean {
+        val item = menuItem(name)
+        return item.isVisible && item.isEnabled && item.evaluate("""e => {
+            const s = getComputedStyle(e);
+            return s.pointerEvents !== 'none' && Number(s.opacity) === 1;
+        }""") == true
+    }
+
+    fun missingMobileSidebarControls(): List<String> {
+        val sidebar = mobileSidebar() ?: return listOf("sidebar")
+        return buildList {
+            if (!sidebar.getByRole(AriaRole.IMG).first().isVisible) add("logo")
+            if (!sidebar.getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).isVisible) add(PRODUCT_NAME)
+            for (code in listOf("EN", "VI")) {
+                if (!sidebar.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(TextMatch.endsWithWord(code))).isVisible) add(code)
+            }
+            val label = groupLabel()
+            if (!label.visible || label.renderedText != GROUP_EN) add(GROUP_EN)
+        }
+    }
+
+    fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
+
+    fun openMobileMenu() = mobileMenu().click()
+
+    fun mobileSidebarVisible(): Boolean = nav().evaluateAll("""els => els.some(e => {
+        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+        return r.width > 0 && r.height > 0 && r.right > 1 && r.left < innerWidth &&
+            r.bottom > 0 && r.top < innerHeight && s.visibility !== 'hidden';
+    })""") == true
+
+    fun mobileSidebarOverlaysContent(): Boolean {
+        val sidebar = mobileSidebar() ?: return false
+        return sidebar.evaluate("""e => {
+            const r = e.getBoundingClientRect();
+            return Math.abs(r.left) <= 1 && r.right > 1 && r.width < innerWidth;
+        }""") == true
+    }
+
+    fun selectMobileMenu(name: String) = menuItem(name).click()
+
+    fun scrollToMobileAccount(): Boolean {
+        val button = logoutButton()
+        if (!button.isVisible) return false
+        button.scrollIntoViewIfNeeded()
+        return button.evaluate("""e => {
+            const r = e.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+                e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }""") == true
+    }
 
     /** Màu nền của mục [name]; mục đang mở là `#155DFC`. */
     fun menuBackground(name: String): CssColor.Rgba = colorOf(menuItem(name), "background-color")
@@ -380,6 +421,16 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     private fun nav(): Locator = navigationAreas().first()
 
+    private fun mobileMenu(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))
+        .or(page.locator("button:has(svg.lucide-menu)")).first()
+
+    private fun mobileSidebar(): Locator? = DomProbe.mark(nav(), """e => {
+        for (let p = e; p; p = p.parentElement) {
+            if (/fixed|absolute/.test(getComputedStyle(p).position) && p.getBoundingClientRect().width < innerWidth) return p;
+        }
+        return null;
+    }""")
+
     private fun menuLinks(): Locator = nav().getByRole(AriaRole.LINK)
 
     private fun toggleButton(): Locator =
@@ -436,6 +487,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
         private val LOGOUT_NAME = Pattern.compile("^(sign out|log ?out|đăng xuất)$", Pattern.CASE_INSENSITIVE)
         private val TOGGLE_NAME = Pattern.compile("^((collapse|expand) sidebar|thu gọn.*|mở rộng.*)$", Pattern.CASE_INSENSITIVE)
+        private val MOBILE_MENU = Pattern.compile("^(?:open |toggle )?(?:menu|sidebar|navigation)$", Pattern.CASE_INSENSITIVE)
 
         private const val TEXT_WEIGHT_JS = """e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let leaf = e;
             for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim()) { leaf = t.parentElement; break; } }

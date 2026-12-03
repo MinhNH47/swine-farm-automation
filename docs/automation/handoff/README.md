@@ -1,13 +1,13 @@
 # Bàn giao code → review
 
-Từ 02/12/2026 mỗi module có topic code (ChatGPT) và topic review (Claude), mỗi topic 1 worktree riêng của cùng repo git, nên 2 bên làm song song: review nhóm N trong lúc code nhóm N+1.
+Mỗi yêu cầu viết automation cho một module có hai agent theo `AGENTS.md`. Agent code và agent review dùng hai worktree riêng.
 
 ## Vòng làm việc
 
-1. **ChatGPT (topic code)** đọc sheet, viết code 1 nhóm TC, chạy thử, viết `handoff/<MÃ_NHÓM>.md` theo mẫu A, commit code + file bàn giao chung 1 commit.
-2. **Người dùng** nhắn Claude: `Review commit <hash> theo docs/automation/handoff/<MÃ_NHÓM>.md`.
-3. **Claude (topic review)** chạy test ở worktree hoặc bản clone riêng tại `<hash>`, review theo checklist, ghi `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B, commit file REVIEW. Không sửa code.
-4. **Người dùng** nhắn ChatGPT: `Đọc review <MÃ_NHÓM>`. ChatGPT sửa, cập nhật PLAYBOOK, commit mới; quay lại bước 2 cho tới khi review không còn lỗi mức Cao.
+1. **Agent code** đọc sheet, viết code cho nhóm TC, chạy thử và ghi `handoff/<MÃ_NHÓM>.md` theo mẫu A. Chạy `:tests:secretScan` rồi commit code và bàn giao cùng nhau.
+2. **Agent review** nhận hash, checkout đúng commit ở worktree riêng, đọc lại sheet và kiểm theo checklist. Chạy compile, test nhóm và `:tests:secretScan`. Ghi kết luận Đạt hoặc Cần sửa rồi commit riêng file `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B.
+3. Khi cần sửa, **agent code** xử lý từng mục hoặc ghi rõ blocker, cập nhật bàn giao và chuyển hash mới cho **agent review**. Ghi từng lượt review trong cùng file.
+4. Báo người dùng hash code, hash review, kết quả test, kết quả quét và điểm cần chốt. Push theo yêu cầu của người dùng.
 
 ## Bàn giao TCDASH cho tích hợp
 
@@ -26,7 +26,7 @@ Ngày: <dd/mm/yyyy> · Đọc sheet lúc: <giờ> · Dòng sheet: <đầu>–<cu
 
 ## Testcase
 Topic review đọc được Google Sheet: chỉ ghi danh sách TC_ID, dòng sheet và giờ đọc; topic review tự đọc sheet (cách đọc ở AGENTS.md, mục Test structure) và báo nếu sheet đã đổi sau giờ đó.
-Topic review chưa đọc được sheet: chép nguyên cột B–I — Pre-condition chung của nhóm (nếu có), rồi mỗi TC 1 khối:
+Topic review chưa đọc được sheet: ghi Pre-condition chung (nếu có), rồi trích cột B–I theo từng TC. Chỉ ghi địa chỉ ô đối với mật khẩu, token và dữ liệu nhạy cảm:
 ### <TC_ID> · <Scenario Type>
 **Test Scenario:** … · **Pre-condition:** … · **Data input:** … · **Steps:** … · **Expected result:** …
 (nội dung nhiều dòng đặt trong khối ``` để giữ nguyên xuống dòng)
@@ -58,6 +58,7 @@ gradlew.bat :tests:test --tests "<…>"
 - `gradlew.bat :tests:secretScan` ra "Secret scan: đạt" trên commit được review và sau lượt chạy test (AGENTS.md, mục Bảo mật).
 
 ### Luồng code
+- Kiểm tra code trùng, boilerplate và lớp trung gian thừa. Dùng lại helper và page object hiện có khi đúng hành vi. Đặt tên theo thao tác để thấy rõ thứ tự các bước và điều kiện chờ.
 - Test class không gọi `Page`, `Locator` trực tiếp; page object không chứa assertion.
 - Không `Thread.sleep`; chờ bằng `waitFor`, `waitForURL`, `waitForCondition` (PB-002).
 - Mỗi test độc lập, không phụ thuộc thứ tự chạy; setup và teardown dọn đúng, kể cả khi test lỗi giữa chừng.

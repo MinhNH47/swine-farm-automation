@@ -62,7 +62,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         val row = rowForDetection(detection)
         val severity = column(row, SEVERITY)?.locator("span").firstVisible() ?: return null
         val status = column(row, STATUS)?.locator("span").firstVisible() ?: return null
-        return Labels(severity.innerText().trim(), status.innerText().trim(), colors(severity), colors(status))
+        return Labels(severity.innerText().trim(), status.innerText().trim(), labelColors(severity), labelColors(status))
     }
 
     fun rowSeverities(): List<String> = dataRows().all().map { columnLines(it, SEVERITY).joinToString(" ") }
@@ -117,7 +117,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun summaryHeadings(): Locator = page.getByRole(AriaRole.HEADING)
         .filter(Locator.FilterOptions().setHasText(SUMMARY_VALUE)).filter(Locator.FilterOptions().setVisible(true))
 
-    private fun colors(label: Locator): List<CssColor.Rgba> =
+    private fun labelColors(label: Locator): List<CssColor.Rgba> =
         listOf(effectiveBackground(label), colorOf(label, "color"))
 
     private fun filterButton(label: String): Locator =
@@ -229,6 +229,92 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun codeLink(row: Locator): Locator =
         row.getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(EVENT_CODE))
 
+
+    data class RowFields(val severity: String, val type: String, val zone: String, val status: String)
+
+    data class Colors(val background: CssColor.Rgba, val text: CssColor.Rgba)
+
+    data class ButtonState(val disabled: Boolean, val opacity: Double, val colors: Colors)
+
+    data class TableColors(
+        val renderedHeader: String,
+        val header: Colors,
+        val rowBackground: CssColor.Rgba,
+        val rowBorder: CssColor.Rgba,
+        val rowBorderWidth: Double,
+    )
+
+    fun waitForEvent(marker: String, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean =
+        appears(rowForDetection(marker), timeoutMs)
+
+    fun fields(marker: String): RowFields {
+        val cells = rowForDetection(marker).getByRole(AriaRole.CELL).allInnerTexts()
+        return RowFields(cells[2], cells[3], cells[4], cells[8])
+    }
+
+    fun setResolved(marker: String) = button(rowForDetection(marker), RESOLVED).click()
+
+    fun setFalsePositive(marker: String) = button(rowForDetection(marker), MARK_FALSE_POSITIVE).click()
+
+    fun waitForStatus(marker: String, status: String): Boolean =
+        appears(rowForDetection(marker).getByRole(AriaRole.CELL, Locator.GetByRoleOptions().setName(status).setExact(true)))
+
+    /** PoC: đọc nhãn lọc đang chọn, gồm 2 dropdown mức và trạng thái. */
+    fun selectedFilters(): List<String> =
+        page.locator("select").evaluateAll("els => els.slice(0, 2).map(e => e.selectedOptions[0]?.textContent.trim())")
+            .let { it as List<*> }.map { it.toString() }
+
+    fun noSelection(): Boolean = page.getByRole(AriaRole.TABLE).locator("input[type=checkbox]:checked").count() == 0
+
+    fun resolvedButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), RESOLVED))
+
+    fun bulkActionsStayDisabled(): Boolean = listOf(RESOLVE_SELECTED, MARK_FALSE_POSITIVE).all { name ->
+        val action = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name).setExact(true))
+            .filter(Locator.FilterOptions().setHasText(name))
+        val before = stateOf(action)
+        if (!before.disabled) return@all false
+        action.scrollIntoViewIfNeeded()
+        val box = boxOf(action) ?: return@all false
+        val x = box.x + box.width / 2
+        val y = box.y + box.height / 2
+        page.mouse().move(x, y)
+        val hovered = stateOf(action)
+        page.mouse().click(x, y)
+        val unchanged = noSelection() && !page.getByRole(AriaRole.DIALOG).first().isVisible
+        kotlin.math.abs(before.opacity - DISABLED_OPACITY) <= 0.01 && before == hovered && unchanged
+    }
+
+    fun badgeColors(marker: String, label: String): Colors =
+        colors(rowForDetection(marker).getByText(label, Locator.GetByTextOptions().setExact(true)))
+
+    fun tableColors(): TableColors {
+        val header = page.getByRole(AriaRole.COLUMNHEADER, Page.GetByRoleOptions().setName(EVENT_ID))
+        val row = dataRows().first()
+        val firstCell = row.getByRole(AriaRole.CELL).first()
+        val line = if (borderWidth(firstCell) > 0) firstCell else row
+        val text = header.innerText().let {
+            if (header.evaluate("e => getComputedStyle(e).textTransform") == "uppercase") it.uppercase() else it
+        }
+        return TableColors(
+            text,
+            Colors(effectiveBackground(header), colorOf(header, "color")),
+            effectiveBackground(firstCell),
+            colorOf(line, "border-bottom-color"),
+            borderWidth(line),
+        )
+    }
+
+    private fun borderWidth(locator: Locator): Double =
+        (locator.evaluate("e => parseFloat(getComputedStyle(e).borderBottomWidth) || 0") as Number).toDouble()
+
+    private fun stateOf(locator: Locator): ButtonState =
+        ButtonState(locator.isDisabled, (locator.evaluate("e => Number(getComputedStyle(e).opacity)") as Number).toDouble(), colors(locator))
+
+    private fun colors(locator: Locator): Colors = Colors(colorOf(locator, "background-color"), colorOf(locator, "color"))
+
+    private fun button(row: Locator, name: String): Locator =
+        row.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name).setExact(true))
+
     // ── Locator (theo aria snapshot) ──────────────────────────────────────────
 
     /** Dòng dữ liệu: row có cell (bỏ dòng tiêu đề). */
@@ -258,6 +344,10 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
         private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")
         private val EVENT_CODE = Pattern.compile("^EVT-[A-Za-z0-9-]+$")
+        const val NEW_EVENTS = "New Events"
+        const val DISABLED_OPACITY = 0.4
+        private const val EVENT_ID = "Event ID"
+        private const val RESOLVE_SELECTED = "Resolve Selected"
         private val VIEW_NAME = Pattern.compile("^(View Evidence|Xem bằng chứng)$", Pattern.CASE_INSENSITIVE)
 
         /** Thời gian chờ mặc định khi mở trang chi tiết (TC: tối đa 5 giây). */

@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `tclang`, xem `handoff/TCLANG.md`. TCNAV xem `handoff/REVIEW_TCNAV_N2_N4.md`.
+Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -8,8 +8,8 @@ Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `t
 
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
-- Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
-- TCLOG (Login & Session, 31 TC): code trên nhánh `tclog-n2-n5` ở worktree `SwineFarm-review`. Đã đối chiếu sheet sau khi sửa TCLOG_005 và đánh lại TCLOG_031. Kết quả hiện tại và phạm vi còn mở ở `handoff/TCLOG_N2_N5.md`, mục "Đã xử lý review".
+- Mỗi yêu cầu viết automation cho một module có hai agent theo AGENTS.md.
+- TCLOG có 31 TC. Review lượt 3 còn R2 tại TCLOG_026. Xem handoff/REVIEW_TCLOG_N1_N5.md.
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
@@ -26,6 +26,8 @@ Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `t
 | `84fe50a` | Report Allure HTML (plugin `io.qameta.allure` 4.3.1, Allure 2.46.2); sửa chờ chuyển màu nút ngôn ngữ (TCUXUI_004, PB-009); file bàn giao `handoff/TCUXUI_N1.md` |
 | `50ea3d2` | ChatGPT automate TCLOG_001–007 (`LoginSessionTest`, `LoginPage`, `UserApiClient`, `LoginResponseSpec`); bàn giao `handoff/TCLOG_N1.md` |
 | (02/12) | Rà chất lượng code: `BasePage.waitUntil` gộp `waitUntilTrue`; `LoginPage.login` (nuốt `TimeoutError`) gộp vào `loginAndWait`; đọc JSON gom về `api/spec` (`LoginResponseSpec`, `UserListSpec`, `JsonFields`); nhóm màu vào `CssColor.Rgba` (`isRed`, `isGray`, `isDark`, `isBlue`); hình học vào `tests/support/Boxes.kt`; `AppTest.userDirectory`, `assertColor`; `BaseApiClient` che lỗi mạng (PB-018); `SF_URL` bắt buộc, `codegen` đọc qua `EnvConfig`; bỏ áp plugin Kotlin 2 lần; thêm `core/tools/SecretScan` (PB-017) |
+| `1cd04e3` | Khôi phục dữ liệu biên TCLOG_013 theo sheet, sắp xếp hàm public của `LayoutPage` và tắt ảnh, video cho TCLOG. Đã push nhánh `tclog-n2-n5`, xác minh cùng hash ở repo 47 (công ty) và 8885 (cá nhân). `Secret scan: đạt`. |
+| `1e1560c` | Báo cáo `handoff/REVIEW_TCLOG_N1_N5.md`, mục Lượt 3. Commit review cục bộ ở worktree `SwineFarm-claude`. |
 
 ## 3. Trạng thái code
 
@@ -81,11 +83,12 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 
 ## 5. Quy trình Claude ↔ Codex
 
-- Vai trò, mẫu bàn giao, checklist review: `handoff/README.md`.
-- Claude làm ở `D:\Java\Project\SwineFarm`; Codex làm ở worktree `D:\Java\Project\SwineFarm-review` (cùng repo, mở bằng cửa sổ IntelliJ thứ 2). `.env` đã chép sang worktree; đổi `.env` thì chép lại.
-- Prompt khởi động session Codex: `handoff/PROMPT_CODEX.md`.
-- **Đang chờ:** Codex review commit mới nhất của `master` (code giống `84fe50a`) theo `handoff/TCUXUI_N1.md`, ghi `REVIEW_TCUXUI_N1.md` trong worktree. Claude đọc tại `D:\Java\Project\SwineFarm-review\docs\automation\handoff\REVIEW_TCUXUI_N1.md`.
-- **Codex đọc Google Sheet:** đang cấu hình. Khi Codex đọc được, file bàn giao chỉ cần TC_ID, dòng sheet và thời điểm đọc (xem `handoff/README.md`, mẫu A).
+## 5. Quy trình code và review
+
+- `AGENTS.md` quy định phân vai. `handoff/README.md` có mẫu bàn giao và checklist review.
+- TCLOG dùng `D:\Java\Project\SwineFarm-review` cho code và `D:\Java\Project\SwineFarm-claude` cho review.
+- TCNAV dùng nhánh module và hai worktree riêng. Agent code kiểm tra baseline đã commit và tình trạng worktree trước khi bắt đầu.
+- Hai agent đọc Testcases độc lập. File bàn giao ghi TC_ID, dòng sheet và thời điểm đọc.
 
 ## 6. Hàm, file đã xóa vì chưa dùng — khôi phục hoặc viết lại khi TC cần
 
@@ -123,14 +126,14 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. TCLOG chờ review lại nhánh `tclog-n2-n5`. TCLOG_026 còn phạm vi `partial`. Đã khôi phục dữ liệu 30/31 ký tự của TCLOG_013 theo Testcases trên cấu hình mới và chạy Pass. TCLOG tắt ảnh lỗi, frame trace và video theo PB-039. TCLOG_010 cần hai tài khoản Operator ở đúng biên. TCLOG_018–019 chạy riêng sau khi xác nhận TTL.
+8. Chờ Rin chốt phạm vi nghiệm thu R2 của TCLOG_026. Bước 2–5 và Request 1–2 nguyên văn sheet chưa được tự động hóa, TC vẫn có tag `partial`.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 
 ## 8. Bắt đầu topic viết TC
 
 1. Đọc file này, `PLAYBOOK.md`, `handoff/README.md`.
-2. Đã có `REVIEW_TCUXUI_N1.md` thì xử lý review trước (sửa hoặc ghi lý do vào `TCUXUI_N1.md`, commit, nhắn Codex kiểm lại).
-3. Đọc TC nhóm tiếp theo trên sheet (cách đọc ở `AGENTS.md`, mục Nguồn TC); khôi phục hoặc viết lại hàm ở mục 6 khi TC cần.
-4. Xong nhóm: chạy, ghi `runs/<yyyymmdd-hhmm>/`, viết file bàn giao, commit, nhắn Codex.
-5. Cập nhật file này khi xong mỗi nhóm.
+2. Giao một agent code và một agent review. Đọc bàn giao và review của nhóm trước trong cùng module nếu có.
+3. Agent code đọc nhóm tiếp theo trên sheet theo `AGENTS.md`. Khôi phục hoặc viết lại hàm ở mục 6 khi TC cần.
+4. Xong nhóm, agent code chạy kiểm, viết bàn giao, cập nhật file này và chuyển hash commit cho agent review.
+5. Agent review kiểm đúng hash trong worktree riêng, ghi kết quả và các mục cần xử lý.

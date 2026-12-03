@@ -3,10 +3,37 @@ package com.nextrobotics.swinefarm.pages.camera
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import java.util.regex.Pattern
 
 class CameraManagementPage : BasePage() {
+    private val layout = LayoutPage()
+
+    data class ButtonStyle(
+        val background: CssColor.Rgba,
+        val text: CssColor.Rgba,
+        val border: CssColor.Rgba,
+        val icon: CssColor.Rgba?,
+    )
+
+    fun refreshStyle(): ButtonStyle = style(page.getByRole(
+        AriaRole.BUTTON, Page.GetByRoleOptions().setName("Refresh All").setExact(true),
+    ))
+
+    fun addStyle(): ButtonStyle = style(
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(Pattern.compile("^(Add|Add Camera)$", Pattern.CASE_INSENSITIVE)))
+            .or(page.locator("button:has(svg.lucide-plus)").and(page.getByRole(AriaRole.BUTTON))),
+    )
+
+    fun firstCamera(): String? {
+        val row = page.getByRole(AriaRole.ROW).filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL))).first()
+        if (!appears(row)) return null
+        return row.getByRole(AriaRole.CELL).allInnerTexts().firstOrNull { it.isNotBlank() }?.trim()
+    }
+
     fun cameraIdentity(name: String, zone: String): List<String> {
         val row = cameraRow(name).filter(Locator.FilterOptions().setHas(
             page.getByText(zone, Page.GetByTextOptions().setExact(true)),
@@ -25,7 +52,7 @@ class CameraManagementPage : BasePage() {
 
     fun total(): Int? {
         val label = page.getByText(TOTAL_LABEL, Page.GetByTextOptions().setExact(true))
-        if (!label.isVisible) return null
+        if (!label.isVisible) return layout.metricNumber(TOTAL_LABEL_EN)
         return (label.evaluate(
             """e => {
                 for (let box=e.parentElement,i=0; box && i<4; box=box.parentElement,i++) {
@@ -67,15 +94,44 @@ class CameraManagementPage : BasePage() {
 
     private fun cameraRow(cameraId: String): Locator =
         page.getByRole(AriaRole.ROW, Page.GetByRoleOptions().setIncludeHidden(true)).filter(Locator.FilterOptions().setHas(
-            page.getByText(cameraId, Page.GetByTextOptions().setExact(true)),
+            page.getByText(cameraId, Page.GetByTextOptions().setExact(true))
+                .or(page.getByRole(AriaRole.CELL, Page.GetByRoleOptions().setName(cameraId).setExact(true))),
         ))
+
+    fun dialogOpen(): Boolean = dialog().isVisible
+
+    fun dialogBox(): BoundingBox? = boxOf(dialog())
+
+    fun deleteStyle(): ButtonStyle = style(confirmButton())
+
+    fun cancelStyle(): ButtonStyle = style(cancelButton())
+
+    fun actionPositions(): Pair<BoundingBox?, BoundingBox?> = boxOf(cancelButton()) to boxOf(confirmButton())
+
+    fun cancelDelete() = cancelButton().click()
+
+    private fun style(button: Locator): ButtonStyle {
+        val icon = button.locator("svg").first()
+        return ButtonStyle(
+            colorOf(button, "background-color"), colorOf(button, "color"), colorOf(button, "border-top-color"),
+            if (icon.isVisible) colorOf(icon, "color") else null,
+        )
+    }
+
+    private fun dialog(): Locator = page.getByRole(AriaRole.DIALOG).or(page.getByRole(AriaRole.ALERTDIALOG))
+
+    private fun confirmButton(): Locator = dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE_CAMERA))
+
+    private fun cancelButton(): Locator =
+        dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Cancel").setExact(true))
 
     companion object {
         const val PATH = "/camera-management"
         const val TITLE_VI = "Quản lý camera"
         const val DELETE_TITLE = "Xoá camera này?"
         private const val TOTAL_LABEL = "Tổng camera"
-        private val DELETE_CAMERA = Pattern.compile("^(Xoá|Xóa) camera$", Pattern.CASE_INSENSITIVE)
+        private const val TOTAL_LABEL_EN = "Total Cameras"
+        private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*)?[\d,.]+\s+camera(?:s)?$""", Pattern.CASE_INSENSITIVE)
         private val NUMBER = Regex("""\d[\d,.]*""")
     }

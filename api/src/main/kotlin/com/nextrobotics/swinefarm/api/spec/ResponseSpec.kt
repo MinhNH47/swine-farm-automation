@@ -12,6 +12,12 @@ import com.google.gson.JsonObject
  */
 object ResponseSpec {
 
+    fun integerField(json: JsonElement?, key: String): Int? {
+        val primitive = json?.takeIf { it.isJsonObject }?.asJsonObject?.get(key)
+            ?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
+        return primitive?.takeIf { it.isNumber }?.asString?.toIntOrNull()
+    }
+
     private val LIST_KEYS = listOf("items", "data", "events", "results", "content", "rows", "users", "cameras")
 
     /** Danh sách object: body là mảng, hoặc mảng đầu tiên trong object (ưu tiên `items`, `data`…). */

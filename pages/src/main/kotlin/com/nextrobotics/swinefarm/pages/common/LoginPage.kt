@@ -50,6 +50,16 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     /** true khi form đăng nhập đang hiển thị (không chờ). */
     fun isFormVisible(): Boolean = passwordInput().isVisible
 
+    fun waitOnLoginPage(): Boolean = waitForPath(PATH) && waitForForm()
+
+    fun credentialsFitViewport(): Boolean =
+        listOf(usernameInput(), passwordInput(), submitButton()).all { control ->
+            control.isVisible && control.evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                return r.left >= -1 && r.right <= innerWidth + 1 && r.width > 0 && r.height > 0;
+            }""") == true
+        }
+
     /** Ghi lại trạng thái storage trước khi script ứng dụng chạy; đọc bằng [initialStorageWasClear]. */
     fun openFresh(): LoginPage {
         page.addInitScript("""(() => {

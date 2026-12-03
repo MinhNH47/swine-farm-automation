@@ -2,13 +2,16 @@ package com.nextrobotics.swinefarm.tests.uxui
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
+import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
+import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.ACTIVE_BG
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.ACTIVE_TEXT
@@ -530,7 +533,13 @@ class LayoutUxUiTest : AppTest() {
             { assertNotNull(sidebarText, "Ảnh không có ô số cạnh chữ AI Events") },
             {
                 val colors = sidebarText?.let { navBar.menuItemBadgeColors("AI Events", it) }
-                assertTrue(colors != null && (colors.first.isRed || colors.second.isRed)) { "Ô số cạnh AI Events không có màu đỏ: $colors" }
+                assertColor(BellPanel.BADGE_BACKGROUND, colors?.second, "Nền badge cạnh AI Events")
+                assertColor(BellPanel.BADGE_COLOR, colors?.first, "Chữ badge cạnh AI Events")
+            },
+            {
+                val badge = BellPanel().badge()
+                assertColor(BellPanel.BADGE_BACKGROUND, badge?.background, "Nền badge chuông")
+                assertColor(BellPanel.BADGE_COLOR, badge?.color, "Chữ badge chuông")
             },
         )
 
@@ -696,7 +705,7 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_012") @Tag("EdgeCase") @Tag("Windows")
-    @DisplayName("TCUXUI_012 Xác minh trạng thái default của sidebar được giữ khi chuyển trang, F5, hoặc đăng nhập lại.")
+    @DisplayName("TCUXUI_012 Sidebar mặc định mở rộng khi chuyển trang, F5, Reload và đăng nhập lại")
     fun TCUXUI_012() {
         loginAs()
 
@@ -720,17 +729,115 @@ class LayoutUxUiTest : AppTest() {
         assertDefaultSidebar("Bước 5", "/users")
 
         // Bước 6
+        navBar.reload()
+        assertDefaultSidebar("Bước 6", "/users")
+
+        // Bước 7
         navBar.logout()
         assertAll(
-            "Bước 6",
+            "Bước 7",
             { assertTrue(navBar.waitForPath("/login", 10_000)) { "Không về /login sau đăng xuất" } },
             { assertTrue(loginPage.waitForForm()) { "Không thấy form đăng nhập" } },
         )
 
-        // Bước 7
+        // Bước 8
         val again = loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN), 10_000)
-        assertTrue(again) { "Bước 7: Đăng nhập lại không rời khỏi /login" }
-        assertDefaultSidebar("Bước 7", "/")
+        assertTrue(again) { "Bước 8: Đăng nhập lại không rời khỏi /login" }
+        assertDefaultSidebar("Bước 8", "/")
+    }
+
+    @Test
+    @Tag("TCUXUI_025") @Tag("SecurityPermissionCase") @Tag("Windows")
+    @UiLanguage("")
+    @DisplayName("TCUXUI_025 Farm Manager, Pigpro, Operator có đủ mục sidebar và mở được các trang")
+    fun TCUXUI_025() {
+        val roles = listOf(Role.FARM_MANAGER to "Farm Manager", Role.PIGPRO to "Pigpro", Role.OPERATOR to "Operator")
+        val accounts = roles.map { credentialsOf(it.first) }
+        loginPage.openFresh()
+        assertTrue(loginPage.initialStorageWasClear(), "Pre-condition: đã có khóa token hoặc ngôn ngữ")
+        roles.zip(accounts).forEachIndexed { index, (role, credentials) ->
+            val step = index * 3 + 1
+            val roleLabel = role.second
+            assertTrue(loginPage.loginAndWait(credentials) && layout.waitForPath("/") && layout.waitForBell() && !loginPage.isFormVisible(),
+                "Bước $step: chưa đăng nhập thành công bằng $roleLabel")
+            assertTrue(navBar.waitForSidebar(), "Bước $step: thiếu sidebar cho $roleLabel")
+            navBar.waitUntil(10_000) { navBar.menuNames().size >= MENU_EN.size }
+            assertAll("Bước $step",
+                { assertEquals(roleLabel, navBar.accountCard().role, "Nhóm quyền") },
+                { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách menu") },
+                { assertTrue(MENU_EN.all(navBar::menuIsAvailable), "Có mục menu bị ẩn, mờ hoặc bất hoạt") },
+                { assertTrue(navBar.isLogoutVisible() && navBar.accountCardBox() != null, "Thiếu thẻ tài khoản và nút đăng xuất") },
+            )
+
+            val shellIssues = mutableListOf<String>()
+            val problems = MENU_EN.flatMap { name ->
+                val visit = openFromSidebar(name, shellIssues)
+                listOfNotNull(visit.problem?.let { "$name: $it" },
+                    if (layout.showsAccessDenied()) "$name: báo không có quyền" else null)
+            }
+            assertAll("Bước " + (step + 1),
+                { assertTrue(problems.isEmpty(), problems.joinToString()) },
+                { assertTrue(shellIssues.isEmpty(), shellIssues.joinToString()) },
+            )
+            if (role.first != Role.OPERATOR) {
+                navBar.logout()
+                assertTrue(loginPage.waitOnLoginPage(), "Bước " + (step + 2) + ": chưa về form đăng nhập")
+            }
+        }
+        navBar.clickMenu("User Management")
+        assertAll("Bước 9",
+            { assertTrue(layout.waitForPath("/users"), "Chưa mở User Management") },
+            { assertTrue(layout.addUserVisible(), "Thiếu nút Add User") },
+            { assertTrue(layout.addUserDisabled(), "Nút Add User phải bất hoạt với Operator") },
+        )
+        layout.tryAddUser()
+        assertFalse(layout.dialogVisible(), "Bước 9: mở hộp Add User từ nút bất hoạt")
+        val response = EventApiClient(tokenOf(Role.OPERATOR)).use { it.unreadCount() }
+        assertAll("Bước 10",
+            { assertEquals(200, response.status, "GET /api/events/unread-count") },
+            { assertTrue((EventResponseSpec.count(response) ?: -1) >= 0, "Body có count hợp lệ") },
+        )
+    }
+
+    @Test
+    @Tag("TCUXUI_033") @Tag("EdgeCase") @Tag("Windows")
+    @DisplayName("TCUXUI_033 Sidebar desktop mở rộng lại sau F5, Reload, mở tab mới và đăng nhập lại")
+    fun TCUXUI_033() {
+        loginAs()
+        navBar.clickMenu("User Management")
+        assertTrue(navBar.waitForPath("/users"), "Bước 1: chưa mở User Management")
+        collapseAndCheck(1)
+
+        navBar.reload()
+        assertDefaultSidebar("Bước 2", "/users")
+
+        collapseAndCheck(3)
+        navBar.reload()
+        assertDefaultSidebar("Bước 3", "/users")
+
+        collapseAndCheck(4)
+        openNewTab()
+        layout.navigate(EventsPage.PATH)
+        assertDefaultSidebar("Bước 4", EventsPage.PATH)
+        switchToTab(0)
+        assertTrue(navBar.isCollapsed(), "Bước 4: sidebar tab đầu vẫn thu gọn")
+        switchToTab(1)
+
+        collapseAndCheck(5)
+        navBar.logout()
+        assertTrue(loginPage.waitOnLoginPage(), "Bước 5: chưa về " + LoginPage.PATH)
+
+        assertTrue(loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN)), "Bước 6: chưa đăng nhập lại")
+        assertDefaultSidebar("Bước 6", "/")
+    }
+
+    private fun collapseAndCheck(step: Int) {
+        navBar.collapse()
+        assertAll("Bước $step",
+            { assertTrue(navBar.isCollapsed(), "Sidebar còn mở rộng") },
+            { assertEquals("Expand sidebar", navBar.toggleButtonName(), "Nút trên thanh icon") },
+            { assertTrue(navBar.visibleMenuLabels().all { it.isBlank() }, "Còn chữ mục menu") },
+        )
     }
 
     /**

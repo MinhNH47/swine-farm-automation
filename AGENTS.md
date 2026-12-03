@@ -2,13 +2,14 @@
 
 ## Bắt đầu topic, phiên mới
 - Đọc `docs/automation/TRANG_THAI.md` (tiến độ, kết quả test, việc đang chờ, hàm đã xóa cần khôi phục), rồi `docs/automation/PLAYBOOK.md`.
+- Với Testcases hoặc Review UI, theo mục “Đồng bộ thay đổi giữa IntelliJ và app chat” để lấy phần mới của module từ mốc bàn giao trước.
 
 ## Phân vai
-- Từ 02/12/2026 mỗi module có 2 topic:
-  - **Topic code — ChatGPT**: đọc TC trên Google Sheet, viết và sửa code, chạy thử, viết file bàn giao `docs/automation/handoff/<MÃ_NHÓM>.md` (mẫu A), commit trên nhánh của module (không push), giữ `docs/automation/PLAYBOOK.md` và `docs/automation/TRANG_THAI.md`.
-  - **Topic review — Claude**: review commit được báo (bảo mật, luồng code, logic, đối chiếu từng bước với sheet), chạy test kiểm chứng, phân loại TC lỗi, kết luận Đạt / Cần sửa và giao việc tiếp theo trong `docs/automation/handoff/REVIEW_<MÃ_NHÓM>.md` (mẫu B). Không sửa code của topic code; chỉ commit file REVIEW. Đề xuất cho PLAYBOOK ghi trong file REVIEW.
-- Tạm thời từ 02/12/2026 (Claude nghỉ): ChatGPT làm cả topic code và topic review theo `docs/automation/handoff/PROMPT_CHATGPT_SOLO.md`, vẫn tách bước code và bước review.
-- Mỗi topic dùng 1 worktree riêng. Topic review không checkout, không chạy Gradle trong worktree của topic code đang làm dở (chạy kiểm ở worktree hoặc bản clone riêng).
+- Mỗi yêu cầu viết automation TC cho một module dùng đúng hai agent, một agent code và một agent review độc lập.
+  - **Agent code** đọc Testcases trên Google Sheet, viết và sửa code, chạy kiểm, cập nhật `docs/automation/PLAYBOOK.md`, `docs/automation/TRANG_THAI.md` và bàn giao theo mẫu A tại `docs/automation/handoff/<MÃ_NHÓM>.md`. Chạy `:tests:secretScan` trước khi commit code và bàn giao trên nhánh module.
+  - **Agent review** đọc sheet độc lập, kiểm đúng commit bàn giao trên worktree riêng, đối chiếu từng bước, dữ liệu và Expected. Rà code smell, boilerplate, luồng thực thi, logic assertion và bảo mật. Chạy test kiểm chứng và `:tests:secretScan`, phân loại lỗi, ghi kết luận Đạt hoặc Cần sửa trong `docs/automation/handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B. Chỉ sửa và commit file REVIEW.
+- Mỗi agent dùng worktree riêng. Agent review chạy Gradle ở worktree review sau khi agent code bàn giao commit. Xếp lịch riêng các lượt test dùng chung dữ liệu tài khoản (PB-012).
+- Khi kết luận Cần sửa, agent code xử lý hoặc ghi rõ điểm còn vướng rồi chuyển commit mới cho agent review. Báo hash code, hash review, kết quả kiểm chứng và các mục cần người dùng chốt. Push khi người dùng yêu cầu.
 - Quy trình bàn giao, mẫu file và checklist review: `docs/automation/handoff/README.md`.
 
 ## Công nghệ
@@ -21,9 +22,9 @@
 - Page object: suffix Page.kt, không chứa assertion
 
 ## Test structure
-- Nguồn TC: Google Sheet Swine Farm TestCases, tab Testcases, cột B–I; mỗi TC 1 hàm test, @Tag và @DisplayName là TC_ID.
+- Nguồn TC: [Swine Farm TestCases — tab Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588), cột B–I; mỗi TC 1 hàm test, @Tag và @DisplayName là TC_ID.
   - spreadsheetId `1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k`; sheet online luôn là bản mới nhất.
-  - Đọc `Testcases!A1:A` để tìm dòng header (ô A = `TC_ID`, hiện là dòng 29) và dòng đầu, dòng cuối của module; rồi chỉ đọc `Testcases!A<đầu>:I<cuối>` (thêm tới cột Y nếu cần kết quả ROUND 1 ở R–Y).
+  - Khi làm nhóm mới hoặc vị trí dòng đã dịch, dùng cột A để xác định header (`TC_ID`) và dòng đầu/cuối của nhóm. Sau đó chỉ đọc A–I của nhóm cần làm (đọc thêm R–Y nếu cần kết quả ROUND 1). Khi nối tiếp một thay đổi đã có bàn giao, xác nhận TC_ID ở các dòng được chỉ ra và chỉ mở rộng phạm vi khi cần.
   - Cột: A TC_ID, B Feature Module, C Scenario Type, D OS, E Test Scenario, F Pre-condition, G Data input, H Steps, I Expected result.
 - Scenario Type → thêm @Tag("HappyCase") / @Tag("NegativeCase")...
 
@@ -39,8 +40,15 @@
 - Từ 01/12/2026 sửa thẳng trên Google Sheet, không xuất CSV đề xuất (thư mục `requirements/sync/` chỉ còn lịch sử).
 - Trước khi ghi: đọc lại ô, so với nội dung đã đối chiếu; ô đã đổi thì dừng, báo người dùng.
 - Ghi bằng `update_values`, hoặc `update_spreadsheet` (`updateCells`, `fields: userEnteredValue` để giữ định dạng). Sau khi ghi, đọc lại từng ô.
-- Ghi mỗi lần sửa vào `docs/automation/requirements/CHANGELOG.md` (ô, trước → sau, lý do).
+- Sau khi đọc lại khớp, ghi thay đổi vào nhật ký theo quy trình bên dưới (ô, trước → sau, lý do).
 - Điểm cần người dùng chốt (đổi nghĩa requirement, bỏ hoặc thêm TC) thì hỏi trước, không tự ghi.
+
+## Đồng bộ thay đổi giữa IntelliJ và app chat
+
+- Claude và ChatGPT dùng chung hai Google Sheet ở trên. Chi tiết thay đổi nằm ở [`docs/automation/requirements/CHANGELOG.md`](docs/automation/requirements/CHANGELOG.md). [Tab 06 Lịch sử thay đổi của Review UI v2](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593) là nơi tra cứu chung khi phiên chat không có repo hoặc repo đang ở bản cũ.
+- Phiên sửa giữ một mã thay đổi cho cả quyết định, các ô trên hai sheet và phần viết lại automation nếu có. Đầu mối bàn giao cập nhật cùng mã sau khi đọc lại sheet, commit code và có kết luận review. Ghi rõ phần còn chờ và việc tiếp theo. Phiên app có quyền ghi sheet nhưng thiếu quyền repo ghi `Chờ ghi MD` để phiên IDE bổ sung.
+- Phiên tiếp nhận tìm mục mới theo module, TC_ID, Req ID hoặc mã thay đổi kể từ mốc đã đọc. Dùng các địa chỉ ô và ID trong mục đó để đọc đúng phần liên quan trên sheet live. Khi dòng dịch, dò lại ID ở cột A của tab tương ứng. Review vẫn đọc độc lập các TC thuộc phạm vi bàn giao.
+- Giữ một phiên ghi cho cùng phạm vi tại một thời điểm. Nếu nội dung đã đổi từ lúc đối chiếu, dừng ghi vào ô xung đột và báo Rin bằng mã thay đổi, ID và ô cụ thể. Xem mẫu ghi và cách nối tiếp trong `CHANGELOG.md`.
 
 ## Chạy test
 - Chạy 1 class: `gradlew.bat :tests:test --tests "*LayoutUxUiTest"`; 1 TC: `--tests "*LayoutUxUiTest.TCUXUI_001"`.

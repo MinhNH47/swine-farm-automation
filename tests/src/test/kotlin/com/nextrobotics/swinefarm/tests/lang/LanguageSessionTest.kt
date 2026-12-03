@@ -36,7 +36,9 @@ class LanguageSessionTest : LanguageTest() {
     fun TCLANG_001() {
         loginAs()
         dashboardIn(1, vi = false)
-        assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.metricValues(DASH_METRICS_EN).all { it != null } },
+        assertTrue(dashboard.waitUntil(TIMEOUT) {
+            dashboard.metricValues(DASH_METRICS_EN).all { it?.firstOrNull()?.isDigit() == true }
+        },
             "Bước 1: số của 4 box Dashboard đã tải")
         val numbers = dashboard.metricValues(DASH_METRICS_EN)
         val document = layout.documentIdentity()

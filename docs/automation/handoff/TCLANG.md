@@ -47,18 +47,6 @@ Compile đạt. Ba nhóm chạy headless nối tiếp. Secret scan đạt 4 khó
 
 | TC_ID | Kết quả | Ghi chú |
 |---|---|---|
-| R1, R10 | Sửa | Đọc toàn bộ nhãn trục hoành và tìm tỷ lệ bằng đúng nhãn EN/VI của box. |
-| R2 | Sửa | Kiểm sự hiện diện của đơn vị rồi so chính xác đơn vị EN được dev xác nhận. |
-| R3 | Sửa | So email UI với đúng trường email API và so họ tên từng dòng. |
-| R4 | Sửa | So tọa độ gốc theo từng thành phần, gồm nhãn và ô nhập riêng. |
-| R5 | Sửa | Báo kết quả so tập tên khóa bằng boolean, dùng thông báo an toàn khi điền cả hai trường login. |
-| R6 | Sửa | Duyệt tab từng ứng dụng theo DOM xác minh, mở lọc nâng cao và kiểm lựa chọn khi đang mở. |
-| R7 | Sửa | Xác nhận vai trò Operator từ API trước khi kiểm thẻ UI. |
-| R8 | Sửa | Kiểm cả số lựa chọn và tập nhãn để phát hiện trùng. |
-| R9 | Sửa | Yêu cầu số Dashboard có hiển thị, kiểm vị trí nhãn và thẻ tài khoản trong viewport. |
-| R11 | Sửa | Chọn tab Xác minh khuôn mặt trong bước 4, giới hạn nút pipeline trong khối thiết lập và kiểm bản quyền ở chân trang. |
-| R12 | Sửa | Dùng bộ đọc màu CSS và lấy mẫu cặp nền theo từng frame. |
-| R13 | Sửa | Đọc tổng trong header chuông, giữ dấu cộng và so thứ tự path event. |
 | 001, 005, 006, 008, 009, 011 | Pass | 005 dùng hồ sơ lưu trên đĩa. 006 đạt HTTP 200 và hai tên khóa. |
 | 002 | Blocked | Pre-condition bước 1 thiếu `SF_CAMERA_ID`. |
 | 003 | Fail | Bước 3 ghi được frame có cả hai nền thuộc nhóm xanh trong lúc chuyển màu. Lượt ban đầu còn ghi Console 404 ở bước 1. |
@@ -74,6 +62,59 @@ Compile đạt. Ba nhóm chạy headless nối tiếp. Secret scan đạt 4 khó
 | 019–020 | Fail | Bước 1 và 6 có lỗi Console. Đã duyệt 13 trang, các tab ứng dụng, dropdown và hộp thêm mới. Thiếu tên trang thứ 14 ở bước 3. |
 | 021–022 | Fail | Lượt cuối ghi bước 5 drawer không tự đóng khi chạm Dashboard đang mở. Một lượt 021 dừng sớm ở bước đăng nhập, lượt chạy lại vào được. |
 | 023–024 | Fail | Bước 3 drawer không tự đóng khi chạm Dashboard đang mở. |
+
+## Bàn giao tích hợp
+
+Bản code cuối là commit cha của commit chỉ thêm `REVIEW_TCLANG.md`. Trên `tclang`, đọc hai hash bằng Git.
+
+```powershell
+$reviewHash = git log -1 --format='%H' tclang -- docs/automation/handoff/REVIEW_TCLANG.md
+$codeHash = git show -s --format='%P' $reviewHash
+```
+
+### Điều phối PB-012
+
+Báo giờ bắt đầu và kết thúc theo GMT+7 trong kênh điều phối và ghi lại trong bàn giao của lượt chạy. Chạy nối tiếp với hai module còn lại khi dùng tài khoản chung, bấm chuông hoặc đổi dữ liệu. Nhóm TCLANG dùng System Admin, 004 còn dùng Operator. Các ca 001, 008, 014–016, 021–022 có thao tác chuông theo kịch bản. 002, 013–016 có publish MQTT và 016 đổi trạng thái riêng event seed. 017 đọc bộ dữ liệu sẵn có có từ 1.000 event trở lên.
+
+| Lượt code | Khung GMT+7 ngày 03/12/2026 | Tài nguyên |
+|---|---|---|
+| Chạy từng nhóm lượt đầu và khảo sát | 09:52:38–10:00:29 | System Admin, Operator, chuông |
+| Ba nhóm và chạy lại nhóm phiên | 10:02:19–10:06:55 | System Admin, Operator, chuông |
+| Ba nhóm sau sửa review và kiểm bổ sung | 10:16:19–10:24:50 | System Admin, Operator, chuông |
+| Kiểm lại TCLANG_001 sau R14 | 15:15:49–15:16:03 | System Admin, chuông. Pass, compile và secretScan đạt. |
+
+Các khung lịch sử lấy từ thời điểm log lệnh được tạo và ghi xong. Lượt review ghi giờ ở báo cáo mẫu B.
+
+### Các bước còn chờ
+
+| TC_ID | Bước còn chờ và điều kiện chạy lại |
+|---|---|
+| 002 | Bước 1–7 cần camera fixture `SF_CAMERA_ID` để dựng và tìm đúng event Seed. |
+| 013–014 | Bắt đầu từ bước 1 khi có camera, farm và broker fixture. 014 bước 3–4 cần bộ tên loại VI đã chốt. Bước API dùng đúng bản ghi của lần chạy, xác nhận schema với dev nếu GET khác shape. |
+| 015–016 | 015 cần event Warning nhìn thấy ở chuông để kiểm bước 5–8. 016 cần seed riêng chuyển được Resolved để kiểm từ bước 1, và trường `falsePositiveRate` ở bước 6. |
+| 018 | Bước 1–7 cần camera “Cổng Gate 01 test” thuộc “Văn phòng”. |
+| 003, 004, 007, 010, 017 | Chạy lại khi xử lý các sai lệch đã ghi trong bảng. 003 cần chốt 20 lần bắt đầu EN hay đổi số lần để bắt đầu và kết thúc VI. 017 cần chốt đơn vị EN để cấu hình `SF_TCLANG_EVENTS_UNIT_EN`. |
+| 019–020 | Chốt trang thứ 14. Khắc phục lỗi Console và thực hiện phần rà ngôn ngữ, tràn chữ bằng mắt theo sheet. |
+| 021–024 | Lỗi drawer dừng 021–022 ở bước 5, 023–024 ở bước 3. Chạy lại từ đầu khi drawer tự đóng đúng, rồi kiểm các bước reload, đăng xuất hoặc xoay ngang/dọc tương ứng. Còn lượt thiết bị thật theo sheet. |
+
+### File chung cần rà khi gộp
+
+| Phạm vi | File và phần cần đối chiếu |
+|---|---|
+| Vòng đời và browser | `BasePage.kt`, `BaseTest.kt`, `DriverManager.kt`, `BrowserConfig.kt` trong `core`. Context sạch theo locale, profile Chrome lưu trên đĩa, thao tác storage, log và cài engine. |
+| Quan sát | `CssColor.kt` và `ConsoleCollector.kt`. Lấy mẫu màu theo frame và đếm cảnh báo thiếu khóa. |
+| Page object chung | `LoginPage.kt`, `LayoutPage.kt`, `NavBarPage.kt`, `DashboardPage.kt`, `EventBellPage.kt`. So locator sidebar/chuông, menu mobile, hộp chuông, khung nội dung chứa tab lồng nhau, ô đăng nhập và các box Dashboard. |
+| Page object module | `EventsPage.kt`, `CameraManagementPage.kt`. Bảng và lọc sự kiện, box tỷ lệ, nhận diện camera. |
+| Helper và API | `MetricCards.kt`, `EventApiClient.kt`, `LanguageResponseSpec.kt`, `UserListSpec.kt`. Đọc giá trị trong box, API summary/recent, total, danh tính camera và trường email. |
+| Cấu hình | `SF_CAMERA_ID`, `SF_MQTT_HOST`, `SF_FARM_ID`, cấu hình tài khoản hiện có, `SF_TCLANG_EVENT_TYPES_VI`, `SF_TCLANG_EVENTS_UNIT_EN`. Giá trị chạy do môi trường cung cấp. |
+| Tài liệu | `docs/automation/PLAYBOOK.md`, `docs/automation/TRANG_THAI.md`, `docs/automation/handoff/TCLANG.md` và `REVIEW_TCLANG.md`. Giữ mục riêng của từng module khi gộp. |
+
+```powershell
+.\gradlew.bat :tests:test --tests 'com.nextrobotics.swinefarm.tests.lang.*' -PSF_HEADLESS=true --rerun
+.\gradlew.bat :tests:test -PincludeTags=TCLANG -PSF_HEADLESS=true --rerun
+```
+
+Khi Rin yêu cầu push, lấy các đích push của `origin` rồi xác minh ref `refs/heads/tclang` tại cả hai đích khớp HEAD cục bộ. Giữ lịch sử commit khi gom ba nhánh vào worktree tích hợp và chạy lượt kiểm trên bản gộp trước khi bàn giao `integration/automation`.
 
 ## Muốn reviewer soi kỹ
 
@@ -103,3 +144,5 @@ Review lượt 1 ở commit `9f49ed22cca5c524b83ffdccc1f7f009f1d23120`, kiểm b
 | R11 | Sửa | Chọn tab Xác minh khuôn mặt trong bước 4, giới hạn nút pipeline trong khối thiết lập và kiểm bản quyền ở chân trang. |
 | R12 | Sửa | Dùng bộ đọc màu CSS và lấy mẫu cặp nền theo từng frame. |
 | R13 | Sửa | Đọc tổng trong header chuông, giữ dấu cộng và so thứ tự path event. |
+| R14 | Sửa | Chờ đủ bốn giá trị dạng số cho mốc Dashboard trước khi đổi ngôn ngữ. |
+| R15 | Sửa | Giữ bảng theo dõi các mục review ở phần Đã xử lý review. |

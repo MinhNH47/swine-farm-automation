@@ -309,8 +309,10 @@ class DashboardEventsTest : DashboardTestSupport() {
         val seed = event("live 1 event")
         clearNetwork()
         var assertionsCompleted = false
+        var sawSeed = false
         try {
             assertLiveChange(3, 1, 1, publishTimed(2, seed), present = seed)
+            sawSeed = true
             assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 3: Dòng đếm EN")
             assertEquals(1, dashboard.liveRows().size, "Bước 3: Chính xác một dòng")
             assertFalse(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 3: Trạng thái rỗng phải biến mất")
@@ -323,7 +325,7 @@ class DashboardEventsTest : DashboardTestSupport() {
             assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 6: Dòng đếm EN")
             assertionsCompleted = true
         } finally {
-            val reset = awaitEmptyEventFixture(token)
+            val reset = awaitEmptyEventFixture(token, seed.detectedObject, sawSeed)
             if (!reset && assertionsCompleted) blocked(7, "Chưa xác nhận dev đã reset fixture về 0 event")
             if (!reset) log.warn("TCDASH_036 bước 7: Dev cần tiếp tục reset fixture về 0 event")
         }
@@ -336,8 +338,9 @@ class DashboardEventsTest : DashboardTestSupport() {
         return result.status == 200 && events?.isEmpty == true
     }
 
-    private fun awaitEmptyEventFixture(initialToken: String): Boolean {
+    private fun awaitEmptyEventFixture(initialToken: String, detection: String, seedAlreadySeen: Boolean): Boolean {
         log.info("TCDASH_036 bước 7: Dev có thể reset fixture rỗng event")
+        var sawSeed = seedAlreadySeen
         var token = initialToken
         var nextPoll = 0L
         return dashboard.waitUntil(RESET_TIMEOUT_MS) {
@@ -349,8 +352,10 @@ class DashboardEventsTest : DashboardTestSupport() {
                 token = AuthApiClient().use { it.token(credentialsOf(Role.SYSTEM_ADMIN)) } ?: token
                 return@waitUntil false
             }
-            result.status == 200 && DashboardSpec.totals(result)?.critical == 0 &&
-                DashboardSpec.live(result)?.isEmpty() == true && eventsApiIsEmpty(token)
+            if (result.status != 200) return@waitUntil false
+            val rows = DashboardSpec.live(result) ?: return@waitUntil false
+            sawSeed = sawSeed || DashboardSpec.containsEvent(rows, detection)
+            sawSeed && DashboardSpec.totals(result)?.critical == 0 && rows.isEmpty() && eventsApiIsEmpty(token)
         }
     }
 

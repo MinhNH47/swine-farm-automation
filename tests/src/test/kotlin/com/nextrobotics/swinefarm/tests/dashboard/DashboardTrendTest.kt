@@ -4,7 +4,6 @@ import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -33,9 +32,8 @@ class DashboardTrendTest : DashboardTestSupport() {
             assertEquals(dayLabels(end)[index], tool.date, "Bước 3–5: Ngày của điểm")
             assertEquals(tool.total, tool.breakdown.values.sum(), "Bước 3–5: Tổng của tooltip")
         }
-        val zeroY = present(dashboard.trendZeroY(), "Bước 4: Thiếu mức 0 trên trục tung")
         val emptyDays = expected.indices.filter { expected[it].total == 0 }
-        assertTrue(dashboard.trendContinuous() && emptyDays.all { near(dashboard.trendPointY(it), zeroY, 2.0) },
+        assertTrue(dashboard.trendContinuous() && emptyDays.all { dashboard.trendAtCount(it, 0) },
             "Bước 4: Đường SVG liên tục và đi qua mức 0 ở ngày rỗng")
         assertEquals(expected.map { it.total }, totals.map { it.total }, "Bước 6: Tổng mỗi ngày theo API")
     }
@@ -51,7 +49,6 @@ class DashboardTrendTest : DashboardTestSupport() {
         val day = duringDay(1)
         openDashboard()
         val original = point(6, 1)
-        val originalY = present(dashboard.trendPointY(6), "Bước 1: Thiếu vị trí điểm")
         val ppe = TestDataFactory.DEFAULT_EVENT_TYPE
         val warning = event("trend Warning", WARNING)
         val high = event("trend High", HIGH)
@@ -63,7 +60,8 @@ class DashboardTrendTest : DashboardTestSupport() {
         dashboard.reload()
         var after = point(6, 5)
         assertEquals(original.total + 3, after.total, "Bước 5: Tổng tăng 3")
-        assertTrue(present(dashboard.trendPointY(6), "Bước 5: Thiếu vị trí điểm") < originalY, "Bước 5: Điểm phải cao lên")
+        assertTrue(dashboard.waitUntil(2_000) { dashboard.trendAtCount(6, original.total + 3) },
+            "Bước 5: Điểm phải khớp tổng mới trên trục tung")
         assertEquals(original.count(ppe) + 2, after.count(ppe), "Bước 5: PPE tăng 2")
         assertEquals(original.count(type) + 1, after.count(type), "Bước 5: Loại thứ hai tăng 1")
         status(6, warning, EventsPage.FALSE_POSITIVE)
@@ -167,11 +165,9 @@ class DashboardTrendTest : DashboardTestSupport() {
                 rows.size == 2 && second.detectedObject in rows[0] && first.detectedObject in rows[1]
             }
         }, "Bước 5: Hai dòng Live mới và số đếm")
-        val priorY = present(dashboard.trendPointY(6), "Bước 7: Thiếu vị trí điểm trước khi publish Warning")
         val third = event("realtime 3", WARNING)
         assertTrue(observedWithin(publishTimed(6, third)) {
-            val newY = dashboard.trendPointY(6)
-            newY != null && newY < priorY && readPoint(6)?.total == t + 3
+            readPoint(6)?.total == t + 3 && dashboard.trendAtCount(6, t + 3)
         }, "Bước 7: Trend chưa tăng cả tọa độ và tổng trong 5 giây")
         assertEquals(m + 2, critical(7), "Bước 7: Warning không tăng box")
         assertTrue(dashboard.liveRow(third.detectedObject) == null, "Bước 7: Warning không nằm trong Live")

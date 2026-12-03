@@ -75,24 +75,36 @@ class DashboardPage : BasePage() {
     fun pigBarColors(): List<CssColor.Rgba> =
         panel(Panel.PIG).locator(BARS).all().map { colorOf(it, "fill") }
 
-    fun pigBarAtCount(index: Int, count: Int): Boolean =
-        panel(Panel.PIG).locator(BARS).nth(index).evaluate(
-            """(bar, count) => {
-                const chart = bar.closest(".recharts-wrapper");
+    fun pigBarAtCount(index: Int, count: Int): Boolean {
+        val section = panel(Panel.PIG)
+        val plot = boxOf(section.locator(".recharts-wrapper")) ?: return false
+        val bar = boxOf(section.locator(BARS).nth(index)) ?: return false
+        val expected = chartYAtCount(Panel.PIG, count) ?: return false
+        return kotlin.math.abs(bar.y - plot.y - expected) <= 2
+    }
+
+    fun trendAtCount(index: Int, count: Int): Boolean {
+        val observed = trendPointY(index) ?: return false
+        val expected = chartYAtCount(Panel.TREND, count) ?: return false
+        return kotlin.math.abs(observed - expected) <= 2
+    }
+
+    private fun chartYAtCount(panel: Panel, count: Int): Double? =
+        (panel(panel).locator(".recharts-wrapper").evaluate(
+            """(chart, count) => {
                 const ticks = [...chart.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick text")]
                     .map(t => ({ y: new DOMPoint(0, Number(t.getAttribute("y"))).matrixTransform(t.getScreenCTM()).y,
-                        value: Number(t.textContent.trim()) }))
+                        value: Number(t.textContent.trim().replaceAll(",", "")) }))
                     .filter(t => Number.isFinite(t.y) && Number.isFinite(t.value)).sort((a,b) => a.value-b.value);
-                if (ticks.length < 2 || ticks[0].value !== 0) return false;
-                const zero = ticks[0], max = ticks.at(-1);
-                if (max.value <= 0) return false;
-                const expected = zero.y + (max.y - zero.y) * count / max.value;
-                return Math.abs(bar.getBoundingClientRect().top - expected) <= 2;
+                if (ticks.length < 2 || ticks[0].value === ticks.at(-1).value) return null;
+                const low = ticks[0], high = ticks.at(-1);
+                const y = low.y + (high.y - low.y) * (count - low.value) / (high.value - low.value);
+                return y - chart.getBoundingClientRect().top;
             }""",
             count,
-        ) == true
+        ) as? Number)?.toDouble()
 
-    fun trendPointY(index: Int): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
+    private fun trendPointY(index: Int): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
         """(chart, index) => {
             const tick = chart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick text")[index];
             const line = chart.querySelector(".recharts-line-curve");
@@ -109,16 +121,6 @@ class DashboardPage : BasePage() {
             return line.getPointAtLength((start + end) / 2).matrixTransform(matrix).y - chartTop;
         }""",
         index,
-    ) as? Number)?.toDouble()
-
-    fun trendZeroY(): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
-        """chart => {
-            const zero = [...chart.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick text")]
-                .find(t => t.textContent.trim() === "0");
-            if (!zero) return null;
-            const y = new DOMPoint(0, Number(zero.getAttribute("y"))).matrixTransform(zero.getScreenCTM()).y;
-            return y - chart.getBoundingClientRect().top;
-        }""",
     ) as? Number)?.toDouble()
 
     fun chartLabelsFit(): Boolean = listOf(Panel.TREND, Panel.PIG).all { chart ->

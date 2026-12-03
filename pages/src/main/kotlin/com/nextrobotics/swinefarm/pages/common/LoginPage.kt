@@ -56,14 +56,16 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun initialStorageWasClear(): Boolean = page.evaluate("() => window.__swineFarmInitialLoginStorageClear") == true
 
-    fun fillUsername(value: String) = usernameInput().fill(value)
+    fun fillUsername(value: String) = fillCredential(usernameInput(), value, "tên đăng nhập")
 
-    /** Lỗi của Playwright được thay bằng thông báo không kèm giá trị: log thao tác `fill` có thể chứa mật khẩu. */
-    fun fillPassword(value: String) {
+    fun fillPassword(value: String) = fillCredential(passwordInput(), value, "mật khẩu")
+
+    /** Chỉ giữ tên điều khiển trong lỗi, vì Playwright có thể kèm giá trị điền. */
+    private fun fillCredential(input: Locator, value: String, field: String) {
         try {
-            passwordInput().fill(value)
+            input.fill(value)
         } catch (_: PlaywrightException) {
-            throw IllegalStateException("Không điền được ô mật khẩu")
+            throw IllegalStateException("Không điền được ô $field")
         }
     }
 
@@ -215,6 +217,12 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun containsEmailField(): Boolean = card().locator("input[type=email]").count() != 0 ||
         card().getByText("Email", Locator.GetByTextOptions().setExact(true)).isVisible
 
+    fun hasFooterLine(text: String): Boolean {
+        val footer = boxOf(exactText(text)) ?: return false
+        val body = cardBox() ?: return false
+        return footer.y >= body.y + body.height - 1
+    }
+
     fun footerText(copyright: String, tagline: String): List<String> =
         listOf(copyright, tagline).map { exactText(it).innerText().trim() }
 
@@ -228,9 +236,37 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             listOf(copyrightLine, taglineLine).all { it.evaluate(TEXT_FITS) == true }
     }
 
-    fun languageComponentPositions(copyright: String, tagline: String): List<BoundingBox?> =
-        listOf(heading(), heading().locator("xpath=following-sibling::*[1]"), usernameInput(), passwordInput(),
-            submitButton(), languageButton("EN"), languageButton("VI"), exactText(copyright), exactText(tagline)).map(::boxOf)
+    data class ComponentPosition(val x: Double, val y: Double)
+
+    fun languageComponentPositions(copyright: String, tagline: String): List<ComponentPosition?> =
+        listOf(
+            position(heading(), centered = true),
+            position(heading().locator("xpath=following-sibling::*[1]"), centered = true),
+            labelPosition(usernameInput()),
+            position(usernameInput()),
+            labelPosition(passwordInput()),
+            position(passwordInput()),
+            position(submitButton(), centered = true),
+            position(languageButton("EN")),
+            position(languageButton("VI")),
+            position(exactText(copyright), centered = true),
+            position(exactText(tagline), centered = true),
+        )
+
+    private fun position(locator: Locator, centered: Boolean = false): ComponentPosition? =
+        boxOf(locator)?.let { ComponentPosition(it.x + if (centered) it.width / 2 else 0.0, it.y) }
+
+    private fun labelPosition(input: Locator): ComponentPosition? {
+        val coords = input.evaluate(
+            """e => {
+                const label = e.labels?.[0] || document.getElementById((e.getAttribute('aria-labelledby') || '').split(/\s+/)[0]);
+                if (!label || !label.innerText.trim()) return null;
+                const b = label.getBoundingClientRect();
+                return b.width && b.height ? [b.left, b.top] : null;
+            }""",
+        ) as? List<*> ?: return null
+        return ComponentPosition((coords[0] as Number).toDouble(), (coords[1] as Number).toDouble())
+    }
 
     fun formFitsCard(): Boolean {
         val card = cardBox() ?: return false

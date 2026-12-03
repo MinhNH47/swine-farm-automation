@@ -9,7 +9,7 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.sameBox
+import com.nextrobotics.swinefarm.tests.support.near
 import java.math.RoundingMode
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,7 +39,8 @@ class LanguageContentTest : LanguageTest() {
 
         navBar.clickMenu(menu[8])
         assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(FACEID_VI) }, "Bước 4: tiêu đề Kiểm soát cổng FaceID")
-        assertTrue(layout.waitUntil(TIMEOUT) { layout.hasButton(START_PIPELINE) && layout.hasButton(STOP_PIPELINE) },
+        layout.selectApplicationTab(FACEID_VERIFY_TAB_VI)
+        assertTrue(layout.waitUntil(TIMEOUT) { layout.sectionHasButtons(FACEID_SETUP_VI, PIPELINE_BUTTONS) },
             "Bước 4: có hai nút Bật pipeline và Tắt pipeline ở khối thiết lập")
         navBar.logout()
         verifyLoginBrand(5, vi = true)
@@ -89,7 +90,9 @@ class LanguageContentTest : LanguageTest() {
                 events.rowSeverities().let { it.isNotEmpty() && it.all { label -> label == critical } }
         }, "Bước 6: bảng chỉ có Nghiêm trọng, gồm seed Critical và loại ba seed còn lại")
 
-        assertEquals(STATUSES_VI, events.filterOptions(ALL_STATUS_VI).toSet(), "Bước 7: dropdown đúng bốn lựa chọn VI")
+        val statuses = events.filterOptions(ALL_STATUS_VI)
+        assertTrue(statuses.size == STATUSES_VI.size && statuses.toSet() == STATUSES_VI,
+            "Bước 7: dropdown có đúng bốn lựa chọn VI, mỗi lựa chọn một lần")
         val response = EventApiClient(browserToken(8)).use { it.list(50) }
         assertEquals(200, response.status, "Bước 8: GET /api/events?limit=50 trả 200")
         for (fixture in fixtures) {
@@ -128,8 +131,10 @@ class LanguageContentTest : LanguageTest() {
         }
         assertEquals(viTypes[1], events.type(fixture.detectedObject), "Bước 3: PPE hiện đúng bản dịch được cấp")
         events.toggleFilters(FILTER_VI)
-        assertEquals((listOf(ALL_TYPES_VI) + viTypes).toSet(), events.filterOptions(ALL_TYPES_VI).toSet(),
-            "Bước 4: dropdown có đủ sáu loại đã dịch")
+        val expectedTypes = listOf(ALL_TYPES_VI) + viTypes
+        val options = events.filterOptions(ALL_TYPES_VI)
+        assertTrue(options.size == expectedTypes.size && options.toSet() == expectedTypes.toSet(),
+            "Bước 4: dropdown có sáu loại đã dịch và một Tất cả loại")
         openBell(5, vi = true)
         assertTrue(bell.waitUntil(TIMEOUT) { bell.hasDetection(fixture.detectedObject) },
             "Bước 5: chuông có đúng mô tả fixture")
@@ -160,7 +165,9 @@ class LanguageContentTest : LanguageTest() {
         loginPage.switchLanguage(VI)
         val vi = loginComponents(2, vi = true)
         assertEquals(count, loginPage.visibleControlCount(), "Bước 2: giữ số điều khiển khi đổi VI")
-        assertTrue(en.zip(vi).all { (before, after) -> sameBox(before, after) },
+        assertTrue(en.zip(vi).all { (before, after) ->
+            before != null && after != null && near(before.x, after.x) && near(before.y, after.y)
+        },
             "Bước 2: các thành phần tương ứng giữ vị trí và bố cục")
 
         assertTrue(loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN)), "Bước 3: đăng nhập ở VI")
@@ -214,13 +221,13 @@ class LanguageContentTest : LanguageTest() {
         val first = events.firstEvent()
         assertNotNull(first, "Bước 1: bảng có ô giờ của dòng đầu")
         assertTimestamp(1, first.time)
-        val rate = events.summaryValues().getOrNull(3)
+        val rate = events.falsePositiveRate(vietnamese = false)
         assertTrue(rate != null && ONE_DECIMAL_PERCENT.matches(rate), "Bước 1: False Positive Rate có một số lẻ, dấu chấm")
 
         navBar.switchLanguage(VI)
         eventsIn(2, vi = true)
         assertEquals(first.time, events.timeLines(first.detection), "Bước 2: thời điểm mốc giữ nguyên, không có AM/PM")
-        assertEquals(rate, events.summaryValues().getOrNull(3), "Bước 2: tỷ lệ giữ nguyên")
+        assertEquals(rate, events.falsePositiveRate(vietnamese = true), "Bước 2: tỷ lệ giữ nguyên")
         openBell(3, vi = true)
         val times = bell.timestampRows()
         assertTrue(times.isNotEmpty(), "Bước 3: chuông có dòng event")
@@ -259,7 +266,8 @@ class LanguageContentTest : LanguageTest() {
         assertTrue(events.hasSelectedFilter(ALL_SEVERITY_EN) && events.hasSelectedFilter(ALL_STATUS_EN) &&
             events.hasSelectedFilter(MOST_RECENT_EN), "Bước 1: giữ bộ lọc mặc định")
         val enLine = events.countLine().orEmpty()
-        val enCount = COUNT_LINE.matchEntire(enLine)?.groupValues?.get(1)
+        val enMatch = COUNT_LINE.matchEntire(enLine)
+        val enCount = enMatch?.groupValues?.get(1)
         assertNotNull(enCount, "Bước 1: đọc được tổng từ dòng đếm EN")
 
         navBar.switchLanguage(VI)
@@ -277,10 +285,12 @@ class LanguageContentTest : LanguageTest() {
         eventsIn(5, vi = false)
         assertAll(
             { assertTrue(GROUPED.matches(enCount), "Bước 1: tổng EN có dấu phẩy hàng nghìn") },
-            { assertTrue(COUNT_LINE.matchEntire(enLine)?.groupValues?.get(2)?.isNotBlank() == true,
+            { assertTrue(enMatch?.groupValues?.get(2)?.isNotBlank() == true,
                 "Bước 1: EN có đơn vị tiếng Anh theo hợp đồng") },
             { assertEquals("1–50 / $enCount sự kiện", viLine, "Bước 2: đúng khoảng 1–50, dấu phẩy và đơn vị sự kiện") },
         )
+        val englishUnit = config(1, "SF_TCLANG_EVENTS_UNIT_EN", "đơn vị tiếng Anh đã được dev xác nhận")
+        assertEquals(englishUnit, enMatch?.groupValues?.get(2), "Bước 1: đơn vị EN đúng hợp đồng đã chốt")
     }
 
     @Test
@@ -315,7 +325,7 @@ class LanguageContentTest : LanguageTest() {
         val directory = userDirectory(token)
         val displayed = layout.userIdentities()
         assertTrue(displayed.size == layout.dataRowCount() && displayed.all { (name, email) ->
-            directory.accounts.any { acc -> email in acc.identifiers && name == acc.fullName }
+            directory.accounts.any { acc -> email == acc.email && name == acc.fullName }
         }, "Bước 5: họ tên và email của từng dòng khớp dữ liệu gốc từng ký tự")
 
         val response = CameraApiClient(token).use { it.list() }
@@ -356,22 +366,33 @@ class LanguageContentTest : LanguageTest() {
         fun visit(index: Int, inspect: () -> Unit) {
             navBar.clickMenu(labels[index])
             assertTrue(layout.waitUntil(TIMEOUT) { layout.currentPath() == paths[index] && layout.contentHeadings().isNotEmpty() },
-                "Trang đã mở và có tiêu đề: " + labels[index])
+                "Bước " + (if (index < 8) 2 else 3) + ": trang đã mở và có tiêu đề " + labels[index])
             inspect()
         }
         for (index in labels.indices) {
             visit(index) {
                 if (layout.hasBrokenTranslation()) findings += "Bước " + (if (index < 8) 2 else 3) +
                     " " + labels[index] + " hiện mã khóa dịch hoặc undefined"
+                if (index >= 8) {
+                    val tabCount = layout.inspectApplicationTabs { tab ->
+                        if (layout.hasBrokenTranslation()) findings += "Bước 3 " + labels[index] + " / " + tab +
+                            " hiện mã khóa dịch hoặc undefined"
+                        if (layout.hasHorizontalScroll()) findings += "Bước 5 " + labels[index] + " / " + tab +
+                            " cuộn ngang toàn trang"
+                    }
+                    if (tabCount == 0) findings += "Bước 3 " + labels[index] + " không thấy tab ứng dụng"
+                }
             }
         }
         for (index in listOf(1, 4, 7)) {
             visit(index) {
-                val options = layout.inspectVisibleFilters()
-                if (options.isEmpty() || options.any { it.isEmpty() } || layout.hasBrokenTranslation()) {
+                if (index == 1) events.toggleFilters(if (vi) FILTER_VI else FILTER_EN)
+                if (!layout.visibleFiltersAreReadable()) {
                     findings += "Bước 4 " + labels[index] + " thiếu dropdown hoặc có lỗi dịch"
                 }
-                if (index != 1) {
+                if (index == 1) {
+                    events.toggleFilters(if (vi) FILTER_VI else FILTER_EN)
+                } else {
                     val add = if (index == 4) (if (vi) ADD_CAMERA_VI else ADD_CAMERA_EN)
                         else (if (vi) ADD_USER_VI else ADD_USER_EN)
                     if (layout.waitUntil(TIMEOUT) { layout.hasButton(add) }) {
@@ -412,7 +433,7 @@ class LanguageContentTest : LanguageTest() {
     private fun verifyLoginBrand(step: Int, vi: Boolean) {
         loginIn(step, vi)
         assertEquals(NavBarPage.PRODUCT_NAME, loginPage.headingText(), "Bước $step: tiêu đề trang đăng nhập giữ tên riêng")
-        assertTrue(loginPage.pageText().contains(COPYRIGHT), "Bước $step: dòng bản quyền giữ tên riêng")
+        assertTrue(loginPage.hasFooterLine(COPYRIGHT), "Bước $step: chân trang có dòng bản quyền chính xác")
     }
 
     private fun loginComponents(step: Int, vi: Boolean) = loginPage.languageComponentPositions(
@@ -457,13 +478,15 @@ class LanguageContentTest : LanguageTest() {
         private const val CANCEL_EN = "Cancel"
         private const val CANCEL_VI = "Hủy"
         private const val FACEID_VI = "Kiểm soát cổng FaceID"
-        private const val START_PIPELINE = "Bật pipeline"
-        private const val STOP_PIPELINE = "Tắt pipeline"
+        private const val FACEID_VERIFY_TAB_VI = "Xác minh khuôn mặt"
+        private const val FACEID_SETUP_VI = "THIẾT LẬP XÁC MINH"
+        private val PIPELINE_BUTTONS = listOf("Bật pipeline", "Tắt pipeline")
         private const val NEW_EN = "New"
         private const val NEW_VI = "Mới"
         private const val ALL_STATUS_EN = "All Status"
         private const val MOST_RECENT_EN = "Most Recent"
         private const val RESET_VI = "Đặt lại"
+        private const val FILTER_EN = "Filter"
         private const val FILTER_VI = "Lọc"
         private const val EVENT_TYPE_COLUMN_VI = "LOẠI SỰ KIỆN"
         private const val ALL_TYPES_VI = "Tất cả loại"

@@ -8,6 +8,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.nio.file.Path
 import java.util.regex.Pattern
 
@@ -174,17 +175,52 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun hasButton(label: String): Boolean = button(label).isVisible
 
-    fun clickButton(label: String) = button(label).click()
+    fun sectionHasButtons(title: String, labels: List<String>): Boolean {
+        val name = Pattern.compile("^" + TextMatch.escape(title) + "$", Pattern.CASE_INSENSITIVE)
+        val heading = content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setName(name))
+        val section = heading.locator("xpath=ancestor::div[count(.//h3)=1 and .//button][1]")
+        return section.isVisible && labels.all { label ->
+            section.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).isVisible
+        }
+    }
 
     fun contentHeadings(): List<String> = content().getByRole(AriaRole.HEADING).allInnerTexts().map(String::trim)
 
-    fun inspectVisibleFilters(): List<List<String>> = content().locator("select:visible").all().map { select ->
-        select.click()
-        try {
-            select.locator("option").allTextContents().map(String::trim)
-        } finally {
-            select.press("Escape")
+    fun visibleFiltersAreReadable(): Boolean {
+        val filters = content().locator("select:visible").all()
+        val inspected = filters.map { select ->
+            select.click()
+            try {
+                val options = select.locator("option").allTextContents().map(String::trim)
+                options.isNotEmpty() && options.none { it.isBlank() || containsBrokenText(it) } && !hasBrokenTranslation()
+            } finally {
+                select.press("Escape")
+            }
         }
+        return inspected.isNotEmpty() && inspected.all { it }
+    }
+
+    fun selectApplicationTab(label: String) {
+        val named = button(label).or(page.getByRole(AriaRole.TAB, Page.GetByRoleOptions().setName(label).setExact(true)))
+        applicationTabs().and(named).click()
+    }
+
+    /** Ưu tiên role tab, sau đó đến dải nút tab có đường kẻ cùng hàng trong ứng dụng. */
+    fun inspectApplicationTabs(inspect: (String) -> Unit): Int {
+        val tabs = applicationTabs().all()
+        for (tab in tabs) {
+            val label = tab.innerText().trim()
+            tab.click()
+            inspect(label)
+        }
+        return tabs.size
+    }
+
+    private fun applicationTabs(): Locator {
+        val region = content()
+        val semantic = region.getByRole(AriaRole.TAB).filter(Locator.FilterOptions().setVisible(true))
+        if (semantic.count() > 0) return semantic
+        return region.locator(":is(div,nav):has(> button.border-b-2 + button.border-b-2) > button.border-b-2:visible")
     }
 
     fun openAndCloseDialog(add: String, cancel: String): Boolean {
@@ -278,15 +314,20 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         )
     }
 
-    private fun content(): Locator =
-        page.locator("div").filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING)))
-            .filter(Locator.FilterOptions().setHasNot(page.getByRole(AriaRole.NAVIGATION)))
+    private fun content(): Locator {
+        val sidebar = page.getByRole(AriaRole.NAVIGATION).filter(Locator.FilterOptions().setHas(
+            page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DASHBOARD_LINK)),
+        ))
+        return page.locator("div").filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING)))
+            .filter(Locator.FilterOptions().setHasNot(sidebar))
             .filter(Locator.FilterOptions().setHasNot(bell())).first()
+    }
 
     private fun title(): Locator =
         content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setLevel(1)).first()
 
     companion object {
+        private val DASHBOARD_LINK = Pattern.compile("^(Dashboard|Bảng điều khiển)$")
         private val MOBILE_MENU = Pattern.compile("^(Open menu|Mở menu)$", Pattern.CASE_INSENSITIVE)
         val BELL_NAME: Pattern = Pattern.compile("^(Event Violations|Sự kiện vi phạm)$")
         const val HEADER_BG = "#FFFFFF"

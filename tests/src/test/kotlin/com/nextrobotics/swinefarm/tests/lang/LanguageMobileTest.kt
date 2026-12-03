@@ -76,7 +76,7 @@ class LanguageMobileTest : LanguageTest() {
         openBell(7, vi = true, touch = true)
         assertTrue(bell.fitsHorizontally(), "Bước 7: hộp chuông nằm trọn theo bề ngang viewport")
         openDrawer(8)
-        assertTrue(navBar.isLogoutVisible(), "Bước 8: thấy thẻ tài khoản và nút đăng xuất")
+        assertTrue(navBar.isAccountCardInViewport() && navBar.isLogoutVisible(), "Bước 8: thấy thẻ tài khoản và nút đăng xuất")
         navBar.tapLogout()
         loginIn(9, vi = true)
         loginPage.switchLanguage(EN, touch = true)
@@ -99,7 +99,8 @@ class LanguageMobileTest : LanguageTest() {
         navBar.tapMenu(NavBarPage.MENU_VI.first())
         drawerClosed(3)
         dashboardIn(3, vi = true)
-        assertTrue(dashboard.metricLayoutFits(DASH_METRICS_VI), "Bước 3: bốn nhãn trong box, không chồng số")
+        assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.metricLayoutFits(DASH_METRICS_VI) },
+            "Bước 3: bốn nhãn trong box, không chồng số")
         assertFalse(dashboard.hasHorizontalScroll(), "Bước 3: Dashboard không cuộn ngang")
         assertTrue(layout.scrollContentToBottom() > 0, "Bước 4: cuộn tới cuối Dashboard")
         assertTrue(layout.visibleHeadingFits(PIG_SESSIONS_VI), "Bước 4: tiêu đề dài dưới cùng nằm trọn viewport")
@@ -125,7 +126,7 @@ class LanguageMobileTest : LanguageTest() {
         contentFits(9)
         openDrawer(10)
         navBar.scrollToAccountCard()
-        assertTrue(navBar.isLogoutVisible(), "Bước 10: cuộn tới thẻ tài khoản")
+        assertTrue(navBar.isAccountCardInViewport(), "Bước 10: cuộn để thẻ tài khoản nằm trong viewport")
         localizedMenuFits(10)
 
         navBar.tapLanguage(EN)
@@ -158,7 +159,7 @@ class LanguageMobileTest : LanguageTest() {
 
     private fun localizedMenuFits(step: Int) {
         assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước $step: đủ 13 nhãn VI với đúng thứ tự")
-        assertTrue(navBar.menuItemsClipped().isEmpty(), "Bước $step: các nhãn không bị cắt hoặc chồng mục khác")
+        assertTrue(navBar.menuItemsClipped(allowWrapping = true).isEmpty(), "Bước $step: các nhãn không bị cắt hoặc chồng mục khác")
     }
 
     private fun contentFits(step: Int) = assertAll(

@@ -7,6 +7,7 @@ import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.readMetricValue
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
 
@@ -87,6 +88,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun countLine(): String? = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true))
         .firstVisible()?.innerText()?.trim()
+
+    fun falsePositiveRate(vietnamese: Boolean): String? =
+        readMetricValue(page.getByText(if (vietnamese) RATE_VI else RATE_EN, Page.GetByTextOptions().setExact(true)).first())
 
     fun summaryValues(): List<String> = summaryHeadings().allInnerTexts().map(String::trim)
 
@@ -231,6 +235,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         const val RESOLVED = "Resolved"
         const val FALSE_POSITIVE = "False Positive"
         private const val MARK_FALSE_POSITIVE = "Mark as False Positive"
+        private const val RATE_EN = "False Positive Rate"
+        private const val RATE_VI = "Tỷ lệ báo động giả"
         private const val ALL_TIME = "All time"
         private const val RECENT = "Most Recent"
         private const val FIRST_PAGE = "First page"

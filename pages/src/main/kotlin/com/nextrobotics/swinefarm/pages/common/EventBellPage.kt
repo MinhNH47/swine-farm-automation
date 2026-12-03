@@ -21,8 +21,17 @@ class EventBellPage(private val tab: Page? = null) : BasePage(tab) {
             panel().getByText(footer, Locator.GetByTextOptions().setExact(true)).isVisible
 
     fun snapshot(): Snapshot {
-        val lines = panel().innerText().lines().map(String::trim).filter(String::isNotEmpty)
-        val total = lines.firstOrNull { it.matches(TOTAL) }
+        val total = panel().getByText(LayoutPage.BELL_NAME).first().evaluate(
+            """(title, pattern) => {
+                const total = new RegExp(pattern, 'i');
+                for (let box = title.parentElement; box && !box.querySelector("a[href^='/events/']"); box = box.parentElement) {
+                    const value = box.innerText.split('\n').map(s => s.trim()).find(s => total.test(s));
+                    if (value) return value;
+                }
+                return null;
+            }""",
+            TOTAL.pattern,
+        ) as String?
         val rows = eventLinks().evaluateAll(
             """links => links.map(link => new URL(link.href).pathname)""",
         ) as List<*>
@@ -59,8 +68,8 @@ class EventBellPage(private val tab: Page? = null) : BasePage(tab) {
     }
 
     companion object {
-        private val NUMBER = Regex("""\d[\d,]*""")
-        private val TOTAL = Regex("""(?i)^(?:total\s*:?\s*)?\d[\d,]*\+?(?:\s+(?:events?|sự kiện))?$""")
+        private val NUMBER = Regex("""\d[\d,]*\+?""")
+        private val TOTAL = Regex("""^(?:total\s*:?\s*)?\d[\d,]*\+?(?:\s+(?:events?|sự kiện))?$""")
         private val VIEW_ALL = Pattern.compile("^(View All Events|Xem tất cả sự kiện)$", Pattern.CASE_INSENSITIVE)
     }
 }

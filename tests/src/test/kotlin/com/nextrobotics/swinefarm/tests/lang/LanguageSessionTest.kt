@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.lang
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -152,8 +153,10 @@ class LanguageSessionTest : LanguageTest() {
         if (!EnvConfig.hasCredentials(operator)) blocked(3, "thiếu tài khoản Operator riêng")
         val credentials = credentialsOf(operator)
         loginAs()
-        val operatorName = userDirectory(browserToken(1)).find(credentials.username)?.fullName
-            ?: blocked(3, "GET users chưa có họ tên tài khoản Operator fixture")
+        val account = userDirectory(browserToken(1)).find(credentials.username)
+            ?: blocked(3, "GET users chưa có bản ghi Operator fixture")
+        if (UserListSpec.roleKey(account.role) != OPERATOR_ROLE_KEY) blocked(3, "GET users chưa xác nhận nhóm quyền Operator của fixture")
+        val operatorName = account.fullName ?: blocked(3, "GET users chưa có họ tên Operator fixture")
 
         navBar.switchLanguage(VI)
         sidebarIn(1, vi = true)
@@ -258,7 +261,7 @@ class LanguageSessionTest : LanguageTest() {
         assertFalse(layout.sawWatchedText(), "Bước 7: không vẽ phụ đề EN sau đăng nhập lại")
         assertFalse(EventsPage.PATH in visitedPaths(), "Bước 7: không quay lại /events")
         assertEquals(200, metadata.status, "Bước 8: POST /api/auth/login trả 200")
-        assertEquals(LOGIN_KEYS, metadata.payloadKeys, "Bước 8: payload chỉ có hai khóa xác thực đã chốt")
+        assertTrue(metadata.payloadKeys == LOGIN_KEYS, "Bước 8: payload chỉ có hai khóa username và password")
         switchToEnglish(9)
         dashboardIn(9, vi = false)
     }
@@ -450,6 +453,7 @@ class LanguageSessionTest : LanguageTest() {
     }
 
     companion object {
+        private const val OPERATOR_ROLE_KEY = "operator"
         private const val OPERATOR_VI = "Nhân viên vận hành"
         private const val VI_LOCALE = "vi-VN"
         private const val INVALID_LOCALE = "fr"

@@ -72,7 +72,7 @@ Hai lượt code chạy đủ 11 ca trước và sau sửa R1–R6 cùng có **0
 
 ### TCLANG (Chrome, Android Chromium, WebKit, 03/12/2026)
 
-Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile và secretScan đạt. Lượt code có **6 Pass · 12 Fail · 0 Skip · 6 Blocked**. Kết quả từng ca, điểm dừng, cách chạy và phần rà tay theo sheet ở `handoff/TCLANG.md`. 024 cùng với 021–023 kiểm drawer và bố cục trên giả lập. Hồ sơ Chrome của 005 nằm trong thư mục tạm và được dọn sau test. 006 chỉ thu HTTP status và tên trường cấp ngoài của payload.
+Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile và secretScan đạt. Lượt code sau sửa review có **7 Pass · 11 Fail · 0 Skip · 6 Blocked**. 012 đạt sau khi chọn đúng tab Xác minh khuôn mặt. Kết quả từng ca, điểm dừng, cách chạy và phần rà tay theo sheet ở `handoff/TCLANG.md`. 024 cùng với 021–023 kiểm drawer và bố cục trên giả lập. Hồ sơ Chrome của 005 nằm trong thư mục tạm và được dọn sau test. 006 chỉ thu HTTP status và tên trường cấp ngoài của payload.
 
 ## 5. Quy trình Claude ↔ Codex
 

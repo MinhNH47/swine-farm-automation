@@ -8,7 +8,12 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 object UserListSpec {
 
     /** 1 tài khoản: [identifiers] là username và email, [role] là chữ nhóm quyền như API trả. */
-    data class Account(val identifiers: Set<String>, val fullName: String?, val role: String?) {
+    data class Account(
+        val identifiers: Set<String>,
+        val fullName: String?,
+        val role: String?,
+        val email: String? = null,
+    ) {
         fun matches(username: String): Boolean = identifiers.any { it.equals(username, ignoreCase = true) }
     }
 
@@ -22,11 +27,12 @@ object UserListSpec {
     fun directory(result: ApiResult): Directory? {
         val json = result.json ?: return null
         val accounts = ResponseSpec.items(json).map { user ->
-            val identifiers = listOfNotNull(user.text("username"), user.text("email")).toSet()
+            val email = user.text("email")
+            val identifiers = listOfNotNull(user.text("username"), email).toSet()
             if (identifiers.isEmpty()) return null
             val fullName = listOf("fullName", "full_name", "name", "displayName").firstNotNullOfOrNull { user.text(it) }
             val role = user.text("roleName") ?: user.text("role") ?: user.objectAt("role")?.text("name")
-            Account(identifiers, fullName, role)
+            Account(identifiers, fullName, role, email)
         }
         return Directory(accounts, includesAllRows(json, accounts.size))
     }

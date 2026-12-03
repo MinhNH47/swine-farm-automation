@@ -60,6 +60,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-010] "Màu xám" trong TC gồm xám slate của Tailwind (#62748E, #90A1B9); kiểm bằng độ bão hòa HSL ≤ 25% thay vì chênh lệch kênh RGB · Phạm vi: TCUXUI · Bằng chứng: TCUXUI_001, 004, 005, run 20261130-1707 lần 3–4 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 - [PB-011] `Locator.evaluate(js, arg)` gọi hàm JS với (phần tử, tham số); viết `(e, arg) => …`, không gom thành mảng · Phạm vi: core, pages · Bằng chứng: run 20261130-1707 lần 2 (TypeError object is not iterable) · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 
+- [PB-034] Khi rà khóa dịch ở các trang ứng dụng, chọn từng tab trước khi kiểm vùng nội dung. Web test có dải nút cùng hàng với lớp `border-b-2`; FaceID có thể mở ở tab nhật ký, cần chọn Xác minh khuôn mặt để kiểm khối thiết lập · Phạm vi: TCLANG_012, 019–020 · Bằng chứng: DOM của năm ứng dụng ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+
 ## Môi trường
 
 - [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026

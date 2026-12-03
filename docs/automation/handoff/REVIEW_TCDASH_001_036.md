@@ -128,3 +128,74 @@ Lượt nhóm **0 Pass · 6 Fail · 0 Skip · 30 Blocked**. JUnit ghi các Block
 ### Việc tiếp theo
 
 Xử lý R1–R18 và chuyển hash mới để review tiếp. Giữ các Expected literal 001, 004, 005 và 036 trong khi chờ Rin/dev chốt thay đổi hợp đồng. Chỉ chạy các thao tác camera, MQTT, lưu phiên và reset theo lượt đã bố trí.
+
+## Lượt 2
+
+Commit `e1ed69c970a99f0fdb88317356c6ae5449c956fc` · Ngày 03/12/2026 · Kết luận **Đạt trong phạm vi đã kiểm chứng**
+
+Đối chiếu độc lập `Testcases!A150:I185` lúc 14:56 GMT+7, đủ 36 ca. Nội dung A–I giống lượt đọc đầu. Cả 36 tên method, tag TC_ID, tag Scenario Type và tiền tố DisplayName khớp sheet. Checkout đúng hash ở worktree review. Diff không có lỗi định dạng. Compile cũng đạt trên commit trung gian `77f689a5bbfdf75182df93af7dc938bf479bfb79`; lượt test cuối dùng riêng commit `e1ed69c`. [Swine Farm TestCases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A150:I185)
+
+### Kết quả xử lý review
+
+| Mã | Đối chiếu commit cuối |
+|---|---|
+| R1, R14 | Wizard thu phản hồi POST làm bằng chứng tạo camera. Nếu mất phản hồi, chỉ dùng bản ghi khớp mã, tên và IP của fixture dành riêng, sau kiểm camera chưa tồn tại. Cả module tắt lưu ảnh, video và trace. |
+| R2, R7 | Thời điểm quan sát được kiểm bằng đồng hồ monotonic bên trong predicate. Hai seed đầu của 027 có timestamp khác giây. |
+| R3, R4, R5 | Desktop kiểm cùng hàng và thứ tự. 003 đo lưu lượng trước khi đổi VI và tách request định kỳ. 030 kiểm empty-state của cả Live và chart heo, có bằng chứng request bị chặn không nhận HTTP response. |
+| R6, R8 | 014 dùng High PPE và Critical loại thứ hai. 017 kiểm All time, đối chiếu các mẫu Warning, Info và cũ hơn 24 giờ nếu sẵn có. Helper status xác nhận New trước click và kiểm Resolve không hiện hộp. |
+| R9, R15, R19 | 013 xác định dữ liệu ngày rỗng từ API. Tooltip đọc đúng tổng, đường xác nhận liên tục và vị trí đối chiếu thang Y. 014/027 dùng cùng thang Y đang vẽ khi tổng tăng. |
+| R10, R11, R17 | Đọc cột Session ID, Direction, AI Count theo header. Đối chiếu màu và tọa độ cột, gate tooltip, ngày bắt đầu S3, phiên thứ 11 chưa lưu ở baseline và AI Count dương sau lưu. |
+| R12, R13 | Mobile kiểm căn hàng, độ rộng và nhãn trục, tổng tooltip và hai dòng ngày giờ đúng timestamp của event. Vẫn cần kiểm thao tác vuốt và xoay trên thiết bị thật. |
+| R16, R20 | 036 xác nhận database không có event qua cả hai API. Sau khi bắt đầu publish luôn vào nhánh kiểm reset, chỉ chấp nhận API rỗng sau bằng chứng seed đã xuất hiện. |
+| R18 | 024 lấy path SVG có màu và chờ đủ số cung đã vẽ. Trong lượt cuối, kiểm màu khớp legend; thứ tự hai nhóm vẫn Fail. |
+
+### Kết quả chạy
+
+Compile `:tests:compileTestKotlin --rerun --no-build-cache` đạt. Lượt nhóm `:tests:test -PincludeTags=TCDASH -PSF_HEADLESS=true -PSF_TRACE=false -PSF_RECORD_VIDEO=false --rerun`. Hai lượt chạy lại lọc sáu method Fail bằng `--tests`. Worktree review dùng cùng fixture qua `EnvConfig`.
+
+| Lượt | Khung GMT+7 | Tài nguyên |
+|---|---|---|
+| Nhóm | 15:04:16–15:05:43 | Tài khoản dùng chung. MQTT, thay đổi camera và lưu phiên dừng tại guard fixture. |
+| Chạy lại 1 | 15:06:29–15:07:05 | Tài khoản dùng chung, sáu method Fail. |
+| Chạy lại 2 | 15:07:24–15:07:59 | Tài khoản dùng chung, sáu method Fail. |
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Bước và điều kiện chạy lại |
+|---|---|---|---|---|
+| 001 | Fail | Fail | Fail | 7 Console báo lỗi. 9 GET 200 thiếu `activeCameras`, `offlineCameras`, `criticalEvents7d`, `pigInOut` ở mức gốc. Chạy lại sau sửa lỗi hoặc sau khi Rin/dev chốt contract và cập nhật sheet. |
+| 002–003 | Blocked | — | — | Điều kiện dữ liệu cho 5/6 cần camera MQTT và fixture phiên đã lưu để kiểm legend của heo. |
+| 004–005 | Fail | Fail | Fail | 5 GET cameras thiếu `cameraStatus`. Chạy lại khi API hoặc sheet được cập nhật theo contract đã chốt. |
+| 006 | Blocked | — | — | Bước 1 đã đọc baseline. Cần kỹ thuật/dev ngắt rồi nối camera test ở 2/6, kiểm 2–8 trong cùng lượt theo sheet. |
+| 007–009 | Blocked | — | — | Bước 2 cần camera MQTT và lượt cô lập nguồn event. |
+| 010–011 | Blocked | — | — | Điều kiện cho 4/2 cần schema trạng thái lưu và danh sách phiên. 011 cần đúng S1–S4. |
+| 012 | Blocked | — | — | Bước 1 cần tổng nhập ≥1.000, tổng xuất <1.000. |
+| 013 | Blocked | — | — | Bước 3 cần ít nhất một ngày API có event và một ngày rỗng trong bảy ngày. |
+| 014–015 | Blocked | — | — | Bước 2 cần camera MQTT và lượt cô lập. 014 cần Event Type khác PPE. |
+| 016 | Blocked | — | — | Bước 1 cần khung 23:55–00:05 giờ Việt Nam, nguồn thời gian đồng bộ và event cô lập. |
+| 017 | Blocked | — | — | Bước 1 cần camera MQTT. |
+| 018–020 | Blocked | — | — | Bước 2 cần camera MQTT và lượt cô lập. |
+| 021, 023 | Blocked | — | — | Bước 1 cần camera MQTT. 021 cần lượt cô lập. |
+| 022 | Blocked | — | — | Bước 2 cần camera MQTT, 15 seed và môi trường có thể kiểm cuộn ổn định. |
+| 024 | Fail | Fail | Fail | Bước 2 hiển thị Offline, Online; Expected Online, Offline. Màu cung/legend đạt. Chạy lại khi sửa thứ tự. |
+| 025 | Blocked | — | — | Bước 1 cần schema và ít nhất ba phiên đã lưu, đủ hai chiều. |
+| 026 | Blocked | — | — | Bước 1 cần schema/fixture 10 phiên đã lưu và một phiên chưa lưu. Bước 3 dev xác nhận lưu trong 10 phút, rồi kiểm 4–8. |
+| 027 | Blocked | — | — | Bước 2 cần camera MQTT và lượt cô lập. |
+| 028 | Blocked | — | — | Bước 2 cần camera fixture đúng mã và lịch thêm/xóa riêng; 2–10 chưa chạy. |
+| 029 | Blocked | — | — | Bước 1 cần môi trường riêng rỗng camera/event/phiên; bước 5 cần chữ empty theo dev. |
+| 030 | Blocked | — | — | Bước 1 cần fixture có camera và event được đếm trong bảy ngày. |
+| 031 | Blocked | — | — | Điều kiện cho bước 3 cần camera MQTT và tài khoản Operator đúng vai trò. |
+| 032–033 | Fail | Fail | Fail | Bước 3 không đạt thứ tự dọc trong Chromium/WebKit giả lập. Bước 4–9 chưa chạy. Chạy lại sau sửa thứ tự; cần phiên heo đã lưu và đủ event Live để kiểm trên Chrome Android/Safari iOS thật. |
+| 034–035 | Blocked | — | — | Bước 2 cần camera MQTT và lượt cô lập. |
+| 036 | Blocked | — | — | Bước 1 cần môi trường riêng rỗng event có camera, bước 7 dev reset sau publish và kiểm cả hai GET. |
+
+Lượt nhóm **0 Pass · 6 Fail · 0 Skip · 30 Blocked**. JUnit ghi ca Blocked dưới dạng skipped. Cả sáu Fail lặp qua hai lượt: 001, 004, 005, 024, 032, 033. `:tests:secretScan` đạt với 4 khóa sau các lượt test và ở lượt kiểm độc lập trước commit báo cáo.
+
+### Phân loại cuối
+
+| Nhóm | Kết luận |
+|---|---|
+| 001, 004, 005 | Lệch sản phẩm và hợp đồng so với Testcases. Các assertion literal vẫn giữ theo sheet. |
+| 024 | Lệch thứ tự legend trên sản phẩm. Phép kiểm màu được xác nhận ở bản code cuối. |
+| 032, 033 | Lệch thứ tự panel ở bước 3 trong hai profile Playwright. Khảo sát DOM Android của lượt code thấy Live ở trên Trend. Thiết bị thật chưa kiểm. |
+| 30 ca Blocked | Chưa xác nhận kết quả chức năng khi thiếu fixture hoặc lượt phối hợp tương ứng. Điều kiện chạy lại ghi trong bảng. |
+
+Không còn mục Cần sửa về code mở tại commit được review. Các bước còn phụ thuộc hợp đồng, dữ liệu, dev và thiết bị được chuyển cùng báo cáo để agent tích hợp lên lịch kiểm bản gộp.

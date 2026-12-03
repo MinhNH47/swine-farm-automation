@@ -105,3 +105,51 @@ Lượt nhóm **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Hai lượt chạy l
 ### Việc tiếp theo cho ChatGPT
 
 Xử lý R1–R8 và chuyển hash mới để đối chiếu lại. Giữ nguyên Expected của bốn lỗi sản phẩm và ghi điều kiện fixture trong bàn giao. Thực hiện lượt code và review nối tiếp theo PB-012.
+
+## Lượt 2
+
+Commit `8b852c225a7f54723a5a9d2c1854f4b92ae12603` · Ngày 03/12/2026 · Kết luận **Đạt**
+
+Checkout detached đúng hash code và đối chiếu lại A186:I218 lúc 23:31:18 GMT+7. Nội dung khớp lượt 1. `git diff --check` và `:tests:compileTestKotlin --rerun --no-build-cache` đạt. Dry run qua package `com.nextrobotics.swinefarm.tests.events.*` và `-PincludeTags=TCEVT` nhận đủ cùng 33 ID duy nhất. Tên method, DisplayName và tag TC_ID/Scenario Type khớp sheet. Hai tag thiết bị chọn Android Chromium và iOS WebKit.
+
+### Xác nhận xử lý review
+
+| Mã | Kết quả | Đối chiếu |
+|---|---|---|
+| R1 | Đạt | 002 kiểm trạng thái EN và VI của cột, bộ lọc, nhãn, nút và đối chiếu số request với hai cửa sổ đứng yên. Ba lượt chỉ còn lỗi chữ ở bước 3, 6, 8. |
+| R2 | Đạt | 004 tính từ trước lần bấm X cuối và yêu cầu tỷ lệ mới khác giá trị trước đó. Lượt chạy lại cần fixture để hai tỷ lệ trước/sau khác nhau khi làm tròn một chữ số thập phân. |
+| R3 | Đạt | 011 so offset/limit, tổng ổn định, kích thước từng trang, ID duy nhất và giá trị trường sort đủ trên toàn bộ tập. Cần camera thứ hai và broker để xác minh live. |
+| R4 | Đạt | 032–033 so giao nhau các vùng chữ render sau khi xoay 844×390, cùng phép kiểm khung và chiều rộng trang. Cần broker để thực thi đến bước 7. |
+| R5 | Đạt | 001 đo vị trí, thứ tự, icon điều khiển và kiểu các tiêu đề. 006 kiểm bốn dropdown nâng cao và các lựa chọn duy nhất theo GET camera. 006 Pass. |
+| R6 | Đạt | 023 đo overlay, nút phát tròn, icon thông tin và nút chính. 025 xác minh trường vắng từ event chỉ đọc trước khi kiểm dấu “—”. Cần broker và fixture/field bổ sung của 025 theo bàn giao. |
+| R7 | Đạt | Giới hạn GET được nhận theo chữ ký query, kiểm ID/tham số lọc trong response và kiểm các điều kiện bị xóa khi Reset. 009, 010 và 017 Pass qua helper cập nhật. |
+| R8 | Đạt | 027 nghe tạo tab và download suốt lượt, ghi các response media thành công cùng chuỗi chuyển hướng. Cần ID video thật và trường URL xác nhận để kiểm live. |
+
+### Kết quả chạy
+
+Dùng cùng thiết lập headless và bốn class như lượt 1. Mỗi lượt chạy lại chọn chính xác bốn ca Fail. Các lượt dùng tài khoản test và kiểm MQTT CONNECT nối tiếp sau lượt code, không có publish thành công, không bấm chuông, không đổi status hoặc note. POST validation 405 và tổng không đổi. Secret scan tự động sau từng lượt và quét riêng trước commit đều đạt, 4 khóa, không có rò rỉ.
+
+| Nhóm | GMT+7 | Pass | Fail | Skip | Blocked |
+|---|---|---:|---:|---:|---:|
+| 001–012 | 23:31:08–23:31:59 | 3 | 1 | 0 | 8 |
+| 013–022 | 23:31:59–23:32:37 | 1 | 2 | 0 | 7 |
+| 023–031 | 23:32:37–23:33:17 | 0 | 1 | 0 | 8 |
+| 032–033 | 23:33:17–23:33:30 | 0 | 0 | 0 | 2 |
+| **Tổng** | **23:31:08–23:33:30** | **4** | **4** | **0** | **25** |
+
+Chạy lại lần 1 từ 23:33:30 đến 23:34:09 và lần 2 từ 23:34:09 đến 23:34:49 GMT+7.
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Phân loại |
+|---|---|---|---|---|
+| 006, 009, 010, 017 | Pass | — | — | Đạt cả phần có sẵn để chạy. |
+| 002 | Fail | Fail | Fail | Sản phẩm. Phụ đề VI khác ở bước 3, “Toàn bộ” ở bước 6, dòng đếm thiếu “sự kiện” ở bước 8. |
+| 018 | Fail | Fail | Fail | Sản phẩm. Severity Medium trả 200 ở bước 3. |
+| 019 | Fail | Fail | Fail | Sản phẩm. Nút ← mất điều kiện đang xem ở bước 3. Chưa đến bước 4–5. |
+| 031 | Fail | Fail | Fail | Sản phẩm. HTTP 404 nhưng trang thiếu thông báo ở bước 2, khớp probe lượt 1. |
+| 001, 003–005, 007–008, 011–016, 020–030, 032–033 | Blocked | — | — | Điều kiện và bước đầu dừng khớp bảng lượt 1. |
+
+### Việc còn chờ
+
+- Dev khôi phục broker, cấp camera thứ hai và lịch cô lập pipeline. Các bước cần dữ liệu phía sau vẫn mở. TCEVT_015 chỉ chọn cả trang khi 50 dòng đều thuộc lượt chạy.
+- TCEVT_022 cần môi trường rỗng riêng. TCEVT_025 cần event có trường không áp dụng cùng tên nhãn/trường thời gian. TCEVT_026 cần 100 event pipeline AI thật. TCEVT_027 cần clip bằng chứng dài hơn 15 giây và hợp đồng URL.
+- Chốt với dev tên trường summary `criticalEvents` và `warningEvents` theo sheet. Web test đang dùng `critical` và `warning`. Giữ Expected gốc cho bốn lỗi sản phẩm tái hiện.

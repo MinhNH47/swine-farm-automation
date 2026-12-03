@@ -1,0 +1,74 @@
+package com.nextrobotics.swinefarm.api.spec
+
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.core.base.ApiResult
+
+object DashboardSpec {
+    val requiredKeys = setOf(
+        "activeCameras", "offlineCameras", "criticalEvents7d", "pigInOut", "eventTrend7d",
+        "criticalEvents", "cameraHealth", "pigInOutHistory",
+    )
+
+    data class Totals(val active: Int, val offline: Int, val critical: Int)
+    data class Trend(val date: String, val total: Int, val breakdown: Map<String, Int>)
+
+    fun missingKeys(result: ApiResult): Set<String> = requiredKeys - root(result)?.keySet().orEmpty()
+
+    fun includesDashboardData(result: ApiResult): Boolean =
+        root(result)?.let { json ->
+            json.keySet().any { it in requiredKeys } ||
+                json.objectAt("kpi")?.keySet()?.any { it in requiredKeys } == true ||
+                json.has("pigInOutTotal")
+        } ?: false
+
+    // TC001 kiểm tên khóa nguyên văn. Các TC so số liệu cũng đọc schema kpi đang phục vụ UI.
+    fun totals(result: ApiResult): Totals? {
+        val body = root(result) ?: return null
+        val kpi = body.objectAt("kpi") ?: body
+        return Totals(
+            kpi.intAt("activeCameras") ?: return null,
+            kpi.intAt("offlineCameras") ?: return null,
+            kpi.intAt("criticalEvents7d") ?: return null,
+        )
+    }
+
+    fun pigCounts(result: ApiResult): Pair<Int, Int>? {
+        val body = root(result) ?: return null
+        val pig = body.objectAt("pigInOut") ?: body.objectAt("pigInOutTotal") ?: return null
+        return (pig.intAt("in") ?: return null) to (pig.intAt("out") ?: return null)
+    }
+
+    fun live(result: ApiResult): List<JsonObject>? = objects(result, "criticalEvents")
+
+    fun containsEvent(events: List<JsonObject>, detection: String): Boolean =
+        events.any { ResponseSpec.hasValue(it, detection) }
+
+    fun cameraHealth(result: ApiResult): Map<String, Int>? =
+        objects(result, "cameraHealth")?.associate {
+            (it.text("status") ?: return null).lowercase() to (it.intAt("count") ?: return null)
+        }
+
+    fun trend(result: ApiResult): List<Trend>? = objects(result, "eventTrend7d")?.map { point ->
+        val breakdown = point.objectAt("breakdown") ?: return null
+        Trend(
+            point.text("date") ?: return null,
+            point.intAt("total") ?: return null,
+            breakdown.entrySet().associate { (key, value) -> key to (value.integer() ?: return null) },
+        )
+    }
+
+    fun pigHistory(result: ApiResult): List<JsonObject>? = objects(result, "pigInOutHistory")
+
+    private fun root(result: ApiResult): JsonObject? = result.json?.takeIf(JsonElement::isJsonObject)?.asJsonObject
+
+    private fun objects(result: ApiResult, key: String): List<JsonObject>? =
+        root(result)?.get(key)?.takeIf(JsonElement::isJsonArray)?.asJsonArray?.map {
+            it.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return null
+        }
+
+    private fun JsonObject.intAt(key: String): Int? = get(key)?.integer()
+
+    private fun JsonElement.integer(): Int? =
+        takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toIntOrNull()
+}

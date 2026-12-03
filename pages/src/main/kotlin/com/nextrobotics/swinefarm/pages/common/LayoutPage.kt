@@ -56,8 +56,22 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         return HeaderContent(names, m["text"].toString(), n("inputs"), n("images"), n("headings"))
     }
 
+    fun waitForMobileMenu(): Boolean = appears(mobileMenu())
+
+    private fun mobileMenu(): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))
+
+    fun contentScrollTop(): Double = content().evaluate(
+        """el => {
+            for (let p = el; p && p !== document.body; p = p.parentElement) {
+                if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p.scrollTop;
+            }
+            return document.scrollingElement.scrollTop;
+        }""",
+    ).let { (it as Number).toDouble() }
+
     fun tapMobileMenu() {
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU)).tap()
+        mobileMenu().tap()
     }
 
     fun hasMobileMenuBackdrop(): Boolean = page.locator("div.fixed.inset-0").evaluateAll(

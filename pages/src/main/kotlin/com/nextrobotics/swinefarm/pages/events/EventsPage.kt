@@ -42,6 +42,12 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         ) == true
     }
 
+    fun usesUnfilteredDefaults(): Boolean {
+        val selected = page.locator("select option:checked").allTextContents().map(String::trim)
+        return "All Severity" in selected && "All Status" in selected &&
+            (!selectWithOption(ALL_TIME).isVisible || ALL_TIME in selected)
+    }
+
     fun chooseAllTime(): Boolean {
         val range = selectWithOption(ALL_TIME)
         if (!range.isVisible) return false

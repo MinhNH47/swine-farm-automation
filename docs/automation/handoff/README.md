@@ -9,6 +9,15 @@ Từ 02/12/2026 mỗi module có topic code (ChatGPT) và topic review (Claude),
 3. **Claude (topic review)** chạy test ở worktree hoặc bản clone riêng tại `<hash>`, review theo checklist, ghi `handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B, commit file REVIEW. Không sửa code.
 4. **Người dùng** nhắn ChatGPT: `Đọc review <MÃ_NHÓM>`. ChatGPT sửa, cập nhật PLAYBOOK, commit mới; quay lại bước 2 cho tới khi review không còn lỗi mức Cao.
 
+## Bàn giao TCDASH cho tích hợp
+
+1. Agent code làm trên `tcdash` và gửi hash code cùng `TCDASH_001_036.md` khi chuyển cho agent review. Agent review checkout đúng hash ở worktree riêng, chạy compile, test nhóm và quét bí mật. Mỗi ca Fail chạy lại hai lần trên cùng hash.
+2. Hai agent báo giờ Việt Nam lúc bắt đầu và kết thúc mỗi lượt dùng tài khoản chung, MQTT/event, camera hoặc phiên đếm. Tách lượt code, review và hai module còn lại theo PB-012. Ghi tài nguyên và phạm vi ca đã chạy để điều phối lượt tiếp theo.
+3. Bảng kết quả gồm Pass, Fail, Skip, Blocked. Với Blocked ghi bước đầu chưa thể thực hiện, các bước còn thiếu, fixture cần cấp và điều kiện chạy lại. TCDASH_006 cần dev ngắt và nối camera theo hiệu lệnh, TCDASH_026 cần dev lưu phiên thứ 11, TCDASH_029/036 cần môi trường rỗng theo từng TC.
+4. Agent code xử lý từng mục Cần sửa bằng commit nối tiếp. Agent review ghi lượt mới trên đúng hash và commit riêng file `REVIEW_TCDASH_001_036.md`. Giữ các hash đã bàn giao bằng lịch sử nối tiếp.
+5. Gói bàn giao ghi hash code cuối, hash review cuối, kết quả compile/test/secretScan, lệnh package và tag, danh sách page object, helper, API spec và tài liệu sửa. Ghi rõ phần chạm `DashboardPage`, `LayoutPage`, `EventsPage`, `PLAYBOOK.md` và `TRANG_THAI.md` để agent tích hợp xử lý khi gộp.
+6. Push `tcdash` khi Rin yêu cầu. Đối chiếu `refs/heads/tcdash` trên từng đích trả về bởi `git remote get-url --push --all origin` với hash được bàn giao. Agent tích hợp gom ba nhánh ở worktree riêng, chạy kiểm trên bản gộp và bàn giao một hash `integration/automation`.
+
 ## Mẫu A — file bàn giao `<MÃ_NHÓM>.md` (topic code viết)
 
 ```markdown

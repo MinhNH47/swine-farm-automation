@@ -36,11 +36,15 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-012] Bấm chuông đánh dấu đã đọc toàn bộ event của tài khoản (số chuông về 0) và web test nhận event thật vài giây một lần; TC đếm số chưa đọc cần cô lập dữ liệu, không bấm chuông trong test khảo sát nếu không cần · Phạm vi: TCUXUI chuông · Bằng chứng: snapshot 20261130-1707 · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
 - [PB-016] TC khóa tài khoản rồi đăng nhập lại dùng tài khoản tạm do test tạo (tên kèm mã chạy, mật khẩu sinh lúc chạy) và xóa trong teardown kể cả khi test lỗi; không khóa 4 tài khoản trong `.env`, vì test lỗi giữa chừng sẽ để tài khoản bị khóa và làm hỏng các TC khác · Phạm vi: user, role, log · Bằng chứng: chưa có lần chạy (thiết kế 01/12/2026) · Có ích: 0 · Có hại: 0 · Cập nhật: 01/12/2026
 
+- [PB-035] Khi lượt test chia sẻ tài khoản, MQTT/event, camera hoặc phiên đếm, ghi giờ bắt đầu và kết thúc theo giờ Việt Nam. Xếp lượt code và review nối tiếp với các module khác. Ca đo delta cần nguồn sự kiện được cô lập. Ca cần dev thao tác ghi bước Blocked và fixture để chạy tiếp. Phạm vi TCDASH. Bằng chứng hai lượt code 03/12/2026 dùng fixture hiện hữu, nhận diện thiếu mã camera, phiên đếm và môi trường rỗng mà không đổi dữ liệu. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
+
 ## API
 
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: TCNAV_016–017 · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+
+- [PB-036] Khi TC yêu cầu kiểm schema trên response F5, bắt GET và đọc body của chính response trình duyệt. Đối chiếu nguyên văn tên khóa trong sheet. Phạm vi TCDASH_001. Bằng chứng lượt nhóm ngày 03/12/2026 GET Dashboard có HTTP 200, KPI lồng trong kpi và tổng heo trong pigInOutTotal. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
 ## Điện thoại
 

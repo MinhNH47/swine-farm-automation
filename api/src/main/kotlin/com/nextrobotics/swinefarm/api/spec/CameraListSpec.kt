@@ -19,6 +19,13 @@ object CameraListSpec {
     fun containsCameraIdField(result: ApiResult, cameraId: String): Boolean =
         ResponseSpec.items(result.json).any { it.identifier("cameraId") == cameraId }
 
+    data class Camera(val id: String, val zone: String?)
+
+    fun cameras(result: ApiResult): List<Camera> = ResponseSpec.items(result.json).mapNotNull { item ->
+        val id = item.identifier("cameraId") ?: item.identifier("id") ?: return@mapNotNull null
+        Camera(id, item.text("zone"))
+    }
+
     private fun JsonObject.identifier(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString
 }

@@ -38,6 +38,11 @@ abstract class BaseApiClient(private val token: String? = null) : AutoCloseable 
         return send("POST", path) { ctx -> ctx.post(path, authorize(options)) }
     }
 
+    protected fun patch(path: String, body: Any): ApiResult {
+        val options = RequestOptions.create().setHeader("Content-Type", "application/json").setData(gson.toJson(body))
+        return send("PATCH", path) { ctx -> ctx.patch(path, authorize(options)) }
+    }
+
     /** Mã hóa 1 đoạn path (`/`, `?`, `#`, `..` không đổi được endpoint đích). */
     protected fun pathSegment(value: String): String =
         java.net.URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20").replace(".", "%2E")

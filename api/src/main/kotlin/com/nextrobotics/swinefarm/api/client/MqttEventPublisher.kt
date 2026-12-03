@@ -46,7 +46,10 @@ class MqttEventPublisher(
                 .payload(gson.toJson(payload).toByteArray(Charsets.UTF_8))
                 .send()
             log.debug("MQTT {} ← {}", topic, payload.detectedObject)
-        }.onFailure { log.warn("Không gửi được event MQTT: {}", it.message) }.isSuccess
+        }.onFailure { log.warn("Không gửi được event MQTT: {}", it.javaClass.simpleName) }.isSuccess
+
+    /** Kiểm MQTT CONNECT trước khi publish, không gửi event. */
+    fun probeConnection(): Boolean = runCatching { connected() }.isSuccess
 
     override fun close() {
         client?.let { runCatching { it.disconnect() } }

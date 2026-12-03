@@ -44,6 +44,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-035] Khi lượt test chia sẻ tài khoản, MQTT/event, camera hoặc phiên đếm, ghi giờ bắt đầu và kết thúc theo giờ Việt Nam. Xếp lượt code và review nối tiếp với các module khác. Ca đo delta cần nguồn sự kiện được cô lập. Ca cần dev thao tác ghi bước Blocked và fixture để chạy tiếp. Phạm vi TCDASH. Bằng chứng hai lượt code 03/12/2026 dùng fixture hiện hữu, nhận diện thiếu mã camera, phiên đếm và môi trường rỗng mà không đổi dữ liệu. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
+- [PB-040] Chỉ publish fixture sau khi GET Camera xác nhận mã và khu vực, rồi MQTT CONNECT thành công. Gắn mã chạy vào detectedObject. Khi bảng chọn hàng loạt, so ID đã chọn với ID fixture trước khi gửi thao tác. Với ca chọn cả trang, chỉ tick ô tiêu đề khi 50 dòng đều là fixture. Phạm vi TCEVT. Bằng chứng khảo sát 03/12/2026 API nhận FaceID, broker không nhận CONNECT. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
+
 ## API
 
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026

@@ -80,7 +80,161 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
             .filter(Locator.FilterOptions().setHasNot(page.getByText(Pattern.compile("\\S"))))
             .first()
 
+    data class Moment(val title: String, val text: String, val dot: com.nextrobotics.swinefarm.core.utils.CssColor.Rgba?)
+    data class Layout(val video: com.microsoft.playwright.options.BoundingBox?, val timeline: com.microsoft.playwright.options.BoundingBox?,
+        val information: com.microsoft.playwright.options.BoundingBox?, val actions: com.microsoft.playwright.options.BoundingBox?)
+    data class Playback(val duration: Double, val current: Double, val ended: Boolean, val ready: Int, val source: String)
+
+    fun open(id: String) = navigate(EventsPage.PATH + "/" + java.net.URLEncoder.encode(id, Charsets.UTF_8))
+
+    fun waitForContent(timeoutMs: Number): Boolean = appears(information(), timeoutMs)
+    fun evidenceVisible(): Boolean = evidence().isVisible
+    fun actionsVisible(): Boolean = actions().isVisible
+    fun missingEvent(): Boolean = page.getByText(MISSING_EVENT).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun hasText(text: String): Boolean = page.getByText(text, Page.GetByTextOptions().setExact(true))
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun layout() = Layout(boxOf(evidence()), boxOf(timeline()), boxOf(information()), boxOf(actions()))
+    fun evidenceBackground() = effectiveBackground(evidence())
+
+    fun recordingColors(): EventsPage.Colors {
+        val recording = evidence().getByText(RECORDING).first()
+        return EventsPage.Colors(effectiveBackground(recording), colorOf(recording, "color"))
+    }
+
+    fun informationLabels(): List<String> = information().locator(":scope > div > div").all().mapNotNull { item ->
+        item.locator("p,span,label").first().visibleText()
+    }
+
+    fun informationValue(label: String): String? = information().getByText(label, Locator.GetByTextOptions().setExact(true))
+        .locator("xpath=following-sibling::*[1]").visibleText()
+
+    fun actionNames(): List<String> = actions().getByRole(AriaRole.BUTTON).allInnerTexts().map(String::trim)
+    fun actionBoxes() = actions().getByRole(AriaRole.BUTTON).all().map { boxOf(it) }
+    fun clickAction(label: String) = action(label).click()
+    fun actionDisabled(label: String): Boolean = action(label).isDisabled
+    fun actionHasIcon(label: String): Boolean = action(label).locator("svg").first().isVisible
+    fun actionBordered(label: String): Boolean = action(label).evaluate(
+        "e => parseFloat(getComputedStyle(e).borderTopWidth) > 0",
+    ) == true
+
+    fun actionColors(label: String): EventsPage.Colors =
+        EventsPage.Colors(colorOf(action(label), "background-color"), colorOf(action(label), "color"))
+
+    fun statusIs(status: String): Boolean = details()?.status == status
+    fun dialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
+    fun waitForStatus(status: String, timeoutMs: Number = 5_000): Boolean = waitUntil(timeoutMs) { statusIs(status) }
+
+    fun timelineMoments(): List<Moment> = timeline().locator("ol > li").all().map { item ->
+        val dot = item.locator("[class*=rounded-full]").first()
+        Moment(
+            item.locator("h4,p").first().visibleText().orEmpty(),
+            item.innerText().trim(),
+            if (dot.isVisible) effectiveBackground(dot) else null,
+        )
+    }
+
+    fun timelineBoxes() = timeline().locator("ol > li").all().map { boxOf(it) }
+
+    fun timelineConnectorColor(): com.nextrobotics.swinefarm.core.utils.CssColor.Rgba? {
+        val line = timeline().locator("[class*='bg-gray-300'], [class*='border-gray-300']").first()
+        if (!line.isVisible) return null
+        return if ("border-gray-300" in line.getAttribute("class").orEmpty()) colorOf(line, "border-left-color")
+            else colorOf(line, "background-color")
+    }
+
+    fun noteVisible(text: String): Boolean = notes().locator("p, [class*=whitespace-pre]").all().any { it.visibleText() == text }
+    fun placeholderVisible(): Boolean = notes().getByText(EMPTY_NOTE).first().isVisible
+    fun placeholderColor() = colorOf(notes().getByText(EMPTY_NOTE).first(), "color")
+    fun noteEditorVisible(): Boolean = editor().isVisible
+    fun fillNote(text: String) = editor().fill(text)
+    fun noteBorderColor() = colorOf(editor(), "border-color")
+
+    fun durationText(): String? = evidence().getByText(DURATION).first().visibleText()
+    fun playAvailable(): Boolean = playButton().isVisible
+    fun play() = playButton().click()
+
+    fun playback(): Playback? {
+        val video = evidence().locator("video").first()
+        if (!video.isVisible) return null
+        val values = video.evaluate(
+            """e => [Number.isFinite(e.duration) ? e.duration : 0, e.currentTime, e.ended, e.readyState, e.currentSrc]""",
+        ) as List<*>
+        return Playback((values[0] as Number).toDouble(), (values[1] as Number).toDouble(), values[2] == true,
+            (values[3] as Number).toInt(), values[4].toString())
+    }
+
+    fun timelineLastIsMuted(): Boolean {
+        val label = timeline().locator("ol > li").last().locator("h4,p").first()
+        return label.isVisible && colorOf(label, "color").isGray
+    }
+
+    fun clickDisabledAction(label: String) {
+        val target = action(label)
+        target.scrollIntoViewIfNeeded()
+        val box = boxOf(target) ?: return
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+
+    fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun openTabs(): Int = page.context().pages().size
+
+    fun videoUsesSource(source: String): Boolean = playback()?.source ==
+        page.evaluate("path => new URL(path, location.href).href", source)
+
+    fun withoutDownload(action: () -> Unit): Boolean {
+        var downloaded = false
+        val handler = java.util.function.Consumer<com.microsoft.playwright.Download> { downloaded = true }
+        page.onDownload(handler)
+        try {
+            action()
+            return !downloaded
+        } finally {
+            page.offDownload(handler)
+        }
+    }
+
+    fun contentFitsViewport(): Boolean = page.evaluate(
+        """() => {
+            const source = document.querySelector('.aspect-video');
+            if (!source) return false;
+            const containers = [source, ...[...document.querySelectorAll('h3')].map(e => e.parentElement)];
+            const rects = containers.map(e => e.getBoundingClientRect());
+            if (rects.some(r => r.width <= 0 || r.left < -1 || r.right > innerWidth + 1)) return false;
+            return containers.every(box => [...box.querySelectorAll('p, h3, span, button')].every(e => {
+                const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
+                return !r.width || (r.left >= b.left - 1 && r.right <= b.right + 1);
+            }));
+        }""",
+    ) == true
+
+    private fun Locator.visibleText(): String? = if (isVisible) innerText().trim() else null
+
+    private fun evidence(): Locator = page.locator(".aspect-video").first()
+    private fun information(): Locator = section(Pattern.compile("^(Event information|Thông tin sự kiện)$", Pattern.CASE_INSENSITIVE))
+    private fun actions(): Locator = section(Pattern.compile("^(Actions|Thao tác)$", Pattern.CASE_INSENSITIVE))
+    private fun timeline(): Locator = section(Pattern.compile("^(Event timeline|Diễn biến sự kiện)$", Pattern.CASE_INSENSITIVE))
+
+    private fun section(name: Pattern): Locator =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(name)).locator("xpath=..")
+
+    private fun action(label: String): Locator =
+        actions().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true))
+
+    private fun notes(): Locator = actions().locator(":scope > div").last()
+    private fun editor(): Locator = actions().locator("textarea")
+    private fun playButton(): Locator = evidence().getByRole(AriaRole.BUTTON).first()
+
     companion object {
+        private val RECORDING = Pattern.compile("RECORDING|ĐANG GHI", Pattern.CASE_INSENSITIVE)
+        private val DURATION = Pattern.compile("Duration|Thời lượng", Pattern.CASE_INSENSITIVE)
+        private val TECHNICAL_ERROR = Pattern.compile("TypeError|ReferenceError|Internal Server Error|stack trace", Pattern.CASE_INSENSITIVE)
+        private val MISSING_EVENT = Pattern.compile("Event not found|Không tìm thấy sự kiện", Pattern.CASE_INSENSITIVE)
+        private val EMPTY_NOTE = Pattern.compile("No notes?(?: yet| added)?|Chưa có ghi chú", Pattern.CASE_INSENSITIVE)
+
         private val EVENT_HEADING = Pattern.compile("^Event EVT-[A-Za-z0-9-]+$")
         private val DETECTED_AT = Pattern.compile("^(Detected at|Phát hiện lúc|Thời điểm phát hiện|Thời gian phát hiện)$", Pattern.CASE_INSENSITIVE)
         private val RESET_TO_NEW = Pattern.compile("^(Reset to New|Đặt lại về Mới)$", Pattern.CASE_INSENSITIVE)

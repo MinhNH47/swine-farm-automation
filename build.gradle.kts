@@ -26,6 +26,7 @@ subprojects {
 
         // Đọc ở thời điểm cấu hình, chỉ giữ giá trị String/File để tương thích configuration cache
         val rootDir = rootProject.projectDir
+        val envFile = providers.environmentVariable("ENV_FILE").orElse(rootDir.resolve(".env").absolutePath).get()
         val tagFilter = providers.gradleProperty("includeTags").orNull
             ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
             .orEmpty()
@@ -40,7 +41,7 @@ subprojects {
             }
 
             workingDir = rootDir
-            systemProperty("ENV_FILE", rootDir.resolve(".env").absolutePath)
+            systemProperty("ENV_FILE", envFile)
             // -PSF_HEADLESS=false ... chuyển thành System property cho EnvConfig
             systemProperties(sfProperties)
 

@@ -16,6 +16,12 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-009] Sau khi bấm mục menu hoặc nút ngôn ngữ "EN" / "VI", chờ tối đa 2 giây cho nền chuyển màu xong (alpha = 255) rồi mới đọc màu; đọc giữa hiệu ứng ra màu có alpha < 255 · Phạm vi: NavBarPage · Bằng chứng: TCUXUI_008, run 20261130-1707 lần 3–5; TCUXUI_004 run 20261201-1035 (nền nút VI a=45, sửa xong pass 2/2) · Có ích: 2 · Có hại: 0 · Cập nhật: 01/12/2026
 - [PB-013] URL rời /login trước khi SPA vẽ xong khung trang; sau đăng nhập chờ navigation hoặc chuông hiện, không kiểm ngay · Phạm vi: AppTest, LayoutPage · Bằng chứng: TCUXUI_010, run 20261130-1707 lần 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026
 
+## Ngôn ngữ và hồ sơ trình duyệt
+
+- [PB-030] Kiểm giữ `cpf_lang` khi đóng Chrome bằng persistent context và thư mục hồ sơ tạm. Đóng context cũ, mở tiến trình mới dùng cùng thư mục rồi đọc storage sau khi vào web · Phạm vi: TCLANG_005 · Bằng chứng: Chrome headless giữ VI, phiên và lựa chọn EN sau F5 ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-031] Khi kiểm mặc định theo locale hoặc xóa `cpf_lang`, dùng context trống và tắt script khởi tạo ngôn ngữ cho ca đó · Phạm vi: TCLANG_008–009, 011 · Bằng chứng: Chrome locale vi-VN mở EN, xóa khóa dùng thao tác removeItem, 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-032] Kiểm payload login bằng HTTP status và tập tên khóa cấp ngoài. Tắt trace, video, screenshot cho phiên; assertion token dùng giá trị boolean hoặc hiện diện · Phạm vi: TCLANG_006 · Bằng chứng: POST 200, khóa `username` và `password`, secretScan 4 khóa ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+
 ## Điều hướng
 
 - [PB-019] Khi mở URL trên tab mới nhưng tab đã đăng nhập còn mở, gắn Network/Console vào tab mới để loại request nền của tab cũ. Ghi main-frame path, không giữ query hoặc fragment · Phạm vi: TCNAV_001, 003 · Bằng chứng: TCNAV_001 bước 8 ghi lỗi trong tab kiểm thử sau khi chuyển sang bộ ghi riêng · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
@@ -45,6 +51,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: TCLANG_021–024 · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Màu và bố cục
 

@@ -99,6 +99,8 @@ abstract class BaseTest {
 
     protected fun pageErrors(): List<String> = DriverManager.session.console.pageErrors()
 
+    protected fun missingTranslationWarnings(): Int = DriverManager.session.console.missingTranslationWarnings()
+
     /** Request đã phát đi (kể cả khi response chưa về), theo thứ tự. */
     protected fun startedRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.startedRequests()
 
@@ -137,6 +139,14 @@ abstract class BaseTest {
     // ── Tab ───────────────────────────────────────────────────────────────────
 
     protected fun openNewTab(): Page = DriverManager.openNewTab()
+
+    protected fun openIsolatedTab(locale: String = EnvConfig.locale): Page =
+        DriverManager.newSecondSession(language = null, locale = locale)
+
+    protected fun openChromiumProfile(directory: Path) =
+        DriverManager.openPersistentChromium(directory, DEFAULT_LANGUAGE)
+
+    protected fun restartChromiumProfile() = DriverManager.restartPersistentChromium()
 
     /** Chuyển sang tab thứ [index] (tính từ 0). */
     protected fun switchToTab(index: Int) {

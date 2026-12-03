@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 03/12/2026 · Nhóm TCNAV 1 review Đạt tại `e65d32a`. Nhóm 2–4 đã sửa R1–R6 và chờ review lượt 2, xem `handoff/TCNAV_N2_N4.md`.
+Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `tclang`, xem `handoff/TCLANG.md`. TCNAV xem `handoff/REVIEW_TCNAV_N2_N4.md`.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -12,6 +12,8 @@ Cập nhật 03/12/2026 · Nhóm TCNAV 1 review Đạt tại `e65d32a`. Nhóm 2�
 - TCLOG (Login & Session, 31 TC từ 02/12/2026; TCLOG_005 viết lại, bỏ TCLOG_031 cũ, review `handoff/REVIEW_TCLOG_N1_N5.md`): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`. N1 (TCLOG_001–007) có trên `master`; N2–N5 ChatGPT đã commit ở nhánh `tclog-n2-n5`, chờ Claude review.
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
+
+- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. 019–020 có 13 trang được nêu tên và chờ Rin xác nhận trang thứ 14.
 
 ## 2. Đã làm
 
@@ -67,6 +69,10 @@ Lượt code sau sửa R4 có **1 Pass · 3 Fail · 0 Skip · 4 Blocked**, compi
 ### TCNAV nhóm 2–4 (Chrome và WebKit headless ngày 02–03/12/2026)
 
 Hai lượt code chạy đủ 11 ca trước và sau sửa R1–R6 cùng có **0 Pass · 1 Fail · 0 Skip · 10 Blocked**, compile đạt và Secret scan đạt (4 khóa). TCNAV_012 bước 7 xác nhận camera còn ở `items[].id`. Contract `cameraId` của sheet hiện chưa có trong API. TCNAV_013 qua phần kiểm trước xóa và chờ fixture được phép xóa cùng POST phục hồi. TCNAV_015 chờ fixture dịch vụ và GET container, schema trạng thái/S0/R0. Tám ca khác chờ `SF_CAMERA_ID`. Bản sửa yêu cầu control All time thật, đọc đúng items[0], kiểm hình học trên chuông, trạng thái nút restart, thông báo 404 và trạng thái trước khi đổi. Chi tiết trong `handoff/TCNAV_N2_N4.md`.
+
+### TCLANG (Chrome, Android Chromium, WebKit, 03/12/2026)
+
+Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile và secretScan đạt. Lượt code có **6 Pass · 12 Fail · 0 Skip · 6 Blocked**. Kết quả từng ca, điểm dừng, cách chạy và phần rà tay theo sheet ở `handoff/TCLANG.md`. 024 cùng với 021–023 kiểm drawer và bố cục trên giả lập. Hồ sơ Chrome của 005 nằm trong thư mục tạm và được dọn sau test. 006 chỉ thu HTTP status và tên trường cấp ngoài của payload.
 
 ## 5. Quy trình Claude ↔ Codex
 

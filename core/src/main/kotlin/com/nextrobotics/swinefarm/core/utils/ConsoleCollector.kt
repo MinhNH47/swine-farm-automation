@@ -7,10 +7,16 @@ import java.util.concurrent.CopyOnWriteArrayList
 class ConsoleCollector {
 
     private val consoleErrors = CopyOnWriteArrayList<String>()
+    private var missingTranslationWarnings = 0
     private val pageErrors = CopyOnWriteArrayList<String>()
 
     fun attach(page: Page) {
-        page.onConsoleMessage { m -> if (m.type() == "error") consoleErrors += m.text() }
+        page.onConsoleMessage { message ->
+            if (message.type() == "error") consoleErrors += message.text()
+            if ((message.type() == "warning" || message.type() == "error") && MISSING_TRANSLATION.containsMatchIn(message.text())) {
+                missingTranslationWarnings++
+            }
+        }
         page.onPageError { e -> pageErrors += e }
     }
 
@@ -18,8 +24,15 @@ class ConsoleCollector {
 
     fun pageErrors(): List<String> = pageErrors.toList()
 
+    fun missingTranslationWarnings(): Int = missingTranslationWarnings
+
     fun clear() {
+        missingTranslationWarnings = 0
         consoleErrors.clear()
         pageErrors.clear()
+    }
+
+    companion object {
+        private val MISSING_TRANSLATION = Regex("""missing\s*(?:key|translation)|translation\s*(?:key\s*)?(?:missing|not found)""", RegexOption.IGNORE_CASE)
     }
 }

@@ -16,4 +16,7 @@ class EventApiClient(token: String?) : BaseApiClient(token) {
 
     /** `GET /api/events/recent` (danh sách trong hộp chuông) */
     fun recent(): ApiResult = get("/api/events/recent")
+
+    /** GET thống kê cho các box trên AI Events. */
+    fun summary(): ApiResult = get("/api/events/summary")
 }

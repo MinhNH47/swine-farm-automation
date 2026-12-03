@@ -67,6 +67,15 @@ abstract class BasePage(private val tab: Page? = null) {
 
     fun localStorageItem(key: String): String? = page.evaluate("k => window.localStorage.getItem(k)", key) as String?
 
+    fun setLocalStorageItem(key: String, value: String?) {
+        page.evaluate("(args) => { const [key, value] = args; if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); }",
+            listOf(key, value))
+    }
+
+    fun documentIdentity(): Double = (page.evaluate("() => performance.timeOrigin") as Number).toDouble()
+
+    fun browserLocale(): String = page.evaluate("() => navigator.language") as String
+
     fun hasHorizontalScroll(): Boolean =
         page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth") as Boolean
 

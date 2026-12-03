@@ -6,6 +6,7 @@ import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
 
@@ -41,6 +42,79 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             }""",
         ) == true
     }
+
+    fun hasSelectedFilter(label: String): Boolean {
+        val select = selectWithOption(label)
+        return select.isVisible && select.locator("option:checked").innerText().trim() == label
+    }
+
+    data class Labels(val severity: String, val status: String, val severityColors: List<CssColor.Rgba>,
+        val statusColors: List<CssColor.Rgba>)
+
+    fun labels(detection: String): Labels? {
+        val row = rowForDetection(detection)
+        val severity = column(row, SEVERITY)?.locator("span").firstVisible() ?: return null
+        val status = column(row, STATUS)?.locator("span").firstVisible() ?: return null
+        return Labels(severity.innerText().trim(), status.innerText().trim(), colors(severity), colors(status))
+    }
+
+    fun rowSeverities(): List<String> = dataRows().all().map { columnLines(it, SEVERITY).joinToString(" ") }
+
+    fun type(detection: String): String? = columnLines(rowForDetection(detection), EVENT_TYPE).singleOrNull()
+
+    fun zone(detection: String): String? = columnLines(rowForDetection(detection), ZONE).singleOrNull()
+
+    fun hasTypeColumn(heading: String): Boolean =
+        page.getByRole(AriaRole.COLUMNHEADER, Page.GetByRoleOptions().setName(heading).setExact(true)).isVisible
+
+    fun filterOptions(label: String): List<String> {
+        val select = selectWithOption(label)
+        select.click()
+        return try {
+            select.locator("option").allTextContents().map(String::trim)
+        } finally {
+            select.press("Escape")
+        }
+    }
+
+    fun selectFilter(placeholder: String, label: String) {
+        selectWithOption(placeholder).selectOption(SelectOption().setLabel(label))
+    }
+
+    fun toggleFilters(label: String) = filterButton(label).click()
+
+    fun resetFilters(label: String) = filterButton(label).click()
+
+    fun countLine(): String? = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true))
+        .firstVisible()?.innerText()?.trim()
+
+    fun summaryValues(): List<String> = summaryHeadings().allInnerTexts().map(String::trim)
+
+    fun summaryLabelsFit(): Boolean = summaryHeadings().evaluateAll(
+        """headings => headings.length === 4 && headings.every(value => {
+            const box = value.closest('[class*=rounded]') || value.parentElement;
+            const label = [...box.querySelectorAll('p,span')].find(e => e !== value && !e.children.length && /[A-Za-zÀ-ỹ]/.test(e.innerText));
+            if (!label) return false;
+            const b = box.getBoundingClientRect(), v = value.getBoundingClientRect();
+            const range = document.createRange(); range.selectNodeContents(label);
+            const rects = [...range.getClientRects()].filter(r => r.width && r.height);
+            return rects.length > 0 && rects.every(r => r.left >= b.left - 1 && r.right <= b.right + 1 &&
+                r.top >= b.top - 1 && r.bottom <= b.bottom + 1 &&
+                (r.bottom <= v.top + 1 || r.top >= v.bottom - 1 || r.right <= v.left + 1 || r.left >= v.right - 1));
+        })""",
+    ) == true
+
+    private fun summaryHeadings(): Locator = page.getByRole(AriaRole.HEADING)
+        .filter(Locator.FilterOptions().setHasText(SUMMARY_VALUE)).filter(Locator.FilterOptions().setVisible(true))
+
+    private fun colors(label: Locator): List<CssColor.Rgba> =
+        listOf(effectiveBackground(label), colorOf(label, "color"))
+
+    private fun filterButton(label: String): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(label).setExact(true))
+
+    private fun Locator?.firstVisible(): Locator? = this?.filter(Locator.FilterOptions().setVisible(true))
+        ?.first()?.takeIf { it.isVisible }
 
     fun chooseAllTime(): Boolean {
         val range = selectWithOption(ALL_TIME)
@@ -162,6 +236,10 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private const val FIRST_PAGE = "First page"
         private const val NEXT_PAGE = "Next"
         private val TIME = setOf("TIME", "THỜI GIAN")
+        private val COUNT_LINE = Pattern.compile("""^\s*\d+\s*[–-]\s*\d+\s*/\s*\d[\d,. ]*(?:\s+\p{L}.*)?$""")
+        private val SUMMARY_VALUE = Pattern.compile("""^\s*(?:—|\d[\d,. ]*%?)\s*$""")
+        private val EVENT_TYPE = setOf("EVENT TYPE", "LOẠI SỰ KIỆN")
+        private val ZONE = setOf("ZONE", "KHU VỰC")
         private val STATUS = setOf("STATUS", "TRẠNG THÁI")
         private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
         private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")

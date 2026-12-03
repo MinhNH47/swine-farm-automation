@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.pages.common
 
+import com.google.gson.JsonParser
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
@@ -72,10 +73,23 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     /** Bắt response `POST /api/auth/login` do [action] gây ra. Không giữ request body. */
     fun loginResponse(action: () -> Unit): ApiResult {
-        val response = page.waitForResponse(Predicate<Response> {
-            it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
-        }) { action() }
+        val response = waitForLoginResponse(action)
         return ApiResult(response.status(), response.text())
+    }
+
+    private fun waitForLoginResponse(action: () -> Unit): Response = page.waitForResponse(Predicate<Response> {
+        it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
+    }) { action() }
+
+    data class LoginRequestMetadata(val status: Int, val payloadKeys: Set<String>?)
+
+    /** Chỉ trả status và tên khóa JSON. Giá trị của request/response không đi vào kết quả test. */
+    fun loginRequestMetadata(action: () -> Unit): LoginRequestMetadata {
+        val response = waitForLoginResponse(action)
+        val payloadKeys = runCatching {
+            JsonParser.parseString(response.request().postData()).asJsonObject.keySet().toSet()
+        }.getOrNull()
+        return LoginRequestMetadata(response.status(), payloadKeys)
     }
 
     data class Field(val label: String, val placeholder: String?, val type: String?)
@@ -180,8 +194,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun switchLanguage(code: String) {
-        languageButton(code).click()
+    fun switchLanguage(code: String, touch: Boolean = false) {
+        val button = languageButton(code)
+        if (touch) button.tap() else button.click()
     }
 
     fun languageStorage(): String? = localStorageItem("cpf_lang")
@@ -212,6 +227,10 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return first.y >= card.y + card.height && second.y >= first.y + first.height &&
             listOf(copyrightLine, taglineLine).all { it.evaluate(TEXT_FITS) == true }
     }
+
+    fun languageComponentPositions(copyright: String, tagline: String): List<BoundingBox?> =
+        listOf(heading(), heading().locator("xpath=following-sibling::*[1]"), usernameInput(), passwordInput(),
+            submitButton(), languageButton("EN"), languageButton("VI"), exactText(copyright), exactText(tagline)).map(::boxOf)
 
     fun formFitsCard(): Boolean {
         val card = cardBox() ?: return false

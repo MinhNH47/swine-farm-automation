@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.ConsoleCollector
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import org.slf4j.LoggerFactory
+import java.nio.file.Path
 
 /**
  * Session Playwright theo thread: playwright, browser, context, tab hiện tại,
@@ -22,12 +23,13 @@ object DriverManager {
 
     class Session internal constructor(
         val playwright: Playwright,
-        val browser: Browser,
+        val browser: Browser?,
         val profile: DeviceProfile,
         /** Mã `cpf_lang` đặt trước khi mở trang; null thì không đặt. */
         val language: String?,
         internal val captureSessionArtifacts: Boolean,
         val context: BrowserContext,
+        internal val profileDirectory: Path? = null,
     ) {
         lateinit var page: Page
             internal set
@@ -68,12 +70,39 @@ object DriverManager {
         }
     }
 
+    /** Đóng tiến trình Chrome cũ và mở hồ sơ từ đĩa. Chỉ lần mở đầu mới đặt cpf_lang. */
+    fun openPersistentChromium(directory: Path, language: String?) {
+        val profile = session.profile
+        require(profile.engine == DeviceProfile.Engine.CHROMIUM && !profile.isMobile)
+        stop()
+        val playwright = Playwright.create()
+        try {
+            val context = playwright.chromium().launchPersistentContext(directory, BrowserConfig.persistentOptions(profile))
+            if (language != null) context.addInitScript(langScript(language))
+            val session = Session(playwright, null, profile, language, false, context, directory)
+            holder.set(session)
+            val existing = context.pages().firstOrNull()
+            if (existing != null) attach(session, existing)
+            wire(session, context)
+            session.page = existing ?: context.newPage()
+        } catch (e: Exception) {
+            holder.remove()
+            runCatching { playwright.close() }
+            throw e
+        }
+    }
+
+    fun restartPersistentChromium() {
+        val directory = checkNotNull(session.profileDirectory)
+        openPersistentChromium(directory, language = null)
+    }
+
     fun stop() {
         val s = holder.get() ?: return
         try {
             s.extraContexts.forEach { runCatching { it.close() } }
             runCatching { s.context.close() }
-            runCatching { s.browser.close() }
+            runCatching { s.browser?.close() }
             runCatching { s.playwright.close() }
         } finally {
             holder.remove()
@@ -102,9 +131,9 @@ object DriverManager {
      * Context thứ 2 cho TC cần 2 tài khoản cùng lúc. Trả tab của context đó; việc đăng nhập
      * do lớp test làm (page object nhận tab này qua constructor). Context đóng khi test kết thúc.
      */
-    fun newSecondSession(): Page {
+    fun newSecondSession(language: String? = session.language, locale: String = EnvConfig.locale): Page {
         val s = session
-        val ctx = newContext(s.browser, s.profile, s.language, s.captureSessionArtifacts)
+        val ctx = newContext(checkNotNull(s.browser), s.profile, language, s.captureSessionArtifacts, locale)
         wire(s, ctx)
         s.extraContexts += ctx
         return ctx.newPage()
@@ -117,7 +146,7 @@ object DriverManager {
         val options = BrowserConfig.contextOptions(s.profile, captureSessionArtifacts = false)
             .setTimezoneId(timezone)
             .setStorageState(previous.context().storageState())
-        val ctx = s.browser.newContext(options)
+        val ctx = checkNotNull(s.browser).newContext(options)
         try {
             wire(s, ctx)
             s.page = ctx.newPage()
@@ -150,19 +179,22 @@ object DriverManager {
         profile: DeviceProfile,
         language: String?,
         captureSessionArtifacts: Boolean,
+        locale: String = EnvConfig.locale,
     ): BrowserContext {
-        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, captureSessionArtifacts))
+        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, captureSessionArtifacts).setLocale(locale))
         if (!language.isNullOrEmpty()) ctx.addInitScript(langScript(language))
         return ctx
     }
 
     /** Mọi tab mở trong [ctx] đều được gắn timeout, console, network. */
     private fun wire(session: Session, ctx: BrowserContext) {
-        ctx.onPage { p ->
-            BrowserConfig.applyDefaultTimeout(p)
-            session.console.attach(p)
-            session.network.attach(p)
-        }
+        ctx.onPage { attach(session, it) }
+    }
+
+    private fun attach(session: Session, page: Page) {
+        BrowserConfig.applyDefaultTimeout(page)
+        session.console.attach(page)
+        session.network.attach(page)
     }
 
     private val LANG_CODE = Regex("^[a-z]{2}(-[A-Z]{2})?$")

@@ -7,6 +7,20 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import java.util.regex.Pattern
 
 class CameraManagementPage : BasePage() {
+    fun cameraIdentity(name: String, zone: String): List<String> {
+        val row = cameraRow(name).filter(Locator.FilterOptions().setHas(
+            page.getByText(zone, Page.GetByTextOptions().setExact(true)),
+        ))
+        if (!row.isVisible) return emptyList()
+        val nameCell = row.getByRole(AriaRole.CELL).first()
+        return nameCell.innerText().lines().map(String::trim).filter(String::isNotBlank) +
+            row.getByText(zone, Locator.GetByTextOptions().setExact(true)).innerText().trim()
+    }
+
+    fun hasVietnameseControls(): Boolean =
+        page.getByRole(AriaRole.COLUMNHEADER, Page.GetByRoleOptions().setName("KHU VỰC").setExact(true)).isVisible &&
+            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Làm mới tất cả").setExact(true)).isVisible
+
     fun hasCamera(cameraId: String): Boolean = cameraRow(cameraId).isVisible
 
     fun total(): Int? {

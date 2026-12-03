@@ -57,6 +57,39 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             "el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > 1 && b.left < innerWidth; }",
         ) == true
 
+    fun tapLanguage(code: String) = languageButton(code).tap()
+
+    fun tapLogout() = logoutButton().tap()
+
+    fun scrollToAccountCard() = accountCardBlock().scrollIntoViewIfNeeded()
+
+    fun menuIconShapes(): List<String> = menuLinks().evaluateAll(
+        """links => links.map(link => link.querySelector('svg')?.innerHTML || link.querySelector('img')?.getAttribute('src') || '')""",
+    ).let { (it as List<*>).filterIsInstance<String>() }
+
+    fun clickLanguage(code: String) = languageButton(code).click()
+
+    fun observeSimultaneousLanguageSelection() {
+        val vi = languageButton("VI").elementHandle()
+        languageButton("EN").evaluate(
+            """(en, vi) => {
+                const active = getComputedStyle(en).backgroundColor;
+                window.__swineFarmBothLanguagesActive = false;
+                let remaining = 600;
+                function measure() {
+                    if (getComputedStyle(en).backgroundColor === active && getComputedStyle(vi).backgroundColor === active) {
+                        window.__swineFarmBothLanguagesActive = true;
+                    }
+                    if (--remaining > 0) requestAnimationFrame(measure);
+                }
+                requestAnimationFrame(measure);
+            }""",
+            vi,
+        )
+    }
+
+    fun sawSimultaneousLanguageSelection(): Boolean = page.evaluate("() => window.__swineFarmBothLanguagesActive") == true
+
     fun tapMenu(name: String) {
         menuItem(name).tap()
     }
@@ -89,6 +122,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun menuNames(): List<String> = menuItems().map { it.name }
+
+    fun menuPaths(): List<String> = menuLinks().all().map { it.getAttribute("href").orEmpty() }
 
     /** Chữ đang hiển thị trong link, không dùng title làm fallback khi sidebar thu gọn. */
     fun visibleMenuLabels(): List<String> =
@@ -322,10 +357,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     private fun toggleButton(): Locator =
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(TOGGLE_NAME)).first()
 
-    /** Khối nhỏ nhất chứa navigation và nút thu gọn/mở rộng. */
+    /** Khối chứa navigation và nút thu gọn trên desktop hoặc thẻ đăng xuất trong drawer mobile. */
     private fun sidebar(): Locator =
         page.locator("div").filter(Locator.FilterOptions().setHas(nav()))
-            .filter(Locator.FilterOptions().setHas(toggleButton())).last()
+            .filter(Locator.FilterOptions().setHas(toggleButton().or(logoutButton()))).last()
 
     /** Mục menu [name]; tên truy cập có thể kèm số chưa đọc ("AI Events 1039"). */
     private fun menuItem(name: String): Locator =

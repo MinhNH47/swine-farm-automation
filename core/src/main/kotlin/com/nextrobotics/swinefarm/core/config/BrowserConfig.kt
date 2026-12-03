@@ -27,6 +27,19 @@ object BrowserConfig {
         return options
     }
 
+    fun persistentOptions(profile: DeviceProfile): BrowserType.LaunchPersistentContextOptions {
+        val (width, height) = profile.viewport
+        return BrowserType.LaunchPersistentContextOptions()
+            .setHeadless(EnvConfig.headless)
+            .setSlowMo(EnvConfig.slowMoMs)
+            .setArgs(CHROMIUM_ARGS)
+            .setViewportSize(width, height)
+            .setIgnoreHTTPSErrors(EnvConfig.ignoreHttpsErrors)
+            .setLocale(EnvConfig.locale)
+            .setTimezoneId(EnvConfig.timezone)
+            .also { options -> EnvConfig.browserChannel?.let { options.setChannel(it) } }
+    }
+
     fun contextOptions(profile: DeviceProfile, captureSessionArtifacts: Boolean = true): Browser.NewContextOptions {
         val (w, h) = profile.viewport
         val options = Browser.NewContextOptions()

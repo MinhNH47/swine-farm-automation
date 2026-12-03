@@ -27,20 +27,7 @@ object BrowserConfig {
         return options
     }
 
-    fun persistentOptions(profile: DeviceProfile): BrowserType.LaunchPersistentContextOptions {
-        val (width, height) = profile.viewport
-        return BrowserType.LaunchPersistentContextOptions()
-            .setHeadless(EnvConfig.headless)
-            .setSlowMo(EnvConfig.slowMoMs)
-            .setArgs(CHROMIUM_ARGS)
-            .setViewportSize(width, height)
-            .setIgnoreHTTPSErrors(EnvConfig.ignoreHttpsErrors)
-            .setLocale(EnvConfig.locale)
-            .setTimezoneId(EnvConfig.timezone)
-            .also { options -> EnvConfig.browserChannel?.let { options.setChannel(it) } }
-    }
-
-    fun contextOptions(profile: DeviceProfile, captureSessionArtifacts: Boolean = true): Browser.NewContextOptions {
+    fun contextOptions(profile: DeviceProfile, captureVisualArtifacts: Boolean = true): Browser.NewContextOptions {
         val (w, h) = profile.viewport
         val options = Browser.NewContextOptions()
             .setViewportSize(w, h)
@@ -51,10 +38,30 @@ object BrowserConfig {
         if (profile.hasTouch) options.setHasTouch(true)
         profile.deviceScaleFactor?.let { options.setDeviceScaleFactor(it) }
         profile.userAgent?.let { options.setUserAgent(it) }
-        if (captureSessionArtifacts && EnvConfig.recordVideo) {
+        if (captureVisualArtifacts && EnvConfig.recordVideo) {
             options.setRecordVideoDir(Paths.get(EnvConfig.videoDir)).setRecordVideoSize(w, h)
         }
         return options
+    }
+
+    /** Dùng cấu hình chung của browser/context cho Chromium mở lại với cùng hồ sơ. */
+    fun persistentContextOptions(profile: DeviceProfile): BrowserType.LaunchPersistentContextOptions {
+        val launch = launchOptions(profile)
+        val context = contextOptions(profile, captureVisualArtifacts = false)
+        return BrowserType.LaunchPersistentContextOptions().apply {
+            args = launch.args
+            channel = launch.channel
+            headless = launch.headless
+            slowMo = launch.slowMo
+            viewportSize = context.viewportSize
+            ignoreHTTPSErrors = context.ignoreHTTPSErrors
+            locale = context.locale
+            timezoneId = context.timezoneId
+            deviceScaleFactor = context.deviceScaleFactor
+            isMobile = context.isMobile
+            hasTouch = context.hasTouch
+            userAgent = context.userAgent
+        }
     }
 
     fun applyDefaultTimeout(page: Page) {
@@ -62,9 +69,9 @@ object BrowserConfig {
         page.setDefaultNavigationTimeout(EnvConfig.defaultTimeoutMs.toDouble())
     }
 
-    fun startTracing(context: BrowserContext) {
+    fun startTracing(context: BrowserContext, captureVisualArtifacts: Boolean) {
         if (!EnvConfig.trace) return
-        context.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(false))
+        context.tracing().start(Tracing.StartOptions().setScreenshots(captureVisualArtifacts).setSnapshots(true).setSources(false))
     }
 
     /**
@@ -76,8 +83,11 @@ object BrowserConfig {
         runCatching {
             if (save) {
                 val path = EnvConfig.reportPath(EnvConfig.traceDir, "$name.zip")
-                context.tracing().stop(Tracing.StopOptions().setPath(path))
-                if (TraceRedactor.redact(path, EnvConfig.secrets().values)) {
+                val safeToKeep = runCatching {
+                    context.tracing().stop(Tracing.StopOptions().setPath(path))
+                    TraceRedactor.redact(path, EnvConfig.secrets().values)
+                }.getOrDefault(false)
+                if (safeToKeep) {
                     log.info("Trace: {}", path.toAbsolutePath())
                 } else {
                     Files.deleteIfExists(path)
@@ -86,6 +96,6 @@ object BrowserConfig {
             } else {
                 context.tracing().stop()
             }
-        }.onFailure { log.warn("Không dừng được trace: {}", it.message) }
+        }.onFailure { log.warn("Không dừng được trace: {}", it.javaClass.simpleName) }
     }
 }

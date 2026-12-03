@@ -194,6 +194,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return this
     }
 
+    fun isTableVisible(): Boolean = page.getByRole(AriaRole.TABLE).first().isVisible
+
     /** Chờ bảng có ít nhất 1 dòng dữ liệu; false khi hết giờ. */
     fun waitForRows(timeoutMs: Number = 15_000): Boolean = appears(dataRows().first(), timeoutMs)
 

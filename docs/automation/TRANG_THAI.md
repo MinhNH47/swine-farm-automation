@@ -9,7 +9,7 @@ Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `t
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Quy trình 2 agent: Claude đọc sheet và viết code; Codex (ChatGPT) quản lý chất lượng và tiến độ: review, chạy kiểm, kết luận Đạt / Cần sửa, giao việc tiếp theo. Lượt review đầu (`TCUXUI_N1`) đang chờ Codex.
-- TCLOG (Login & Session, 31 TC từ 02/12/2026; TCLOG_005 viết lại, bỏ TCLOG_031 cũ, review `handoff/REVIEW_TCLOG_N1_N5.md`): requirement đã chốt và Testcases, Review UI v2 đã sửa ngày 01/12/2026 (`requirements/TCLOG.md`, `handoff/REVIEW_TCLOG_N1.md`). Topic này Rin đảo vai: ChatGPT viết code ở worktree `SwineFarm-review`, Claude review. Prompt: `handoff/PROMPT_CHATGPT_TCLOG.md`. N1 (TCLOG_001–007) có trên `master`; N2–N5 ChatGPT đã commit ở nhánh `tclog-n2-n5`, chờ Claude review.
+- TCLOG (Login & Session, 31 TC): code trên nhánh `tclog-n2-n5` ở worktree `SwineFarm-review`. Đã đối chiếu sheet sau khi sửa TCLOG_005 và đánh lại TCLOG_031. Kết quả hiện tại và phạm vi còn mở ở `handoff/TCLOG_N2_N5.md`, mục "Đã xử lý review".
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
@@ -62,6 +62,10 @@ TCLOG N1 (code ChatGPT, lần đầu chạy được; trước đó web rớt m�
 | 006 | Fail | Bước 5: nền ô lỗi #F9FAFB, Expected #FEF2F2 |
 
 4 ca TCLOG lỗi chạy lại trên code gốc `50ea3d2`: lỗi y hệt (cùng bước, cùng giá trị), không do lượt rà code. Chưa phân loại lỗi test hay lỗi sản phẩm: làm trong lượt review TCLOG_N1 (`handoff/REVIEW_TCLOG_N1.md`).
+
+### TCLOG sau review N1–N5 ngày 02/12/2026, 17:21 ICT
+
+`-PincludeTags=TCLOG` chọn 29 ca · **20 Pass · 8 Fail · 1 Skip**. 2 ca `manual` không nằm trong lượt chạy. TCLOG_005 mới, TCLOG_008 khi tắt trace và bước tự động của TCLOG_031 đều Pass. WebKit kết thúc lượt chạy sau điều chỉnh teardown. `Secret scan: đạt`. Chi tiết từng ca và các mục còn mở ở `handoff/TCLOG_N2_N5.md`.
 
 ### TCNAV nhóm 1 (Chrome headless ngày 02/12/2026)
 
@@ -119,7 +123,7 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. ChatGPT đã commit TCLOG N2–N5 ở nhánh `tclog-n2-n5` (worktree `SwineFarm-review`), trên nền commit rà chất lượng 02/12 và đã đổi tên API theo `handoff/PROMPT_CHATGPT_TCLOG.md`, mục 6b; chờ Claude review.
+8. TCLOG chờ review lại nhánh `tclog-n2-n5`. TCLOG_026 còn phạm vi `partial`. Đã khôi phục dữ liệu 30/31 ký tự của TCLOG_013 theo Testcases trên cấu hình mới và chạy Pass. TCLOG tắt ảnh lỗi, frame trace và video theo PB-039. TCLOG_010 cần hai tài khoản Operator ở đúng biên. TCLOG_018–019 chạy riêng sau khi xác nhận TTL.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

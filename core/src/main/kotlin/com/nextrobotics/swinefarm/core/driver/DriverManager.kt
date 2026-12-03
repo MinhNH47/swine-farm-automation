@@ -27,7 +27,7 @@ object DriverManager {
         val profile: DeviceProfile,
         /** Mã `cpf_lang` đặt trước khi mở trang; null thì không đặt. */
         val language: String?,
-        internal val captureSessionArtifacts: Boolean,
+        internal val captureVisualArtifacts: Boolean,
         val context: BrowserContext,
         internal val profileDirectory: Path? = null,
     ) {
@@ -47,7 +47,7 @@ object DriverManager {
 
     // ── Vòng đời ──────────────────────────────────────────────────────────────
 
-    fun start(profile: DeviceProfile, language: String?, captureSessionArtifacts: Boolean = true) {
+    fun start(profile: DeviceProfile, language: String?, captureSessionArtifacts: Boolean = true, captureVisualArtifacts: Boolean = true) {
         if (holder.get() != null) stop()
         log.debug("Khởi tạo Playwright ({}) cho luồng {}", profile, Thread.currentThread().name)
         val playwright = Playwright.create()
@@ -57,11 +57,12 @@ object DriverManager {
                 DeviceProfile.Engine.WEBKIT -> playwright.webkit()
             }
             val browser = type.launch(BrowserConfig.launchOptions(profile))
-            val context = newContext(browser, profile, language, captureSessionArtifacts)
-            val session = Session(playwright, browser, profile, language, captureSessionArtifacts, context)
+            val recordVisuals = captureSessionArtifacts && captureVisualArtifacts
+            val context = newContext(browser, profile, language, recordVisuals)
+            val session = Session(playwright, browser, profile, language, recordVisuals, context)
             holder.set(session)
             wire(session, context)
-            if (captureSessionArtifacts) BrowserConfig.startTracing(context)
+            if (captureSessionArtifacts) BrowserConfig.startTracing(context, recordVisuals)
             session.page = context.newPage()
         } catch (e: Exception) {
             holder.remove()
@@ -77,7 +78,7 @@ object DriverManager {
         stop()
         val playwright = Playwright.create()
         try {
-            val context = playwright.chromium().launchPersistentContext(directory, BrowserConfig.persistentOptions(profile))
+            val context = playwright.chromium().launchPersistentContext(directory, BrowserConfig.persistentContextOptions(profile))
             if (language != null) context.addInitScript(langScript(language))
             val session = Session(playwright, null, profile, language, false, context, directory)
             holder.set(session)
@@ -102,7 +103,8 @@ object DriverManager {
         try {
             s.extraContexts.forEach { runCatching { it.close() } }
             runCatching { s.context.close() }
-            runCatching { s.browser?.close() }
+            // WebKit có thể đứng khi xác nhận browser.close(); Playwright.close() dọn browser còn mở.
+            if (s.profile.engine != DeviceProfile.Engine.WEBKIT) runCatching { s.browser?.close() }
             runCatching { s.playwright.close() }
         } finally {
             holder.remove()
@@ -133,7 +135,7 @@ object DriverManager {
      */
     fun newSecondSession(language: String? = session.language, locale: String = EnvConfig.locale): Page {
         val s = session
-        val ctx = newContext(checkNotNull(s.browser), s.profile, language, s.captureSessionArtifacts, locale)
+        val ctx = newContext(checkNotNull(s.browser), s.profile, language, s.captureVisualArtifacts, locale)
         wire(s, ctx)
         s.extraContexts += ctx
         return ctx.newPage()
@@ -143,7 +145,7 @@ object DriverManager {
     fun reopenAtTimezone(timezone: String) {
         val s = session
         val previous = s.page
-        val options = BrowserConfig.contextOptions(s.profile, captureSessionArtifacts = false)
+        val options = BrowserConfig.contextOptions(s.profile, captureVisualArtifacts = false)
             .setTimezoneId(timezone)
             .setStorageState(previous.context().storageState())
         val ctx = checkNotNull(s.browser).newContext(options)
@@ -178,10 +180,10 @@ object DriverManager {
         browser: Browser,
         profile: DeviceProfile,
         language: String?,
-        captureSessionArtifacts: Boolean,
+        captureVisualArtifacts: Boolean,
         locale: String = EnvConfig.locale,
     ): BrowserContext {
-        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, captureSessionArtifacts).setLocale(locale))
+        val ctx = browser.newContext(BrowserConfig.contextOptions(profile, captureVisualArtifacts).setLocale(locale))
         if (!language.isNullOrEmpty()) ctx.addInitScript(langScript(language))
         return ctx
     }

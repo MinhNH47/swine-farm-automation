@@ -9,6 +9,7 @@ object LoginResponseSpec {
     private val TOKEN_NAMES = setOf("token", "accessToken", "access_token", "jwt", "idToken")
     private val TOKEN_KEY = Regex("^(?:token|access_?token|refresh_?token|id_?token|jwt)$", RegexOption.IGNORE_CASE)
     private val JWT = Regex("""^eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$""")
+    private val INTERNAL_ERROR = Regex("""(?i)traceback|stack trace|sqlstate|syntax error at or near|(?m)^\s+at\s+[\w.$]+\(""")
     private val PASSWORD_KEY = Regex("^password$", RegexOption.IGNORE_CASE)
     private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[a-f0-9]{32,}$""", RegexOption.IGNORE_CASE)
 
@@ -30,6 +31,8 @@ object LoginResponseSpec {
 
     /** Trường `detail` (chuỗi) ở gốc phản hồi. */
     fun detail(result: ApiResult): String? = result.json?.takeIf { it.isJsonObject }?.asJsonObject?.text("detail")
+
+    fun hasInternalError(result: ApiResult): Boolean = INTERNAL_ERROR.containsMatchIn(result.body)
 
     private fun tokenField(node: JsonElement?, path: String): TokenField? = when {
         node == null -> null

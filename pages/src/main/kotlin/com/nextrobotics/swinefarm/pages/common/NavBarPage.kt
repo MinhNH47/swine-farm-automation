@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
@@ -84,6 +85,36 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     fun tapMenu(name: String) {
         menuItem(name).tap()
+    }
+
+    /** Đo phần navigation trong viewport vì sidebar mobile không có nút thu gọn. */
+    fun isMobileSidebarVisible(): Boolean = navigationAreas().evaluateAll(
+        """els => els.some(e => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.right > 1 && r.left < innerWidth &&
+                r.bottom > 0 && r.top < innerHeight;
+        })""",
+    ) == true
+
+    fun mobileSidebarOverlaysContent(): Boolean = nav().evaluate(
+        """e => { for (let node = e; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.position === 'fixed' || style.position === 'absolute') {
+                const box = node.getBoundingClientRect();
+                if (box.left <= 1 && box.right > 1 && box.width < innerWidth && box.height > 0) return true;
+            }
+        }
+        return false; }""",
+    ) == true
+
+    /** Sau logout ở tab khác, điều hướng về Login có thể xảy ra trong lúc bấm menu. */
+    fun clickMenuIfSignedIn(name: String) {
+        if (currentPath() == LoginPage.PATH) return
+        try {
+            menuItem(name).click(Locator.ClickOptions().setTimeout(4_000.0))
+        } catch (e: TimeoutError) {
+            if (currentPath() != LoginPage.PATH) throw e
+        }
     }
 
     // ── Menu ──────────────────────────────────────────────────────────────────
@@ -345,7 +376,9 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     // ── Locator (theo aria snapshot) ──────────────────────────────────────────
 
-    private fun nav(): Locator = page.getByRole(AriaRole.NAVIGATION).first()
+    private fun navigationAreas(): Locator = page.getByRole(AriaRole.NAVIGATION)
+
+    private fun nav(): Locator = navigationAreas().first()
 
     private fun menuLinks(): Locator = nav().getByRole(AriaRole.LINK)
 

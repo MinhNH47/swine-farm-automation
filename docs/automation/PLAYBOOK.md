@@ -66,6 +66,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-034] Khi rà khóa dịch ở các trang ứng dụng, chọn từng tab trước khi kiểm vùng nội dung. Web test có dải nút cùng hàng với lớp `border-b-2`; FaceID có thể mở ở tab nhật ký, cần chọn Xác minh khuôn mặt để kiểm khối thiết lập · Phạm vi: TCLANG_012, 019–020 · Bằng chứng: DOM của năm ứng dụng ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
+- [PB-038] Đo màu nền gradient theo nhiều pixel đã render ngoài thẻ, gồm bốn góc và giữa hai mép ngang. Kiểm hình học của thẻ và cụm nút ngôn ngữ riêng · Phạm vi: TCLOG_001 · Bằng chứng: đối chiếu review 02/12/2026, TCLOG_001 kiểm sáu vị trí · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
 ## Môi trường
 
 - [PB-003] Chỉ truyền args Chromium khi chạy Chromium; WebKit (TC iOS) không nhận các args đó · Phạm vi: core · Bằng chứng: chưa có lần chạy WebKit · Có ích: 0 · Có hại: 0 · Cập nhật: 30/11/2026
@@ -75,5 +77,9 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-017] Sau mỗi lần chạy test và trước mỗi commit, `:tests:secretScan` phải đạt: quét giá trị `*_PASS` trong file git có thể commit, `reports/` (cả zip trace), kết quả test Gradle, và quy tắc code (chèn mật khẩu vào chuỗi, log, URL/IP viết cứng, bỏ qua HTTPS); kết quả chỉ nêu vị trí, tên khóa · Phạm vi: chung · Bằng chứng: 02/12/2026 quét repo thật (4 khóa, 0 rò rỉ, gồm trace cũ trong `reports/`); repo mẫu có mật khẩu giả: bắt đủ 8/8 vi phạm, không báo nhầm chữ "Password" trong câu thông báo · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-020] Test đọc token từ Local Storage hoặc kiểm thông tin xác thực có thể tắt screenshot, video và trace theo phiên bằng `captureSessionArtifacts`. Chỉ ghi số lỗi hoặc path cần kiểm vào assertion · Phạm vi: TCNAV nhóm 1 · Bằng chứng: lượt chạy nhóm 02/12/2026 và Secret scan 4 khóa · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-037] Che và quét mọi biến thể hoa thường của mật khẩu ở dạng nguyên văn, escape JSON và mã hóa URL. Xóa trace khi còn khớp sau khi che hoặc khi xử lý lỗi · Phạm vi: core, tests · Bằng chứng: ba test hồi quy SecretCaseMatchingTest Pass, TCLOG_008 chạy với SF_TRACE=false và Pass · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+
+- [PB-039] Test có thể hiển thị dữ liệu nhạy cảm dùng `BaseTest.captureVisualArtifacts = false` để tắt ảnh lỗi, frame ảnh trong trace và video. Trace dữ liệu vẫn lưu qua `BrowserConfig.stopTracing` và che theo PB-015 · Phạm vi: TCLOG, core · Bằng chứng: TCLOG_001 bật cả trace và video, ZIP có dữ liệu trace và 0 frame, 0 video mới; `secretScan` đạt · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 ## Đã bỏ

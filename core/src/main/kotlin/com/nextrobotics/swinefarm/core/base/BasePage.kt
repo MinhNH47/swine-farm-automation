@@ -21,6 +21,9 @@ abstract class BasePage(private val tab: Page? = null) {
 
     protected val page: Page get() = tab ?: DriverManager.page
 
+    /** Tạo page object khác giữ đúng tab hiện tại của page object này. */
+    fun <T : BasePage> onSameTab(create: (Page) -> T): T = create(page)
+
     // ── Điều hướng ────────────────────────────────────────────────────────────
 
     /** Mở [path] tương đối với `SF_URL`, ví dụ `/events`. */

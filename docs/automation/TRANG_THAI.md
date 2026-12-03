@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 03/12/2026 · Nhóm TCNAV 1 review Đạt tại `e65d32a`. Nhóm 2–4 đã sửa R1–R6 và chờ review lượt 2, xem `handoff/TCNAV_N2_N4.md`.
+Cập nhật 03/12/2026 · TCLANG_001–024 đã chạy ba nhóm trên nhánh `tclang`, xem `handoff/TCLANG.md`. TCNAV xem `handoff/REVIEW_TCNAV_N2_N4.md`.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -14,6 +14,7 @@ Cập nhật 03/12/2026 · Nhóm TCNAV 1 review Đạt tại `e65d32a`. Nhóm 2�
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
+- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. 019–020 có 13 trang được nêu tên và chờ Rin xác nhận trang thứ 14.
 
 ## 2. Đã làm
 
@@ -69,6 +70,10 @@ Lượt code sau sửa R4 có **1 Pass · 3 Fail · 0 Skip · 4 Blocked**, compi
 ### TCNAV nhóm 2–4 (Chrome và WebKit headless ngày 02–03/12/2026)
 
 Hai lượt code chạy đủ 11 ca trước và sau sửa R1–R6 cùng có **0 Pass · 1 Fail · 0 Skip · 10 Blocked**, compile đạt và Secret scan đạt (4 khóa). TCNAV_012 bước 7 xác nhận camera còn ở `items[].id`. Contract `cameraId` của sheet hiện chưa có trong API. TCNAV_013 qua phần kiểm trước xóa và chờ fixture được phép xóa cùng POST phục hồi. TCNAV_015 chờ fixture dịch vụ và GET container, schema trạng thái/S0/R0. Tám ca khác chờ `SF_CAMERA_ID`. Bản sửa yêu cầu control All time thật, đọc đúng items[0], kiểm hình học trên chuông, trạng thái nút restart, thông báo 404 và trạng thái trước khi đổi. Chi tiết trong `handoff/TCNAV_N2_N4.md`.
+
+### TCLANG (Chrome, Android Chromium, WebKit, 03/12/2026)
+
+Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile và secretScan đạt. Lượt code sau sửa review có **7 Pass · 11 Fail · 0 Skip · 6 Blocked**. 012 đạt sau khi chọn đúng tab Xác minh khuôn mặt. Kết quả từng ca, điểm dừng, cách chạy và phần rà tay theo sheet ở `handoff/TCLANG.md`. 024 cùng với 021–023 kiểm drawer và bố cục trên giả lập. Hồ sơ Chrome của 005 nằm trong thư mục tạm và được dọn sau test. 006 chỉ thu HTTP status và tên trường cấp ngoài của payload.
 
 ## 5. Quy trình Claude ↔ Codex
 

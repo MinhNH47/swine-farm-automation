@@ -89,6 +89,31 @@ object CssColor {
     /** Màu nền nhìn thấy: nền gần nhất không trong suốt khi đi từ phần tử lên các phần tử cha. */
     fun effectiveBackground(locator: Locator): Rgba = toRgba(locator.evaluate(EFFECTIVE_BG_JS))
 
+    /** Ghi các cặp màu theo frame trong một đợt thao tác nhanh. */
+    fun watchBackgroundPair(first: Locator, second: Locator) {
+        first.evaluate(
+            """(a,b) => {
+                $TO_RGBA_FN
+                const seen = new Map(), until = performance.now() + 8000;
+                let active = true;
+                function sample() {
+                    const colors = [getComputedStyle(a).backgroundColor, getComputedStyle(b).backgroundColor];
+                    const key = colors.join('|');
+                    if (!seen.has(key)) seen.set(key, colors.map(toRgba));
+                    if (active && a.isConnected && b.isConnected && performance.now() < until) requestAnimationFrame(sample);
+                }
+                window.__swineFarmStopPairWatch = () => { active = false; return [...seen.values()]; };
+                sample();
+            }""",
+            second.elementHandle(),
+        )
+    }
+
+    fun recordedBluePair(first: Locator): Boolean {
+        val samples = first.evaluate("() => window.__swineFarmStopPairWatch?.() || []") as List<*>
+        return samples.any { pair -> (pair as List<*>).all { toRgba(it).isBlue } }
+    }
+
     fun parseHex(hex: String): IntArray {
         val h = hex.trim().removePrefix("#")
         val full = if (h.length == 3) h.map { "$it$it" }.joinToString("") else h

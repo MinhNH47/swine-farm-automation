@@ -16,6 +16,24 @@ class DashboardPage : BasePage() {
         PIG("Pig In / Out — Last 10 Sessions", "Heo nhập / xuất — 10 lần gần nhất"),
     }
 
+    fun metricValues(labels: List<String>): List<String?> = labels.map { label ->
+        readMetricValue(page.getByText(label, Page.GetByTextOptions().setExact(true)).first())
+    }
+
+    fun metricLabelsClearOfValues(labels: List<String>): Boolean = labels.all { label ->
+        val text = page.getByText(label, Page.GetByTextOptions().setExact(true)).first()
+        text.isVisible && text.evaluate(METRIC_TEXT_FITS) == true
+    }
+
+    fun chartDates(title: String): List<String> =
+        chart(title).locator(".recharts-xAxis text:visible").allTextContents().map(String::trim)
+
+    fun chartPercentages(title: String): List<String> =
+        LANG_PERCENT.findAll(chart(title).innerText()).map { it.value }.toList()
+
+    private fun chart(title: String): Locator =
+        page.getByText(title, Page.GetByTextOptions().setExact(true)).first().locator("xpath=../..")
+
     data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String)
     data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
@@ -343,6 +361,22 @@ class DashboardPage : BasePage() {
                 }
             }
             return rects.length > 0;
+        }"""
+
+        private val LANG_PERCENT = Regex("""\d+(?:[.,]\d+)?\s*%""")
+        private const val METRIC_TEXT_FITS = """e => {
+            const card = e.closest('[class*=rounded]') || e.parentElement;
+            const bounds = card.getBoundingClientRect();
+            const range = document.createRange(); range.selectNodeContents(e);
+            const label = [...range.getClientRects()].filter(r => r.width && r.height);
+            const value = [...card.querySelectorAll('h2,h3,p,span,div')].find(x =>
+                x !== e && !x.children.length && /^\d[\d,.%]*(?:\s*\/\s*\d[\d,.]*)?$/.test(x.innerText.trim()) &&
+                x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().height > 0 && getComputedStyle(x).visibility === 'visible');
+            if (!value) return false;
+            const v = value.getBoundingClientRect();
+            return label.length > 0 && label.every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1 &&
+                r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1 &&
+                (r.bottom <= v.top + 1 || r.top >= v.bottom - 1 || r.right <= v.left + 1 || r.left >= v.right - 1));
         }"""
     }
 }

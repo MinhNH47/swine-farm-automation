@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.pages.common
 
+import com.google.gson.Gson
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
@@ -7,6 +8,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.nio.file.Path
 import java.util.regex.Pattern
 
@@ -82,9 +84,11 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         })""",
     ) == true
 
-    fun clickBell() {
-        bell().click()
+    fun clickBell(touch: Boolean = false) {
+        if (touch) bell().tap() else bell().click()
     }
+
+    fun isMobileMenuVisible(): Boolean = mobileMenu().isVisible
 
     fun bellBox(): BoundingBox? = boxOf(bell())
 
@@ -122,7 +126,154 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun titleText(): String? = title().takeIf { it.isVisible }?.innerText()?.trim()
 
+    /** Mỗi document lưu cờ nếu đã vẽ chuỗi đối chiếu, kể cả trong lúc tải hoặc đổi route. */
+    fun watchRenderedText(text: String) {
+        val script = """(() => {
+            const expected = ${Gson().toJson(text)};
+            window.__swineFarmRenderedText = false;
+            function sample() {
+                if (window.__swineFarmRenderedText || !document.body) return;
+                window.__swineFarmRenderedText = document.body.innerText.split('\n').some(line => line.trim() === expected);
+            }
+            new MutationObserver(sample).observe(document, {childList: true, characterData: true, subtree: true, attributes: true});
+            sample();
+        })()"""
+        page.addInitScript(script)
+        page.evaluate(script)
+    }
+
+    fun sawWatchedText(): Boolean = page.evaluate("() => window.__swineFarmRenderedText === true") == true
+
+    fun watchContentVisibility(heading: String) {
+        page.evaluate(
+            """name => {
+                window.__swineFarmHiddenContent = false;
+                const visible = h => {
+                    const rect = h.getBoundingClientRect(), style = getComputedStyle(h);
+                    return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' && Number(style.opacity) > 0;
+                };
+                const until = performance.now() + 5000;
+                function sample() {
+                    const headings = [...document.querySelectorAll('h1,[role=heading]')];
+                    if (!headings.some(h => h.innerText.trim() === name && visible(h))) window.__swineFarmHiddenContent = true;
+                    if (performance.now() < until) requestAnimationFrame(sample);
+                }
+                requestAnimationFrame(sample);
+            }""",
+            heading,
+        )
+    }
+
+    fun contentDisappeared(): Boolean = page.evaluate("() => window.__swineFarmHiddenContent === true") == true
+
+    fun hasBrokenTranslation(): Boolean {
+        val region = content()
+        if (!region.isVisible) return false
+        val labels = region.evaluate(
+            """e => [...e.querySelectorAll('h1,h2,h3,p,span,label,button,th,option,[placeholder],[aria-label]')]
+                .filter(x => !x.closest('td, [role=cell], [role=gridcell]') && (x.offsetWidth > 0 || x.tagName === 'OPTION'))
+                .flatMap(x => [x.innerText, x.getAttribute('placeholder'), x.getAttribute('aria-label')])
+                .filter(Boolean)""",
+        ) as List<*>
+        return labels.filterIsInstance<String>().any(::containsBrokenText)
+    }
+
+    private fun containsBrokenText(text: String): Boolean =
+        text.lineSequence().any { UNDEFINED.containsMatchIn(it) || TRANSLATION_KEY.matches(it.trim()) }
+
+    private fun button(label: String): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(label).setExact(true))
+
     fun isBlankTab(): Boolean = page.url() == "about:blank" && page.locator("body").innerText().isBlank()
+
+    fun hasButton(label: String): Boolean = button(label).isVisible
+
+    fun sectionHasButtons(title: String, labels: List<String>): Boolean {
+        val name = Pattern.compile("^" + TextMatch.escape(title) + "$", Pattern.CASE_INSENSITIVE)
+        val heading = content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setName(name))
+        val section = heading.locator("xpath=ancestor::div[count(.//h3)=1 and .//button][1]")
+        return section.isVisible && labels.all { label ->
+            section.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).isVisible
+        }
+    }
+
+    fun contentHeadings(): List<String> = content().getByRole(AriaRole.HEADING).allInnerTexts().map(String::trim)
+
+    fun visibleFiltersAreReadable(): Boolean {
+        val filters = content().locator("select:visible").all()
+        val inspected = filters.map { select ->
+            select.click()
+            try {
+                val options = select.locator("option").allTextContents().map(String::trim)
+                options.isNotEmpty() && options.none { it.isBlank() || containsBrokenText(it) } && !hasBrokenTranslation()
+            } finally {
+                select.press("Escape")
+            }
+        }
+        return inspected.isNotEmpty() && inspected.all { it }
+    }
+
+    fun selectApplicationTab(label: String) {
+        val named = button(label).or(page.getByRole(AriaRole.TAB, Page.GetByRoleOptions().setName(label).setExact(true)))
+        applicationTabs().and(named).click()
+    }
+
+    /** Ưu tiên role tab, sau đó đến dải nút tab có đường kẻ cùng hàng trong ứng dụng. */
+    fun inspectApplicationTabs(inspect: (String) -> Unit): Int {
+        val tabs = applicationTabs().all()
+        for (tab in tabs) {
+            val label = tab.innerText().trim()
+            tab.click()
+            inspect(label)
+        }
+        return tabs.size
+    }
+
+    private fun applicationTabs(): Locator {
+        val region = content()
+        val semantic = region.getByRole(AriaRole.TAB).filter(Locator.FilterOptions().setVisible(true))
+        if (semantic.count() > 0) return semantic
+        return region.locator(":is(div,nav):has(> button.border-b-2 + button.border-b-2) > button.border-b-2:visible")
+    }
+
+    fun openAndCloseDialog(add: String, cancel: String): Boolean {
+        button(add).click()
+        val close = button(cancel).filter(Locator.FilterOptions().setVisible(true)).last()
+        if (!appears(close)) return false
+        val parent = close.locator("xpath=ancestor::*[.//input][1]")
+        val clean = parent.isVisible && !containsBrokenText(parent.innerText())
+        close.click()
+        return !close.isVisible && clean
+    }
+
+    fun userIdentities(): List<Pair<String, String>> {
+        val cells = content().getByRole(AriaRole.ROW).all().mapNotNull { row ->
+            row.getByRole(AriaRole.CELL).first().takeIf { it.isVisible }?.innerText()
+        }
+        return cells.mapNotNull { cell ->
+            val lines = cell.lines().map(String::trim).filter(String::isNotBlank)
+            val emailIndex = lines.indexOfFirst { EMAIL.matches(it) }
+            if (emailIndex <= 0) null else lines[emailIndex - 1] to lines[emailIndex]
+        }
+    }
+
+    fun visibleControlTextFits(): Boolean = content().locator("button:visible, [role=tab]:visible, h1:visible, h2:visible, h3:visible")
+        .evaluateAll(CONTROL_TEXT_FITS) == true
+
+    fun viewportMatches(width: Int, height: Int): Boolean =
+        page.evaluate("([w,h]) => innerWidth === w && innerHeight === h", listOf(width, height)) == true
+
+    fun visibleHeadingFits(label: String): Boolean {
+        val heading = content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setName(label).setExact(true))
+        return heading.isVisible && heading.evaluate(HEADING_ON_SCREEN) == true
+    }
+
+    fun filterAndActionLayoutFits(): Boolean =
+        content().locator("button:visible, select:visible, [role=tab]:visible")
+            .evaluateAll(ACTION_LAYOUT_FITS) == true
+
+    fun dataRowCount(): Int = content().getByRole(AriaRole.ROW)
+        .filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL))).count()
 
     fun isHeadingVisible(text: String): Boolean =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(text).setExact(true)).isVisible
@@ -176,19 +327,57 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         )
     }
 
-    private fun content(): Locator =
-        page.locator("div").filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING)))
-            .filter(Locator.FilterOptions().setHasNot(page.getByRole(AriaRole.NAVIGATION)))
+    private fun content(): Locator {
+        val sidebar = page.getByRole(AriaRole.NAVIGATION).filter(Locator.FilterOptions().setHas(
+            page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DASHBOARD_LINK)),
+        ))
+        return page.locator("div").filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING)))
+            .filter(Locator.FilterOptions().setHasNot(sidebar))
             .filter(Locator.FilterOptions().setHasNot(bell())).first()
+    }
 
     private fun title(): Locator =
         content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setLevel(1)).first()
 
     companion object {
+        private val DASHBOARD_LINK = Pattern.compile("^(Dashboard|Bảng điều khiển)$")
         private val MOBILE_MENU = Pattern.compile("^(Open menu|Mở menu)$", Pattern.CASE_INSENSITIVE)
         val BELL_NAME: Pattern = Pattern.compile("^(Event Violations|Sự kiện vi phạm)$")
         const val HEADER_BG = "#FFFFFF"
         const val HEADER_BORDER = "#E5E7EB"
+        private val EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
+        private const val HEADING_ON_SCREEN = """e => {
+            const range = document.createRange(); range.selectNodeContents(e);
+            const rects = [...range.getClientRects()].filter(r => r.width && r.height);
+            return rects.length > 0 && rects.every(r => r.left >= -1 && r.right <= innerWidth + 1 &&
+                r.top >= -1 && r.bottom <= innerHeight + 1);
+        }"""
+        private const val ACTION_LAYOUT_FITS = """elements => {
+            const controls = elements.filter(e => !e.closest('table'));
+            const box = e => e.getBoundingClientRect();
+            const overlap = (a,b) => Math.min(a.right,b.right) - Math.max(a.left,b.left) > 1 &&
+                Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 1;
+            return controls.every((e,i) => {
+                const r = box(e);
+                if (r.width <= 0 || r.height <= 0 || r.left < -1 || r.right > innerWidth + 1) return false;
+                if (e.tagName === 'SELECT' && e.selectedOptions.length > 0) {
+                    const chosen = e.selectedOptions[0].label;
+                    const canvas = document.createElement('canvas').getContext('2d');
+                    const css = getComputedStyle(e);
+                    canvas.font = css.font;
+                    if (canvas.measureText(chosen).width > e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 8) return false;
+                }
+                return controls.slice(i+1).every(other => e.contains(other) || other.contains(e) || !overlap(r, box(other)));
+            });
+        }"""
+        private const val CONTROL_TEXT_FITS = """elements => elements.every(e => {
+            const box = e.getBoundingClientRect();
+            const r = document.createRange(); r.selectNodeContents(e);
+            return [...r.getClientRects()].filter(t => t.width > 0 && t.height > 0).every(t =>
+                t.left >= box.left - 1 && t.right <= box.right + 1 && t.top >= box.top - 1 && t.bottom <= box.bottom + 1);
+        })"""
+        private val UNDEFINED = Regex("""\bundefined\b""")
+        private val TRANSLATION_KEY = Regex("""[a-z][a-zA-Z0-9_]*\.[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*""")
         private val NOT_FOUND = Pattern.compile("\\b404\\b|page not found|không tìm thấy trang", Pattern.CASE_INSENSITIVE)
     }
 }

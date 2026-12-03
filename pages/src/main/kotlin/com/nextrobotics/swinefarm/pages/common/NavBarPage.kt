@@ -57,6 +57,31 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             "el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > 1 && b.left < innerWidth; }",
         ) == true
 
+    fun tapLanguage(code: String) = languageButton(code).tap()
+
+    fun tapLogout() = logoutButton().tap()
+
+    fun scrollToAccountCard() = accountCardBlock().scrollIntoViewIfNeeded()
+
+    fun isAccountCardInViewport(): Boolean = accountCardBlock().evaluate(
+        """e => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1 &&
+                r.top >= -1 && r.bottom <= innerHeight + 1;
+        }""",
+    ) == true
+
+    fun menuIconShapes(): List<String> = menuLinks().evaluateAll(
+        """links => links.map(link => link.querySelector('svg')?.innerHTML || link.querySelector('img')?.getAttribute('src') || '')""",
+    ).let { (it as List<*>).filterIsInstance<String>() }
+
+    fun clickLanguage(code: String) = languageButton(code).click()
+
+    fun observeSimultaneousLanguageSelection() =
+        CssColor.watchBackgroundPair(languageButton("EN"), languageButton("VI"))
+
+    fun sawSimultaneousLanguageSelection(): Boolean = CssColor.recordedBluePair(languageButton("EN"))
+
     fun tapMenu(name: String) {
         menuItem(name).tap()
     }
@@ -89,6 +114,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun menuNames(): List<String> = menuItems().map { it.name }
+
+    fun menuPaths(): List<String> = menuLinks().all().map { it.getAttribute("href").orEmpty() }
 
     /** Chữ đang hiển thị trong link, không dùng title làm fallback khi sidebar thu gọn. */
     fun visibleMenuLabels(): List<String> =
@@ -149,11 +176,11 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     }
 
     /** Tên các mục có chữ bị cắt, xuống dòng hoặc tràn khỏi sidebar. */
-    fun menuItemsClipped(): List<String> {
+    fun menuItemsClipped(allowWrapping: Boolean = false): List<String> {
         val right = sidebarBox()?.let { it.x + it.width } ?: return emptyList()
         @Suppress("UNCHECKED_CAST")
         return menuLinks().evaluateAll(
-            """(els, right) => els.filter(e => {
+            """(els, [right, allowWrapping]) => els.filter(e => {
                  const r = e.getBoundingClientRect(); if (r.width === 0) return false;
                  if (r.right > right + 1) return true;
                  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -162,12 +189,15 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
                    const p = t.parentElement;
                    if (p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).overflow !== 'visible') return true;
                    const rg = document.createRange(); rg.selectNodeContents(t);
-                   const tops = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
-                   if (tops.size > 1) return true;
+                   const rects = [...rg.getClientRects()].filter(x => x.width > 0);
+                   if (allowWrapping && rects.some(x => x.left < r.left - 1 || x.right > r.right + 1 ||
+                       x.top < r.top - 1 || x.bottom > r.bottom + 1)) return true;
+                   const tops = new Set(rects.map(x => Math.round(x.top)));
+                   if (!allowWrapping && tops.size > 1) return true;
                  }
                  return false;
                }).map(e => (e.innerText || e.getAttribute('title') || '').trim())""",
-            right,
+            listOf(right, allowWrapping),
         ) as List<String>
     }
 
@@ -322,10 +352,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     private fun toggleButton(): Locator =
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(TOGGLE_NAME)).first()
 
-    /** Khối nhỏ nhất chứa navigation và nút thu gọn/mở rộng. */
+    /** Khối chứa navigation và nút thu gọn trên desktop hoặc thẻ đăng xuất trong drawer mobile. */
     private fun sidebar(): Locator =
         page.locator("div").filter(Locator.FilterOptions().setHas(nav()))
-            .filter(Locator.FilterOptions().setHas(toggleButton())).last()
+            .filter(Locator.FilterOptions().setHas(toggleButton().or(logoutButton()))).last()
 
     /** Mục menu [name]; tên truy cập có thể kèm số chưa đọc ("AI Events 1039"). */
     private fun menuItem(name: String): Locator =

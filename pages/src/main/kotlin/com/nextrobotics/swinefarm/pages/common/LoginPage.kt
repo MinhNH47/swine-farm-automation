@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.pages.common
 
+import com.google.gson.JsonParser
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
@@ -55,14 +56,16 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun initialStorageWasClear(): Boolean = page.evaluate("() => window.__swineFarmInitialLoginStorageClear") == true
 
-    fun fillUsername(value: String) = usernameInput().fill(value)
+    fun fillUsername(value: String) = fillCredential(usernameInput(), value, "tên đăng nhập")
 
-    /** Lỗi của Playwright được thay bằng thông báo không kèm giá trị: log thao tác `fill` có thể chứa mật khẩu. */
-    fun fillPassword(value: String) {
+    fun fillPassword(value: String) = fillCredential(passwordInput(), value, "mật khẩu")
+
+    /** Chỉ giữ tên điều khiển trong lỗi, vì Playwright có thể kèm giá trị điền. */
+    private fun fillCredential(input: Locator, value: String, field: String) {
         try {
-            passwordInput().fill(value)
+            input.fill(value)
         } catch (_: PlaywrightException) {
-            throw IllegalStateException("Không điền được ô mật khẩu")
+            throw IllegalStateException("Không điền được ô $field")
         }
     }
 
@@ -72,10 +75,23 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     /** Bắt response `POST /api/auth/login` do [action] gây ra. Không giữ request body. */
     fun loginResponse(action: () -> Unit): ApiResult {
-        val response = page.waitForResponse(Predicate<Response> {
-            it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
-        }) { action() }
+        val response = waitForLoginResponse(action)
         return ApiResult(response.status(), response.text())
+    }
+
+    private fun waitForLoginResponse(action: () -> Unit): Response = page.waitForResponse(Predicate<Response> {
+        it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
+    }) { action() }
+
+    data class LoginRequestMetadata(val status: Int, val payloadKeys: Set<String>?)
+
+    /** Chỉ trả status và tên khóa JSON. Giá trị của request/response không đi vào kết quả test. */
+    fun loginRequestMetadata(action: () -> Unit): LoginRequestMetadata {
+        val response = waitForLoginResponse(action)
+        val payloadKeys = runCatching {
+            JsonParser.parseString(response.request().postData()).asJsonObject.keySet().toSet()
+        }.getOrNull()
+        return LoginRequestMetadata(response.status(), payloadKeys)
     }
 
     data class Field(val label: String, val placeholder: String?, val type: String?)
@@ -180,8 +196,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun switchLanguage(code: String) {
-        languageButton(code).click()
+    fun switchLanguage(code: String, touch: Boolean = false) {
+        val button = languageButton(code)
+        if (touch) button.tap() else button.click()
     }
 
     fun languageStorage(): String? = localStorageItem("cpf_lang")
@@ -200,6 +217,12 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun containsEmailField(): Boolean = card().locator("input[type=email]").count() != 0 ||
         card().getByText("Email", Locator.GetByTextOptions().setExact(true)).isVisible
 
+    fun hasFooterLine(text: String): Boolean {
+        val footer = boxOf(exactText(text)) ?: return false
+        val body = cardBox() ?: return false
+        return footer.y >= body.y + body.height - 1
+    }
+
     fun footerText(copyright: String, tagline: String): List<String> =
         listOf(copyright, tagline).map { exactText(it).innerText().trim() }
 
@@ -211,6 +234,38 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         val second = boxOf(taglineLine) ?: return false
         return first.y >= card.y + card.height && second.y >= first.y + first.height &&
             listOf(copyrightLine, taglineLine).all { it.evaluate(TEXT_FITS) == true }
+    }
+
+    data class ComponentPosition(val x: Double, val y: Double)
+
+    fun languageComponentPositions(copyright: String, tagline: String): List<ComponentPosition?> =
+        listOf(
+            position(heading(), centered = true),
+            position(heading().locator("xpath=following-sibling::*[1]"), centered = true),
+            labelPosition(usernameInput()),
+            position(usernameInput()),
+            labelPosition(passwordInput()),
+            position(passwordInput()),
+            position(submitButton(), centered = true),
+            position(languageButton("EN")),
+            position(languageButton("VI")),
+            position(exactText(copyright), centered = true),
+            position(exactText(tagline), centered = true),
+        )
+
+    private fun position(locator: Locator, centered: Boolean = false): ComponentPosition? =
+        boxOf(locator)?.let { ComponentPosition(it.x + if (centered) it.width / 2 else 0.0, it.y) }
+
+    private fun labelPosition(input: Locator): ComponentPosition? {
+        val coords = input.evaluate(
+            """e => {
+                const label = e.labels?.[0] || document.getElementById((e.getAttribute('aria-labelledby') || '').split(/\s+/)[0]);
+                if (!label || !label.innerText.trim()) return null;
+                const b = label.getBoundingClientRect();
+                return b.width && b.height ? [b.left, b.top] : null;
+            }""",
+        ) as? List<*> ?: return null
+        return ComponentPosition((coords[0] as Number).toDouble(), (coords[1] as Number).toDouble())
     }
 
     fun formFitsCard(): Boolean {

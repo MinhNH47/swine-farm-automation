@@ -92,8 +92,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun resetFilters(label: String) = filterButton(label).click()
 
-    fun countLine(): String? = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true))
-        .firstVisible()?.innerText()?.trim()
+    fun countLine(): String? = countLocator().takeIf { it.isVisible }?.innerText()?.trim()
+
+    private fun countLocator(): Locator = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true)).first()
 
     fun falsePositiveRate(vietnamese: Boolean): String? =
         readMetricValue(page.getByText(if (vietnamese) RATE_VI else RATE_EN, Page.GetByTextOptions().setExact(true)).first())
@@ -339,13 +340,49 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         page.getByText(text, Page.GetByTextOptions().setExact(true))
             .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
-    fun hasButton(name: String): Boolean = filterButton(name).isVisible
+    fun hasButton(name: String): Boolean =
+        filterButton(name).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
     fun filterLabels(): List<String> =
         page.locator("label").allInnerTexts().map(String::trim)
 
     fun filterButtonColors(name: String): Colors = colors(filterButton(name))
-    fun hasFilterIcon(name: String): Boolean = filterButton(name).locator("svg").isVisible
+    fun filterIconClasses(name: String): Set<String> {
+        val icon = filterButton(name).locator("svg").first()
+        return if (icon.isVisible) icon.getAttribute("class").orEmpty().split(' ').toSet() else emptySet()
+    }
+
+    data class ColumnStyle(val background: CssColor.Rgba, val color: CssColor.Rgba, val uppercase: Boolean)
+
+    fun columnStyles(): List<ColumnStyle> = page.getByRole(AriaRole.COLUMNHEADER).all().map { header ->
+        ColumnStyle(effectiveBackground(header), colorOf(header, "color"),
+            header.innerText().trim().let { it == it.uppercase(java.util.Locale.ROOT) })
+    }
+
+    fun advancedFilterCount(): Int {
+        val first = selectWithOption("All Types")
+        if (!first.isVisible) return 0
+        return first.evaluate(
+            """e => {
+                const row = e.getBoundingClientRect();
+                return [...document.querySelectorAll('select')].filter(s => {
+                    const box = s.getBoundingClientRect();
+                    return box.width > 0 && box.height > 0 && box.top < row.bottom && box.bottom > row.top;
+                }).length;
+            }""",
+        ).let { (it as Number).toInt() }
+    }
+
+    fun primaryFilterBoxes(filter: String, reset: String) = listOf(
+        boxOf(selectWithOption("All Severity")), boxOf(selectWithOption("All Status")),
+        boxOf(filterButton(filter)), boxOf(filterButton(reset)),
+    )
+
+    fun advancedFilterBoxes(options: List<String>) = options.map { boxOf(selectWithOption(it)) }
+
+    fun countAndSortBoxes(sort: String) = boxOf(countLocator()) to boxOf(selectWithOption(sort))
+
+    fun footerBoxes(bulk: String, firstPage: String) = boxOf(bulkButton(bulk)) to boxOf(filterButton(firstPage))
 
     fun metrics(): List<Metric> = summaryHeadings().all().map { value ->
         val card = value.locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
@@ -402,14 +439,19 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun movePointerOffFilters() = page.mouse().move(0.0, 0.0)
 
-    fun captureList(action: () -> Unit): ListResponse? {
+    fun captureList(expected: Map<String, String>, absent: Set<String>, action: () -> Unit): ListResponse? {
         var response: com.microsoft.playwright.Response? = null
         val requested = mutableSetOf<com.microsoft.playwright.Request>()
-        val start = java.util.function.Consumer<com.microsoft.playwright.Request> {
-            if (it.method() == "GET" && apiPath(it.url()) == "/api/events") requested.add(it)
+        val start = java.util.function.Consumer<com.microsoft.playwright.Request> { request ->
+            if (request.method() == "GET" && apiPath(request.url()) == "/api/events") {
+                val query = listQuery(request.url())
+                if (expected.all { (key, value) -> query[key] == listOf(value) } && absent.none(query::containsKey)) {
+                    requested.add(request)
+                }
+            }
         }
         val finished = java.util.function.Consumer<com.microsoft.playwright.Response> {
-            if (it.request() in requested) response = it
+            if (it.request() in requested && response == null) response = it
         }
         page.onRequest(start)
         page.onResponse(finished)
@@ -417,18 +459,20 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             action()
             if (!waitUntil(5_000) { response != null }) return null
             val received = response ?: return null
-            val query = java.net.URI(received.url()).rawQuery.orEmpty().split('&').filter { it.isNotBlank() }
-                .map { parameter ->
-                    val key = parameter.substringBefore('=')
-                    key to java.net.URLDecoder.decode(parameter.substringAfter('=', ""), Charsets.UTF_8)
-                }.filter { (key, _) -> key in LIST_QUERY }
-                .groupBy({ it.first }, { it.second })
-            return ListResponse(query, com.nextrobotics.swinefarm.core.base.ApiResult(received.status(), received.text()))
+            return ListResponse(listQuery(received.url()),
+                com.nextrobotics.swinefarm.core.base.ApiResult(received.status(), received.text()))
         } finally {
             page.offRequest(start)
             page.offResponse(finished)
         }
     }
+
+    private fun listQuery(url: String): Map<String, List<String>> =
+        java.net.URI(url).rawQuery.orEmpty().split('&').mapNotNull { parameter ->
+            val key = parameter.substringBefore('=')
+            if (key !in LIST_QUERY) return@mapNotNull null
+            key to java.net.URLDecoder.decode(parameter.substringAfter('=', ""), Charsets.UTF_8)
+        }.groupBy({ it.first }, { it.second })
 
     fun paging(name: String): ButtonState = stateOf(filterButton(name))
     fun pageNumbers(): List<String> = page.getByRole(
@@ -445,6 +489,11 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun selectRow(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX).check()
     fun selectPageRows() = page.getByRole(AriaRole.COLUMNHEADER)
         .getByRole(AriaRole.CHECKBOX).check()
+
+    fun bulkLabelVisible(): Boolean = page.getByText(BULK_LABEL)
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun bulkActionVisible(name: String): Boolean = bulkButton(name).first().isVisible
 
     fun bulkState(name: String): ButtonState = stateOf(bulkButton(name))
     fun bulkChange(name: String) = bulkButton(name).click()
@@ -535,6 +584,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun apiPath(url: String): String = com.nextrobotics.swinefarm.core.utils.NetworkRecorder.pathOf(url)
 
     companion object {
+        private val BULK_LABEL = Pattern.compile("^Bulk(?: actions?)?:?$", Pattern.CASE_INSENSITIVE)
         private val SELECTION_COUNTER = Pattern.compile("""·\s*(\d+)\s+(?:selected|đã chọn)""", Pattern.CASE_INSENSITIVE)
         private val PAGE_NUMBER = Pattern.compile("^\\d+$")
         private val LIST_QUERY = setOf("limit", "offset", "severity", "status", "eventType", "zone", "camera", "cameraId",

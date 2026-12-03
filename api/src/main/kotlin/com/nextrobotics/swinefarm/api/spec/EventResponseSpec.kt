@@ -19,9 +19,9 @@ object EventResponseSpec {
         if (items.any { !it.isJsonObject }) return null
         return EventList(
             items.map { it.asJsonObject },
-            root.number("total")?.toInt() ?: return null,
-            root.number("limit")?.toInt() ?: return null,
-            root.number("offset")?.toInt() ?: return null,
+            root.integer("total") ?: return null,
+            root.integer("limit") ?: return null,
+            root.integer("offset") ?: return null,
         )
     }
 
@@ -29,9 +29,9 @@ object EventResponseSpec {
         val root = event(result) ?: return null
         val rate = root.get("falsePositiveRate") ?: return null
         return Summary(
-            root.number("newEvents")?.toInt() ?: return null,
-            root.number("criticalEvents")?.toInt() ?: return null,
-            root.number("warningEvents")?.toInt() ?: return null,
+            root.integer("newEvents") ?: return null,
+            root.integer("criticalEvents") ?: return null,
+            root.integer("warningEvents") ?: return null,
             if (rate.isJsonNull) null else root.number("falsePositiveRate") ?: return null,
         )
     }
@@ -43,6 +43,14 @@ object EventResponseSpec {
     fun decimal(event: JsonObject, field: String): Double? = event.number(field)
     fun string(event: JsonObject, field: String): String? = event.text(field)
 
+    fun isMissingValue(event: JsonObject, field: String): Boolean {
+        val value = event.get(field) ?: return true
+        return value.isJsonNull || (value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString.isBlank())
+    }
+
+    private fun JsonObject.integer(key: String): Int? =
+        number(key)?.takeIf { it == it.toInt().toDouble() }?.toInt()
+
     private fun JsonObject.number(key: String): Double? =
         get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
 
@@ -50,7 +58,8 @@ object EventResponseSpec {
     private val DISPLAY_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
     private val VN = ZoneId.of("Asia/Ho_Chi_Minh")
 
-    fun limit(result: ApiResult): Int? = event(result)?.number("limit")?.toInt()
+    fun newEvents(result: ApiResult): Int? = event(result)?.integer("newEvents")
+    fun falsePositiveRate(result: ApiResult): Double? = event(result)?.number("falsePositiveRate")
 
     fun noStackTrace(result: ApiResult): Boolean =
         !Regex("stack.?trace|traceback|exception in thread", RegexOption.IGNORE_CASE).containsMatchIn(result.body)

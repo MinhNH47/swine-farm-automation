@@ -32,7 +32,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 | TCLANG | 24 | tclang |
 | TCDASH | 36 | tcdash |
 
-Còn 46 TC_ID trên sheet chưa tìm thấy automation trong các nhánh hiện có. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Các bước còn phụ thuộc fixture hoặc lượt review của từng module tiếp tục theo các file bàn giao tương ứng.
+Còn 46 TC_ID trên sheet chưa có automation trong mốc tích hợp `cb72154`. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Các bước còn phụ thuộc fixture hoặc lượt review của từng module tiếp tục theo các file bàn giao tương ứng.
 
 Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm

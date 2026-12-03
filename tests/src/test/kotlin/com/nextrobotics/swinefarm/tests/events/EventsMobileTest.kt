@@ -49,7 +49,8 @@ class EventsMobileTest : EventsTestSupport() {
             below(layout.timeline, layout.actions) && detail.contentFitsViewport(), "Bước 5: các khối xếp dọc và video vừa khung")
         assertFalse(detail.hasHorizontalScroll(), "Bước 6: chi tiết dọc không cuộn ngang")
         detail.setViewport(844, 390)
-        assertTrue(detail.waitUntil { detail.contentFitsViewport() }, "Bước 7: các khối và chữ nằm trong khung khi xoay ngang")
+        assertTrue(detail.waitUntil { detail.contentFitsViewport() && detail.textDoesNotOverlap() },
+            "Bước 7: các khối vừa khung, chữ không chồng nhau khi xoay ngang")
         assertFalse(detail.hasHorizontalScroll(), "Bước 8: chi tiết ngang không cuộn ngang")
         assertTrue(detail.statusIs(RESOLVED), "Bước 8: trạng thái vẫn Resolved")
     }

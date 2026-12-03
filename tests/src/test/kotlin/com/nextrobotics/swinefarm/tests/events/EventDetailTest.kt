@@ -8,6 +8,7 @@ import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -38,10 +39,23 @@ class EventDetailTest : EventsTestSupport() {
         assertColor(WHITE, recording.text, "Bước 4: chữ RECORDING")
         assertEquals(TimeText.vietnamLines(seed.time).joinToString(" "), detail.videoTimestamp(), "Bước 4: ngày giờ overlay")
         assertTrue(detail.playAvailable() && detail.hasText("Click to play video evidence") &&
-            !detail.durationText().isNullOrBlank(), "Bước 4: nút phát tròn, chỉ dẫn và thời lượng")
+            !detail.durationText().isNullOrBlank(), "Bước 4: nút phát, chỉ dẫn và thời lượng")
+        val cover = detail.videoCover()
+        val frame = requiredValue(cover.frame, "Bước 4: khung video có kích thước")
+        val record = requiredValue(cover.recording, "Bước 4: vị trí nhãn ghi")
+        val time = requiredValue(cover.time, "Bước 4: vị trí thời gian")
+        val play = requiredValue(cover.play, "Bước 4: vị trí nút phát")
+        assertTrue(record.x - frame.x in 0.0..32.0 && record.y - frame.y in 0.0..32.0 &&
+            frame.x + frame.width - time.x - time.width in 0.0..32.0 && time.y - frame.y in 0.0..32.0,
+            "Bước 4: nhãn ở góc trên trái, ngày giờ ở góc trên phải")
+        assertTrue(cover.roundPlay && near(play.x + play.width / 2.0, frame.x + frame.width / 2.0, 2.0) &&
+            near(play.y + play.height / 2.0, frame.y + frame.height / 2.0, frame.height * 0.2),
+            "Bước 4: nút tròn nằm giữa khung")
         val details = assertDetails(5, seed, CRITICAL)
         assertEquals(listOf("Severity", "Status", "Camera", "Detected At"),
             detail.informationLabels().take(4), "Bước 5: thứ tự bốn mục thông tin")
+        assertTrue(detail.informationHasIcon("Camera") && detail.informationHasIcon("Detected at"),
+            "Bước 5: icon camera và đồng hồ")
         assertFalse(detail.hasText("AI Confidence"), "Bước 5: không còn mục AI Confidence")
         assertTimeline(6)
         assertEquals(listOf(RESOLVE, FALSE_POSITIVE, NOTE), detail.actionNames(), "Bước 7: ba nút theo thứ tự")
@@ -49,6 +63,9 @@ class EventDetailTest : EventsTestSupport() {
         assertTrue(below(boxes[1], boxes[0]) && below(boxes[2], boxes[1]) && detail.actionHasIcon(RESOLVE) &&
             detail.actionHasIcon(FALSE_POSITIVE) && detail.actionBordered(FALSE_POSITIVE) && detail.actionBordered(NOTE),
             "Bước 7: ba nút dọc, icon và đường viền")
+        val primary = detail.actionColors(RESOLVE)
+        assertTrue(primary.background.a > 0 && primary.background != detail.actionColors(FALSE_POSITIVE).background &&
+            primary.background != detail.actionColors(NOTE).background, "Bước 7: Resolve là nút chính có nền riêng")
         assertFalse(detail.resetToNewVisible(), "Bước 7: không có Reset to New")
         assertTrue(detail.placeholderVisible(), "Bước 7: chưa có ghi chú")
         assertColor(GRAY, detail.placeholderColor(), "Bước 7: chữ mờ")
@@ -97,6 +114,14 @@ class EventDetailTest : EventsTestSupport() {
         assertTrue(detail.waitForDetail(10_000) == row.id && detail.waitForContent(10_000), "Bước 3: mở đúng chi tiết")
         val fields = assertDetails(4, seed, HIGH)
         assertEquals(listOf(row.values[2], row.values[8], row.values[5]), listOf(fields.severity, fields.status, fields.camera), "Bước 4: chi tiết khớp bảng")
+        val placeholderId = config(4, "SF_TCEVT_PLACEHOLDER_ID", "Cần event chỉ đọc có một mục thông tin không áp dụng")
+        val placeholderLabel = config(4, "SF_TCEVT_PLACEHOLDER_LABEL", "Cần nhãn mục thông tin không áp dụng")
+        val placeholderField = config(4, "SF_TCEVT_PLACEHOLDER_FIELD", "Cần trường API tương ứng mục không áp dụng")
+        val optionalFixture = byId(4, placeholderId)
+        needs(4, EventResponseSpec.isMissingValue(optionalFixture, placeholderField), "Fixture chỉ đọc phải có giá trị không áp dụng")
+        openDetail(4, placeholderId)
+        assertEquals("—", detail.informationValue(placeholderLabel), "Bước 4: mục không áp dụng hiển thị —")
+        openDetail(5, row.id)
         val process = config(5, PROCESS_LABEL, "Cần nhãn mục thời gian xử lý từ dev")
         val alert = config(5, ALERT_LABEL, "Cần nhãn mục thời gian phản hồi từ dev")
         val values = timingValues(5, process, alert)
@@ -121,15 +146,27 @@ class EventDetailTest : EventsTestSupport() {
         events.toggleFilters(FILTER)
         val lastHour = serverList(1) { events.selectFilter(ALL_TIME, "Last Hour") }
         assertTrue(lastHour.total >= 100, "Bước 1: có tối thiểu 100 event trong Last hour")
-        val sample = data.keys.take(3)
-        assertEquals(3, sample.size, "Bước 2: ba event trong khoảng chạy")
-        val from = Instant.now().minusSeconds(3600)
+        val sources = lastHour.items.toMutableList()
+        var offset = lastHour.items.size
+        val lastHourIds = sources.mapNotNull(EventResponseSpec::id).toMutableSet()
+        while (!lastHourIds.containsAll(data.keys) && offset < lastHour.total) {
+            val page = serverList(1, "offset" to offset.toString()) { events.clickPage("Next") }
+            assertTrue(page.items.isNotEmpty(), "Bước 1: phân trang Last hour có dữ liệu")
+            sources.addAll(page.items)
+            lastHourIds.addAll(page.items.mapNotNull(EventResponseSpec::id))
+            offset += page.items.size
+        }
+        assertTrue(lastHourIds.containsAll(data.keys), "Bước 1: 100 mã trong file đều nằm trong kết quả Last hour")
         val until = Instant.now()
-        val observed = sample.associateWith { id ->
-            val timestamp = EventResponseSpec.time(byId(2, id))
+        val from = until.minusSeconds(3600)
+        val sample = sources.filter { EventResponseSpec.id(it) in data.keys }.distinctBy(EventResponseSpec::id).take(3)
+        assertEquals(3, sample.size, "Bước 2: ba event trong khoảng chạy")
+        val observed = sample.associate { event ->
+            val id = requiredValue(EventResponseSpec.id(event), "Bước 2: mã event mẫu")
+            val timestamp = EventResponseSpec.time(event)
             assertTrue(timestamp != null && !timestamp.isBefore(from) && !timestamp.isAfter(until), "Bước 2: event trong khoảng chạy")
             openDetail(2, id)
-            timingValues(2, process, alert)
+            id to timingValues(2, process, alert)
         }
         assertEquals(100, data.size, "Bước 3: đủ 100 cặp, 100 ID khác nhau")
         assertEquals(observed, data.filterKeys { it in observed }, "Bước 3: ba cặp đối chiếu trùng với dữ liệu xuất")
@@ -144,29 +181,29 @@ class EventDetailTest : EventsTestSupport() {
     fun TCEVT_027() {
         val id = config(1, "SF_TCEVT_EVIDENCE_ID", "Cần ID event AI thật Disinfection hoặc Pig Counting có clip dài hơn 15 giây")
         loginAs()
-        openDetail(1, id)
-        assertTrue(detail.playAvailable(), "Bước 1: có nút phát trong khung")
-        val rendered = requiredValue(DURATION.find(detail.durationText().orEmpty()), "Bước 2: thời lượng dạng m:ss")
-        val seconds = rendered.groupValues[1].toInt() * 60 + rendered.groupValues[2].toInt()
-        assertTrue(seconds > 15, "Bước 2: clip dài hơn 15 giây")
-        val tabs = detail.openTabs()
-        assertTrue(detail.withoutDownload {
+        val playback = detail.observeEvidence {
+            openDetail(1, id)
+            assertTrue(detail.playAvailable(), "Bước 1: có nút phát trong khung")
+            val rendered = requiredValue(DURATION.find(detail.durationText().orEmpty()), "Bước 2: thời lượng dạng m:ss")
+            val seconds = rendered.groupValues[1].toInt() * 60 + rendered.groupValues[2].toInt()
+            assertTrue(seconds > 15, "Bước 2: clip dài hơn 15 giây")
             detail.play()
             assertTrue(detail.waitUntil(10_000) {
                 detail.playback()?.let { it.current > 0 && it.ready >= 2 } == true
             }, "Bước 3: video phát trong khung tối đa 10 giây")
-            assertEquals(tabs, detail.openTabs(), "Bước 3: không mở tab mới")
             assertTrue(detail.waitUntil((seconds + 10L) * 1_000) { detail.playback()?.ended == true }, "Bước 4: video phát đến hết")
-        }, "Bước 3: không tải file")
-        val ended = requiredValue(detail.playback(), "Bước 4: trạng thái trình phát")
-        assertTrue(ended.current > 15, "Bước 4: phát quá giây 15")
-        assertEquals(seconds.toDouble(), ended.duration, 1.0, "Bước 4: tổng thời lượng clip")
-        assertEquals(seconds.toDouble(), ended.current, 1.0, "Bước 4: thời lượng đã phát")
+            val ended = requiredValue(detail.playback(), "Bước 4: trạng thái trình phát")
+            assertTrue(ended.current > 15, "Bước 4: phát quá giây 15")
+            assertEquals(seconds.toDouble(), ended.duration, 1.0, "Bước 4: tổng thời lượng clip")
+            assertEquals(seconds.toDouble(), ended.current, 1.0, "Bước 4: thời lượng đã phát")
+        }
+        assertFalse(playback.openedTab, "Bước 3: không mở tab mới trong lúc phát")
+        assertFalse(playback.downloaded, "Bước 3: không tải file trong lúc phát")
         val data = byId(5, id)
         assertTrue(EventResponseSpec.type(data) in setOf(DISINFECTION, PIG_COUNTING), "Bước 5: loại event của fixture")
         val field = config(5, "SF_TCEVT_EVIDENCE_FIELD", "Cần xác nhận trường API link video", "videoClipUrl")
         val source = requiredValue(EventResponseSpec.string(data, field), "Bước 5: API có link video bằng chứng")
-        assertTrue(detail.videoUsesSource(source), "Bước 5: trình phát đã mở và phát hết link trong API")
+        assertTrue(detail.evidenceSourceLoaded(playback, source), "Bước 5: trình phát đã mở và phát hết link trong API")
     }
 
     @Test

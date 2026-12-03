@@ -54,6 +54,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-036] Khi TC yêu cầu kiểm schema trên response F5, bắt GET và đọc body của chính response trình duyệt. Đối chiếu nguyên văn tên khóa trong sheet. Phạm vi TCDASH_001. Bằng chứng lượt nhóm ngày 03/12/2026 GET Dashboard có HTTP 200, KPI lồng trong kpi và tổng heo trong pigInOutTotal. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
+- [PB-041] Khi kiểm lọc, reset hoặc sắp xếp do server thực hiện, bắt GET danh sách khớp các tham số của thao tác và so thứ tự ID trong chính response với bảng. Với reset, kiểm request bỏ các tham số lọc. Phạm vi TCEVT. Bằng chứng TCEVT_009 ngày 03/12/2026 quan sát web gửi `camera` và bộ đếm về trang đầu. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

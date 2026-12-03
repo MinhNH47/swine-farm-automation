@@ -37,7 +37,7 @@ class EventsActionsTest : EventsTestSupport() {
         assertEquals(total, count(6).total, "Bước 6: tổng danh sách không đổi")
         assertEventStatus(7, a, RESOLVED)
         assertEventStatus(7, b, FALSE_POSITIVE)
-        assertEquals(n - 2, summary(8).newEvents, "Bước 8: newEvents trong API")
+        assertEquals(n - 2, EventResponseSpec.newEvents(summaryResponse(8)), "Bước 8: newEvents trong API")
     }
 
     @Test
@@ -72,7 +72,7 @@ class EventsActionsTest : EventsTestSupport() {
         val seeds = (1..50).map { publish(2, "lua chon $it", camera) }
         val markers = seeds.map { it.marker }.toSet()
         openList(1)
-        needs(1, count(1).total >= 51, "Cần tối thiểu 51 event")
+        countWithFixture(1, 51)
         assertEquals(50, events.rows().size, "Bước 1: 50 dòng")
         assertTrue(events.noSelection(), "Bước 1: chưa chọn dòng")
         needs(2, events.waitUntil(10_000) { events.confirmOnlyFixturePage(markers) }, "Cần cả 50 dòng trang đầu thuộc fixture của lượt chạy")
@@ -140,8 +140,7 @@ class EventsActionsTest : EventsTestSupport() {
     @DisplayName("TCEVT_017 Xác minh phân trang: 50 dòng mỗi trang, tối đa 5 số trang, trang hiện tại nền #155DFC, «‹ mờ ở trang đầu, ›» mờ ở trang cuối.")
     fun TCEVT_017() {
         openList(1)
-        val total = count(1).total
-        needs(1, total >= 301, "Cần tối thiểu 301 event do dev dựng")
+        val total = countWithFixture(1, 301).total
         assertEquals(50, events.rows().size, "Bước 1: 50 dòng")
         assertEquals(EventsPage.Count(1, 50, total), count(1), "Bước 1: dòng đếm")
         assertEquals(listOf("1", "2", "3", "4", "5"), events.pageNumbers(), "Bước 2: đúng 5 số trang")

@@ -39,10 +39,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         return value.takeIf { it.isVisible }?.innerText()?.trim()
     }
 
-    fun videoTimestamp(): String? {
-        val overlay = page.locator(".aspect-video .absolute.top-4.right-4").first()
-        return overlay.takeIf { it.isVisible }?.innerText()?.trim()
-    }
+    fun videoTimestamp(): String? = timestampOverlay().visibleText()
 
     fun resetToNewVisible(): Boolean =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(ACTIONS).setExact(true))
@@ -83,7 +80,15 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     data class Moment(val title: String, val text: String, val dot: com.nextrobotics.swinefarm.core.utils.CssColor.Rgba?)
     data class Layout(val video: com.microsoft.playwright.options.BoundingBox?, val timeline: com.microsoft.playwright.options.BoundingBox?,
         val information: com.microsoft.playwright.options.BoundingBox?, val actions: com.microsoft.playwright.options.BoundingBox?)
-    data class Playback(val duration: Double, val current: Double, val ended: Boolean, val ready: Int, val source: String)
+    data class Playback(val duration: Double, val current: Double, val ended: Boolean, val ready: Int)
+    data class VideoCover(
+        val frame: com.microsoft.playwright.options.BoundingBox?,
+        val recording: com.microsoft.playwright.options.BoundingBox?,
+        val time: com.microsoft.playwright.options.BoundingBox?,
+        val play: com.microsoft.playwright.options.BoundingBox?,
+        val roundPlay: Boolean,
+    )
+    data class EvidenceObservation(val downloaded: Boolean, val openedTab: Boolean, val successfulSources: Set<String>)
 
     fun open(id: String) = navigate(EventsPage.PATH + "/" + java.net.URLEncoder.encode(id, Charsets.UTF_8))
 
@@ -99,9 +104,25 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun evidenceBackground() = effectiveBackground(evidence())
 
     fun recordingColors(): EventsPage.Colors {
-        val recording = evidence().getByText(RECORDING).first()
+        val recording = recordingLabel()
         return EventsPage.Colors(effectiveBackground(recording), colorOf(recording, "color"))
     }
+
+    fun videoCover(): VideoCover {
+        val player = playButton()
+        val round = player.isVisible && player.evaluate(
+            """e => {
+                const r = e.getBoundingClientRect(), radius = getComputedStyle(e).borderTopLeftRadius;
+                const minimum = Math.min(r.width, r.height);
+                const px = radius.endsWith('%') ? parseFloat(radius) / 100 * minimum : parseFloat(radius);
+                return Math.abs(r.width - r.height) <= 2 && px >= minimum / 2 - 1;
+            }""",
+        ) == true
+        return VideoCover(boxOf(evidence()), boxOf(recordingLabel()), boxOf(timestampOverlay()), boxOf(player), round)
+    }
+
+    fun informationHasIcon(label: String): Boolean = information().getByText(label, Locator.GetByTextOptions().setExact(true))
+        .locator("xpath=following-sibling::*[1]").locator("svg").first().isVisible
 
     fun informationLabels(): List<String> = information().locator(":scope > div > div").all().mapNotNull { item ->
         item.locator("p,span,label").first().visibleText()
@@ -159,10 +180,10 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         val video = evidence().locator("video").first()
         if (!video.isVisible) return null
         val values = video.evaluate(
-            """e => [Number.isFinite(e.duration) ? e.duration : 0, e.currentTime, e.ended, e.readyState, e.currentSrc]""",
+            """e => [Number.isFinite(e.duration) ? e.duration : 0, e.currentTime, e.ended, e.readyState]""",
         ) as List<*>
         return Playback((values[0] as Number).toDouble(), (values[1] as Number).toDouble(), values[2] == true,
-            (values[3] as Number).toInt(), values[4].toString())
+            (values[3] as Number).toInt())
     }
 
     fun timelineLastIsMuted(): Boolean {
@@ -180,20 +201,35 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
         .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
-    fun openTabs(): Int = page.context().pages().size
+    fun evidenceSourceLoaded(observation: EvidenceObservation, source: String): Boolean =
+        page.evaluate("path => new URL(path, location.href).href", source) in observation.successfulSources
 
-    fun videoUsesSource(source: String): Boolean = playback()?.source ==
-        page.evaluate("path => new URL(path, location.href).href", source)
-
-    fun withoutDownload(action: () -> Unit): Boolean {
+    fun observeEvidence(action: () -> Unit): EvidenceObservation {
         var downloaded = false
-        val handler = java.util.function.Consumer<com.microsoft.playwright.Download> { downloaded = true }
-        page.onDownload(handler)
+        var openedTab = false
+        val sources = mutableSetOf<String>()
+        val download = java.util.function.Consumer<com.microsoft.playwright.Download> { downloaded = true }
+        val newTab = java.util.function.Consumer<Page> { openedTab = true }
+        val loaded = java.util.function.Consumer<com.microsoft.playwright.Response> { response ->
+            if (response.ok() && response.request().resourceType() in EVIDENCE_RESOURCES) {
+                var request: com.microsoft.playwright.Request? = response.request()
+                while (request != null) {
+                    sources.add(request.url())
+                    request = request.redirectedFrom()
+                }
+            }
+        }
+        val context = page.context()
+        page.onDownload(download)
+        context.onPage(newTab)
+        page.onResponse(loaded)
         try {
             action()
-            return !downloaded
+            return EvidenceObservation(downloaded, openedTab, sources.toSet())
         } finally {
-            page.offDownload(handler)
+            page.offDownload(download)
+            context.offPage(newTab)
+            page.offResponse(loaded)
         }
     }
 
@@ -211,9 +247,35 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         }""",
     ) == true
 
+    fun textDoesNotOverlap(): Boolean = page.evaluate(
+        """() => {
+            const panels = [...document.querySelectorAll('h3')].map(heading => heading.parentElement);
+            if (panels.length < 3) return false;
+            const rectangles = [];
+            for (const panel of new Set(panels)) {
+                const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    if (!node.textContent.trim() || getComputedStyle(node.parentElement).visibility === 'hidden') continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    for (const rect of range.getClientRects()) {
+                        if (rect.width > 0 && rect.height > 0) rectangles.push(rect);
+                    }
+                }
+            }
+            return rectangles.length > 0 && rectangles.every((a, index) =>
+                rectangles.slice(index + 1).every(b =>
+                    Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 2 ||
+                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 2));
+        }""",
+    ) == true
+
     private fun Locator.visibleText(): String? = if (isVisible) innerText().trim() else null
 
     private fun evidence(): Locator = page.locator(".aspect-video").first()
+    private fun recordingLabel(): Locator = evidence().getByText(RECORDING).first()
+    private fun timestampOverlay(): Locator = evidence().locator(".absolute.top-4.right-4").first()
     private fun information(): Locator = section(Pattern.compile("^(Event information|Thông tin sự kiện)$", Pattern.CASE_INSENSITIVE))
     private fun actions(): Locator = section(Pattern.compile("^(Actions|Thao tác)$", Pattern.CASE_INSENSITIVE))
     private fun timeline(): Locator = section(Pattern.compile("^(Event timeline|Diễn biến sự kiện)$", Pattern.CASE_INSENSITIVE))
@@ -230,6 +292,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         private val RECORDING = Pattern.compile("RECORDING|ĐANG GHI", Pattern.CASE_INSENSITIVE)
+        private val EVIDENCE_RESOURCES = setOf("media", "fetch", "xhr", "other")
         private val DURATION = Pattern.compile("Duration|Thời lượng", Pattern.CASE_INSENSITIVE)
         private val TECHNICAL_ERROR = Pattern.compile("TypeError|ReferenceError|Internal Server Error|stack trace", Pattern.CASE_INSENSITIVE)
         private val MISSING_EVENT = Pattern.compile("Event not found|Không tìm thấy sự kiện", Pattern.CASE_INSENSITIVE)

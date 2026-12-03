@@ -145,13 +145,23 @@ abstract class EventsTestSupport : AppTest() {
         return requiredValue(EventResponseSpec.list(result), "Bước $step: cấu trúc items, total, limit, offset")
     }
 
-    protected fun serverList(step: Int, vararg query: Pair<String, String>, action: () -> Unit): EventResponseSpec.EventList {
-        val call = requiredValue(events.captureList(action), "Bước $step: thao tác gửi GET /api/events")
-        query.forEach { (key, value) ->
-            assertEquals(listOf(value), call.query[key], "Bước $step: tham số $key trên request trình duyệt, nhận các khóa ${call.query.keys}")
-        }
+    protected fun serverList(
+        step: Int, vararg query: Pair<String, String>, absent: Set<String> = emptySet(), action: () -> Unit,
+    ): EventResponseSpec.EventList {
+        val call = requiredValue(events.captureList(query.toMap(), absent, action),
+            "Bước $step: GET /api/events phải có ${query.toMap()} và bỏ các tham số $absent")
         val response = readList(step, call.result)
-        val ids = response.items.map(EventResponseSpec::id)
+        val ids = response.items.map { requiredValue(EventResponseSpec.id(it), "Bước $step: mỗi item có mã") }
+        listOf(
+            "severity" to EventResponseSpec::severity, "status" to EventResponseSpec::status,
+            "eventType" to EventResponseSpec::type, "zone" to EventResponseSpec::zone,
+            "camera" to EventResponseSpec::camera,
+        ).forEach { (key, valueOf) ->
+            val expected = call.query[key]?.singleOrNull()
+            if (expected != null) {
+                assertTrue(response.items.all { valueOf(it) == expected }, "Bước $step: items đúng bộ lọc $key")
+            }
+        }
         assertTrue(events.waitUntil(5_000) { events.rows().map { it.id } == ids }) {
             "Bước $step: bảng dùng đúng thứ tự items trả về (UI ${events.rows().size} dòng, response ${ids.size} dòng)"
         }
@@ -163,16 +173,26 @@ abstract class EventsTestSupport : AppTest() {
         return requiredValue(events.count(), "Bước $step: định dạng dòng đếm")
     }
 
+    protected fun countWithFixture(step: Int, minimum: Int): EventsPage.Count {
+        val total = list(step, "limit" to 1).total
+        needs(step, total >= minimum, "Cần tối thiểu $minimum event")
+        assertTrue(events.waitUntil { events.count()?.let { it.total >= minimum && it.from > 0 } == true },
+            "Bước $step: chờ dòng đếm tải dữ liệu đã có trong API")
+        return count(step)
+    }
+
     protected fun compareTable(step: Int, api: EventResponseSpec.EventList) {
         assertEquals(api.items.map(EventResponseSpec::id), events.rows().map { it.id }, "Bước $step: thứ tự mã event")
         assertEquals(api.total, count(step).total, "Bước $step: tổng ở dòng đếm và API")
     }
 
-    protected fun summary(step: Int): EventResponseSpec.Summary = EventApiClient(tokenOf()).use { client ->
-        val result = client.summary()
-        assertEquals(200, result.status, "Bước $step: GET /api/events/summary")
-        requiredValue(EventResponseSpec.summary(result), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate")
+    protected fun summaryResponse(step: Int): ApiResult = EventApiClient(tokenOf()).use { client ->
+        client.summary().also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
     }
+
+    protected fun summary(step: Int): EventResponseSpec.Summary = requiredValue(
+        EventResponseSpec.summary(summaryResponse(step)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
+    )
 
     protected fun metricNumbers(step: Int): List<Int> =
         events.summaryValues().take(3).map { value ->

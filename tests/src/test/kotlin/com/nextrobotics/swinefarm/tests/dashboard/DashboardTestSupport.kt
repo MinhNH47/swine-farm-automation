@@ -3,10 +3,12 @@ package com.nextrobotics.swinefarm.tests.dashboard
 import com.nextrobotics.swinefarm.api.client.DashboardApiClient
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.data.model.EventPayload
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
@@ -23,7 +25,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 abstract class DashboardTestSupport : AppTest() {
-    override val captureFailureScreenshot = false
+    override val captureSessionArtifacts = false
     protected val dashboard = DashboardPage()
     protected val layout = LayoutPage()
     protected val events = EventsPage()
@@ -66,8 +68,8 @@ abstract class DashboardTestSupport : AppTest() {
     protected fun trend(result: ApiResult, step: Int) =
         present(DashboardSpec.trend(result), "Bước $step: Thiếu ngày, tổng hoặc breakdown của eventTrend7d")
 
-    protected fun verifyCritical(step: Int, count: Int, within: Long = LIVE_LIMIT) {
-        assertTrue(dashboard.waitUntil(within) { critical() == count }, "Bước $step: Box phải thành $count")
+    protected fun verifyCritical(step: Int, count: Int, startedAt: Long = System.nanoTime()) {
+        assertTrue(observedWithin(startedAt) { critical() == count }, "Bước $step: Box phải thành $count")
     }
 
     protected fun assertStableCritical(step: Int, count: Int, noRows: List<EventPayload> = emptyList()) {
@@ -105,18 +107,35 @@ abstract class DashboardTestSupport : AppTest() {
         publish(step, *beforeLast.toTypedArray())
         val start = System.nanoTime()
         publish(step, payloads.last())
-        return remaining(start, LIVE_LIMIT)
+        val elapsed = (System.nanoTime() - start) / 1_000_000
+        assertTrue(elapsed < LIVE_LIMIT, "Bước $step: Broker xác nhận sau thời hạn 5 giây")
+        return start
     }
 
-    protected fun remaining(start: Long, budgetMs: Long): Long =
-        (budgetMs - (System.nanoTime() - start) / 1_000_000).coerceAtLeast(1)
+    protected fun observedWithin(
+        startedAt: Long,
+        budgetMs: Long = LIVE_LIMIT,
+        page: BasePage = dashboard,
+        condition: () -> Boolean,
+    ): Boolean {
+        val budgetNs = budgetMs * 1_000_000
+        val remainingMs = (budgetNs - (System.nanoTime() - startedAt)) / 1_000_000
+        if (remainingMs <= 0) return false
+        return page.waitUntil(remainingMs) {
+            condition() && System.nanoTime() - startedAt <= budgetNs
+        }
+    }
 
     protected fun status(step: Int, event: EventPayload, expected: String) {
         navBar.clickMenu(EVENTS_MENU)
         assertTrue(events.waitForPath(EventsPage.PATH), "Bước $step: Chưa mở AI Events")
         assertTrue(events.chooseAllTime(), "Bước $step: Không chọn được All time")
         assertTrue(events.waitUntil { events.hasDetection(event.detectedObject) }, "Bước $step: Không tìm thấy event vừa tạo")
+        assertEquals(NEW, events.status(event.detectedObject), "Bước $step: Fixture phải có trạng thái New")
         events.changeStatus(event.detectedObject, expected)
+        if (expected == EventsPage.RESOLVED) {
+            assertFalse(ConfirmDialogPage().isOpen(), "Bước $step: Resolve không hiện hộp xác nhận")
+        }
         assertEquals(expected, events.status(event.detectedObject), "Bước $step: Status chưa đổi tức thì")
     }
 
@@ -153,6 +172,11 @@ abstract class DashboardTestSupport : AppTest() {
             blocked(step, "Xếp lịch 00:05–23:50 giờ Việt Nam")
         }
         return today()
+    }
+
+    protected fun eventDisplayTime(event: EventPayload): List<String> {
+        val time = OffsetDateTime.parse(event.ts).atZoneSameInstant(VN)
+        return listOf(time.format(DATE_LABEL), time.format(TIME_LABEL))
     }
 
     protected fun dayLabels(end: LocalDate): List<String> =

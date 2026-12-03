@@ -21,6 +21,9 @@ object NavEventSpec {
     fun firstItem(result: ApiResult): Event? =
         items(result)?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.let(::event)
 
+    fun list(result: ApiResult): List<Event>? =
+        items(result)?.mapNotNull { it.takeIf { row -> row.isJsonObject }?.asJsonObject?.let(::event) }
+
     private fun items(result: ApiResult): JsonArray? {
         val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         return root.get("items")?.takeIf { it.isJsonArray }?.asJsonArray

@@ -8,6 +8,13 @@ object CameraListSpec {
     fun containsCamera(result: ApiResult, cameraId: String): Boolean =
         ResponseSpec.items(result.json).any { (it.identifier("cameraId") ?: it.identifier("id")) == cameraId }
 
+    fun containsFixture(result: ApiResult, id: String, name: String, ip: String): Boolean =
+        ResponseSpec.items(result.json).any {
+            (it.identifier("cameraId") ?: it.identifier("id")) == id &&
+                (it.text("cameraName") ?: it.text("name")) == name &&
+                (it.text("cameraIp") ?: it.text("ipAddress") ?: it.text("ip")) == ip
+        }
+
     /** Kiểm riêng contract khi Expected yêu cầu tên trường literal cameraId. */
     fun containsCameraIdField(result: ApiResult, cameraId: String): Boolean =
         ResponseSpec.items(result.json).any { it.identifier("cameraId") == cameraId }

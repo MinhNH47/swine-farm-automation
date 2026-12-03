@@ -13,6 +13,7 @@ import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -34,6 +35,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
         openDashboard()
         navBar.clickMenu(DASH_MENU)
         val header = present(layout.headerContent(), "Bước 2: Thiếu header")
+        metrics(3)
+        assertTrue(dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }, "Bước 4–5: Các khối chưa hiện")
         val cards = dashboard.metricBoxes()
         val panels = dashboard.panelBoxes()
         layout.scrollContentToBottom()
@@ -43,9 +46,11 @@ class DashboardOverviewTest : DashboardTestSupport() {
             { assertTrue(dashboard.subtitle(), "Bước 1: Thiếu phụ đề") },
             { assertTrue(header.inputCount == 0 && header.buttonNames.size == 1 &&
                 LayoutPage.BELL_NAME.matcher(header.buttonNames.single()).matches(), "Bước 2: Header chỉ có chuông") },
-            { assertTrue(cards.zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 3: Thứ tự bốn box") },
-            { assertTrue(leftOf(panels[0], panels[1]) && below(panels[0], cards[0]), "Bước 4: Trend và Live ở hàng 2") },
-            { assertTrue(leftOf(panels[2], panels[3]) && below(panels[2], panels[0]), "Bước 5: Camera và heo ở hàng 3") },
+            { assertTrue(cards.zipWithNext().all { (left, right) -> aligned(left, right) }, "Bước 3: Bốn box thẳng hàng đúng thứ tự") },
+            { assertTrue(aligned(panels[0], panels[1]) && panels.take(2).all { panel -> cards.all { below(panel, it) } },
+                "Bước 4: Trend và Live ở hàng 2") },
+            { assertTrue(aligned(panels[2], panels[3]) && panels.drop(2).all { panel -> panels.take(2).all { below(panel, it) } },
+                "Bước 5: Camera và heo ở hàng 3") },
             { assertTrue(dashboard.contentEndsAtPanels() && !layout.hasHorizontalOverflow(), "Bước 6: Hàng 3 là cuối trang, không cuộn ngang") },
             { assertTrue(consoleErrors().isEmpty() && pageErrors().isEmpty(), "Bước 7: Console có lỗi đỏ") },
             { assertDashboardReload() },
@@ -76,12 +81,17 @@ class DashboardOverviewTest : DashboardTestSupport() {
         val seeds = wordSeeds("chu seed VI")
         publish(6, *seeds)
         assertSeedRows(6, *seeds)
+        clearNetwork()
+        dashboard.waitUntil(IDLE_NETWORK_MS) { false }
+        val periodic = startedRequests().filter { it.method == "GET" && it.path.startsWith("/api/") }
+            .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
         val enMetrics = metrics(1)
         val enCount = liveCount(1)
         val enLegend = dashboard.cameraLegend().map { it.count to it.percent }
         val enDates = dashboard.chartDates()
         clearNetwork()
         navBar.switchLanguage("VI")
+        val languageRequests = startedRequests().filter { it.path.startsWith("/api/") }
         try {
             labels(true, seeds.toList())
             assertAll(
@@ -89,7 +99,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
                 { assertEquals(enCount, dashboard.liveCount(true), "Bước 9: Số đếm Live") },
                 { assertEquals(enLegend, dashboard.cameraLegend(true).map { it.count to it.percent }, "Bước 9: Chú thích camera") },
                 { assertEquals(enDates, dashboard.chartDates(languageVi = true), "Bước 9: Ngày trục hoành") },
-                { assertTrue(startedRequests().none { it.path.startsWith("/api/") }, "Bước 10: Đổi ngôn ngữ gọi API") },
+                { assertTrue(languageRequests.all { it in periodic } && languageRequests.distinct().size == languageRequests.size,
+                    "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
             )
         } finally {
             navBar.switchLanguage("EN")
@@ -156,7 +167,12 @@ class DashboardOverviewTest : DashboardTestSupport() {
         val (active, total) = pair(values[0], 1)
         val legend = dashboard.cameraLegend()
         val colors = dashboard.cameraLegendColors()
-        val sectors = dashboard.cameraSectorColors()
+        val nonzeroGroups = legend.count { it.count > 0 }
+        var sectors = dashboard.cameraSectorColors()
+        assertTrue(dashboard.waitUntil(3_000) {
+            sectors = dashboard.cameraSectorColors()
+            sectors.size == nonzeroGroups && sectors.all { it.a == 255 }
+        }, "Bước 2: Đủ số cung đã vẽ màu theo số nhóm có camera")
         val actualTotal = present(dashboard.cameraTotal(), "Bước 1: Thiếu tổng giữa vòng")
         assertAll(
             { assertEquals(total, actualTotal, "Bước 1: Tổng ở giữa vòng") },
@@ -170,7 +186,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
                 val byLabel = legend.map { it.label }.zip(colors).toMap()
                 val online = present(byLabel["Online"], "Bước 2: Thiếu màu Online")
                 val offline = present(byLabel["Offline"], "Bước 2: Thiếu màu Offline")
-                assertEquals(setOf(online.hex, offline.hex), sectors.map { it.hex }.toSet(), "Bước 2: Màu cung và chú thích")
+                val expectedSectors = legend.filter { it.count > 0 }.mapNotNull { byLabel[it.label]?.hex }.toSet()
+                assertEquals(expectedSectors, sectors.map { it.hex }.toSet(), "Bước 2: Màu cung và chú thích")
                 assertTrue(online.g > online.r && online.g > online.b && offline.isRed, "Bước 2: Màu Online và Offline")
             },
             { assertEquals(total, legend.sumOf { it.count }, "Bước 3: Tổng hai nhóm") },
@@ -200,7 +217,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
             { assertEquals(listOf("0 / 0", "0", "0", "0 / 0"), metrics(2), "Bước 2: Bốn box khi rỗng") },
             {
                 assertEquals(dayLabels(today()), dashboard.chartDates(), "Bước 3: Trục 7 ngày")
-                assertTrue((0..6).all { index -> "0" in dashboard.trendTooltip(index) }, "Bước 3: Bảy điểm phải có tổng 0")
+                assertTrue((0..6).all { index -> dashboard.trendPoint(index)?.total == 0 }, "Bước 3: Bảy điểm phải có tổng 0")
             },
             { assertTrue(dashboard.liveCount() == 0 && dashboard.liveRows().isEmpty() &&
                 dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 4: Khối Live rỗng") },
@@ -231,9 +248,13 @@ class DashboardOverviewTest : DashboardTestSupport() {
             assertTrue(dashboard.waitUntil { startedRequests().any { it.method == "GET" && it.path == DashboardApiClient.PATH } },
                 "Bước 4: Không quan sát được request bị chặn")
             assertTrue(dashboard.waitUntil { dashboard.hasLoadError() }, "Bước 4: Thiếu thông báo tải dữ liệu lỗi")
-            assertTrue(apiCalls().none { it.path == DashboardApiClient.PATH }, "Bước 4: Request bị chặn có response")
+            assertTrue(dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.status == -1 } },
+                "Bước 4: Network phải ghi request lỗi trước khi có response HTTP")
+            assertTrue(apiCalls().none { it.path == DashboardApiClient.PATH && it.status >= 100 },
+                "Bước 4: Request bị chặn có response HTTP")
             assertTrue(dashboard.metrics().none { it in INVALID_METRICS } &&
-                !dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 5: Hiện giá trị rỗng thay cho lỗi")
+                !dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY) && !dashboard.pigShowsEmpty(),
+                "Bước 5: Hiện giá trị hoặc trạng thái rỗng thay cho lỗi")
             navBar.clickMenu(EVENTS_MENU)
             assertTrue(events.waitForPath(EventsPage.PATH) && layout.isBellVisible(), "Bước 6: AI Events và chuông phải dùng được")
             backToDashboard(7)
@@ -278,6 +299,11 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertUnauthorized(6, null)
         assertUnauthorized(7, INVALID_TOKEN)
     }
+
+    private fun aligned(
+        left: com.microsoft.playwright.options.BoundingBox?,
+        right: com.microsoft.playwright.options.BoundingBox?,
+    ): Boolean = left != null && right != null && leftOf(left, right) && near(left.y, right.y)
 
     private fun assertDashboardReload() {
         clearNetwork()
@@ -349,6 +375,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
     companion object {
         private const val CAMERA_MENU = "Camera Management"
         private const val WALL_MENU = "Camera Wall"
+        private const val IDLE_NETWORK_MS = 10_000
         private const val INVALID_TOKEN = "abc.invalid.token"
         private val INVALID_METRICS = setOf("0", "0 / 0", "NaN", "undefined")
         private val VI_COPY = DashboardPage.LABELS_VI + DashboardPage.SUBTITLE_VI + DashboardPage.DETAILS_VI +

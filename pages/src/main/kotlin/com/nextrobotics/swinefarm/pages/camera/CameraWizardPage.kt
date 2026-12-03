@@ -6,6 +6,7 @@ import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import java.util.regex.Pattern
 
 class CameraWizardPage(tab: Page) : BasePage(tab) {
@@ -55,7 +56,13 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         wizard().getByText(id, Locator.GetByTextOptions().setExact(true)).isVisible &&
             wizard().getByText(name, Locator.GetByTextOptions().setExact(true)).isVisible
 
-    fun submit() = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(SAVE)).click()
+    fun submit(): Boolean {
+        val response = page.waitForResponse(
+            { it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == CAMERA_API },
+            { wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(SAVE)).click() },
+        )
+        return response.ok()
+    }
 
     fun cameraStatus(id: String): String? {
         val camera = row(id)
@@ -89,6 +96,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name))
 
     companion object {
+        private const val CAMERA_API = "/api/cameras"
         private const val TITLE = "Add New Camera"
         private val ADD = Pattern.compile("^Add Camera$")
         private val NEXT = Pattern.compile("^Next Step$")

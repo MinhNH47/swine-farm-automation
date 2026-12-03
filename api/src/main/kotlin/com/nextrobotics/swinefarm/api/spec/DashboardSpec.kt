@@ -50,15 +50,26 @@ object DashboardSpec {
         }
 
     fun trend(result: ApiResult): List<Trend>? = objects(result, "eventTrend7d")?.map { point ->
-        val breakdown = point.objectAt("breakdown") ?: return null
         Trend(
             point.text("date") ?: return null,
             point.intAt("total") ?: return null,
-            breakdown.entrySet().associate { (key, value) -> key to (value.integer() ?: return null) },
+            breakdown(point.get("breakdown")) ?: return null,
         )
     }
 
     fun pigHistory(result: ApiResult): List<JsonObject>? = objects(result, "pigInOutHistory")
+
+    private fun breakdown(element: JsonElement?): Map<String, Int>? {
+        if (element?.isJsonObject == true) {
+            return element.asJsonObject.entrySet().associate { (key, value) -> key to (value.integer() ?: return null) }
+        }
+        val items = element?.takeIf(JsonElement::isJsonArray)?.asJsonArray ?: return null
+        val byType = items.associate { entry ->
+            val item = entry.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return null
+            (item.text("type") ?: return null) to (item.intAt("count") ?: return null)
+        }
+        return byType.takeIf { it.size == items.size() }
+    }
 
     private fun root(result: ApiResult): JsonObject? = result.json?.takeIf(JsonElement::isJsonObject)?.asJsonObject
 

@@ -16,6 +16,7 @@ class DashboardPage : BasePage() {
         PIG("Pig In / Out — Last 10 Sessions", "Heo nhập / xuất — 10 lần gần nhất"),
     }
 
+    data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String)
     data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
 
@@ -66,11 +67,84 @@ class DashboardPage : BasePage() {
     fun pigYTicks(): List<String> =
         panel(Panel.PIG).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
 
+    fun pigLegendColors(): Map<String, CssColor.Rgba> =
+        panel(Panel.PIG).locator(".recharts-legend-item").all().associate { item ->
+            item.innerText().trim() to colorOf(item.locator("svg path"), "fill")
+        }
+
+    fun pigBarColors(): List<CssColor.Rgba> =
+        panel(Panel.PIG).locator(BARS).all().map { colorOf(it, "fill") }
+
+    fun pigBarAtCount(index: Int, count: Int): Boolean =
+        panel(Panel.PIG).locator(BARS).nth(index).evaluate(
+            """(bar, count) => {
+                const chart = bar.closest(".recharts-wrapper");
+                const ticks = [...chart.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick text")]
+                    .map(t => ({ y: new DOMPoint(0, Number(t.getAttribute("y"))).matrixTransform(t.getScreenCTM()).y,
+                        value: Number(t.textContent.trim()) }))
+                    .filter(t => Number.isFinite(t.y) && Number.isFinite(t.value)).sort((a,b) => a.value-b.value);
+                if (ticks.length < 2 || ticks[0].value !== 0) return false;
+                const zero = ticks[0], max = ticks.at(-1);
+                if (max.value <= 0) return false;
+                const expected = zero.y + (max.y - zero.y) * count / max.value;
+                return Math.abs(bar.getBoundingClientRect().top - expected) <= 2;
+            }""",
+            count,
+        ) == true
+
+    fun trendPointY(index: Int): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
+        """(chart, index) => {
+            const tick = chart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick text")[index];
+            const line = chart.querySelector(".recharts-line-curve");
+            if (!tick || !line) return null;
+            const chartTop = chart.getBoundingClientRect().top;
+            const targetX = new DOMPoint(Number(tick.getAttribute("x")), 0).matrixTransform(tick.getScreenCTM()).x;
+            const matrix = line.getScreenCTM();
+            let start = 0, end = line.getTotalLength();
+            for (let i = 0; i < 20; i++) {
+                const middle = (start + end) / 2;
+                if (line.getPointAtLength(middle).matrixTransform(matrix).x < targetX) start = middle;
+                else end = middle;
+            }
+            return line.getPointAtLength((start + end) / 2).matrixTransform(matrix).y - chartTop;
+        }""",
+        index,
+    ) as? Number)?.toDouble()
+
+    fun trendZeroY(): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
+        """chart => {
+            const zero = [...chart.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick text")]
+                .find(t => t.textContent.trim() === "0");
+            if (!zero) return null;
+            const y = new DOMPoint(0, Number(zero.getAttribute("y"))).matrixTransform(zero.getScreenCTM()).y;
+            return y - chart.getBoundingClientRect().top;
+        }""",
+    ) as? Number)?.toDouble()
+
+    fun chartLabelsFit(): Boolean = listOf(Panel.TREND, Panel.PIG).all { chart ->
+        panel(chart).evaluate(
+            """section => {
+                const bounds = section.getBoundingClientRect();
+                return [...section.querySelectorAll(".recharts-cartesian-axis")].every(axis => {
+                    const labels = [...axis.querySelectorAll(".recharts-cartesian-axis-tick text")].map(t => t.getBoundingClientRect());
+                    return labels.every((rect, index) => rect.left >= bounds.left - 1 &&
+                        rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 &&
+                        labels.slice(index + 1).every(other => Math.min(other.right, rect.right) - Math.max(other.left, rect.left) <= 1 ||
+                            Math.min(other.bottom, rect.bottom) - Math.max(other.top, rect.top) <= 1));
+                });
+            }""",
+        ) == true
+    }
+
+    fun trendContinuous(): Boolean =
+        panel(Panel.TREND).locator(".recharts-line-curve").getAttribute("d")
+            ?.count { it == 'M' || it == 'm' } == 1
+
     fun trendLineCount(): Int = panel(Panel.TREND).locator(".recharts-line-curve").count()
 
     fun pigBarCount(): Int = panel(Panel.PIG).locator(BARS).count()
 
-    fun cameraSectorCount(): Int = panel(Panel.HEALTH).locator(".recharts-pie-sector path").count()
+    fun cameraSectorCount(): Int = panel(Panel.HEALTH).locator(PIE_SECTORS).count()
 
     fun cameraTotal(languageVi: Boolean = false): Int? =
         panel(Panel.HEALTH, languageVi).getByText(CAMERA, Locator.GetByTextOptions().setExact(true))
@@ -90,7 +164,7 @@ class DashboardPage : BasePage() {
         panel(Panel.HEALTH).locator(HEALTH_LABELS).all().map { colorOf(it.locator("xpath=preceding-sibling::*[1]"), "background-color") }
 
     fun cameraSectorColors(): List<CssColor.Rgba> =
-        panel(Panel.HEALTH).locator(".recharts-pie-sector path").all().map { colorOf(it, "fill") }
+        panel(Panel.HEALTH).locator(PIE_SECTORS).all().map { colorOf(it, "fill") }
 
     fun liveSubtitle(languageVi: Boolean = false): String? =
         panel(Panel.LIVE, languageVi).visibleLines().firstOrNull { LIVE_COUNT.matches(it) }
@@ -149,7 +223,20 @@ class DashboardPage : BasePage() {
         if (touch) label.tap() else label.click()
     }
 
-    fun trendTooltip(index: Int, touch: Boolean = false): List<String> {
+    fun documentStart(): Number = page.evaluate("() => performance.timeOrigin") as Number
+
+    fun trendPoint(index: Int, touch: Boolean = false): TrendTooltip? {
+        val lines = trendTooltip(index, touch)
+        if (lines.size < 3 || lines[1] != TOTAL_VIOLATIONS) return null
+        val total = lines[2].replace(",", "").toIntOrNull() ?: return null
+        val breakdown = lines.drop(3).chunked(2).associate { pair ->
+            if (pair.size != 2) return null
+            pair[0] to (pair[1].replace(",", "").toIntOrNull() ?: return null)
+        }
+        return TrendTooltip(lines.first(), total, breakdown)
+    }
+
+    private fun trendTooltip(index: Int, touch: Boolean): List<String> {
         val section = panel(Panel.TREND)
         val tick = section.locator(X_TICKS).nth(index)
         val chart = section.locator(".recharts-wrapper")
@@ -182,6 +269,9 @@ class DashboardPage : BasePage() {
     fun setDashboardRequestBlocked(blocked: Boolean) {
         if (blocked) page.route(DASHBOARD_ROUTE) { it.abort("blockedbyclient") } else page.unroute(DASHBOARD_ROUTE)
     }
+
+    fun pigShowsEmpty(): Boolean =
+        panel(Panel.PIG).getByText(PIG_EMPTY).filter(Locator.FilterOptions().setVisible(true)).count() > 0
 
     fun hasLoadError(): Boolean = page.getByText(LOAD_ERROR).filter(Locator.FilterOptions().setVisible(true)).count() > 0
 
@@ -220,26 +310,37 @@ class DashboardPage : BasePage() {
         private val METRIC_NOTES = setOf("last 7 days", "In / Out", "7 ngày qua", "Nhập / Xuất")
         private val LIVE_COUNT = Regex("""(\d+) (?:events in the last 24 hours|sự kiện trong 24 giờ qua)""")
         private val HEALTH_COUNT = Regex("""^[\d,]+(?=\s+\(|$)""")
-        private val PERCENT =Regex("""\d+(?:\.\d+)?%""")
+        private val PERCENT = Regex("""\d+(?:\.\d+)?%""")
+        private val PIG_EMPTY = java.util.regex.Pattern.compile("^(No|There are no) .*", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val LOAD_ERROR = java.util.regex.Pattern.compile("^(?:Failed to load|Unable to load|Could not load|Error loading).*(?:dashboard|data)", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val PAGINATION = java.util.regex.Pattern.compile("^(?:Next|Previous|Load more|Page \\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE)
         private const val CAMERA = "Camera"
         private const val X_TICKS = ".recharts-xAxis .recharts-cartesian-axis-tick text"
         private const val HEALTH_LABELS = "span:text-is('Online'), span:text-is('Offline'), span:text-is('Trực tuyến'), span:text-is('Ngoại tuyến')"
         private const val LIVE_ROWS = "[class*='overflow-y-auto'] :is(a,button,[class*='cursor-pointer']):has(svg)"
+        private const val TOTAL_VIOLATIONS = "Total violations"
+        private const val PIE_SECTORS = ".recharts-pie .recharts-pie-sector > path.recharts-sector[fill]"
         private const val BARS = ".recharts-bar-rectangle path.recharts-rectangle"
         private const val TOOLTIP = ".recharts-tooltip-wrapper:visible"
         private const val DASHBOARD_ROUTE = "**/api/dashboard*"
         private const val TEXT_FITS = """card => {
             const box = card.getBoundingClientRect();
+            const rects = [];
             const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
             for (let node=walker.nextNode(); node; node=walker.nextNode()) {
                 if (!node.data.trim()) continue;
-                const range = document.createRange(); range.selectNodeContents(node);
-                if ([...range.getClientRects()].some(r => r.width > 0 &&
-                    (r.left < box.left-1 || r.right > box.right+1 || r.top < box.top-1 || r.bottom > box.bottom+1))) return false;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) {
+                    if (r.width <= 0 || r.height <= 0) continue;
+                    if (r.left < box.left-1 || r.right > box.right+1 || r.top < box.top-1 || r.bottom > box.bottom+1)
+                        return false;
+                    if (rects.some(previous => Math.min(previous.right, r.right) - Math.max(previous.left, r.left) > 1 &&
+                        Math.min(previous.bottom, r.bottom) - Math.max(previous.top, r.top) > 1)) return false;
+                    rects.push(r);
+                }
             }
-            return true;
+            return rects.length > 0;
         }"""
     }
 }

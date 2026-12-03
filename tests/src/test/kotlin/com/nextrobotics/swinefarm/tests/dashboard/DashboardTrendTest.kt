@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -23,16 +24,20 @@ class DashboardTrendTest : DashboardTestSupport() {
         openDashboard()
         assertLabels(1, end)
         assertEquals(1, dashboard.trendLineCount(), "Bước 2: Chỉ có đường tổng")
-        val totals = (0..6).map { point(it, 5) }
-        if (totals.none { it.total == 0 } || totals.none { it.total > 0 }) {
+        val expected = series(response(6), 6, end)
+        if (expected.none { it.total == 0 } || expected.none { it.total > 0 }) {
             blocked(3, "Cần 1 ngày có event Critical/High/Warning và 1 ngày rỗng")
         }
+        val totals = (0..6).map { point(it, 5) }
         totals.forEachIndexed { index, tool ->
             assertEquals(dayLabels(end)[index], tool.date, "Bước 3–5: Ngày của điểm")
             assertEquals(tool.total, tool.breakdown.values.sum(), "Bước 3–5: Tổng của tooltip")
         }
-        assertTrue(dashboard.trendLineCount() == 1, "Bước 4: Đường không đứt ở ngày rỗng")
-        assertEquals(totals.map { it.total }, series(response(6), 6, end).map { it.total }, "Bước 6: Tổng mỗi ngày theo API")
+        val zeroY = present(dashboard.trendZeroY(), "Bước 4: Thiếu mức 0 trên trục tung")
+        val emptyDays = expected.indices.filter { expected[it].total == 0 }
+        assertTrue(dashboard.trendContinuous() && emptyDays.all { near(dashboard.trendPointY(it), zeroY, 2.0) },
+            "Bước 4: Đường SVG liên tục và đi qua mức 0 ở ngày rỗng")
+        assertEquals(expected.map { it.total }, totals.map { it.total }, "Bước 6: Tổng mỗi ngày theo API")
     }
 
     @Test
@@ -46,10 +51,11 @@ class DashboardTrendTest : DashboardTestSupport() {
         val day = duringDay(1)
         openDashboard()
         val original = point(6, 1)
+        val originalY = present(dashboard.trendPointY(6), "Bước 1: Thiếu vị trí điểm")
         val ppe = TestDataFactory.DEFAULT_EVENT_TYPE
         val warning = event("trend Warning", WARNING)
-        val high = event("trend High", HIGH, type = type)
-        val critical = event("trend Critical")
+        val high = event("trend High", HIGH)
+        val critical = event("trend Critical", type = type)
         publish(2, event("trend Info", INFO))
         dashboard.reload()
         assertEquals(original, point(6, 3), "Bước 3: Info không được tính")
@@ -57,6 +63,7 @@ class DashboardTrendTest : DashboardTestSupport() {
         dashboard.reload()
         var after = point(6, 5)
         assertEquals(original.total + 3, after.total, "Bước 5: Tổng tăng 3")
+        assertTrue(present(dashboard.trendPointY(6), "Bước 5: Thiếu vị trí điểm") < originalY, "Bước 5: Điểm phải cao lên")
         assertEquals(original.count(ppe) + 2, after.count(ppe), "Bước 5: PPE tăng 2")
         assertEquals(original.count(type) + 1, after.count(type), "Bước 5: Loại thứ hai tăng 1")
         status(6, warning, EventsPage.FALSE_POSITIVE)
@@ -141,7 +148,7 @@ class DashboardTrendTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_027")
     @Tag("PerformanceCase")
-    @DisplayName("TCDASH_027 Camera Dashboard tự cập nhật event trong 5 giây")
+    @DisplayName("TCDASH_027 Dashboard tự cập nhật event trong 5 giây")
     fun TCDASH_027() {
         mqtt(2, isolated = true)
         val day = duringDay(1)
@@ -150,17 +157,22 @@ class DashboardTrendTest : DashboardTestSupport() {
         val n = liveCount(1)
         val t = point(6, 1).total
         clearNetwork()
-        val first = event("realtime 1")
+        val seedTime = now().minusSeconds(2)
+        val first = event("realtime 1", timestamp = TestDataFactory.vnIso(seedTime))
         verifyCritical(3, m + 1, publishTimed(2, first))
         assertNoReload(3)
-        val second = event("realtime 2", HIGH)
-        assertTrue(dashboard.waitUntil(publishTimed(4, second)) {
+        val second = event("realtime 2", HIGH, TestDataFactory.vnIso(seedTime.plusSeconds(1)))
+        assertTrue(observedWithin(publishTimed(4, second)) {
             dashboard.liveCount() == n + 2 && dashboard.liveRows().take(2).let { rows ->
                 rows.size == 2 && second.detectedObject in rows[0] && first.detectedObject in rows[1]
             }
         }, "Bước 5: Hai dòng Live mới và số đếm")
+        val priorY = present(dashboard.trendPointY(6), "Bước 7: Thiếu vị trí điểm trước khi publish Warning")
         val third = event("realtime 3", WARNING)
-        assertTrue(dashboard.waitUntil(publishTimed(6, third)) { readPoint(6)?.total == t + 3 }, "Bước 7: Trend chưa tăng trong 5 giây")
+        assertTrue(observedWithin(publishTimed(6, third)) {
+            val newY = dashboard.trendPointY(6)
+            newY != null && newY < priorY && readPoint(6)?.total == t + 3
+        }, "Bước 7: Trend chưa tăng cả tọa độ và tổng trong 5 giây")
         assertEquals(m + 2, critical(7), "Bước 7: Warning không tăng box")
         assertTrue(dashboard.liveRow(third.detectedObject) == null, "Bước 7: Warning không nằm trong Live")
         assertNoReload(7)
@@ -188,15 +200,9 @@ class DashboardTrendTest : DashboardTestSupport() {
         present(readPoint(index), "Bước $step: Tooltip thiếu ngày, tổng hoặc dữ liệu theo loại")
 
     private fun readPoint(index: Int): Point? {
-        val lines = dashboard.trendTooltip(index)
-        val date = lines.firstOrNull()?.let { DAY.find(it)?.value } ?: return null
-        if (lines.size < 3 || lines[1] != TOTAL_LABEL) return null
-        val total = lines[2].replace(",", "").toIntOrNull() ?: return null
-        val breakdown = lines.drop(3).chunked(2).associate { pair ->
-            if (pair.size != 2) return null
-            pair[0] to (pair[1].replace(",", "").toIntOrNull() ?: return null)
-        }
-        return Point(date, total, breakdown)
+        val tooltip = dashboard.trendPoint(index) ?: return null
+        val date = DAY.find(tooltip.date)?.value ?: return null
+        return Point(date, tooltip.total, tooltip.breakdown)
     }
 
     private data class Point(val date: String, val total: Int, val breakdown: Map<String, Int>) {
@@ -205,6 +211,5 @@ class DashboardTrendTest : DashboardTestSupport() {
 
     companion object {
         private val DAY = Regex("""\b\d{2}/\d{2}\b""")
-        private const val TOTAL_LABEL = "Total violations"
     }
 }

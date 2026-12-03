@@ -1,7 +1,12 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.nextrobotics.swinefarm.api.client.AuthApiClient
+import com.nextrobotics.swinefarm.api.client.DashboardApiClient
+import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
+import com.nextrobotics.swinefarm.api.spec.NavEventSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
@@ -18,7 +23,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
 @Tag("TCDASH")
 class DashboardEventsTest : DashboardTestSupport() {
@@ -107,7 +112,19 @@ class DashboardEventsTest : DashboardTestSupport() {
         dashboard.clickLiveDetails()
         assertTrue(events.waitForPath(EventsPage.PATH) && navBar.menuBackground(EVENTS_MENU).matches(NavBarPage.ACTIVE_BG),
             "Bước 5: AI Events mở và menu có nền xanh")
-        assertTrue(events.usesUnfilteredDefaults(), "Bước 6: Danh sách phải giữ All Severity, All Status và không lọc 24 giờ")
+        assertTrue(events.usesUnfilteredDefaults(), "Bước 6: Danh sách phải giữ All Severity, All Status và All time")
+        val all = EventApiClient(tokenOf()).use { it.list(500) }
+        assertEquals(200, all.status, "Bước 6: GET /api/events")
+        val samples = present(NavEventSpec.list(all), "Bước 6: API thiếu danh sách event")
+        val yesterday = now().toInstant().minus(24, ChronoUnit.HOURS)
+        val expected = listOfNotNull(
+            samples.firstOrNull { it.severity.equals(WARNING, true) },
+            samples.firstOrNull { it.severity.equals(INFO, true) },
+            samples.firstOrNull { it.time?.isBefore(yesterday) == true },
+        ).map { it.detection }.toSet()
+        if (expected.isNotEmpty()) {
+            assertEquals(expected, events.findTimes(expected).keys, "Bước 6: Event sẵn có bị lọc khỏi bảng")
+        }
     }
 
     @Test
@@ -130,8 +147,8 @@ class DashboardEventsTest : DashboardTestSupport() {
         val nextPublish = System.nanoTime() + 5_000_000_000
         dashboard.waitUntil(5_000) { System.nanoTime() >= nextPublish }
         val critical = event("live Critical")
-        val remaining = publishTimed(4, critical)
-        assertTrue(dashboard.waitUntil(remaining) {
+        val startedAt = publishTimed(4, critical)
+        assertTrue(observedWithin(startedAt) {
             dashboard.liveCount() == n + 2 && hasTopRows(listOf(critical, high))
         }, "Bước 5: Critical và High phải đứng đầu Live theo thứ tự mới nhất")
         assertLiveOrderAndLabels(6)
@@ -154,7 +171,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         clearNetwork()
         assertLiveChange(3, n, m + 1, publishTimed(2, b), absent = b)
         assertLiveChange(5, n + 1, m + 2, publishTimed(4, a), present = a)
-        assertEquals(renderTime(a), dashboard.liveTime(a.detectedObject), "Bước 6: Ngày giờ của dòng Live")
+        assertEquals(eventDisplayTime(a), dashboard.liveTime(a.detectedObject), "Bước 6: Ngày giờ của dòng Live")
         assertLiveOrderAndLabels(6)
         assertNoReload(6)
         val api = assertLiveApi(7, n + 1, listOf(a), listOf(b))
@@ -174,7 +191,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         clearNetwork()
         val publishedAt = System.nanoTime()
         assertLiveChange(3, n + 1, m + 1, publishTimed(2, seed), present = seed)
-        assertTrue(dashboard.waitUntil(remaining(publishedAt, 180_000)) {
+        assertTrue(observedWithin(publishedAt, budgetMs = 180_000) {
             dashboard.liveCount() == n && dashboard.liveRow(seed.detectedObject) == null
         }, "Bước 4: Event chưa rời Live trong 3 phút")
         assertNoReload(4)
@@ -202,10 +219,10 @@ class DashboardEventsTest : DashboardTestSupport() {
         clearNetwork()
         status(3, x, EventsPage.RESOLVED)
         backToDashboard(4)
-        assertLiveChange(4, n - 1, m, 10_000, absent = x, present = y)
+        assertLiveChange(4, n - 1, m, budgetMs = 10_000, absent = x, present = y)
         status(5, y, EventsPage.FALSE_POSITIVE)
         backToDashboard(6)
-        assertLiveChange(6, n - 2, m - 1, 10_000, absent = y)
+        assertLiveChange(6, n - 2, m - 1, budgetMs = 10_000, absent = y)
         assertTrue(dashboard.liveRow(x.detectedObject) == null, "Bước 6: Event Resolved không được quay lại")
         assertNoReload(6)
         val api = assertLiveApi(7, n - 2, absent = listOf(x, y))
@@ -225,7 +242,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         val seeds = (1..15).map { number ->
             event("cuon " + number.toString().padStart(2, '0'), timestamp = TestDataFactory.vnIso(reference.plusSeconds(number.toLong())))
         }
-        assertTrue(dashboard.waitUntil(publishTimed(2, *seeds.toTypedArray())) { hasTopRows(seeds.asReversed().take(1)) },
+        assertTrue(observedWithin(publishTimed(2, *seeds.toTypedArray())) { hasTopRows(seeds.asReversed().take(1)) },
             "Bước 3: Event thứ 15 chưa lên đầu")
         val after = dashboard.panelBoxes()
         assertTrue(near(after[1]?.height, liveHeight) && near(after[2]?.y, present(before[2], "Bước 3: Thiếu Camera Health").y) &&
@@ -256,7 +273,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         val row = present(dashboard.liveRow(critical.detectedObject), "Bước 2: Thiếu dòng Critical")
         assertTrue(row.hasIcon && listOf(critical.detectedObject, TestDataFactory.DEFAULT_ZONE, CRITICAL, NEW).all { it in row.lines } &&
             row.lines.none { it.startsWith("Farm") || it.contains("Confidence") || it.endsWith("%") }, "Bước 2: Nội dung của dòng")
-        assertEquals(renderTime(critical), row.time, "Bước 3: Ngày giờ của dòng")
+        assertEquals(eventDisplayTime(critical), row.time, "Bước 3: Ngày giờ của dòng")
         assertBadge(critical, CRITICAL, COLORS[0])
         assertBadge(high, HIGH, COLORS[1])
         assertBadge(critical, NEW, COLORS[2])
@@ -265,7 +282,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         val id = present(detail.waitForDetail(), "Bước 5: Không mở chi tiết")
         val fields = present(detail.details(), "Bước 5: Thiếu nội dung chi tiết")
         assertEquals(CRITICAL to NEW, fields.severity to fields.status, "Bước 5: Mức và trạng thái")
-        assertTrue(renderTime(critical).all { it in fields.detectedAt }, "Bước 5: Ngày giờ chi tiết")
+        assertTrue(eventDisplayTime(critical).all { it in fields.detectedAt }, "Bước 5: Ngày giờ chi tiết")
         val api = live(response(6), 6)
         assertTrue(api.any { rowJson ->
             listOf(id, critical.detectedObject, CRITICAL, TestDataFactory.DEFAULT_ZONE).all {
@@ -282,31 +299,66 @@ class DashboardEventsTest : DashboardTestSupport() {
         gated(1, "SF_DASH_EMPTY_EVENTS", "Dev dựng môi trường riêng chưa có event, có ít nhất một camera rồi đặt lịch reset bước 7")
         mqtt(2, isolated = true)
         openDashboard()
-        val initial = response(1)
+        val token = tokenOf()
+        val initial = response(1, token)
         assertTrue(totals(initial, 1).let { it.active + it.offline > 0 && it.critical == 0 } &&
-            live(initial, 1).isEmpty(), "Bước 1: Fixture chưa ở trạng thái rỗng event có camera")
+            live(initial, 1).isEmpty() && eventsApiIsEmpty(token),
+            "Bước 1: Fixture chưa ở trạng thái rỗng event có camera")
         assertEquals("0 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 1: Dòng đếm rỗng")
         assertTrue(dashboard.liveRows().isEmpty() && dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 1: Thân khối rỗng")
         val seed = event("live 1 event")
         clearNetwork()
-        assertLiveChange(3, 1, 1, publishTimed(2, seed), present = seed)
-        assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 3: Dòng đếm EN")
-        assertEquals(1, dashboard.liveRows().size, "Bước 3: Chính xác một dòng")
-        assertFalse(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 3: Trạng thái rỗng phải biến mất")
-        assertNoReload(3)
-        assertEquals(1, totals(assertLiveApi(4, 1, listOf(seed)), 4).critical, "Bước 4: criticalEvents7d")
-        navBar.switchLanguage("VI")
-        assertEquals("1 sự kiện trong 24 giờ qua", dashboard.liveSubtitle(true), "Bước 5: Dòng đếm VI")
-        assertEquals(1, dashboard.liveRows(true).size, "Bước 5: Chính xác một dòng")
-        navBar.switchLanguage("EN")
-        assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 6: Dòng đếm EN")
-        blocked(7, "Dev khôi phục dữ liệu rỗng rồi xác nhận GET Dashboard trả criticalEvents rỗng, criticalEvents7d bằng 0")
+        var assertionsCompleted = false
+        try {
+            assertLiveChange(3, 1, 1, publishTimed(2, seed), present = seed)
+            assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 3: Dòng đếm EN")
+            assertEquals(1, dashboard.liveRows().size, "Bước 3: Chính xác một dòng")
+            assertFalse(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 3: Trạng thái rỗng phải biến mất")
+            assertNoReload(3)
+            assertEquals(1, totals(assertLiveApi(4, 1, listOf(seed)), 4).critical, "Bước 4: criticalEvents7d")
+            navBar.switchLanguage("VI")
+            assertEquals("1 sự kiện trong 24 giờ qua", dashboard.liveSubtitle(true), "Bước 5: Dòng đếm VI")
+            assertEquals(1, dashboard.liveRows(true).size, "Bước 5: Chính xác một dòng")
+            navBar.switchLanguage("EN")
+            assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 6: Dòng đếm EN")
+            assertionsCompleted = true
+        } finally {
+            val reset = awaitEmptyEventFixture(token)
+            if (!reset && assertionsCompleted) blocked(7, "Chưa xác nhận dev đã reset fixture về 0 event")
+            if (!reset) log.warn("TCDASH_036 bước 7: Dev cần tiếp tục reset fixture về 0 event")
+        }
+    }
+
+    private fun eventsApiIsEmpty(token: String): Boolean {
+        val result = EventApiClient(token).use { it.list(1) }
+        val body = result.json?.takeIf { it.isJsonObject }?.asJsonObject
+        val events = body?.get("items")?.takeIf { it.isJsonArray }?.asJsonArray
+        return result.status == 200 && events?.isEmpty == true
+    }
+
+    private fun awaitEmptyEventFixture(initialToken: String): Boolean {
+        log.info("TCDASH_036 bước 7: Dev có thể reset fixture rỗng event")
+        var token = initialToken
+        var nextPoll = 0L
+        return dashboard.waitUntil(RESET_TIMEOUT_MS) {
+            val now = System.nanoTime()
+            if (now < nextPoll) return@waitUntil false
+            nextPoll = now + 5_000_000_000
+            val result = DashboardApiClient(token).use { it.overview() }
+            if (result.status == 401) {
+                token = AuthApiClient().use { it.token(credentialsOf(Role.SYSTEM_ADMIN)) } ?: token
+                return@waitUntil false
+            }
+            result.status == 200 && DashboardSpec.totals(result)?.critical == 0 &&
+                DashboardSpec.live(result)?.isEmpty() == true && eventsApiIsEmpty(token)
+        }
     }
 
     private fun assertLiveChange(
-        step: Int, live: Int, critical: Int, timeout: Long, present: EventPayload? = null, absent: EventPayload? = null,
+        step: Int, live: Int, critical: Int, startedAt: Long = System.nanoTime(), budgetMs: Long = LIVE_LIMIT,
+        present: EventPayload? = null, absent: EventPayload? = null,
     ) {
-        assertTrue(dashboard.waitUntil(timeout) {
+        assertTrue(observedWithin(startedAt, budgetMs) {
             dashboard.liveCount() == live && critical() == critical &&
                 (present == null || dashboard.liveRow(present.detectedObject) != null) &&
                 (absent == null || dashboard.liveRow(absent.detectedObject) == null)
@@ -349,12 +401,9 @@ class DashboardEventsTest : DashboardTestSupport() {
         assertColor(colors.second, text, "Bước 4: Chữ badge $badge")
     }
 
-    private fun renderTime(event: EventPayload): List<String> {
-        val time = OffsetDateTime.parse(event.ts).atZoneSameInstant(VN)
-        return listOf(time.format(DATE_LABEL), time.format(TIME_LABEL))
-    }
 
     companion object {
+        private const val RESET_TIMEOUT_MS = 600_000
         private val DATE_SHAPE = Regex("""\d{2}/\d{2}/\d{4}""")
         private val LIVE_TIME = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
         private val COLORS = listOf("#FFE2E2" to "#9F0712", "#FFEDD4" to "#9F2D00", "#FEF2F2" to "#C10007")

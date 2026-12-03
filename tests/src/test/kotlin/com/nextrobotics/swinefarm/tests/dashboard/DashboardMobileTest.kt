@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -57,15 +58,10 @@ class DashboardMobileTest : DashboardTestSupport() {
         assertTrue(layout.titleText() == DashboardPage.TITLE && dashboard.subtitle(), "Bước 1: Tiêu đề và phụ đề")
         assertTwoColumns(2)
         layout.scrollContentToBottom()
-        assertAll(
-            { assertTrue(dashboard.panelBoxes().zipWithNext().all { (top, bottom) -> below(bottom, top) },
-                "Bước 3: Bốn khối phải xếp dọc theo thứ tự") },
-            { assertEquals(emptyList<String>(), dashboard.panelsOutsideViewport(WIDTH),
-                "Bước 3: Khối Dashboard vượt bề ngang") },
-        )
-        val tooltip = dashboard.trendTooltip(6, touch = true).joinToString(" ")
-        assertTrue(today().format(DAY_LABEL) in tooltip && "Total" in tooltip &&
-            Regex("""\d""").containsMatchIn(tooltip), "Bước 4: Một lần chạm hiện ngày và tổng")
+        verifyVerticalPanels(3)
+        val tooltip = present(dashboard.trendPoint(6, touch = true), "Bước 4: Một lần chạm phải mở tooltip ngày hôm nay")
+        assertEquals(today().format(DATE_LABEL), tooltip.date, "Bước 4: Ngày của tooltip")
+        assertEquals(tooltip.total, tooltip.breakdown.values.sum(), "Bước 4: Tổng khớp các số theo Event Type")
         if (dashboard.pigBarCount() == 0) blocked(5, "Dev cung cấp ít nhất một phiên đếm đã lưu")
         val bar = dashboard.pigTooltip(0, touch = true).joinToString(" ")
         assertTrue(PIG_TOOLTIP.all { bar.contains(it, true) }, "Bước 5: Một lần chạm hiện ID, chiều, AI Count và cổng")
@@ -81,8 +77,23 @@ class DashboardMobileTest : DashboardTestSupport() {
         }, "Bước 8: Bố cục màn ngang vừa khung và sidebar ẩn")
         dashboard.setViewport(WIDTH, HEIGHT)
         assertTwoColumns(9)
-        assertTrue(dashboard.panelBoxes().zipWithNext().all { (top, bottom) -> below(bottom, top) } &&
-            dashboard.panelsFit(WIDTH) && !layout.hasHorizontalOverflow(), "Bước 9: Trở lại bố cục dọc")
+        verifyVerticalPanels(9)
+        assertTrue(!layout.hasHorizontalOverflow(), "Bước 9: Trở lại bố cục dọc không tràn ngang")
+    }
+
+    private fun verifyVerticalPanels(step: Int) {
+        val panels = dashboard.panelBoxes()
+        val cards = dashboard.metricBoxes()
+        val left = present(cards[0], "Bước $step: Thiếu box bên trái")
+        val right = present(cards[1], "Bước $step: Thiếu box bên phải")
+        assertAll(
+            { assertTrue(panels.zipWithNext().all { (top, bottom) -> below(bottom, top) },
+                "Bước $step: Bốn khối phải xếp dọc theo thứ tự") },
+            { assertEquals(emptyList<String>(), dashboard.panelsOutsideViewport(WIDTH), "Bước $step: Khối vượt bề ngang") },
+            { assertTrue(panels.all { it != null && near(it.x, left.x) && near(it.x + it.width, right.x + right.width) },
+                "Bước $step: Mỗi khối phải rộng bằng hàng box") },
+            { assertTrue(dashboard.chartLabelsFit(), "Bước $step: Nhãn trục phải nằm trong khung và không đè nhau") },
+        )
     }
 
     private fun verifyMobileEvent(prefix: String) {
@@ -93,14 +104,14 @@ class DashboardMobileTest : DashboardTestSupport() {
         val priorLive = liveCount(1)
         val seed = event(prefix)
         clearNetwork()
-        assertTrue(dashboard.waitUntil(publishTimed(2, seed)) {
+        assertTrue(observedWithin(publishTimed(2, seed)) {
             critical() == priorCritical + 1 && dashboard.liveCount() == priorLive + 1 &&
                 dashboard.liveRows().firstOrNull()?.contains(seed.detectedObject) == true
         }, "Bước 3: Live và box cập nhật trong 5 giây không tải lại")
         assertNoReload(3)
         val row = present(dashboard.liveRow(seed.detectedObject), "Bước 3: Thiếu dòng mới")
         assertTrue(row.hasIcon && row.fits && listOf(CRITICAL, NEW, TestDataFactory.DEFAULT_ZONE).all { it in row.lines } &&
-            row.time.size == 2 && CLOCK_PATTERN.matches(row.time.last()), "Bước 3: Nội dung dòng Live trên điện thoại")
+            row.time == eventDisplayTime(seed), "Bước 3: Nội dung dòng Live trên điện thoại")
         val response = response(4)
         val apiRows = live(response, 4)
         assertTrue(DashboardSpec.containsEvent(apiRows, seed.detectedObject), "Bước 4: API thiếu event vừa tạo")
@@ -137,7 +148,11 @@ class DashboardMobileTest : DashboardTestSupport() {
         val labels = if (vi) DashboardPage.LABELS_VI else DashboardPage.LABELS
         metrics(step, vi)
         val cards = dashboard.metricBoxes(labels)
-        assertTrue(leftOf(cards[0], cards[1]) && leftOf(cards[2], cards[3]) &&
+        val aligned = cards.chunked(2).all { (left, right) ->
+            left != null && right != null && leftOf(left, right) &&
+                near(left.y, right.y)
+        }
+        assertTrue(aligned &&
             below(cards[2], cards[0]) && below(cards[3], cards[1]) && dashboard.metricLayoutFits(labels),
             "Bước $step: 4 box phải xếp 2 cột và nhãn/số nằm trọn trong box")
     }
@@ -147,7 +162,6 @@ class DashboardMobileTest : DashboardTestSupport() {
         private const val HEIGHT = 844
         private const val DASH_VI = "Bảng điều khiển"
         private const val EVENTS_VI = "Sự kiện AI"
-        private val CLOCK_PATTERN = Regex("""\d{2}:\d{2}""")
         private val PIG_TOOLTIP = listOf("Session ID", "Direction", "AI Count", "Gate")
     }
 }

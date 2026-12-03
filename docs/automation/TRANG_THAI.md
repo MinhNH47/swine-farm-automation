@@ -14,8 +14,23 @@ Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/auto
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
-- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. 019–020 có 13 trang được nêu tên và chờ Rin xác nhận trang thứ 14.
+- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Rin đã chốt 019–020 chỉ kiểm 13 trang sau khi bỏ Restricted Zone. Bản automation đã review còn điểm dừng theo phạm vi cũ.
 
+### Phạm vi bản tích hợp
+
+Đối chiếu cột A của Testcases ngày 03/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 145 TC_ID duy nhất, kể cả ca gắn tag manual. Kết quả này đo độ đầy đủ của code và khả năng nhận diện test.
+
+| Module | TC_ID có code | Nguồn tích hợp |
+|---|---:|---|
+| TCLOG | 31 | tclog-n2-n5 và báo cáo review lượt 3 |
+| TCUXUI | 35 | Nhóm 001–012 trên master và phần 013–035 từ worktree gốc |
+| TCNAV | 19 | tcnav |
+| TCLANG | 24 | tclang |
+| TCDASH | 36 | tcdash |
+
+Còn 46 TC_ID trên sheet chưa tìm thấy automation trong các nhánh hiện có. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Các bước còn phụ thuộc fixture hoặc lượt review của từng module tiếp tục theo các file bàn giao tương ứng.
+
+Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm
 
 | Commit | Nội dung |

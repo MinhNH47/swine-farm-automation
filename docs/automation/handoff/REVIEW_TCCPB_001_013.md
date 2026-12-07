@@ -84,3 +84,52 @@ Dò độc lập `A25:A33` và `A225:A257`, xác nhận header dòng 29 và nhó
 ### Việc tiếp theo cho agent code
 
 Xử lý R1–R5, giữ nguyên các Expected đã tái hiện và báo hash mới. Xác nhận lại nhóm chạy cùng các guard dữ liệu. Đối chiếu và kiểm chứng độc lập trên hash sửa tiếp theo.
+
+## Lượt 2
+
+Commit `061f97bca226ebb4b3ce64a7e835b7b591d2f08e` · Ngày 07/12/2026 · Kết luận **Đạt về automation**
+
+### Đối chiếu Testcases và xử lý R1–R5
+
+Đọc lại `Testcases!A235:I247` lúc 14:34 GMT+7. Giá trị hiển thị khớp lượt 1. Không còn mục yêu cầu sửa code trong phạm vi review. [Swine Farm TestCases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A235:I247)
+
+| Mã | Kết quả | Kiểm chứng |
+|---|---|---|
+| R1 | Đã sửa | Các ca chọn camera/ngày chụp GET workspace thật và đợi UI khớp trước khi đổi. Teardown qua UI, xác nhận phản hồi ghi 2xx khi có thay đổi, rồi reload và đọc lại GET. Log độc lập của 001 và 002 ghi xác minh workspace sau khi Fail. Mẫu A ghi thêm probe code đổi và phục hồi cả camera lẫn ngày đã qua. Khi GET trả ngày rỗng, phép so dùng ngày hiệu lực của lượt chạy tại Việt Nam. |
+| R2 | Đã sửa | 002 kiểm lại các nhãn ở từng khối sau lần trở về VI và dò các từ đã hiện ở EN, kể cả trong dòng VI/EN. Đọc văn bản nhìn thấy và option đang chọn, loại dữ liệu được phép là tên và mã camera cùng thuật ngữ dùng chung. Bước 10 chưa tới trong lượt live. |
+| R3 | Đã sửa | `leftOf` đã kiểm giao nhau theo chiều dọc cho từng cặp ở lượt 1. Lượt 2 bổ sung kiểm mọi phần tử cùng hàng với nút đầu, nằm dưới tiến độ, đứng theo thứ tự qua đồng hồ, nhãn và nhóm tốc độ rồi tới fullscreen. Chờ fixture để đo khi phát. |
+| R4 | Đã sửa | 004, 009 và 011 đọc số đếm dựa trên vị trí `{count}` trong chuỗi EN do dev cấp. Mẫu nhận đúng một chỗ giữ số; thiếu mẫu được ghi Blocked ở bước cần số đếm. |
+| R5 | Đã sửa | 007 lấy timestamp của DOM click và start time Media trong cùng đơn vị epoch mili giây, kiểm khoảng cách lần bấm, thứ tự và ngưỡng 3 giây. Request bị hủy hoặc chờ vẫn nằm trong tập quan sát. Thiếu timestamp thì ca không thể đạt. Mẫu A ghi phép đo Chromium cục bộ ở hai biên 2,7 và 3 giây và trường hợp cancel. Ca live còn chờ fixture. |
+
+Đã rà lại metadata cho camera Online ghi liên tục đến hết ô hoàn tất hôm nay, ngày có ghi và ngày rỗng của cùng camera, và các khoảng 10:00–10:30, 11:00–11:10 và 11:10–11:30 của fixture ghi thiếu. Các guard cần dữ liệu dev thật mới chạy đến bước video và đổi ngày. Với 010, ngày 07/12/2026 đáp ứng cửa sổ F244; tình huống ngày 1–2 ở lượt 1 vẫn là điểm cần Rin chốt nếu mở rộng phạm vi.
+
+### Kết quả chạy
+
+Compile và `git diff --check` đạt. Dry run theo package `com.nextrobotics.swinefarm.tests.playback.*` và tag `TCCPB` mỗi cách nhận đủ 13 TC_ID. Chạy năm nhóm với cùng cấu hình lượt 1, sau khi slot code đóng lúc 14:33:25 GMT+7. Quét tự động sau mỗi test và quét độc lập trước commit đều đạt, bốn khóa mật khẩu.
+
+| Lượt | Bắt đầu – kết thúc GMT+7 |
+|---|---|
+| 001–003 | 14:35:18–14:35:48 |
+| 004–005 | 14:35:48–14:35:56 |
+| 006–008 | 14:35:56–14:36:03 |
+| 009–011 | 14:36:03–14:36:11 |
+| 012–013 | 14:36:11–14:36:21 |
+| Chạy lại 001–002 lần 2 | 14:36:21–14:36:46 |
+| Chạy lại 001–002 lần 3 | 14:36:46–14:37:10 |
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| 001 | Fail | Fail | Fail | Lỗi sản phẩm bước 2 và 5 giữ nguyên như lượt 1. Chờ nhãn EN ở bước 4. |
+| 002 | Fail | Fail | Fail | Lỗi sản phẩm bước 2 và 4 giữ nguyên như lượt 1. Bước 5–10 chờ fixture và vượt qua lỗi đầu ca. |
+| 003 | Blocked | — | — | Bước 1, thiếu hai khu vực được dev xác nhận. Chẩn đoán lượt code ghi GET 200 dùng `id` thay `cameraId`; đối chiếu lại khi có hai khu vực. |
+| 004–007 | Blocked | — | — | Bước 1, thiếu camera Online ghi ba ngày. 004 chạy sau 02:00. 005–007 chạy sau 07:30 khi đủ ba đoạn sáng. Cần các nhãn EN tương ứng. |
+| 008 | Blocked | — | — | Bước 1, thiếu camera có bản ghi thiếu 11:10–11:30 và ô rỗng 10:00–10:30. Chạy sau 11:30, trước 23:30, kèm nhãn tooltip EN. |
+| 009–010 | Blocked | — | — | Bước 1, thiếu camera Online ghi ba ngày. 009 chạy từ ngày 3 và cần nhãn EN. 010 chạy từ ngày 4 đến áp chót. |
+| 011 | Blocked | — | — | Bước 1, thiếu camera với ngày rỗng và ngày có bản ghi trong hạn, kèm nhãn EN cho các bước 4 và 6. |
+| 012–013 | Blocked | — | — | Android Chromium và iOS WebKit qua bước 1–2. Bước 3 chờ camera ghi liên tục và lượt chạy sau 07:30. |
+
+**0 Pass · 2 Fail · 0 Skip · 11 Blocked.** Các lỗi sản phẩm 001–002 tái hiện giống nhau qua hai lượt chạy lại. Video, tua, toàn màn hình và xoay khi đang phát còn chờ fixture của dev.
+
+### Việc tiếp theo
+
+Cấp hai khu vực, camera và ngày đối chứng cùng nhãn EN theo mẫu A. Chạy lại test có fixture trong các cửa sổ GMT+7, rồi đối chiếu contract `cameraId` và kiểm lại 001–002 khi sản phẩm sửa.

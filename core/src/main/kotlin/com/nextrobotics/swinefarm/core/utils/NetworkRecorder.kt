@@ -18,7 +18,10 @@ class NetworkRecorder {
         override fun toString(): String = "$method $path → $status ($type)"
     }
 
-    data class RequestStart(val method: String, val path: String, val type: String)
+    data class RequestStart(val method: String, val path: String, val type: String) {
+        /** Monotonic timestamp at arrival of the request event. */
+        val observedAtNanos: Long = System.nanoTime()
+    }
 
     private val starts = CopyOnWriteArrayList<RequestStart>()
     private val entries = CopyOnWriteArrayList<Entry>()

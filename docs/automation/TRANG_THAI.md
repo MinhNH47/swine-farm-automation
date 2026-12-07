@@ -2,6 +2,8 @@
 
 Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
+Cập nhật 07/12/2026 · Nhánh tccpb bổ sung Camera Playback từ mốc tích hợp cb72154.
+
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
 ## 1. Tóm tắt
@@ -15,6 +17,7 @@ Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/auto
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
 - TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Rin đã chốt 019–020 chỉ kiểm 13 trang sau khi bỏ Restricted Zone. Bản automation đã review còn điểm dừng theo phạm vi cũ.
+- TCCPB_001–013 có test trên nhánh tccpb theo Testcases dòng 235–247 ngày 07/12/2026. Phạm vi chạy có Camera Playback desktop, Android Chromium và WebKit iOS. Xem kết quả, fixture và điều kiện còn chờ trong `handoff/TCCPB_001_013.md`.
 
 ### Phạm vi bản tích hợp
 
@@ -50,6 +53,7 @@ Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fa
 - Thư viện ghim (`gradle/libs.versions.toml`): Kotlin 2.3.21, Playwright 1.60.0, JUnit 6.1.0, HiveMQ 1.4.2, Gson 2.14.0, Allure Java 2.35.2, Allure report 2.46.2 (plugin 4.3.1), slf4j 2.0.18, logback 1.5.34. JDK 25.
 - Lệnh hay dùng:
   - Cả module: `gradlew.bat :tests:test -PincludeTags=TCUXUI` hoặc `gradlew.bat :tests:test -PincludeTags=TCNAV`.
+  - Camera Playback: `gradlew.bat :tests:test -PincludeTags=TCCPB` hoặc `gradlew.bat :tests:test --tests "com.nextrobotics.swinefarm.tests.playback.*"`.
   - 1 TC: `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false`
   - Chạy lại khi code không đổi: thêm `--rerun`
   - Report: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`
@@ -95,6 +99,10 @@ Hai lượt code chạy đủ 11 ca trước và sau sửa R1–R6 cùng có **0
 ### TCLANG (Chrome, Android Chromium, WebKit, 03/12/2026)
 
 Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile và secretScan đạt. Lượt code sau sửa review có **7 Pass · 11 Fail · 0 Skip · 6 Blocked**. 012 đạt sau khi chọn đúng tab Xác minh khuôn mặt. Kết quả từng ca, điểm dừng, cách chạy và phần rà tay theo sheet ở `handoff/TCLANG.md`. 024 cùng với 021–023 kiểm drawer và bố cục trên giả lập. Hồ sơ Chrome của 005 nằm trong thư mục tạm và được dọn sau test. 006 chỉ thu HTTP status và tên trường cấp ngoài của payload.
+
+### TCCPB (Chrome, Android Chromium, WebKit iOS ngày 07/12/2026)
+
+Lượt nhóm code trên tccpb có **0 Pass · 2 Fail · 0 Skip · 11 Blocked**. Compile và Secret scan đạt. 001 lệch phụ đề và khung phát khi chưa chọn camera. 002 lệch thông báo player và nhãn lịch khi đổi VI. 012–013 qua bước mở trang và bố cục dọc, chờ fixture bước 3. Khảo sát riêng hai khu vực xác nhận contract GET camera trả `id` ở nơi sheet đòi `cameraId`. Xem mốc giờ GMT+7, từng bước và dữ liệu chạy lại trong `handoff/TCCPB_001_013.md`.
 
 ## 5. Quy trình Claude ↔ Codex
 

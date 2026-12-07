@@ -52,6 +52,10 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-036] Khi TC yêu cầu kiểm schema trên response F5, bắt GET và đọc body của chính response trình duyệt. Đối chiếu nguyên văn tên khóa trong sheet. Phạm vi TCDASH_001. Bằng chứng lượt nhóm ngày 03/12/2026 GET Dashboard có HTTP 200, KPI lồng trong kpi và tổng heo trong pigInOutTotal. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
+## Camera Playback
+
+- [PB-040] Với Camera Playback, xác minh fixture qua `GET /api/cameras/{id}/recordings?date=...` và ghép khoảng theo `segments[].start` và `durationSec`. Video có chạy khi phần tử media đã có khung hình, đang phát và thời gian thực của video tăng. Dùng thời điểm monotonic từ thao tác và sự kiện media để kiểm thời hạn. Chỉ lưu path request vì URL stream có thể chứa token trong query. Phạm vi TCCPB_004–008, 012–013. Đã xác nhận schema metadata và DOM trình phát trên web test ngày 07/12/2026. Các lượt có fixture đúng còn chờ.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

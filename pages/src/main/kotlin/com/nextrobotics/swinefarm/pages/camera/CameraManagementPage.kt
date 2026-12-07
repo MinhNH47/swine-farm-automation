@@ -9,7 +9,7 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import java.util.regex.Pattern
 
-class CameraManagementPage : BasePage() {
+class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     private val layout = LayoutPage()
 
     data class ButtonStyle(
@@ -18,6 +18,18 @@ class CameraManagementPage : BasePage() {
         val border: CssColor.Rgba,
         val icon: CssColor.Rgba?,
     )
+
+    data class ListedCamera(val id: String?, val name: String?, val zone: String)
+
+    fun listedCameras(): List<ListedCamera> {
+        val rows = page.locator("tbody tr:has(td:nth-child(2))")
+        if (!appears(rows.first())) return emptyList()
+        return rows.all().map { row ->
+            val cells = row.locator("td")
+            val identity = cells.nth(0).innerText().lineSequence().map(String::trim).filter(String::isNotBlank).toList()
+            ListedCamera(identity.getOrNull(1), identity.firstOrNull(), cells.nth(1).innerText().trim())
+        }
+    }
 
     fun refreshStyle(): ButtonStyle = style(page.getByRole(
         AriaRole.BUTTON, Page.GetByRoleOptions().setName("Refresh All").setExact(true),

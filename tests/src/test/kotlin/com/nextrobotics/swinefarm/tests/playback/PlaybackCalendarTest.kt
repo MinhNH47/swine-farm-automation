@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.playback
 
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.ClockMark
+import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,7 +33,7 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         val slots = playback.slots()
         val legend = playback.legendStyles()
         val mark = playback.clockMark()
-        val now = ZonedDateTime.now(VIETNAM).toLocalTime()
+        val now = ZonedDateTime.now(VN_ZONE).toLocalTime()
 
         assertAll(
             { assertTrue(playback.playIconVisible() && !playback.progressVisible() && !playback.controlsVisible(),
@@ -53,8 +54,6 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
                 "Bước 7: ô bắt đầu sau giờ hiện tại có viền nét đứt") },
             { assertTrue(slots.withIndex().filter { (it.index + 1) * 30 * 60 < now.toSecondOfDay() }
                 .all { it.value.style.background.matches(RECORDED) }, "Bước 7: ô đã kết thúc màu có bản ghi") },
-            { assertEquals(slots.count { it.style.background.matches(RECORDED) }, recordedCount(),
-                "Bước 8: số đoạn có bản ghi bằng số ô nền #2B7FFF") },
         )
         assertSelectedInstructions(2)
         assertEquals("${englishLabel("TIMELINE_TITLE", 3)} · ${dateLabel(today)}",
@@ -62,8 +61,7 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         assertEquals(listOf("RECORDED", "EMPTY", "PLAYING", "UPCOMING").map { englishLabel(it, 3) },
             playback.legendLabels(), "Bước 3: nhãn bốn chú thích EN")
         val count = slots.count { it.style.background.matches(RECORDED) }
-        val countLabel = englishLabel("RECORDING_COUNT", 8).replace("{count}", count.toString())
-        assertTrue(countLabel in playback.timelineFootnotes(), "Bước 8: nhãn EN của số đoạn")
+        assertEquals(count, recordedCount(recordingCountPattern(8)), "Bước 8: số đoạn ở nhãn EN bằng số ô nền #2B7FFF")
     }
 
     @Test
@@ -91,7 +89,8 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         assertSelected(yesterday, 4)
         assertFalse(playback.day(today).selected || playback.day(today).style.background.matches(BLUE),
             "Bước 4: hôm nay trở về nền thường")
-        assertTrue(playback.waitUntil { recordedCount() == 48 }, "Bước 5: số đoạn có bản ghi là 48")
+        val countPattern = recordingCountPattern(5)
+        assertTrue(playback.waitUntil { recordedCount(countPattern) == 48 }, "Bước 5: số đoạn có bản ghi là 48")
         val previous = playback.slots()
         assertTrue(previous.size == 48 && previous.all { it.style.background.matches(RECORDED) && !it.style.dashed },
             "Bước 5: cả 48 ô có nền #2B7FFF và không có viền nét đứt")
@@ -101,7 +100,7 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         selectDate(7, today)
         assertNotNull(playback.clockMark(), "Bước 7: hôm nay có vạch giờ")
         assertColor(NOW_RED, playback.clockMark()?.color, "Bước 7: vạch giờ màu đỏ")
-        val time = ZonedDateTime.now(VIETNAM).toLocalTime()
+        val time = ZonedDateTime.now(VN_ZONE).toLocalTime()
         assertTrue(playback.slots().withIndex().any { it.index * 1_800 > time.toSecondOfDay() && it.value.style.dashed },
             "Bước 7: có ô nét đứt sau giờ hiện tại")
         assertEquals(englishLabel("DATE_TITLE", 2) + ": " + dateLabel(today), playback.dateHeading(), "Bước 2: đầu khối ngày EN")
@@ -181,15 +180,16 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
             { assertFalse(playback.progressVisible() || playback.controlsVisible(), "Bước 3: không hiện điều khiển") },
             { assertTrue(slots.size == 48 && slots.all { it.style.background.matches(EMPTY) && !it.style.background.matches(RECORDED) },
                 "Bước 4: cả 48 ô rỗng, không có ô có bản ghi") },
-            { assertEquals(0, recordedCount(), "Bước 4: số đoạn có bản ghi bằng 0") },
         )
+        val countPattern = recordingCountPattern(4)
+        assertEquals(0, recordedCount(countPattern), "Bước 4: số đoạn có bản ghi bằng 0")
         playback.clickSlot(EMPTY_DAY_SLOT, attemptDisabled = true)
         val started = playback.waitUntil(1_500) { playback.video()?.paused == false }
         assertFalse(started, "Bước 5: bấm ô rỗng không phát video")
         assertEquals(NO_RECORDINGS_EN, playback.playerMessage(), "Bước 5: thông báo trong khung phát giữ nguyên")
         navigateCalendarTo(fixture.recordedDay)
         selectDate(6, fixture.recordedDay)
-        assertTrue(playback.waitUntil { (recordedCount() ?: 0) > 0 &&
+        assertTrue(playback.waitUntil { (recordedCount(countPattern) ?: 0) > 0 &&
             playback.slots().any { it.style.background.matches(RECORDED) } }, "Bước 6: thấy ô có bản ghi")
         assertEquals(englishLabel("PICK_MESSAGE", 6), playback.playerMessage(), "Bước 6: khung phát hướng dẫn chọn đoạn")
     }

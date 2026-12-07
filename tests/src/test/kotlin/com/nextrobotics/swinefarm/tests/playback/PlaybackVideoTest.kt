@@ -3,8 +3,10 @@ package com.nextrobotics.swinefarm.tests.playback
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Control
+import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.sameRow
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -62,14 +64,16 @@ class PlaybackVideoTest : PlaybackTestSupport() {
     fun TCCPB_006() {
         prepareMorning()
         playSlot(PRIMARY_SLOT, 1)
-        val controls = playback.controlBoxes()
+        val controls = playback.controlRowBoxes()
+        val progress = playback.progressBox()
         val speedLabel = playback.speedLabel()
         assertAll(
-            { assertTrue(controls.zipWithNext(::leftOf).all { it }, "Bước 2: năm nút đầu theo đúng thứ tự trên cùng hàng") },
+            { assertTrue(controls.zipWithNext(::leftOf).all { it } &&
+                controls.all { sameRow(it, controls.first()) && below(it, progress) },
+                "Bước 2: nút tua/phát, đồng hồ, nhãn và nút tốc độ, nút toàn màn hình cùng hàng dưới thanh tiến độ và theo đúng thứ tự") },
             { assertTrue(playback.progressClock()?.endsWith(" / 07:00:00") == true, "Bước 2: giờ của thanh tiến độ") },
             { assertEquals(SPEEDS.keys.toList(), playback.speedStyles().keys.toList(), "Bước 2: bốn mức tốc độ") },
-            { assertTrue(playback.controlVisible(Control.FULLSCREEN) && !playback.downloadVisible(),
-                "Bước 2: có toàn màn hình, không có tải xuống") },
+            { assertFalse(playback.downloadVisible(), "Bước 2: không có nút tải xuống") },
             { assertColor(BLUE, playback.pauseStyle().background, "Bước 3: nền nút pause") },
             { assertTrue(playback.pauseIsRound(), "Bước 3: nút pause tròn") },
         )
@@ -226,7 +230,7 @@ class PlaybackVideoTest : PlaybackTestSupport() {
         assertTrue(startedRequests().drop(mark).none { it.type == MEDIA }, "Bước $step: không tải media cho ô không phát được")
     }
 
-    private data class SeekClick(val step: Int, val delta: Int, val total: Int, val started: Long, val ended: Long,
+    private data class SeekClick(val step: Int, val delta: Int, val total: Int, val clickedAtMs: Double,
         val ui: CameraPlaybackPage.Seek)
 
     private fun seekBurst(
@@ -237,33 +241,37 @@ class PlaybackVideoTest : PlaybackTestSupport() {
         steps: IntRange,
     ): List<SeekClick> {
         val mark = network.startedRequests().size
+        fun mediaRequests() = network.startedRequests().drop(mark).filter { it.type == MEDIA }
         var total = 0
         val clicks = deltas.mapIndexed { index, delta ->
             total += delta
             val step = if (deltas.size == 4) listOf(5, 6, 6, 7)[index] else steps.first
-            val started = System.nanoTime()
-            playback.clickControl(control)
-            val ended = System.nanoTime()
-            SeekClick(step, delta, total, started, ended, playback.seekState(control))
+            val clickedAt = playback.clickSeekControl(control)
+            assertNotNull(clickedAt, "Bước $step: ghi mốc DOM click")
+            SeekClick(step, delta, total, clickedAt, playback.seekState(control))
         }
-        val last = clicks.last().ended
+        val last = clicks.last().clickedAtMs
         val finalTime = from.plusSeconds(total.toLong())
         val seen = playback.waitUntil(10_000) {
-            network.startedRequests().drop(mark).any { it.type == MEDIA } &&
+            val media = mediaRequests()
+            media.isNotEmpty() && media.all { it.mediaStartedAtEpochMs != null } &&
                 overlayTime() == finalTime && playback.video()?.let { it.ready && it.paused } == true
         }
-        val media = network.startedRequests().drop(mark).filter { it.type == MEDIA }
-        val firstClick = clicks.first().started
-        fun sinceFirst(instant: Long) = Duration.ofNanos(instant - firstClick).toMillis()
-        val order = (clicks.map { it.ended to "click ${it.delta}s" } +
-            media.map { it.observedAtNanos to "media ${it.method}" }).sortedBy { it.first }
+        val media = mediaRequests()
+        val firstClick = clicks.first().clickedAtMs
+        val order = (clicks.map { it.clickedAtMs to "click ${it.delta}s" } +
+            media.mapNotNull { request -> request.mediaStartedAtEpochMs?.let { it to "media ${request.method}" } })
+            .sortedBy { it.first }
         log.info("{} bước {} thứ tự sau mốc bấm đầu (ms): {}", testId, steps,
-            order.map { (instant, event) -> "${sinceFirst(instant)} ms $event" })
+            order.map { (instant, event) -> "${(instant - firstClick).toLong()} ms $event" })
+        val untimed = media.count { it.mediaStartedAtEpochMs == null }
+        log.info("{} bước {} bắt {} request Media, {} chưa có thời điểm gửi từ trình duyệt", testId, steps, media.size, untimed)
         assertAll(
-            { assertTrue(clicks.zipWithNext().all { (a, b) -> b.ended - a.ended < SECOND },
+            { assertTrue(clicks.zipWithNext().all { (a, b) -> b.clickedAtMs - a.clickedAtMs in 0.0..<1_000.0 },
                 "Bước ${steps.first}: từng lần bấm cách nhau dưới 1 giây") },
             { assertTrue(seen && media.isNotEmpty(), "Bước ${steps.last}: Media có request mới, video đứng ở giờ đích") },
-            { assertTrue(media.isNotEmpty() && media.all { it.observedAtNanos >= last + 3 * SECOND },
+            { assertEquals(0, untimed, "Bước ${steps.last}: ghi thời điểm gửi của mọi Media đã bắt, kể cả lượt còn chờ hoặc bị hủy") },
+            { assertTrue(media.mapNotNull { it.mediaStartedAtEpochMs }.all { it >= last + 3_000.0 },
                 "Bước ${steps.last}: request Media chỉ bắt đầu sau ít nhất 3 giây ngừng bấm") },
             { for (click in clicks) assertSeekLabels(click, from) },
         )
@@ -306,7 +314,6 @@ class PlaybackVideoTest : PlaybackTestSupport() {
         private const val RECORDED_PART = "11:10–11:30"
         private const val BLANK = "10:00–10:30"
         private const val UPCOMING = "23:30–24:00"
-        private const val SECOND = 1_000_000_000L
         private val SECONDS = Regex("""([+-]?)\s*(\d{1,3})\s*(?:s|sec|seconds?|giây)\b""", RegexOption.IGNORE_CASE)
     }
 }

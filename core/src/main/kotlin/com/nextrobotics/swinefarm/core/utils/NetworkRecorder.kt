@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.core.utils
 
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Request
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -21,19 +22,36 @@ class NetworkRecorder {
     data class RequestStart(val method: String, val path: String, val type: String) {
         /** Monotonic timestamp at arrival of the request event. */
         val observedAtNanos: Long = System.nanoTime()
+
+        /** Browser request start in epoch milliseconds, supplied by Playwright when the Media response arrives. */
+        @Volatile
+        var mediaStartedAtEpochMs: Double? = null
+            internal set
     }
 
     private val starts = CopyOnWriteArrayList<RequestStart>()
     private val entries = CopyOnWriteArrayList<Entry>()
     private val topLevelPaths = CopyOnWriteArrayList<String>()
+    private val pendingMedia = mutableMapOf<Request, RequestStart>()
 
     fun attach(page: Page) {
         page.onFrameNavigated { frame ->
             if (frame.parentFrame() == null) topLevelPaths += pathOf(frame.url())
         }
-        page.onRequest { r -> starts += RequestStart(r.method(), pathOf(r.url()), r.resourceType()) }
-        page.onResponse { r -> entries += Entry(r.request().method(), pathOf(r.url()), r.status(), r.request().resourceType()) }
-        page.onRequestFailed { r -> entries += Entry(r.method(), pathOf(r.url()), -1, r.resourceType()) }
+        page.onRequest { request ->
+            val start = RequestStart(request.method(), pathOf(request.url()), request.resourceType())
+            if (start.type == "media") pendingMedia[request] = start
+            starts += start
+        }
+        page.onResponse { response ->
+            val request = response.request()
+            pendingMedia.remove(request)?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
+            entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType())
+        }
+        page.onRequestFailed { request ->
+            pendingMedia.remove(request)
+            entries += Entry(request.method(), pathOf(request.url()), -1, request.resourceType())
+        }
     }
 
     /** Response có path bắt đầu bằng `/api`. */
@@ -52,6 +70,7 @@ class NetworkRecorder {
         starts.clear()
         entries.clear()
         topLevelPaths.clear()
+        pendingMedia.clear()
     }
 
     companion object {

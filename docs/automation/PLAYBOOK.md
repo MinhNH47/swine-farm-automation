@@ -54,7 +54,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Camera Playback
 
-- [PB-040] Với Camera Playback, xác minh fixture qua `GET /api/cameras/{id}/recordings?date=...` và ghép khoảng theo `segments[].start` và `durationSec`. Video có chạy khi phần tử media đã có khung hình, đang phát và thời gian thực của video tăng. Dùng thời điểm monotonic từ thao tác và sự kiện media để kiểm thời hạn. Chỉ lưu path request vì URL stream có thể chứa token trong query. Phạm vi TCCPB_004–008, 012–013. Đã xác nhận schema metadata và DOM trình phát trên web test ngày 07/12/2026. Các lượt có fixture đúng còn chờ.
+- [PB-040] Với Camera Playback, xác minh fixture qua `GET /api/cameras/{id}/recordings?date=...` và ghép khoảng theo `segments[].start` và `durationSec`. Video có chạy khi phần tử media đã có khung hình, đang phát và thời gian thực của video tăng. Đo hạn bắt đầu phát bằng đồng hồ monotonic. Khi kiểm debounce Media, so thời điểm DOM click và thời điểm browser bắt đầu request theo epoch ms. Chỉ lưu path request vì URL stream có thể chứa token trong query. Phạm vi TCCPB_004–008, 012–013. Đã xác nhận schema metadata và DOM trình phát trên web test, cùng mốc debounce bằng Chromium cục bộ ngày 07/12/2026. Các lượt có fixture đúng còn chờ.
+- [PB-041] Khi app lưu lựa chọn Camera Playback vào workspace của tài khoản, chụp snapshot từ GET thành công và chờ UI khớp trước khi đổi camera/ngày. Phục hồi trong teardown cả khi assertion fail. Xác nhận HTTP ghi thành công khi có thay đổi và đọc lại GET để kiểm giá trị đã lưu. Phạm vi TCCPB. Đã chạy luồng workspace trên web test ngày 07/12/2026.
 
 ## Điện thoại
 

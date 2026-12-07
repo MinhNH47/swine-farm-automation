@@ -104,6 +104,8 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 
 Lượt nhóm code trên tccpb có **0 Pass · 2 Fail · 0 Skip · 11 Blocked**. Compile và Secret scan đạt. 001 lệch phụ đề và khung phát khi chưa chọn camera. 002 lệch thông báo player và nhãn lịch khi đổi VI. 012–013 qua bước mở trang và bố cục dọc, chờ fixture bước 3. Khảo sát riêng hai khu vực xác nhận contract GET camera trả `id` ở nơi sheet đòi `cameraId`. Xem mốc giờ GMT+7, từng bước và dữ liệu chạy lại trong `handoff/TCCPB_001_013.md`.
 
+Sau review lượt 1, code đã xử lý R1–R5 về phục hồi workspace, chữ EN sót, hình học điều khiển, nhãn đếm đoạn và mốc Media. Lượt code kiểm lại giữ cùng kết quả nhóm. Chờ xác nhận độc lập trên commit sửa.
+
 ## 5. Quy trình Claude ↔ Codex
 
 ## 5. Quy trình code và review

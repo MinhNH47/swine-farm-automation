@@ -2,15 +2,20 @@ package com.nextrobotics.swinefarm.pages.camera
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Response
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
 
 class CameraPlaybackPage : BasePage() {
+    private var workspaceResponse: Response? = null
     data class Option(val value: String, val label: String)
     data class Style(val background: CssColor.Rgba, val text: CssColor.Rgba, val dashed: Boolean)
     data class Slot(val label: String, val style: Style, val enabled: Boolean)
@@ -28,6 +33,25 @@ class CameraPlaybackPage : BasePage() {
 
     fun open() {
         navigate(PATH)
+    }
+
+    fun observeWorkspace() {
+        page.onResponse { response ->
+            if (NetworkRecorder.pathOf(response.url()) == WORKSPACE_PATH && response.request().method() == "GET") {
+                workspaceResponse = response
+            }
+        }
+    }
+
+    fun workspaceResponseReceived(): Boolean = workspaceResponse != null
+
+    fun workspaceResult(): ApiResult? = workspaceResponse?.let { response ->
+        ApiResult(response.status(), runCatching { response.text() }.getOrDefault(""))
+    }
+
+    fun reloadWorkspace() {
+        workspaceResponse = null
+        reload()
     }
 
     fun waitForHeading(timeoutMs: Number = 10_000): Boolean = appears(heading(), timeoutMs)
@@ -59,6 +83,8 @@ class CameraPlaybackPage : BasePage() {
     }
 
     fun dateHeading(): String? = text(date().locator("h3"))
+    fun selectedDate(): LocalDate? = dateHeading()?.let { DATE_VALUE.find(it)?.value }
+        ?.let { runCatching { LocalDate.parse(it, DATE) }.getOrNull() }
     fun monthHeading(): String? = text(calendar().locator("[aria-live=polite]").first())
     fun weekdays(): List<String> = calendar().locator("thead th").allInnerTexts().map(String::trim)
     fun firstWeekdayName(): String? = calendar().locator("thead th").first().getAttribute("aria-label")
@@ -71,6 +97,17 @@ class CameraPlaybackPage : BasePage() {
     fun selectDay(day: LocalDate, attemptDisabled: Boolean = false) = click(dayButton(day), force = attemptDisabled)
     fun tapToday(day: LocalDate) {
         click(todayButton(day), touch = true)
+    }
+
+    fun selectWorkspaceDay(day: LocalDate, today: LocalDate) {
+        if (calendar().isVisible) {
+            selectDay(day)
+        } else {
+            val button = if (day == today) todayButton(day) else date().getByRole(
+                AriaRole.BUTTON, Locator.GetByRoleOptions().setName(day.format(SHORT_DATE)).setExact(true),
+            )
+            click(button, touch = true)
+        }
     }
 
     fun todayStyle(day: LocalDate): Style = style(todayButton(day))
@@ -145,7 +182,7 @@ class CameraPlaybackPage : BasePage() {
     fun overlayClock(): Overlay? = overlay(VIDEO_CLOCK)
     fun overlaySpeed(): Overlay? = overlay(SPEED_LABEL)
     fun videoBox(): BoundingBox? = boxOf(screen())
-    fun progressClock(): String? = text(player().getByText(PROGRESS_TIME).first())
+    fun progressClock(): String? = text(progressClockLabel())
     fun progressLabels(): List<String> = progressTrack().locator("xpath=following-sibling::div[1]/span").allInnerTexts().map(String::trim)
     fun progressColors(): List<CssColor.Rgba> {
         val input = progress()
@@ -166,10 +203,22 @@ class CameraPlaybackPage : BasePage() {
     }
 
     fun clickControl(which: Control, touch: Boolean = false) = click(control(which), touch)
-    fun controlVisible(which: Control): Boolean = control(which).isVisible
-    fun controlBoxes(): List<BoundingBox?> =
-        listOf(Control.PREVIOUS, Control.BACK, Control.PAUSE, Control.FORWARD, Control.NEXT).map { boxOf(control(it)) }
-    fun speedLabel(): String? = text(speedGroup().locator("xpath=preceding-sibling::span[1]"))
+    fun clickSeekControl(which: Control): Double? {
+        val button = control(which)
+        button.evaluate("""e => {
+            delete window.__swineFarmSeekClick;
+            e.addEventListener('click', event => {
+                window.__swineFarmSeekClick = performance.timeOrigin + event.timeStamp;
+            }, {capture: true, once: true});
+        }""")
+        click(button)
+        return (page.evaluate("() => window.__swineFarmSeekClick") as? Number)?.toDouble()
+    }
+    fun controlRowBoxes(): List<BoundingBox?> =
+        listOf(Control.PREVIOUS, Control.BACK, Control.PAUSE, Control.FORWARD, Control.NEXT).map { boxOf(control(it)) } +
+            listOf(boxOf(progressClockLabel()), boxOf(speedCaption()), boxOf(speedGroup()), boxOf(control(Control.FULLSCREEN)))
+    fun progressBox(): BoundingBox? = boxOf(progressTrack())
+    fun speedLabel(): String? = text(speedCaption())
     fun speedStyles(): Map<String, Style> = speedGroup().locator("button:visible").all().associate { it.innerText().trim() to style(it) }
     fun chooseSpeed(rate: String) = click(speedGroup().getByRole(
         AriaRole.BUTTON, Locator.GetByRoleOptions().setName(rate).setExact(true),
@@ -205,7 +254,22 @@ class CameraPlaybackPage : BasePage() {
         )
     }
 
-    fun contentText(): String = root().innerText()
+    fun visibleText(): String = root().evaluate("""e => {
+        const result = [];
+        const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const parent = node.parentElement;
+            if (!node.textContent.trim() || parent.closest('select') || !parent.getClientRects().length) continue;
+            if (getComputedStyle(parent).visibility === 'visible') result.push(node.textContent.trim());
+        }
+        for (const select of e.querySelectorAll('select')) {
+            if (select.getClientRects().length && getComputedStyle(select).visibility === 'visible') {
+                const option = select.selectedOptions[0];
+                if (option) result.push(option.label);
+            }
+        }
+        return result.join('\n');
+    }""") as String
     fun timelineHasMessage(message: String): Boolean = timeline().getByText(
         message, Locator.GetByTextOptions().setExact(true),
     ).isVisible
@@ -235,8 +299,10 @@ class CameraPlaybackPage : BasePage() {
         strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Regex("^" + Regex.escape(range) + "(?: |$)").toPattern()))
     private fun control(which: Control): Locator = player().locator("button:has(svg.lucide-" + which.icon + ")").first()
     private fun speedGroup(): Locator = player().getByRole(AriaRole.GROUP).filter(Locator.FilterOptions().setHasText(SPEED_LABEL))
+    private fun speedCaption(): Locator = speedGroup().locator("xpath=preceding-sibling::span[1]")
     private fun progress(): Locator = player().locator("input[type=range], [role=slider]").first()
     private fun progressTrack(): Locator = progress().locator("xpath=..")
+    private fun progressClockLabel(): Locator = player().getByText(PROGRESS_TIME).first()
 
     private fun options(select: Locator): List<Option> = select.locator("option").all().mapNotNull {
         val value = it.getAttribute("value")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
@@ -277,8 +343,12 @@ class CameraPlaybackPage : BasePage() {
 
     companion object {
         const val PATH = "/playback"
+        const val WORKSPACE_PATH = "/api/workspace/playback"
         const val TITLE_EN = "Camera Playback"
         const val TITLE_VI = "Xem lại camera"
+        private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM")
+        private val DATE_VALUE = Regex("""\d{2}/\d{2}/\d{4}""")
         private val HEADINGS = Regex("^(?:$TITLE_EN|$TITLE_VI)$").toPattern()
         private val TIMELINE_TITLE = Pattern.compile("timeline|dòng thời gian", Pattern.CASE_INSENSITIVE)
         private val RECORDING = Pattern.compile("save recordings?|recording (?:on|off)|lưu bản ghi|ghi hình", Pattern.CASE_INSENSITIVE)

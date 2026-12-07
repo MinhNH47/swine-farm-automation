@@ -10,41 +10,16 @@ import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
 import java.time.Duration
 import java.time.LocalDate
+import java.util.Locale
 
 @Tag("TCCPB")
 class PlaybackLayoutTest : PlaybackTestSupport() {
-    private var originalCamera: String? = null
-    private var originalDate: LocalDate? = null
-    private var selectionPrepared = false
-
-    @AfterEach
-    fun restoreWorkspaceSelection() {
-        if (!selectionPrepared) return
-        val mark = apiCalls().size
-        val changedDate = originalDate?.takeIf { playback.dateHeading()?.endsWith(dateLabel(it)) == false }
-        val changedCamera = playback.selectedCamera()?.value != originalCamera
-        if (changedDate != null) {
-            navigateCalendarTo(changedDate)
-            playback.selectDay(changedDate)
-        }
-        if (changedCamera) {
-            playback.showAllZones()
-            playback.chooseCamera(originalCamera.orEmpty())
-        }
-        if (!changedCamera && changedDate == null) return
-        playback.waitUntil(2_000) {
-            apiCalls().drop(mark).any { it.path == WORKSPACE_PLAYBACK && it.method != "GET" }
-        }
-    }
-
     @Test
     @Tag("TCCPB_001")
     @Tag("HappyCase")
@@ -95,12 +70,8 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         assertAll(
             { assertEquals(VI_SUBTITLE, playback.subtitle(), "Bước 2: phụ đề tiếng Việt") },
             { assertEquals(VI_NO_CAMERA, playback.playerMessage(), "Bước 2: thông báo trong khung phát khi chưa chọn camera") },
-            { assertEquals("CAMERA", playback.cameraTitle()?.uppercase(), "Bước 3: tên khối CAMERA") },
-            { assertEquals(listOf("Khu vực", "Camera"), playback.cameraLabels(), "Bước 3: nhãn hai dropdown") },
-            { assertEquals("NGÀY: ${dateLabel(today)}", playback.dateHeading()?.uppercase(), "Bước 4: nhãn và ngày mặc định") },
-            { assertEquals("Tháng ${today.monthValue} ${today.year}", playback.monthHeading(), "Bước 4: tiêu đề lịch") },
-            { assertEquals(listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7"), playback.weekdays(), "Bước 4: thứ tự hàng thứ") },
-            { assertEquals(VI_RETENTION, playback.retentionNote(), "Bước 4: ghi chú lưu trữ và UTC+7") },
+            { assertVietnameseCamera(3) },
+            { assertVietnameseCalendar(today, 4) },
         )
 
         chooseCamera(continuousCamera(5), 5, assertLabel = true)
@@ -109,10 +80,7 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
             { assertEquals(VI_PLAYER_HEADING, playback.playerHeading(), "Bước 6: hướng dẫn đầu khung") },
             { assertEquals(VI_PLAYER_MESSAGE, playback.playerMessage(), "Bước 6: hướng dẫn giữa khung") },
             { assertTrue(playback.playIconVisible(), "Bước 6: icon phát") },
-            { assertEquals(viTimelineTitle(), playback.timelineHeading()?.uppercase(), "Bước 7: tiêu đề tiếng Việt kèm hôm nay") },
-            { assertEquals(VI_LEGEND, playback.legendLabels(), "Bước 7: bốn chú thích tiếng Việt") },
-            { assertTrue(VI_TIMELINE_NOTE in playback.timelineFootnotes(), "Bước 7: hướng dẫn dưới Dòng thời gian") },
-            { assertTrue(playback.timelineFootnotes().any(VI_COUNT::matches), "Bước 7: số đoạn có bản ghi") },
+            { assertVietnameseTimeline(today, 7) },
         )
 
         val sparse = sparseCamera(8)
@@ -123,16 +91,17 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         assertEquals(viTimelineTitle(sparse.emptyDay), playback.timelineHeading()?.uppercase(), "Bước 9: tiêu đề Dòng thời gian")
         switchLanguage("EN", CameraPlaybackPage.TITLE_EN, document, 10)
         assertEquals(NO_RECORDINGS_EN, playback.playerMessage(), "Bước 10: thông báo đổi sang EN")
-        val englishLines = playback.contentText().lines().map(String::trim).toSet()
+        val englishWords = visibleCopyWords(sparse.camera)
         switchLanguage("VI", CameraPlaybackPage.TITLE_VI, document, 10)
-        assertEquals(NO_RECORDINGS_VI, playback.playerMessage(), "Bước 10: thông báo đổi lại sang VI")
-        assertEquals(VI_LEGEND, playback.legendLabels(), "Bước 10: chú thích đổi lại sang VI")
-        val backendText = playback.zones().map { it.label } + playback.cameras().map { it.label } +
-            listOf(sparse.camera.zone, sparse.camera.id, sparse.camera.name, "Camera")
-        val lingering = playback.contentText().lines().map(String::trim).filter { line ->
-            line in englishLines && line !in backendText && ENGLISH_WORD.containsMatchIn(line)
-        }
-        assertEquals(0, lingering.size, "Bước 10: số dòng chữ EN còn lại trong nội dung")
+        assertAll(
+            { assertEquals(VI_SUBTITLE, playback.subtitle(), "Bước 10: phụ đề sau khi trở lại VI") },
+            { assertEquals(NO_RECORDINGS_VI, playback.playerMessage(), "Bước 10: thông báo đổi lại sang VI") },
+            { assertVietnameseCamera(10) },
+            { assertVietnameseCalendar(sparse.emptyDay, 10) },
+            { assertVietnameseTimeline(sparse.emptyDay, 10, expectedCount = 0) },
+            { assertTrue(visibleCopyWords(sparse.camera).intersect(englishWords).isEmpty(),
+                "Bước 10: chữ từ giao diện EN không còn trong giao diện VI, kể cả trong dòng dịch một phần") },
+        )
     }
 
     @Test
@@ -209,16 +178,6 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         return playback.cameras()
     }
 
-    private fun prepareUnselectedCamera() {
-        playback.waitUntil(2_000) {
-            apiCalls().any { it.path == WORKSPACE_PLAYBACK } && playback.cameraChoicesLoaded()
-        }
-        originalCamera = playback.selectedCamera()?.value
-        originalDate = playback.dateHeading()?.let { DATE_VALUE.find(it)?.value }?.let { LocalDate.parse(it, DATE) }
-        selectionPrepared = true
-        if (originalCamera != null) playback.chooseCamera("")
-        assertNull(playback.selectedCamera(), "Bước 1: trạng thái ban đầu chưa chọn camera")
-    }
 
     private fun compareZone(
         zone: String,
@@ -272,12 +231,46 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
             "Bước $step: đổi $code không phát sinh API ngoài nhịp nền đã quan sát hoặc request document")
     }
 
-    private fun viTimelineTitle(day: java.time.LocalDate = today): String = "DÒNG THỜI GIAN · ${dateLabel(day)}"
+    private fun assertVietnameseCamera(step: Int) {
+        assertAll(
+            { assertEquals("CAMERA", playback.cameraTitle()?.uppercase(), "Bước $step: tên khối CAMERA") },
+            { assertEquals(listOf("Khu vực", "Camera"), playback.cameraLabels(), "Bước $step: nhãn hai dropdown") },
+        )
+    }
+
+    private fun assertVietnameseCalendar(day: LocalDate, step: Int) {
+        assertAll(
+            { assertEquals("NGÀY: ${dateLabel(day)}", playback.dateHeading()?.uppercase(), "Bước $step: nhãn và ngày chọn") },
+            { assertEquals("Tháng ${day.monthValue} ${day.year}", playback.monthHeading(), "Bước $step: tiêu đề lịch") },
+            { assertEquals(listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7"), playback.weekdays(), "Bước $step: thứ tự hàng thứ") },
+            { assertEquals(VI_RETENTION, playback.retentionNote(), "Bước $step: ghi chú lưu trữ và UTC+7") },
+        )
+    }
+
+    private fun assertVietnameseTimeline(day: LocalDate, step: Int, expectedCount: Int? = null) {
+        val notes = playback.timelineFootnotes()
+        val count = notes.firstNotNullOfOrNull { VI_COUNT.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
+        assertAll(
+            { assertEquals(viTimelineTitle(day), playback.timelineHeading()?.uppercase(), "Bước $step: tiêu đề tiếng Việt kèm ngày chọn") },
+            { assertEquals(VI_LEGEND, playback.legendLabels(), "Bước $step: bốn chú thích tiếng Việt") },
+            { assertTrue(VI_TIMELINE_NOTE in notes, "Bước $step: hướng dẫn dưới Dòng thời gian") },
+            { assertTrue(count != null && (expectedCount == null || count == expectedCount), "Bước $step: số đoạn có bản ghi") },
+        )
+    }
+
+    private fun viTimelineTitle(day: LocalDate): String = "DÒNG THỜI GIAN · ${dateLabel(day)}"
+
+    private fun visibleCopyWords(camera: CameraFixture): Set<String> {
+        val withoutCamera = listOf(camera.name, camera.id).sortedByDescending(String::length)
+            .fold(playback.visibleText()) { value, name -> value.replace(
+                Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(name) + """(?![\p{L}\p{N}])"""), " ",
+            ) }
+        return ENGLISH_WORD.findAll(withoutCamera).map { it.value.lowercase(Locale.ROOT) }
+            .filterNot { it in SHARED_COPY }.toSet()
+    }
 
     companion object {
         private const val EN_SUBTITLE = "Review recorded footage in 30-minute segments"
-        private const val WORKSPACE_PLAYBACK = "/api/workspace/playback"
-        private val DATE_VALUE = Regex("""\d{2}/\d{2}/\d{4}""")
         private const val EN_NO_CAMERA = "Select a camera to see its recordings"
         private const val VI_SUBTITLE = "Xem lại hình đã ghi theo dòng thời gian 24 giờ, mỗi đoạn 30 phút theo khung giờ"
         private const val VI_NO_CAMERA = "Chọn camera để xem bản ghi."
@@ -286,7 +279,8 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         private const val VI_PLAYER_MESSAGE = "Chọn một đoạn 30 phút để phát"
         private const val VI_TIMELINE_NOTE = "Mỗi ô là một đoạn 30 phút theo khung giờ (06:00–06:30, 06:30–07:00...). Bấm một ô để phát từ đầu đoạn."
         private val VI_LEGEND = listOf("Có bản ghi", "Không có bản ghi", "Đang phát", "Chưa tới")
-        private val VI_COUNT = Regex("""\d+ đoạn có bản ghi""")
-        private val ENGLISH_WORD = Regex("""(?:^|\s)[A-Za-z]{3,}(?=\s|[.,:]|$)""")
+        private val VI_COUNT = Regex("""(\d+) đoạn có bản ghi""")
+        private val ENGLISH_WORD = Regex("""(?<![\p{L}\p{N}])[A-Za-z]{3,}(?![\p{L}\p{N}])""")
+        private val SHARED_COPY = setOf("camera", "utc")
     }
 }

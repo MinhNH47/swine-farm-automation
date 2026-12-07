@@ -3,14 +3,19 @@ package com.nextrobotics.swinefarm.tests.playback
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.CameraRecordingSpec
+import com.nextrobotics.swinefarm.api.spec.PlaybackWorkspaceSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Control
+import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Companion.WORKSPACE_PATH
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.assertNotNull
@@ -19,7 +24,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -28,9 +32,12 @@ import kotlin.math.abs
 abstract class PlaybackTestSupport : AppTest() {
     protected val playback = CameraPlaybackPage()
     protected val layout = LayoutPage()
-    protected val runTime: ZonedDateTime by lazy { ZonedDateTime.now(VIETNAM) }
+    protected val runTime: ZonedDateTime by lazy { ZonedDateTime.now(VN_ZONE) }
     protected val today: LocalDate get() = runTime.toLocalDate()
     override val captureSessionArtifacts = false
+
+    private data class WorkspaceSelection(val cameraId: String?, val date: LocalDate)
+    private var originalWorkspace: WorkspaceSelection? = null
 
     protected data class CameraFixture(val id: String, val name: String, val zone: String) {
         val label: String get() = "$id · $name"
@@ -46,12 +53,79 @@ abstract class PlaybackTestSupport : AppTest() {
         loginAs(waitForSidebar = !mobile)
         if (mobile) assertTrue(layout.waitForMobileMenu(), "Bước 1: header có nút mở sidebar")
         clearNetwork()
+        playback.observeWorkspace()
     }
 
     protected fun openPlayback() {
         playback.open()
         assertTrue(playback.waitForPath(CameraPlaybackPage.PATH) && playback.waitForHeading(), "Bước 1: mở Camera Playback")
     }
+
+    protected fun prepareUnselectedCamera() {
+        rememberWorkspace(1)
+        if (playback.selectedCamera() != null) playback.chooseCamera("")
+        assertNull(playback.selectedCamera(), "Bước 1: trạng thái ban đầu chưa chọn camera")
+    }
+
+    @AfterEach
+    fun restoreWorkspaceSelection() {
+        val original = originalWorkspace ?: return
+        restoreWorkspace(original)
+        val reloaded = readPersistedWorkspace()
+        if (reloaded != original && reloaded != null) {
+            restoreWorkspace(original)
+            assertTrue(readPersistedWorkspace() == original, "Phục hồi workspace: camera và ngày được giữ sau khi tải lại")
+        } else {
+            assertEquals(original, reloaded, "Phục hồi workspace: đọc lại được lựa chọn đã lưu")
+        }
+        log.info("{} xác minh lại camera và ngày workspace qua GET sau khi phục hồi", testId)
+    }
+
+    private fun rememberWorkspace(step: Int) {
+        if (originalWorkspace != null) return
+        originalWorkspace = awaitWorkspaceSelection()
+            ?: Assumptions.abort("Blocked · Bước $step: chưa xác minh được camera và ngày workspace từ server trước khi thay đổi")
+    }
+
+    private fun restoreWorkspace(original: WorkspaceSelection) {
+        val changedDate = playback.selectedDate() != original.date
+        val changedCamera = playback.selectedCamera()?.value != original.cameraId
+        if (!changedDate && !changedCamera) return
+        val mark = apiCalls().size
+        if (changedDate) {
+            if (playback.calendarVisible()) navigateCalendarTo(original.date)
+            playback.selectWorkspaceDay(original.date, today)
+        }
+        if (changedCamera) {
+            val id = original.cameraId
+            if (id != null && playback.cameras().none { it.value == id }) {
+                playback.showAllZones()
+                assertTrue(playback.waitUntil { playback.cameras().any { it.value == id } }, "Phục hồi workspace: camera ban đầu có thể chọn")
+            }
+            playback.chooseCamera(id.orEmpty())
+        }
+        assertTrue(playback.waitUntil { workspaceMatchesUi(original) }, "Phục hồi workspace: ngày và camera trở về giá trị ban đầu")
+        assertTrue(playback.waitUntil {
+            apiCalls().drop(mark).any { it.path == WORKSPACE_PATH && it.method in WORKSPACE_WRITES && it.status in 200..299 }
+        }, "Phục hồi workspace: server xác nhận cập nhật")
+        log.info("{} workspace phục hồi qua response HTTP 2xx", testId)
+    }
+
+    private fun readPersistedWorkspace(): WorkspaceSelection? {
+        playback.reloadWorkspace()
+        return awaitWorkspaceSelection()
+    }
+
+    private fun awaitWorkspaceSelection(): WorkspaceSelection? {
+        if (!playback.waitUntil { playback.workspaceResponseReceived() }) return null
+        val response = playback.workspaceResult() ?: return null
+        val saved = PlaybackWorkspaceSpec.selection(response) ?: return null
+        val selection = WorkspaceSelection(saved.cameraId, saved.date ?: today)
+        return selection.takeIf { playback.waitUntil { playback.cameraChoicesLoaded() && workspaceMatchesUi(it) } }
+    }
+
+    private fun workspaceMatchesUi(selection: WorkspaceSelection): Boolean =
+        playback.selectedDate() == selection.date && playback.selectedCamera()?.value == selection.cameraId
 
     protected fun fixtureConfig(key: String, step: Int): String =
         EnvConfig.optional(key) ?: Assumptions.abort("Blocked · Bước $step: dev cung cấp $key")
@@ -121,6 +195,7 @@ abstract class PlaybackTestSupport : AppTest() {
     }
 
     protected fun chooseCamera(camera: CameraFixture, step: Int, assertLabel: Boolean = false) {
+        rememberWorkspace(step)
         assertTrue(playback.waitUntil { playback.zones().any { it.label == camera.zone } }, "Bước $step: dropdown có khu vực fixture")
         playback.chooseZone(camera.zone)
         assertTrue(playback.waitUntil { playback.cameras().any { it.value == camera.id } }, "Bước $step: dropdown có mã camera fixture")
@@ -160,8 +235,14 @@ abstract class PlaybackTestSupport : AppTest() {
     protected fun awaitSlots(step: Int) =
         assertTrue(playback.waitUntil { playback.slotCount() == 48 }, "Bước $step: hiện 48 ô nửa giờ")
 
-    protected fun recordedCount(): Int? =
-        playback.timelineFootnotes().firstNotNullOfOrNull { RECORDING_COUNT.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
+    protected fun recordingCountPattern(step: Int): Regex {
+        val label = englishLabel("RECORDING_COUNT", step).split("{count}")
+        requireFixture(label.size == 2, step, "SF_CPB_EN_RECORDING_COUNT cần đúng một chỗ giữ số {count}")
+        return Regex(Regex.escape(label[0]) + """(\d+)""" + Regex.escape(label[1]))
+    }
+
+    protected fun recordedCount(pattern: Regex): Int? =
+        playback.timelineFootnotes().firstNotNullOfOrNull { pattern.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
 
     protected fun assertSelectedInstructions(step: Int) {
         assertEquals(englishLabel("PICK_HEADING", step), playback.playerHeading(), "Bước $step: hướng dẫn đầu khung")
@@ -279,16 +360,14 @@ abstract class PlaybackTestSupport : AppTest() {
             ?: Assumptions.abort("Blocked · Bước $step: cần schema metadata bản ghi xác minh khoảng giờ backend")
     }
 
-    private fun dayStart(day: LocalDate): Instant = day.atStartOfDay(VIETNAM).toInstant()
-    private fun at(day: LocalDate, hour: Int, minute: Int) = day.atTime(hour, minute).atZone(VIETNAM).toInstant()
+    private fun dayStart(day: LocalDate): Instant = day.atStartOfDay(VN_ZONE).toInstant()
+    private fun at(day: LocalDate, hour: Int, minute: Int) = day.atTime(hour, minute).atZone(VN_ZONE).toInstant()
 
     companion object {
-        val VIETNAM: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val CLOCK_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
         val MONTH_EN: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM uuuu", Locale.ENGLISH)
-        private val RECORDING_COUNT = Regex("""(\d+)\s*(?:/\s*48\s*)?(?:recorded slots?|slots? recorded|đoạn có bản ghi)""", RegexOption.IGNORE_CASE)
         val AFTER_MORNING_RECORDINGS: LocalTime = LocalTime.of(7, 30)
         const val BLUE = "#155DFC"
         const val WHITE = "#FFFFFF"
@@ -300,5 +379,6 @@ abstract class PlaybackTestSupport : AppTest() {
         const val PRIMARY_SLOT = "06:30–07:00"
         const val NO_RECORDINGS_EN = "No recordings for this camera on this day."
         const val NO_RECORDINGS_VI = "Camera này không có bản ghi trong ngày đã chọn."
+        private val WORKSPACE_WRITES = setOf("PUT", "PATCH", "POST")
     }
 }

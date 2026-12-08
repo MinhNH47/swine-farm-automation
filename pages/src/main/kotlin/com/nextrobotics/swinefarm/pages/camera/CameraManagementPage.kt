@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
+import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
@@ -20,6 +21,200 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     )
 
     data class ListedCamera(val id: String?, val name: String?, val zone: String)
+
+    enum class Column { CAMERA, ZONE, ADDRESS, VENDOR, AUTH, STATUS, EDGE, AI, PIPELINE, ACTIONS }
+    enum class Filter { ZONE, TYPE, STATUS }
+
+    data class TextStyle(val size: Double?, val font: String, val color: CssColor.Rgba)
+    data class Control(val text: String, val icon: String?, val box: BoundingBox?, val style: ButtonStyle)
+    data class Metric(val label: String, val value: Int?, val icon: String?, val box: BoundingBox?, val color: CssColor.Rgba)
+    data class Header(val text: String, val uppercase: Boolean, val color: CssColor.Rgba)
+    data class TableCount(val filtered: Int, val total: Int)
+    data class RowStatus(val label: String, val icon: String?, val iconColor: CssColor.Rgba?, val textColor: CssColor.Rgba)
+    data class Badge(val label: String, val style: ButtonStyle)
+    data class RowDetails(
+        val name: String?, val id: String?, val cameraIcon: String?, val nameStyle: TextStyle?, val idStyle: TextStyle?,
+        val nameBox: BoundingBox?, val idBox: BoundingBox?, val zone: String?, val location: String?,
+        val zoneBox: BoundingBox?, val locationBox: BoundingBox?, val address: String?, val channel: String?,
+        val ipColor: CssColor.Rgba?, val portColor: CssColor.Rgba?, val vendor: String,
+    )
+
+    fun waitForTitle(title: String, timeoutMs: Number): Boolean = appears(heading(title), timeoutMs)
+
+    fun subtitle(title: String): String? = visibleText(heading(title).locator("xpath=following-sibling::p[1]"))
+
+    fun headingBox(title: String): BoundingBox? = boxOf(heading(title))
+
+    fun headerControls(): List<Control> = heading(TITLE_EN).or(heading(TITLE_VI))
+        .locator("xpath=ancestor::*[.//button][1]").locator("button:visible").all()
+        .map(::control)
+
+    fun metrics(): List<Metric> = content().locator("h2:visible").all().map { value ->
+        val card = value.locator("xpath=..")
+        Metric(
+            card.locator("p").first().innerText().trim(), value.innerText().trim().toIntOrNull(),
+            iconName(card), boxOf(card), colorOf(value, "color"),
+        )
+    }
+
+    fun tableHeaders(): List<Header> = tables().first().getByRole(AriaRole.COLUMNHEADER).all().map { header ->
+        val text = header.innerText().trim()
+        val uppercase = header.evaluate("e => getComputedStyle(e).textTransform === 'uppercase'") == true ||
+            text == header.textContent().trim().uppercase()
+        Header(text, uppercase, colorOf(header, "color"))
+    }
+
+    fun filterCount(): Int = filters().count()
+
+    fun filterValue(filter: Filter): String? = dropdown(filter).locator("option:checked").allTextContents().singleOrNull()?.trim()
+
+    fun filterOptions(filter: Filter): List<String> = dropdown(filter).locator("option").allTextContents().map(String::trim)
+
+    fun selectFilter(filter: Filter, label: String) = dropdown(filter).selectOption(SelectOption().setLabel(label))
+
+    fun resetControl(): Control? = resetButton().takeIf { it.isVisible }?.let(::control)
+
+    fun resetFilters() = resetButton().click()
+
+    fun hasSearchControl(): Boolean = content().locator("input:visible").first().isVisible ||
+        content().getByRole(AriaRole.SEARCHBOX).first().isVisible
+
+    fun hasExportControl(): Boolean = content().getByRole(
+        AriaRole.BUTTON, Locator.GetByRoleOptions().setName(EXPORT_CONTROL),
+    ).first().isVisible
+
+    fun tableCount(): TableCount? {
+        val text = visibleText(content().getByText(CAMERA_COUNT, Locator.GetByTextOptions().setExact(true)).first())
+        val count = text?.let { FILTER_COUNT.matchEntire(it) } ?: return null
+        val filtered = count.groupValues[1].toIntOrNull() ?: return null
+        val total = count.groupValues[2].toIntOrNull() ?: return null
+        return TableCount(filtered, total)
+    }
+
+    fun visibleRowIds(): List<String?> = tableRows().all().map { row ->
+        visibleText(cell(row, Column.CAMERA).locator(":scope > div > div > div").nth(1))
+    }
+
+    fun visibleCameraRow(id: String): List<String> = cameraRow(id).locator("td:visible").allInnerTexts()
+
+    fun columnText(column: Column): List<String> = tableRows().all().map { cell(it, column).innerText().trim() }
+
+    fun cameraCell(id: String, column: Column): String? = visibleText(cell(cameraRow(id), column))
+
+    fun cameraCellColor(id: String, column: Column): CssColor.Rgba? =
+        cell(cameraRow(id), column).locator("span").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
+
+    fun authBadge(id: String): Badge? = cell(cameraRow(id), Column.AUTH).locator("span").first().takeIf { it.isVisible }
+        ?.let(::badge)
+
+    fun aiBadges(id: String): List<Badge> = cell(cameraRow(id), Column.AI).locator("span:visible").all()
+        .filter { it.evaluate("e => getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth) > 0") == true }
+        .map(::badge)
+
+    fun rowStatus(id: String): RowStatus? {
+        val cell = cell(cameraRow(id), Column.STATUS)
+        val label = cell.locator("span").first()
+        if (!label.isVisible) return null
+        val icon = cell.locator("svg").first()
+        return RowStatus(
+            label.innerText().trim(), iconName(cell), icon.takeIf { it.isVisible }?.let { colorOf(it, "color") },
+            colorOf(label, "color"),
+        )
+    }
+
+    fun rowDetails(id: String): RowDetails? {
+        val row = cameraRow(id)
+        if (!row.isVisible) return null
+        val identity = cell(row, Column.CAMERA)
+        val name = identity.locator(":scope > div > div > div").nth(0)
+        val code = identity.locator(":scope > div > div > div").nth(1)
+        val zone = cell(row, Column.ZONE).locator("div").nth(0)
+        val location = cell(row, Column.ZONE).locator("div").nth(1)
+        val addressCell = cell(row, Column.ADDRESS)
+        val address = addressCell.locator("span").first()
+        val port = address.locator("span").first()
+        val channel = visibleText(addressCell.locator("span, div").filter(Locator.FilterOptions().setHasText(CHANNEL)).last())
+        return RowDetails(
+            visibleText(name), visibleText(code), iconName(identity), textStyle(name), textStyle(code), boxOf(name), boxOf(code),
+            visibleText(zone), visibleText(location), boxOf(zone), boxOf(location), visibleText(address), channel,
+            address.takeIf { it.isVisible }?.let { colorOf(it, "color") }, port.takeIf { it.isVisible }?.let { colorOf(it, "color") },
+            cell(row, Column.VENDOR).innerText().trim(),
+        )
+    }
+
+    fun translatableText(): String = buildList {
+        addAll(headerControls().map { it.text })
+        addAll(metrics().map { it.label })
+        addAll(tableHeaders().map { it.text })
+        addAll(Filter.entries.mapNotNull(::filterValue))
+        addAll(filterOptions(Filter.STATUS))
+        addAll(listOfNotNull(resetControl()?.text, subtitle(TITLE_VI), visibleText(heading(TITLE_VI))))
+        addAll(columnText(Column.AUTH))
+        addAll(columnText(Column.STATUS))
+        addAll(columnText(Column.PIPELINE))
+        addAll(tableRows().locator("button[title]:visible").all().mapNotNull { it.getAttribute("title") })
+    }.joinToString("\n")
+
+    fun pageText(): String = content().innerText()
+
+    fun openDetails(id: String) = cameraRow(id).locator("button:has(svg.lucide-eye)").click()
+
+    fun detailLabels(): List<String> = dialog().locator("dt:visible").allInnerTexts().map(String::trim)
+
+    fun closeDetails() = dialog().locator("button:has(svg.lucide-x)").click()
+
+    fun deleteDialogTitle(): String? = visibleText(dialog().getByRole(AriaRole.HEADING))
+
+    fun deleteDialogMessage(): String? {
+        val current = dialog()
+        if (!current.isVisible) return null
+        return current.evaluate(
+            """el => {
+                const descriptionId = el.getAttribute('aria-describedby');
+                return (descriptionId ? document.getElementById(descriptionId) : el.querySelector('p'))?.innerText.trim() || null;
+            }""",
+        ) as String?
+    }
+
+    fun dialogButtons(): List<String> = dialog().getByRole(AriaRole.BUTTON).allInnerTexts().map(String::trim)
+
+    private fun tableRows(): Locator = tables().first().locator("tbody tr:has(td:nth-child(2)):visible")
+
+    private fun cell(row: Locator, column: Column): Locator = row.locator("td").nth(column.ordinal)
+
+    private fun heading(title: String): Locator =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1).setName(title).setExact(true))
+
+    private fun content(): Locator = heading(TITLE_EN).or(heading(TITLE_VI))
+        .locator("xpath=ancestor::*[.//table][1]")
+
+    private fun filters(): Locator = content().locator("select:visible")
+
+    private fun dropdown(filter: Filter): Locator = filters().nth(filter.ordinal)
+
+    private fun resetButton(): Locator = filters().first().locator("xpath=ancestor::*[.//button][1]")
+        .locator("button:visible").first()
+
+    private fun control(button: Locator): Control =
+        Control(button.innerText().trim(), iconName(button), boxOf(button), style(button))
+
+    private fun badge(element: Locator): Badge = Badge(element.innerText().trim(), style(element))
+
+    private fun iconName(parent: Locator): String? {
+        val icon = parent.locator("svg").first()
+        return icon.takeIf { it.isVisible }?.getAttribute("class")?.split(' ')
+            ?.firstOrNull { it.startsWith("lucide-") }
+    }
+
+    private fun textStyle(locator: Locator): TextStyle? = locator.takeIf { it.isVisible }?.let {
+        TextStyle(
+            (it.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") as? Number)?.toDouble(),
+            it.evaluate("e => getComputedStyle(e).fontFamily").toString(), colorOf(it, "color"),
+        )
+    }
+
+    private fun visibleText(locator: Locator): String? = locator.takeIf { it.isVisible }?.innerText()?.trim()
+
 
     fun listedCameras(): List<ListedCamera> {
         val rows = page.locator("tbody tr:has(td:nth-child(2))")
@@ -146,10 +341,11 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     private fun confirmButton(): Locator = dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE_CAMERA))
 
     private fun cancelButton(): Locator =
-        dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Cancel").setExact(true))
+        dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(CANCEL))
 
     companion object {
         const val PATH = "/camera-management"
+        const val TITLE_EN = "Camera Management"
         const val TITLE_VI = "Quản lý camera"
         const val DELETE_TITLE = "Xoá camera này?"
         private const val TOTAL_LABEL = "Tổng camera"
@@ -162,6 +358,10 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         )
         private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*)?[\d,.]+\s+camera(?:s)?$""", Pattern.CASE_INSENSITIVE)
+        private val CANCEL = Pattern.compile("^(?:Cancel|Hủy)$")
+        private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)\s+Camera""")
+        private val CHANNEL = Pattern.compile("\\b(?:channel|ch\\.?|kênh)\\s*\\d+", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+        private val EXPORT_CONTROL = Pattern.compile("Export|Download|Xuất|Tải xuống", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
         private val NUMBER = Regex("""\d[\d,.]*""")
     }
 }

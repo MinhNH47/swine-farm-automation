@@ -14,6 +14,44 @@ object CameraListSpec {
         val identity: String? get() = cameraId ?: id
     }
 
+    class ManagementCamera internal constructor(private val fields: JsonObject) {
+        val cameraId: String? get() = fields.identifier("cameraId")
+        val identity: String? get() = cameraId ?: fields.identifier("id")
+        val name: String? get() = fields.text("name")
+        val zone: String? get() = fields.text("zone")
+        val location: String? get() = fields.text("physicalLocation")
+        val ip: String? get() = fields.text("ip")
+        val port: String? get() = fields.identifier("port")
+        val vendor: String? get() = fields.text("vendor")
+        val protocol: String? get() = fields.text("protocol")
+        val channel: String? get() = fields.identifier("nvrChannel")
+        val cameraStatus: String? get() = fields.text("cameraStatus")
+        val reportedStatus: String? get() = cameraStatus ?: fields.text("status")
+        val authStatus: String? get() = fields.text("authStatus")
+        val edgeDevice: String? get() = fields.text("edgeDevice") ?: fields.objectAt("edgeDevice")?.text("name")
+        val hasNullEdge: Boolean get() = fields.get("edgeDevice")?.isJsonNull == true
+        val aiModels: List<String>? get() {
+            val models = fields.get("aiModels")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return models.map { model ->
+                when {
+                    model.isJsonPrimitive && model.asJsonPrimitive.isString -> model.asString
+                    model.isJsonObject -> model.asJsonObject.text("name") ?: return null
+                    else -> return null
+                }
+            }
+        }
+        val pipelineStatus: String? get() = fields.text("pipelineStatus")
+
+        fun hasField(name: String): Boolean = fields.has(name)
+    }
+
+    fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)
+
+    fun exposesPassword(result: ApiResult): Boolean = ResponseSpec.hasKeyMatching(result.json, PASSWORD_FIELD)
+
+    private val PASSWORD_FIELD = Regex("^password$", RegexOption.IGNORE_CASE)
+
+
     fun cameras(result: ApiResult): List<Camera> = ResponseSpec.items(result.json).map {
         Camera(it.identifier("cameraId"), it.identifier("id"), it.text("name"), it.text("zone"), it.text("status"))
     }

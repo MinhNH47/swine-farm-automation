@@ -413,9 +413,16 @@ class CameraManagementTest : AppTest() {
                             assertAll(
                                 { compareDetail(record, nvrRow, locationRequired = false) },
                                 {
-                                    val path = record?.channelPath ?: FIELD_UNKNOWN
-                                    assertTrue(expectedChannel != null && record?.channel == expectedChannel,
-                                        "Bước 7: yêu cầu $.items[].nvrChannel khớp kênh NVR, đường dẫn đọc được $path")
+                                    val channel = record?.reportedChannel
+                                    val path = channel?.path ?: FIELD_UNKNOWN
+                                    log.info("Bước 7: đường dẫn kênh NVR trong GET /api/cameras {}", path)
+                                    assertTrue(expectedChannel != null && channel?.value == expectedChannel,
+                                        "Bước 7: số kênh NVR trong API khớp fixture, trường $path")
+                                    if (channelFormat != null && channel != null) {
+                                        val expectedLabel = channelFormat.replace(CHANNEL_PLACEHOLDER, channel.value)
+                                        assertTrue(nvrRow.channel == expectedLabel,
+                                            "Bước 7: nhãn kênh NVR trong bảng khớp giá trị API tại $path")
+                                    }
                                 },
                             )
                         }
@@ -714,7 +721,7 @@ class CameraManagementTest : AppTest() {
     private fun validChannel(value: String): Boolean = value.toIntOrNull()?.let { it >= 0 } == true
 
     private fun nvrChannel(record: ManagementCamera, configured: String?): String? =
-        record.reportedChannel?.takeIf(::validChannel) ?: configured.takeIf { record.identity == EnvConfig.optional(NVR_ID) }
+        record.reportedChannel?.value ?: configured.takeIf { record.identity == EnvConfig.optional(NVR_ID) }
 
     private fun nvrAddress(record: ManagementCamera, configured: String?): String? {
         val ip = record.reportedIp

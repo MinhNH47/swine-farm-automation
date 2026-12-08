@@ -69,6 +69,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-048] Khi Testcases yêu cầu token của phiên UI, gọi `LoginPage.storedSessionToken` sau đăng nhập và giữ token trong bộ nhớ. Đọc snapshot preflight để chọn fixture, đọc response mới tại bước đối chiếu. Với locator dựng từ Java Pattern, dùng cờ Playwright hỗ trợ. Chromium cục bộ đã kiểm nút Export và tách nhãn kênh NVR trên DOM mẫu không có vị trí lắp đặt ngày 08/12/2026.
 
+- [PB-049] Chỉ kiểm tên trường JSON literal khi Expected nêu tên trường. Với kênh NVR ở TCCAM_005, đối chiếu giá trị đọc được với fixture và nhãn UI rồi ghi đường dẫn trường đã đọc. Kiểm cục bộ các tên trường kênh tương thích đạt ngày 08/12/2026. Web test còn chờ NVR đủ điều kiện.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

@@ -23,7 +23,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 
-- TCCAM_001–008 có code trên nhánh `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 2 đã sửa R1–R8, compile và Secret scan đạt. Package 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Tag 0 Pass, 4 Fail, 0 Skip, 4 Blocked, trong đó 004 và 005 dừng ở tiền điều kiện API hoặc đăng nhập. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Chờ review lại trên commit sửa. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
+- TCCAM_001–008 có code trên nhánh `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Chờ review lại trên commit sửa. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
 
 
 ### Phạm vi bản tích hợp

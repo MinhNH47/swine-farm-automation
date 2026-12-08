@@ -14,6 +14,8 @@ object CameraListSpec {
         val identity: String? get() = cameraId ?: id
     }
 
+    data class NvrChannel(val value: String, val path: String)
+
     class ManagementCamera internal constructor(private val fields: JsonObject) {
         val cameraId: String? get() = fields.identifier("cameraId")
         val identity: String? get() = cameraId ?: fields.identifier("id")
@@ -24,10 +26,10 @@ object CameraListSpec {
         val port: String? get() = fields.identifier("port")
         val vendor: String? get() = fields.text("vendor")
         val protocol: String? get() = fields.text("protocol")
-        val channel: String? get() = fields.identifier("nvrChannel")
-        val channelPath: String? get() = CHANNEL_KEYS.firstOrNull { fields.identifier(it) != null }
-            ?.let { "$.items[].$it" }
-        val reportedChannel: String? get() = CHANNEL_KEYS.firstNotNullOfOrNull { fields.identifier(it) }
+        val reportedChannel: NvrChannel? get() = CHANNEL_KEYS.firstNotNullOfOrNull { key ->
+            val value = fields.identifier(key)?.takeIf { it.toIntOrNull()?.let { number -> number >= 0 } == true }
+            value?.let { NvrChannel(it, "$.items[].$key") }
+        }
         val reportedIp: String? get() = ip ?: fields.text("ipAddress")
         val cameraStatus: String? get() = fields.text("cameraStatus")
         val reportedStatus: String? get() = cameraStatus ?: fields.text("status")

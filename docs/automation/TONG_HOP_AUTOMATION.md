@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB vừa tích hợp. Mốc gộp code `036942c`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB vừa tích hợp. Mốc gộp code `036942c`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`. Tính thêm 8 ca Camera Management trên `tccam`, phạm vi theo dõi ở đây có **199 TC_ID**.
 
 ## Module đã có code
 
@@ -13,6 +13,7 @@ Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**,
 | TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
 | TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
+| TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Chờ tích hợp |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -29,6 +30,7 @@ Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/7
 | TCDASH | 150–185 | 36/36 |
 | TCEVT | 186–218 | 33/33 |
 | TCCPB | 236–248 | 13/13 |
+| TCCAM | 249–256 | 8/8 |
 
 ### Thay đổi Expected và việc còn chờ
 
@@ -69,6 +71,7 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCDASH · 001–036 | 03/12/2026 | Đạt trong phạm vi đã kiểm chứng | **0 / 6 / 0 / 30**. Chờ fixture camera, event, phiên đếm và môi trường rỗng. | [Review TCDASH](handoff/REVIEW_TCDASH_001_036.md#lượt-2) |
 | TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | [Review TCEVT lượt 2](handoff/REVIEW_TCEVT_001_033.md#lượt-2) |
 | TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2) |
+| TCCAM · 001–008 | 08/12/2026 | Đạt | **0 / 5 / 0 / 3** ở cả package và tag. 001–004, 007 tái hiện sai lệch web hoặc contract qua hai lần chạy lại. 005–006, 008 chờ fixture và nhãn hoặc giá trị contract do dev xác nhận. | [Bàn giao TCCAM](handoff/TCCAM_001_008.md), [Review TCCAM lượt 3](handoff/REVIEW_TCCAM_001_008.md#lượt-3) |
 
 Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
 

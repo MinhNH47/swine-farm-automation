@@ -56,6 +56,11 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-041] Khi kiểm lọc, reset hoặc sắp xếp do server thực hiện, bắt GET danh sách khớp các tham số của thao tác và so thứ tự ID trong chính response với bảng. Với reset, kiểm request bỏ các tham số lọc. Phạm vi TCEVT. Bằng chứng TCEVT_009 ngày 03/12/2026 quan sát web gửi `camera` và bộ đếm về trang đầu. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
+## Camera Playback
+
+- [PB-044] Với Camera Playback, xác minh fixture qua `GET /api/cameras/{id}/recordings?date=...` và ghép khoảng theo `segments[].start` và `durationSec`. Video có chạy khi phần tử media đã có khung hình, đang phát và thời gian thực của video tăng. Đo hạn bắt đầu phát bằng đồng hồ monotonic. Khi kiểm debounce Media, so thời điểm DOM click và thời điểm browser bắt đầu request theo epoch ms. Chỉ lưu path request vì URL stream có thể chứa token trong query. Phạm vi TCCPB_004–008, 012–013. Đã xác nhận schema metadata và DOM trình phát trên web test, cùng mốc debounce bằng Chromium cục bộ ngày 07/12/2026. Các lượt có fixture đúng còn chờ.
+- [PB-045] Khi app lưu lựa chọn Camera Playback vào workspace của tài khoản, chụp snapshot từ GET thành công và chờ UI khớp trước khi đổi camera/ngày. Phục hồi trong teardown cả khi assertion fail. Xác nhận HTTP ghi thành công khi có thay đổi và đọc lại GET để kiểm giá trị đã lưu. Phạm vi TCCPB. Đã chạy luồng workspace trên web test ngày 07/12/2026.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

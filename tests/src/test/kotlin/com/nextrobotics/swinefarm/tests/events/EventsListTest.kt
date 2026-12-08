@@ -248,14 +248,15 @@ class EventsListTest : EventsTestSupport() {
         assertEquals(EVENT_TYPES, events.filterOptions(ALL_TYPES), "Bước 4: danh mục Event Type theo sheet")
         val response = CameraApiClient(tokenOf()).use { it.list() }
         assertEquals(200, response.status, "Bước 5: GET /api/cameras")
-        val cameras = CameraListSpec.cameras(response)
+        val cameras = CameraListSpec.cameras(response).filter { it.identity != null }
         assertTrue(cameras.isNotEmpty(), "Bước 5: có danh sách camera")
         val zones = events.filterOptions(ALL_ZONES)
         val cameraOptions = events.filterOptions(ALL_CAMERAS)
         assertEquals(ALL_ZONES, zones.firstOrNull(), "Bước 6: mục Tất cả")
         assertEquals((cameras.mapNotNull { it.zone }.distinct()).sorted(), zones.drop(1).sorted(), "Bước 6: đúng các khu vực, không trùng")
         assertEquals(ALL_CAMERAS, cameraOptions.firstOrNull(), "Bước 7: mục Tất cả")
-        assertEquals(cameras.map { it.id }.distinct().sorted(), cameraOptions.drop(1).sorted(), "Bước 7: đúng các mã camera, không trùng")
+        assertEquals(cameras.mapNotNull { it.identity }.distinct().sorted(), cameraOptions.drop(1).sorted(),
+            "Bước 7: đúng các mã camera, không trùng")
         events.toggleFilters(FILTER)
         assertFalse(events.hasSelectedFilter(ALL_TIME), "Bước 8: khung nâng cao thu gọn")
         events.movePointerOffFilters()
@@ -283,7 +284,7 @@ class EventsListTest : EventsTestSupport() {
         serverList(4, "eventType" to PPE, "severity" to WARNING) { events.selectFilter(ALL_SEVERITY, WARNING) }
         confirmMatches(4, seeds, listOf(seeds[0], seeds[3]))
         assertTrue(events.rows().all { it.values[2] == WARNING && it.values[3] == PPE }, "Bước 4: PPE và Warning")
-        val zone = requiredValue(b.zone, "Bước 5: khu vực camera 2")
+        val zone = b.zone
         serverList(5, "zone" to zone) { events.selectFilter(ALL_ZONES, zone) }
         confirmMatches(5, seeds, listOf(seeds[3]))
         assertTrue(events.rows().all { it.values[4] == zone }, "Bước 5: đúng khu vực đã chọn")
@@ -335,7 +336,7 @@ class EventsListTest : EventsTestSupport() {
         serverList(2, "status" to NEW, "offset" to "0") { events.selectFilter(ALL_STATUS, NEW) }
         events.toggleFilters(FILTER)
         serverList(3, "eventType" to PPE) { events.selectFilter(ALL_TYPES, PPE) }
-        val zone = requiredValue(camera.zone, "Bước 3: khu vực fixture")
+        val zone = camera.zone
         serverList(3, "zone" to zone) { events.selectFilter(ALL_ZONES, zone) }
         serverList(3, "camera" to camera.id) { events.selectFilter(ALL_CAMERAS, camera.id) }
         serverList(3) { events.selectFilter(ALL_TIME, "Last 7 Days") }
@@ -438,7 +439,7 @@ class EventsListTest : EventsTestSupport() {
         expectRows(2, first, second)
         val code = events.eventCode(first.marker)
         assertTrue(EVENT_CODE.matches(code), "Bước 2: mã EVT có 12 ký tự")
-        assertEquals(EventsPage.RowFields(HIGH, PPE, camera.zone.orEmpty(), NEW), events.fields(first.marker),
+        assertEquals(EventsPage.RowFields(HIGH, PPE, camera.zone, NEW), events.fields(first.marker),
             "Bước 2: mức, loại, khu vực và trạng thái")
         assertTrue("mono" in events.codeFont(first.marker).lowercase(), "Bước 3: mã dùng font đơn cách")
         assertColor(BLUE, events.codeColor(first.marker), "Bước 3: màu mã")

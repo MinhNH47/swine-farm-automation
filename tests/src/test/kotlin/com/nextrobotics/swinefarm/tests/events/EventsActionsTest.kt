@@ -1,7 +1,6 @@
 package com.nextrobotics.swinefarm.tests.events
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -325,7 +324,7 @@ class EventsActionsTest : EventsTestSupport() {
         }, "Bước $step: giữ Warning, Zone (A–Z) và trang 2")
     }
 
-    private fun realtimeEvent(publishStep: Int, observeStep: Int, description: String, camera: CameraListSpec.Camera,
+    private fun realtimeEvent(publishStep: Int, observeStep: Int, description: String, camera: CameraFixture,
         severity: String, type: String, total: Int, expectedBoxes: List<Int>) {
         val seed = publish(publishStep, description, camera, severity, type)
         assertTrue(events.waitUntil(5_000) {

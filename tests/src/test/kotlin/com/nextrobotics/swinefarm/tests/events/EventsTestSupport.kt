@@ -35,7 +35,8 @@ abstract class EventsTestSupport : AppTest() {
     override val captureSessionArtifacts = false
     private var publisher: MqttEventPublisher? = null
 
-    protected data class Seed(val marker: String, val camera: CameraListSpec.Camera, val time: Instant)
+    protected data class CameraFixture(val id: String, val zone: String)
+    protected data class Seed(val marker: String, val camera: CameraFixture, val time: Instant)
 
     @AfterEach
     fun disconnectEventsBroker() {
@@ -73,17 +74,17 @@ abstract class EventsTestSupport : AppTest() {
         "Cần dev xác nhận đã dừng pipeline AI thật và dành nguồn event cho lượt này (SF_TCEVT_ISOLATED_FEED)",
     )
 
-    protected fun camera(step: Int, secondary: Boolean = false): CameraListSpec.Camera {
+    protected fun camera(step: Int, secondary: Boolean = false): CameraFixture {
         checkRole(step, Role.SYSTEM_ADMIN)
         val id = if (secondary) config(step, "SF_TCEVT_CAMERA_2_ID", "Cần camera thứ hai ở khu vực khác")
             else config(step, "SF_CAMERA_ID", "Cần mã camera đã xác minh", "FaceID")
         val list = CameraApiClient(tokenOf()).use { it.list() }
         assertEquals(200, list.status, "Bước $step: GET danh sách camera")
-        val camera = CameraListSpec.cameras(list).singleOrNull { it.id == id }
+        val camera = CameraListSpec.cameras(list).singleOrNull { it.identity == id }
             ?: blocked(step, "Cần camera fixture tồn tại duy nhất trong GET /api/cameras")
-        needs(step, !camera.zone.isNullOrBlank(), "Camera fixture phải có khu vực")
-        if (!secondary && id == "FaceID") needs(step, camera.zone == "Office Area", "Camera FaceID phải thuộc Office Area")
-        return camera
+        val zone = camera.zone?.takeIf(String::isNotBlank) ?: blocked(step, "Camera fixture phải có khu vực")
+        if (!secondary && id == "FaceID") needs(step, zone == "Office Area", "Camera FaceID phải thuộc Office Area")
+        return CameraFixture(id, zone)
     }
 
     protected fun broker(step: Int): MqttEventPublisher {
@@ -101,15 +102,14 @@ abstract class EventsTestSupport : AppTest() {
     protected fun publish(
         step: Int,
         description: String,
-        camera: CameraListSpec.Camera,
+        camera: CameraFixture,
         severity: String = WARNING,
         type: String = PPE,
         time: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS),
         note: String? = null,
     ): Seed {
         val marker = "TCEVT $description $runId"
-        val zone = requiredValue(camera.zone, "Bước $step: khu vực camera fixture")
-        val payload = EventPayload(type, severity, camera.id, zone, marker, time.atZone(TimeText.VN_ZONE).toOffsetDateTime().toString(), note)
+        val payload = EventPayload(type, severity, camera.id, camera.zone, marker, time.atZone(TimeText.VN_ZONE).toOffsetDateTime().toString(), note)
         assertTrue(broker(step).publish(payload), "Bước $step: broker xác nhận MQTT publish")
         return Seed(marker, camera, time)
     }

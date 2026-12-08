@@ -18,6 +18,10 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
 - TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Rin đã chốt 019–020 chỉ kiểm 13 trang sau khi bỏ Restricted Zone. Bản automation đã review còn điểm dừng theo phạm vi cũ.
 
+- TCEVT_001–033 có test trên nhánh `tcevt` từ `cb72154`, package `tests.events` và tag `TCEVT`. Lượt riêng của code và review dùng hai worktree. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi tại `handoff/TCEVT_001_033.md` cùng kết quả từng nhóm.
+
+Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
+
 ### Phạm vi bản tích hợp
 
 Đối chiếu cột A của Testcases ngày 03/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 145 TC_ID duy nhất, kể cả ca gắn tag manual. Kết quả này đo độ đầy đủ của code và khả năng nhận diện test.

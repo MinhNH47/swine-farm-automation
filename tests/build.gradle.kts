@@ -36,7 +36,8 @@ dependencies {
     testImplementation(libs.bundles.playwright)
 }
 
-val envFile = rootProject.layout.projectDirectory.file(".env").asFile.absolutePath
+val envFile = providers.environmentVariable("ENV_FILE")
+    .orElse(rootProject.layout.projectDirectory.file(".env").asFile.absolutePath).get()
 val utf8Console = listOf("-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8")
 
 // Bước kiểm tra lộ mật khẩu (SecretScan): tự chạy sau mỗi lần test, có vi phạm thì build lỗi.

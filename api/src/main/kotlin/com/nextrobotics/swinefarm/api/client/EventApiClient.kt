@@ -8,6 +8,13 @@ class EventApiClient(token: String?) : BaseApiClient(token) {
     /** `GET /api/events` */
     fun list(limit: Int = 100): ApiResult = get("/api/events", mapOf("limit" to limit))
 
+    fun list(params: Map<String, Any>): ApiResult = get("/api/events", params)
+
+    fun updateStatus(id: String, status: String): ApiResult =
+        patch("/api/events/" + pathSegment(id), mapOf("status" to status))
+
+    fun create(body: Map<String, String>): ApiResult = post("/api/events", body)
+
     /** `GET /api/events/{id}` */
     fun byId(id: String): ApiResult = get("/api/events/" + pathSegment(id))
 

@@ -13,4 +13,5 @@ data class EventPayload(
     val zone: String,
     val detectedObject: String,
     val ts: String,
+    val note: String? = null,
 )

@@ -10,9 +10,59 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 object EventResponseSpec {
+    data class EventList(val items: List<JsonObject>, val total: Int, val limit: Int, val offset: Int)
+    data class Summary(val newEvents: Int, val criticalEvents: Int, val warningEvents: Int, val falsePositiveRate: Double?)
+
+    fun list(result: ApiResult): EventList? {
+        val root = event(result) ?: return null
+        val items = root.get("items")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        if (items.any { !it.isJsonObject }) return null
+        return EventList(
+            items.map { it.asJsonObject },
+            root.integer("total") ?: return null,
+            root.integer("limit") ?: return null,
+            root.integer("offset") ?: return null,
+        )
+    }
+
+    fun summary(result: ApiResult): Summary? {
+        val root = event(result) ?: return null
+        val rate = root.get("falsePositiveRate") ?: return null
+        return Summary(
+            root.integer("newEvents") ?: return null,
+            root.integer("criticalEvents") ?: return null,
+            root.integer("warningEvents") ?: return null,
+            if (rate.isJsonNull) null else root.number("falsePositiveRate") ?: return null,
+        )
+    }
+
+    fun event(result: ApiResult): JsonObject? = result.json?.takeIf { it.isJsonObject }?.asJsonObject
+    fun camera(event: JsonObject): String? = event.text("cameraId") ?: event.text("camera")
+    fun note(event: JsonObject): String? = event.text("note")
+    fun code(event: JsonObject): String? = event.text("eventCode") ?: id(event)
+    fun decimal(event: JsonObject, field: String): Double? = event.number(field)
+    fun string(event: JsonObject, field: String): String? = event.text(field)
+
+    fun isMissingValue(event: JsonObject, field: String): Boolean {
+        val value = event.get(field) ?: return true
+        return value.isJsonNull || (value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString.isBlank())
+    }
+
+    private fun JsonObject.integer(key: String): Int? =
+        number(key)?.takeIf { it == it.toInt().toDouble() }?.toInt()
+
+    private fun JsonObject.number(key: String): Double? =
+        get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
+
     private val COUNT_KEY = Regex("^count$", RegexOption.IGNORE_CASE)
     private val DISPLAY_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
     private val VN = ZoneId.of("Asia/Ho_Chi_Minh")
+
+    fun newEvents(result: ApiResult): Int? = event(result)?.integer("newEvents")
+    fun falsePositiveRate(result: ApiResult): Double? = event(result)?.number("falsePositiveRate")
+
+    fun noStackTrace(result: ApiResult): Boolean =
+        !Regex("stack.?trace|traceback|exception in thread", RegexOption.IGNORE_CASE).containsMatchIn(result.body)
 
     fun count(result: ApiResult): Int? =
         ResponseSpec.integerField(result.json, "count")

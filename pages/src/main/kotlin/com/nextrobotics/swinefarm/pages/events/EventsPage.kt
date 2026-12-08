@@ -92,8 +92,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun resetFilters(label: String) = filterButton(label).click()
 
-    fun countLine(): String? = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true))
-        .firstVisible()?.innerText()?.trim()
+    fun countLine(): String? = countLocator().takeIf { it.isVisible }?.innerText()?.trim()
+
+    private fun countLocator(): Locator = page.getByText(COUNT_LINE).filter(Locator.FilterOptions().setVisible(true)).first()
 
     fun falsePositiveRate(vietnamese: Boolean): String? =
         readMetricValue(page.getByText(if (vietnamese) RATE_VI else RATE_EN, Page.GetByTextOptions().setExact(true)).first())
@@ -168,7 +169,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun status(detection: String): String? = columnLines(rowForDetection(detection), STATUS).singleOrNull()
 
     private fun selectWithOption(label: String): Locator =
-        page.locator("select").filter(Locator.FilterOptions().setHas(
+        page.locator("select:visible").filter(Locator.FilterOptions().setHas(
             page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true).setIncludeHidden(true)),
         )).first()
 
@@ -324,7 +325,271 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun viewLink(row: Locator): Locator =
         row.getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(VIEW_NAME)).first()
 
+    data class Count(val from: Int, val to: Int, val total: Int)
+    data class Metric(val label: String, val value: String, val icon: Boolean, val color: CssColor.Rgba)
+    data class Row(val id: String, val code: String, val values: List<String>)
+    data class ListResponse(val query: Map<String, List<String>>, val result: com.nextrobotics.swinefarm.core.base.ApiResult)
+
+    fun heading(vietnamese: Boolean = false): Boolean = appears(
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(
+            if (vietnamese) "Hộp thư sự kiện AI" else "AI Event Inbox",
+        ).setExact(true)), 10_000,
+    )
+
+    fun textVisible(text: String): Boolean =
+        page.getByText(text, Page.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun hasButton(name: String): Boolean =
+        filterButton(name).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun filterLabels(): List<String> =
+        page.locator("label").allInnerTexts().map(String::trim)
+
+    fun filterButtonColors(name: String): Colors = colors(filterButton(name))
+    fun filterIconClasses(name: String): Set<String> {
+        val icon = filterButton(name).locator("svg").first()
+        return if (icon.isVisible) icon.getAttribute("class").orEmpty().split(' ').toSet() else emptySet()
+    }
+
+    data class ColumnStyle(val background: CssColor.Rgba, val color: CssColor.Rgba, val uppercase: Boolean)
+
+    fun columnStyles(): List<ColumnStyle> = page.getByRole(AriaRole.COLUMNHEADER).all().map { header ->
+        ColumnStyle(effectiveBackground(header), colorOf(header, "color"),
+            header.innerText().trim().let { it == it.uppercase(java.util.Locale.ROOT) })
+    }
+
+    fun advancedFilterCount(): Int {
+        val first = selectWithOption("All Types")
+        if (!first.isVisible) return 0
+        return first.evaluate(
+            """e => {
+                const row = e.getBoundingClientRect();
+                return [...document.querySelectorAll('select')].filter(s => {
+                    const box = s.getBoundingClientRect();
+                    return box.width > 0 && box.height > 0 && box.top < row.bottom && box.bottom > row.top;
+                }).length;
+            }""",
+        ).let { (it as Number).toInt() }
+    }
+
+    fun primaryFilterBoxes(filter: String, reset: String) = listOf(
+        boxOf(selectWithOption("All Severity")), boxOf(selectWithOption("All Status")),
+        boxOf(filterButton(filter)), boxOf(filterButton(reset)),
+    )
+
+    fun advancedFilterBoxes(options: List<String>) = options.map { boxOf(selectWithOption(it)) }
+
+    fun countAndSortBoxes(sort: String) = boxOf(countLocator()) to boxOf(selectWithOption(sort))
+
+    fun footerBoxes(bulk: String, firstPage: String) = boxOf(bulkButton(bulk)) to boxOf(filterButton(firstPage))
+
+    fun metrics(): List<Metric> = summaryHeadings().all().map { value ->
+        val card = value.locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
+        Metric(
+            card.locator("p").first().visibleLines().singleOrNull().orEmpty(),
+            value.innerText().trim(),
+            card.locator("svg").first().isVisible,
+            colorOf(value, "color"),
+        )
+    }
+
+    fun metricBoxes() = summaryHeadings().all().map { boxOf(it.locator("xpath=ancestor::*[contains(@class,'rounded')][1]")) }
+
+    fun count(): Count? {
+        val match = COUNT_LINE.matcher(countLine() ?: return null)
+        if (!match.matches()) return null
+        fun number(group: Int) = match.group(group).filter(Char::isDigit).toInt()
+        return Count(number(1), number(2), number(3))
+    }
+
+    fun selectedCount(): Int = dataRows().locator("input[type=checkbox]:checked").count()
+
+    fun selectedIds(): Set<String> = dataRows().filter(Locator.FilterOptions().setHas(page.locator("input[type=checkbox]:checked")))
+        .all().mapNotNull { codeLink(it).getAttribute("href")?.substringAfterLast('/') }.toSet()
+
+    fun rowId(marker: String): String? = codeLink(rowForDetection(marker)).getAttribute("href")?.substringAfterLast('/')
+
+    fun confirmOnlyFixturePage(markers: Set<String>): Boolean = rows().let { rows ->
+        rows.size == markers.size && rows.map { it.values[6] }.toSet() == markers
+    }
+
+    fun selectionCounter(): Pair<Int, CssColor.Rgba>? {
+        val counter = page.getByText(SELECTION_COUNTER).filter(Locator.FilterOptions().setVisible(true)).first()
+        if (!counter.isVisible) return null
+        val amount = SELECTION_COUNTER.matcher(counter.innerText())
+        return if (amount.find()) amount.group(1).toInt() to colorOf(counter, "color") else null
+    }
+
+    fun columns(): List<String> = page.getByRole(AriaRole.COLUMNHEADER).allInnerTexts().map(String::trim)
+
+    fun rows(): List<Row> {
+        val records = dataRows().evaluateAll(
+            """rows => rows.filter(row => row.getClientRects().length).flatMap(row => {
+                const link = row.querySelector('a[href^="/events/"]');
+                return link ? [[link.getAttribute('href').split('/').at(-1), link.innerText.trim(),
+                    [...row.querySelectorAll('td')].map(cell => cell.innerText.trim())]] : [];
+            })""",
+        ) as List<*>
+        return records.map { record ->
+            val columns = record as List<*>
+            Row(columns[0].toString(), columns[1].toString(), (columns[2] as List<*>).map(Any?::toString))
+        }
+    }
+
+    fun movePointerOffFilters() = page.mouse().move(0.0, 0.0)
+
+    fun captureList(expected: Map<String, String>, absent: Set<String>, action: () -> Unit): ListResponse? {
+        var response: com.microsoft.playwright.Response? = null
+        val requested = mutableSetOf<com.microsoft.playwright.Request>()
+        val start = java.util.function.Consumer<com.microsoft.playwright.Request> { request ->
+            if (request.method() == "GET" && apiPath(request.url()) == "/api/events") {
+                val query = listQuery(request.url())
+                if (expected.all { (key, value) -> query[key] == listOf(value) } && absent.none(query::containsKey)) {
+                    requested.add(request)
+                }
+            }
+        }
+        val finished = java.util.function.Consumer<com.microsoft.playwright.Response> {
+            if (it.request() in requested && response == null) response = it
+        }
+        page.onRequest(start)
+        page.onResponse(finished)
+        try {
+            action()
+            if (!waitUntil(5_000) { response != null }) return null
+            val received = response ?: return null
+            return ListResponse(listQuery(received.url()),
+                com.nextrobotics.swinefarm.core.base.ApiResult(received.status(), received.text()))
+        } finally {
+            page.offRequest(start)
+            page.offResponse(finished)
+        }
+    }
+
+    private fun listQuery(url: String): Map<String, List<String>> =
+        java.net.URI(url).rawQuery.orEmpty().split('&').mapNotNull { parameter ->
+            val key = parameter.substringBefore('=')
+            if (key !in LIST_QUERY) return@mapNotNull null
+            key to java.net.URLDecoder.decode(parameter.substringAfter('=', ""), Charsets.UTF_8)
+        }.groupBy({ it.first }, { it.second })
+
+    fun paging(name: String): ButtonState = stateOf(filterButton(name))
+    fun pageNumbers(): List<String> = page.getByRole(
+        AriaRole.BUTTON, Page.GetByRoleOptions().setName(PAGE_NUMBER),
+    ).allInnerTexts()
+
+    fun clickPage(name: String) = filterButton(name).click()
+
+    fun rowSelectionColors(marker: String): Pair<CssColor.Rgba, CssColor.Rgba> {
+        val row = rowForDetection(marker)
+        return colorOf(row, "background-color") to colorOf(row.locator("input[type=checkbox]"), "accent-color")
+    }
+
+    fun selectRow(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX).check()
+    fun selectPageRows() = page.getByRole(AriaRole.COLUMNHEADER)
+        .getByRole(AriaRole.CHECKBOX).check()
+
+    fun bulkLabelVisible(): Boolean = page.getByText(BULK_LABEL)
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun bulkActionVisible(name: String): Boolean = bulkButton(name).first().isVisible
+
+    fun bulkState(name: String): ButtonState = stateOf(bulkButton(name))
+    fun bulkChange(name: String) = bulkButton(name).click()
+
+    fun rowActionNames(marker: String): List<String> =
+        column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button,a")?.evaluateAll(
+            "els => els.map(e => e.title || e.getAttribute('aria-label') || e.innerText.trim())",
+        ).let { it as? List<*> }.orEmpty().map { it.toString() }
+
+    fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
+
+    fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
+    fun attemptDisabledBulk(name: String) = clickPointer(bulkButton(name))
+
+    fun rowTooltip(marker: String, name: String): String? {
+        val action = button(rowForDetection(marker), name)
+        action.hover()
+        return action.getAttribute("title") ?: page.getByRole(AriaRole.TOOLTIP).first().visibleLines().singleOrNull()
+    }
+
+    fun rowContextHasReset(marker: String): Boolean {
+        rowForDetection(marker).click(Locator.ClickOptions().setButton(com.microsoft.playwright.options.MouseButton.RIGHT))
+        return page.getByRole(AriaRole.MENUITEM).filter(Locator.FilterOptions().setHasText("Reset to New")).first().isVisible
+    }
+
+    fun dialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
+
+    fun viewAt(index: Int) = viewLink(dataRows().nth(index)).click()
+    fun codeAt(index: Int) = codeLink(dataRows().nth(index)).click()
+    fun browserBack() { page.goBack() }
+
+    fun noteLines(marker: String): List<String> =
+        column(rowForDetection(marker), setOf("NOTE"))?.evaluate(
+            """el => {
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                const lines = new Map();
+                const visible = [...el.querySelectorAll('*'), el].filter(e => {
+                    const s = getComputedStyle(e); return s.overflowY === 'hidden' || s.overflowY === 'clip';
+                }).map(e => e.getBoundingClientRect());
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    for (let i = 0; i < node.length; i++) {
+                        const range = document.createRange();
+                        range.setStart(node, i); range.setEnd(node, i + 1);
+                        const r = range.getBoundingClientRect();
+                        if (!r.width || visible.some(v => r.top >= v.bottom - 1 || r.bottom <= v.top + 1)) continue;
+                        lines.set(r.top, (lines.get(r.top) || '') + node.data[i]);
+                    }
+                }
+                return [...lines.values()].map(s => s.trim()).filter(Boolean);
+            }""",
+        ).let { it as? List<*> }.orEmpty().map { it.toString() }
+
+    fun codeFont(marker: String): String =
+        codeLink(rowForDetection(marker)).evaluate("e => getComputedStyle(e).fontFamily").toString()
+
+    fun codeColor(marker: String): CssColor.Rgba = colorOf(codeLink(rowForDetection(marker)), "color")
+
+    fun cameraHasIcon(marker: String): Boolean =
+        column(rowForDetection(marker), setOf("CAMERA"))?.locator("svg")?.first()?.isVisible == true
+
+    fun scrollTableToActions(): Boolean = table().evaluate(
+        """e => {
+            for (let box = e.parentElement; box && box !== document.body; box = box.parentElement) {
+                if (!/auto|scroll/.test(getComputedStyle(box).overflowX) || box.scrollWidth <= box.clientWidth) continue;
+                box.scrollLeft = box.scrollWidth;
+                const actions = e.querySelector('thead th:last-child').getBoundingClientRect();
+                return box.scrollLeft > 0 && actions.right <= box.getBoundingClientRect().right + 1;
+            }
+            return false;
+        }""",
+    ) == true
+
+    fun tapResolved(marker: String) = button(rowForDetection(marker), RESOLVED).tap()
+    fun tapEventCode(marker: String) = codeLink(rowForDetection(marker)).tap()
+
+    private fun table(): Locator = page.getByRole(AriaRole.TABLE).first()
+
+    private fun bulkButton(name: String): Locator = filterButton(name)
+        .filter(Locator.FilterOptions().setHasText(name))
+
+    private fun clickPointer(action: Locator) {
+        action.scrollIntoViewIfNeeded()
+        val box = boxOf(action) ?: return
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+
+    private fun apiPath(url: String): String = com.nextrobotics.swinefarm.core.utils.NetworkRecorder.pathOf(url)
+
     companion object {
+        private val BULK_LABEL = Pattern.compile("^Bulk(?: actions?)?:?$", Pattern.CASE_INSENSITIVE)
+        private val SELECTION_COUNTER = Pattern.compile("""·\s*(\d+)\s+(?:selected|đã chọn)""", Pattern.CASE_INSENSITIVE)
+        private val PAGE_NUMBER = Pattern.compile("^\\d+$")
+        private val LIST_QUERY = setOf("limit", "offset", "severity", "status", "eventType", "zone", "camera", "cameraId",
+            "sort", "sortBy", "sortOrder", "from", "to", "startTime", "endTime", "timeRange")
+
         const val PATH = "/events"
         const val RESOLVED = "Resolved"
         const val FALSE_POSITIVE = "False Positive"
@@ -336,7 +601,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private const val FIRST_PAGE = "First page"
         private const val NEXT_PAGE = "Next"
         private val TIME = setOf("TIME", "THỜI GIAN")
-        private val COUNT_LINE = Pattern.compile("""^\s*\d+\s*[–-]\s*\d+\s*/\s*\d[\d,. ]*(?:\s+\p{L}.*)?$""")
+        private val COUNT_LINE = Pattern.compile("""^\s*(\d+)\s*[–-]\s*(\d+)\s*/\s*(\d[\d,. ]*)(?:\s+\p{L}.*)?$""")
         private val SUMMARY_VALUE = Pattern.compile("""^\s*(?:—|\d[\d,. ]*%?)\s*$""")
         private val EVENT_TYPE = setOf("EVENT TYPE", "LOẠI SỰ KIỆN")
         private val ZONE = setOf("ZONE", "KHU VỰC")

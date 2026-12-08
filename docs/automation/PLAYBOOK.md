@@ -63,7 +63,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Camera Wall
 
-- [PB-046] Xác minh mã, trạng thái và Edge của camera trước lượt chạy Camera Wall. Theo dõi Network từ trước khi đổi ngôn ngữ. Kiểm request lúc bắt đầu, kể cả khi chưa có response, cùng định danh document cho từng lần đổi. Với phát hình trong ô, chỉ tính khi video có khung hình đã giải mã và thời gian phát tăng. Phạm vi TCWALL_001–007. Khảo sát API ngày 08/12/2026 có 12 camera Online và `items[].edgeDevice` đều null. Các lượt cần camera Online có hình và camera Offline đã gán Edge còn chờ dev.
+- [PB-046] Xác minh mã, trạng thái và Edge của camera trước lượt chạy Camera Wall. Theo dõi Network từ trước khi đổi ngôn ngữ. Kiểm request lúc bắt đầu, kể cả khi chưa có response, cùng định danh document cho từng lần đổi. Với phát hình trong ô, chỉ tính khi video có khung hình đã giải mã và thời gian phát tăng. Phạm vi TCWALL_001–007. Ngày 08/12/2026, khảo sát đầu có 12 camera Online. Lượt 16:03 xác minh được đúng hai mã từ cấu hình nguồn đã đăng ký. Web và API có 11 camera Online, 1 Offline, tất cả chưa gán Edge. Thêm mã vào cấu hình cục bộ rồi chạy với `:tests:test --rerun` để buộc Gradle lấy kết quả mới. Bằng chứng và các điều kiện chạy tiếp ở `handoff/TCWALL_001_007.md`.
 
 ## Điện thoại
 

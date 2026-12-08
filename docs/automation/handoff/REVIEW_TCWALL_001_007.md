@@ -1,6 +1,6 @@
 # Review TCWALL_001_007
 
-Commit code `8e4d34f5bebc3201b9bcefae9b04c2f8998fef78` · 08/12/2026 · **Đạt** review automation. Lượt cuối có **0 Pass · 0 Fail · 0 Skip · 7 Blocked** do fixture trước bước 1.
+Commit code `8e4d34f5bebc3201b9bcefae9b04c2f8998fef78` · 08/12/2026 · **Đạt** review automation. Lượt chạy lại sau khi xác minh hai mã có **0 Pass · 0 Fail · 0 Skip · 7 Blocked** vì camera Online chưa gán Edge.
 
 ## Lượt 1 — đối chiếu Testcases
 
@@ -115,3 +115,18 @@ Compile `:tests:compileTestKotlin` đạt. Lượt code kết thúc lúc 15:04:1
 Allure xác nhận đủ bảy mã trong cả hai lượt. Cả bảy dừng trước bước 1 do thiếu `SF_TCWALL_ONLINE_CAMERA_ID`. Bảng bước dừng và các điều kiện tiếp theo của lượt 1 còn áp dụng. Không có ca Fail để lặp lại hai lần. Các bước UI/API nằm sau pre-condition còn chờ chạy trên fixture thật.
 
 **Kết luận Đạt.** R1–R6 đã xử lý. Dev cấp hai mã camera khác nhau, cả hai có Edge, một Online có hình và một Offline ổn định. Nếu cần thao tác vật lý để giữ trạng thái Offline, phối hợp dev trước lượt chạy. Riêng TCWALL_001 còn chờ xác nhận nguyên văn phụ đề EN ở bước 2 và tên trường trạng thái API ở bước 7. Chạy lại theo package và tag khi đủ dữ liệu. Với một ca Fail, chạy lại riêng ca đó thêm hai lần trên cùng hash và ghi đúng bước sai Expected.
+
+## Lượt 4 — xác minh fixture và chạy lại
+
+Commit kiểm `5b3b0fd03851e5f7b0545a4ad6bb64c0dc73d016` · **Đạt** review automation. Diff so với `f850ebd` chỉ cập nhật playbook, trạng thái và bàn giao. Đọc độc lập cột A và `Testcases!A219:I225` lúc 16:02 GMT+7, nội dung bảy ca khớp lượt 1. Lượt code kết thúc 16:05:40 GMT+7 trước khi review dùng tài khoản chung. Compile đạt. Dùng `--rerun` để thực thi test với cấu hình fixture hiện tại.
+
+| Lượt | Giờ ca đầu đến ca cuối GMT+7 | Pass | Fail | Skip | Blocked |
+|---|---|---:|---:|---:|---:|
+| Package `com.nextrobotics.swinefarm.tests.wall.*` | 16:08:03–16:08:27 | 0 | 0 | 0 | 7 |
+| Tag `TCWALL` | 16:08:31–16:08:55 | 0 | 0 | 0 | 7 |
+
+Allure xác nhận cả bảy ca tìm đến bước xác minh camera Online và dừng trước bước 1 tại điều kiện Edge. Hai secret scan tự động và lần quét riêng trước commit review đạt với bốn khóa mật khẩu. Không có ca Fail để chạy lại hai lần.
+
+Khảo sát độc lập chỉ đọc lúc 16:09:07–16:09:25 GMT+7. `GET /api/cameras` trả 200 và có đúng một bản ghi cho mỗi mã fixture đã cấu hình. Tổng 12 camera gồm 11 Online và 1 Offline. Số camera gán Edge là 0. `items[].status` và `items[].streamStatus` bằng nhau trên 12 bản ghi. Giá trị từ trường `status` khớp nhãn `Trực tuyến` và `Ngoại tuyến` trong bảng của `Màn hình camera` như Rin xác nhận. Dữ liệu quan sát chưa phân biệt được trường frontend dùng để render. Trong 10 giây quan sát camera Online, không thấy nút Play hoặc video phát với khung hình đã giải mã. Điều kiện fixture của TCWALL_006 còn thiếu nên chưa kết luận lỗi sản phẩm. Phụ đề EN quan sát thấy `Live view of all cameras` và còn chờ xác nhận ở TCWALL_001 bước 2. Diff bàn giao và báo cáo không chứa chuỗi RTSP hoặc giá trị bí mật.
+
+Đã cấu hình hai mã và dùng trường trạng thái `status` theo kết quả đối chiếu web. Dev cần gán Edge và xác nhận luồng Online có hình, duy trì camera Offline ổn định theo Testcases. Khi fixture đủ điều kiện, chạy lại package/tag và chạy thêm hai lần cho từng ca Fail.

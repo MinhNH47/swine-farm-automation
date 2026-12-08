@@ -13,7 +13,7 @@ Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**,
 | TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
 | TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
-| TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · review `9ffbdee` | Chưa |
+| TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -32,7 +32,7 @@ Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/7
 | TCCPB | 236–248 | 13/13 |
 | TCWALL | 219–225 | 7/7 |
 
-Trên nhánh `tcwall`, hai lượt đối chiếu độc lập xác nhận đủ bảy mã và tag `HappyCase`. Compile và secret scan đạt ở lượt cuối. Lượt code chạy package và tag lần lượt 15:03:46–15:03:58 và 15:03:58–15:04:11 GMT+7. Ca đầu và cuối của hai lượt review là 15:05:14–15:05:23 và 15:05:27–15:05:36 GMT+7. Cả bốn lượt chọn đúng bảy ca. [Review TCWALL](handoff/REVIEW_TCWALL_001_007.md)
+Trên nhánh `tcwall`, code và review đối chiếu độc lập đủ bảy mã và tag `HappyCase`. Sau khi thêm hai mã camera vào cấu hình cục bộ, lượt code chạy package và tag lần lượt 16:04:41–16:05:11 và 16:05:11–16:05:40 GMT+7. Lượt review chạy 16:08:03–16:08:27 và 16:08:31–16:08:55 GMT+7. Cả bốn lượt chọn đúng bảy ca. Compile và secret scan đạt. [Review TCWALL](handoff/REVIEW_TCWALL_001_007.md)
 
 ### Thay đổi Expected và việc còn chờ
 
@@ -73,7 +73,7 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCDASH · 001–036 | 03/12/2026 | Đạt trong phạm vi đã kiểm chứng | **0 / 6 / 0 / 30**. Chờ fixture camera, event, phiên đếm và môi trường rỗng. | [Review TCDASH](handoff/REVIEW_TCDASH_001_036.md#lượt-2) |
 | TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | [Review TCEVT lượt 2](handoff/REVIEW_TCEVT_001_033.md#lượt-2) |
 | TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2) |
-| TCWALL · 001–007 | 08/12/2026 | Đạt | **0 / 0 / 0 / 7**. Cả bảy dừng trước bước 1, chờ camera Online có hình và camera Offline ổn định đã gán Edge. 001 còn chờ phụ đề EN ở bước 2 và tên trường trạng thái API ở bước 7. | [Bàn giao TCWALL](handoff/TCWALL_001_007.md), [Review TCWALL lượt 3](handoff/REVIEW_TCWALL_001_007.md) |
+| TCWALL · 001–007 | 08/12/2026 | Đạt | **0 / 0 / 0 / 7**. Đã cấu hình hai mã và xác minh trạng thái qua API và UI. Cả bảy dừng trước bước 1 tại kiểm tra Edge của camera Online. Hai camera chưa gán Edge và khảo sát 10 giây chưa thấy camera Online phát hình. TCWALL_001 còn chờ phụ đề EN ở bước 2. | [Bàn giao TCWALL](handoff/TCWALL_001_007.md), [Review TCWALL lượt 4](handoff/REVIEW_TCWALL_001_007.md) |
 
 Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
 

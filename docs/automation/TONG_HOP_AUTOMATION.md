@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 08/12/2026 · **7 module, 191 TC_ID có code** trên các nhánh cục bộ. `integration/automation` tại `fc2aa50` có **5 module, 145 TC_ID**. TCEVT và TCCPB có thêm 46 TC_ID trên hai nhánh riêng. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB vừa tích hợp. Mốc gộp code `036942c`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Module đã có code
 
@@ -11,12 +11,12 @@ Cập nhật 08/12/2026 · **7 module, 191 TC_ID có code** trên các nhánh c�
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` | Có |
 | TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
-| TCEVT · AI Events | `TCEVT_001–033` | 33 | `tcevt` · `d3a7d9e` | Chưa |
-| TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `tccpb` · `7a3494d` | Chưa · local |
+| TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` | Có |
+| TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
-Ngày 08/12/2026, đối chiếu header `TC_ID` ở dòng 29 và đọc A–I của bảy module. Trên các ref `cb72154`, `d3a7d9e` và `7a3494d`, **191/191** mã khớp cột A, tên hàm `@Test`, tag TC_ID và tiền tố `@DisplayName`. Số mã thiếu, dư và trùng đều bằng 0. [Testcases live](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588)
+Ngày 08/12/2026, đối chiếu header `TC_ID` ở dòng 29 và các dải module trên Testcases live. Trên bản gộp `036942c`, **191/191** mã khớp cột A, tên hàm `@Test`, tag TC_ID và tiền tố `@DisplayName`. Dry run nhận cùng tập mã. Số mã thiếu, dư và trùng đều bằng 0. [Testcases live](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588)
 
 Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/78** mã TCUXUI, TCNAV và TCLANG với sheet. Dry run nhận đủ 78 ca. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
 
@@ -36,6 +36,21 @@ Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/7
 - **TCNAV_004–005** kiểm quay lại đúng đích sau đăng nhập. 004 Pass ở Camera Management. 005 Blocked do thiếu `SF_CAMERA_ID` để tạo event Seed. Kiểm riêng 005 bước 5–6 đã mở đúng FaceID Access Control. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
 - **TCLOG_026** khớp mã và kịch bản. Các bước chưa có automation vẫn theo mục R2. [Review TCLOG lượt 3](handoff/REVIEW_TCLOG_N1_N5.md)
 
+## Kiểm chứng bản gộp TCEVT và TCCPB
+
+Compile, dry run và `:tests:secretScan` đạt ngày 08/12/2026. Bản gộp giữ sidebar 12 mục và các đích đăng nhập từ `749be74`. AI Events dùng mã nghiệp vụ từ `cameraId` hoặc `id` để tìm fixture. Playback vẫn kiểm trường `cameraId` riêng ở TCCPB_003. Phép kiểm cục bộ trên JSON mẫu xác nhận cả hai cách đọc mã.
+
+| Nhóm chạy live | GMT+7 | Pass | Fail | Skip | Blocked |
+|---|---|---:|---:|---:|---:|
+| TCEVT_001–033 | 12:11:27–12:13:43 | 4 | 4 | 0 | 25 |
+| TCCPB_001–013 | 12:13:43–12:14:25 | 0 | 2 | 0 | 11 |
+| Smoke năm module đã tích hợp trước | 12:14:25–12:14:49 | 3 | 2 | 0 | 0 |
+| **Tổng** | **12:11:27–12:14:49** | **7** | **8** | **0** | **36** |
+
+- **TCEVT** Pass 006, 009–010 và 017. Fail 002 bước 3, 6, 8, 018 bước 3, 019 bước 3 và 031 bước 2, cùng các lỗi đã ghi lúc review. Ca Blocked chờ broker, camera thứ hai, nguồn event cô lập hoặc fixture riêng. [Review TCEVT](handoff/REVIEW_TCEVT_001_033.md)
+- **TCCPB** Fail 001 bước 2 và 5, 002 bước 2 và 4. Ngày đang chọn ở bước 4 của 002 còn hiển thị 07/12 khi ngày chạy là 08/12. Chạy 002 trên nhánh gốc `7a3494d` lúc 12:15:33–12:15:58 tái hiện cùng sai lệch. 003–013 chờ khu vực, camera và bản ghi. [Review TCCPB](handoff/REVIEW_TCCPB_001_013.md)
+- **Smoke** TCLOG_003, TCNAV_004 và TCLANG_012 Pass. TCUXUI_029 Fail bước 5 do sidebar dư mục. TCDASH_001 Fail bước 7 và 9 do Console và tên trường API.
+
 ## Kết quả đã ghi nhận
 
 Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận review áp dụng cho code ở hash trong báo cáo. Khi phạm vi trùng nhau, dùng kết quả của ngày chạy mới nhất.
@@ -52,8 +67,8 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCNAV · 009–019 | 03/12/2026 | Đạt với các phụ thuộc đã ghi | **0 / 1 / 0 / 10**. 012 lệch contract `cameraId`. Các ca còn lại chờ fixture hoặc API. | [Review nhóm 2–4](handoff/REVIEW_TCNAV_N2_N4.md#lượt-2) |
 | TCLANG · 001–024 | 03/12/2026 | Đạt | **7 / 11 / 0 / 6**. Lượt cuối kiểm lại 001 và dùng kết quả lượt trước cho 23 ca giữ nguyên. | [Review TCLANG](handoff/REVIEW_TCLANG.md#lượt-3) |
 | TCDASH · 001–036 | 03/12/2026 | Đạt trong phạm vi đã kiểm chứng | **0 / 6 / 0 / 30**. Chờ fixture camera, event, phiên đếm và môi trường rỗng. | [Review TCDASH](handoff/REVIEW_TCDASH_001_036.md#lượt-2) |
-| TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | `git show d3a7d9e:docs/automation/handoff/REVIEW_TCEVT_001_033.md` · lượt 2 |
-| TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | `git show 7a3494d:docs/automation/handoff/REVIEW_TCCPB_001_013.md` · lượt 2 |
+| TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | [Review TCEVT lượt 2](handoff/REVIEW_TCEVT_001_033.md#lượt-2) |
+| TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2) |
 
 Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
 

@@ -1,8 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/automation.
-
-Cập nhật 07/12/2026 · Nhánh tccpb bổ sung Camera Playback từ mốc tích hợp cb72154.
+Cập nhật 08/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -18,16 +16,16 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
-- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Rin đã chốt 019–020 chỉ kiểm 13 trang sau khi bỏ Restricted Zone. Bản automation đã review còn điểm dừng theo phạm vi cũ.
-- TCCPB_001–013 có test trên nhánh tccpb theo Testcases dòng 235–247 ngày 07/12/2026. Phạm vi chạy có Camera Playback desktop, Android Chromium và WebKit iOS. Xem kết quả, fixture và điều kiện còn chờ trong `handoff/TCCPB_001_013.md`.
+- TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Bản sửa 08/12 duyệt 12 trang và các tab ứng dụng trong 019–020. Phần kiểm bằng mắt vẫn theo sheet.
+- TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
-- TCEVT_001–033 có test trên nhánh `tcevt` từ `cb72154`, package `tests.events` và tag `TCEVT`. Lượt riêng của code và review dùng hai worktree. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi tại `handoff/TCEVT_001_033.md` cùng kết quả từng nhóm.
+- TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 
 ### Phạm vi bản tích hợp
 
-Đối chiếu cột A của Testcases ngày 03/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 145 TC_ID duy nhất, kể cả ca gắn tag manual. Kết quả này đo độ đầy đủ của code và khả năng nhận diện test.
+Đối chiếu cột A của Testcases ngày 08/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 191 TC_ID duy nhất, kể cả ca gắn tag `manual`.
 
 | Module | TC_ID có code | Nguồn tích hợp |
 |---|---:|---|
@@ -36,8 +34,10 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 | TCNAV | 19 | tcnav |
 | TCLANG | 24 | tclang |
 | TCDASH | 36 | tcdash |
+| TCEVT | 33 | `tcevt` · merge `ae7117a` |
+| TCCPB | 13 | `tccpb` · merge `036942c` |
 
-Tại mốc đối chiếu 03/12/2026, 46 TC_ID trên sheet nằm ngoài bản gộp này. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Xem bảng tổng hợp để xác định module đã có code trên nhánh riêng và mở hồ sơ của module để xem các bước còn phụ thuộc fixture.
+Mốc tích hợp 03/12 có 145 TC_ID. Bản 08/12 bổ sung 46 TC_ID từ TCEVT và TCCPB. TCLOG_026 vẫn còn phạm vi `partial`. Xem phạm vi và kết quả chạy mới nhất trong [Tổng hợp automation](TONG_HOP_AUTOMATION.md).
 
 Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm
@@ -110,7 +110,7 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 
 Lượt nhóm code trên tccpb có **0 Pass · 2 Fail · 0 Skip · 11 Blocked**. Compile và Secret scan đạt. 001 lệch phụ đề và khung phát khi chưa chọn camera. 002 lệch thông báo player và nhãn lịch khi đổi VI. 012–013 qua bước mở trang và bố cục dọc, chờ fixture bước 3. Khảo sát riêng hai khu vực xác nhận contract GET camera trả `id` ở nơi sheet đòi `cameraId`. Xem mốc giờ GMT+7, từng bước và dữ liệu chạy lại trong `handoff/TCCPB_001_013.md`.
 
-Sau review lượt 1, code đã xử lý R1–R5 về phục hồi workspace, chữ EN sót, hình học điều khiển, nhãn đếm đoạn và mốc Media. Lượt code kiểm lại giữ cùng kết quả nhóm. Chờ xác nhận độc lập trên commit sửa.
+Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi workspace, chữ EN sót, hình học điều khiển, nhãn đếm đoạn và mốc Media. [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2)
 
 ## 5. Quy trình Claude ↔ Codex
 

@@ -177,8 +177,8 @@ class MobileUxUiTest : EventUxUiSupport() {
 
     private fun assertMobileControls(step: Int, checkBrandAndLanguage: Boolean = false) {
         assertAll("Bước $step",
-            { assertTrue(navBar.waitUntil { navBar.menuNames().size >= NavBarPage.MENU_EN.size }, "Chưa tải đủ mục sidebar") },
-            { assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "13 mục theo thứ tự") },
+            { assertTrue(navBar.waitUntil { NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames() }, "Chưa tải mục User Management") },
+            { assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "12 mục theo thứ tự") },
             { assertTrue(navBar.scrollToMobileAccount() && navBar.accountCard().hasLogoutIcon, "Thiếu thẻ tài khoản hoặc icon đăng xuất") },
         )
         if (checkBrandAndLanguage) {

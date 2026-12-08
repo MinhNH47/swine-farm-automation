@@ -75,7 +75,7 @@ class LanguageSessionTest : LanguageTest() {
         loginAs()
         val token = browserToken(1)
         val detail = EventDetailPage()
-        navBar.clickMenu(NavBarPage.MENU_EN[1])
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
         awaitFixture(1, fixture)
         val eventCode = events.eventCode(fixture.detectedObject)
         events.clickViewEvidence(fixture.detectedObject)
@@ -85,15 +85,15 @@ class LanguageSessionTest : LanguageTest() {
 
         navBar.switchLanguage(VI)
         verifyDetail(2, detail, path, eventCode)
-        activeMenu(2, NavBarPage.MENU_VI[1])
+        activeMenu(2, NavBarPage.EVENTS_MENU_VI)
         clearNetwork()
         detail.reload()
         verifyDetail(3, detail, path, eventCode)
         assertFalse(visitedPaths().any { it == DashboardPage.PATH || it == LoginPage.PATH },
             "Bước 3: F5 không đi qua Dashboard hoặc đăng nhập")
 
-        val viUsers = NavBarPage.MENU_VI[7]
-        val enUsers = NavBarPage.MENU_EN[7]
+        val viUsers = NavBarPage.USER_MANAGEMENT_VI
+        val enUsers = NavBarPage.USER_MANAGEMENT_EN
         navBar.clickMenu(viUsers)
         assertTrue(layout.waitUntil(TIMEOUT) { layout.currentPath() == USERS && layout.isHeadingVisible(viUsers) &&
             layout.dataRowCount() > 0 }, "Bước 4: /users ở tiếng Việt và đã tải danh sách")
@@ -114,7 +114,7 @@ class LanguageSessionTest : LanguageTest() {
     @DisplayName("TCLANG_003 Chuyển EN và VI liên tiếp trên AI Events")
     fun TCLANG_003() {
         loginAs()
-        navBar.clickMenu(NavBarPage.MENU_EN[1])
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
         eventsIn(1, vi = false)
         assertTrue(events.waitForRows(), "Bước 1: bảng đã tải trước khi ghi Network")
         val initialConsoleIssues = consoleIssueCount()
@@ -125,7 +125,7 @@ class LanguageSessionTest : LanguageTest() {
         navBar.observeSimultaneousLanguageSelection()
         repeat(20) { navBar.clickLanguage(if (it % 2 == 0) EN else VI) }
         eventsIn(2, vi = true)
-        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 2: 13 tên ở sidebar đều sang VI")
+        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 2: 12 tên ở sidebar đều sang VI")
         assertTrue(events.hasSelectedFilter(ALL_SEVERITY_VI) && events.hasSelectedFilter(ALL_STATUS_VI) &&
             !events.hasSelectedFilter(ALL_SEVERITY_EN), "Bước 2: bộ lọc ở VI và mất nhãn EN")
         assertEquals(document, layout.documentIdentity(), "Bước 2: giữ document sau 20 lượt bấm")
@@ -200,7 +200,7 @@ class LanguageSessionTest : LanguageTest() {
         navBar.switchLanguage(VI)
         dashboardIn(1, vi = true)
         sidebarIn(1, vi = true)
-        navBar.clickMenu(NavBarPage.MENU_VI[1])
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_VI)
         eventsIn(2, vi = true)
         selected(2, vi = true)
         layout.watchRenderedText(EVENTS_EN)
@@ -214,8 +214,8 @@ class LanguageSessionTest : LanguageTest() {
         }, "Bước 4: Camera Management mở ở VI")
 
         openNewTab()
-        layout.navigate(NavBarPage.KNOWN_PATHS.getValue(NavBarPage.MENU_EN[2]))
-        assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(NavBarPage.MENU_VI[2]) }, "Bước 5: tab mới mở Camera Wall ở VI")
+        layout.navigate(NavBarPage.KNOWN_PATHS.getValue(NavBarPage.WALL_MENU_EN))
+        assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(NavBarPage.WALL_MENU_VI) }, "Bước 5: tab mới mở Camera Wall ở VI")
         sidebarIn(5, vi = true)
 
         restartChromiumProfile()
@@ -240,7 +240,7 @@ class LanguageSessionTest : LanguageTest() {
         navBar.switchLanguage(VI)
         dashboardIn(1, vi = true)
         activeMenu(1, NavBarPage.MENU_VI.first())
-        navBar.clickMenu(NavBarPage.MENU_VI[1])
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_VI)
         eventsIn(2, vi = true)
         events.reload()
         eventsIn(3, vi = true)
@@ -288,7 +288,9 @@ class LanguageSessionTest : LanguageTest() {
         switchToTab(1)
         assertTrue(layout.waitUntil(CROSS_TAB_TIMEOUT) { layout.currentPath() == EventsPage.PATH &&
             layout.isHeadingVisible(EVENTS_VI) && events.hasSelectedFilter(ALL_SEVERITY_VI) &&
-            navBar.menuNames() == NavBarPage.MENU_VI }, "Bước 2: tab B tự chuyển VI, giữ trang AI Events")
+            navBar.menuNames() == NavBarPage.MENU_VI }) {
+            "Bước 2: tab B giữ trang AI Events và đủ 12 mục VI, thực tế sidebar ${navBar.menuNames()}"
+        }
         assertFalse(events.hasSelectedFilter(ALL_SEVERITY_EN), "Bước 2: không lẫn bộ lọc EN")
         assertEquals(tabB, layout.documentIdentity(), "Bước 2: tab B không reload")
         selected(2, vi = true)
@@ -330,10 +332,10 @@ class LanguageSessionTest : LanguageTest() {
         sidebarIn(4, vi = false, on = nav)
         switchColors(4, vi = false, on = nav)
         openBell(5, vi = false, on = EventBellPage(tab))
-        for (index in listOf(1, 4, 7)) {
-            val menu = NavBarPage.MENU_EN[index]
+        val pages = listOf(NavBarPage.EVENTS_MENU_EN, NavBarPage.CAMERA_MANAGEMENT_EN, NavBarPage.USER_MANAGEMENT_EN)
+        for (menu in pages) {
             nav.clickMenu(menu)
-            val title = if (index == 1) EVENTS_EN else menu
+            val title = if (menu == NavBarPage.EVENTS_MENU_EN) EVENTS_EN else menu
             assertTrue(app.waitUntil(TIMEOUT) { app.isHeadingVisible(title) }, "Bước 6: $menu mở ở EN")
             assertEquals(NavBarPage.KNOWN_PATHS[menu], app.currentPath(), "Bước 6: đúng đường dẫn $menu")
             assertDefaultStorage(6, login)

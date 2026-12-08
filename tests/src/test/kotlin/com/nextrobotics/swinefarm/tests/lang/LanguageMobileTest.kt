@@ -59,7 +59,7 @@ class LanguageMobileTest : LanguageTest() {
         val document = layout.documentIdentity()
         navBar.tapLanguage(VI)
         sidebarIn(4, vi = true)
-        assertTrue(NavBarPage.MENU_VI[1] in navBar.menuNames(), "Bước 4: sidebar có Sự kiện AI")
+        assertTrue(NavBarPage.EVENTS_MENU_VI in navBar.menuNames(), "Bước 4: sidebar có Sự kiện AI")
         assertEquals(document, layout.documentIdentity(), "Bước 4: đổi VI không tải lại document")
 
         navBar.tapMenu(NavBarPage.MENU_VI.first())
@@ -106,23 +106,23 @@ class LanguageMobileTest : LanguageTest() {
         assertTrue(layout.visibleHeadingFits(PIG_SESSIONS_VI), "Bước 4: tiêu đề dài dưới cùng nằm trọn viewport")
 
         openDrawer(5)
-        navBar.tapMenu(NavBarPage.MENU_VI[1])
+        navBar.tapMenu(NavBarPage.EVENTS_MENU_VI)
         drawerClosed(6)
         eventsIn(6, vi = true)
         assertTrue(events.waitForRows(), "Bước 6: trang Sự kiện AI đã tải dữ liệu")
         assertTrue(events.summaryLabelsFit(), "Bước 6: bốn nhãn box Sự kiện AI vừa khung và không chồng số")
         contentFits(6)
         openDrawer(7)
-        navBar.tapMenu(NavBarPage.MENU_VI[7])
+        navBar.tapMenu(NavBarPage.USER_MANAGEMENT_VI)
         drawerClosed(8)
         assertTrue(layout.waitUntil(TIMEOUT) { layout.currentPath() == USERS &&
-            layout.isHeadingVisible(NavBarPage.MENU_VI[7]) }, "Bước 8: User Management mở ở VI")
+            layout.isHeadingVisible(NavBarPage.USER_MANAGEMENT_VI) }, "Bước 8: User Management mở ở VI")
         contentFits(8)
 
         layout.setViewport(PORTRAIT_HEIGHT, PORTRAIT_WIDTH)
         assertTrue(layout.viewportMatches(PORTRAIT_HEIGHT, PORTRAIT_WIDTH), "Bước 9: viewport xoay ngang")
         drawerClosed(9)
-        assertTrue(layout.isHeadingVisible(NavBarPage.MENU_VI[7]), "Bước 9: trang /users giữ ngôn ngữ VI")
+        assertTrue(layout.isHeadingVisible(NavBarPage.USER_MANAGEMENT_VI), "Bước 9: trang /users giữ ngôn ngữ VI")
         contentFits(9)
         openDrawer(10)
         navBar.scrollToAccountCard()
@@ -131,8 +131,8 @@ class LanguageMobileTest : LanguageTest() {
 
         navBar.tapLanguage(EN)
         sidebarIn(11, vi = false)
-        assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "Bước 11: đủ 13 nhãn EN")
-        assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(NavBarPage.MENU_EN[7]) },
+        assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "Bước 11: đủ 12 nhãn EN")
+        assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(NavBarPage.USER_MANAGEMENT_EN) },
             "Bước 11: trang /users đã đổi sang EN")
         portrait()
         assertTrue(layout.viewportMatches(PORTRAIT_WIDTH, PORTRAIT_HEIGHT), "Bước 12: xoay về viewport dọc")
@@ -158,7 +158,7 @@ class LanguageMobileTest : LanguageTest() {
     }
 
     private fun localizedMenuFits(step: Int) {
-        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước $step: đủ 13 nhãn VI với đúng thứ tự")
+        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước $step: đủ 12 nhãn VI với đúng thứ tự")
         assertTrue(navBar.menuItemsClipped(allowWrapping = true).isEmpty(), "Bước $step: các nhãn không bị cắt hoặc chồng mục khác")
     }
 

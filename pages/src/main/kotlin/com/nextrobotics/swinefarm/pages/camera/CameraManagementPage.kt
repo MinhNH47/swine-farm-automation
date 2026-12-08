@@ -50,6 +50,15 @@ class CameraManagementPage : BasePage() {
 
     fun hasCamera(cameraId: String): Boolean = cameraRow(cameraId).isVisible
 
+    fun isCameraTableVisible(): Boolean = tables().filter(Locator.FilterOptions().setHas(
+        page.getByRole(AriaRole.COLUMNHEADER, Page.GetByRoleOptions().setName(CAMERA_HEADER)),
+    )).first().isVisible
+
+    fun hasErrorMessage(): Boolean =
+        page.getByRole(AriaRole.ALERT).filter(Locator.FilterOptions().setHasText(ERROR_ALERT))
+            .or(page.getByText(CAMERA_LOAD_ERROR)).or(page.locator("[data-type='error']"))
+            .filter(Locator.FilterOptions().setVisible(true)).first().isVisible || layout.showsAccessDenied()
+
     fun total(): Int? {
         val label = page.getByText(TOTAL_LABEL, Page.GetByTextOptions().setExact(true))
         if (!label.isVisible) return layout.metricNumber(TOTAL_LABEL_EN)
@@ -80,7 +89,7 @@ class CameraManagementPage : BasePage() {
     }
 
     fun tableScrollsWithinContainer(): Boolean {
-        val table = page.getByRole(AriaRole.TABLE).first()
+        val table = tables().first()
         if (!table.isVisible) return false
         return table.evaluate(
             """table => {
@@ -97,6 +106,8 @@ class CameraManagementPage : BasePage() {
             page.getByText(cameraId, Page.GetByTextOptions().setExact(true))
                 .or(page.getByRole(AriaRole.CELL, Page.GetByRoleOptions().setName(cameraId).setExact(true))),
         ))
+
+    private fun tables(): Locator = page.getByRole(AriaRole.TABLE)
 
     fun dialogOpen(): Boolean = dialog().isVisible
 
@@ -131,6 +142,12 @@ class CameraManagementPage : BasePage() {
         const val DELETE_TITLE = "Xoá camera này?"
         private const val TOTAL_LABEL = "Tổng camera"
         private const val TOTAL_LABEL_EN = "Total Cameras"
+        private val CAMERA_HEADER = Pattern.compile("^Camera$", Pattern.CASE_INSENSITIVE)
+        private val ERROR_ALERT = Pattern.compile("\\b(?:error|failed|unable|could not|denied|forbidden)\\b", Pattern.CASE_INSENSITIVE)
+        private val CAMERA_LOAD_ERROR = Pattern.compile(
+            "(?:failed|unable|could not) to (?:load|fetch) (?:the )?cameras?|error (?:loading|fetching) (?:the )?cameras?",
+            Pattern.CASE_INSENSITIVE,
+        )
         private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*)?[\d,.]+\s+camera(?:s)?$""", Pattern.CASE_INSENSITIVE)
         private val NUMBER = Regex("""\d[\d,.]*""")

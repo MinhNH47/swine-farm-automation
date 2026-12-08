@@ -464,24 +464,34 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val INACTIVE_TEXT = "#CAD5E2"
         const val COLLAPSED_MAX_WIDTH = 120.0
         const val PRODUCT_NAME = "CP Swine Farm System"
+        const val MAIN_MENU_COUNT = 7
+        const val EVENTS_MENU_EN = "AI Events"
+        const val EVENTS_MENU_VI = "Sự kiện AI"
+        const val WALL_MENU_EN = "Camera Wall"
+        const val WALL_MENU_VI = "Màn hình camera"
+        const val CAMERA_MANAGEMENT_EN = "Camera Management"
+        const val USER_MANAGEMENT_EN = "User Management"
+        const val USER_MANAGEMENT_VI = "Quản lý người dùng"
+        const val FACEID_MENU_VI = "Kiểm soát FaceID"
+        const val PPE_MENU_VI = "Tuân thủ PPE"
 
         val MENU_EN = listOf(
-            "Dashboard", "AI Events", "Camera Wall", "Camera Playback", "Camera Management", "Edge Devices",
-            "AI Model Library", "User Management",
+            "Dashboard", EVENTS_MENU_EN, WALL_MENU_EN, "Camera Playback", CAMERA_MANAGEMENT_EN, "Edge Devices",
+            USER_MANAGEMENT_EN,
             "FaceID Access Control", "Face Monitoring", "Vehicle Access Control", "Pig Counting", "PPE Compliance",
         )
         val MENU_VI = listOf(
-            "Bảng điều khiển", "Sự kiện AI", "Màn hình camera", "Xem lại camera", "Quản lý camera", "Thiết bị Edge",
-            "Thư viện mô hình AI", "Quản lý người dùng",
-            "Kiểm soát FaceID", "Giám sát khuôn mặt", "Kiểm soát xe", "Đếm heo", "Tuân thủ PPE",
+            "Bảng điều khiển", EVENTS_MENU_VI, WALL_MENU_VI, "Xem lại camera", "Quản lý camera", "Thiết bị Edge",
+            USER_MANAGEMENT_VI,
+            FACEID_MENU_VI, "Giám sát khuôn mặt", "Kiểm soát xe", "Đếm heo", PPE_MENU_VI,
         )
         const val GROUP_EN = "APPLICATIONS"
         const val GROUP_VI = "ỨNG DỤNG"
 
         /** Đường dẫn đã biết của các mục (theo TC). */
         val KNOWN_PATHS = mapOf(
-            "Dashboard" to "/", "AI Events" to "/events", "Camera Wall" to "/camera-wall",
-            "Camera Playback" to "/playback", "Camera Management" to "/camera-management", "User Management" to "/users",
+            "Dashboard" to "/", EVENTS_MENU_EN to "/events", WALL_MENU_EN to "/camera-wall",
+            "Camera Playback" to "/playback", CAMERA_MANAGEMENT_EN to "/camera-management", USER_MANAGEMENT_EN to "/users",
             "FaceID Access Control" to "/applications/faceid-access-control",
         )
 

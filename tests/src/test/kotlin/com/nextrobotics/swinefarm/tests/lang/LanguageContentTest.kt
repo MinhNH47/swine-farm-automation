@@ -33,11 +33,11 @@ class LanguageContentTest : LanguageTest() {
         val product = NavBarPage.PRODUCT_NAME
         assertEquals(product, navBar.productName()?.text, "Bước 1: tên sản phẩm ở sidebar giữ nguyên")
         dashboardIn(2, vi = true)
-        val menu = NavBarPage.MENU_VI
-        assertTrue(menu[8] in navBar.menuNames() && menu[12] in navBar.menuNames(),
+        val menu = navBar.menuNames()
+        assertTrue(NavBarPage.FACEID_MENU_VI in menu && NavBarPage.PPE_MENU_VI in menu,
             "Bước 3: nhóm ứng dụng giữ thuật ngữ FaceID và PPE")
 
-        navBar.clickMenu(menu[8])
+        navBar.clickMenu(NavBarPage.FACEID_MENU_VI)
         assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(FACEID_VI) }, "Bước 4: tiêu đề Kiểm soát cổng FaceID")
         layout.selectApplicationTab(FACEID_VERIFY_TAB_VI)
         assertTrue(layout.waitUntil(TIMEOUT) { layout.sectionHasButtons(FACEID_SETUP_VI, PIPELINE_BUTTONS) },
@@ -173,13 +173,13 @@ class LanguageContentTest : LanguageTest() {
         assertTrue(loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN)), "Bước 3: đăng nhập ở VI")
         dashboardIn(3, vi = true)
         sidebarIn(3, vi = true)
-        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 3: đủ 13 nhãn VI đúng thứ tự")
+        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 3: đủ 12 nhãn VI đúng thứ tự")
         val icons = navBar.menuIconShapes()
-        assertTrue(icons.size == 13 && icons.none(String::isBlank), "Bước 3: mỗi mục có icon")
+        assertTrue(icons.size == NavBarPage.MENU_VI.size && icons.none(String::isBlank), "Bước 3: mỗi mục có icon")
         val paths = navBar.menuPaths()
 
         switchToEnglish(4)
-        assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "Bước 4: đủ 13 nhãn EN đúng thứ tự")
+        assertEquals(NavBarPage.MENU_EN, navBar.menuNames(), "Bước 4: đủ 12 nhãn EN đúng thứ tự")
         assertEquals(paths, navBar.menuPaths(), "Bước 4: route ở cùng vị trí")
         assertEquals(icons, navBar.menuIconShapes(), "Bước 4: giữ từng icon")
 
@@ -301,7 +301,7 @@ class LanguageContentTest : LanguageTest() {
         loginAs()
         val camera = CameraManagementPage()
         val token = browserToken(1)
-        navBar.clickMenu(NavBarPage.MENU_EN[4])
+        navBar.clickMenu(NavBarPage.CAMERA_MANAGEMENT_EN)
         if (!camera.waitUntil(TIMEOUT) { camera.cameraIdentity(MIXED_CAMERA, CAMERA_ZONE).isNotEmpty() }) {
             blocked(1, "thiếu fixture Cổng Gate 01 test ở khu vực Văn phòng")
         }
@@ -320,7 +320,7 @@ class LanguageContentTest : LanguageTest() {
         assertTrue(admin.fullName == translated.fullName, "Bước 4: họ tên không đổi")
         assertEquals(ADMIN_ROLE, translated.role, "Bước 4: System Admin giữ nguyên chữ")
 
-        navBar.clickMenu(NavBarPage.MENU_VI[7])
+        navBar.clickMenu(NavBarPage.USER_MANAGEMENT_VI)
         assertTrue(layout.waitUntil(TIMEOUT) { layout.userIdentities().isNotEmpty() }, "Bước 5: đọc họ tên và email của User Management")
         val directory = userDirectory(token)
         val displayed = layout.userIdentities()
@@ -332,7 +332,7 @@ class LanguageContentTest : LanguageTest() {
         assertEquals(200, response.status, "Bước 6: GET /api/cameras?limit=500 trả 200")
         assertTrue(LanguageResponseSpec.containsCamera(response, MIXED_CAMERA, CAMERA_ZONE), "Bước 6: name và zone chính xác")
         switchToEnglish(7)
-        navBar.clickMenu(NavBarPage.MENU_EN[4])
+        navBar.clickMenu(NavBarPage.CAMERA_MANAGEMENT_EN)
         assertTrue(camera.waitUntil(TIMEOUT) { camera.cameraIdentity(MIXED_CAMERA, CAMERA_ZONE) == identity },
             "Bước 7: Camera Management EN còn nguyên khu vực Văn phòng")
     }
@@ -358,76 +358,84 @@ class LanguageContentTest : LanguageTest() {
         dashboardIn(1, vi)
         val initialErrors = consoleIssueCount()
         val labels = if (vi) NavBarPage.MENU_VI else NavBarPage.MENU_EN
+        val names = navBar.menuNames()
         val paths = navBar.menuPaths()
-        assertTrue(paths.size == labels.size && paths.distinct().size == labels.size && paths.all { it.startsWith("/") },
-            "Bước 2: có route riêng cho mỗi mục sidebar liệt kê trên sheet")
+        assertEquals(names.size, paths.size, "Bước 2: mỗi mục sidebar có một đường dẫn")
+        val routeByLabel = names.zip(paths).toMap()
+        val expectedPaths = labels.mapNotNull(routeByLabel::get)
+        assertTrue(expectedPaths.size == labels.size && expectedPaths.distinct().size == labels.size &&
+            expectedPaths.all { it.startsWith("/") }, "Bước 2: 12 mục trong sheet có đường dẫn riêng")
 
         val findings = mutableListOf<String>()
-        fun visit(index: Int, inspect: () -> Unit) {
-            navBar.clickMenu(labels[index])
-            assertTrue(layout.waitUntil(TIMEOUT) { layout.currentPath() == paths[index] && layout.contentHeadings().isNotEmpty() },
-                "Bước " + (if (index < 8) 2 else 3) + ": trang đã mở và có tiêu đề " + labels[index])
+        fun visit(step: Int, label: String, inspect: () -> Unit) {
+            navBar.clickMenu(label)
+            assertTrue(layout.waitUntil(TIMEOUT) {
+                layout.currentPath() == routeByLabel.getValue(label) && layout.contentHeadings().isNotEmpty()
+            }, "Bước $step: trang đã mở và có tiêu đề $label")
             inspect()
         }
-        for (index in labels.indices) {
-            visit(index) {
-                if (layout.hasBrokenTranslation()) findings += "Bước " + (if (index < 8) 2 else 3) +
-                    " " + labels[index] + " hiện mã khóa dịch hoặc undefined"
-                if (index >= 8) {
+        for ((index, label) in labels.withIndex()) {
+            val application = index >= NavBarPage.MAIN_MENU_COUNT
+            val step = if (application) 3 else 2
+            visit(step, label) {
+                if (layout.hasBrokenTranslation()) findings += "Bước $step $label hiện mã khóa dịch hoặc undefined"
+                if (application) {
                     val tabCount = layout.inspectApplicationTabs { tab ->
-                        if (layout.hasBrokenTranslation()) findings += "Bước 3 " + labels[index] + " / " + tab +
-                            " hiện mã khóa dịch hoặc undefined"
-                        if (layout.hasHorizontalScroll()) findings += "Bước 5 " + labels[index] + " / " + tab +
-                            " cuộn ngang toàn trang"
+                        if (layout.hasBrokenTranslation()) findings += "Bước 3 $label / $tab hiện mã khóa dịch hoặc undefined"
+                        if (layout.hasHorizontalScroll()) findings += "Bước 5 $label / $tab cuộn ngang toàn trang"
                     }
-                    if (tabCount == 0) findings += "Bước 3 " + labels[index] + " không thấy tab ứng dụng"
+                    if (tabCount == 0) findings += "Bước 3 $label không thấy tab ứng dụng"
                 }
             }
         }
-        for (index in listOf(1, 4, 7)) {
-            visit(index) {
-                if (index == 1) events.toggleFilters(if (vi) FILTER_VI else FILTER_EN)
-                if (!layout.visibleFiltersAreReadable()) {
-                    findings += "Bước 4 " + labels[index] + " thiếu dropdown hoặc có lỗi dịch"
-                }
-                if (index == 1) {
-                    events.toggleFilters(if (vi) FILTER_VI else FILTER_EN)
+        val eventsMenu = if (vi) NavBarPage.EVENTS_MENU_VI else NavBarPage.EVENTS_MENU_EN
+        val cameraMenu = if (vi) CameraManagementPage.TITLE_VI else NavBarPage.CAMERA_MANAGEMENT_EN
+        val userMenu = if (vi) NavBarPage.USER_MANAGEMENT_VI else NavBarPage.USER_MANAGEMENT_EN
+        val filter = if (vi) FILTER_VI else FILTER_EN
+        visit(4, eventsMenu) {
+            events.toggleFilters(filter)
+            if (!layout.visibleFiltersAreReadable()) findings += "Bước 4 $eventsMenu thiếu dropdown hoặc có lỗi dịch"
+            events.toggleFilters(filter)
+        }
+        val addMenus = listOf(
+            cameraMenu to (if (vi) ADD_CAMERA_VI else ADD_CAMERA_EN),
+            userMenu to (if (vi) ADD_USER_VI else ADD_USER_EN),
+        )
+        for ((label, add) in addMenus) {
+            visit(4, label) {
+                if (!layout.visibleFiltersAreReadable()) findings += "Bước 4 $label thiếu dropdown hoặc có lỗi dịch"
+                if (layout.waitUntil(TIMEOUT) { layout.hasButton(add) }) {
+                    if (!layout.openAndCloseDialog(add, if (vi) CANCEL_VI else CANCEL_EN)) {
+                        findings += "Bước 4 $label lỗi hiển thị hoặc đóng hộp thêm mới"
+                    }
                 } else {
-                    val add = if (index == 4) (if (vi) ADD_CAMERA_VI else ADD_CAMERA_EN)
-                        else (if (vi) ADD_USER_VI else ADD_USER_EN)
-                    if (layout.waitUntil(TIMEOUT) { layout.hasButton(add) }) {
-                        if (!layout.openAndCloseDialog(add, if (vi) CANCEL_VI else CANCEL_EN)) {
-                            findings += "Bước 4 " + labels[index] + " lỗi hiển thị hoặc đóng hộp thêm mới"
-                        }
-                    } else {
-                        findings += "Bước 4 " + labels[index] + " thiếu nút " + add
-                    }
+                    findings += "Bước 4 $label thiếu nút $add"
                 }
             }
         }
-        for (index in labels.indices) {
-            visit(index) {
-                if (layout.hasHorizontalScroll()) findings += "Bước 5 " + labels[index] + " cuộn ngang toàn trang"
+        for (label in labels) {
+            visit(5, label) {
+                if (layout.hasHorizontalScroll()) findings += "Bước 5 $label cuộn ngang toàn trang"
                 if (vi && navBar.sidebarWidth()?.let { kotlin.math.abs(it - SIDEBAR_WIDTH) <= 1 } != true) {
-                    findings += "Bước 5 " + labels[index] + " sidebar khác 256 px"
+                    findings += "Bước 5 $label sidebar khác 256 px"
                 }
             }
         }
 
         val consoleCount = consoleIssueCount()
         val translationWarnings = missingTranslationWarnings()
-        if (vi) {
+        val englishNames = if (vi) {
             switchToEnglish(7)
-            assertTrue(layout.waitUntil(TIMEOUT) { navBar.menuNames() == NavBarPage.MENU_EN },
-                "Bước 7: sidebar trở lại EN")
-        }
+            navBar.menuNames()
+        } else null
         assertAll(
             { assertEquals(0, initialErrors, "Bước 1: Console sạch tại Dashboard") },
+            { assertEquals(labels, names, "Bước 2: đúng danh sách 12 mục theo thứ tự") },
             { assertTrue(findings.isEmpty()) { findings.joinToString("\n") } },
             { assertEquals(0, consoleCount, "Bước 6: không có lỗi Console hoặc JavaScript") },
             { assertEquals(0, translationWarnings, "Bước 6: không có cảnh báo thiếu khóa dịch") },
+            { if (englishNames != null) assertEquals(NavBarPage.MENU_EN, englishNames, "Bước 7: sidebar trở lại đủ 12 mục EN") },
         )
-        blocked(3, "sheet liệt kê 13 trang, cần tên trang thứ 14 để chạy đủ Expected")
     }
 
     private fun verifyLoginBrand(step: Int, vi: Boolean) {

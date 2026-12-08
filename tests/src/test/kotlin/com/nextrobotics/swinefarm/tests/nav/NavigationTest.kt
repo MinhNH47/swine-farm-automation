@@ -12,6 +12,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.OFFLINE
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Status.PENDING
@@ -47,6 +48,7 @@ class NavigationTest : AppTest() {
     private val events = EventsPage()
     private val detail = EventDetailPage()
     private val notFound = NotFoundPage()
+    private val cameraManagement = CameraManagementPage()
     private val cameraWall = CameraWallPage()
 
     @Test
@@ -197,11 +199,12 @@ class NavigationTest : AppTest() {
     @Tag("TCNAV_004")
     @Tag("HappyCase")
     @UiLanguage("")
-    @DisplayName("TCNAV_004 Chặn Camera Management khi chưa đăng nhập và vào Dashboard sau khi đăng nhập")
+    @DisplayName("TCNAV_004 Chặn Camera Management khi chưa đăng nhập và quay lại sau khi đăng nhập")
     fun TCNAV_004() {
         val account = credentialsOf(Role.SYSTEM_ADMIN)
         openLoginRedirect(1, pathOf(CAMERAS_MENU))
-        assertFalse(layout.isHeadingVisible(CAMERAS_MENU), "Bước 1: danh sách camera không hiển thị")
+        assertFalse(cameraManagement.isCameraTableVisible() || layout.isHeadingVisible(CAMERAS_MENU),
+            "Bước 1: danh sách camera không hiển thị")
 
         val blocked = CameraApiClient(null).use { it.list() }
         assertAll(
@@ -217,12 +220,15 @@ class NavigationTest : AppTest() {
                 "Bước 3: ô mật khẩu có dữ liệu được che") },
         )
 
-        clearNetwork()
         assertAll(
             {
-                openRoute(4, DASHBOARD_MENU, DASHBOARD_TITLE) { loginPage.submitByClick() }
-                assertActive(4, DASHBOARD_MENU)
-                assertFalse(pathOf(CAMERAS_MENU) in visitedPaths(), "Bước 4: đăng nhập không quay lại Camera Management")
+                submitLoginTo(4, CameraManagementPage.PATH) {
+                    layout.isHeadingVisible(CAMERAS_MENU) && cameraManagement.isCameraTableVisible()
+                }
+                assertAll(
+                    { assertActive(4, CAMERAS_MENU) },
+                    { assertFalse(cameraManagement.hasErrorMessage(), "Bước 4: Camera Management không hiện thông báo lỗi") },
+                )
             },
             { checkApiLogin(5, account) },
         )
@@ -232,7 +238,7 @@ class NavigationTest : AppTest() {
     @Tag("TCNAV_005")
     @Tag("EdgeCase")
     @UiLanguage("")
-    @DisplayName("TCNAV_005 Chặn đường dẫn sâu khi chưa đăng nhập và sau khi đăng xuất")
+    @DisplayName("TCNAV_005 Quay lại chi tiết sự kiện và FaceID Access Control sau đăng nhập")
     fun TCNAV_005() {
         val account = credentialsOf(Role.SYSTEM_ADMIN)
         val detection = "TCNAV deep seed $runId"
@@ -249,13 +255,15 @@ class NavigationTest : AppTest() {
             { assertTrue(ResponseSpec.items(blocked.json).isEmpty(), "Bước 2: body không chứa danh sách sự kiện") },
         )
 
-        assertLoginToDashboard(3, account, detailPath, EventsPage.PATH)
+        loginTo(3, account, detailPath) { detail.isEventHeadingVisible() && detail.isInformationVisible(vietnamese = false) }
+        assertEquals(seed.id, detail.idFromPath(), "Bước 3: ID trên trang chi tiết khớp event Seed tìm theo mô tả")
+        assertActive(3, EVENTS_MENU)
         logoutToLogin(4)
 
         openLoginRedirect(5, pathOf(FACEID_MENU))
         assertFalse(layout.isHeadingVisible(FACEID_MENU), "Bước 5: trang FaceID Access Control không hiển thị")
-        assertLoginToDashboard(6, account, pathOf(FACEID_MENU))
-        assertActive(6, DASHBOARD_MENU)
+        loginTo(6, account, pathOf(FACEID_MENU)) { layout.isHeadingVisible(FACEID_MENU) }
+        assertActive(6, FACEID_MENU)
     }
 
     @Test
@@ -359,12 +367,14 @@ class NavigationTest : AppTest() {
 
     private fun pathOf(menu: String): String = NavBarPage.KNOWN_PATHS.getValue(menu)
 
-    private fun openRoute(step: Int, menu: String, title: String = menu, action: () -> Unit) {
+    private fun openRoute(step: Int, menu: String, title: String = menu, action: () -> Unit) =
+        openPath(step, pathOf(menu), { layout.isHeadingVisible(title) }, action)
+
+    private fun openPath(step: Int, expectedPath: String, ready: () -> Boolean, action: () -> Unit) {
         val started = System.nanoTime()
-        val expectedPath = pathOf(menu)
         action()
-        assertTrue(waitFrom(started) { layout.currentPath() == expectedPath && layout.isHeadingVisible(title) }) {
-            "Bước $step: $menu không mở tại $expectedPath trong tối đa 10 giây (path hiện tại: ${layout.currentPath()})"
+        assertTrue(waitFrom(started) { layout.currentPath() == expectedPath && ready() }) {
+            "Bước $step: không mở đúng nội dung tại $expectedPath trong tối đa 10 giây (path hiện tại: ${layout.currentPath()})"
         }
     }
 
@@ -426,11 +436,19 @@ class NavigationTest : AppTest() {
     }
 
     private fun assertLoginToDashboard(step: Int, account: Credentials, vararg excludedPaths: String) {
+        loginTo(step, account, DASHBOARD_PATH) { layout.isHeadingVisible(DASHBOARD_TITLE) }
+        assertTrue(visitedPaths().none { it in excludedPaths }, "Bước $step: đăng nhập không quay lại đường dẫn đã chặn")
+    }
+
+    private fun loginTo(step: Int, account: Credentials, path: String, ready: () -> Boolean) {
         loginPage.fillUsername(account.username)
         loginPage.fillPassword(account.password)
+        submitLoginTo(step, path, ready)
+    }
+
+    private fun submitLoginTo(step: Int, path: String, ready: () -> Boolean) {
         clearNetwork()
-        openRoute(step, DASHBOARD_MENU, DASHBOARD_TITLE) { loginPage.submitByClick() }
-        assertTrue(visitedPaths().none { it in excludedPaths }, "Bước $step: đăng nhập không quay lại đường dẫn đã chặn")
+        openPath(step, path, ready) { loginPage.submitByClick() }
     }
 
     private fun storedToken(step: Int): String {

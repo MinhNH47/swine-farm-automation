@@ -15,8 +15,10 @@ import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.ACTIVE_BG
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.ACTIVE_TEXT
+import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MAIN_MENU_COUNT
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_EN
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_VI
+import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.USER_MANAGEMENT_EN
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
@@ -52,7 +54,7 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_001") @Tag("HappyCase") @Tag("Windows")
-    @DisplayName("TCUXUI_001 Xác minh sidebar hiện đủ 13 mục đúng thứ tự: 8 mục menu chính và 5 mục của nhóm \"APPLICATIONS\", mỗi mục có icon.")
+    @DisplayName("TCUXUI_001 Xác minh sidebar hiện đủ 12 mục đúng thứ tự: 7 mục menu chính và 5 mục của nhóm \"APPLICATIONS\", mỗi mục có icon.")
     fun TCUXUI_001() {
         loginAs()
 
@@ -63,11 +65,11 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 1",
             { assertTrue(atDashboard) { "Path hiện tại: ${navBar.currentPath()}" } },
-            { assertEquals(MENU_EN.take(8), items.map { it.name }.take(8), "8 mục menu chính") },
+            { assertEquals(MENU_EN.take(MAIN_MENU_COUNT), items.map { it.name }.take(MAIN_MENU_COUNT), "7 mục menu chính") },
         )
 
         // Bước 2
-        assertAll("Bước 2", *iconChecks(items.take(8)))
+        assertAll("Bước 2", *iconChecks(items.take(MAIN_MENU_COUNT)))
 
         // Bước 3
         val label = navBar.groupLabel()
@@ -81,10 +83,10 @@ class LayoutUxUiTest : AppTest() {
         )
 
         // Bước 4
-        val apps = items.drop(8)
+        val apps = items.drop(MAIN_MENU_COUNT)
         assertAll(
             "Bước 4",
-            { assertEquals(MENU_EN.drop(8), apps.map { it.name }, "5 mục của nhóm") },
+            { assertEquals(MENU_EN.drop(MAIN_MENU_COUNT), apps.map { it.name }, "5 mục của nhóm") },
             { assertEquals("PPE Compliance", apps.lastOrNull()?.name, "Mục cuối nhóm") },
             *iconChecks(apps),
         )
@@ -92,7 +94,7 @@ class LayoutUxUiTest : AppTest() {
         // Bước 5
         assertAll(
             "Bước 5",
-            { assertEquals(13, items.size, "Tổng số mục: ${items.map { it.name }}") },
+            { assertEquals(MENU_EN.size, items.size, "Tổng số mục: ${items.map { it.name }}") },
             { assertEquals(MENU_EN, items.map { it.name }, "Không thừa, không thiếu mục") },
             { assertEquals(emptyList<String>(), navBar.menuItemsClipped(), "Mục bị cắt chữ hoặc xuống dòng") },
         )
@@ -318,7 +320,7 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_005") @Tag("HappyCase") @Tag("Windows")
-    @DisplayName("TCUXUI_005 Xác minh ở chế độ VI, sidebar hiện đủ 13 mục đúng tên tiếng Việt và đúng thứ tự.")
+    @DisplayName("TCUXUI_005 Xác minh ở chế độ VI, sidebar hiện đủ 12 mục đúng tên tiếng Việt và đúng thứ tự.")
     fun TCUXUI_005() {
         loginAs()
         navBar.switchLanguage("VI")
@@ -329,8 +331,8 @@ class LayoutUxUiTest : AppTest() {
         val items = navBar.menuItems()
         assertAll(
             "Bước 1",
-            { assertEquals(MENU_VI.take(8), items.map { it.name }.take(8), "8 mục menu chính") },
-            *iconChecks(items.take(8)),
+            { assertEquals(MENU_VI.take(MAIN_MENU_COUNT), items.map { it.name }.take(MAIN_MENU_COUNT), "7 mục menu chính") },
+            *iconChecks(items.take(MAIN_MENU_COUNT)),
         )
 
         // Bước 2
@@ -345,7 +347,7 @@ class LayoutUxUiTest : AppTest() {
         // Bước 3
         assertAll(
             "Bước 3",
-            { assertEquals(MENU_VI.drop(8), items.drop(8).map { it.name }, "5 mục của nhóm") },
+            { assertEquals(MENU_VI.drop(MAIN_MENU_COUNT), items.drop(MAIN_MENU_COUNT).map { it.name }, "5 mục của nhóm") },
             { assertEquals("Tuân thủ PPE", items.lastOrNull()?.name, "Mục cuối nhóm") },
         )
 
@@ -425,6 +427,7 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 5",
             { assertEquals(1, navBar.activeMenuNames().size, "Số mục có nền xanh: ${navBar.activeMenuNames()}") },
+            { assertEquals(others, navBar.menuNames() - "User Management", "11 mục còn lại chữ xám") },
             *others.map { n -> { assertColor(NavBarPage.INACTIVE_TEXT, navBar.menuTextColor(n), "Chữ \"$n\"") } }.toTypedArray(),
         )
     }
@@ -473,7 +476,7 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_008") @Tag("E2ECase") @Tag("Windows")
-    @DisplayName("TCUXUI_008 Xác minh cả 13 mục trên sidebar đều mở được trang của mình và mục vừa bấm được tô nền xanh.")
+    @DisplayName("TCUXUI_008 Xác minh cả 12 mục trên sidebar đều mở được trang của mình và mục vừa bấm được tô nền xanh.")
     fun TCUXUI_008() {
         loginAs()
         navBar.waitForSidebar()
@@ -486,19 +489,23 @@ class LayoutUxUiTest : AppTest() {
         val shellIssues = mutableListOf<String>()
 
         // Bước 2
-        val mainResults = MENU_EN.take(8).map { openFromSidebar(it, shellIssues) }
+        val mainResults = MENU_EN.take(MAIN_MENU_COUNT).map { openFromSidebar(it, shellIssues) }
         assertAll("Bước 2", *mainResults.map { r -> { assertEquals(null, r.problem, r.name) } }.toTypedArray())
         log.info("{} đường dẫn \"Edge Devices\": {}", testId, mainResults.first { it.name == "Edge Devices" }.path)
 
         // Bước 3
-        val appResults = MENU_EN.drop(8).map { openFromSidebar(it, shellIssues) }
+        val appResults = MENU_EN.drop(MAIN_MENU_COUNT).map { openFromSidebar(it, shellIssues) }
         assertAll("Bước 3", *appResults.map { r -> { assertEquals(null, r.problem, r.name) } }.toTypedArray())
 
         // Bước 4
         assertEquals(emptyList<String>(), shellIssues, "Bước 4: Sidebar, công tắc, chuông, thẻ tài khoản")
 
         // Bước 5
-        assertEquals(emptyList<Any>(), documentRequests(), "Bước 5: Request document khi chuyển mục")
+        assertAll(
+            "Bước 5",
+            { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách sidebar đúng 12 mục đã duyệt") },
+            { assertEquals(emptyList<Any>(), documentRequests(), "Request document khi chuyển mục") },
+        )
 
         // Bước 6
         assertAll(
@@ -657,7 +664,7 @@ class LayoutUxUiTest : AppTest() {
             { assertTrue(navBar.isLogoVisible()) { "Không thấy logo" } },
             { assertEquals("Expand sidebar", navBar.toggleButtonName(), "Nút mở rộng") },
             { assertTrue(en != null && vi != null && vi.y >= en.y + en.height - 1 && abs(vi.x - en.x) <= 4) { "EN $en / VI $vi không xếp dọc" } },
-            { assertEquals(MENU_EN, items.map { it.name }, "Icon 13 mục theo thứ tự") },
+            { assertEquals(MENU_EN, items.map { it.name }, "Icon 12 mục theo thứ tự") },
             *iconChecks(items, requireLeftOfText = false),
             {
                 assertTrue(userMgmt != null && faceId != null && navBar.sidebarDividerYs().any { it >= userMgmt.y + userMgmt.height - 1 && it <= faceId.y + 1 }) {
@@ -696,7 +703,7 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 7",
             { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}" } },
-            { assertEquals(MENU_EN, navBar.menuNames(), "Chữ 13 mục") },
+            { assertEquals(MENU_EN, navBar.menuNames(), "Chữ 12 mục") },
             { assertTrue(textAfter.contains(NavBarPage.PRODUCT_NAME.split(" ").first()) && navBar.productName() != null) { "Thiếu tên sản phẩm" } },
             { assertEquals(fullName, navBar.accountCard().fullName, "Thẻ tài khoản") },
             { assertTrue(near(layout.contentBox()?.x, 256.0)) { "Vùng nội dung x = ${layout.contentBox()?.x}" } },
@@ -761,7 +768,7 @@ class LayoutUxUiTest : AppTest() {
             assertTrue(loginPage.loginAndWait(credentials) && layout.waitForPath("/") && layout.waitForBell() && !loginPage.isFormVisible(),
                 "Bước $step: chưa đăng nhập thành công bằng $roleLabel")
             assertTrue(navBar.waitForSidebar(), "Bước $step: thiếu sidebar cho $roleLabel")
-            navBar.waitUntil(10_000) { navBar.menuNames().size >= MENU_EN.size }
+            navBar.waitUntil(10_000) { USER_MANAGEMENT_EN in navBar.menuNames() }
             assertAll("Bước $step",
                 { assertEquals(roleLabel, navBar.accountCard().role, "Nhóm quyền") },
                 { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách menu") },
@@ -841,14 +848,14 @@ class LayoutUxUiTest : AppTest() {
     }
 
     /**
-     * Sidebar ở trạng thái mặc định tại [path] (chờ tối đa 10 giây): rộng 256 px, đủ chữ 13 mục, nút "Collapse sidebar".
-     * Sau F5 web có thể vẽ menu trước khi tải xong quyền tài khoản (12 mục rồi mới đủ 13), nên chờ đủ nhãn rồi mới đo.
+     * Sidebar ở trạng thái mặc định tại [path] rộng 256 px, đủ 12 nhãn và có nút "Collapse sidebar".
+     * Chờ mục Quản lý người dùng sau khi tải quyền tài khoản, rồi đối chiếu cả danh sách.
      */
     private fun assertDefaultSidebar(step: String, path: String) {
         val atPath = navBar.waitForPath(path, 10_000)
         val shown = navBar.waitForSidebar(10_000)
         val initialLabelCount = navBar.visibleMenuLabels().size
-        navBar.waitUntil(10_000) { navBar.visibleMenuLabels().size >= MENU_EN.size }
+        navBar.waitUntil(10_000) { USER_MANAGEMENT_EN in navBar.menuNames() }
         val labels = navBar.visibleMenuLabels()
         log.info("{} {}: số nhãn khi sidebar vừa hiện={}, sau chờ={}", testId, step, initialLabelCount, labels.size)
         assertAll(
@@ -856,7 +863,7 @@ class LayoutUxUiTest : AppTest() {
             { assertTrue(atPath) { "Cần $path, đang ở ${navBar.currentPath()}" } },
             { assertTrue(shown) { "Sidebar chưa hiện" } },
             { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}, cần 256 px" } },
-            { assertEquals(MENU_EN, labels, "Chữ hiển thị của 13 mục") },
+            { assertEquals(MENU_EN, labels, "Chữ hiển thị của 12 mục") },
             { assertEquals("Collapse sidebar", navBar.toggleButtonName(), "Nút của sidebar mở rộng") },
         )
     }

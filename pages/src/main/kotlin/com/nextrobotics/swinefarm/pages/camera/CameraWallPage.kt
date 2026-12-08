@@ -141,8 +141,12 @@ class CameraWallPage : BasePage() {
     fun expandTile(name: String, zone: String?) = expandButton(wallTile(name, zone)).click()
     fun modalVisible(): Boolean = modal().isVisible
     fun modalText(): List<String> = modal().innerText().lines().map(String::trim).filter(String::isNotEmpty)
-    fun modalBadgeDotVisible(label: String): Boolean = modal().locator("span.rounded-full").locator("..")
-        .filter(Locator.FilterOptions().setHasText(exactPattern(label))).first().isVisible
+    fun modalBadgeDotVisible(label: String): Boolean {
+        val badge = modal().locator("span.rounded-full").locator("..")
+            .filter(Locator.FilterOptions().setHasText(exactPattern(label)))
+        val dot = badgeDot(badge).filter(Locator.FilterOptions().setVisible(true)).first()
+        return dot.isVisible && dot.evaluate("e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })") == true
+    }
     fun closeModal() = page.keyboard().press("Escape")
 
     fun tableVisible(): Boolean = table().isVisible
@@ -156,7 +160,11 @@ class CameraWallPage : BasePage() {
             alert.locator("svg").first().isVisible)
     }
 
-    fun pageLines(): List<String> = displayedStrings(content())
+    fun visibleUiText(): List<String> {
+        val wall = content()
+        val text = wall.evaluate(VISIBLE_UI_TEXT) as List<*>
+        return text.filterIsInstance<String>() + controlLabels(wall)
+    }
 
     fun modalControlLabels(): List<String> = controlLabels(modal())
 
@@ -209,9 +217,6 @@ class CameraWallPage : BasePage() {
         val literal = REGEX_SPECIAL.replace(text) { "\\${it.value}" }
         return Pattern.compile("^\\s*$literal\\s*$")
     }
-    private fun displayedStrings(root: Locator): List<String> =
-        root.innerText().lines().map(String::trim).filter(String::isNotEmpty) + controlLabels(root)
-
     private fun controlLabels(root: Locator): List<String> = root.locator("button:visible").all().flatMap { button ->
         listOfNotNull(button.getAttribute("title"), button.getAttribute("aria-label")).filter(String::isNotBlank)
     }
@@ -231,6 +236,23 @@ class CameraWallPage : BasePage() {
         private const val BACKGROUND = "background-color"
         private const val FOREGROUND = "color"
         private val REGEX_SPECIAL = Regex("""[\\.^$|?*+(){}\[\]]""")
+        private const val VISIBLE_UI_TEXT = """root => {
+            const cameraData = [...root.querySelectorAll(
+                ".aspect-video + div p.truncate, .aspect-video + div span.truncate, table tbody tr > td:nth-child(-n+2)"
+            )];
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            const labels = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const owner = node.parentElement;
+                const text = node.data.trim();
+                if (!text || owner.closest("select") || cameraData.some(data => data.contains(owner))) continue;
+                if (!owner.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+                range.selectNodeContents(node);
+                if ([...range.getClientRects()].some(rect => rect.width > 0 && rect.height > 0)) labels.push(text);
+            }
+            return labels;
+        }"""
         private const val PLAYBACK_POSITION = """video =>
             video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0 &&
                 !video.paused && !video.ended && !video.error && video.getVideoPlaybackQuality().totalVideoFrames > 0

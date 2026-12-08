@@ -112,10 +112,10 @@ class CameraWallTest : AppTest() {
     fun TCWALL_002() {
         val fixture = prepare()
         openWall()
-        val englishGrid = wall.pageLines()
+        val englishGrid = wall.visibleUiText()
         val observations = observeCurrentTab()
         switchLanguage(1, vi = true, observations)
-        val viStrings = wall.pageLines().toMutableList()
+        val viStrings = wall.visibleUiText().toMutableList()
         assertEquals(VI_SUBTITLE, wall.subtitle(), "Bước 2: Phụ đề tiếng Việt")
         metrics(2, vi = true)
 
@@ -145,7 +145,7 @@ class CameraWallTest : AppTest() {
         assertTrue(wall.waitUntil { !wall.modalVisible() }, "Bước 6: Esc đóng khung xem lớn")
         wall.selectMode(Mode.LIST)
         assertTrue(wall.tableVisible(), "Bước 6: Hiện bảng dạng danh sách")
-        viStrings += wall.pageLines()
+        viStrings += wall.visibleUiText()
 
         assertEquals(HEADERS_VI, wall.tableHeaders(), "Bước 7: Tên và thứ tự cột")
         assertEquals(ONLINE_ROW_VI, rowStatus(online, 7), "Bước 7: Trạng thái camera Online")
@@ -154,11 +154,11 @@ class CameraWallTest : AppTest() {
         switchLanguage(8, vi = false, observations)
         val englishTable = wall.tableHeaders()
         assertEquals(HEADERS_EN, englishTable, "Bước 8: Tên cột đổi sang EN")
-        val englishList = wall.pageLines()
+        val englishList = wall.visibleUiText()
         switchLanguage(8, vi = true, observations)
         assertEquals(HEADERS_VI, wall.tableHeaders(), "Bước 8: Tên cột đổi lại sang VI")
         val allowedData = fixture.cameras.flatMap { listOfNotNull(it.camera.name, it.camera.identity) }.toSet()
-        val leaked = englishLeftovers(viStrings + wall.pageLines(), englishGrid + englishList, allowedData)
+        val leaked = englishLeftovers(viStrings + wall.visibleUiText(), englishGrid + englishList, allowedData)
         assertTrue(leaked.isEmpty(), "Bước 8: Nội dung VI còn ${leaked.size} chuỗi tiếng Anh ngoài tên, mã camera và thuật ngữ")
     }
 
@@ -525,15 +525,15 @@ class CameraWallTest : AppTest() {
     private fun switchLanguage(step: Int, vi: Boolean, observations: TabObservations) {
         val document = wall.documentIdentity()
         observations.network.clear()
-        val idleBefore = observeRequests(observations)
+        val idleBefore = observeRequests(observations, IDLE_OBSERVATION_MS)
         val switchAt = System.nanoTime()
         navBar.clickLanguage(if (vi) VI else EN)
         assertTrue(wall.waitUntil { wall.headingVisible(vi) }, "Bước $step: Tiêu đề đổi sang ${if (vi) VI else EN}")
-        val actionRequests = observeRequests(observations).filter { it.observedAtNanos >= switchAt }
+        val actionRequests = observeRequests(observations, NEGATIVE_OBSERVATION_MS).filter { it.observedAtNanos >= switchAt }
         assertSameDocument(step, document, observations)
         if (actionRequests.isNotEmpty()) {
             val actionEnded = System.nanoTime()
-            val idleAfter = observeRequests(observations).filter { it.observedAtNanos >= actionEnded }
+            val idleAfter = observeRequests(observations, IDLE_OBSERVATION_MS).filter { it.observedAtNanos >= actionEnded }
             val unexpected = actionRequests.groupBy(::signature).filter { (identity, action) ->
                 !followsIdleCadence(idleBefore.filter { signature(it) == identity }, action,
                     idleAfter.filter { signature(it) == identity })
@@ -542,8 +542,8 @@ class CameraWallTest : AppTest() {
         }
     }
 
-    private fun observeRequests(observations: TabObservations): List<RequestStart> {
-        wall.waitUntil(NEGATIVE_OBSERVATION_MS) { false }
+    private fun observeRequests(observations: TabObservations, durationMs: Long): List<RequestStart> {
+        wall.waitUntil(durationMs) { false }
         return observations.network.startedRequests().filter { it.path.startsWith(API_PATH) }
     }
 
@@ -665,6 +665,7 @@ class CameraWallTest : AppTest() {
         private const val GRID_COLUMNS = 4
         private const val LIMIT_MS = 10_000L
         private const val NEGATIVE_OBSERVATION_MS = 1_500L
+        private const val IDLE_OBSERVATION_MS = 12_000L
         private const val CLOCK_OBSERVATION_MS = 5_000L
         private const val DAY_SECONDS = 86_400
         private val CLOCK = Regex("(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d")

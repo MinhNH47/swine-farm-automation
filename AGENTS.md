@@ -1,6 +1,7 @@
 <!-- File luật chung cho mọi agent (ChatGPT đọc trực tiếp, Claude nạp qua CLAUDE.md). Chỉ sửa luật chung ở đây. -->
 
 ## Bắt đầu topic, phiên mới
+- Khi Rin yêu cầu review tiến độ hoặc báo cáo kết quả automation, lấy số ca, nhánh, kết luận và kết quả chạy từ `docs/automation/TONG_HOP_AUTOMATION.md`. Khi có hash mới hoặc thiếu dữ liệu, chỉ đối chiếu bàn giao và diff của module liên quan. Review code mới vẫn theo quy trình độc lập bên dưới.
 - Đọc `docs/automation/TRANG_THAI.md` (tiến độ, kết quả test, việc đang chờ, hàm đã xóa cần khôi phục), rồi `docs/automation/PLAYBOOK.md`.
 - Với Testcases hoặc Review UI, theo mục “Đồng bộ thay đổi giữa IntelliJ và app chat” để lấy phần mới của module từ mốc bàn giao trước.
 
@@ -10,6 +11,7 @@
   - **Agent review** đọc sheet độc lập, kiểm đúng commit bàn giao trên worktree riêng, đối chiếu từng bước, dữ liệu và Expected. Rà code smell, boilerplate, luồng thực thi, logic assertion và bảo mật. Chạy test kiểm chứng và `:tests:secretScan`, phân loại lỗi, ghi kết luận Đạt hoặc Cần sửa trong `docs/automation/handoff/REVIEW_<MÃ_NHÓM>.md` theo mẫu B. Chỉ sửa và commit file REVIEW.
 - Mỗi agent dùng worktree riêng. Agent review chạy Gradle ở worktree review sau khi agent code bàn giao commit. Xếp lịch riêng các lượt test dùng chung dữ liệu tài khoản (PB-012).
 - Khi kết luận Cần sửa, agent code xử lý hoặc ghi rõ điểm còn vướng rồi chuyển commit mới cho agent review. Báo hash code, hash review, kết quả kiểm chứng và các mục cần người dùng chốt. Push khi người dùng yêu cầu.
+- Khi bàn giao code, có kết luận review mới hoặc tích hợp nhánh, đầu mối bàn giao cập nhật dòng module trong `docs/automation/TONG_HOP_AUTOMATION.md` từ bằng chứng của lượt đó.
 - Quy trình bàn giao, mẫu file và checklist review: `docs/automation/handoff/README.md`.
 
 ## Công nghệ
@@ -18,14 +20,15 @@
 - Bài học đã rút ra khi viết và chạy test: `docs/automation/PLAYBOOK.md` (mã PB-xxx).
 
 ## Naming convention
-- Test method: method name = TC_ID; `@DisplayName` = TC_ID + mô tả tiếng Việt
+- Mỗi ca automation lấy `TC_ID` từ cột A của tab Testcases live. Tên hàm `@Test` và `@Tag("TC_ID")` phải dùng đúng mã đó. `@DisplayName` bắt đầu bằng cùng mã, sau đó là mô tả tiếng Việt của kịch bản.
 - Page object: suffix Page.kt, không chứa assertion
 
 ## Test structure
-- Nguồn TC: [Swine Farm TestCases — tab Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588), cột B–I; mỗi TC 1 hàm test, @Tag và @DisplayName là TC_ID.
+- Nguồn TC: [Swine Farm TestCases — tab Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588), cột A–I. Mỗi TC_ID có đúng một hàm test trong phạm vi đã bàn giao.
   - spreadsheetId `1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k`; sheet online luôn là bản mới nhất.
   - Khi làm nhóm mới hoặc vị trí dòng đã dịch, dùng cột A để xác định header (`TC_ID`) và dòng đầu/cuối của nhóm. Sau đó chỉ đọc A–I của nhóm cần làm (đọc thêm R–Y nếu cần kết quả ROUND 1). Khi nối tiếp một thay đổi đã có bàn giao, xác nhận TC_ID ở các dòng được chỉ ra và chỉ mở rộng phạm vi khi cần.
   - Cột: A TC_ID, B Feature Module, C Scenario Type, D OS, E Test Scenario, F Pre-condition, G Data input, H Steps, I Expected result.
+- Trước bàn giao và khi review, đối chiếu tập TC_ID theo phạm vi với cột A, kiểm mã thiếu, dư hoặc trùng. So tên hàm, tag và tiền tố DisplayName của từng ca, đồng thời đối chiếu kịch bản với E–I. Khi sheet đánh lại mã, dò theo nội dung kịch bản, ghi mã cũ → mã live và cập nhật tên hàm, tag, DisplayName, bộ lọc và bàn giao liên quan. Nếu chỉ đổi số dòng, giữ mã khớp cột A.
 - Scenario Type → thêm @Tag("HappyCase") / @Tag("NegativeCase")...
 
 ## Nguồn requirement (Review UI v2)

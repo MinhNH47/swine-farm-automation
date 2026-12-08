@@ -1,0 +1,64 @@
+# Tổng hợp automation Swine Farm
+
+Cập nhật 08/12/2026 · **7 module, 191 TC_ID có code** trên các nhánh cục bộ. `integration/automation` tại `fc2aa50` có **5 module, 145 TC_ID**. TCEVT và TCCPB có thêm 46 TC_ID trên hai nhánh riêng. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+
+## Module đã có code
+
+| Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |
+|---|---|---:|---|---|
+| TCLOG · Đăng nhập và phiên | `TCLOG_001–031` | 31 | `tclog-n2-n5` · `1cd04e3` | Có |
+| TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–035` | 35 | `integration/automation` · `749be74` | Có |
+| TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` | Có |
+| TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` | Có |
+| TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
+| TCEVT · AI Events | `TCEVT_001–033` | 33 | `tcevt` · `d3a7d9e` | Chưa |
+| TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `tccpb` · `7a3494d` | Chưa · local |
+
+## Đối chiếu TC_ID với Testcases live
+
+Ngày 08/12/2026, đối chiếu header `TC_ID` ở dòng 29 và đọc A–I của bảy module. Trên các ref `cb72154`, `d3a7d9e` và `7a3494d`, **191/191** mã khớp cột A, tên hàm `@Test`, tag TC_ID và tiền tố `@DisplayName`. Số mã thiếu, dư và trùng đều bằng 0. [Testcases live](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588)
+
+Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/78** mã TCUXUI, TCNAV và TCLANG với sheet. Dry run nhận đủ 78 ca. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
+
+| Module | Dòng Testcases ngày 08/12 | TC_ID khớp |
+|---|---|---:|
+| TCLOG | 41–71 | 31/31 |
+| TCUXUI | 72–106 | 35/35 |
+| TCNAV | 107–125 | 19/19 |
+| TCLANG | 126–149 | 24/24 |
+| TCDASH | 150–185 | 36/36 |
+| TCEVT | 186–218 | 33/33 |
+| TCCPB | 236–248 | 13/13 |
+
+### Thay đổi Expected và việc còn chờ
+
+- **TCUXUI và TCLANG** kiểm sidebar 12 mục, gồm 7 mục chính và 5 ứng dụng. TCLANG_019–020 duyệt đủ 12 đích và các tab ứng dụng. Phần rà chữ và bố cục bằng mắt theo F144–F145. Web test ngày 08/12 vẫn hiển thị mục AI Model Library. [Bàn giao bản sửa](handoff/SIDEBAR_12_NAV_LOGIN.md)
+- **TCNAV_004–005** kiểm quay lại đúng đích sau đăng nhập. 004 Pass ở Camera Management. 005 Blocked do thiếu `SF_CAMERA_ID` để tạo event Seed. Kiểm riêng 005 bước 5–6 đã mở đúng FaceID Access Control. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
+- **TCLOG_026** khớp mã và kịch bản. Các bước chưa có automation vẫn theo mục R2. [Review TCLOG lượt 3](handoff/REVIEW_TCLOG_N1_N5.md)
+
+## Kết quả đã ghi nhận
+
+Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận review áp dụng cho code ở hash trong báo cáo. Khi phạm vi trùng nhau, dùng kết quả của ngày chạy mới nhất.
+
+| Module và phạm vi | Ngày | Review automation | Kết quả và phần còn chờ | Hồ sơ |
+|---|---|---|---|---|
+| TCUXUI · 14 ca sidebar | 08/12/2026 | Đạt | **1 / 13 / 0 / 0**. Web test còn mục AIM. 025 cần đúng Farm Manager và 033 còn lỗi reset sidebar sau F5. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
+| TCLANG · 16 ca liên quan | 08/12/2026 | Đạt | **5 / 8 / 0 / 3**. Web test còn mục AIM và các lỗi Console, đổi ngôn ngữ giữa tab, drawer. Chờ fixture MQTT và camera. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
+| TCNAV · 004–005 và hồi quy 008 | 08/12/2026 | Đạt | **1 / 1 / 0 / 1**. 004 Pass, 005 chờ event Seed, 008 Fail bước 2 trang 404. 006 chạy riêng Blocked do thiếu TTL test. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
+| TCLOG · 001–031 | 02/12/2026 | Cần sửa | **20 / 8 / 1 / 0** trên 29 ca chạy thường. 018 và 019 gắn `manual`. 026 còn `partial`, điểm R2. | [Review TCLOG lượt 3](handoff/REVIEW_TCLOG_N1_N5.md#lượt-3--commit-1cd04e3-02122026-1751-ict) |
+| TCUXUI · 001–012 | 02/12/2026 | Kết quả lượt code | **8 / 3 / 1 / 0** theo bản chạy nhóm 1. Ba ca 009, 010, 012 có cập nhật sau đó trong hồ sơ 013–035. | [Bàn giao nhóm 1](handoff/TCUXUI_N1.md), [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |
+| TCUXUI · 013–035 | 02/12/2026 | Kết quả lượt code | 4 Pass, 4 Fail, 15 ca chưa chạy end-to-end. Nhóm chuông chờ fixture event và lịch cô lập pipeline. | [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |
+| TCNAV · 001–008 | 02/12/2026 | Đạt | **0 / 4 / 0 / 4**. Ca Blocked chờ camera seed hoặc thời hạn phiên. | [Review nhóm 1](handoff/REVIEW_TCNAV_N1.md#lượt-3) |
+| TCNAV · 009–019 | 03/12/2026 | Đạt với các phụ thuộc đã ghi | **0 / 1 / 0 / 10**. 012 lệch contract `cameraId`. Các ca còn lại chờ fixture hoặc API. | [Review nhóm 2–4](handoff/REVIEW_TCNAV_N2_N4.md#lượt-2) |
+| TCLANG · 001–024 | 03/12/2026 | Đạt | **7 / 11 / 0 / 6**. Lượt cuối kiểm lại 001 và dùng kết quả lượt trước cho 23 ca giữ nguyên. | [Review TCLANG](handoff/REVIEW_TCLANG.md#lượt-3) |
+| TCDASH · 001–036 | 03/12/2026 | Đạt trong phạm vi đã kiểm chứng | **0 / 6 / 0 / 30**. Chờ fixture camera, event, phiên đếm và môi trường rỗng. | [Review TCDASH](handoff/REVIEW_TCDASH_001_036.md#lượt-2) |
+| TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | `git show d3a7d9e:docs/automation/handoff/REVIEW_TCEVT_001_033.md` · lượt 2 |
+| TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | `git show 7a3494d:docs/automation/handoff/REVIEW_TCCPB_001_013.md` · lượt 2 |
+
+Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
+
+## Dùng khi báo cáo và cập nhật
+
+- Lấy module, phạm vi TC_ID, nhánh, hash và trạng thái từ các bảng trên. Giữ ngày chạy và các phần `manual`, `partial` hoặc chưa chạy end-to-end khi báo kết quả.
+- Khi hash hoặc requirement đổi, mở hồ sơ đã dẫn và kiểm đúng module bị ảnh hưởng. Review code mới dùng quy trình ở [Bàn giao code và review](handoff/README.md).
+- Sau khi bàn giao code, review hoặc tích hợp, cập nhật dòng tương ứng, mốc đối chiếu TC_ID và tổng số ca duy nhất. Dùng hồ sơ bàn giao để ghi chi tiết từng bước, lỗi và fixture.

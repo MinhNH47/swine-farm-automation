@@ -4,6 +4,8 @@ Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/auto
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
+Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage và kết quả review theo module, kể cả các nhánh chưa tích hợp.
+
 ## 1. Tóm tắt
 
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
@@ -28,7 +30,7 @@ Cập nhật 03/12/2026 · Tổng hợp automation trên nhánh integration/auto
 | TCLANG | 24 | tclang |
 | TCDASH | 36 | tcdash |
 
-Còn 46 TC_ID trên sheet chưa tìm thấy automation trong các nhánh hiện có. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Các bước còn phụ thuộc fixture hoặc lượt review của từng module tiếp tục theo các file bàn giao tương ứng.
+Tại mốc đối chiếu 03/12/2026, 46 TC_ID trên sheet nằm ngoài bản gộp này. TCINS có 11, TCEVT có 33, TCFACE và TCVEH mỗi module có 1. TCLOG_026 vẫn còn phạm vi partial. TCUXUI 013–035 đã đưa vào bản gộp cùng ghi chú kiểm thử ở handoff/TCUXUI_013_035.md. Xem bảng tổng hợp để xác định module đã có code trên nhánh riêng và mở hồ sơ của module để xem các bước còn phụ thuộc fixture.
 
 Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm
@@ -156,3 +158,5 @@ Chạy đủ ba nhóm nối tiếp trên worktree `SwineFarm-tclang`. Compile v�
 ## 9. Sidebar và đường dẫn sau đăng nhập (08/12/2026)
 
 Nhánh `fix/sidebar-login-expectations` cập nhật TCUXUI và TCLANG theo sidebar 12 mục, cùng đích đăng nhập của TCNAV_004–005. Đối chiếu đủ 78 TC_ID ba module với cột A. Lượt code có 7 Pass, 22 Fail, 0 Skip và 4 Blocked trên 33 ca. Web test còn AI Model Library. TCNAV_004 đạt và TCNAV_005 chờ camera để tạo event Seed. Kết quả từng nhóm và phạm vi rà tay TCLANG_019–020 ở [bàn giao sidebar](handoff/SIDEBAR_12_NAV_LOGIN.md).
+
+Review độc lập đạt về automation trên `749be74`. Cả 22 ca Fail tái hiện qua hai lượt chạy lại. Code và báo cáo review đã vào `integration/automation` cục bộ tại `fc2aa50`. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)

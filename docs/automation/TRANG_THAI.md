@@ -20,6 +20,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
+- TCWALL_001–007 có automation trên `tcwall`, package `tests.wall`, tag `TCWALL`. Chờ dev cấp hai camera đã gán Edge và xác nhận phụ đề EN cùng trường trạng thái cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 
@@ -112,6 +113,8 @@ Lượt nhóm code trên tccpb có **0 Pass · 2 Fail · 0 Skip · 11 Blocked**.
 
 Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi workspace, chữ EN sót, hình học điều khiển, nhãn đếm đoạn và mốc Media. [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2)
 
+### TCWALL nhóm 001–007 (Chrome headless ngày 08/12/2026)
+Package và tag chọn đúng bảy ca, cả hai lượt có **0 Pass · 0 Fail · 0 Skip · 7 Blocked**. Compile và Secret scan đạt. Các ca dừng trước bước 1 vì thiếu fixture đã xác nhận. API hiện trả 12 camera Online, tất cả chưa gán Edge. Xem thời gian chạy, các bước chờ và vị trí trường API tại [bàn giao TCWALL](handoff/TCWALL_001_007.md).
 ## 5. Quy trình Claude ↔ Codex
 
 ## 5. Quy trình code và review

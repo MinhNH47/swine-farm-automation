@@ -3,7 +3,11 @@ package com.nextrobotics.swinefarm.pages.camera
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.BoundingBox
+import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.utils.CssColor
+import java.util.regex.Pattern
 
 class CameraWallPage : BasePage() {
 
@@ -23,6 +27,187 @@ class CameraWallPage : BasePage() {
         }.sortedWith(compareBy(Tile::name, Tile::location))
     }
 
+    enum class Mode(val icon: String) {
+        GRID("svg.lucide-grid-3x3"), LIST("svg.lucide-list"),
+    }
+
+    data class Metric(val label: String, val number: Int?, val bounds: BoundingBox?)
+    data class ViewStyle(val group: CssColor.Rgba, val selected: CssColor.Rgba, val icon: CssColor.Rgba, val otherIcon: CssColor.Rgba)
+    data class TileLayout(val image: BoundingBox?, val badge: BoundingBox?, val state: BoundingBox?,
+                          val play: BoundingBox?, val clock: BoundingBox?, val expand: BoundingBox?)
+    data class Footer(val lines: List<String>, val locationIcon: Boolean, val locationColor: CssColor.Rgba?)
+    data class BadgeStyle(val background: CssColor.Rgba, val text: CssColor.Rgba, val dot: CssColor.Rgba?)
+    data class Row(val cameraId: String, val status: String, val alertText: String, val alertIcon: Boolean)
+    data class ClockSample(val epochMs: Long, val text: String)
+
+    fun headingVisible(vi: Boolean = false): Boolean = heading(vi).isVisible
+
+    fun subtitle(): String? = headingArea().locator("p").first().textIfVisible()
+
+    fun titleBox(): BoundingBox? = boxOf(heading())
+    fun subtitleBox(): BoundingBox? = visibleBox(headingArea().locator("p").first())
+    fun filterBox(): BoundingBox? = visibleBox(filter())
+    fun modeGroupBox(): BoundingBox? = visibleBox(modeGroup())
+    fun filterCount(): Int = content().locator("select:visible, [role='combobox']:visible").count()
+
+    fun selectedFilter(): String? = filter().takeIf { it.isVisible }?.evaluate("e => e.selectedOptions[0]?.textContent.trim()") as? String
+    fun openFilter() = filter().click()
+    fun filterLabels(): List<String> = filter().locator("option").allTextContents().map(String::trim)
+    fun closeFilter() = filter().press("Escape")
+    fun selectFilter(label: String) { filter().selectOption(SelectOption().setLabel(label)) }
+
+    fun modeControlCount(): Int = modeGroup().locator("button:visible").count()
+    fun selectMode(mode: Mode) = modeButton(mode).click()
+    fun modeStyle(mode: Mode): ViewStyle {
+        val otherMode = if (mode == Mode.GRID) Mode.LIST else Mode.GRID
+        return ViewStyle(
+            colorOf(modeGroup(), BACKGROUND), colorOf(modeButton(mode), BACKGROUND),
+            colorOf(modeButton(mode).locator(mode.icon), FOREGROUND),
+            colorOf(modeButton(otherMode).locator(otherMode.icon), FOREGROUND),
+        )
+    }
+
+    fun metrics(): List<Metric> = metricCards().all().map { card ->
+        Metric(card.locator(":scope > p").innerText().trim(), card.locator(":scope > h3").innerText().trim().toIntOrNull(), boxOf(card))
+    }
+
+    fun metricColors(): List<CssColor.Rgba> = metricCards().all().map { colorOf(it.locator(":scope > h3"), FOREGROUND) }
+
+    fun gridVisible(): Boolean = grid().isVisible
+    fun gridColumns(): Int? = grid().takeIf { it.isVisible }?.evaluate(
+        "e => getComputedStyle(e).gridTemplateColumns.trim().split(/\\s+/).length",
+    )?.let { (it as Number).toInt() }
+    fun gridBounds(): List<BoundingBox?> = wallTiles().all().map(::boxOf)
+    fun tileCount(): Int = wallTiles().count()
+    fun imageColors(): List<CssColor.Rgba> = wallTiles().all().map { effectiveBackground(surface(it)) }
+    fun gridStatusLabels(): List<String?> = wallTiles().all().map { stateBadge(it).textIfVisible() }
+    fun gridFooters(): List<Footer> = wallTiles().all().map(::footer)
+    fun gridText(): String = grid().innerText()
+
+    fun tileVisible(name: String, zone: String?): Boolean = wallTile(name, zone).isVisible
+    fun tileBadge(name: String, zone: String?): String? = stateBadge(wallTile(name, zone)).textIfVisible()
+    fun tileBadgeDotVisible(name: String, zone: String?): Boolean = badgeDot(stateBadge(wallTile(name, zone))).isVisible
+    fun tileSignal(name: String, zone: String?): String? = signal(wallTile(name, zone)).textIfVisible()
+    fun tileClock(name: String, zone: String?): String? = clock(wallTile(name, zone)).textIfVisible()
+    fun tileFooter(name: String, zone: String?): Footer = footer(wallTile(name, zone))
+    fun stateColor(name: String, zone: String?): CssColor.Rgba? =
+        stateDot(wallTile(name, zone)).takeIf { it.isVisible }?.let { colorOf(it, BACKGROUND) }
+
+    fun badgeStyle(name: String, zone: String?): BadgeStyle {
+        val badge = stateBadge(wallTile(name, zone))
+        val dot = badgeDot(badge).takeIf { it.isVisible }
+        return BadgeStyle(colorOf(badge, BACKGROUND), colorOf(badge, FOREGROUND), dot?.let { colorOf(it, BACKGROUND) })
+    }
+
+    fun noSignalColor(name: String, zone: String?): CssColor.Rgba = colorOf(signal(wallTile(name, zone)), FOREGROUND)
+    fun noSignalIconBox(name: String, zone: String?): BoundingBox? = visibleBox(
+        surface(wallTile(name, zone)).locator("svg.lucide-wifi-off, svg.lucide-signal-zero, svg.lucide-video-off").first(),
+    )
+    fun noSignalTextBox(name: String, zone: String?): BoundingBox? = visibleBox(signal(wallTile(name, zone)))
+
+    fun tileLayout(name: String, zone: String?): TileLayout {
+        val tile = wallTile(name, zone)
+        return TileLayout(visibleBox(surface(tile)), visibleBox(stateBadge(tile)), visibleBox(stateDot(tile)),
+            visibleBox(playButton(tile)), visibleBox(clock(tile)), visibleBox(expandButton(tile)))
+    }
+
+    fun hasPlay(name: String, zone: String?): Boolean = playButton(wallTile(name, zone)).isVisible
+    fun clickPlay(name: String, zone: String?, timeoutMs: Number) =
+        playButton(wallTile(name, zone)).click(Locator.ClickOptions().setTimeout(timeoutMs.toDouble()))
+
+    fun clickImage(name: String, zone: String?) {
+        val image = surface(wallTile(name, zone))
+        val size = image.evaluate("e => [e.clientWidth / 2, e.clientHeight / 2]") as List<*>
+        image.click(Locator.ClickOptions().setPosition((size[0] as Number).toDouble(), (size[1] as Number).toDouble()))
+    }
+
+    fun playbackPosition(name: String, zone: String?): Double? =
+        (video(wallTile(name, zone)).takeIf { it.isVisible }?.evaluate(PLAYBACK_POSITION) as? Number)?.toDouble()
+
+    fun observeNewTabs(): () -> Int {
+        var opened = 0
+        page.context().onPage { opened++ }
+        return { opened }
+    }
+
+    fun sampleClock(name: String, zone: String?, durationMs: Long): List<ClockSample> {
+        val samples = clock(wallTile(name, zone)).evaluate(CLOCK_SAMPLES, durationMs) as List<*>
+        return samples.map { sample ->
+            val fields = sample as List<*>
+            ClockSample((fields[0] as Number).toLong(), fields[1] as String)
+        }
+    }
+
+    fun expandTile(name: String, zone: String?) = expandButton(wallTile(name, zone)).click()
+    fun modalVisible(): Boolean = modal().isVisible
+    fun modalText(): List<String> = modal().innerText().lines().map(String::trim).filter(String::isNotEmpty)
+    fun closeModal() = page.keyboard().press("Escape")
+
+    fun tableVisible(): Boolean = table().isVisible
+    fun tableHeaders(): List<String> = table().getByRole(AriaRole.COLUMNHEADER).allInnerTexts().map(String::trim)
+    fun tableRows(): List<Row> = table().locator("tbody > tr").filter(
+        Locator.FilterOptions().setHas(page.locator("td:nth-child(5)")),
+    ).all().map { row ->
+        val cells = row.getByRole(AriaRole.CELL)
+        val alert = cells.nth(3)
+        Row(cells.nth(0).innerText().trim(), cells.nth(2).innerText().trim(), alert.innerText().trim(),
+            alert.locator("svg").first().isVisible)
+    }
+
+    fun pageLines(): List<String> = displayedStrings(content())
+
+    fun modalControlLabels(): List<String> = controlLabels(modal())
+
+    private fun heading(vi: Boolean = false): Locator =
+        page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(if (vi) TITLE_VI else TITLE_EN).setExact(true))
+
+    private fun headingArea(): Locator = heading().or(heading(vi = true)).locator("..")
+    private fun content(): Locator = headingArea().locator("xpath=../..")
+    private fun filter(): Locator = content().locator("select").first()
+    private fun modeGroup(): Locator = modeButton(Mode.GRID).locator("..")
+    private fun modeButton(mode: Mode): Locator = content().locator("button:has(${mode.icon})")
+    private fun metricCards(): Locator =
+        content().locator(":scope > .grid > div").filter(Locator.FilterOptions().setHas(page.locator("h3")))
+    private fun grid(): Locator = content().locator(":scope > .grid[class~='grid-cols-1']")
+    private fun wallTiles(): Locator = grid().locator(":scope > div").filter(Locator.FilterOptions().setHas(page.locator(".aspect-video")))
+    private fun wallTile(name: String, zone: String?): Locator {
+        val byName = wallTiles().filter(Locator.FilterOptions().setHas(exactText("p.truncate", name)))
+        return if (zone == null) byName else byName.filter(Locator.FilterOptions().setHas(exactText("span.truncate", zone)))
+    }
+
+    private fun surface(tile: Locator): Locator = tile.locator(":scope > .aspect-video")
+    private fun stateBadge(tile: Locator): Locator = surface(tile).locator(":scope > .absolute.top-2.left-2")
+    private fun badgeDot(badge: Locator): Locator = badge.locator("span.rounded-full")
+    private fun stateDot(tile: Locator): Locator = surface(tile).locator(":scope > .absolute.top-2.right-2.rounded-full")
+    private fun playButton(tile: Locator): Locator = surface(tile).locator("button:has(svg.lucide-play)")
+    private fun video(tile: Locator): Locator = surface(tile).locator("video")
+    private fun signal(tile: Locator): Locator = surface(tile).locator("p, span").filter(
+        Locator.FilterOptions().setHasText(Pattern.compile("^(?:No Signal|Không có tín hiệu)$")),
+    ).first()
+    private fun clock(tile: Locator): Locator = surface(tile).locator("span.font-mono")
+    private fun expandButton(tile: Locator): Locator = surface(tile).locator("button:has(svg.lucide-maximize-2)")
+    private fun footer(tile: Locator): Footer {
+        val footer = tile.locator(":scope > div:not(.aspect-video)")
+        val location = footer.locator("span.truncate")
+        return Footer(footer.innerText().lines().map(String::trim).filter(String::isNotEmpty),
+            footer.locator("svg.lucide-map-pin").isVisible, location.takeIf { it.isVisible }?.let { colorOf(it, FOREGROUND) })
+    }
+
+    private fun modal(): Locator = page.locator(".fixed.inset-0:has(video)").last()
+    private fun table(): Locator = content().getByRole(AriaRole.TABLE)
+    private fun visibleBox(locator: Locator): BoundingBox? = locator.takeIf { it.isVisible }?.let(::boxOf)
+    private fun Locator.textIfVisible(): String? = takeIf { it.isVisible }?.innerText()?.trim()
+    private fun exactText(selector: String, text: String): Locator {
+        val literal = REGEX_SPECIAL.replace(text) { "\\${it.value}" }
+        return page.locator(selector).filter(Locator.FilterOptions().setHasText(Pattern.compile("^\\s*$literal\\s*$")))
+    }
+    private fun displayedStrings(root: Locator): List<String> =
+        root.innerText().lines().map(String::trim).filter(String::isNotEmpty) + controlLabels(root)
+
+    private fun controlLabels(root: Locator): List<String> = root.locator("button:visible").all().flatMap { button ->
+        listOfNotNull(button.getAttribute("title"), button.getAttribute("aria-label")).filter(String::isNotBlank)
+    }
+
     private fun cameraTiles(): Locator =
         page.locator("div.grid")
             .filter(Locator.FilterOptions().setHas(page.getByRole(
@@ -32,6 +217,27 @@ class CameraWallPage : BasePage() {
             .locator(":scope > div")
 
     companion object {
+        const val PATH = "/camera-wall"
+        const val TITLE_EN = "Camera Wall"
+        const val TITLE_VI = "Màn hình camera"
+        private const val BACKGROUND = "background-color"
+        private const val FOREGROUND = "color"
+        private val REGEX_SPECIAL = Regex("""[\\.^$|?*+(){}\[\]]""")
+        private const val PLAYBACK_POSITION = """video =>
+            video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0 &&
+                !video.paused && !video.ended && !video.error && video.getVideoPlaybackQuality().totalVideoFrames > 0
+                ? video.currentTime : null
+        """
+        private const val CLOCK_SAMPLES = """(clock, duration) => new Promise(resolve => {
+            const samples = [];
+            function sample() {
+                const text = clock.isConnected ? clock.innerText.trim() : "";
+                if (text !== samples.at(-1)?.[1]) samples.push([Date.now(), text]);
+            }
+            sample();
+            const timer = setInterval(sample, 50);
+            setTimeout(() => { clearInterval(timer); sample(); resolve(samples); }, duration);
+        })"""
         private const val EXPAND_TILE = "Expand"
         private const val TILE_OBSERVATIONS = """cards => cards.map(card => {
             const name = card.querySelector("p.truncate")?.innerText.trim() ?? "";

@@ -145,8 +145,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
      * Bấm mục [name] rồi chờ tối đa [settleMs] cho nền mục chuyển xong sang màu mục đang mở
      * (web có hiệu ứng chuyển màu). Không khẳng định gì: test tự kiểm màu sau đó.
      */
-    fun clickMenu(name: String, settleMs: Number = 2_000) {
-        menuItem(name).click()
+    fun clickMenu(name: String, settleMs: Number = 2_000, timeoutMs: Number = EnvConfig.defaultTimeoutMs) {
+        menuItem(name).click(Locator.ClickOptions().setTimeout(timeoutMs.toDouble()))
         waitUntil(settleMs) { menuBackground(name).matches(ACTIVE_BG) }
     }
 

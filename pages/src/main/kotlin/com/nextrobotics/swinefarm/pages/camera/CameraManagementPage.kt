@@ -133,27 +133,34 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         val addressCell = cell(row, Column.ADDRESS)
         val address = addressCell.locator("span").first()
         val port = address.locator("span").first()
-        val channel = visibleText(addressCell.locator("span, div").filter(Locator.FilterOptions().setHasText(CHANNEL)).last())
+        val addressText = visibleText(addressCell).orEmpty()
+        val addressValue = ADDRESS_WITH_PORT.find(addressText)?.value ?: visibleText(address)
+        val channel = addressText.removePrefix(addressValue.orEmpty()).trim().takeIf(String::isNotBlank)
         return RowDetails(
-            visibleText(name), visibleText(code), iconName(identity), textStyle(name), textStyle(code), boxOf(name), boxOf(code),
-            visibleText(zone), visibleText(location), boxOf(zone), boxOf(location), visibleText(address), channel,
+            visibleText(name), visibleText(code), iconName(identity), textStyle(name), textStyle(code), visibleBox(name), visibleBox(code),
+            visibleText(zone), visibleText(location), visibleBox(zone), visibleBox(location), addressValue, channel,
             address.takeIf { it.isVisible }?.let { colorOf(it, "color") }, port.takeIf { it.isVisible }?.let { colorOf(it, "color") },
             cell(row, Column.VENDOR).innerText().trim(),
         )
     }
 
-    fun translatableText(): String = buildList {
+    fun translatableLabels(edgeNames: Set<String>, modelNames: Set<String>): List<String> = buildList {
         addAll(headerControls().map { it.text })
         addAll(metrics().map { it.label })
         addAll(tableHeaders().map { it.text })
-        addAll(Filter.entries.mapNotNull(::filterValue))
+        addAll(filterOptions(Filter.ZONE).take(1))
+        addAll(filterOptions(Filter.TYPE))
         addAll(filterOptions(Filter.STATUS))
         addAll(listOfNotNull(resetControl()?.text, subtitle(TITLE_VI), visibleText(heading(TITLE_VI))))
         addAll(columnText(Column.AUTH))
         addAll(columnText(Column.STATUS))
-        addAll(columnText(Column.PIPELINE))
-        addAll(tableRows().locator("button[title]:visible").all().mapNotNull { it.getAttribute("title") })
-    }.joinToString("\n")
+        addAll(columnText(Column.EDGE).filterNot { it in edgeNames })
+        addAll(columnText(Column.AI).flatMap(String::lines).filterNot { it in modelNames })
+        addAll(columnText(Column.PIPELINE).flatMap(String::lines))
+        addAll(content().locator("button:visible").all().flatMap { button ->
+            listOfNotNull(visibleText(button), button.getAttribute("title"), button.getAttribute("aria-label"))
+        })
+    }
 
     fun pageText(): String = content().innerText()
 
@@ -212,6 +219,8 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
             it.evaluate("e => getComputedStyle(e).fontFamily").toString(), colorOf(it, "color"),
         )
     }
+
+    private fun visibleBox(locator: Locator): BoundingBox? = locator.takeIf { it.isVisible }?.let(::boxOf)
 
     private fun visibleText(locator: Locator): String? = locator.takeIf { it.isVisible }?.innerText()?.trim()
 
@@ -360,8 +369,8 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*)?[\d,.]+\s+camera(?:s)?$""", Pattern.CASE_INSENSITIVE)
         private val CANCEL = Pattern.compile("^(?:Cancel|Hủy)$")
         private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)\s+Camera""")
-        private val CHANNEL = Pattern.compile("\\b(?:channel|ch\\.?|kênh)\\s*\\d+", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
-        private val EXPORT_CONTROL = Pattern.compile("Export|Download|Xuất|Tải xuống", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+        private val ADDRESS_WITH_PORT = Regex("""^(?:\[[^\]]+]|[^:\s]+):\d+""")
+        private val EXPORT_CONTROL = Pattern.compile("Export|Download|[Xx]uất|[Tt]ải xuống", Pattern.CASE_INSENSITIVE)
         private val NUMBER = Regex("""\d[\d,.]*""")
     }
 }

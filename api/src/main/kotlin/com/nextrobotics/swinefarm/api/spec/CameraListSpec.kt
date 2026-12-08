@@ -25,10 +25,21 @@ object CameraListSpec {
         val vendor: String? get() = fields.text("vendor")
         val protocol: String? get() = fields.text("protocol")
         val channel: String? get() = fields.identifier("nvrChannel")
+        val channelPath: String? get() = CHANNEL_KEYS.firstOrNull { fields.identifier(it) != null }
+            ?.let { "$.items[].$it" }
+        val reportedChannel: String? get() = CHANNEL_KEYS.firstNotNullOfOrNull { fields.identifier(it) }
+        val reportedIp: String? get() = ip ?: fields.text("ipAddress")
         val cameraStatus: String? get() = fields.text("cameraStatus")
         val reportedStatus: String? get() = cameraStatus ?: fields.text("status")
         val authStatus: String? get() = fields.text("authStatus")
-        val edgeDevice: String? get() = fields.text("edgeDevice") ?: fields.objectAt("edgeDevice")?.text("name")
+        val authType: String? get() = fields.text("authType")
+        val edgeDevice: String? get() = fields.text("edgeDevice")
+        val reportedEdge: String? get() = edgeDevice ?: fields.objectAt("edgeDevice")?.text("name")
+        val edgePath: String? get() = when {
+            edgeDevice != null || hasNullEdge -> "$.items[].edgeDevice"
+            reportedEdge != null -> "$.items[].edgeDevice.name"
+            else -> null
+        }
         val hasNullEdge: Boolean get() = fields.get("edgeDevice")?.isJsonNull == true
         val aiModels: List<String>? get() {
             val models = fields.get("aiModels")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
@@ -49,6 +60,7 @@ object CameraListSpec {
 
     fun exposesPassword(result: ApiResult): Boolean = ResponseSpec.hasKeyMatching(result.json, PASSWORD_FIELD)
 
+    private val CHANNEL_KEYS = listOf("nvrChannel", "channel", "channelNumber", "nvrChannelNumber")
     private val PASSWORD_FIELD = Regex("^password$", RegexOption.IGNORE_CASE)
 
 

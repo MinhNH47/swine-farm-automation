@@ -67,6 +67,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-047] Với TCCAM_002, đánh dấu Network trước từng lần đổi EN/VI. Kiểm thời điểm tạo document và request start sau thao tác, kể cả request chưa trả response. Khi kiểm xác nhận xóa, chỉ bấm Hủy và so nội dung dòng trước/sau. Lượt code 08/12/2026 xác nhận dòng Offline còn nguyên.
 
 
+- [PB-048] Khi Testcases yêu cầu token của phiên UI, gọi `LoginPage.storedSessionToken` sau đăng nhập và giữ token trong bộ nhớ. Đọc snapshot preflight để chọn fixture, đọc response mới tại bước đối chiếu. Với locator dựng từ Java Pattern, dùng cờ Playwright hỗ trợ. Chromium cục bộ đã kiểm nút Export và tách nhãn kênh NVR trên DOM mẫu không có vị trí lắp đặt ngày 08/12/2026.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor.Rgba
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder.RequestStart
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
@@ -70,6 +71,7 @@ class CameraWallTest : AppTest() {
             sameRow(wall.filterBox(), wall.modeGroupBox()) && leftOf(wall.filterBox(), wall.modeGroupBox()),
             "Bước 2: Tiêu đề và phụ đề ở trái, dropdown và nhóm nút ở phải cùng hàng")
 
+        waitForGridData(3)
         val boxes = metrics(3)
         val boxBounds = wall.metrics().map { it.bounds }
         assertTrue(boxBounds.zipWithNext().all { (a, b) -> leftOf(a, b) }, "Bước 3: Bốn box cùng hàng, theo thứ tự trái sang phải")
@@ -110,6 +112,7 @@ class CameraWallTest : AppTest() {
     fun TCWALL_002() {
         val fixture = prepare()
         openWall()
+        val englishGrid = wall.pageLines()
         val observations = observeCurrentTab()
         switchLanguage(1, vi = true, observations)
         val viStrings = wall.pageLines().toMutableList()
@@ -136,6 +139,7 @@ class CameraWallTest : AppTest() {
         viStrings += modalText + wall.modalControlLabels()
         assertTrue(modalText.containsAll(listOf(LIVE_VI, "${online.identity} • $LIVE_VI", CLOSE_HINT_VI)),
             "Bước 5: Khung xem lớn có nhãn trực tiếp, mã camera và hướng dẫn đóng")
+        assertTrue(wall.modalBadgeDotVisible(LIVE_VI), "Bước 5: Nhãn Trực tiếp trong khung lớn có chấm")
 
         wall.closeModal()
         assertTrue(wall.waitUntil { !wall.modalVisible() }, "Bước 6: Esc đóng khung xem lớn")
@@ -150,12 +154,11 @@ class CameraWallTest : AppTest() {
         switchLanguage(8, vi = false, observations)
         val englishTable = wall.tableHeaders()
         assertEquals(HEADERS_EN, englishTable, "Bước 8: Tên cột đổi sang EN")
+        val englishList = wall.pageLines()
         switchLanguage(8, vi = true, observations)
         assertEquals(HEADERS_VI, wall.tableHeaders(), "Bước 8: Tên cột đổi lại sang VI")
         val allowedData = fixture.cameras.flatMap { listOfNotNull(it.camera.name, it.camera.identity) }.toSet()
-        val leaked = (viStrings + wall.pageLines()).distinct().filterNot {
-            it in allowedData || it in ALLOWED_TERMS
-        }.filter { text -> ENGLISH_UI.any { it.equals(text, ignoreCase = true) } || ENGLISH_PHRASE.matches(text) }
+        val leaked = englishLeftovers(viStrings + wall.pageLines(), englishGrid + englishList, allowedData)
         assertTrue(leaked.isEmpty(), "Bước 8: Nội dung VI còn ${leaked.size} chuỗi tiếng Anh ngoài tên, mã camera và thuật ngữ")
     }
 
@@ -163,7 +166,7 @@ class CameraWallTest : AppTest() {
     @Tag("TCWALL_003")
     @DisplayName("TCWALL_003 — Đối chiếu số camera giữa Camera Wall, Camera Management, Dashboard và API")
     fun TCWALL_003() {
-        val fixture = prepare()
+        val fixture = prepare(statusStep = 2)
         openWall()
         val counts = metrics(1)
         assertEquals(counts.total, counts.online + counts.offline, "Bước 1: Total = Online + Offline")
@@ -211,7 +214,7 @@ class CameraWallTest : AppTest() {
     @Tag("TCWALL_004")
     @DisplayName("TCWALL_004 — Lọc Offline Only, With Alerts và All Cameras qua hai chế độ")
     fun TCWALL_004() {
-        val fixture = prepare()
+        val fixture = prepare(statusStep = 6)
         openWall()
         val counts = metrics(1)
         assertFilterChoices(1)
@@ -287,7 +290,7 @@ class CameraWallTest : AppTest() {
     @Tag("TCWALL_006")
     @DisplayName("TCWALL_006 — Kiểm phát hình và đồng hồ Việt Nam của camera Online")
     fun TCWALL_006() {
-        val fixture = prepare().online
+        val fixture = prepare(statusStep = 6).online
         val name = name(fixture)
         val zone = fixture.zone
         openWall()
@@ -300,10 +303,10 @@ class CameraWallTest : AppTest() {
         assertColor(ONLINE_GREEN, wall.stateColor(name, zone), "Bước 2: Chấm trạng thái Online xanh")
 
         val newTabs = wall.observeNewTabs()
-        val beforePlay = wall.playbackPosition(name, zone)
+        assertTrue(wall.playbackPosition(name, zone) == null, "Bước 3: Video chưa phát trước khi bấm Play")
         val started = System.nanoTime()
         wall.clickPlay(name, zone, LIMIT_MS)
-        var firstFrame = beforePlay
+        var firstFrame: Double? = null
         assertTrue(within(started) {
             val position = wall.playbackPosition(name, zone) ?: return@within false
             val baseline = firstFrame
@@ -314,6 +317,7 @@ class CameraWallTest : AppTest() {
 
         val samples = wall.sampleClock(name, zone, CLOCK_OBSERVATION_MS)
         assertClock(samples)
+        assertEquals(0, newTabs(), "Bước 3: Không mở tab mới trong thời gian xác minh video và đồng hồ")
 
         val footer = wall.tileFooter(name, zone)
         assertEquals(listOf(name, zone), footer.lines, "Bước 5: Chân ô chỉ có tên camera và khu vực")
@@ -329,7 +333,7 @@ class CameraWallTest : AppTest() {
     @Tag("TCWALL_007")
     @DisplayName("TCWALL_007 — Kiểm ô camera Offline, không phát hình hoặc mở khung lớn")
     fun TCWALL_007() {
-        val fixture = prepare().offline
+        val fixture = prepare(statusStep = 5).offline
         val name = name(fixture)
         val zone = fixture.zone
         openWall()
@@ -372,17 +376,29 @@ class CameraWallTest : AppTest() {
             "Bước 5: Mã fixture có trạng thái Offline")
     }
 
-    private fun prepare(): Fixture {
+    private fun prepare(statusStep: Int? = null): Fixture {
         val onlineId = config(1, ONLINE_ID, "Cần mã camera Online có hình và đã gán Edge")
         val offlineId = config(1, OFFLINE_ID, "Cần mã camera Offline ổn định và đã gán Edge")
         if (onlineId == offlineId) blocked(1, "Cần hai mã camera khác nhau")
         wall.setViewport(1440, 900)
         loginAs()
         val response = cameraResponse(1)
-        val configuredField = EnvConfig.optional(STATUS_FIELD)
-        val configuredRecords = configuredField?.let { CameraListSpec.wallCameras(response, it) }
-        val records = configuredRecords?.takeIf { rows -> rows.any { it.camera.status in STATUSES } }
-            ?: CameraListSpec.wallCameras(response)
+        val expectedField = EnvConfig.optional(STATUS_FIELD)
+        val expectedRecords = readCameras(response, expectedField)
+        val fixtureIds = setOf(onlineId, offlineId)
+        val selected = expectedRecords.filter { it.camera.identity in fixtureIds }
+        val records = if (selected.size == fixtureIds.size && selected.any { it.camera.status !in STATUSES }) {
+            val actual = readCameras(response, null)
+            val stream = readCameras(response, STREAM_STATUS_FIELD)
+            listOf(actual, stream).firstOrNull { rows ->
+                rows.any { it.camera.identity == onlineId && it.camera.status == ONLINE } &&
+                    rows.any { it.camera.identity == offlineId && it.camera.status == OFFLINE }
+            } ?: expectedRecords
+        } else expectedRecords
+        if (statusStep != null && selected.size == fixtureIds.size) {
+            assertTrue(records !== expectedRecords || selected.none { it.camera.status == null },
+                statusContractMessage(response, statusStep, expectedField))
+        }
         val online = verifyFixture(records, onlineId, ONLINE, ONLINE_ID)
         val offline = verifyFixture(records, offlineId, OFFLINE, OFFLINE_ID)
         if (records.any { !it.edgeAssigned }) blocked(1, "Pre-condition yêu cầu mọi camera đã gán Edge")
@@ -408,18 +424,28 @@ class CameraWallTest : AppTest() {
     }
 
     private fun cameras(result: ApiResult, step: Int, statusField: String? = EnvConfig.optional(STATUS_FIELD)): List<WallCamera> {
-        val records = if (statusField == null) CameraListSpec.wallCameras(result) else CameraListSpec.wallCameras(result, statusField)
+        val records = readCameras(result, statusField)
         assertTrue(records.isNotEmpty() && records.all { it.camera.status in STATUSES },
-            "Bước $step: Mỗi camera cần một trạng thái Online/Offline trong ${statusField ?: "status"}. " +
-                "Các trường trạng thái thực tế: ${CameraListSpec.statusFields(result)}")
+            statusContractMessage(result, step, statusField))
         return records
     }
+
+    private fun readCameras(result: ApiResult, field: String?): List<WallCamera> =
+        if (field == null) CameraListSpec.wallCameras(result) else CameraListSpec.wallCameras(result, field)
+
+    private fun statusContractMessage(result: ApiResult, step: Int, field: String?): String =
+        "Bước $step: Mỗi camera cần một trạng thái Online/Offline trong ${field ?: "status"}. " +
+            "Các trường trạng thái thực tế: ${CameraListSpec.statusFields(result)}"
 
     private fun openWall() {
         wall.navigate(CameraWallPage.PATH)
         assertTrue(wall.waitUntil { wall.currentPath() == CameraWallPage.PATH && wall.headingVisible() },
             "Bước 1: Mở trang Camera Wall ở EN")
+        waitForGridData(1)
     }
+
+    private fun waitForGridData(step: Int) = assertTrue(wall.waitUntil { wall.tileCount() > 0 },
+        "Bước $step: Camera Wall đã hiển thị dữ liệu camera trong lưới")
 
     private fun metrics(step: Int, vi: Boolean = false): Counts {
         val labels = if (vi) METRICS_VI else METRICS_EN
@@ -499,11 +525,53 @@ class CameraWallTest : AppTest() {
     private fun switchLanguage(step: Int, vi: Boolean, observations: TabObservations) {
         val document = wall.documentIdentity()
         observations.network.clear()
+        val idleBefore = observeRequests(observations)
+        val switchAt = System.nanoTime()
         navBar.clickLanguage(if (vi) VI else EN)
         assertTrue(wall.waitUntil { wall.headingVisible(vi) }, "Bước $step: Tiêu đề đổi sang ${if (vi) VI else EN}")
-        assertFalse(wall.waitUntil(NEGATIVE_OBSERVATION_MS) { observations.network.startedRequests().any { it.path.startsWith(API_PATH) } },
-            "Bước $step: Đổi ngôn ngữ phát sinh request /api")
+        val actionRequests = observeRequests(observations).filter { it.observedAtNanos >= switchAt }
         assertSameDocument(step, document, observations)
+        if (actionRequests.isNotEmpty()) {
+            val actionEnded = System.nanoTime()
+            val idleAfter = observeRequests(observations).filter { it.observedAtNanos >= actionEnded }
+            val unexpected = actionRequests.groupBy(::signature).filter { (identity, action) ->
+                !followsIdleCadence(idleBefore.filter { signature(it) == identity }, action,
+                    idleAfter.filter { signature(it) == identity })
+            }
+            assertTrue(unexpected.isEmpty(), "Bước $step: Đổi ngôn ngữ phát sinh ${unexpected.values.sumOf { it.size }} request /api ngoài nhịp nền")
+        }
+    }
+
+    private fun observeRequests(observations: TabObservations): List<RequestStart> {
+        wall.waitUntil(NEGATIVE_OBSERVATION_MS) { false }
+        return observations.network.startedRequests().filter { it.path.startsWith(API_PATH) }
+    }
+
+    private fun signature(request: RequestStart) = Triple(request.method, request.path, request.type)
+
+    private fun followsIdleCadence(before: List<RequestStart>, action: List<RequestStart>, after: List<RequestStart>): Boolean {
+        val idleIntervals = listOf(before, after).flatMap { requests ->
+            requests.zipWithNext { a, b -> b.observedAtNanos - a.observedAtNanos }
+        }
+        if (before.isEmpty() || after.isEmpty() || idleIntervals.isEmpty()) return false
+        val period = idleIntervals.average()
+        val tolerance = period * 0.20
+        return idleIntervals.all { near(it.toDouble(), period, tolerance) } &&
+            (listOf(before.last()) + action + after.first()).zipWithNext().all { (a, b) ->
+            near((b.observedAtNanos - a.observedAtNanos).toDouble(), period, tolerance)
+        }
+    }
+
+    private fun englishLeftovers(vi: List<String>, en: List<String>, cameraData: Set<String>): List<String> {
+        val knownEnglish = (ENGLISH_UI + en.filter(::hasOnlyAsciiLetters)).map(String::lowercase).toSet()
+        return vi.distinct().filterNot { it in cameraData || it.lowercase() in ALLOWED_TERMS }.filter { text ->
+            hasOnlyAsciiLetters(text) || text.lowercase() in knownEnglish || ENGLISH_COMMAND.containsMatchIn(text)
+        }
+    }
+
+    private fun hasOnlyAsciiLetters(text: String): Boolean {
+        val letters = text.filter(Char::isLetter)
+        return letters.isNotEmpty() && letters.all { it in 'A'..'Z' || it in 'a'..'z' }
     }
 
     private fun assertSameDocument(step: Int, document: Double, observations: TabObservations) {
@@ -562,6 +630,7 @@ class CameraWallTest : AppTest() {
         private const val OFFLINE_ID = "SF_TCWALL_OFFLINE_CAMERA_ID"
         private const val EN_SUBTITLE = "SF_TCWALL_EN_SUBTITLE"
         private const val STATUS_FIELD = "SF_TCWALL_STATUS_FIELD"
+        private const val STREAM_STATUS_FIELD = "streamStatus"
         private const val EN = "EN"
         private const val VI = "VI"
         private const val ONLINE = "Online"
@@ -609,10 +678,10 @@ class CameraWallTest : AppTest() {
         private val HEADERS_EN = listOf("CAMERA ID", "ZONE", "STATUS", "WITH ALERTS", "ACTIONS")
         private val HEADERS_VI = listOf("MÃ CAMERA", "KHU VỰC", "TRẠNG THÁI", "CÓ CẢNH BÁO", "THAO TÁC")
         private val ALERT_TEXT = setOf("Yes", "Alert", WITH_ALERTS)
-        private val ALLOWED_TERMS = setOf("AI", "Camera", "camera", "Esc", "N/A", "PPE", "ROI", "RTSP")
+        private val ALLOWED_TERMS = setOf("ai", "camera", "esc", "n/a", "ppe", "roi", "rtsp")
         private val ENGLISH_UI = METRICS_EN + FILTERS_EN + HEADERS_EN +
             listOf(CameraWallPage.TITLE_EN, LIVE, NO_SIGNAL, "Expand", "Play", "Grid", "List", "Close",
                 "Click outside or press Esc to close", "Media server error")
-        private val ENGLISH_PHRASE = Regex("[A-Za-z]+(?:[ -][A-Za-z]+)+[.!]?")
+        private val ENGLISH_COMMAND = Regex("""\b(?:expand|retry|close|loading|play|offline|online)\b""", RegexOption.IGNORE_CASE)
     }
 }

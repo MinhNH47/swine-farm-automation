@@ -141,6 +141,8 @@ class CameraWallPage : BasePage() {
     fun expandTile(name: String, zone: String?) = expandButton(wallTile(name, zone)).click()
     fun modalVisible(): Boolean = modal().isVisible
     fun modalText(): List<String> = modal().innerText().lines().map(String::trim).filter(String::isNotEmpty)
+    fun modalBadgeDotVisible(label: String): Boolean = modal().locator("span.rounded-full").locator("..")
+        .filter(Locator.FilterOptions().setHasText(exactPattern(label))).first().isVisible
     fun closeModal() = page.keyboard().press("Escape")
 
     fun tableVisible(): Boolean = table().isVisible
@@ -193,13 +195,19 @@ class CameraWallPage : BasePage() {
             footer.locator("svg.lucide-map-pin").isVisible, location.takeIf { it.isVisible }?.let { colorOf(it, FOREGROUND) })
     }
 
-    private fun modal(): Locator = page.locator(".fixed.inset-0:has(video)").last()
+    private fun modal(): Locator = page.getByRole(AriaRole.DIALOG).or(
+        page.locator(".fixed.inset-0.z-50.flex.items-center.justify-center"),
+    ).filter(Locator.FilterOptions().setVisible(true)).last()
     private fun table(): Locator = content().getByRole(AriaRole.TABLE)
     private fun visibleBox(locator: Locator): BoundingBox? = locator.takeIf { it.isVisible }?.let(::boxOf)
     private fun Locator.textIfVisible(): String? = takeIf { it.isVisible }?.innerText()?.trim()
-    private fun exactText(selector: String, text: String): Locator {
+    private fun exactText(selector: String, text: String): Locator = page.locator(selector).filter(
+        Locator.FilterOptions().setHasText(exactPattern(text)),
+    )
+
+    private fun exactPattern(text: String): Pattern {
         val literal = REGEX_SPECIAL.replace(text) { "\\${it.value}" }
-        return page.locator(selector).filter(Locator.FilterOptions().setHasText(Pattern.compile("^\\s*$literal\\s*$")))
+        return Pattern.compile("^\\s*$literal\\s*$")
     }
     private fun displayedStrings(root: Locator): List<String> =
         root.innerText().lines().map(String::trim).filter(String::isNotEmpty) + controlLabels(root)

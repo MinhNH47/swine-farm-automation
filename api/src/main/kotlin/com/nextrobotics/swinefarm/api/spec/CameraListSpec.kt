@@ -31,7 +31,12 @@ object CameraListSpec {
         }
 
     fun statusFields(result: ApiResult): Set<String> = ResponseSpec.items(result.json)
-        .flatMap { it.keySet().filter { key -> key.contains("status", ignoreCase = true) } }.toSortedSet()
+        .flatMap { camera ->
+            camera.keySet().filter { key ->
+                key.contains("status", ignoreCase = true) || key.contains("state", ignoreCase = true) ||
+                    camera.text(key)?.lowercase() in setOf("online", "offline")
+            }
+        }.toSortedSet()
 
     private fun JsonObject.camera(statusField: String): Camera {
         return Camera(identifier("cameraId"), identifier("id"), text("name"), text("zone"), text(statusField))

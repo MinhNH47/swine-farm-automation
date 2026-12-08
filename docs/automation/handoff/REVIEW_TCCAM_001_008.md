@@ -62,3 +62,62 @@ Package dùng :tests:test --tests "com.nextrobotics.swinefarm.tests.camera.*". T
 ## Việc tiếp theo cho ChatGPT
 
 Sửa R1–R8 trên tccam. Giữ những assertion đã bắt được lệch sản phẩm, ghi lại các bước còn chờ fixture. Chuyển hash code mới để review đúng commit.
+
+## Lượt 2
+
+Commit: e27b562c20193b9b0c5ae1713e23cc1b6bcc9529 · Ngày: 08/12/2026 · Kết luận: Cần sửa R9
+
+Đọc lại Testcases!A249:I256 lúc 16:55:26 GMT+7. Tám dòng giữ nguyên so với lượt 1. Rà diff trên đúng commit, compile đạt, đủ 8 mã qua package và tag. Worktree tách riêng và bắt đầu test sau lượt code kết thúc 16:54:09 GMT+7.
+
+### Kết quả chạy
+
+| Lượt live | Bắt đầu–kết thúc GMT+7 | Pass | Fail | Skip | Blocked |
+|---|---|---:|---:|---:|---:|
+| Package 8 ca | 16:55:43–16:56:23 | 0 | 5 | 0 | 3 |
+| Tag TCCAM 8 ca | 16:56:56–16:57:37 | 0 | 5 | 0 | 3 |
+| Chạy lại lần 1, 5 ca Fail | 16:57:53–16:58:24 | 0 | 5 | 0 | 0 |
+| Chạy lại lần 2, 5 ca Fail | 16:58:39–16:59:10 | 0 | 5 | 0 | 0 |
+
+Dùng lại lệnh compile, package, tag và `--rerun` như lượt 1. Secret scan đạt sau mỗi lệnh test.
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCCAM_001 | Fail | Fail | Fail | Bước 5 hết lỗi regex. Bước 6 vẫn AUTH thay cho AUTHENTICATED. Bước 2, 5 còn chờ nhãn EN. |
+| TCCAM_002 | Fail | Fail | Fail | Bước 4 thiếu nhãn Không kết nối được dịch vụ. Bước 6 lệch câu xác nhận. Ba lần đổi ngôn ngữ và bước Hủy qua kiểm. Bước 4–5 còn chờ các fixture đã ghi lượt 1. |
+| TCCAM_003 | Fail | Fail | Fail | Bước 2 xác nhận trường thực tế $.items[].status. Bước 4–5 đối chiếu Dashboard đạt trong các lượt review. |
+| TCCAM_004 | Fail | Fail | Fail | Bước 3 chỉ có All Types và IP Camera. Reset bước 7 qua kiểm. Chờ web có RTSP để chạy bước 3–6. |
+| TCCAM_005 | Blocked | — | — | Bước 6 GET 200 và kiểm trường password đạt, không in payload. Bước 1–5 và 7 còn phụ thuộc fixture và nhãn EN như lượt 1, bước 7 có R9. |
+| TCCAM_006 | Blocked | — | — | Bước 1–3 và 6 chờ Basic Auth, No Auth với Edge và giá trị chưa gán do dev xác nhận. |
+| TCCAM_007 | Fail | Fail | Fail | Bước 4 hiện Online only và Offline only, bước 6 lệch contract trạng thái. Bước 1–2 giữ Blocked do chưa có Online đúng F255. Kiểm Offline, API và toàn trang chạy; không tái hiện lỗi token lần 3 của lượt trước. |
+| TCCAM_008 | Blocked | — | — | Phần chưa gán Edge chạy được. Bước 1, 3–6 còn chờ fixture và nhãn EN như lượt 1. |
+
+### Xác minh các mục đã sửa
+
+| Mã | Xác minh |
+|---|---|
+| R1 | Bỏ cờ UNICODE_CASE khỏi locator nút Export và thay cách đọc chữ kênh NVR. Bốn lượt 001 không còn exception. |
+| R2 | Bước 6 của 008 so số nhãn và tập tên chuẩn hóa với aiModels, tách edgeDevice dạng chuỗi khỏi nhánh đọc object.name. Chưa chạy được nhánh đủ mô hình trên web. |
+| R3 | 007 chọn Online bằng các điều kiện ở F255, kiểm lại Online/Offline theo cùng ID trước và sau. Dữ liệu đang thiếu Online đạt đủ điều kiện. Các kiểm trạng thái độc lập vẫn chạy. |
+| R4 | Bổ sung Edge/AI, lựa chọn dropdown và tên thao tác, bỏ qua tên Edge và mô hình từ API. Network vẫn kiểm request bắt đầu và định danh document theo từng lần chuyển. |
+| R5 | NVR cần IP:cổng và kênh đã biết. Vị trí rỗng được phép cho NVR. Phát hiện thêm yêu cầu sai tên trường ở R9. |
+| R6 | API dùng cpf_token của phiên UI và đọc response mới nơi đối chiếu sau các bước UI. Không tái hiện việc gọi login API thứ hai ở 007. |
+| R7 | Cùng mốc 10 giây cho click, URL, heading, bảng và sidebar. Các box kiểm cùng hàng. |
+| R8 | 003 kiểm camera chưa gán có trong danh sách UI trên dữ liệu hiện tại và chờ GET Dashboard trước khi đọc số. 004 kiểm cả ba lựa chọn All trước/sau reset và chờ kết quả lọc. Phần lọc kết hợp từ RTSP còn bị chặn tại sai lệch dropdown. |
+
+### Lỗi
+
+| Mã | Mức | Loại | File:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R9 | Trung bình | Logic | CameraManagementTest.kt:412–418, CameraListSpec.kt:27–31 | Bước 5 của I253 yêu cầu nhãn và số kênh NVR. Bước 7 nêu literal name, cameraId, zone, physicalLocation, ip, port, vendor và không quy định tên khóa chính xác cho kênh. Bản hiện tại nhận các khóa kênh tương thích ở preflight rồi đòi riêng nvrChannel ở bước 7. Camera có kênh đúng theo API và UI sẽ Fail nếu field là channel hoặc channelNumber. | So mã với H253:I253. Xét một bản ghi NVR có channelNumber đúng số kênh đang hiển thị và các trường còn lại đều đạt. | Đối chiếu giá trị kênh đọc được từ response với kênh fixture/UI. Ghi đường dẫn thực tế nếu hỗ trợ đọc được. Không kiểm tên literal mà sheet chưa chốt, và tiếp tục giữ kiểm literal các trường đã nêu trong Expected. |
+
+### Phân loại TC lỗi
+
+001, 002, 003, 004, 007 tái hiện các điểm lệch sản phẩm hoặc contract trong mọi lượt review trên commit này. 005, 006, 008 chờ phần dữ liệu và nhãn theo bảng. Không gặp HTTP 429 hoặc timeout đăng nhập ở các lượt xác minh độc lập. R9 là lỗi test phát hiện khi đối chiếu sheet và code, cần sửa trước khi chốt Đạt.
+
+### Đề xuất thêm vào PLAYBOOK
+
+- Tách kiểm giá trị nghiệp vụ khỏi kiểm tên trường. Chỉ áp tên khóa literal theo Expected của ca.
+
+### Việc tiếp theo cho ChatGPT
+
+Sửa R9 và bàn giao đúng hash mới để xác nhận phép đối chiếu kênh. R1–R8 đã được đối chiếu ở lượt 2.

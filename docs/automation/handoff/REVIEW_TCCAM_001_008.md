@@ -121,3 +121,47 @@ Dùng lại lệnh compile, package, tag và `--rerun` như lượt 1. Secret sc
 ### Việc tiếp theo cho ChatGPT
 
 Sửa R9 và bàn giao đúng hash mới để xác nhận phép đối chiếu kênh. R1–R8 đã được đối chiếu ở lượt 2.
+
+## Lượt 3
+
+Commit: c121b6ef8ddd90335c64ce9e0cd94cc28cf1410b · Ngày: 08/12/2026 · Kết luận: Đạt
+
+Đọc độc lập lại Testcases!A249:I256 lúc 17:04:39 GMT+7. Nội dung khớp hai lượt trước. Cả tám mã khớp tên hàm, tag và tiền tố DisplayName. Tag TCCAM và HappyCase áp dụng cho đủ tám ca.
+
+### Kết quả chạy
+
+Compile và kiểm diff đạt. Lượt code kết thúc 17:02:42 GMT+7. Các lệnh review dùng chung System Admin chạy nối tiếp trên worktree riêng và có mốc giờ dưới đây. Secret scan tự động sau bốn lần chạy và lần chạy riêng trước commit đều đạt với 4 khóa.
+
+| Lượt live | Bắt đầu–kết thúc GMT+7 | Pass | Fail | Skip | Blocked |
+|---|---|---:|---:|---:|---:|
+| Package 8 ca | 17:04:31–17:05:14 | 0 | 5 | 0 | 3 |
+| Tag TCCAM 8 ca | 17:05:29–17:06:18 | 0 | 5 | 0 | 3 |
+| Chạy lại lần 1, 5 ca Fail và 005 | 17:06:47–17:07:22 | 0 | 5 | 0 | 1 |
+| Chạy lại lần 2, 5 ca Fail và 005 | 17:07:37–17:08:16 | 0 | 5 | 0 | 1 |
+
+Lượt tag có 6 failed và 2 skipped theo Gradle. 005 dừng trước bước 1 vì không rời trang đăng nhập trong thời gian chờ, nên được phân loại Blocked do môi trường. Cả hai lần chạy lại 005 đăng nhập được, bước 6 qua kiểm HTTP 200 và trường password. Sau đó ca dừng vì các fixture và nhãn còn thiếu. Kết quả kiểm trường chỉ ghi trạng thái có hay không.
+
+| TC_ID | Package | Chạy lại 1 | Chạy lại 2 | Kết quả và phần còn chờ |
+|---|---|---|---|---|
+| TCCAM_001 | Fail | Fail | Fail | Bước 6 hiển thị AUTH thay cho AUTHENTICATED. Bước 2 và 5 chờ dev xác nhận nhãn EN của nút thêm và đặt lại. |
+| TCCAM_002 | Fail | Fail | Fail | Bước 4 lệch nhãn pipeline của camera chưa gán Edge. Bước 6 câu xác nhận lệch mẫu ở cả phần tên/mã và câu phía sau. Hủy đóng hộp, dòng vẫn nguyên. Ba lần đổi ngôn ngữ qua kiểm giữ document và không gọi API khi đổi. Bước 4–5 chờ Online đúng điều kiện, No Auth và không AI đã gán Edge. |
+| TCCAM_003 | Fail | Fail | Fail | Bước 2 yêu cầu $.items[].cameraStatus, thực tế $.items[].status dùng Online/Offline. Các phần đếm và đối chiếu Dashboard đã chạy; API Dashboard đọc $.kpi.activeCameras và $.kpi.offlineCameras. |
+| TCCAM_004 | Fail | Fail | Fail | Bước 3 dropdown loại hiện All Types và IP Camera. Bước 1–2 và reset bước 7 qua kiểm. Cần web có RTSP để chạy nốt bước 3–6 và so tập mã. |
+| TCCAM_005 | Blocked | Blocked | Blocked | Bước 1–4, 7 chờ Online đúng tiền điều kiện, đã lưu vị trí lắp đặt. Bước 5, 7 chờ NVR có IP:cổng, kênh và nhãn EN. Bước 6 qua kiểm trường password. Quan sát trước đó thấy mã thực tế ở $.items[].id, cần đối chiếu literal $.items[].cameraId ở bước 7 khi fixture đủ. |
+| TCCAM_006 | Blocked | — | — | Bước 1–3, 6 chờ Online Basic Auth và No Auth đúng tiền điều kiện. Bước 6 chờ dev xác nhận giá trị authStatus cho chưa gán. |
+| TCCAM_007 | Fail | Fail | Fail | Bước 4 hiện Online only và Offline only. Bước 6 API thực tế $.items[].status thay cho $.items[].cameraStatus. Bước 1–2 cần Online đủ F255. Bước 3 kiểm Offline hiện hành. Sheet kiểm trạng thái, nên lượt chạy dùng trạng thái camera và bỏ qua việc phát hình. |
+| TCCAM_008 | Blocked | — | — | Bước 1, 3–4, 6 cần Online có Edge, Basic Auth, ít nhất hai mô hình gồm Pig Counting, service Running. Bước 1 chờ nhãn EN chưa gán. Bước 5–6 cần camera gán Edge không AI. Bước 2 đã kiểm màu của fixture chưa gán. |
+
+### Xác minh lỗi và phân loại
+
+- R1–R8 đã xác minh ở lượt 2. Code lượt 3 chỉ sửa phần kênh NVR và tài liệu liên quan.
+- R9 đã sửa. TCCAM_005 tiếp tục kiểm literal các trường ghi rõ ở I253. Phép so kênh dùng số kênh đọc từ API và nhãn trên bảng, log đường dẫn trường thực tế. Kiểm độc lập trên spec đã biên dịch bằng 7 mẫu JSON cục bộ. Cả bốn khóa nvrChannel, channel, channelNumber, nvrChannelNumber cho giá trị và đường dẫn đúng. Các mẫu có khóa đầu không hợp lệ, kênh âm hoặc thiếu khóa cho kết quả đúng kỳ vọng. Nhánh web với fixture NVR hợp lệ còn chờ.
+- Năm ca Fail tái hiện lệch sản phẩm hoặc contract ở cả hai lần chạy lại. Các mục cần dev xác nhận và fixture thiếu đã ghi theo từng bước. Không còn mục sửa automation từ các lượt review này.
+
+### Đề xuất thêm vào PLAYBOOK
+
+Quy tắc kiểm giá trị kênh NVR và literal schema đã được ghi trong PLAYBOOK của commit bàn giao.
+
+### Việc tiếp theo cho ChatGPT
+
+Cập nhật dòng TCCAM trong TONG_HOP_AUTOMATION.md theo kết luận Đạt và kết quả 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Chạy lại các bước đang chờ khi dev cấp fixture và xác nhận nhãn hoặc contract.

@@ -188,3 +188,70 @@ Cả package và tag cho cùng số **4 Pass · 8 Fail · 0 Skip · 9 Blocked**.
 ### Việc tiếp theo cho ChatGPT
 
 Sửa phần còn lại của R2, R3 và R5 rồi chuyển hash mới. Cần mẫu máy Edge đồng thời với lần kiểm số liệu, fixture camera xuất hiện trong log và quyền chạy trên fixture cô lập cho các thao tác đổi trạng thái.
+
+## Lượt 3
+
+Commit `35198dfebac5f179d23ef899043f61e54bae7999` · Ngày 09/12/2026 · Kết luận **Đạt**
+
+### Đối chiếu Testcases
+
+Đọc lại độc lập cột A và A288:I308 lúc 15:14:59 GMT+7. Header ở dòng 29. Tập TCEDG_001–021 vẫn liền dòng 288–308, giữa TCCAM_034 và TCUSER_001. So với lượt 2, cả 189 ô A–I đều khớp. Sau đợt cập nhật sheet, dò lại cột A và đọc đúng A288:I308 lúc 19:42:25 GMT+7. Vị trí và cả 189 ô vẫn khớp lần đọc 15:14:59. 21 mã xuất hiện đúng một lần và khớp tên hàm, tag TC_ID, tiền tố DisplayName, tag Scenario Type và tag thiết bị. Các ca kế thừa tag TCEDG. [Testcases A288:I308](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A288:I308)
+
+### Xác nhận sửa các mục còn mở
+
+| Mã | Kết quả | Đối chiếu |
+|---|---|---|
+| R2 | Đạt | Chỉ ghép GET bắt đầu trong 1,5 giây sau DOM click. Riêng Services bấm ở khoảng 3–5 giây sau GET vừa ghi và dừng nhận request khi đủ 8 giây từ GET đó. Cửa sổ chờ response 20 giây chỉ áp dụng cho request được ghép. Giữ phép kiểm giờ cập nhật, mốc mở trang và document. |
+| R3 | Đạt | Hàm nhận diện dùng marker trong chính match URL `rtsp://***@…`. Marker nằm ở phần chữ khác cùng dòng không làm match đạt. Rà URL thô và giá trị mật khẩu giữ thông báo cố định, artifact toàn phiên vẫn tắt và tệp tạm tải về được dọn. TC017 chờ fixture để chạy đến tệp và API. |
+| R5 | Đạt | RAM đọc riêng node header/summary, giữ ranh giới giữa dung lượng và phần trăm. Dùng đường stroke Area hoặc Line thật, hover cả hai đầu dữ liệu và so mốc mẫu ở độ phân giải phút. Sau Refresh so riêng mốc cuối trục và điểm cuối dữ liệu. TC018 đi qua bước 3–4, TC019 chờ mẫu đối chứng để chạy đến biểu đồ. |
+
+Đã kiểm các thay đổi chung với mốc review trước. Giữ API theo GET. Đường đọc Docker của 014 không đổi và chỉ đọc khi có alias SSH đã cấu hình. Các lượt dùng thao tác đọc và UI kiểm Cancel/Esc. Kết luận Đạt áp dụng cho phần automation đã review. Điểm dừng fixture và phần còn thiếu triển khai nằm trong bàn giao.
+
+### Kết quả chạy
+
+Compile và `git diff --check` đạt. Desktop Chrome headless ở 1440×900. Hai ca mobile dùng Chromium Android và WebKit iOS ở 390×844 rồi 844×390. Lượt code kết thúc 15:12:52 GMT+7, sau đó review dùng tài khoản nối tiếp theo PB-012.
+
+| Lượt | GMT+7 | Lệnh và phạm vi |
+|---|---|---|
+| Package | 15:14:49–15:19:25 | `gradlew.bat :tests:compileTestKotlin :tests:test --tests "com.nextrobotics.swinefarm.tests.edge.*" --rerun` |
+| Tag | 15:24:33–15:29:00 | `gradlew.bat :tests:test -PincludeTags=TCEDG --rerun` |
+| Chạy lại 1 | 15:29:11–15:30:49 | `gradlew.bat :tests:test --rerun` với tám bộ lọc `--tests` theo class và TC_ID. |
+| Chạy lại 2 | 15:30:59–15:32:34 | Tám bộ lọc như lượt chạy lại đầu, trên cùng hash. |
+
+Package và tag chọn đúng 21 ID và cùng đạt **4 Pass · 8 Fail · 0 Skip · 9 Blocked**. Gradle ghi Blocked dưới dạng skipped khi ca dừng bằng TestAbortedException. Cả tám Fail tái hiện cùng bước qua hai lượt chạy lại. Secret scan tự động đạt ở mỗi lượt, quét 4 khóa.
+
+| TC_ID | Lần 1 (package và tag) | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| 001–003, 011 | Pass | — | — | 003 nhận đúng Refresh ở cả ba tab. 011 khớp đủ 13 dịch vụ giữa API và bảng. |
+| 004 | Fail | Fail | Fail | Bước 1 còn trường thông tin trống hoặc giá trị không hợp lệ. Cần mẫu máy Edge và phiên bản/commit để đối chiếu từ bước 3. |
+| 005 | Blocked | — | — | Bước 2 cần mẫu docker ps, lscpu, free, nvidia-smi và df trên Edge cùng lượt đo. |
+| 006–007 | Fail | Fail | Fail | Bước 3 và bước 1 tương ứng. Số Deployment disk dưới 85% vẫn hiện vàng. Các bước sau chờ quyền dừng/bật PPE hoặc thay đổi và hoàn trả tải đĩa. |
+| 008 | Blocked | — | — | Bước 1 cần hai ổ dưới 85%. Từ bước 2 cần cách giả lập 89/90% RAM, 84/85 °C GPU rồi khôi phục trên fixture cô lập. |
+| 009 | Blocked | — | — | Bước 2 chờ quyền dừng PPE, ghi giờ dừng và exit code, rồi kiểm bật qua UI. |
+| 010 | Fail | Fail | Fail | Bước 1, User Management xác nhận Farm Manager nhưng phiên thiếu menu Edge Devices. Từ bước 6 còn cần hợp đồng API và quyền thử restart trên fixture cô lập. |
+| 012 | Blocked | — | — | Bước 2 thiếu docker inspect/stats FaceID. Bước 5–8 cần fixture PPE cô lập và quyền dừng/bật lại. |
+| 013 | Blocked | — | — | Bước 2 chờ quyền dừng PPE, mốc đo polling và lần bật lại từ UI. |
+| 014 | Blocked | — | — | Bước 9 cần alias SSH để đọc StartedAt Docker trước/sau. Hộp hủy, Esc và GET StartedAt đã qua. |
+| 015 | Blocked | — | — | Bước 1 thiếu StartedAt T0. Bước 2–9 chờ hợp đồng API/audit log và quyền thử restart cô lập. |
+| 016 | Fail | Fail | Fail | Bước 4 còn mã điều khiển màu trong dòng log đọc từ DOM. |
+| 017 | Blocked | — | — | Bước 2 cần dòng có URL camera fixture và dữ liệu nhận diện qua EnvConfig. UI đã rà URL thô. Kiểm .log và GET chờ cùng fixture cùng dòng mới sau 10 giây. |
+| 018 | Fail | Fail | Fail | Qua bước 3 RAM và bước 4 GPU. Bước 5 Deployment disk thiếu loại ổ và mount /, mô tả vẫn là VI ở chế độ EN. |
+| 019 | Blocked | — | — | Bước 2 cần đối chứng lscpu/loadavg/free/nvidia-smi/df và xác nhận Edge chạy ít nhất một giờ. Còn chờ phép đối chiếu chart sau Refresh với mẫu này. |
+| 020–021 | Fail | Fail | Fail | Bước 3 thanh tab không cuộn trong khung, bước 6 hộp Restart chưa phủ ngang. Hai profile giả lập tái hiện cùng hành vi, còn lượt thiết bị thật. |
+
+### Phân loại TC lỗi
+
+| TC_ID | Phân loại | Lý do |
+|---|---|---|
+| 004 | Dữ liệu hiển thị trên web test | Điều kiện bảy trường có giá trị chưa đạt. Chờ nguồn máy Edge để xác định phần metadata thiếu. |
+| 006–007, 010, 016 | Chênh lệch sản phẩm so với Expected | Màu dưới ngưỡng, quyền menu và mã điều khiển màu tái hiện qua bốn lượt. |
+| 018 | Chênh lệch sản phẩm ở bước 5 | Đã sửa parser RAM. XML xác nhận cả phép kiểm loại ổ, mount và mô tả chưa đạt. Probe của lượt code thấy dấu — và mô tả tiếng Việt ở chế độ EN. |
+| 020–021 | Chênh lệch UI trên profile giả lập | Cùng hai lỗi bố cục ở Chromium Android và iOS WebKit. |
+
+### Đề xuất thêm vào PLAYBOOK
+
+- Giữ cách đọc dữ liệu biểu đồ theo đường dữ liệu và tooltip đã ghi trong PLAYBOOK. Trục thời gian dùng để đối chiếu khung giờ hiển thị.
+
+### Việc tiếp theo cho ChatGPT
+
+Cấp mẫu lệnh máy Edge, alias SSH đọc, camera fixture, hợp đồng API/audit log và quyền thao tác trên fixture cô lập theo từng ca. Bổ sung các bước đổi trạng thái còn thiếu triển khai ở bàn giao trước khi chạy các bước đó. Sau khi web test khớp Expected, kiểm lại trên Android Chrome, iOS Safari và web HTTPS trong mạng trại theo sheet.

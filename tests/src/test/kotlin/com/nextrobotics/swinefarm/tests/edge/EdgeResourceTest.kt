@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class EdgeResourceTest : EdgeScenario() {
     @Test
@@ -47,10 +49,18 @@ class EdgeResourceTest : EdgeScenario() {
         verifyPercentAxis(GPU, 4)
         for ((metric, path) in DISKS) {
             val disk = edge.diskText(metric)
-            assertTrue(disk.lineSequence().take(3).any { it.contains(" · ") && !it.contains("—") && it.contains(path) },
-                "Bước 5: ${metric.en} có thiết bị và điểm gắn")
-            assertTrue(disk.contains("Used ") && disk.contains(FREE) && !BACKUP.containsMatchIn(disk),
-                "Bước 5: ${metric.en} có Used, Free và mô tả dung lượng")
+            val description = disk.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+            assertTrue(description.any { line ->
+                val fields = line.split(" · ")
+                fields.size == 2 && fields[0] !in MISSING_DISK_TYPE && fields[1] == path
+            }, "Bước 5: ${metric.en} có thiết bị và đúng điểm gắn $path")
+            val purpose = if (metric == Metric.DEPLOYMENT) DEPLOYMENT_PURPOSE else RAID_PURPOSE
+            assertTrue(description.any(purpose::containsMatchIn) && !BACKUP.containsMatchIn(disk),
+                "Bước 5: ${metric.en} có mô tả nội dung đúng")
+            val used = description.firstOrNull { it.startsWith(USED) }.orEmpty()
+            val free = description.firstOrNull { it.startsWith(FREE) }.orEmpty()
+            assertTrue(storageValues(used).size == 2 && storageValues(free).size == 1,
+                "Bước 5: ${metric.en} có số đã dùng / tổng và dung lượng còn trống")
             val high = percent(disk, 5) >= DISK_THRESHOLD
             val colors = edge.diskColors(metric)
             assertColor(if (high) RED_NUMBER else GREEN_NUMBER, colors.value, "Bước 5: màu phần trăm ${metric.en}")
@@ -72,12 +82,15 @@ class EdgeResourceTest : EdgeScenario() {
         val resources = (CHARTS.keys + "Disks").associateWith(edge::resourceText)
         assertTrue(resources.values.all { it.isNotBlank() && !it.contains("NaN") && NUMBER.containsMatchIn(it) },
             "Bước 1: đủ bốn thẻ có giá trị")
-        val reference = EdgeReference.read(testId) ?: blocked(2, "cần mẫu lscpu, loadavg, free, nvidia-smi và df trong ${EdgeReference.KEY}")
+        val reference = reference(2)
         val cpu = resources.getValue(CPU)
         val cpuModel = CPU_MODEL.find(cpu)
         assertNotNull(cpuModel, "Bước 2: có tên CPU, cores và threads")
-        assertTrue(cpuModel.groupValues[1] == reference.text("cpu") && cpuModel.groupValues[2].toInt() == reference.number("cores")?.toInt() &&
-            cpuModel.groupValues[3].toInt() == reference.number("threads")?.toInt(), "Bước 2: cấu hình CPU khớp lscpu")
+        val expectedCpu = referenceText(reference, "cpu", 2)
+        val cores = referenceNumber(reference, "cores", 2)
+        val threads = referenceNumber(reference, "threads", 2)
+        assertTrue(cpuModel.groupValues[1] == expectedCpu && cpuModel.groupValues[2].toDouble() == cores &&
+            cpuModel.groupValues[3].toDouble() == threads, "Bước 2: cấu hình CPU khớp lscpu")
         assertNear(reference, "loadAverage", CPU_LOAD.find(cpu)?.groupValues?.get(1)?.toDoubleOrNull(), 2.0, 2)
         val ram = storageValues(resources.getValue(RAM))
         assertEquals(3, ram.size, "Bước 3: RAM có tổng, đã dùng và còn trống")
@@ -87,8 +100,13 @@ class EdgeResourceTest : EdgeScenario() {
         val gpu = resources.getValue(GPU)
         val gpuModel = GPU_MODEL.find(gpu)
         assertNotNull(gpuModel, "Bước 4: có model GPU và driver")
-        assertTrue(gpuModel.groupValues[1] == reference.text("gpu") && gpuModel.groupValues[2] == reference.text("driver"),
+        val expectedGpu = referenceText(reference, "gpu", 4)
+        val driver = referenceText(reference, "driver", 4)
+        assertTrue(gpuModel.groupValues[1] == expectedGpu && gpuModel.groupValues[2] == driver,
             "Bước 4: GPU và driver khớp nvidia-smi")
+        val gpuUtilization = referenceNumber(reference, "gpuUtilPercent", 4)
+        assertEquals(Math.round(gpuUtilization), Math.round(percent(gpu, 4)),
+            "Bước 4: phần trăm GPU khớp nvidia-smi ở mức nguyên")
         val vram = storageValues(gpu)
         assertEquals(2, vram.size, "Bước 4: VRAM có đã dùng và tổng")
         assertNear(reference, "vramUsedGb", vram[0], 1.0, 4)
@@ -104,13 +122,23 @@ class EdgeResourceTest : EdgeScenario() {
             assertNear(reference, "${prefix}FreeGb", diskSizes[2], 1.0, 5)
             assertNear(reference, "${prefix}Percent", percent(disk, 5), 1.0, 5)
         }
-        val previous = CHARTS.keys.associateWith { name -> checkChartWindow(name, observedAt, 6) }
+        CHARTS.keys.forEach { name -> checkChartWindow(name, observedAt, 6) }
+        val previousLabels = CHARTS.keys.associateWith { name -> chartLastSample(name, 6) }
         waitSeconds(60)
         val refreshed = refreshTab(Tab.RESOURCES, 7)
         CHARTS.keys.forEach { name ->
-            val end = checkChartWindow(name, refreshed, 7)
-            assertTrue(elapsedClock(previous.getValue(name), end) in 1..120, "Bước 7: mốc cuối $name dịch theo giờ tải")
+            checkChartWindow(name, refreshed, 7)
+            val label = chartLastSample(name, 7)
+            assertTrue(elapsedClock(previousLabels.getValue(name), label) in 1..120,
+                "Bước 7: điểm cuối $name có thời điểm mới sau Refresh")
         }
+    }
+
+    private fun chartLastSample(name: String, step: Int): LocalTime {
+        val label = edge.lastChartLabel(name)
+        val tick = label?.let(::parseChartClock)
+        assertNotNull(tick, "Bước $step: điểm cuối $name có thời điểm trên tooltip")
+        return tick
     }
 
     private fun verifyPercentAxis(name: String, step: Int) {
@@ -119,17 +147,26 @@ class EdgeResourceTest : EdgeScenario() {
             "Bước $step: trục $name từ 0% đến 100%")
     }
 
-    private fun checkChartWindow(name: String, end: LocalTime, step: Int): LocalTime {
-        val ticks = edge.xAxisLabels(name).mapNotNull { CLOCK.find(it)?.value?.padStart(5, '0')?.let(LocalTime::parse) }
+    private fun checkChartWindow(name: String, end: LocalTime, step: Int) {
+        val ticks = edge.xAxisLabels(name).mapNotNull(::parseChartClock)
         assertTrue(ticks.size >= 2, "Bước $step: biểu đồ $name có ít nhất hai mốc thời gian")
         assertTrue(clockDifference(ticks.first(), end.minusHours(1)) <= 60 && clockDifference(ticks.last(), end) <= 60,
             "Bước $step: trục $name tạo cửa sổ một giờ, sai số tối đa một phút")
-        return ticks.last()
+
+    }
+
+    private fun parseChartClock(label: String): LocalTime? {
+        val normalized = label.replace('\u00A0', ' ').replace('\u202F', ' ')
+        val clock = CLOCK.find(normalized)?.value ?: return null
+        return runCatching {
+            if (' ' in clock) LocalTime.parse(clock.uppercase(Locale.ROOT), CLOCK_12_HOUR)
+            else LocalTime.parse(clock.padStart(5, '0'))
+        }.getOrNull()
     }
 
     private fun assertNear(reference: EdgeReference, field: String, actual: Double?, delta: Double, step: Int) {
         assertNotNull(actual, "Bước $step: UI có số liệu $field")
-        assertEquals(reference.number(field) ?: blocked(step, "mẫu đối chứng thiếu $field"), actual, delta,
+        assertEquals(referenceNumber(reference, field, step), actual, delta,
             "Bước $step: $field khớp máy Edge trong sai số theo sheet")
     }
 
@@ -139,6 +176,10 @@ class EdgeResourceTest : EdgeScenario() {
         private const val GPU = "GPU"
         private const val LAST_HOUR = "Last hour"
         private const val FREE = "Free "
+        private const val USED = "Used "
+        private val MISSING_DISK_TYPE = setOf("", "—", "-")
+        private val DEPLOYMENT_PURPOSE = Regex("""\b(?:OS|operating system)\b.*\bDocker\b""", RegexOption.IGNORE_CASE)
+        private val RAID_PURPOSE = Regex("""record(?:ings?|ed video).*\b72\s*(?:h|hours?)\b""", RegexOption.IGNORE_CASE)
         private val CHARTS = linkedMapOf(CPU to "#2563EB", RAM to "#9333EA", GPU to "#16A34A")
         private val DISKS = listOf(Metric.DEPLOYMENT to "/", Metric.RAID to "/data")
         private val NUMBER = Regex("""\d+(?:\.\d+)?""")
@@ -148,6 +189,7 @@ class EdgeResourceTest : EdgeScenario() {
         private val TEMPERATURE = Regex("""(\d+(?:\.\d+)?)\s*°C""")
         private val POWER = Regex("""(\d+(?:\.\d+)?)\s*W""")
         private val BACKUP = Regex("""\bbackup\b|bản sao lưu""", RegexOption.IGNORE_CASE)
-        private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d\b""")
+        private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
+        private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     }
 }

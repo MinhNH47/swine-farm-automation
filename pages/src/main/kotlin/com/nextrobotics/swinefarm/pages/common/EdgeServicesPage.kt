@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.pages.common
 
+import com.microsoft.playwright.Download
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
@@ -8,6 +9,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.nio.file.Files
+import java.util.function.Consumer
 import java.util.regex.Pattern
 
 class EdgeServicesPage : BasePage() {
@@ -68,8 +70,7 @@ class EdgeServicesPage : BasePage() {
     fun logHintVisible(): Boolean = drawer().getByText(MASKING_NOTICE, Locator.GetByTextOptions().setExact(true)).isVisible
     fun logSubtitle(container: String): Boolean =
         drawer().getByText("$container · Latest 200 lines", Locator.GetByTextOptions().setExact(true)).isVisible
-    fun logsMonospaced(): Boolean = usesMonospace(drawer().locator(".font-mono").filter(Locator.FilterOptions()
-        .setHasText(LOG_START)).first())
+    fun logsMonospaced(): Boolean = usesMonospace(logRegion())
     fun drawerAnchoredRight(): Boolean = drawer().evaluate("""e => {
         const b = e.getBoundingClientRect(), s = getComputedStyle(e);
         return s.position === 'fixed' && Math.abs(b.right - innerWidth) <= 2 && b.height >= innerHeight - 2;
@@ -77,23 +78,23 @@ class EdgeServicesPage : BasePage() {
     fun drawerSlidesFromRight(): Boolean = drawer().evaluate("e => e.className.includes('slide-in-from-right')") == true
     fun drawerBox(): BoundingBox? = boxOf(drawer())
 
-    // Log text stays in memory. Read lines by timestamp so UI controls do not enter the result.
+    // Read individual rendered rows. A timestamp inside a message belongs to that row.
     fun logLines(): List<String> {
-        val content = drawer().textContent().orEmpty()
-        val markers = LOG_PREFIX.findAll(content).toList()
-        return markers.mapIndexed { index, marker ->
-            val last = markers.getOrNull(index + 1)?.range?.first ?: content.indexOf(MASKING_NOTICE, marker.range.last)
-                .takeIf { it >= 0 } ?: content.length
-            content.substring(marker.range.first, last).trim()
-        }
+        val region = logRegion()
+        if (!region.isVisible) return emptyList()
+        val rows = region.locator(":scope > div, :scope > li")
+        if (rows.count() > 0) return rows.allInnerTexts().map(String::trim)
+        return region.innerText().trimEnd('\r', '\n').takeIf(String::isNotEmpty)?.lines().orEmpty()
     }
 
-    fun scrollLogToBottom(): Boolean = drawer().evaluate("""e => {
-        const node = Array.from(e.querySelectorAll('div,pre')).find(n =>
-            n.scrollHeight > n.clientHeight && ['auto','scroll'].includes(getComputedStyle(n).overflowY));
-        if (!node) return false;
-        node.scrollTop = node.scrollHeight;
-        return Math.abs(node.scrollHeight - node.scrollTop - node.clientHeight) <= 1;
+    fun scrollLogToBottom(): Boolean = logRegion().evaluate("""e => {
+        for (let n = e; n && n.getAttribute('role') !== 'dialog'; n = n.parentElement) {
+            if (n.scrollHeight > n.clientHeight && ['auto','scroll'].includes(getComputedStyle(n).overflowY)) {
+                n.scrollTop = n.scrollHeight;
+                return Math.abs(n.scrollHeight - n.scrollTop - n.clientHeight) <= 1;
+            }
+        }
+        return true;
     }""") == true
     fun downloadVisible(): Boolean = downloadButton().isVisible
     fun downloadEnabled(): Boolean = downloadButton().isEnabled
@@ -104,18 +105,25 @@ class EdgeServicesPage : BasePage() {
         if (touch) closeButton().tap() else closeButton().click()
     }
 
-    fun inspectLogDownload(inspect: (Boolean, String) -> Unit) {
-        val download = try {
-            page.waitForDownload { downloadButton().click() }
-        } catch (_: PlaywrightException) {
-            error("Không nhận được tệp nhật ký")
-        }
+    fun inspectLogDownload(inspect: (Int, Boolean, String) -> Unit) {
+        val downloads = mutableSetOf<Download>()
+        val listener = Consumer<Download> { downloads += it }
+        page.onDownload(listener)
         try {
+            val download = try {
+                page.waitForDownload { downloadButton().click() }
+            } catch (_: PlaywrightException) {
+                error("Không nhận được tệp nhật ký")
+            }
+            downloads += download
             val content = runCatching { Files.readString(download.path(), Charsets.UTF_8) }
                 .getOrElse { error("Không đọc được tệp nhật ký") }
-            inspect(download.suggestedFilename().endsWith(".log", ignoreCase = true), content)
+            waitUntil(700) { downloads.size > 1 }
+            inspect(downloads.size, download.suggestedFilename().endsWith(".log", ignoreCase = true), content)
         } finally {
-            runCatching { download.delete() }.getOrElse { error("Không xóa được tệp nhật ký tạm") }
+            page.offDownload(listener)
+            val deleted = downloads.map { download -> runCatching { download.delete() }.isSuccess }
+            check(deleted.all { it }) { "Không xóa được một hoặc nhiều tệp nhật ký tạm" }
         }
     }
 
@@ -128,7 +136,8 @@ class EdgeServicesPage : BasePage() {
     fun dismissConfirmationWithEscape() = page.keyboard().press("Escape")
     fun hasCloseIconInConfirmation(): Boolean = confirmation()
         .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^(X|Close|Đóng)$"))).isVisible
-    fun confirmationInputVisible(): Boolean = confirmation().getByRole(AriaRole.TEXTBOX).isVisible
+    fun confirmationInputVisible(): Boolean = confirmationInput().isVisible
+    fun confirmationInputBox(): BoundingBox? = boxOf(confirmationInput())
     fun confirmationBox(): BoundingBox? = boxOf(confirmation())
 
     fun scrollTableToActions(): Boolean =
@@ -155,7 +164,9 @@ class EdgeServicesPage : BasePage() {
     private fun serviceAction(service: String, action: Pattern): Locator =
         row(service).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(action))
     private fun confirmation(): Locator = page.getByRole(AriaRole.ALERTDIALOG).or(page.getByRole(AriaRole.DIALOG)).filter(Locator.FilterOptions().setVisible(true))
+    private fun confirmationInput(): Locator = confirmation().getByRole(AriaRole.TEXTBOX)
     private fun drawer(): Locator = page.getByRole(AriaRole.DIALOG, Page.GetByRoleOptions().setName(LOG_TITLE))
+    private fun logRegion(): Locator = drawer().locator("div.overflow-auto.font-mono")
     private fun downloadButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD))
     private fun logRefreshButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(REFRESH).setExact(true))
     private fun closeButton(): Locator = drawer().locator("button").filter(Locator.FilterOptions().setHasText(CLOSE))
@@ -175,7 +186,5 @@ class EdgeServicesPage : BasePage() {
         private val LOG_TITLE = Pattern.compile("^Logs · ")
         private val DOWNLOAD = Pattern.compile("^Download \\(\\.log\\)$")
         private val CLOSE = Pattern.compile("^Close$")
-        private val LOG_START = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T")
-        private val LOG_PREFIX = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z""")
     }
 }

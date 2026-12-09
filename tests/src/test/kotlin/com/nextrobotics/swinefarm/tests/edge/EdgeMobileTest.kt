@@ -33,8 +33,7 @@ class EdgeMobileTest : EdgeScenario() {
         if (!EnvConfig.hasCredentials(Role.SYSTEM_ADMIN)) blocked(1, "cần tài khoản System Admin")
         loginAs(waitForSidebar = false)
         assertTrue(LayoutPage().waitForMobileMenu(), "Điều kiện đầu: đăng nhập và thấy menu mobile")
-        edge.navigate(EdgeDevicesPage.PATH)
-        assertTrue(edge.waitForTab(Tab.OVERVIEW)) { "Bước 1: Overview mở trong 10 giây (${edge.overviewAvailability()})" }
+        openWithin(Tab.OVERVIEW, 1) { edge.navigate(EdgeDevicesPage.PATH) }
         assertTrue(navBar.mobileMenuVisible() && !navBar.isMobileSidebarOnScreen(), "Bước 1: menu ≡ hiện, sidebar ẩn")
         assertFalse(edge.hasHorizontalScroll(), "Bước 1: toàn trang không cuộn ngang")
 
@@ -64,7 +63,9 @@ class EdgeMobileTest : EdgeScenario() {
         val dialog = ConfirmDialogPage("Restart Tuân thủ PPE?")
         assertTrue(dialog.waitForOpen(), "Bước 6: hộp xác nhận mở")
         val fullDialog = near(services.confirmationBox()?.width, PORTRAIT_WIDTH.toDouble(), 2.0)
-        val controlsFit = services.confirmationInputVisible() && dialog.layoutFitsHorizontally()
+        val input = services.confirmationInputBox()
+        val controlsFit = input != null && input.x >= 0 && input.x + input.width <= PORTRAIT_WIDTH &&
+            dialog.layoutFitsHorizontally()
         dialog.cancel(touch = true)
         assertTrue(edge.waitUntil { !dialog.isOpen() } && services.rowData(PPE).status == initialStatus,
             "Bước 7: hộp đóng, trạng thái PPE giữ nguyên")
@@ -74,13 +75,16 @@ class EdgeMobileTest : EdgeScenario() {
         val chartsFit = edge.waitUntil(3_000) { CHARTS.all(edge::chartFits) }
         edge.setViewport(LANDSCAPE_WIDTH, PORTRAIT_WIDTH)
         assertTrue(edge.waitForTab(Tab.RESOURCES), "Bước 8: vẫn ở Resources khi xoay ngang")
+        val landscapeFits = edge.waitUntil(3_000) {
+            edge.resourceCardsFitViewport() && CHARTS.all(edge::chartFits)
+        }
         assertAll(
             { assertTrue(scrolledTabs, "Bước 3: thanh tab cuộn ngang trong khung") },
             { assertTrue(scrolledTable, "Bước 4: khung bảng cuộn ngang") },
             { assertTrue(fullDrawer, "Bước 5: ngăn nhật ký phủ ngang viewport") },
             { assertTrue(fullDialog && controlsFit, "Bước 6: hộp phủ ngang và không cắt các điều khiển") },
             { assertTrue(cardsOneColumn && chartsFit, "Bước 7: bốn thẻ một cột, biểu đồ và nhãn trục vừa khung") },
-            { assertFalse(edge.hasHorizontalScroll(), "Bước 8: toàn trang không cuộn ngang") },
+            { assertTrue(landscapeFits && !edge.hasHorizontalScroll(), "Bước 8: thẻ, biểu đồ và trang vừa màn ngang") },
         )
     }
 

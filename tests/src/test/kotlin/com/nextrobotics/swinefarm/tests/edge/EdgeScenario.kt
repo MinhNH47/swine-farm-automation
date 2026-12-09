@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.edge
 
 import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
+import java.time.Duration
 import java.time.LocalTime
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.min
@@ -29,16 +32,32 @@ abstract class EdgeScenario : AppTest() {
 
     protected fun openOverview(vi: Boolean = false, role: Role = Role.SYSTEM_ADMIN) {
         if (!EnvConfig.hasCredentials(role)) blocked(1, "cần tài khoản ${role.name} được cấp cho web test")
+        if (role != Role.SYSTEM_ADMIN) verifyConfiguredRole(role, 1)
         loginAs(role)
         val menu = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
         assertTrue(navBar.waitUntil(10_000) { navBar.menuIsAvailable(menu) }, "Bước 1: sidebar có mục $menu với quyền ${role.name}")
-        navBar.clickMenu(menu)
-        assertTrue(edge.waitForTab(Tab.OVERVIEW)) { "Bước 1: Overview mở với đủ khối trong 10 giây (${edge.overviewAvailability()})" }
+        openWithin(Tab.OVERVIEW, 1) { navBar.clickMenu(menu) }
     }
 
-    protected fun selectTab(tab: Tab, step: Int, touch: Boolean = false) {
-        edge.select(tab, touch)
-        assertTrue(edge.waitForTab(tab), "Bước $step: tab ${tab.en} mở với đúng URL trong 10 giây")
+    protected fun verifyConfiguredRole(role: Role, step: Int) {
+        if (!EnvConfig.hasCredentials(Role.SYSTEM_ADMIN)) {
+            blocked(step, "cần tài khoản System Admin đọc quyền fixture qua User Management")
+        }
+        val account = userDirectory().find(credentialsOf(role).username)
+        if (UserListSpec.roleKey(account?.role) != UserListSpec.roleKey(role.name)) {
+            blocked(step, "User Management chưa xác nhận tài khoản fixture có quyền ${role.name}")
+        }
+    }
+
+    protected fun selectTab(tab: Tab, step: Int, touch: Boolean = false) =
+        openWithin(tab, step) { edge.select(tab, touch) }
+
+    protected fun openWithin(tab: Tab, step: Int, action: () -> Unit) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        action()
+        val remaining = deadline - System.nanoTime()
+        assertTrue(remaining > 0 && edge.waitForTab(tab, TimeUnit.NANOSECONDS.toMillis(remaining).coerceAtLeast(1)) &&
+            System.nanoTime() <= deadline, "Bước $step: tab ${tab.en} đúng URL và sẵn nội dung trong 10 giây từ thao tác")
     }
 
     protected fun updated(step: Int): LocalTime {
@@ -62,21 +81,38 @@ abstract class EdgeScenario : AppTest() {
             Tab.RESOURCES -> EdgeSystemApiClient.RESOURCES
         }
         val document = edge.documentIdentity()
-        // A timestamp label has one-second resolution.
+        // Services polls every 10 seconds. Refresh near the previous poll so the next one cannot supply the result.
+        if (tab == Tab.SERVICES) {
+            assertTrue(edge.waitUntil(12_000) {
+                val recent = startedRequests().lastOrNull { it.method == "GET" && it.path == path }
+                recent != null && System.nanoTime() - recent.observedAtNanos < TimeUnit.SECONDS.toNanos(2)
+            }, "Bước $step: xác định khoảng trống giữa hai lượt GET Services")
+        }
         assertTrue(edge.waitUntil(2_000) { edge.browserClock() != previous }, "Bước $step: đồng hồ qua mốc cập nhật cũ")
         clearNetwork()
-        edge.refresh()
-        assertTrue(edge.waitUntil(10_000) { apiCalls().any { it.method == "GET" && it.path == path && it.status == 200 } },
-            "Bước $step: Refresh nhận GET 200 của tab ${tab.en}")
-        assertTrue(edge.waitUntil(10_000) { edge.updatedTime()?.let { it != previous } == true },
-            "Bước $step: giờ cập nhật đổi")
+        val load = edge.refresh(path)
+        assertNotNull(load, "Bước $step: thao tác Refresh phát GET của tab ${tab.en}")
+        assertEquals(200, load.status, "Bước $step: request Refresh trả 200")
+
+        val offset = ZoneOffset.ofTotalSeconds(edge.browserUtcOffsetMinutes() * 60)
+        val receivedAt = load.receivedAt.atOffset(offset).toLocalTime()
+        val clickedAt = load.clickedAt.atOffset(offset).toLocalTime()
+        assertTrue(edge.waitUntil(3_000) {
+            val displayed = edge.updatedTime()
+            displayed != null && elapsedClock(previous, displayed) > 0 &&
+                elapsedClock(clickedAt, displayed) >= -1 && elapsedClock(receivedAt, displayed) in -1..2 &&
+                elapsedClock(displayed, edge.browserClock()) in -1..2
+        }, "Bước $step: giờ cập nhật mới gắn với lượt Refresh")
         assertEquals(document, edge.documentIdentity(), "Bước $step: giữ nguyên tài liệu")
         assertTrue(documentRequests().isEmpty(), "Bước $step: không có request tải tài liệu")
         return updated(step)
     }
 
-    protected fun elapsedClock(first: LocalTime, last: LocalTime): Int =
-        Math.floorMod(last.toSecondOfDay() - first.toSecondOfDay(), SECONDS_PER_DAY)
+    /** Signed difference across midnight, so a clock correction backwards cannot look like a day's progress. */
+    protected fun elapsedClock(first: LocalTime, last: LocalTime): Int {
+        val seconds = Duration.between(first, last).seconds.toInt()
+        return Math.floorMod(seconds + SECONDS_PER_DAY / 2, SECONDS_PER_DAY) - SECONDS_PER_DAY / 2
+    }
 
     protected fun clockDifference(first: LocalTime, last: LocalTime): Int =
         abs(first.toSecondOfDay() - last.toSecondOfDay()).let { min(it, SECONDS_PER_DAY - it) }
@@ -88,9 +124,14 @@ abstract class EdgeScenario : AppTest() {
         assertEquals("All 13 services are running", edge.stoppedMessage(), "Bước $step: thông báo toàn bộ dịch vụ đang chạy")
     }
 
-    protected fun percent(text: String, step: Int): Double {
-        val value = PERCENT.find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+    protected fun readPercent(text: String, step: Int): Double {
+        val value = PERCENT.find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.takeIf(Double::isFinite)
         assertNotNull(value, "Bước $step: có giá trị phần trăm")
+        return value
+    }
+
+    protected fun percent(text: String, step: Int): Double {
+        val value = readPercent(text, step)
         assertTrue(value in 0.0..100.0, "Bước $step: phần trăm trong khoảng 0–100")
         return value
     }
@@ -103,6 +144,15 @@ abstract class EdgeScenario : AppTest() {
         if (high) assertColor(RED_BORDER, colors.border, "Bước $step: viền cảnh báo ${metric.en}")
         else assertFalse(colors.border.matches(RED_BORDER), "Bước $step: không có viền đỏ ở ${metric.en}")
     }
+
+    internal fun reference(step: Int): EdgeReference =
+        EdgeReference.read(testId) ?: blocked(step, "cần mẫu đối chứng hợp lệ từ máy Edge trong ${EdgeReference.KEY}")
+
+    internal fun referenceText(reference: EdgeReference, field: String, step: Int): String =
+        reference.text(field) ?: blocked(step, "mẫu đối chứng thiếu trường chữ $field")
+
+    internal fun referenceNumber(reference: EdgeReference, field: String, step: Int): Double =
+        reference.number(field) ?: blocked(step, "mẫu đối chứng thiếu trường số $field")
 
     protected fun blocked(step: Int, condition: String): Nothing = abort("Blocked · Bước $step: $condition")
 
@@ -125,6 +175,6 @@ abstract class EdgeScenario : AppTest() {
         const val DISK_THRESHOLD = 85.0
         const val RAM_THRESHOLD = 90.0
         const val SECONDS_PER_DAY = 86_400
-        val PERCENT = Regex("""(\d+(?:[.,]\d+)?)\s*%""")
+        val PERCENT = Regex("""([+-]?\d+(?:[.,]\d+)?)\s*%""")
     }
 }

@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
 import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.core.utils.TraceRedactor
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class EdgeServiceTest : EdgeScenario() {
@@ -38,6 +38,7 @@ class EdgeServiceTest : EdgeScenario() {
         selectTab(Tab.RESOURCES, 5)
         assertTrue(edge.resourceCards().all { it != null }, "Bước 5: đủ bốn thẻ tài nguyên")
         if (EnvConfig.hasCredentials(Role.OPERATOR)) {
+            verifyConfiguredRole(Role.OPERATOR, 8)
             val result = EdgeSystemApiClient(tokenOf(Role.OPERATOR)).use { it.logs(PPE_ID) }
             assertEquals(200, result.status, "Bước 8: Operator GET nhật ký PPE trả 200")
             assertTrue(EdgeSystemSpec.logLines(result).orEmpty().isNotEmpty(), "Bước 8: API có dòng nhật ký")
@@ -72,17 +73,19 @@ class EdgeServiceTest : EdgeScenario() {
 
         val api = serviceDirectory(5)
         assertEquals(13, api.size, "Bước 5: API trả đúng 13 container")
-        val names = listOf("AI", "Infrastructure", "Application")
         val byId = api.associateBy { it.id }
         assertEquals(api.size, byId.size, "Bước 5: API không có container trùng")
-        ui.zip(names).forEach { (rows, group) ->
+        ui.zip(EdgeSystemSpec.ServiceGroup.entries).forEach { (rows, group) ->
             rows.forEach { row ->
                 val identity = row.identity[1].split(" · ", limit = 2)
                 val ports = Regex(""":(\d+)""").findAll(identity.getOrElse(1) { "" }).map { it.groupValues[1].toInt() }.toList()
                 val service = byId[identity[0]]
                 assertNotNull(service, "Bước 5: API có container tương ứng")
-                assertTrue(service.name == row.identity[0] && service.group.equals(group, ignoreCase = true) &&
-                    service.ports.sorted() == ports.sorted(), "Bước 5: tên, nhóm, cổng khớp bảng")
+                assertAll(
+                    { assertTrue(service.name == row.identity[0], "Bước 5: tên API khớp dòng ${service.id}") },
+                    { assertEquals(group, service.group, "Bước 5: nhóm API khớp dòng ${service.id}") },
+                    { assertEquals(ports.sorted(), service.ports.sorted(), "Bước 5: cổng API khớp dòng ${service.id}") },
+                )
             }
         }
     }
@@ -99,7 +102,8 @@ class EdgeServiceTest : EdgeScenario() {
         assertEquals(RUNNING, face.status, "Bước 2: FaceID đang chạy")
         assertTrue(face.uptime.firstOrNull()?.matches(RUNNING_EN) == true && face.uptime.size == 2, "Bước 2: uptime và thời điểm bắt đầu")
         assertTrue(services.restartVisible(FACE_ID) && services.logsVisible(FACE_ID), "Bước 2: có icon Restart và View logs")
-        val cpu = percent(face.cpu, 2)
+        val cpu = readPercent(face.cpu, 2)
+        assertTrue(cpu >= 0, "Bước 2: phần trăm CPU của container không âm")
         val ram = storageValues(face.ram)
         assertEquals(1, ram.size, "Bước 2: RAM có đơn vị GB")
         val reference = EdgeReference.read(testId) ?: blocked(2, "cần docker inspect và docker stats FaceID trong ${EdgeReference.KEY}")
@@ -145,9 +149,13 @@ class EdgeServiceTest : EdgeScenario() {
     @DisplayName("TCEDG_014 — Hộp Restart CSDL chính từ chối sai tên và cho hủy")
     fun TCEDG_014() {
         openOverview()
+        val hostname = edge.infoValues().firstOrNull().orEmpty()
+        val hasSshFixture = EnvConfig.optional(EdgeDockerReference.SSH_ALIAS_KEY) != null
         selectTab(Tab.SERVICES, 1)
         assertEquals(RUNNING, services.rowData(POSTGRES).status, "Bước 1: CSDL chính đang Running")
         val initial = postgresStartedAt(1)
+        val hostStart = if (hasSshFixture) EdgeDockerReference.postgresStartedAt(hostname)
+            ?: blocked(1, "SSH chưa đọc được docker inspect trên cùng máy Edge") else null
         val dialog = ConfirmDialogPage("Restart CSDL chính?")
         clearNetwork()
         services.openRestartConfirmation(POSTGRES)
@@ -180,7 +188,10 @@ class EdgeServiceTest : EdgeScenario() {
         assertTrue(startedRequests().none { it.method == "POST" && it.path.startsWith(EdgeSystemApiClient.SERVICES) },
             "Bước 8: không gửi POST thao tác dịch vụ")
         assertTrue(initial == postgresStartedAt(9), "Bước 9: API vẫn ghi cùng StartedAt")
-        blocked(9, "API đã đối chiếu, còn cần docker inspect trên máy Edge trước và sau thao tác UI")
+        if (hostStart == null) blocked(9, "cần ${EdgeDockerReference.SSH_ALIAS_KEY} để lấy docker inspect trước và sau thao tác UI")
+        val hostEnd = EdgeDockerReference.postgresStartedAt(hostname)
+            ?: blocked(9, "SSH chưa đọc được docker inspect sau khi đóng hộp")
+        assertTrue(hostStart == hostEnd, "Bước 9: Docker StartedAt giữ nguyên")
     }
 
     @Test
@@ -230,9 +241,10 @@ class EdgeServiceTest : EdgeScenario() {
         val initial = services.logLines()
         val cameraUser = EnvConfig.optional(LOG_USER_KEY)
         val cameraSecret = EnvConfig.optional(LOG_PASS_KEY)
-        verifyNoRawCredentials(initial, listOfNotNull(cameraUser, cameraSecret), 2)
-        if (cameraUser == null || cameraSecret == null || !containsMaskedStream(initial)) {
-            blocked(2, "cần dev xác nhận FaceID có dòng camera fixture trong 200 dòng và cấu hình $LOG_USER_KEY, $LOG_PASS_KEY")
+        val cameraMarker = EnvConfig.optional(LOG_MARKER_KEY)
+        verifyNoRawCredentials(initial, cameraSecret, 2)
+        if (cameraUser == null || cameraSecret == null || cameraMarker == null || !containsMaskedStream(initial, cameraMarker)) {
+            blocked(2, "cần dev xác nhận FaceID có dòng camera fixture trong 200 dòng và cấu hình $LOG_USER_KEY, $LOG_PASS_KEY, $LOG_MARKER_KEY")
         }
 
         val old = verifyLogFormat(initial, 2).last()
@@ -247,21 +259,22 @@ class EdgeServiceTest : EdgeScenario() {
         }, "Bước 3: nhật ký render dòng mới sau Refresh")
         val current = services.logLines()
         assertTrue(verifyLogFormat(current, 3).last() > old, "Bước 3: dòng cuối mới hơn sau Refresh")
-        verifyMasking(current, listOf(cameraUser, cameraSecret), 3)
+        verifyMasking(current, cameraMarker, cameraSecret, 3)
 
-        services.inspectLogDownload { isLog, content ->
+        services.inspectLogDownload { count, isLog, content ->
+            assertEquals(1, count, "Bước 4: một lần bấm tải đúng một tệp")
             assertTrue(isLog, "Bước 4: tệp tải về có đuôi .log")
-            val lines = content.lineSequence().filter(String::isNotBlank).toList()
+            val lines = content.trimEnd('\r', '\n').lines()
             verifyLogFormat(lines, 5)
-            verifyMasking(lines, listOf(cameraUser, cameraSecret), 5)
+            verifyMasking(lines, cameraMarker, cameraSecret, 5)
         }
         val result = EdgeSystemApiClient(tokenOf()).use { it.logs(FACE_CONTAINER) }
         assertEquals(200, result.status, "Bước 6: API nhật ký trả 200")
         val lines = EdgeSystemSpec.logLines(result)
         assertNotNull(lines, "Bước 6: API có danh sách log")
         verifyLogFormat(lines, 6)
-        verifyNoRawCredentials(listOf(result.body), listOf(cameraUser, cameraSecret), 6)
-        verifyMasking(lines, listOf(cameraUser, cameraSecret), 6)
+        verifyNoRawCredentials(listOf(result.body), cameraSecret, 6)
+        verifyMasking(lines, cameraMarker, cameraSecret, 6)
     }
 
     private fun postgresStartedAt(step: Int): String =
@@ -290,25 +303,27 @@ class EdgeServiceTest : EdgeScenario() {
     private fun parseLogTime(line: String): Instant? =
         LOG_LINE.matchEntire(line)?.groupValues?.get(1)?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
-    private fun verifyMasking(lines: List<String>, credentials: List<String>, step: Int) {
-        verifyNoRawCredentials(lines, credentials, step)
-        assertTrue(containsMaskedStream(lines), "Bước $step: có URL luồng được che bằng ***@")
+    private fun verifyMasking(lines: List<String>, marker: String, secret: String, step: Int) {
+        verifyNoRawCredentials(lines, secret, step)
+        assertTrue(containsMaskedStream(lines, marker), "Bước $step: URL luồng của camera fixture được che bằng ***@")
     }
 
-    private fun verifyNoRawCredentials(lines: List<String>, credentials: List<String>, step: Int) {
-        val secretForms = TraceRedactor.formsOf(credentials)
+    private fun verifyNoRawCredentials(lines: List<String>, secret: String?, step: Int) {
+        val secretForms = TraceRedactor.formsOf(listOfNotNull(secret))
         assertTrue(lines.none { line ->
             UNMASKED_STREAM.containsMatchIn(line) || secretForms?.containsMatchIn(line) == true
         }, "Bước $step: không có thông tin đăng nhập trong nhật ký")
     }
 
-    private fun containsMaskedStream(lines: List<String>): Boolean = lines.any { MASKED_STREAM.containsMatchIn(it) }
+    private fun containsMaskedStream(lines: List<String>, marker: String): Boolean =
+        lines.any { it.contains(marker) && MASKED_STREAM.containsMatchIn(it) }
 
     companion object {
         private const val ALL_RUNNING = "13 running"
         private const val MISMATCH = "Not matched — the action is enabled only when the container name matches exactly."
         private const val LOG_USER_KEY = "SF_EDGE_LOG_CAMERA_USER"
         private const val LOG_PASS_KEY = "SF_EDGE_LOG_CAMERA_PASS"
+        private const val LOG_MARKER_KEY = "SF_EDGE_LOG_CAMERA_MARKER"
         private val HEADERS = listOf("SERVICE", "STATUS", "UPTIME", "RESTART COUNT", "CPU", "RAM", "ACTIONS")
         private val GROUP_LABELS = listOf("AI · 5 services", "INFRASTRUCTURE · 6 services", "APPLICATION · 2 services")
         private val EXPECTED_GROUPS = listOf(
@@ -321,9 +336,8 @@ class EdgeServiceTest : EdgeScenario() {
         )
         private val RUNNING_EN = Regex("""\d+d \d+h \d+m""")
         private val RUNNING_VI = Regex("""\d+ ngày \d+ giờ \d+ phút""")
-        private val ZONE = ZoneId.of("Asia/Ho_Chi_Minh")
-        private val START_EN = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(ZONE)
-        private val START_VI = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(ZONE)
+        private val START_EN = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(TimeText.VN_ZONE)
+        private val START_VI = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(TimeText.VN_ZONE)
         private val DATABASE_CONFIRMATION = listOf(
             "System-wide interruption: event recording pauses and users may see errors for about 10–20 seconds.",
             "IMPACT",

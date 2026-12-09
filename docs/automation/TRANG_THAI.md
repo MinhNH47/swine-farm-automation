@@ -114,7 +114,7 @@ Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi 
 
 ### TCEDG (Chrome, Android Chromium và iOS WebKit ngày 09/12/2026)
 
-TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4` và Testcases dòng 283–303. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag code 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Compile và Secret scan đạt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
+TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4` và Testcases dòng 283–303. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag trước review 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Lượt code sau sửa review 1 lúc 14:36:30–14:40:27 GMT+7 kiểm lại 15 ca, có 4 Pass, 6 Fail, 0 Skip và 5 Blocked. TCEDG_011 Pass sau sửa ánh xạ nhóm API. Compile và Secret scan đạt. TCEDG_014 nhận alias SSH read-only để đối chiếu Docker StartedAt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
 
 ## 5. Quy trình Claude ↔ Codex
 

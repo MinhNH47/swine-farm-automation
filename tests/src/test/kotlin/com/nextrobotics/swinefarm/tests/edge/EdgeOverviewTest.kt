@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.edge
 
+import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
+import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Metric
@@ -7,12 +9,15 @@ import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.near
 import com.nextrobotics.swinefarm.tests.support.sameBox
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 class EdgeOverviewTest : EdgeScenario() {
     @Test
@@ -25,6 +30,8 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(header.subtitle.matches(SUBTITLE_EN), "Bước 2: phụ đề EN kèm tên máy Edge")
         assertTrue(header.updated.startsWith(UPDATED_EN) && edge.updatedTime() != null && header.hasRefreshBorder,
             "Bước 2: nhãn giờ cập nhật và nút Refresh có viền")
+        val (titleGroup, updateGroup) = edge.headerGroupBoxes()
+        assertTrue(leftOf(titleGroup, updateGroup), "Bước 2: giờ cập nhật và Refresh ở bên phải tiêu đề và phụ đề")
         assertEquals(Tab.entries.map { it.en }, edge.tabLabels(), "Bước 3: đúng ba tab theo thứ tự")
         assertTrue(edge.tabsHaveIcons(), "Bước 3: ba tab có icon")
 
@@ -51,20 +58,26 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(EdgeServicesPage.MENU_VI in navBar.activeMenuNames(), "Bước 1: menu Thiết bị Edge được chọn")
         val header = edge.header()
         assertTrue(header.subtitle.matches(SUBTITLE_VI), "Bước 2: phụ đề VI kèm tên máy Edge")
-        assertTrue(header.updated.startsWith(UPDATED_VI) && edge.updatedTime() != null && header.hasRefreshBorder,
+        assertTrue(header.updated.matches(UPDATED_VI_FORMAT) && edge.updatedTime() != null && header.hasRefreshBorder,
             "Bước 2: Cập nhật lúc hh:mm:ss và nút Làm mới có viền")
         assertEquals(Tab.entries.map { it.vi }, edge.tabLabels(), "Bước 3: nhãn ba tab tiếng Việt")
         val overview = edge.tabStyle(Tab.OVERVIEW)
         assertColor(ACTIVE_BLUE, overview.text, "Bước 3: màu chữ tab Tổng quan")
         assertColor(ACTIVE_BLUE, overview.underline, "Bước 3: màu gạch dưới Tổng quan")
-        assertTrue(listOf(Tab.SERVICES, Tab.RESOURCES).all { edge.tabStyle(it).underline.a == 0 },
+        assertTrue(overview.thickness > 0 && overview.lineStyle == "solid", "Bước 3: gạch dưới Tổng quan có nét liền với độ dày dương")
+        assertTrue(listOf(Tab.SERVICES, Tab.RESOURCES).all {
+            val style = edge.tabStyle(it)
+            style.underline.a == 0 || style.thickness == 0.0 || style.lineStyle == "none"
+        },
             "Bước 3: hai tab còn lại có gạch dưới trong suốt")
         assertEquals(INFO_VI, edge.infoTitle(), "Bước 4: tiêu đề Thông tin Edge")
         assertEquals(INFO_LABELS_VI, edge.infoLabels(), "Bước 4: bảy nhãn tiếng Việt")
         assertTrue(edge.infoValues().last().matches(UPTIME_VI), "Bước 4: uptime dạng ngày, giờ, phút")
         assertEquals(Metric.entries.map { it.vi }, edge.metricLabels(), "Bước 5: sáu nhãn tiếng Việt")
         assertEquals("0 không chạy", edge.metric(Metric.SERVICES).details, "Bước 5: dòng số dịch vụ không chạy")
-        assertTrue(edge.metric(Metric.DEPLOYMENT).details.startsWith("Còn trống "), "Bước 5: dòng dung lượng trống")
+        val deployment = edge.metric(Metric.DEPLOYMENT).details
+        assertTrue(deployment.startsWith("Còn trống ") && storageValues(deployment).size == 2,
+            "Bước 5: dòng Còn trống có dung lượng trống và tổng")
         assertEquals(STOPPED_VI, edge.stoppedTitle(), "Bước 5: tiêu đề Dịch vụ không chạy")
         assertTrue(edge.viewAllServicesVisible(), "Bước 5: có Xem tất cả dịch vụ")
         assertEquals("Tất cả 13 dịch vụ đang chạy", edge.stoppedMessage(), "Bước 5: thông báo toàn bộ dịch vụ đang chạy")
@@ -72,9 +85,9 @@ class EdgeOverviewTest : EdgeScenario() {
         val document = edge.documentIdentity()
         clearNetwork()
         navBar.clickLanguage("EN")
-        assertTrue(edge.waitUntil { edge.infoTitle() == INFO_EN }, "Bước 6: đổi nội dung sang EN")
+        verifyLanguage(vi = false)
         navBar.clickLanguage("VI")
-        assertTrue(edge.waitUntil { edge.infoTitle() == INFO_VI }, "Bước 6: đổi nội dung về VI")
+        verifyLanguage(vi = true)
         apiCallsWithin()
         assertTrue(startedRequests().none { it.path.startsWith("/api") }, "Bước 6: đổi ngôn ngữ không gửi request API")
         assertTrue(documentRequests().isEmpty() && edge.documentIdentity() == document, "Bước 6: giữ nguyên tài liệu")
@@ -117,20 +130,27 @@ class EdgeOverviewTest : EdgeScenario() {
             "Bước 2: định dạng Hardware, GPU, Operating system và Host uptime")
 
         val reference = reference(3)
-        assertTrue(hostname == reference.text("hostname") && ip == reference.text("lanIp"),
+        val expectedHostname = referenceText(reference, "hostname", 3)
+        val expectedIp = referenceText(reference, "lanIp", 3)
+        assertTrue(hostname == expectedHostname && ip == expectedIp,
             "Bước 3: hostname và IPv4 LAN khớp lệnh trên máy Edge")
-        val cpu = reference.text("cpu") ?: blocked(4, "cần model CPU từ lscpu")
+        val cpu = referenceText(reference, "cpu", 4)
         assertTrue(hardware.substringBefore(" · ") == cpu, "Bước 4: Hardware khớp tên CPU")
         val ram = HARDWARE.find(hardware)?.groupValues?.get(1)?.toDoubleOrNull()
         assertNotNull(ram, "Bước 4: có tổng GB RAM")
         assertEquals(referenceNumber(reference, "ramGb", 4), ram, 1.0, "Bước 4: tổng RAM lệch không quá 1 GB")
-        assertTrue(gpu == "${reference.text("gpu")} · driver ${reference.text("driver")}", "Bước 4: tên GPU và driver khớp nvidia-smi")
-        assertTrue(os == "${reference.text("os")} · Docker ${reference.text("docker")}", "Bước 5: hệ điều hành và Docker khớp máy Edge")
+        val expectedGpu = referenceText(reference, "gpu", 4)
+        val driver = referenceText(reference, "driver", 4)
+        assertTrue(gpu == "$expectedGpu · driver $driver", "Bước 4: tên GPU và driver khớp nvidia-smi")
+        val expectedOs = referenceText(reference, "os", 5)
+        val docker = referenceText(reference, "docker", 5)
+        assertTrue(os == "$expectedOs · Docker $docker", "Bước 5: hệ điều hành và Docker khớp máy Edge")
         val days = UPTIME_EN.find(uptime)?.groupValues?.get(1)?.toDoubleOrNull()
         assertNotNull(days, "Bước 5: có số ngày uptime")
         assertEquals(referenceNumber(reference, "uptimeDays", 5), days, "Bước 5: số ngày khớp uptime -p")
-        assertTrue(software.contains(reference.text("version") ?: blocked(6, "cần phiên bản phần mềm từ dev")) &&
-            software.contains(reference.text("commit") ?: blocked(6, "cần mã commit bàn giao")),
+        val version = referenceText(reference, "version", 6)
+        val commit = referenceText(reference, "commit", 6)
+        assertTrue(software.contains(version) && software.contains(commit),
             "Bước 6: phiên bản và mã commit khớp bản bàn giao")
     }
 
@@ -154,12 +174,15 @@ class EdgeOverviewTest : EdgeScenario() {
         val count = gauges.getValue(Metric.SERVICES)
         assertEquals("$running/13", count.value, "Bước 2: số dịch vụ khớp docker ps")
         assertEquals("${13 - running} not running", count.details, "Bước 2: số dịch vụ không chạy")
-        assertTrue(gauges.getValue(Metric.CPU).details == reference.text("cpu"), "Bước 3: CPU khớp lscpu")
+        assertTrue(gauges.getValue(Metric.CPU).details == referenceText(reference, "cpu", 3), "Bước 3: CPU khớp lscpu")
         val ram = gauges.getValue(Metric.RAM)
         verifyStoragePair(ram.details, reference, "ramUsedGb", "ramTotalGb", 1.0, 3)
         val (ramUsed, ramTotal) = storageValues(ram.details)
+        assertTrue(ramTotal > 0, "Bước 3: tổng dung lượng RAM dương")
         val ramPercent = percent(ram.value, 3)
-        assertEquals(ramUsed / ramTotal * 100, ramPercent, 0.1, "Bước 3: tỉ lệ RAM làm tròn một chữ số thập phân")
+        val roundedRamPercent = BigDecimal.valueOf(ramUsed).multiply(BigDecimal.valueOf(100))
+            .divide(BigDecimal.valueOf(ramTotal), 1, RoundingMode.HALF_UP).toDouble()
+        assertEquals(roundedRamPercent, ramPercent, "Bước 3: tỉ lệ RAM làm tròn một chữ số thập phân")
         val gpu = gauges.getValue(Metric.GPU)
         assertTrue(gpu.details.startsWith("VRAM "), "Bước 4: dòng VRAM")
         verifyStoragePair(gpu.details, reference, "vramUsedGb", "vramTotalGb", 1.0, 4)
@@ -203,6 +226,11 @@ class EdgeOverviewTest : EdgeScenario() {
             percent(edge.metric(Metric.RAM).value, 1) >= RAM_THRESHOLD) {
             blocked(1, "fixture bắt đầu với ổ triển khai dưới 85%, RAM dưới 90% và GPU dưới 85 °C")
         }
+        val overview = EdgeSystemApiClient(tokenOf()).use { it.overview() }
+        val gpuTemperature = EdgeSystemSpec.overviewGpuTemperature(overview)
+        if (!overview.isSuccess || gpuTemperature == null || gpuTemperature >= GPU_THRESHOLD) {
+            blocked(1, "cần xác nhận nhiệt độ GPU dưới 85 °C trước khi đổi tải ổ triển khai")
+        }
         verifyGaugeColor(Metric.DEPLOYMENT, DISK_THRESHOLD, 1)
         log.info("{} số dòng cảnh báo ban đầu: {}", testId, edge.warningCount())
         blocked(2, "$ISOLATED để dev đưa phân vùng / lên 85% và hoàn trả dung lượng")
@@ -217,7 +245,7 @@ class EdgeOverviewTest : EdgeScenario() {
         if (listOf(Metric.DEPLOYMENT, Metric.RAID).any { percent(edge.metric(it).value, 1) >= DISK_THRESHOLD }) {
             blocked(1, "cần fixture có hai ổ đĩa dưới 85% trước khi giả lập số liệu")
         }
-        verifyGaugeColor(Metric.RAM, RAM_THRESHOLD, 1)
+        assertColor(GREEN_NUMBER, edge.metricColor(Metric.RAM), "Bước 1: số RAM màu xanh trước khi giả lập")
         log.info("{} số dòng cảnh báo ban đầu: {}", testId, edge.warningCount())
         blocked(2, "$ISOLATED và dev cấp cách giả lập RAM 89–90%, GPU 84–85 °C rồi tắt giả lập")
     }
@@ -229,7 +257,27 @@ class EdgeOverviewTest : EdgeScenario() {
     fun TCEDG_009() {
         openOverview()
         verifyAllRunning(1)
+        assertTrue(edge.stoppedListIsEmpty(), "Bước 1: khối không có dòng dịch vụ")
         blocked(2, "$ISOLATED để dev dừng PPE, ghi giờ và mã thoát rồi bật lại từ Overview")
+    }
+
+    private fun verifyLanguage(vi: Boolean) {
+        val title = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
+        assertTrue(edge.waitUntil { edge.header().title == title }, "Bước 6: tiêu đề đổi theo ngôn ngữ")
+        val header = edge.header()
+        assertTrue(
+            header.subtitle.matches(if (vi) SUBTITLE_VI else SUBTITLE_EN) &&
+                header.updated.startsWith(if (vi) UPDATED_VI else UPDATED_EN) &&
+                header.refresh == if (vi) "Làm mới" else "Refresh",
+            "Bước 6: phụ đề, thời điểm và nhãn nút Refresh đổi theo ngôn ngữ",
+        )
+        assertEquals(Tab.entries.map { if (vi) it.vi else it.en }, edge.tabLabels(), "Bước 6: nhãn ba tab đổi")
+        assertEquals(if (vi) INFO_VI else INFO_EN, edge.infoTitle(), "Bước 6: tiêu đề khối thông tin đổi")
+        assertEquals(if (vi) INFO_LABELS_VI else INFO_LABELS_EN, edge.infoLabels(), "Bước 6: nhãn thông tin Edge đổi")
+        assertEquals(Metric.entries.map { if (vi) it.vi else it.en }, edge.metricLabels(), "Bước 6: nhãn sáu ô số liệu đổi")
+        assertEquals(if (vi) STOPPED_VI else STOPPED_EN, edge.stoppedTitle(), "Bước 6: tiêu đề khối dịch vụ không chạy đổi")
+        assertEquals(if (vi) "Tất cả 13 dịch vụ đang chạy" else "All 13 services are running", edge.stoppedMessage(),
+            "Bước 6: dòng thông báo trạng thái dịch vụ đổi")
     }
 
     private fun verifyCommonHeader(step: Int, expectedSubtitle: String, boxes: List<com.microsoft.playwright.options.BoundingBox?>) {
@@ -237,15 +285,14 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(expectedSubtitle == header.subtitle, "Bước $step: phụ đề giữ nguyên")
         assertTrue(header.updated.startsWith(UPDATED_EN) && edge.updatedTime() != null && header.hasRefreshBorder,
             "Bước $step: giữ cấu trúc đầu trang")
-        assertTrue(boxes.zip(edge.headerBoxes()).all { (first, second) -> sameBox(first, second) },
+        assertTrue(boxes.zip(edge.headerBoxes()).withIndex().all { (index, pair) ->
+            val (first, second) = pair
+            if (index == 2) first != null && second != null &&
+                near(first.x + first.width, second.x + second.width) && near(first.y, second.y)
+            else sameBox(first, second)
+        },
             "Bước $step: bố cục đầu trang giữ vị trí")
     }
-
-    private fun reference(step: Int): EdgeReference =
-        EdgeReference.read(testId) ?: blocked(step, "cần số đối chứng từ máy Edge trong ${EdgeReference.KEY}")
-
-    private fun referenceNumber(reference: EdgeReference, field: String, step: Int): Double =
-        reference.number(field) ?: blocked(step, "mẫu đối chứng thiếu $field")
 
     private fun verifyStoragePair(text: String, reference: EdgeReference, usedField: String, totalField: String, tolerance: Double, step: Int) {
         val sizes = storageValues(text)
@@ -261,8 +308,10 @@ class EdgeOverviewTest : EdgeScenario() {
         private const val STOPPED_VI = "Dịch vụ không chạy"
         private const val UPDATED_EN = "Updated at "
         private const val UPDATED_VI = "Cập nhật lúc "
+        private val UPDATED_VI_FORMAT = Regex("""Cập nhật lúc \d{2}:\d{2}:\d{2}""")
         private const val ACTIVE_BLUE = "#155DFC"
         private const val ORANGE = "#E17100"
+        private const val GPU_THRESHOLD = 85.0
         private val INFO_LABELS_EN = listOf("Hostname", "LAN IP", "Hardware", "GPU", "Software version", "Operating system", "Host uptime")
         private val INFO_LABELS_VI = listOf("Tên máy", "IP LAN", "Phần cứng", "GPU", "Phiên bản phần mềm", "Hệ điều hành", "Máy hoạt động")
         private val SUBTITLE_EN = Regex("Monitor and maintain Edge .+ — services, resources")

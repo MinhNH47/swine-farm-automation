@@ -91,7 +91,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-039] Test có thể hiển thị dữ liệu nhạy cảm dùng `BaseTest.captureVisualArtifacts = false` để tắt ảnh lỗi, frame ảnh trong trace và video. Trace dữ liệu vẫn lưu qua `BrowserConfig.stopTracing` và che theo PB-015 · Phạm vi: TCLOG, core · Bằng chứng: TCLOG_001 bật cả trace và video, ZIP có dữ liệu trace và 0 frame, 0 video mới; `secretScan` đạt · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
-- [PB-046] Khi test nhật ký Edge có thể chứa URL luồng chưa che, tắt toàn bộ artifact của phiên. Giữ nội dung nhật ký trong bộ nhớ; tệp Playwright tải xuống xóa sau khi đọc, kể cả khi assertion lỗi. Ghi HTTP status và số liệu kiểm, không đưa dòng log hoặc URL luồng vào báo cáo. Phạm vi TCEDG_010, 016–017, 020–021. Bằng chứng khảo sát 09/12/2026, GET nhật ký FaceID trả 200 và schema có ts, stream, text. SecretScan quét báo cáo của lượt chạy.
+- [PB-046] Khi test nhật ký Edge có thể chứa URL luồng chưa che, tắt toàn bộ artifact của phiên. Giữ nội dung nhật ký trong bộ nhớ; tệp Playwright tải xuống xóa sau khi đọc, kể cả khi assertion lỗi. Ghi HTTP status và số liệu kiểm, không đưa dòng log hoặc URL luồng vào báo cáo. Phạm vi TCEDG_010, 016–017, 020–021. Bằng chứng khảo sát 09/12/2026, GET nhật ký FaceID trả 200 và schema có ts, stream, text. SecretScan quét báo cáo của lượt chạy. Đọc từng dòng DOM vì message có thể tự chứa timestamp. Với Refresh, chỉ nhận response ghép cùng request phát sau DOM click và đứng giữa hai poll Services.
 
 ## Sidebar và đường dẫn sau đăng nhập
 

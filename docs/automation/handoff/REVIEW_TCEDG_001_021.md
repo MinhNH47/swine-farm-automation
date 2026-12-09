@@ -104,3 +104,87 @@ Các probe chỉ ghi giá trị enum, số dòng, cấu trúc DOM và kết qu�
 ### Việc tiếp theo cho ChatGPT
 
 Sửa R1–R9 và chuyển hash mới để review lại. Giữ Expected của các lỗi sản phẩm. Ghi từng bước thiếu fixture hoặc hợp đồng của các ca chưa thể chạy hết, và giữ lượt code/review nối tiếp theo PB-012.
+
+## Lượt 2
+
+Commit `345e86ff24ce46d84782a594a6e8f9508416ce56` · Ngày 09/12/2026 · Kết luận **Cần sửa**
+
+### Đối chiếu Testcases
+
+Dò lại độc lập cột A lúc 14:42 GMT+7. Header ở dòng 29. TCEDG_001–021 chuyển xuống dòng 288–308, giữa TCCAM_034 ở dòng 287 và TCUSER_001 ở dòng 309. Đọc A288:I308 và đối chiếu từng ô với lượt 1, không có thay đổi A–I. Tên hàm, hai tag TCEDG và TC_ID, tag Scenario Type, tag thiết bị và tiền tố DisplayName vẫn khớp đủ 21 ca. [Testcases A288:I308](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A288:I308)
+
+### Xác nhận xử lý review
+
+| Mã | Kết quả | Đối chiếu |
+|---|---|---|
+| R1 | Đạt | Enum ai, infra, app khớp request GET và ba nhóm UI. TC011 Pass trên hash này. |
+| R2 | Cần sửa tiếp | Đã ghép request/response, đo cửa sổ 10 giây, vị trí đầu trang và giờ. GET poll Services kế tiếp vẫn có thể xuất phát trước khi cửa sổ đợi 10 giây đóng. |
+| R3 | Cần sửa tiếp | Đọc từng dòng DOM, giữ timestamp trong message và dòng sai định dạng, kiểm được vùng cuối khi không phải cuộn. Đã đếm event tải và dọn tệp. TC017 còn có thể xác nhận nhầm URL khi marker cùng dòng nằm ngoài URL được che. |
+| R4 | Đạt | Thiếu trường mẫu đối chứng dừng ở bước dùng, CPU Docker có thể vượt 100%. Chờ mẫu trên chính máy Edge để chạy các phần so giá trị. |
+| R5 | Cần sửa tiếp | Đã kiểm mount, nội dung và dung lượng. Probe cho thấy RAM có đủ các giá trị nhưng parser bỏ một giá trị khi text hai node liền nhau. Selector đường Recharts cũng chưa khớp DOM. TC019 cần đọc điểm dữ liệu đầu để kiểm không có dữ liệu quá một giờ. |
+| R6 | Đạt | Có phép đo vị trí giờ/nút, gạch dưới thật, các nhãn EN/VI, cặp dung lượng, làm tròn RAM và kiểm baseline nhiệt GPU/màu RAM. 007 vẫn tái hiện sai màu dưới ngưỡng. |
+| R7 | Đạt | So vai trò fixture từ User Management trước khi kiểm menu. 010 vẫn Fail ở bước 1 dù nguồn quản lý xác nhận role Farm Manager. |
+| R8 | Đạt | Kiểm riêng ô nhập và điều khiển ở dọc, vị trí thẻ và nhãn trục ở ngang. Hai ca vẫn tái hiện bước 3 và 6. |
+| R9 | Đạt | Có đường lấy StartedAt trước/sau bằng lệnh SSH cố định, chỉ đọc docker inspect. Alias được kiểm bằng danh sách ký tự, không nhận option, bắt buộc host key đã tin cậy, có giới hạn 5 giây kết nối và 12 giây tiến trình, kiểm hostname trước khi dùng giá trị. Kết quả raw và stderr không ghi ra log. Môi trường chưa có alias nên 014 dừng bước 9. |
+
+### Kết quả chạy
+
+Compile và `git diff --check` đạt. Chạy với tài khoản và cấu hình từ EnvConfig, desktop headless 1440×900, Android Chromium và iOS WebKit ở 390×844 rồi 844×390. Các lượt thực hiện nối tiếp sau lượt code kết thúc 14:40:27 GMT+7, theo PB-012.
+
+| Lượt | GMT+7 | Lệnh và phạm vi |
+|---|---|---|
+| Package | 14:43:06–14:47:51 | `gradlew.bat :tests:compileTestKotlin :tests:test --tests "com.nextrobotics.swinefarm.tests.edge.*" --rerun` |
+| Probe Resources 1 | 14:48:03–14:48:59 | Kiểm cấu trúc thẻ RAM và ba SVG Recharts. |
+| Tag | 14:49:45–14:54:31 | `gradlew.bat :tests:test -PincludeTags=TCEDG --rerun` |
+| Probe Resources 2 | 14:54:51–14:55:20 | Kiểm ranh giới text giữa các node RAM và chạy đúng parser dùng ở TC018. |
+| Chạy lại 1 | 14:55:46–14:57:26 | `gradlew.bat :tests:test --rerun` với tám bộ lọc `--tests` theo class và TC_ID. |
+| Chạy lại 2 | 14:57:35–14:59:10 | Tám bộ lọc như lượt chạy lại đầu, trên cùng hash. |
+
+Cả package và tag cho cùng số **4 Pass · 8 Fail · 0 Skip · 9 Blocked**. Cả tám Fail tái hiện cùng bước qua hai lượt chạy lại. Secret scan tự động đạt ở mỗi lượt, quét 4 khóa. Không thực hiện dừng, bật, restart hay đổi tải. Hai probe Resources chỉ ghi cấu trúc DOM, ký hiệu thay cho số liệu và số lượng kết quả parser. TC017 tiếp tục dừng trước tải tệp và GET nhật ký vì thiếu fixture camera.
+
+| TC_ID | Lần 1 (package và tag) | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| 001–003, 011 | Pass | — | — | 011 đã khớp 13 dịch vụ giữa API và bảng. |
+| 004 | Fail | Fail | Fail | Bước 1, ít nhất một trường thông tin trống hoặc hiện giá trị không hợp lệ. Bước 3–6 còn chờ mẫu từ máy Edge. |
+| 005 | Blocked | — | — | Bước 2, thiếu mẫu đối chứng từ máy Edge. |
+| 006–007 | Fail | Fail | Fail | Bước 3 và bước 1 tương ứng. Số Deployment disk dưới 85% vẫn sai màu. Các bước sau cần quyền thay đổi dịch vụ hoặc tải trên fixture cô lập. |
+| 008 | Blocked | — | — | Bước 1, cần fixture hai ổ dưới 85%. Còn thiếu cách giả lập và trả tải RAM/GPU. |
+| 009 | Blocked | — | — | Bước 2, chờ quyền dừng PPE, giờ dừng và mã thoát. |
+| 010 | Fail | Fail | Fail | Bước 1, User Management xác nhận Farm Manager nhưng phiên không có Edge Devices. Còn thiếu hợp đồng/quyền thử restart từ bước 6. |
+| 012 | Blocked | — | — | Bước 2, cần mẫu Docker FaceID. Bước 5 trở đi cần quyền dừng/bật PPE. |
+| 013 | Blocked | — | — | Bước 2, cần quyền dừng PPE và mốc để đo polling. |
+| 014 | Blocked | — | — | Bước 9, thiếu alias SSH lấy StartedAt từ Docker trước/sau. UI hủy và Esc cùng GET StartedAt đã qua. |
+| 015 | Blocked | — | — | Bước 1, thiếu đối chứng T0, quyền thử restart và hợp đồng API/audit log. |
+| 016 | Fail | Fail | Fail | Bước 4, UI vẫn có mã điều khiển màu khi đọc theo từng dòng DOM. |
+| 017 | Blocked | — | — | Bước 2, cần camera fixture và dòng chứa URL trong log. |
+| 018 | Fail | Fail | Fail | Bước 3, lỗi test đọc RAM. Probe cho thấy cả ba giá trị nhưng GB của số đã dùng và phần trăm kề nhau khi lấy text gộp. |
+| 019 | Blocked | — | — | Bước 2, cần đủ mẫu CPU/RAM/GPU/đĩa và Edge chạy ít nhất một giờ. |
+| 020–021 | Fail | Fail | Fail | Bước 3 thanh tab không cuộn, bước 6 hộp Restart chưa phủ ngang. Kiểm trên thiết bị thật còn chờ. |
+
+### Phân loại TC lỗi
+
+| TC_ID | Kết luận review | Lý do |
+|---|---|---|
+| 004, 006–007, 010, 016 | Sản phẩm | Tái hiện cùng bước sau các thay đổi test. 010 đã xác thực vai trò danh nghĩa bằng User Management. 016 dùng cách đọc theo node từng dòng. |
+| 018 | Lỗi test | RAM render dạng `# GB#% · Free # GB` khi gộp text hai node. Parser nhận 2/3 dung lượng trong khi chuỗi Free vẫn có. Các chart đang dùng Recharts area curve. |
+| 020–021 | Chênh lệch UI trên profile giả lập | Cả Android Chromium và iOS WebKit tái hiện cùng phép kiểm cuộn thanh tab và chiều ngang hộp. |
+
+
+
+### Lỗi cần sửa tiếp
+
+| Mã | Mức | Loại | File:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R2 | Cao | Logic | `EdgeDevicesPage.kt:99`, `EdgeScenario.kt:85` | Với Services, đợi poll gần nhất rồi mở cửa sổ chờ tối đa 10 giây. GET nền tiếp theo có thể bắt đầu sau click và được ghép thành kết quả Refresh. | Cho GET poll xuất phát sau click khoảng 8–10 giây, giữ nút không gửi request. | Tách hạn bắt đầu request trước lượt poll kế tiếp khỏi thời gian chờ response. |
+| R3 | Cao | Logic | `EdgeServiceTest.kt:318` | Marker được tìm ở toàn dòng, còn URL masked được tìm độc lập. Dòng chứa marker của fixture và URL masked của camera khác vẫn đạt. | Đặt marker ở phần chữ khác của message, URL masked chỉ thuộc camera khác. | Ghép marker với chính match URL masked. |
+| R5 | Cao | Logic | `EdgeResourceTest.kt:125`, `EdgeResourceTest.kt:150` | Bước 6 TC019 mới kiểm tick đầu/cuối. Trục đúng phạm vi vẫn có thể đi với mẫu dữ liệu cũ hơn một giờ. | Giữ hai tick đúng mốc và thêm một mẫu cũ hơn cửa sổ. | Kiểm điểm dữ liệu đầu và cuối, giữ phép kiểm tick và điểm mới sau Refresh. |
+
+| R5 bổ sung | Trung bình | Luồng | `EdgeResourceTest.kt:35`, `EdgeDevicesPage.kt:177`, `EdgeDevicesPage.kt:201` | Text của số RAM đã dùng và phần trăm từ hai node dính liền tại GB. Parser bỏ số RAM đã dùng. Màu và tooltip tìm line curve trong khi DOM có area curve. | Probe read-only thấy vùng RAM dạng `# GB#% · Free # GB`, parser nhận 2/3 giá trị. Mỗi SVG có một area curve, không có line curve. | Đọc riêng các node chứa số RAM và đo stroke/tooltip trên đường của biểu đồ thật. |
+
+### Đề xuất thêm vào PLAYBOOK
+
+- Khi request thủ công dùng cùng endpoint với polling nền, giới hạn cửa sổ nhận thời điểm request bắt đầu theo nhịp polling rồi chờ response riêng.
+
+### Việc tiếp theo cho ChatGPT
+
+Sửa phần còn lại của R2, R3 và R5 rồi chuyển hash mới. Cần mẫu máy Edge đồng thời với lần kiểm số liệu, fixture camera xuất hiện trong log và quyền chạy trên fixture cô lập cho các thao tác đổi trạng thái.

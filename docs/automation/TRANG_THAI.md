@@ -114,7 +114,7 @@ Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi 
 
 ### TCEDG (Chrome, Android Chromium và iOS WebKit ngày 09/12/2026)
 
-TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4` và Testcases dòng 283–303. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag trước review 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Lượt code sau sửa review 1 lúc 14:36:30–14:40:27 GMT+7 kiểm lại 15 ca, có 4 Pass, 6 Fail, 0 Skip và 5 Blocked. TCEDG_011 Pass sau sửa ánh xạ nhóm API. Compile và Secret scan đạt. TCEDG_014 nhận alias SSH read-only để đối chiếu Docker StartedAt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
+TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ dòng 283–303 sang 288–308, đối chiếu 14:53:26 GMT+7 xác nhận A–I giữ nguyên. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag trước review 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Lượt code sau sửa review 1 lúc 14:36:30–14:40:27 GMT+7 kiểm lại 15 ca, có 4 Pass, 6 Fail, 0 Skip và 5 Blocked. TCEDG_011 Pass sau sửa ánh xạ nhóm API. Lượt code sau sửa review 2 kiểm 003, 005, 017, 018, 019, kết quả cuối 1 Pass, 1 Fail, 0 Skip và 3 Blocked. 003 Pass sau khi tách cửa sổ phát GET và thời hạn nhận response. 018 qua phần RAM, Fail bước 5 vì thiếu loại ổ và điểm gắn. Compile và Secret scan đạt. TCEDG_014 nhận alias SSH read-only để đối chiếu Docker StartedAt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
 
 ## 5. Quy trình Claude ↔ Codex
 

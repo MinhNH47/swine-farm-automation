@@ -9,11 +9,13 @@ import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.net.URI
 import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 import java.util.regex.Pattern
 
@@ -37,6 +39,7 @@ class EdgeDevicesPage : BasePage() {
     data class Header(val title: String, val subtitle: String, val updated: String, val refresh: String, val hasRefreshBorder: Boolean)
     data class TabStyle(val text: CssColor.Rgba, val underline: CssColor.Rgba, val thickness: Double, val lineStyle: String)
     data class Gauge(val value: String, val details: String, val hasBar: Boolean)
+    data class DiskMetadata(val label: String, val device: String, val mount: String, val purpose: String)
     data class GaugeColors(
         val value: CssColor.Rgba,
         val bar: CssColor.Rgba,
@@ -95,41 +98,56 @@ class EdgeDevicesPage : BasePage() {
         else LocalTime.parse(value.padStart(8, '0'))
     }
 
-    /** Match the response to a request started by the browser after the button's click event. */
-    fun refresh(path: String): RefreshLoad? {
+    /** A request must start near the click and before the next expected Services poll. */
+    fun refresh(path: String, requestStartDeadline: Long = Long.MAX_VALUE): RefreshLoad? {
+        val actionStart = System.nanoTime()
+        val responseDeadline = actionStart + TimeUnit.MILLISECONDS.toNanos(REFRESH_TIMEOUT_MS)
         val button = refreshButton()
         button.evaluate("""e => {
             delete window.__swineFarmRefreshClick;
-            e.addEventListener('click', () => { window.__swineFarmRefreshClick = Date.now(); }, {capture:true, once:true});
+            e.addEventListener('click', () => {
+                window.__swineFarmRefreshClick = performance.timeOrigin + performance.now();
+            }, {capture:true, once:true});
         }""")
         val candidates = mutableMapOf<Request, Pair<Int, Instant>>()
         val started = mutableSetOf<Request>()
         val onRequest = Consumer<Request> { request ->
-            if (request.method() == "GET" && NetworkRecorder.pathOf(request.url()) == path) started += request
+            if (System.nanoTime() < requestStartDeadline && request.method() == "GET" &&
+                NetworkRecorder.pathOf(request.url()) == path) started += request
         }
         val onResponse = Consumer<Response> { response ->
             val request = response.request()
-            if (request in started) candidates[request] = response.status() to Instant.now()
+            if (request in started && System.nanoTime() <= responseDeadline) {
+                candidates[request] = response.status() to Instant.now()
+            }
         }
         page.onRequest(onRequest)
         page.onResponse(onResponse)
         try {
-            button.click()
+            val clickDeadline = minOf(actionStart + TimeUnit.SECONDS.toNanos(10), requestStartDeadline)
+            val clickTimeBudget = clickDeadline - System.nanoTime()
+            if (clickTimeBudget <= 0) return null
+            button.click(Locator.ClickOptions().setTimeout(remainingMillis(clickTimeBudget).toDouble()))
             val clickTime = page.evaluate("() => window.__swineFarmRefreshClick ?? null") as? Number ?: return null
-            val clickMs = clickTime.toLong()
-            // startTime is the request's browser epoch timestamp. The click timestamp has millisecond precision.
+            val clickMs = clickTime.toDouble()
+            val dispatchWindow = clickMs..(clickMs + REFRESH_DISPATCH_MS)
             fun triggered() = candidates.entries.firstOrNull { (request) ->
-                request.timing()?.startTime?.let { it >= clickMs } == true
+                request.timing()?.startTime?.let { it in dispatchWindow } == true
             }
-            if (!waitUntil(10_000) { triggered() != null }) return null
+            val remaining = responseDeadline - System.nanoTime()
+            if (triggered() == null && (remaining <= 0 || !waitUntil(remainingMillis(remaining)) { triggered() != null })) {
+                return null
+            }
             val (_, response) = triggered() ?: return null
-            return RefreshLoad(response.first, Instant.ofEpochMilli(clickMs), response.second)
+            return RefreshLoad(response.first, Instant.ofEpochMilli(clickMs.toLong()), response.second)
         } finally {
             page.offRequest(onRequest)
             page.offResponse(onResponse)
             page.evaluate("() => { delete window.__swineFarmRefreshClick; }")
         }
     }
+
+    private fun remainingMillis(nanos: Long): Long = TimeUnit.NANOSECONDS.toMillis(nanos).coerceAtLeast(1)
 
     fun browserClock(): LocalTime = LocalTime.parse(page.evaluate("""() => {
         const now = new Date();
@@ -154,8 +172,6 @@ class EdgeDevicesPage : BasePage() {
 
     fun gaugeColors(metric: Metric): GaugeColors = gaugeColors(metricCard(metric), metricCard(metric).locator("p").nth(1))
 
-    fun followMetric(metric: Metric) = metricCard(metric).click()
-
     fun stoppedTitle(): String = stopped().locator("h2").innerText().removeSuffix(stoppedCount()).trim()
     fun stoppedCount(): String = stopped().locator("h2 > span").innerText().trim()
     fun stoppedMessage(): String = stopped().locator(":scope > p").innerText().trim()
@@ -164,12 +180,27 @@ class EdgeDevicesPage : BasePage() {
         .setName(Pattern.compile("^(View all services|Xem tất cả dịch vụ)$"))).isVisible
 
     fun warningCount(): Int = warnings().locator("li:visible").count()
-    fun warningMentions(text: String): Boolean = warnings().locator("li").allInnerTexts().any { it.contains(text, ignoreCase = true) }
 
     fun resourceCards(): List<BoundingBox?> = RESOURCE_TITLES.map { boxOf(resourceCard(it)) }
     fun resourceText(name: String): String = resourceCard(name).innerText().trim()
+    /** Keep the DOM boundaries between the inline figures, independently of chart tick text. */
+    fun ramSummaryText(): String {
+        val heading = resourceCard("RAM").locator("h2")
+        val figures = resourceSummary("RAM")
+        return listOf(heading, figures).joinToString(" ") { part ->
+            part.evaluate("""e => {
+                const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+                const tokens = [];
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    if (node.textContent.trim()) tokens.push(node.textContent.trim());
+                }
+                return tokens.join(' ');
+            }""") as String
+        }
+    }
+
     fun resourcePrimaryColor(name: String): CssColor.Rgba {
-        val summary = resourceCard(name).locator("h2 + p").first()
+        val summary = resourceSummary(name)
         val primaryValue = summary.locator("span, strong, b").first()
         return colorOf(if (primaryValue.isVisible) primaryValue else summary, "color")
     }
@@ -198,20 +229,27 @@ class EdgeDevicesPage : BasePage() {
         ) == true
     }
 
-    fun lastChartLabel(name: String): String? {
-        val card = resourceCard(name)
+    /** Hover the endpoints of the rendered data path, independently of the text on the axes. */
+    fun chartBoundaryLabels(name: String): Pair<String?, String?> {
         val line = chartLine(name)
-        if (!line.isVisible) return null
+        if (!line.isVisible) return null to null
         line.scrollIntoViewIfNeeded()
-        val pixel = line.evaluate("""path => {
+        val pixels = line.evaluate("""path => {
             const matrix = path.getScreenCTM();
             if (!matrix) return null;
-            const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(matrix);
-            return [point.x, point.y];
-        }""") as? List<*> ?: return null
-        page.mouse().move((pixel[0] as Number).toDouble(), (pixel[1] as Number).toDouble())
-        val tooltip = card.locator(".recharts-tooltip-wrapper .recharts-tooltip-label")
-        return if (appears(tooltip, 2_000)) tooltip.innerText().trim() else null
+            const first = path.getPointAtLength(0).matrixTransform(matrix);
+            const last = path.getPointAtLength(path.getTotalLength()).matrixTransform(matrix);
+            return [[first.x + 0.5, first.y], [last.x - 0.5, last.y]];
+        }""") as? List<*> ?: return null to null
+        val tooltip = resourceCard(name).locator(".recharts-tooltip-wrapper .recharts-tooltip-label")
+        fun read(pixel: Any?): String? {
+            val coordinate = pixel as? List<*> ?: return null
+            page.mouse().move(0.0, 0.0)
+            if (!waitUntil(1_000) { !tooltip.isVisible }) return null
+            page.mouse().move((coordinate[0] as Number).toDouble(), (coordinate[1] as Number).toDouble())
+            return if (appears(tooltip, 2_000)) tooltip.innerText().trim() else null
+        }
+        return read(pixels[0]) to read(pixels[1])
     }
 
     fun resourceCardsFitViewport(): Boolean = RESOURCE_TITLES.all { name ->
@@ -222,7 +260,23 @@ class EdgeDevicesPage : BasePage() {
         }""") == true
     }
 
-    fun diskText(metric: Metric): String = disk(metric).innerText().trim()
+    fun diskMetadata(metric: Metric): DiskMetadata? {
+        val item = disk(metric)
+        if (!item.isVisible) return null
+        val lines = item.locator("p")
+        val label = lines.first()
+        val name = label.evaluate("""p => Array.from(p.childNodes)
+            .filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => node.textContent).join("").trim()""") as String
+        return DiskMetadata(
+            name,
+            label.locator("span.font-mono").allInnerTexts().singleOrNull().orEmpty().trim(),
+            lines.nth(1).allInnerTexts().singleOrNull().orEmpty().trim(),
+            lines.nth(2).allInnerTexts().singleOrNull().orEmpty().trim(),
+        )
+    }
+
+    fun diskText(metric: Metric): String = disk(metric).allInnerTexts().singleOrNull().orEmpty().trim()
     fun diskColors(metric: Metric): GaugeColors {
         val disk = disk(metric)
         return gaugeColors(disk, disk.locator("span").filter(Locator.FilterOptions().setHasText(PERCENT)).first())
@@ -256,11 +310,14 @@ class EdgeDevicesPage : BasePage() {
         .setHas(page.locator("p:first-of-type").filter(Locator.FilterOptions().setHasText(label(metric)))))
     private fun warnings(): Locator = root().locator("div:has(> svg.lucide-triangle-alert)").filter(Locator.FilterOptions()
         .setHas(page.getByText("Resource warnings", Page.GetByTextOptions().setExact(true))))
-    private fun chartLine(name: String): Locator = resourceCard(name).locator(".recharts-line-curve")
+    private fun resourceSummary(name: String): Locator = resourceCard(name).locator("h2 + p").first()
+    private fun chartLine(name: String): Locator = resourceCard(name).locator(".recharts-area-curve, .recharts-line-curve")
     private fun resourceCard(name: String): Locator = root().locator("section").filter(Locator.FilterOptions()
         .setHas(page.locator("h2").filter(Locator.FilterOptions().setHasText(Pattern.compile("^$name")))))
-    private fun disk(metric: Metric): Locator = resourceCard("Disks").getByText(metric.en, Locator.GetByTextOptions().setExact(true))
-        .locator("xpath=ancestor::div[.//div[contains(@class,'rounded-full')]][1]")
+    private fun disk(metric: Metric): Locator = resourceCard("Disks").locator(":scope > div")
+        .filter(Locator.FilterOptions().setHas(page.locator("p.text-sm.font-medium").filter(
+            Locator.FilterOptions().setHasText(Pattern.compile("^${TextMatch.escape(metric.en)}(?:\\s|\\(|$)")),
+        )))
     private fun label(metric: Metric): Pattern = Pattern.compile("^(${metric.en}|${metric.vi})$")
     private fun bar(scope: Locator): Locator = track(scope).locator(":scope > div")
     private fun track(scope: Locator): Locator = scope.locator("div.rounded-full:has(> div.rounded-full)")
@@ -272,6 +329,8 @@ class EdgeDevicesPage : BasePage() {
     companion object {
         const val PATH = "/edge-devices"
         const val MENU_EN = "Edge Devices"
+        private const val REFRESH_TIMEOUT_MS = 20_000L
+        private const val REFRESH_DISPATCH_MS = 1_500L
         private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
         private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US)
         private val PERCENT = Pattern.compile("^\\d+(?:[.,]\\d+)?%$")

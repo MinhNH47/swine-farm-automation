@@ -74,24 +74,29 @@ abstract class EdgeScenario : AppTest() {
     }
 
     protected fun refreshTab(tab: Tab, step: Int): LocalTime {
-        val previous = updated(step)
         val path = when (tab) {
             Tab.OVERVIEW -> EdgeSystemApiClient.OVERVIEW
             Tab.SERVICES -> EdgeSystemApiClient.SERVICES
             Tab.RESOURCES -> EdgeSystemApiClient.RESOURCES
         }
         val document = edge.documentIdentity()
-        // Services polls every 10 seconds. Refresh near the previous poll so the next one cannot supply the result.
-        if (tab == Tab.SERVICES) {
+        // A Services request must begin before the estimated next poll, even if the response is slower.
+        val requestStartDeadline = if (tab == Tab.SERVICES) {
+            val last = { startedRequests().lastOrNull { it.method == "GET" && it.path == path } }
             assertTrue(edge.waitUntil(12_000) {
-                val recent = startedRequests().lastOrNull { it.method == "GET" && it.path == path }
-                recent != null && System.nanoTime() - recent.observedAtNanos < TimeUnit.SECONDS.toNanos(2)
+                last()?.let { TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - it.observedAtNanos) in 3_000..5_000 } == true
             }, "Bước $step: xác định khoảng trống giữa hai lượt GET Services")
-        }
+            val recent = last()
+            assertNotNull(recent, "Bước $step: có thời điểm lượt GET Services vừa bắt đầu")
+            recent.observedAtNanos + TimeUnit.SECONDS.toNanos(8)
+        } else Long.MAX_VALUE
+        val previous = updated(step)
         assertTrue(edge.waitUntil(2_000) { edge.browserClock() != previous }, "Bước $step: đồng hồ qua mốc cập nhật cũ")
         clearNetwork()
-        val load = edge.refresh(path)
-        assertNotNull(load, "Bước $step: thao tác Refresh phát GET của tab ${tab.en}")
+        val load = edge.refresh(path, requestStartDeadline)
+        val observed = startedRequests().count { it.method == "GET" && it.path == path }
+        val statuses = apiCalls().filter { it.method == "GET" && it.path == path }.map { it.status }
+        assertNotNull(load, "Bước $step: Refresh tab ${tab.en} có GET và response hợp lệ (quan sát $observed GET, trạng thái $statuses)")
         assertEquals(200, load.status, "Bước $step: request Refresh trả 200")
 
         val offset = ZoneOffset.ofTotalSeconds(edge.browserUtcOffsetMinutes() * 60)

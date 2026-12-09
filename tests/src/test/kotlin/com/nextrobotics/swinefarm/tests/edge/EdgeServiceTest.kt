@@ -243,7 +243,7 @@ class EdgeServiceTest : EdgeScenario() {
         val cameraSecret = EnvConfig.optional(LOG_PASS_KEY)
         val cameraMarker = EnvConfig.optional(LOG_MARKER_KEY)
         verifyNoRawCredentials(initial, cameraSecret, 2)
-        if (cameraUser == null || cameraSecret == null || cameraMarker == null || !containsMaskedStream(initial, cameraMarker)) {
+        if (cameraUser == null || cameraSecret == null || cameraMarker == null || !hasMaskedCameraStream(initial, cameraMarker)) {
             blocked(2, "cần dev xác nhận FaceID có dòng camera fixture trong 200 dòng và cấu hình $LOG_USER_KEY, $LOG_PASS_KEY, $LOG_MARKER_KEY")
         }
 
@@ -305,7 +305,7 @@ class EdgeServiceTest : EdgeScenario() {
 
     private fun verifyMasking(lines: List<String>, marker: String, secret: String, step: Int) {
         verifyNoRawCredentials(lines, secret, step)
-        assertTrue(containsMaskedStream(lines, marker), "Bước $step: URL luồng của camera fixture được che bằng ***@")
+        assertTrue(hasMaskedCameraStream(lines, marker), "Bước $step: URL luồng của camera fixture được che bằng ***@")
     }
 
     private fun verifyNoRawCredentials(lines: List<String>, secret: String?, step: Int) {
@@ -314,9 +314,6 @@ class EdgeServiceTest : EdgeScenario() {
             UNMASKED_STREAM.containsMatchIn(line) || secretForms?.containsMatchIn(line) == true
         }, "Bước $step: không có thông tin đăng nhập trong nhật ký")
     }
-
-    private fun containsMaskedStream(lines: List<String>, marker: String): Boolean =
-        lines.any { it.contains(marker) && MASKED_STREAM.containsMatchIn(it) }
 
     companion object {
         private const val ALL_RUNNING = "13 running"
@@ -348,7 +345,11 @@ class EdgeServiceTest : EdgeScenario() {
         )
         private val LOG_LINE = Regex("""(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s*\[(stderr|stdout)]\s*\S.*""", RegexOption.DOT_MATCHES_ALL)
         private val ANSI = Regex("""(?:\u001B)?\[(?:\d+;)*\d+m""")
-        private val MASKED_STREAM = Regex("""rtsp://\*\*\*@[^\s/@:]+:\d+/[^\s"']+""", RegexOption.IGNORE_CASE)
         private val UNMASKED_STREAM = Regex("""rtsp://(?!\*\*\*@)[^\s/@]+@""", RegexOption.IGNORE_CASE)
     }
 }
+
+internal fun hasMaskedCameraStream(lines: List<String>, marker: String): Boolean =
+    marker.isNotBlank() && lines.any { line -> MASKED_STREAM.findAll(line).any { url -> url.value.contains(marker) } }
+
+private val MASKED_STREAM = Regex("""rtsp://\*\*\*@[\w.\-]+:\d+/[^\s"'<>]+""", RegexOption.IGNORE_CASE)

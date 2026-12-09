@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 class EdgeResourceTest : EdgeScenario() {
@@ -27,13 +28,13 @@ class EdgeResourceTest : EdgeScenario() {
         assertTrue(CHARTS.keys.all { edge.resourceText(it).contains(LAST_HOUR) }, "Bước 2: ba biểu đồ có Last hour")
 
         val cpu = edge.resourceText(CPU)
-        val ram = edge.resourceText(RAM)
+        val ram = edge.ramSummaryText()
         assertTrue(CPU_MODEL.containsMatchIn(cpu) && CPU_LOAD.containsMatchIn(cpu), "Bước 3: model CPU, cores, threads và load average")
         percent(cpu, 3)
         assertColor(GREEN_NUMBER, edge.resourcePrimaryColor(CPU), "Bước 3: màu số CPU")
         verifyPercentAxis(CPU, 3)
         val ramSizes = storageValues(ram)
-        assertTrue(ramSizes.size >= 3 && ram.contains(FREE), "Bước 3: RAM có tổng, đã dùng và còn trống")
+        assertTrue(ramSizes.size == 3 && ram.contains(FREE), "Bước 3: RAM có tổng, đã dùng và còn trống")
         percent(ram, 3)
         assertColor(GREEN_NUMBER, edge.resourcePrimaryColor(RAM), "Bước 3: màu số RAM")
         val yRam = edge.yAxisLabels(RAM).mapNotNull { NUMBER.find(it)?.value?.toDoubleOrNull() }
@@ -49,14 +50,17 @@ class EdgeResourceTest : EdgeScenario() {
         verifyPercentAxis(GPU, 4)
         for ((metric, path) in DISKS) {
             val disk = edge.diskText(metric)
+            val metadata = edge.diskMetadata(metric)
+            assertNotNull(metadata, "Bước 5: có mục ${metric.en}")
+            assertEquals(metric.en, metadata.label, "Bước 5: nhãn ổ đĩa")
             val description = disk.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-            assertTrue(description.any { line ->
-                val fields = line.split(" · ")
-                fields.size == 2 && fields[0] !in MISSING_DISK_TYPE && fields[1] == path
-            }, "Bước 5: ${metric.en} có thiết bị và đúng điểm gắn $path")
             val purpose = if (metric == Metric.DEPLOYMENT) DEPLOYMENT_PURPOSE else RAID_PURPOSE
-            assertTrue(description.any(purpose::containsMatchIn) && !BACKUP.containsMatchIn(disk),
-                "Bước 5: ${metric.en} có mô tả nội dung đúng")
+            assertAll(
+                { assertTrue(metadata.device !in MISSING_DISK_TYPE, "Bước 5: ${metric.en} có loại ổ") },
+                { assertTrue(metadata.mount == path, "Bước 5: ${metric.en} có đúng điểm gắn $path") },
+                { assertTrue(purpose.containsMatchIn(metadata.purpose) && !BACKUP.containsMatchIn(metadata.purpose),
+                    "Bước 5: ${metric.en} có mô tả nội dung đúng") },
+            )
             val used = description.firstOrNull { it.startsWith(USED) }.orEmpty()
             val free = description.firstOrNull { it.startsWith(FREE) }.orEmpty()
             assertTrue(storageValues(used).size == 2 && storageValues(free).size == 1,
@@ -92,7 +96,7 @@ class EdgeResourceTest : EdgeScenario() {
         assertTrue(cpuModel.groupValues[1] == expectedCpu && cpuModel.groupValues[2].toDouble() == cores &&
             cpuModel.groupValues[3].toDouble() == threads, "Bước 2: cấu hình CPU khớp lscpu")
         assertNear(reference, "loadAverage", CPU_LOAD.find(cpu)?.groupValues?.get(1)?.toDoubleOrNull(), 2.0, 2)
-        val ram = storageValues(resources.getValue(RAM))
+        val ram = storageValues(edge.ramSummaryText())
         assertEquals(3, ram.size, "Bước 3: RAM có tổng, đã dùng và còn trống")
         assertNear(reference, "ramTotalGb", ram[0], 0.1, 3)
         assertNear(reference, "ramUsedGb", ram[1], 1.0, 3)
@@ -122,23 +126,17 @@ class EdgeResourceTest : EdgeScenario() {
             assertNear(reference, "${prefix}FreeGb", diskSizes[2], 1.0, 5)
             assertNear(reference, "${prefix}Percent", percent(disk, 5), 1.0, 5)
         }
-        CHARTS.keys.forEach { name -> checkChartWindow(name, observedAt, 6) }
-        val previousLabels = CHARTS.keys.associateWith { name -> chartLastSample(name, 6) }
+        val previousWindows = CHARTS.keys.associateWith { name -> checkChartWindow(name, observedAt, 6) }
         waitSeconds(60)
         val refreshed = refreshTab(Tab.RESOURCES, 7)
         CHARTS.keys.forEach { name ->
-            checkChartWindow(name, refreshed, 7)
-            val label = chartLastSample(name, 7)
-            assertTrue(elapsedClock(previousLabels.getValue(name), label) in 1..120,
+            val previous = previousWindows.getValue(name)
+            val current = checkChartWindow(name, refreshed, 7)
+            assertTrue(elapsedClock(previous.lastTick, current.lastTick) in 1..120,
+                "Bước 7: mốc cuối trục thời gian $name dịch theo giờ tải")
+            assertTrue(elapsedClock(previous.lastSample, current.lastSample) in 1..120,
                 "Bước 7: điểm cuối $name có thời điểm mới sau Refresh")
         }
-    }
-
-    private fun chartLastSample(name: String, step: Int): LocalTime {
-        val label = edge.lastChartLabel(name)
-        val tick = label?.let(::parseChartClock)
-        assertNotNull(tick, "Bước $step: điểm cuối $name có thời điểm trên tooltip")
-        return tick
     }
 
     private fun verifyPercentAxis(name: String, step: Int) {
@@ -147,12 +145,25 @@ class EdgeResourceTest : EdgeScenario() {
             "Bước $step: trục $name từ 0% đến 100%")
     }
 
-    private fun checkChartWindow(name: String, end: LocalTime, step: Int) {
+    private data class ChartWindow(val lastTick: LocalTime, val lastSample: LocalTime)
+
+    private fun checkChartWindow(name: String, end: LocalTime, step: Int): ChartWindow {
         val ticks = edge.xAxisLabels(name).mapNotNull(::parseChartClock)
         assertTrue(ticks.size >= 2, "Bước $step: biểu đồ $name có ít nhất hai mốc thời gian")
         assertTrue(clockDifference(ticks.first(), end.minusHours(1)) <= 60 && clockDifference(ticks.last(), end) <= 60,
             "Bước $step: trục $name tạo cửa sổ một giờ, sai số tối đa một phút")
 
+        val (firstLabel, lastLabel) = edge.chartBoundaryLabels(name)
+        val first = firstLabel?.let(::parseChartClock)
+        val last = lastLabel?.let(::parseChartClock)
+        assertNotNull(first, "Bước $step: điểm dữ liệu đầu $name có timestamp")
+        assertNotNull(last, "Bước $step: điểm dữ liệu cuối $name có timestamp")
+        val minute = end.truncatedTo(ChronoUnit.MINUTES)
+        val firstAge = elapsedClock(first.truncatedTo(ChronoUnit.MINUTES), minute)
+        val lastAge = elapsedClock(last.truncatedTo(ChronoUnit.MINUTES), minute)
+        assertTrue(firstAge in 3_540..3_600, "Bước $step: điểm đầu $name nằm sát đầu cửa sổ và trong một giờ")
+        assertTrue(lastAge in 0..60, "Bước $step: điểm cuối $name cách giờ tải tối đa một phút")
+        return ChartWindow(ticks.last(), last)
     }
 
     private fun parseChartClock(label: String): LocalTime? {

@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB vừa tích hợp. Mốc gộp code `036942c`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 09/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB. Mốc gộp code `036942c`. Nhánh `tcedg` có thêm **21 TC_ID** đang chờ tích hợp, nâng tổng số mã duy nhất trong bảng lên **212**. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Module đã có code
 
@@ -13,6 +13,7 @@ Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**,
 | TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
 | TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
+| TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` | Chờ tích hợp |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -29,6 +30,8 @@ Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/7
 | TCDASH | 150–185 | 36/36 |
 | TCEVT | 186–218 | 33/33 |
 | TCCPB | 236–248 | 13/13 |
+
+Ngày 09/12/2026, hai lượt đọc độc lập xác nhận header TC_ID ở dòng 29. TCEDG_001–021 dịch từ dòng 283–303 sang 288–308, giữ nguyên nội dung A–I. Tên hàm, tag TC_ID, Scenario Type và tiền tố `@DisplayName` khớp **21/21**, thiếu 0, dư 0, trùng 0. Cả hai bộ lọc package và tag chọn đủ 21 ca. [Testcases live · Edge Devices](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A288:I308)
 
 ### Thay đổi Expected và việc còn chờ
 
@@ -69,8 +72,15 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCDASH · 001–036 | 03/12/2026 | Đạt trong phạm vi đã kiểm chứng | **0 / 6 / 0 / 30**. Chờ fixture camera, event, phiên đếm và môi trường rỗng. | [Review TCDASH](handoff/REVIEW_TCDASH_001_036.md#lượt-2) |
 | TCEVT · 001–033 | 03/12/2026 | Đạt | **4 / 4 / 0 / 25**. Chờ broker, camera, môi trường rỗng và dữ liệu event/video. | [Review TCEVT lượt 2](handoff/REVIEW_TCEVT_001_033.md#lượt-2) |
 | TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2) |
+| TCEDG · 001–021 | 09/12/2026 | Đạt | **4 / 8 / 0 / 9**. Hai bộ lọc cùng kết quả. Tám Fail lặp đúng bước qua hai lượt chạy lại. | [Bàn giao TCEDG](handoff/TCEDG_001_021.md), [Review TCEDG lượt 3](handoff/REVIEW_TCEDG_001_021.md#lượt-3) |
 
 Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
+
+## Kiểm chứng Edge Devices ngày 09/12/2026
+
+- Review trên `35198df` chạy package 15:14:49–15:19:25, tag 15:24:33–15:29:00 và hai lượt chạy lại 15:29:11–15:30:49, 15:30:59–15:32:34 GMT+7. Compile và `:tests:secretScan` đạt.
+- Pass 001–003 và 011. Fail 004 bước 1, 006 bước 3, 007 bước 1, 010 bước 1, 016 bước 4, 018 bước 5 và 020–021 bước 3, 6. Hai ca mobile chạy trên Android Chromium và iOS WebKit giả lập.
+- Chờ dữ liệu đối chứng máy Edge, SSH alias chỉ đọc cho 014 và camera fixture cho 017. Các bước dừng, restart, thử API restart hoặc đổi tải chờ fixture cô lập được Rin cho phép. [Điểm dừng và điều kiện chạy tiếp](handoff/TCEDG_001_021.md#fixture-và-điểm-dừng)
 
 ## Dùng khi báo cáo và cập nhật
 

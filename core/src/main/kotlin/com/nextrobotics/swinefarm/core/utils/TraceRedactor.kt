@@ -49,7 +49,7 @@ object TraceRedactor {
     }
 
     /** Khớp không phân biệt hoa thường với dạng nguyên văn, escape JSON và mã hóa URL. */
-    internal fun formsOf(secrets: Collection<String>): Regex? {
+    fun formsOf(secrets: Collection<String>): Regex? {
         val variants = secrets.filter(String::isNotBlank).distinct().sortedByDescending(String::length)
             .flatMap { listOf(urlPattern(it), Regex.escape(jsonEscape(it)), Regex.escape(it)) }.distinct()
         if (variants.isEmpty()) return null

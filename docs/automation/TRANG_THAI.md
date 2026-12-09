@@ -112,6 +112,10 @@ Lượt nhóm code trên tccpb có **0 Pass · 2 Fail · 0 Skip · 11 Blocked**.
 
 Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi workspace, chữ EN sót, hình học điều khiển, nhãn đếm đoạn và mốc Media. [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2)
 
+### TCEDG (Chrome, Android Chromium và iOS WebKit ngày 09/12/2026)
+
+TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4` và Testcases dòng 283–303. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag code 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Compile và Secret scan đạt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
+
 ## 5. Quy trình Claude ↔ Codex
 
 ## 5. Quy trình code và review

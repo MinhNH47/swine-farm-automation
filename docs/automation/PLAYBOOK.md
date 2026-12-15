@@ -65,6 +65,15 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-046] Xác minh mã, trạng thái và Edge của camera trước lượt chạy Camera Wall. Theo dõi Network từ trước khi đổi ngôn ngữ. Kiểm request lúc bắt đầu, kể cả khi chưa có response, cùng định danh document cho từng lần đổi. Với phát hình trong ô, chỉ tính khi video có khung hình đã giải mã và thời gian phát tăng. Phạm vi TCWALL_001–007. Ngày 08/12/2026, khảo sát đầu có 12 camera Online. Lượt 16:03 xác minh được đúng hai mã từ cấu hình nguồn đã đăng ký. Web và API có 11 camera Online, 1 Offline, tất cả chưa gán Edge. Thêm mã vào cấu hình cục bộ rồi chạy với `:tests:test --rerun` để buộc Gradle lấy kết quả mới. Bằng chứng và các điều kiện chạy tiếp ở `handoff/TCWALL_001_007.md`.
 
+## Camera Management
+
+- [PB-047] Xác minh fixture qua GET /api/cameras trước khi kiểm UI. Camera Online có thể chưa gán Edge và pipeline vẫn chưa chạy. Dùng trường trạng thái thực tế để xác minh fixture, rồi kiểm riêng tên trường và giá trị literal Testcases yêu cầu. Chờ hàng camera hoặc KPI tải xong trước khi ghi số để tránh đọc giá trị giữ chỗ. Lượt code TCCAM 08/12/2026 ghi nhận FaceID Online và Camera 183 Offline, cùng chưa gán Edge, API dùng `$.items[].status`.
+- [PB-048] Với TCCAM_002, đánh dấu Network trước từng lần đổi EN/VI. Kiểm thời điểm tạo document và request start sau thao tác, kể cả request chưa trả response. Khi kiểm xác nhận xóa, chỉ bấm Hủy và so nội dung dòng trước/sau. Lượt code 08/12/2026 xác nhận dòng Offline còn nguyên.
+
+- [PB-049] Khi Testcases yêu cầu token của phiên UI, gọi `LoginPage.storedSessionToken` sau đăng nhập và giữ token trong bộ nhớ. Đọc snapshot preflight để chọn fixture, đọc response mới tại bước đối chiếu. Với locator dựng từ Java Pattern, dùng cờ Playwright hỗ trợ. Chromium cục bộ đã kiểm nút Export và tách nhãn kênh NVR trên DOM mẫu không có vị trí lắp đặt ngày 08/12/2026.
+
+- [PB-050] Chỉ kiểm tên trường JSON literal khi Expected nêu tên trường. Với kênh NVR ở TCCAM_005, đối chiếu giá trị đọc được với fixture và nhãn UI rồi ghi đường dẫn trường đã đọc. Kiểm cục bộ các tên trường kênh tương thích đạt ngày 08/12/2026. Web test còn chờ NVR đủ điều kiện.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

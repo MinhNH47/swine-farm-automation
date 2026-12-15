@@ -16,6 +16,57 @@ object CameraListSpec {
 
     data class WallCamera(val camera: Camera, val alert: Boolean?, val edgeAssigned: Boolean)
 
+    data class NvrChannel(val value: String, val path: String)
+
+    class ManagementCamera internal constructor(private val fields: JsonObject) {
+        val cameraId: String? get() = fields.identifier("cameraId")
+        val identity: String? get() = cameraId ?: fields.identifier("id")
+        val name: String? get() = fields.text("name")
+        val zone: String? get() = fields.text("zone")
+        val location: String? get() = fields.text("physicalLocation")
+        val ip: String? get() = fields.text("ip")
+        val port: String? get() = fields.identifier("port")
+        val vendor: String? get() = fields.text("vendor")
+        val protocol: String? get() = fields.text("protocol")
+        val reportedChannel: NvrChannel? get() = CHANNEL_KEYS.firstNotNullOfOrNull { key ->
+            val value = fields.identifier(key)?.takeIf { it.toIntOrNull()?.let { number -> number >= 0 } == true }
+            value?.let { NvrChannel(it, "$.items[].$key") }
+        }
+        val reportedIp: String? get() = ip ?: fields.text("ipAddress")
+        val cameraStatus: String? get() = fields.text("cameraStatus")
+        val reportedStatus: String? get() = cameraStatus ?: fields.text("status")
+        val authStatus: String? get() = fields.text("authStatus")
+        val authType: String? get() = fields.text("authType")
+        val edgeDevice: String? get() = fields.text("edgeDevice")
+        val reportedEdge: String? get() = edgeDevice ?: fields.objectAt("edgeDevice")?.text("name")
+        val edgePath: String? get() = when {
+            edgeDevice != null || hasNullEdge -> "$.items[].edgeDevice"
+            reportedEdge != null -> "$.items[].edgeDevice.name"
+            else -> null
+        }
+        val hasNullEdge: Boolean get() = fields.get("edgeDevice")?.isJsonNull == true
+        val aiModels: List<String>? get() {
+            val models = fields.get("aiModels")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return models.map { model ->
+                when {
+                    model.isJsonPrimitive && model.asJsonPrimitive.isString -> model.asString
+                    model.isJsonObject -> model.asJsonObject.text("name") ?: return null
+                    else -> return null
+                }
+            }
+        }
+        val pipelineStatus: String? get() = fields.text("pipelineStatus")
+
+        fun hasField(name: String): Boolean = fields.has(name)
+    }
+
+    fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)
+
+    fun exposesPassword(result: ApiResult): Boolean = ResponseSpec.hasKeyMatching(result.json, PASSWORD_FIELD)
+
+    private val CHANNEL_KEYS = listOf("nvrChannel", "channel", "channelNumber", "nvrChannelNumber")
+    private val PASSWORD_FIELD = Regex("^password$", RegexOption.IGNORE_CASE)
+
     fun cameras(result: ApiResult): List<Camera> = ResponseSpec.items(result.json).map {
         it.camera(STATUS_FIELD)
     }

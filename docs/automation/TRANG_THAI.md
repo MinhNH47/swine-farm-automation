@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 08/12/2026 · Tổng hợp automation trên nhánh integration/automation.
+Cập nhật 15/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -20,16 +20,16 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
-- TCWALL_001–007 có automation trên `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
+- TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 
-- TCCAM_001–008 có code trên nhánh `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Chờ review lại trên commit sửa. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
+- TCCAM_001–008 đã tích hợp từ `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Review lượt 3 kết luận Đạt. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
 
 
 ### Phạm vi bản tích hợp
 
-Đối chiếu cột A của Testcases ngày 08/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 191 TC_ID duy nhất, kể cả ca gắn tag `manual`.
+Đối chiếu cột A của Testcases ngày 15/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 227 TC_ID duy nhất, kể cả ca gắn tag `manual`.
 
 | Module | TC_ID có code | Nguồn tích hợp |
 |---|---:|---|
@@ -40,8 +40,11 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 | TCDASH | 36 | tcdash |
 | TCEVT | 33 | `tcevt` · merge `ae7117a` |
 | TCCPB | 13 | `tccpb` · merge `036942c` |
+| TCWALL | 7 | `tcwall` · `e632dd0` |
+| TCCAM | 8 | `tccam` · `2771083` |
+| TCEDG | 21 | `tcedg` · `564f8cf` |
 
-Mốc tích hợp 03/12 có 145 TC_ID. Bản 08/12 bổ sung 46 TC_ID từ TCEVT và TCCPB. TCLOG_026 vẫn còn phạm vi `partial`. Xem phạm vi và kết quả chạy mới nhất trong [Tổng hợp automation](TONG_HOP_AUTOMATION.md).
+Mốc tích hợp 03/12 có 145 TC_ID. Bản 08/12 bổ sung 46 TC_ID từ TCEVT và TCCPB. Bản 15/12 bổ sung 36 TC_ID từ TCWALL, TCCAM và TCEDG. TCLOG_026 vẫn còn phạm vi `partial`. Xem phạm vi và kết quả chạy mới nhất trong [Tổng hợp automation](TONG_HOP_AUTOMATION.md).
 
 Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm
@@ -118,6 +121,11 @@ Review lượt 2 kết luận Đạt sau khi xử lý R1–R5 về phục hồi 
 
 ### TCWALL nhóm 001–007 (Chrome headless ngày 08/12/2026)
 Lượt đầu dừng trước bước 1 vì chưa có mã fixture. Lượt sau khi cấu hình hai mã đã xác minh và chạy lại cả package lẫn tag vẫn có **0 Pass · 0 Fail · 0 Skip · 7 Blocked**. Hai camera đúng trạng thái theo web và API, còn thiếu Edge. API lúc 16:03 trả 11 camera Online và 1 Offline, tất cả chưa gán Edge. Compile và Secret scan đạt. Quan sát hình 10 giây chỉ là khảo sát trước điều kiện chạy. Xem thời gian, bước dừng và trường API tại [bàn giao TCWALL](handoff/TCWALL_001_007.md).
+
+### TCEDG (Chrome, Android Chromium và iOS WebKit ngày 09/12/2026)
+
+TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ dòng 283–303 sang 288–308, đối chiếu 14:53:26 GMT+7 xác nhận A–I giữ nguyên. Nhóm chạy qua package `tests.edge` hoặc tag `TCEDG`. Lượt tag trước review 09:55:27–09:59:42 GMT+7 có 3 Pass, 9 Fail, 0 Skip và 9 Blocked. Lượt code sau sửa review 1 lúc 14:36:30–14:40:27 GMT+7 kiểm lại 15 ca, có 4 Pass, 6 Fail, 0 Skip và 5 Blocked. TCEDG_011 Pass sau sửa ánh xạ nhóm API. Lượt code sau sửa review 2 kiểm 003, 005, 017, 018, 019, kết quả cuối 1 Pass, 1 Fail, 0 Skip và 3 Blocked. 003 Pass sau khi tách cửa sổ phát GET và thời hạn nhận response. 018 qua phần RAM, Fail bước 5 vì thiếu loại ổ và điểm gắn. Compile và Secret scan đạt. TCEDG_014 nhận alias SSH read-only để đối chiếu Docker StartedAt. Bước cần đối chứng máy Edge, camera fixture, trạng thái thay đổi hoặc cần quyền trên máy cô lập ghi trong [Bàn giao TCEDG](handoff/TCEDG_001_021.md).
+
 ## 5. Quy trình Claude ↔ Codex
 
 ## 5. Quy trình code và review

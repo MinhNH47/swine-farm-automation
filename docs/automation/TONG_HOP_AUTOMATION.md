@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**, gồm 33 TCEVT và 13 TCCPB vừa tích hợp. Mốc gộp code `036942c`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`. Tính thêm 8 ca Camera Management trên `tccam`, phạm vi theo dõi ở đây có **199 TC_ID**.
+Cập nhật 15/12/2026 · `integration/automation` có **10 module, 227 TC_ID**. Bản này bổ sung 7 TCWALL, 8 TCCAM và 21 TCEDG trên nền `c557b6f`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Module đã có code
 
@@ -15,6 +15,7 @@ Cập nhật 08/12/2026 · `integration/automation` có **7 module, 191 TC_ID**,
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
+| TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -35,6 +36,10 @@ Sau bản sửa `749be74`, review độc lập đối chiếu lại đủ **78/7
 | TCCAM | 249–256 | 8/8 |
 
 Trên nhánh `tcwall`, code và review đối chiếu độc lập đủ bảy mã và tag `HappyCase`. Sau khi thêm hai mã camera vào cấu hình cục bộ, lượt code chạy package và tag lần lượt 16:04:41–16:05:11 và 16:05:11–16:05:40 GMT+7. Lượt review chạy 16:08:03–16:08:27 và 16:08:31–16:08:55 GMT+7. Cả bốn lượt chọn đúng bảy ca. Compile và secret scan đạt. [Review TCWALL](handoff/REVIEW_TCWALL_001_007.md)
+
+Ngày 09/12/2026, hai lượt đọc độc lập xác nhận header TC_ID ở dòng 29. TCEDG_001–021 dịch từ dòng 283–303 sang 288–308, giữ nguyên nội dung A–I. Tên hàm, tag TC_ID, Scenario Type và tiền tố `@DisplayName` khớp **21/21**, thiếu 0, dư 0, trùng 0. Cả hai bộ lọc package và tag chọn đủ 21 ca. [Testcases live · Edge Devices](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A288:I308)
+
+Ngày 15/12/2026, cả **227 TC_ID** trong bản gộp khớp cột A của Testcases live và được JUnit dry run nhận diện một lần. Compile và `:tests:secretScan` đạt. Các kết quả chạy live dưới đây lấy từ những lượt code và review đã ghi.
 
 ### Thay đổi Expected và việc còn chờ
 
@@ -77,8 +82,15 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCCPB · 001–013 | 07/12/2026 | Đạt | **0 / 2 / 0 / 11**. 001–002 Fail. 003–013 chờ khu vực, camera, bản ghi và nhãn EN. | [Review TCCPB lượt 2](handoff/REVIEW_TCCPB_001_013.md#lượt-2) |
 | TCWALL · 001–007 | 08/12/2026 | Đạt | **0 / 0 / 0 / 7**. Đã cấu hình hai mã và xác minh trạng thái qua API và UI. Cả bảy dừng trước bước 1 tại kiểm tra Edge của camera Online. Hai camera chưa gán Edge và khảo sát 10 giây chưa thấy camera Online phát hình. TCWALL_001 còn chờ phụ đề EN ở bước 2. | [Bàn giao TCWALL](handoff/TCWALL_001_007.md), [Review TCWALL lượt 4](handoff/REVIEW_TCWALL_001_007.md) |
 | TCCAM · 001–008 | 08/12/2026 | Đạt | **0 / 5 / 0 / 3** ở cả package và tag. 001–004, 007 tái hiện sai lệch web hoặc contract qua hai lần chạy lại. 005–006, 008 chờ fixture và nhãn hoặc giá trị contract do dev xác nhận. | [Bàn giao TCCAM](handoff/TCCAM_001_008.md), [Review TCCAM lượt 3](handoff/REVIEW_TCCAM_001_008.md#lượt-3) |
+| TCEDG · 001–021 | 09/12/2026 | Đạt | **4 / 8 / 0 / 9**. Hai bộ lọc cùng kết quả. Tám Fail lặp đúng bước qua hai lượt chạy lại. | [Bàn giao TCEDG](handoff/TCEDG_001_021.md), [Review TCEDG lượt 3](handoff/REVIEW_TCEDG_001_021.md#lượt-3) |
 
 Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm sidebar, dùng mốc này khi đánh giá độ mới của kết quả cũ. [Review UI v2 · Lịch sử thay đổi, dòng 133](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A133:E133)
+
+## Kiểm chứng Edge Devices ngày 09/12/2026
+
+- Review trên `35198df` chạy package 15:14:49–15:19:25, tag 15:24:33–15:29:00 và hai lượt chạy lại 15:29:11–15:30:49, 15:30:59–15:32:34 GMT+7. Compile và `:tests:secretScan` đạt.
+- Pass 001–003 và 011. Fail 004 bước 1, 006 bước 3, 007 bước 1, 010 bước 1, 016 bước 4, 018 bước 5 và 020–021 bước 3, 6. Hai ca mobile chạy trên Android Chromium và iOS WebKit giả lập.
+- Chờ dữ liệu đối chứng máy Edge, SSH alias chỉ đọc cho 014 và camera fixture cho 017. Các bước dừng, restart, thử API restart hoặc đổi tải chờ fixture cô lập được Rin cho phép. [Điểm dừng và điều kiện chạy tiếp](handoff/TCEDG_001_021.md#fixture-và-điểm-dừng)
 
 ## Dùng khi báo cáo và cập nhật
 

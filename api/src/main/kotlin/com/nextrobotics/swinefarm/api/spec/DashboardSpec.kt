@@ -11,6 +11,7 @@ object DashboardSpec {
     )
 
     data class Totals(val active: Int, val offline: Int, val critical: Int)
+    data class CameraTotals(val active: Int, val offline: Int)
     data class Trend(val date: String, val total: Int, val breakdown: Map<String, Int>)
 
     fun missingKeys(result: ApiResult): Set<String> = requiredKeys - root(result)?.keySet().orEmpty()
@@ -24,12 +25,31 @@ object DashboardSpec {
 
     // TC001 kiểm tên khóa nguyên văn. Các TC so số liệu cũng đọc schema kpi đang phục vụ UI.
     fun totals(result: ApiResult): Totals? {
-        val body = root(result) ?: return null
-        val kpi = body.objectAt("kpi") ?: body
+        val kpi = kpi(result) ?: return null
+        val cameras = cameraTotals(kpi) ?: return null
         return Totals(
+            cameras.active,
+            cameras.offline,
+            kpi.intAt("criticalEvents7d") ?: return null,
+        )
+    }
+
+    fun cameraTotals(result: ApiResult): CameraTotals? = kpi(result)?.let(::cameraTotals)
+
+    fun cameraTotalFields(result: ApiResult): Set<String> {
+        val body = root(result) ?: return emptySet()
+        val kpi = body.objectAt("kpi")
+        val fields = kpi?.keySet() ?: body.keySet()
+        return fields.filter { it.contains("camera", ignoreCase = true) }
+            .map { if (kpi == null) it else "kpi.$it" }.toSortedSet()
+    }
+
+    private fun kpi(result: ApiResult): JsonObject? = root(result)?.let { it.objectAt("kpi") ?: it }
+
+    private fun cameraTotals(kpi: JsonObject): CameraTotals? {
+        return CameraTotals(
             kpi.intAt("activeCameras") ?: return null,
             kpi.intAt("offlineCameras") ?: return null,
-            kpi.intAt("criticalEvents7d") ?: return null,
         )
     }
 

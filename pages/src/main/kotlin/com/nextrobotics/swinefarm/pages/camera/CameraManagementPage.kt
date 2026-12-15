@@ -71,6 +71,16 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
             .or(page.getByText(CAMERA_LOAD_ERROR)).or(page.locator("[data-type='error']"))
             .filter(Locator.FilterOptions().setVisible(true)).first().isVisible || layout.showsAccessDenied()
 
+    fun summary(): List<Pair<String, Int?>> {
+        val title = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(TITLE_EN).setExact(true))
+        val cards = title.locator("xpath=../../..").locator(":scope > .grid > div")
+            .filter(Locator.FilterOptions().setHas(page.locator("h2")))
+        return cards.all().map { card ->
+            card.locator(":scope > p").innerText().trim() to
+                card.locator(":scope > h2").innerText().trim().replace(",", "").toIntOrNull()
+        }
+    }
+
     fun total(): Int? {
         val label = page.getByText(TOTAL_LABEL, Page.GetByTextOptions().setExact(true))
         if (!label.isVisible) return layout.metricNumber(TOTAL_LABEL_EN)
@@ -150,6 +160,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         const val PATH = "/camera-management"
+        private const val TITLE_EN = "Camera Management"
         const val TITLE_VI = "Quản lý camera"
         const val DELETE_TITLE = "Xoá camera này?"
         private const val TOTAL_LABEL = "Tổng camera"

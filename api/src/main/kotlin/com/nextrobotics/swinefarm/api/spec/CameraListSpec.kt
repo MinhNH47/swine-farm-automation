@@ -14,8 +14,32 @@ object CameraListSpec {
         val identity: String? get() = cameraId ?: id
     }
 
+    data class WallCamera(val camera: Camera, val alert: Boolean?, val edgeAssigned: Boolean)
+
     fun cameras(result: ApiResult): List<Camera> = ResponseSpec.items(result.json).map {
-        Camera(it.identifier("cameraId"), it.identifier("id"), it.text("name"), it.text("zone"), it.text("status"))
+        it.camera(STATUS_FIELD)
+    }
+
+    fun wallCameras(result: ApiResult, statusField: String = STATUS_FIELD): List<WallCamera> =
+        ResponseSpec.items(result.json).map { item ->
+            val edge = item.get("edgeDevice")
+            WallCamera(
+                item.camera(statusField),
+                item.get("alert")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean,
+                edge != null && !edge.isJsonNull && (!edge.isJsonPrimitive || edge.asString.isNotBlank()),
+            )
+        }
+
+    fun statusFields(result: ApiResult): Set<String> = ResponseSpec.items(result.json)
+        .flatMap { camera ->
+            camera.keySet().filter { key ->
+                key.contains("status", ignoreCase = true) || key.contains("state", ignoreCase = true) ||
+                    camera.text(key)?.lowercase() in setOf("online", "offline")
+            }
+        }.toSortedSet()
+
+    private fun JsonObject.camera(statusField: String): Camera {
+        return Camera(identifier("cameraId"), identifier("id"), text("name"), text("zone"), text(statusField))
     }
 
     /** Danh tính camera trong danh sách. Web test hiện trả mã này ở trường id. */
@@ -35,4 +59,6 @@ object CameraListSpec {
 
     private fun JsonObject.identifier(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString
+
+    private const val STATUS_FIELD = "status"
 }

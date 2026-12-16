@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-Cập nhật 15/12/2026 · Tổng hợp automation trên nhánh integration/automation.
+Cập nhật 16/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.
 
@@ -26,12 +26,11 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCCAM_001–008 đã tích hợp từ `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Review lượt 3 kết luận Đạt. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
 
-
-- TCINS_001–011 có code trên `tcins` từ `f87735d`, sheet live ở dòng 29–39. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
+- TCINS_001–011 đã tích hợp từ `tcins` ở `9f7aceb`, theo Testcases dòng 29–39 ngày 16/12/2026. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
 ### Phạm vi bản tích hợp
 
-Đối chiếu cột A của Testcases ngày 15/12/2026. Gradle biên dịch được toàn bộ test. JUnit dry run có 227 TC_ID duy nhất, kể cả ca gắn tag `manual`.
+Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module**, gồm 227 mã đã đối chiếu ngày 15/12 và 11 mã TCINS. Gradle build và `:tests:secretScan` đạt.
 
 | Module | TC_ID có code | Nguồn tích hợp |
 |---|---:|---|
@@ -45,8 +44,9 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 | TCWALL | 7 | `tcwall` · `e632dd0` |
 | TCCAM | 8 | `tccam` · `2771083` |
 | TCEDG | 21 | `tcedg` · `564f8cf` |
+| TCINS | 11 | `tcins` · `9f7aceb` |
 
-Mốc tích hợp 03/12 có 145 TC_ID. Bản 08/12 bổ sung 46 TC_ID từ TCEVT và TCCPB. Bản 15/12 bổ sung 36 TC_ID từ TCWALL, TCCAM và TCEDG. TCLOG_026 vẫn còn phạm vi `partial`. Xem phạm vi và kết quả chạy mới nhất trong [Tổng hợp automation](TONG_HOP_AUTOMATION.md).
+Mốc tích hợp 03/12 có 145 TC_ID. Bản 08/12 bổ sung 46 TC_ID từ TCEVT và TCCPB. Bản 15/12 bổ sung 36 TC_ID từ TCWALL, TCCAM và TCEDG. Bản 16/12 bổ sung 11 TC_ID từ TCINS. TCLOG_026 vẫn còn phạm vi `partial`. Xem phạm vi và kết quả chạy mới nhất trong [Tổng hợp automation](TONG_HOP_AUTOMATION.md).
 
 Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fail. Các ca Pass là TCLOG_003, 031, TCUXUI_001, 029, TCLANG_005, 012. TCNAV_001 ghi lỗi Console và TCDASH_001 ghi lỗi Console cùng tên trường API lệch Expected. Compile và secretScan đạt. Lượt smoke đại diện cho cả năm module.
 ## 2. Đã làm

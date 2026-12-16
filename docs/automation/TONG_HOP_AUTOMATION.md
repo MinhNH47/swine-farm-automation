@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 15/12/2026 · `integration/automation` có **10 module, 227 TC_ID**. Bản này bổ sung 7 TCWALL, 8 TCCAM và 21 TCEDG trên nền `c557b6f`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 16/12/2026 · `integration/automation` có **11 module, 238 TC_ID**. Bản này bổ sung 11 ca TCINS trên nền `f87735d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Module đã có code
 
@@ -16,7 +16,7 @@ Cập nhật 15/12/2026 · `integration/automation` có **10 module, 227 TC_ID**
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` | Có |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` | Chưa |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -41,6 +41,8 @@ Trên nhánh `tcwall`, code và review đối chiếu độc lập đủ bảy m
 Ngày 09/12/2026, hai lượt đọc độc lập xác nhận header TC_ID ở dòng 29. TCEDG_001–021 dịch từ dòng 283–303 sang 288–308, giữ nguyên nội dung A–I. Tên hàm, tag TC_ID, Scenario Type và tiền tố `@DisplayName` khớp **21/21**, thiếu 0, dư 0, trùng 0. Cả hai bộ lọc package và tag chọn đủ 21 ca. [Testcases live · Edge Devices](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A288:I308)
 
 Ngày 15/12/2026, cả **227 TC_ID** trong bản gộp khớp cột A của Testcases live và được JUnit dry run nhận diện một lần. Compile và `:tests:secretScan` đạt. Các kết quả chạy live dưới đây lấy từ những lượt code và review đã ghi.
+
+Ngày 16/12/2026, [bàn giao TCINS](handoff/TCINS_001_011.md) ghi nhận 11 mã TCINS_001–011 tại A29:I39 trên Testcases. Sau khi gộp `tcins` ở `9f7aceb`, JUnit dry run nhận đủ **238 TC_ID duy nhất**, mỗi mã xuất hiện một lần, kể cả các ca `manual`. Gradle build và `:tests:secretScan` đạt. Lượt tích hợp không chạy lại trên web hoặc tại trại.
 
 ### Thay đổi Expected và việc còn chờ
 

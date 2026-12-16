@@ -56,6 +56,12 @@ class EdgeServicesPage : BasePage() {
         return colorOf(status, "background-color") to colorOf(status, "color")
     }
 
+    private fun startButton(service: String, label: String) = row(service).getByRole(
+        AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true),
+    )
+    fun startColor(service: String, label: String): CssColor.Rgba = colorOf(startButton(service, label), "color")
+    fun clickStart(service: String, label: String) = startButton(service, label).click()
+
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled
     fun logsVisible(service: String): Boolean = serviceAction(service, LOGS_LABEL).isVisible

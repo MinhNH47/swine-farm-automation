@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -37,13 +38,18 @@ class EdgeServiceTest : EdgeScenario() {
         services.closeLogs()
         selectTab(Tab.RESOURCES, 5)
         assertTrue(edge.resourceCards().all { it != null }, "Bước 5: đủ bốn thẻ tài nguyên")
-        if (EnvConfig.hasCredentials(Role.OPERATOR)) {
-            verifyConfiguredRole(Role.OPERATOR, 8)
-            val result = EdgeSystemApiClient(tokenOf(Role.OPERATOR)).use { it.logs(PPE_ID) }
-            assertEquals(200, result.status, "Bước 8: Operator GET nhật ký PPE trả 200")
-            assertTrue(EdgeSystemSpec.logLines(result).orEmpty().isNotEmpty(), "Bước 8: API có dòng nhật ký")
+        val roles = listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR)
+        roles.forEach { verifyConfiguredRole(it, 6) }
+        val before = ppeStartedAt(6)
+        checkpoint(6, "PPE_PERMISSION_TEST_AUTHORIZED")
+        roles.forEachIndexed { i, role ->
+            val step = if (i == 0) 6 else 7
+            assertEquals(403, restartStatus(role, PPE_ID), "Bước $step: từ chối restart với $role")
+            assertEquals(before, ppeStartedAt(step), "Bước $step: không đổi StartedAt")
         }
-        blocked(6, "$ISOLATED để kiểm API restart trả 403 cho Farm Manager, Pigpro và Operator; bước 8 cần tài khoản Operator")
+        val result = EdgeSystemApiClient(tokenOf(Role.OPERATOR)).use { it.logs(PPE_ID) }
+        assertEquals(200, result.status, "Bước 8: Operator GET nhật ký PPE trả 200")
+        assertTrue(EdgeSystemSpec.logLines(result).orEmpty().isNotEmpty(), "Bước 8: API có dòng nhật ký")
     }
 
     @Test
@@ -126,7 +132,31 @@ class EdgeServiceTest : EdgeScenario() {
         val (background, color) = services.statusColors(FACE_ID)
         assertColor("#F0FDF4", background, "Bước 4: nền nhãn Running")
         assertColor("#008236", color, "Bước 4: màu chữ Running")
-        blocked(5, "$ISOLATED để dừng, lấy exit code và bật lại PPE")
+        val start = requireConfig(START_LABEL)
+        val stopped = requireConfig(STOPPED_LABEL)
+        val restarting = requireConfig(RESTARTING_LABEL)
+        val exit = requireConfig("SF_EDGE_PPE_EXIT_CODE")
+        val at = checkpoint(5, "PPE_STOPPED")
+        awaitStopped(stopped, at, 5)
+        val row = services.rowData(PPE)
+        assertTrue(row.status.contains(exit) && row.uptime.firstOrNull() == "—" &&
+            row.uptime.last().contains(STOP_TIME.format(at)), "Bước 5: mã thoát và giờ dừng")
+        assertTrue(row.cpu == "—" && row.ram == "—" && services.logsVisible(PPE), "Bước 5: tài nguyên và logs")
+        val colors = services.statusColors(PPE)
+        assertColor("#FEF2F2", colors.first, "Bước 6: nền đã dừng")
+        assertColor("#C10007", colors.second, "Bước 6: chữ đã dừng")
+        assertColor("#155DFC", services.startColor(PPE, start), "Bước 6: icon khởi động")
+        checkpoint(7, "PPE_STARTED")
+        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status in setOf(restarting, RUNNING) },
+            "Bước 7: dịch vụ được bật lại")
+        if (services.rowData(PPE).status == restarting) {
+            val pending = services.statusColors(PPE)
+            assertColor("#FEFCE8", pending.first, "Bước 7: nền khởi động lại")
+            assertColor("#A65F00", pending.second, "Bước 7: chữ khởi động lại")
+            assertTrue(!services.restartEnabled(PPE) && services.logsVisible(PPE) &&
+                services.rowData(PPE).uptime.firstOrNull() == "—", "Bước 7: Restart bị khóa, giữ nhật ký")
+        }
+        awaitRunning(8)
     }
 
     @Test
@@ -140,7 +170,35 @@ class EdgeServiceTest : EdgeScenario() {
         assertEquals(ALL_RUNNING, services.servicesSummary(), "Bước 1: dòng đếm có 13 running")
         assertTrue(services.groups().flatten().all { it.status == RUNNING }, "Bước 1: toàn bộ dòng Running")
         clearNetwork()
-        blocked(2, "$ISOLATED để dừng PPE, đo chu kỳ tự cập nhật, bật lại qua UI và đối chiếu API")
+        val start = requireConfig(START_LABEL)
+        val stopped = requireConfig(STOPPED_LABEL)
+        val restarting = requireConfig(RESTARTING_LABEL)
+        val oneStopped = requireConfig("SF_EDGE_ONE_STOPPED_EN")
+        val document = edge.documentIdentity()
+        val at = checkpoint(2, "PPE_STOPPED")
+        awaitStopped(stopped, at, 3)
+        assertTrue(services.servicesSummary().contains("12 running") &&
+            services.servicesSummary().contains(oneStopped), "Bước 3: đếm dịch vụ dừng")
+        clearNetwork()
+        waitSeconds(30)
+        val polls = startedRequests().filter { it.method == "GET" && it.path == EdgeSystemApiClient.SERVICES }
+        assertTrue(polls.size >= 2 && polls.zipWithNext().all { (a, b) ->
+            (b.observedAtNanos - a.observedAtNanos) / 1_000_000 in 8_000L..12_000L
+        }, "Bước 4: chu kỳ lấy dữ liệu khoảng 10 giây")
+        assertEquals(document, edge.documentIdentity(), "Bước 4: không tải lại trang")
+        assertTrue(edge.waitUntil(3_000) {
+            apiCalls().count { it.path == EdgeSystemApiClient.SERVICES && it.status == 200 } == polls.size
+        }, "Bước 4: từng GET trả 200")
+        services.clickStart(PPE, start)
+        confirmPpe(5, start)
+        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước 6: đang bật lại")
+        awaitRunning(7)
+        assertEquals(ALL_RUNNING, services.servicesSummary(), "Bước 7: 13 dịch vụ Running")
+        val result = EdgeSystemApiClient(tokenOf()).use { it.services() }
+        assertEquals(200, result.status, "Bước 8: GET services")
+        val runtime = EdgeSystemSpec.runtime(result, PPE_ID, requireConfig("SF_EDGE_RESTART_COUNT_FIELD"),
+            requireConfig("SF_EDGE_STATUS_FIELD"))
+        assertEquals(requireConfig("SF_EDGE_RUNNING_VALUE"), runtime?.status, "Bước 8: PPE đang chạy")
     }
 
     @Test
@@ -202,7 +260,54 @@ class EdgeServiceTest : EdgeScenario() {
         openOverview()
         selectTab(Tab.SERVICES, 1)
         assertEquals(RUNNING, services.rowData(PPE).status, "Bước 1: PPE đang Running")
-        blocked(1, "$ISOLATED, cần docker inspect T0 và hợp đồng API/audit log trước khi thử yêu cầu restart ở bước 2")
+        val before = ppeStartedAt(1)
+        val restarting = requireConfig(RESTARTING_LABEL)
+        val wrongStatus = requireConfig("SF_EDGE_WRONG_NAME_STATUS").toIntOrNull()?.takeIf { it in 400..499 }
+            ?: blocked(2, "Cần mã lỗi 4xx đã chốt")
+        checkpoint(2, "PPE_RESTART_AUTHORIZED")
+        assertEquals(wrongStatus, restartStatus(Role.SYSTEM_ADMIN, PPE_ID.uppercase()), "Bước 2: từ chối sai tên")
+        assertEquals(before, ppeStartedAt(3), "Bước 3: không khởi động lại khi sai tên")
+        services.openRestartConfirmation(PPE)
+        val dialog = ConfirmDialogPage("Restart $PPE?")
+        assertTrue(dialog.waitForOpen() && PPE_ID in dialog.content() &&
+            "Cameras will lose AI processing for about 30 seconds." in dialog.content() &&
+            "IMPACT" !in dialog.content() && "To confirm, type $PPE_ID below" in dialog.content(),
+            "Bước 4: cảnh báo AI, tên và hướng dẫn")
+        val clicked = confirmPpe(4, RESTART)
+        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước 6: đang khởi động lại")
+        awaitRunning(7)
+        val after = ppeStartedAt(8)
+        assertTrue(after > before && after > clicked, "Bước 8: StartedAt sau khi bấm Restart")
+        assertTrue(services.rowData(PPE).uptime.last().contains(START_EN.format(after)), "Bước 7: thời điểm mới")
+        checkpoint(9, "AUDIT_PPE_VERIFIED")
+    }
+
+    private fun restartStatus(role: Role, name: String): Int {
+        val path = requireConfig("SF_EDGE_PPE_RESTART_PATH")
+        assumeTrue(path.startsWith(EdgeSystemApiClient.SERVICES + "/" + PPE_ID + "/") &&
+            path.substringAfterLast('/').contains("restart") && path.matches(Regex("""/api/[a-zA-Z0-9_/-]+""")),
+            "Cần đường dẫn restart đúng PPE đã xác nhận")
+        return EdgeSystemApiClient(tokenOf(role)).use {
+            it.requestPpeRestart(path, requireConfig("SF_EDGE_CONFIRM_FIELD"), name).status
+        }
+    }
+
+    private fun ppeStartedAt(step: Int): Instant {
+        val response = EdgeSystemApiClient(tokenOf()).use { it.services() }
+        assertEquals(200, response.status, "Bước $step: GET services")
+        val service = EdgeSystemSpec.services(response)?.singleOrNull { it.id == PPE_ID }
+        assertNotNull(service, "Bước $step: API có PPE")
+        return Instant.parse(service.startedAt)
+    }
+
+    private fun awaitStopped(label: String, at: Instant, step: Int) {
+        val remaining = 10_000L - java.time.Duration.between(at, Instant.now()).toMillis()
+        assertTrue(remaining > 0 && edge.waitUntil(remaining) { services.rowData(PPE).status.startsWith(label) },
+            "Bước $step: tự cập nhật trạng thái đã dừng trong 10 giây")
+    }
+
+    private fun awaitRunning(step: Int) {
+        assertTrue(edge.waitUntil(60_000) { services.rowData(PPE).status == RUNNING }, "Bước $step: PPE về Running")
     }
 
     @Test
@@ -316,6 +421,10 @@ class EdgeServiceTest : EdgeScenario() {
     }
 
     companion object {
+        private const val START_LABEL = "SF_EDGE_START_EN"
+        private const val STOPPED_LABEL = "SF_EDGE_STOPPED_EN"
+        private const val RESTARTING_LABEL = "SF_EDGE_RESTARTING_EN"
+        private val STOP_TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(TimeText.VN_ZONE)
         private const val ALL_RUNNING = "13 running"
         private const val MISMATCH = "Not matched — the action is enabled only when the container name matches exactly."
         private const val LOG_USER_KEY = "SF_EDGE_LOG_CAMERA_USER"

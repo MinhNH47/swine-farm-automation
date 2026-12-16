@@ -117,3 +117,6 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 
 ## Đã bỏ
+
+## Edge và Navigation 16/12/2026
+Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác nhận cũ hoặc chạy song song trên cùng fixture. Xem handoff/TCEDG_TCNAV_16.md.

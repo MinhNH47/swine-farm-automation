@@ -15,6 +15,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
+import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneOffset
@@ -158,6 +163,32 @@ abstract class EdgeScenario : AppTest() {
 
     internal fun referenceNumber(reference: EdgeReference, field: String, step: Int): Double =
         reference.number(field) ?: blocked(step, "mẫu đối chứng thiếu trường số $field")
+
+    private val checkpoints by lazy {
+        val root = Path.of(requireConfig("SF_EDGE_CHECKPOINT_DIR"))
+        if (!Files.isDirectory(root)) blocked(1, "Thiếu thư mục phối hợp Edge")
+        InstallationCheckpoints(root, testId)
+    }
+
+    protected fun checkpoint(step: Int, label: String): Instant {
+        if (EnvConfig.optional("SF_EDGE_ISOLATED_CASE") != testId) blocked(step, ISOLATED)
+        val request = checkpoints.request(label)
+        log.info("{} bước {} đợi xác nhận {}", testId, step, request.label)
+        return checkpoints.await(request) ?: blocked(step, "Chưa nhận xác nhận mới cho $label")
+    }
+
+    protected fun confirmPpe(step: Int, action: String): Instant {
+        val dialog = ConfirmDialogPage()
+        assertTrue(dialog.waitForOpen() && dialog.content().any { PPE in it } && dialog.inputValue().isEmpty() &&
+            !dialog.actionEnabled(action), "Bước $step: xác nhận PPE và khóa nút trước khi gõ")
+        dialog.fillConfirmation(PPE_ID)
+        assertTrue(dialog.actionEnabled(action) && dialog.content().none { it.startsWith("Not matched") },
+            "Bước ${step + 1}: tên khớp, nút bật")
+        val clicked = Instant.now()
+        dialog.confirmAction(action)
+        assertTrue(edge.waitUntil { !dialog.isOpen() }, "Bước $step: hộp xác nhận đóng")
+        return clicked
+    }
 
     protected fun blocked(step: Int, condition: String): Nothing = abort("Blocked · Bước $step: $condition")
 

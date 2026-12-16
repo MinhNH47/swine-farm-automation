@@ -173,6 +173,23 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true).setIncludeHidden(true)),
         )).first()
 
+    /** null means the list did not finish loading or pagination failed. */
+    fun scanNewestRows(matches: (List<String>, Row) -> Boolean): Boolean? {
+        val next = filterButton(NEXT_PAGE)
+        if (!waitUntil { count() != null }) return null
+        val seen = mutableSetOf<String>()
+        while (true) {
+            val rows = rows()
+            val count = count() ?: return null
+            if (rows.isEmpty()) return if (count.total == 0) false else null
+            if (!seen.add(rows.first().id)) return null
+            val headers = columns()
+            if (rows.any { matches(headers, it) }) return true
+            if (count.to >= count.total) return false
+            if (!next.isVisible || !next.isEnabled || !changePage(next)) return null
+        }
+    }
+
     private fun changePage(button: Locator): Boolean {
         val before = codeLink(dataRows().first()).visibleLines().singleOrNull()
         button.click()
@@ -522,6 +539,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun dialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
 
     fun viewAt(index: Int) = viewLink(dataRows().nth(index)).click()
+
+    fun viewById(id: String): Boolean {
+        val row = dataRows().all().singleOrNull { codeLink(it).getAttribute("href")?.substringAfterLast('/') == id }
+            ?: return false
+        viewLink(row).click()
+        return true
+    }
     fun codeAt(index: Int) = codeLink(dataRows().nth(index)).click()
     fun browserBack() { page.goBack() }
 

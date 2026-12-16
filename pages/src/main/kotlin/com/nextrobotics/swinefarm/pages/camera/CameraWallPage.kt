@@ -9,11 +9,11 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
-class CameraWallPage : BasePage() {
+class CameraWallPage(tab: Page? = null) : BasePage(tab) {
 
     enum class Status { STREAMING, OFFLINE, PENDING, ERROR }
 
-    data class Tile(val name: String, val location: String, val status: Status)
+    data class Tile(val name: String, val location: String, val status: Status, val playbackPosition: Double? = null)
 
     /**
      * Đọc tile trong grid sau khi tải cấu hình camera. Tile online chỉ sẵn sàng khi video có dữ liệu
@@ -23,7 +23,8 @@ class CameraWallPage : BasePage() {
         val raw = cameraTiles().evaluateAll(TILE_OBSERVATIONS) as List<*>
         return raw.map { record ->
             val fields = record as Map<*, *>
-            Tile(fields["name"] as String, fields["location"] as String, Status.valueOf(fields["status"] as String))
+            Tile(fields["name"] as String, fields["location"] as String, Status.valueOf(fields["status"] as String),
+                (fields["position"] as? Number)?.toDouble())
         }.sortedWith(compareBy(Tile::name, Tile::location))
     }
 
@@ -280,7 +281,7 @@ class CameraWallPage : BasePage() {
             const offline = labels.some(line => /^(?:offline|no signal)$/i.test(line));
             const streaming = video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
             const status = error ? "ERROR" : offline ? "OFFLINE" : streaming ? "STREAMING" : "PENDING";
-            return {name, location, status};
+            return {name, location, status, position: video ? ($PLAYBACK_POSITION)(video) : null};
         })"""
     }
 }

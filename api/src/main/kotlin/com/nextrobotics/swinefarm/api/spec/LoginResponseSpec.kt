@@ -10,8 +10,8 @@ object LoginResponseSpec {
     private val TOKEN_KEY = Regex("^(?:token|access_?token|refresh_?token|id_?token|jwt)$", RegexOption.IGNORE_CASE)
     private val JWT = Regex("""^eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$""")
     private val INTERNAL_ERROR = Regex("""(?i)traceback|stack trace|sqlstate|syntax error at or near|(?m)^\s+at\s+[\w.$]+\(""")
-    private val PASSWORD_KEY = Regex("^password$", RegexOption.IGNORE_CASE)
-    private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[a-f0-9]{32,}$""", RegexOption.IGNORE_CASE)
+    private val PASSWORD_KEY = Regex("^(?:password|(?:password|passwd|pwd)[_-]?hash|hashed[_-]?password)$", RegexOption.IGNORE_CASE)
+    private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[$][156y][$]|^pbkdf2[_$:.-]|^scrypt[_$:.-]|^[a-f0-9]{32,}$""", RegexOption.IGNORE_CASE)
 
     /** Trường token tìm được: [path] (ví dụ `data.accessToken`) để ghi log, [value] để gọi API; [toString] chỉ in path. */
     class TokenField(val path: String, val value: String) {
@@ -25,7 +25,14 @@ object LoginResponseSpec {
     fun hasTokenField(result: ApiResult): Boolean =
         ResponseSpec.hasKeyMatching(result.json, TOKEN_KEY) || ResponseSpec.hasStringMatching(result.json, JWT)
 
-    /** true khi phản hồi có khóa `password` hoặc chuỗi giống hash mật khẩu (bcrypt, argon2, hex dài). */
+    data class User(val email: String?, val name: String?, val role: String?)
+
+    fun user(result: ApiResult): User? {
+        val profile = result.json?.takeIf { it.isJsonObject }?.asJsonObject?.objectAt("user") ?: return null
+        return User(profile.text("email"), profile.text("name"), profile.text("role"))
+    }
+
+    /** Kiểm cả tên trường chứa hash và chuỗi có định dạng hash mật khẩu. */
     fun hasPasswordOrHash(result: ApiResult): Boolean =
         ResponseSpec.hasKeyMatching(result.json, PASSWORD_KEY) || ResponseSpec.hasStringMatching(result.json, PASSWORD_HASH)
 

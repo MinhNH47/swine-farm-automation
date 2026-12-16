@@ -4,7 +4,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BaseApiClient
 import java.time.LocalDate
 
-class CameraApiClient(token: String?) : BaseApiClient(token) {
+class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiClient(token, targetOrigin) {
     /** GET /api/cameras */
     fun list(limit: Int = 500): ApiResult = get("/api/cameras", mapOf("limit" to limit))
 

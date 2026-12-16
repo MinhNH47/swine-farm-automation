@@ -18,7 +18,10 @@ import org.slf4j.LoggerFactory
  *
  * @param token Bearer token; null để gọi không kèm token.
  */
-abstract class BaseApiClient(private val token: String? = null) : AutoCloseable {
+abstract class BaseApiClient(
+    private val token: String? = null,
+    private val targetOrigin: String? = null,
+) : AutoCloseable {
 
     private val log = LoggerFactory.getLogger(this::class.java)
     protected val gson = Gson()
@@ -55,6 +58,7 @@ abstract class BaseApiClient(private val token: String? = null) : AutoCloseable 
     }
 
     private fun authorize(options: RequestOptions): RequestOptions {
+        if (targetOrigin != null) options.setMaxRedirects(0)
         token?.let { options.setHeader("Authorization", "Bearer $it") }
         return options
     }
@@ -80,9 +84,9 @@ abstract class BaseApiClient(private val token: String? = null) : AutoCloseable 
         val pw = Playwright.create().also { playwright = it }
         return pw.request().newContext(
             APIRequest.NewContextOptions()
-                .setBaseURL(EnvConfig.baseUrl)
+                .setBaseURL(targetOrigin ?: EnvConfig.baseUrl)
                 .setTimeout(EnvConfig.defaultTimeoutMs.toDouble())
-                .setIgnoreHTTPSErrors(EnvConfig.ignoreHttpsErrors),
+                .setIgnoreHTTPSErrors(targetOrigin == null && EnvConfig.ignoreHttpsErrors),
         ).also { request = it }
     }
 }

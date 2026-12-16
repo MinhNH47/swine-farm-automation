@@ -40,6 +40,12 @@ object UserListSpec {
     /** Chuẩn hóa tên nhóm quyền để so UI với API: "Farm Manager", "farm_manager" → "farmmanager". */
     fun roleKey(role: String?): String? = role?.lowercase()?.filter { it.isLetterOrDigit() }
 
+    /** The deployment contract names email, name and role directly on each account. */
+    fun installationAccount(result: ApiResult, email: String): Account? =
+        ResponseSpec.items(result.json).singleOrNull { it.text("email") == email }?.let {
+            Account(setOf(email), it.text("name"), it.text("role"), email)
+        }
+
     private fun includesAllRows(node: JsonElement, size: Int): Boolean {
         if (!node.isJsonObject) return true
         val outer = node.asJsonObject

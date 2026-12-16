@@ -3,7 +3,7 @@ package com.nextrobotics.swinefarm.api.client
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BaseApiClient
 
-class EventApiClient(token: String?) : BaseApiClient(token) {
+class EventApiClient(token: String?, targetOrigin: String? = null) : BaseApiClient(token, targetOrigin) {
 
     /** `GET /api/events` */
     fun list(limit: Int = 100): ApiResult = get("/api/events", mapOf("limit" to limit))

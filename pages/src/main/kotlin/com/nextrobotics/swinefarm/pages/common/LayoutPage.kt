@@ -264,7 +264,9 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun visibleHeadingFits(label: String): Boolean {
         val heading = content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setName(label).setExact(true))
-        return heading.isVisible && heading.evaluate(HEADING_ON_SCREEN) == true
+        if (!heading.isVisible) return false
+        heading.scrollIntoViewIfNeeded()
+        return heading.evaluate(HEADING_ON_SCREEN) == true
     }
 
     fun filterAndActionLayoutFits(): Boolean =

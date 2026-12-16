@@ -185,7 +185,7 @@ class LanguageContentTest : LanguageTest() {
 
         openBell(5, vi = false)
         if (!bell.waitUntil(TIMEOUT) { bell.hasDetection(fixture.detectedObject) }) {
-            blocked(5, "fixture Warning vừa publish chưa xuất hiện trong chuông")
+            blocked(5, "fixture Medium vừa publish chưa xuất hiện trong chuông")
         }
         val before = bell.snapshot()
         assertTrue(before.total != null && before.rows.isNotEmpty(), "Bước 5: đọc tổng và các dòng của chuông EN")
@@ -509,8 +509,8 @@ class LanguageContentTest : LanguageTest() {
         private const val SUBTITLE_VI = "Nền tảng giám sát an toàn sinh học & rủi ro"
         private val PLACEHOLDERS_EN = listOf("Enter your username", "Enter your password")
         private val PLACEHOLDERS_VI = listOf("Nhập tên đăng nhập", "Nhập mật khẩu")
-        private val SEVERITIES_EN = listOf("Critical", "High", "Warning", "Info")
-        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Cảnh báo", "Thông tin")
+        private val SEVERITIES_EN = listOf("Critical", "High", "Medium", "Low")
+        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Trung bình", "Thấp")
         private val STATUSES_VI = setOf(ALL_STATUS_VI, NEW_VI, "Đã giải quyết", "Báo động giả")
         private val DAY = Regex("""(0[1-9]|[12]\d|3[01])/(0[1-9]|1[0-2])/\d{4}""")
         private val CLOCK = Regex("""([01]\d|2[0-3]):[0-5]\d:[0-5]\d""")

@@ -117,3 +117,5 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 
 ## Đã bỏ
+
+GEN-07.17/18 dùng Medium và Low cho payload và giao diện. TCEVT_022 vẫn yêu cầu khóa API warningEvents.

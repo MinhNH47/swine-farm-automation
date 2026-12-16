@@ -99,11 +99,11 @@ class LanguageMobileTest : LanguageTest() {
         navBar.tapMenu(NavBarPage.MENU_VI.first())
         drawerClosed(3)
         dashboardIn(3, vi = true)
-        assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.metricLabelsClearOfValues(DASH_METRICS_VI) },
-            "Bước 3: bốn nhãn trong box, không chồng số")
+        assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.metricLabelsClearOfValues(MOBILE_METRICS_VI) },
+            "Bước 3: sáu nhãn trong box, không chồng số")
         assertFalse(dashboard.hasHorizontalScroll(), "Bước 3: Dashboard không cuộn ngang")
         assertTrue(layout.scrollContentToBottom() > 0, "Bước 4: cuộn tới cuối Dashboard")
-        assertTrue(layout.visibleHeadingFits(PIG_SESSIONS_VI), "Bước 4: tiêu đề dài dưới cùng nằm trọn viewport")
+        assertTrue(layout.visibleHeadingFits(LIVE_VI), "Bước 4: tiêu đề dài dưới cùng nằm trọn viewport")
 
         openDrawer(5)
         navBar.tapMenu(NavBarPage.EVENTS_MENU_VI)
@@ -173,6 +173,7 @@ class LanguageMobileTest : LanguageTest() {
     companion object {
         private const val PORTRAIT_WIDTH = 390
         private const val PORTRAIT_HEIGHT = 844
-        private const val PIG_SESSIONS_VI = "Heo nhập / xuất — 10 lần gần nhất"
+        private const val LIVE_VI = "Sự kiện nghiêm trọng — Trực tiếp"
+        private val MOBILE_METRICS_VI = DASH_METRICS_VI + listOf("Thời gian hiển thị cảnh báo TB", "Thời gian xử lý sự kiện TB")
     }
 }

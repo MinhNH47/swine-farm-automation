@@ -564,6 +564,7 @@ class LoginSessionTest : AppTest() {
         assumeTrue(EnvConfig.optional("SF_SESSION_IDLE_CONFIRMED") == "true",
             "Blocked: cần xác nhận TTL 14 ngày và máy test không ngủ bằng SF_SESSION_IDLE_CONFIRMED")
         startAdminSession()
+        val network = observeCurrentTab().network
         val token = sessionToken(loginPage, "Bước 2")
         val unexpectedLogout = loginPage.waitUntil(Duration.ofHours(1).toMillis()) {
             loginPage.currentPath() == LoginPage.PATH || layout.sessionExpiredNoticeVisible()
@@ -572,7 +573,22 @@ class LoginSessionTest : AppTest() {
         navBar.clickMenu(EVENTS_MENU)
         assertTrue(isAuthenticatedAt(loginPage, EventsPage.PATH), "Bước 4: AI Events")
         assertTrue(loginPage.onSameTab(::EventsPage).isTableVisible(), "Bước 4: thiếu bảng sự kiện")
-        assertUnreadCount(token, "Bước 5")
+        val started = System.nanoTime()
+        for (minute in 1..30) {
+            waitForSessionCheckpoint(started, minute * 60L)
+            switchSessionMenu(events = minute % 2 == 0, step = 5)
+        }
+        assertFalse(network.basicChallenge, "Bước 5: có yêu cầu đăng nhập Basic")
+        val current = sessionToken(loginPage, "Bước 6")
+        log.info("{}: bước 6, token đã đổi = {}", testId, current != token)
+        assertUnreadCount(current, "Bước 7")
+    }
+
+    private fun switchSessionMenu(events: Boolean, step: Int) {
+        navBar.clickMenu(if (events) EVENTS_MENU else DASHBOARD_MENU)
+        val path = if (events) EventsPage.PATH else DASHBOARD_PATH
+        assertTrue(isAuthenticatedAt(loginPage, path) && !layout.sessionExpiredNoticeVisible(),
+            "Bước $step: phiên không còn hoạt động tại $path")
     }
 
     @Test
@@ -585,30 +601,42 @@ class LoginSessionTest : AppTest() {
         assumeTrue(EnvConfig.optional("SF_SESSION_TTL_CONFIRMED") == "true",
             "Blocked: cần dev xác nhận TTL đã rút ngắn bằng SF_SESSION_TTL_CONFIRMED")
         val minutes = requireConfig("SF_SESSION_TTL_MINUTES").toIntOrNull() ?: 0
-        assumeTrue(minutes > 0, "Blocked: TTL thử cần là số phút dương")
+        assumeTrue(minutes >= 2, "Blocked: cần ít nhất hai phút để chuyển trang trước khi hết phiên")
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         openLogin()
+        val network = observeCurrentTab().network
         val started = System.nanoTime()
         assertSignedIn(loginPage, "Bước 1", credentials = admin)
-        val token = sessionToken(loginPage, "Bước 2")
+        sessionToken(loginPage, "Bước 2")
+        val other = loginPage.newTab()
+        other.navigate(EventsPage.PATH)
+        assertTrue(isAuthenticatedAt(other, EventsPage.PATH), "Bước 3: tab B mở AI Events")
+        loginPage.activateTab()
+        assertTrue(isAuthenticatedAt(loginPage, DASHBOARD_PATH), "Bước 3: tab A giữ Dashboard")
         for (minute in 1 until minutes) {
             waitForSessionCheckpoint(started, minute * 60L)
-            val target = if (minute % 2L == 1L) EventsPage.PATH else DASHBOARD_PATH
-            navBar.clickMenu(if (target == EventsPage.PATH) EVENTS_MENU else DASHBOARD_MENU)
-            assertTrue(isAuthenticatedAt(loginPage, target), "Bước 3: điều hướng khi phiên còn hiệu lực")
+            switchSessionMenu(events = (minutes - minute) % 2 == 1, step = 4)
         }
         waitForSessionCheckpoint(started, minutes * 60L - 30)
-        assertUnreadCount(token, "Bước 4")
+        val token = sessionToken(loginPage, "Bước 5")
+        assertUnreadCount(token, "Bước 5")
+        assertEquals(0, network.unauthorizedCount, "Bước 6: có phản hồi 401 trước hạn")
         waitForSessionCheckpoint(started, minutes * 60L + 60, allowExpiry = true)
-        loginPage.reload()
-        assertTrue(loginPage.waitOnLoginPage(), "Bước 5: hết phiên phải trở về /login")
-        assertShellHidden(loginPage, "Bước 5")
-        val expired = EventApiClient(token).use { it.unreadCount() }
-        assertEquals(401, expired.status, "Bước 6: phiên hết hạn")
-        assertFalse(SessionResponseSpec.hasUnreadCount(expired) || SessionResponseSpec.hasPrivateData(expired), "Bước 6: phản hồi còn dữ liệu")
-        assertSignedIn(loginPage, "Bước 7", credentials = admin)
-        assertTrue(sessionToken(loginPage, "Bước 7") != token, "Bước 7: phiên mới phải khác phiên cũ")
-        log.info("{}: bước 8 cần dev khôi phục TTL 14 ngày và ghi giờ xác nhận", testId)
+        other.activateTab()
+        loginPage.activateTab()
+        assertTrue(loginPage.waitOnLoginPage(), "Bước 7: tab A không tự về /login")
+        assertShellHidden(loginPage, "Bước 7")
+        assertFalse(network.basicChallenge, "Bước 8: tab A có yêu cầu đăng nhập Basic")
+        other.reload()
+        assertTrue(other.waitOnLoginPage(), "Bước 9: tab B vẫn còn phiên")
+        assertShellHidden(other, "Bước 9")
+        assertRevoked(token, "Bước 10")
+        loginPage.activateTab()
+        fillLogin(admin, "Bước 11")
+        loginPage.submitByClick()
+        assertTrue(isAuthenticatedAt(loginPage, EventsPage.PATH), "Bước 11: không trở lại AI Events")
+        assertTrue(sessionToken(loginPage, "Bước 11") != token, "Bước 11: phiên mới phải khác phiên cũ")
+        log.info("{}: bước 12 cần dev khôi phục TTL 14 ngày và ghi giờ xác nhận", testId)
     }
 
     @Test
@@ -675,7 +703,13 @@ class LoginSessionTest : AppTest() {
         assertShellHidden(loginPage, "Bước 3")
         assertFalse(loginPage.hasNonBlankStoredToken(), "Bước 4: trình duyệt còn token")
         assertProtectedRoute(EventsPage.PATH, loginPage)
-        assertUnreadCount(token, "Bước 6")
+        assertRevoked(token, "Bước 6")
+    }
+
+    private fun assertRevoked(token: String, step: String) {
+        val result = EventApiClient(token).use { it.unreadCount() }
+        assertUnauthorized(result, step)
+        assertFalse(SessionResponseSpec.hasUnreadCount(result), "$step: còn trả số chưa đọc")
     }
 
     @Test
@@ -887,10 +921,36 @@ class LoginSessionTest : AppTest() {
 
     @Test
     @Tag("TCLOG_031")
+    @Tag("EdgeCase")
+    @Tag("Windows")
+    @DisplayName("TCLOG_031 Đăng nhập khi Username có hai khoảng trắng ở mỗi đầu")
+    fun TCLOG_031() {
+        val admin = credentialsOf(Role.SYSTEM_ADMIN)
+        openLogin()
+        val padded = "  ${admin.username}  "
+        loginPage.fillUsername(padded)
+        assertTrue(loginPage.usernameValue().trim() == admin.username && !loginPage.usernameHasFieldError(),
+            "Bước 2: Username bị thay đổi hoặc báo lỗi")
+        loginPage.fillPassword(admin.password)
+        assertMasked("Bước 3", loginPage)
+        val mark = startedRequests().size
+        lateinit var response: ApiResult
+        assertSignedIn(loginPage, "Bước 4") { response = loginPage.loginResponse(loginPage::submitByClick) }
+        assertEquals(ADMIN_ROLE_LABEL, navBar.accountCard().role, "Bước 4: nhóm quyền")
+        assertEquals(1, observeRequests(mark, ::isLoginPost, maximum = 1).size, "Bước 5: số POST đăng nhập")
+        assertTokenResponse(response, "Bước 5")
+        sessionToken(loginPage, "Bước 6")
+        assertLogout(loginPage, "Bước 7")
+        assertFalse(loginPage.hasStoredToken(), "Bước 7: chưa xóa khóa cpf_token")
+    }
+
+    @Test
+    @Tag("TCLOG_032")
+    @Tag("partial")
     @Tag("HappyCase")
     @Tag("Windows")
-    @DisplayName("TCLOG_031 Xác minh trình duyệt lưu được tên đăng nhập, mật khẩu khi người dùng chọn lưu, và sau khi đăng xuất trang đăng nhập điền sẵn được thông tin đã lưu để đăng nhập lại.")
-    fun TCLOG_031() {
+    @DisplayName("TCLOG_032 Kiểm thuộc tính autocomplete sau đăng xuất, thao tác lưu trong Chrome cần kiểm tay")
+    fun TCLOG_032() {
         startAdminSession()
         assertLogout(loginPage, "Bước 7")
         assertTrue(loginPage.autocompleteValues().none { it.equals(AUTOCOMPLETE_OFF, ignoreCase = true) },

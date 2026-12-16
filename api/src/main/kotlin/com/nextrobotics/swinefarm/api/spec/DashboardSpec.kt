@@ -14,8 +14,6 @@ object DashboardSpec {
     data class CameraTotals(val active: Int, val offline: Int)
     data class Trend(val date: String, val total: Int, val breakdown: Map<String, Int>)
 
-    fun missingKeys(result: ApiResult): Set<String> = requiredKeys - root(result)?.keySet().orEmpty()
-
     fun includesDashboardData(result: ApiResult): Boolean =
         root(result)?.let { json ->
             json.keySet().any { it in requiredKeys } ||
@@ -23,7 +21,6 @@ object DashboardSpec {
                 json.has("pigInOutTotal")
         } ?: false
 
-    // TC001 kiểm tên khóa nguyên văn. Các TC so số liệu cũng đọc schema kpi đang phục vụ UI.
     fun totals(result: ApiResult): Totals? {
         val kpi = kpi(result) ?: return null
         val cameras = cameraTotals(kpi) ?: return null

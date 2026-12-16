@@ -615,8 +615,9 @@ class LoginSessionTest : AppTest() {
         assertTrue(isAuthenticatedAt(loginPage, DASHBOARD_PATH), "Bước 3: tab A giữ Dashboard")
         for (minute in 1 until minutes) {
             waitForSessionCheckpoint(started, minute * 60L)
-            switchSessionMenu(events = (minutes - minute) % 2 == 1, step = 4)
+            switchSessionMenu(events = minute % 2 == 1, step = 4)
         }
+        if (minutes % 2 == 1) switchSessionMenu(events = true, step = 4)
         waitForSessionCheckpoint(started, minutes * 60L - 30)
         val token = sessionToken(loginPage, "Bước 5")
         assertUnreadCount(token, "Bước 5")
@@ -626,6 +627,7 @@ class LoginSessionTest : AppTest() {
         loginPage.activateTab()
         assertTrue(loginPage.waitOnLoginPage(), "Bước 7: tab A không tự về /login")
         assertShellHidden(loginPage, "Bước 7")
+        assertFalse(basicChallengeInSession(), "Bước 7: trình duyệt yêu cầu đăng nhập Basic")
         assertFalse(network.basicChallenge, "Bước 8: tab A có yêu cầu đăng nhập Basic")
         other.reload()
         assertTrue(other.waitOnLoginPage(), "Bước 9: tab B vẫn còn phiên")
@@ -709,7 +711,7 @@ class LoginSessionTest : AppTest() {
     private fun assertRevoked(token: String, step: String) {
         val result = EventApiClient(token).use { it.unreadCount() }
         assertUnauthorized(result, step)
-        assertFalse(SessionResponseSpec.hasUnreadCount(result), "$step: còn trả số chưa đọc")
+        assertFalse(SessionResponseSpec.hasUnreadCountField(result), "$step: còn trả số chưa đọc")
     }
 
     @Test
@@ -781,7 +783,7 @@ class LoginSessionTest : AppTest() {
     private fun waitForSessionCheckpoint(started: Long, seconds: Long, allowExpiry: Boolean = false) {
         val remainingMs = (seconds * 1_000 - (System.nanoTime() - started) / 1_000_000).coerceAtLeast(1)
         val expiredEarly = loginPage.waitUntil(remainingMs) {
-            !allowExpiry && loginPage.currentPath() == LoginPage.PATH
+            !allowExpiry && (loginPage.currentPath() == LoginPage.PATH || layout.sessionExpiredNoticeVisible())
         }
         assertFalse(expiredEarly, "Phiên chuyển về /login trước mốc kiểm tra")
     }

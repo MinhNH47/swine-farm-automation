@@ -11,3 +11,5 @@ Gradle :tests:test --test-dry-run --offline. Không chạy app, không kết lu�
 Biên dịch đạt, dry-run thu 237 TC, loại hai ca manual. Cần dev xác nhận TTL và trả cấu hình (019 bước 12). Chưa kiểm hộp thoại Chrome native. TCNAV_006 yêu cầu / sau F5, TCLOG_019 yêu cầu /events khi chuyển tab. Không tự sửa Testcases.
 ## Muốn reviewer soi kỹ
 Kiểm việc đổi token, thu hồi phiên, mốc thời gian, nhãn và dữ liệu dùng chung. Chưa thực thi trên môi trường QA. Các ca có số mục sidebar khác quyết định mới vẫn cần đồng bộ sheet.
+## Đã xử lý review
+R1–R4 của 8be79fd. Đổi trang lần đầu sang Events và kết thúc tại Events trước T trừ 30 giây. Kiểm Basic toàn phiên qua DriverManager và riêng tab A qua observeCurrentTab. Kiểm thông báo hết phiên giữa các lần chuyển. Loại count khác null kể cả dạng chữ khi nhận 401.

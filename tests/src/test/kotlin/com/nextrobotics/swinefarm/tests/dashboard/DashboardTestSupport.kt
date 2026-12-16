@@ -188,8 +188,8 @@ abstract class DashboardTestSupport : AppTest() {
     companion object {
         const val CRITICAL = "Critical"
         const val HIGH = "High"
-        const val WARNING = "Warning"
-        const val INFO = "Info"
+        const val MEDIUM = "Medium"
+        const val LOW = "Low"
         const val NEW = "New"
         const val DASH_MENU = "Dashboard"
         const val EVENTS_MENU = "AI Events"

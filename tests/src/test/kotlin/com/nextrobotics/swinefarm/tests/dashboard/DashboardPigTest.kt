@@ -97,10 +97,10 @@ class DashboardPigTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_025")
+    @Tag("TCDASH_027")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_025 Biểu đồ 10 phiên, tooltip và Counting History")
-    fun TCDASH_025() {
+    @DisplayName("TCDASH_027 Biểu đồ 10 phiên, tooltip và Counting History")
+    fun TCDASH_027() {
         val savedField = savedField(1)
         val sessions = latest(sessions(1, savedField))
         if (sessions.size < 3 || DIRECTIONS.any { direction -> sessions.none { it.direction == direction } }) {
@@ -138,10 +138,10 @@ class DashboardPigTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_026")
+    @Tag("TCDASH_028")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_026 Lưu phiên thứ 11 và thay phiên cũ nhất trên biểu đồ")
-    fun TCDASH_026() {
+    @DisplayName("TCDASH_028 Lưu phiên thứ 11 và thay phiên cũ nhất trên biểu đồ")
+    fun TCDASH_028() {
         val savedField = savedField(1)
         val before = sessions(1, savedField)
         val prior = latest(before)
@@ -153,7 +153,7 @@ class DashboardPigTest : DashboardTestSupport() {
         val nextId = fixture(3, "SF_DASH_PIG_NEXT_ID", "Dev xác nhận mã phiên thứ 11 và bố trí thao tác lưu trong tối đa 10 phút")
         if (before.none { it.id == nextId && !it.saved }) blocked(3, "Phiên thứ 11 phải được ghi nhận là chưa lưu trong baseline")
         gated(3, "SF_DASH_PIG_SAVE_SLOT", "Dev sẵn sàng lưu phiên thứ 11 trong lượt này")
-        log.info("TCDASH_026 bước 3: lượt lưu phiên thứ 11 đã bắt đầu")
+        log.info("TCDASH_028 bước 3: lượt lưu phiên thứ 11 đã bắt đầu")
         var saved: PigCountingSpec.Session? = null
         var nextPoll = 0L
         val seen = dashboard.waitUntil(600_000) {

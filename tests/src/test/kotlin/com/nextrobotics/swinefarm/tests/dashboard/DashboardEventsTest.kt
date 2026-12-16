@@ -37,7 +37,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         val baseline = critical(1)
         assertTrue(dashboard.metricHasNote(DashboardPage.LABELS[2], "last 7 days"), "Bước 1: Thiếu dòng phụ last 7 days")
         clearNetwork()
-        publish(2, event("box Warning", WARNING), event("box Info", INFO))
+        publish(2, event("box Medium", MEDIUM), event("box Low", LOW))
         assertStableCritical(3, baseline)
         verifyCritical(5, baseline + 1, publishTimed(4, event("box Critical")))
         verifyCritical(7, baseline + 2, publishTimed(6, event("box High", HIGH)))
@@ -95,10 +95,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_017")
+    @Tag("TCDASH_019")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_017 Dòng đếm Live và link AI Events không lọc")
-    fun TCDASH_017() {
+    @DisplayName("TCDASH_019 Dòng đếm Live và link AI Events không lọc")
+    fun TCDASH_019() {
         mqtt(1)
         val seeds = arrayOf(event("head 1"), event("head 2", HIGH))
         publish(1, *seeds)
@@ -118,8 +118,8 @@ class DashboardEventsTest : DashboardTestSupport() {
         val samples = present(NavEventSpec.list(all), "Bước 6: API thiếu danh sách event")
         val yesterday = now().toInstant().minus(24, ChronoUnit.HOURS)
         val expected = listOfNotNull(
-            samples.firstOrNull { it.severity.equals(WARNING, true) },
-            samples.firstOrNull { it.severity.equals(INFO, true) },
+            samples.firstOrNull { it.severity.equals(MEDIUM, true) },
+            samples.firstOrNull { it.severity.equals(LOW, true) },
             samples.firstOrNull { it.time?.isBefore(yesterday) == true },
         ).map { it.detection }.toSet()
         if (expected.isNotEmpty()) {
@@ -128,20 +128,20 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_018")
+    @Tag("TCDASH_020")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_018 Live lọc mức, trạng thái và xếp mới nhất trước")
-    fun TCDASH_018() {
+    @DisplayName("TCDASH_020 Live lọc mức, trạng thái và xếp mới nhất trước")
+    fun TCDASH_020() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
-        val info = event("live Info", INFO)
-        val warning = event("live Warning", WARNING)
+        val low = event("live Low", LOW)
+        val medium = event("live Medium", MEDIUM)
         clearNetwork()
-        publish(2, info, warning)
+        publish(2, low, medium)
         assertFalse(dashboard.waitUntil(10_000) {
-            dashboard.liveCount() != n || listOf(info, warning).any { dashboard.liveRow(it.detectedObject) != null }
-        }, "Bước 3: Live đổi bởi Info hoặc Warning")
+            dashboard.liveCount() != n || listOf(low, medium).any { dashboard.liveRow(it.detectedObject) != null }
+        }, "Bước 3: Live đổi bởi Low hoặc Medium")
         val high = event("live High", HIGH)
         publish(4, high)
         val nextPublish = System.nanoTime() + 5_000_000_000
@@ -153,14 +153,14 @@ class DashboardEventsTest : DashboardTestSupport() {
         }, "Bước 5: Critical và High phải đứng đầu Live theo thứ tự mới nhất")
         assertLiveOrderAndLabels(6)
         assertNoReload(6)
-        assertLiveApi(7, n + 2, listOf(critical, high), listOf(info, warning), first = listOf(critical, high))
+        assertLiveApi(7, n + 2, listOf(critical, high), listOf(low, medium), first = listOf(critical, high))
     }
 
     @Test
-    @Tag("TCDASH_019")
+    @Tag("TCDASH_021")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_019 Live lọc biên 24 giờ, box vẫn đếm 7 ngày")
-    fun TCDASH_019() {
+    @DisplayName("TCDASH_021 Live lọc biên 24 giờ, box vẫn đếm 7 ngày")
+    fun TCDASH_021() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
@@ -179,10 +179,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_020")
+    @Tag("TCDASH_022")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_020 Event tự rời Live khi đủ 24 giờ")
-    fun TCDASH_020() {
+    @DisplayName("TCDASH_022 Event tự rời Live khi đủ 24 giờ")
+    fun TCDASH_022() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
@@ -204,10 +204,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_021")
+    @Tag("TCDASH_023")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_021 Resolved và False Positive rời Live")
-    fun TCDASH_021() {
+    @DisplayName("TCDASH_023 Resolved và False Positive rời Live")
+    fun TCDASH_023() {
         mqtt(1, isolated = true)
         val x = event("live X")
         val y = event("live Y", HIGH)
@@ -230,10 +230,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_022")
+    @Tag("TCDASH_024")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_022 Danh sách Live cuộn trong khối và không phân trang")
-    fun TCDASH_022() {
+    @DisplayName("TCDASH_024 Danh sách Live cuộn trong khối và không phân trang")
+    fun TCDASH_024() {
         mqtt(2, isolated = true)
         openDashboard()
         val before = dashboard.panelBoxes()
@@ -257,13 +257,29 @@ class DashboardEventsTest : DashboardTestSupport() {
         assertTrue(near(layout.contentScrollTop(), outerBefore) && layout.scrollContentToBottom() > outerBefore,
             "Bước 6: Cuộn nội bộ không làm trang nhảy và trang có thể cuộn")
         assertLiveApi(7, n, present = seeds)
+        assertTrue(n in seeds.size..LIVE_CAP, "Bước 7: N vượt giới hạn Live")
+        val oldest = rows.last()
+        val extra = (1..LIVE_CAP + 1 - n).map { number ->
+            event("max " + number.toString().padStart(2, '0'))
+        }
+        val started = publishTimed(8, *extra.toTypedArray())
+        assertTrue(observedWithin(started) {
+            dashboard.liveCount() == LIVE_CAP && hasTopRows(extra.asReversed())
+        }, "Bước 9: Thiếu 50 event hoặc sai thứ tự các dòng mới")
+        val capped = dashboard.liveRows()
+        assertEquals(LIVE_CAP, capped.size, "Bước 9: Giới hạn 50 dòng")
+        assertTrue(oldest !in capped && !dashboard.liveHasPagination(), "Bước 9: Dòng cũ nhất phải rời Live, không phân trang")
+        assertEquals("50 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 9: Dòng đếm")
+        val latest = live(response(10), 10)
+        assertEquals(LIVE_CAP, latest.size, "Bước 10: API giới hạn 50 event")
+        assertTrue(DashboardSpec.containsEvent(latest.take(1), extra.last().detectedObject), "Bước 10: Event mới nhất trên đầu")
     }
 
     @Test
-    @Tag("TCDASH_023")
+    @Tag("TCDASH_025")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_023 Nội dung, màu và đích điều hướng của dòng Live")
-    fun TCDASH_023() {
+    @DisplayName("TCDASH_025 Nội dung, màu và đích điều hướng của dòng Live")
+    fun TCDASH_025() {
         mqtt(1)
         val high = event("dong High", HIGH)
         val critical = event("dong Critical")
@@ -292,10 +308,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_036")
+    @Tag("TCDASH_041")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_036 Dòng đếm Live khi có đúng một event")
-    fun TCDASH_036() {
+    @DisplayName("TCDASH_041 Dòng đếm Live khi có đúng một event")
+    fun TCDASH_041() {
         gated(1, "SF_DASH_EMPTY_EVENTS", "Dev dựng môi trường riêng chưa có event, có ít nhất một camera rồi đặt lịch reset bước 7")
         mqtt(2, isolated = true)
         openDashboard()
@@ -327,7 +343,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         } finally {
             val reset = awaitEmptyEventFixture(token, seed.detectedObject, sawSeed)
             if (!reset && assertionsCompleted) blocked(7, "Chưa xác nhận dev đã reset fixture về 0 event")
-            if (!reset) log.warn("TCDASH_036 bước 7: Dev cần tiếp tục reset fixture về 0 event")
+            if (!reset) log.warn("TCDASH_041 bước 7: Dev cần tiếp tục reset fixture về 0 event")
         }
     }
 
@@ -339,7 +355,7 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     private fun awaitEmptyEventFixture(initialToken: String, detection: String, seedAlreadySeen: Boolean): Boolean {
-        log.info("TCDASH_036 bước 7: Dev có thể reset fixture rỗng event")
+        log.info("TCDASH_041 bước 7: Dev có thể reset fixture rỗng event")
         var sawSeed = seedAlreadySeen
         var token = initialToken
         var nextPoll = 0L
@@ -408,6 +424,7 @@ class DashboardEventsTest : DashboardTestSupport() {
 
 
     companion object {
+        private const val LIVE_CAP = 50
         private const val RESET_TIMEOUT_MS = 600_000
         private val DATE_SHAPE = Regex("""\d{2}/\d{2}/\d{4}""")
         private val LIVE_TIME = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")

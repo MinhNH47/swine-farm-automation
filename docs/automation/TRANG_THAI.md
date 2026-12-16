@@ -191,4 +191,9 @@ Nhánh `fix/sidebar-login-expectations` cập nhật TCUXUI và TCLANG theo side
 
 Review độc lập đạt về automation trên `749be74`. Cả 22 ca Fail tái hiện qua hai lượt chạy lại. Code và báo cáo review đã vào `integration/automation` cục bộ tại `fc2aa50`. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
 
+
 16/12/2026 · AUDIT16 đổi TCLOG_031 cũ thành 032 partial và thêm 031 trim. Hai ca 018–019 vẫn manual. Xem handoff/AUDIT16.md.
+
+## TCDASH · 16/12/2026 · fix/dash16
+
+38 hàm theo Testcases 152–192. Chưa có 029–031, 014–015 chỉ một phần. Chưa chạy nghiệp vụ. Xem handoff/TCDASH_1612.md. Đã bỏ DashboardSpec.missingKeys do I152 không còn yêu cầu danh sách khóa.

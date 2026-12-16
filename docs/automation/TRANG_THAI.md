@@ -27,7 +27,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 - TCCAM_001–008 đã tích hợp từ `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Review lượt 3 kết luận Đạt. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
 
 
-- TCINS_001–011 có code trên `tcins` từ `f87735d`, sheet live ở dòng 29–39. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Đã xử lý R1–R5 ở lượt code 2, chờ kiểm độc lập lại. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md)
+- TCINS_001–011 có code trên `tcins` từ `f87735d`, sheet live ở dòng 29–39. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
 ### Phạm vi bản tích hợp
 

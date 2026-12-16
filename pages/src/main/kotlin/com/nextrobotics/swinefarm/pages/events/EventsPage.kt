@@ -174,7 +174,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         )).first()
 
     /** null means the list did not finish loading or pagination failed. */
-    fun scanNewestRows(matches: (Row) -> Boolean): Boolean? {
+    fun scanNewestRows(matches: (List<String>, Row) -> Boolean): Boolean? {
         val next = filterButton(NEXT_PAGE)
         if (!waitUntil { count() != null }) return null
         val seen = mutableSetOf<String>()
@@ -183,7 +183,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             val count = count() ?: return null
             if (rows.isEmpty()) return if (count.total == 0) false else null
             if (!seen.add(rows.first().id)) return null
-            if (rows.any(matches)) return true
+            val headers = columns()
+            if (rows.any { matches(headers, it) }) return true
             if (count.to >= count.total) return false
             if (!next.isVisible || !next.isEnabled || !changePage(next)) return null
         }

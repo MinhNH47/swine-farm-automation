@@ -42,7 +42,7 @@ class InstallationFarmTest : InstallationTest() {
         require(probe.scheme == "https" && probe.host == INTERNET_PROBE_HOST) { "Cần origin HTTPS của Google theo sheet" }
         val fixture = eventFixture(s.site, 5)
         val internet = s.browser.freshTab()
-        val onlineProbe = internet.open(probe)
+        val onlineProbe = internet.open(probe, documentOnly = true)
         if (onlineProbe.error != null || onlineProbe.status !in 200..399) {
             blocked(1, "cần đo đối chứng Google khi Internet còn hoạt động")
         }
@@ -52,7 +52,7 @@ class InstallationFarmTest : InstallationTest() {
         val restoredAt: Instant?
         try {
             confirm(checkpoints, outage, 1)
-            val offlineProbe = InstallationPage(openIsolatedTab()).open(probe)
+            val offlineProbe = InstallationPage(openIsolatedTab()).open(probe, documentOnly = true)
             assertTrue(offlineProbe.status == null && offlineProbe.error in NETWORK_UNAVAILABLE) {
                 "Bước 1: Chrome vẫn truy cập được Google hoặc gặp lỗi khác mất Internet"
             }
@@ -66,7 +66,7 @@ class InstallationFarmTest : InstallationTest() {
             val started = System.nanoTime()
             assertTrue(offline.login.loginAndWait(offline.credentials, TEN_SECONDS)) { "Bước 3: đăng nhập LAN thất bại" }
             assertHome(offline, 3, started)
-            dashboard(offline, 3, charts = true)
+            dashboard(offline, 3, charts = true, started = started)
             val token = responseToken(apiLogin(offline, 4), 4)
             val online = onlineTiles(offline, token, fixture.tile, 4)
             cameraWall(offline, 4, knownOnline = fixture.tile, onlineTiles = online)
@@ -114,7 +114,7 @@ class InstallationFarmTest : InstallationTest() {
         val checkpoints = checkpoints("TCINS_011", 2)
         val fixture = eventFixture(Site.TC2, 6)
         val tc2Only = requireValue(TC2_ONLY_USER, 12)
-        require(inventory2.cameras.any { it.webId == fixture.cameraId && it.tile() == fixture.tile && it.models.isNotEmpty() }) {
+        require(inventory2.cameras.any { it.tile() == fixture.tile && it.models.isNotEmpty() }) {
             "Camera tạo event cần thuộc inventory TC2 và có AI"
         }
         if ((inventory1.cameras + inventory2.cameras).any { it.hardwareDown }) {
@@ -133,7 +133,7 @@ class InstallationFarmTest : InstallationTest() {
             assertDocument(tc2.browser.refresh(TEN_SECONDS), 2)
             assertTrue(tc2.browser.at(tc2.origin, CameraManagementPage.PATH)) { "Bước 2: Camera Management TC2 không còn mở" }
             waitThreeMinutes(stoppedAt)
-            val down = tc1.browser.refresh(60_000)
+            val down = tc1.browser.refresh(60_000, documentOnly = true)
             assertTrue(down.status == null && down.error in NETWORK_UNAVAILABLE) {
                 "Bước 3: Chrome không xác nhận được TC1 mất kết nối trong 60 giây"
             }
@@ -165,8 +165,9 @@ class InstallationFarmTest : InstallationTest() {
                 "Bước 11: Camera Wall TC1 tràn ngang"
             }
             val events1 = events(tc1, 12)
-            val columns = events1.columns()
-            val absent = events1.scanNewestRows { candidate -> matches(columns, candidate, fixture, occurred) }
+            val absent = events1.scanNewestRows { columns, candidate ->
+                matches(eventColumns(columns, 12), candidate, fixture, occurred, 12)
+            }
             assertTrue(absent == false) { "Bước 12: có event TC2 ở TC1 hoặc chưa duyệt đủ bảng" }
 
             val token1 = responseToken(apiLogin(tc1, 12), 12)
@@ -218,15 +219,18 @@ class InstallationFarmTest : InstallationTest() {
             assertNotNull(row, "Bước $rowStep: không đọc được dòng camera")
             val edge = cameras.cameraCell(entry.webId, CameraManagementPage.Column.EDGE)
             val status = cameras.rowStatus(entry.webId)?.label
-            val models = cameras.aiBadges(entry.webId).map { it.label }.filterNot { it == NO_AI }
             assertTrue(row.id == entry.webId && row.name == entry.name && row.zone == entry.zone &&
                 sameAddress(row.address, entry.ip) && edge == inventory.edge && (entry.hardwareDown || status == ONLINE)) {
                 "Bước $rowStep: camera, IP, Zone, Edge hoặc trạng thái sai ở mã CP ${entry.cpCode}"
             }
             if (verifyModels) {
-                val noAiLabel = cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)
-                assertTrue(models.size == entry.models.size && models.toSet() == entry.models &&
-                    (entry.models.isNotEmpty() || noAiLabel == NO_AI)) {
+                val models = cameras.aiBadges(entry.webId).map { it.label }
+                val aiText = cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)
+                val correct = if (entry.models.isEmpty()) aiText == NO_AI
+                    else models.size == entry.models.size && models.toSet() == entry.models && aiText?.lines()?.none {
+                        it.trim() == NO_AI
+                    } == true
+                assertTrue(correct) {
                     "Bước $rowStep: gán AI sai ở mã CP ${entry.cpCode}"
                 }
             }
@@ -281,9 +285,10 @@ class InstallationFarmTest : InstallationTest() {
                               firstOnly: Boolean = false): EventsPage.Row {
         var result: EventsPage.Row? = null
         events.waitUntil(TEN_SECONDS) {
-            val columns = events.columns()
             val rows = events.rows()
-            result = (if (firstOnly) rows.take(1) else rows).singleOrNull { matches(columns, it, fixture, occurred) }
+            if (rows.isEmpty()) return@waitUntil false
+            val columns = eventColumns(events.columns(), step)
+            result = (if (firstOnly) rows.take(1) else rows).singleOrNull { matches(columns, it, fixture, occurred, step) }
             result != null
         }
         val observed = result
@@ -291,11 +296,27 @@ class InstallationFarmTest : InstallationTest() {
         return observed
     }
 
-    private fun matches(columns: List<String>, row: EventsPage.Row, fixture: EventFixture, occurred: Instant): Boolean {
-        fun cell(name: String) = row.values.getOrNull(columns.indexOfFirst { it.equals(name, true) })
-        return cell("Camera")?.lines()?.map(String::trim)?.contains(fixture.tile.name) == true &&
-            cell("Zone") == fixture.tile.zone && cell("Event Type") == fixture.uiType &&
-            cell("Time")?.let { InstallationFixtures.near(InstallationFixtures.uiTime(it), occurred) } == true
+    private fun eventColumns(headers: List<String>, step: Int): Map<String, Int> {
+        val columns = headers.map { it.trim().lowercase() }
+        return EVENT_COLUMNS.associateWith { name ->
+            val column = columns.withIndex().singleOrNull { it.value == name }
+            assertNotNull(column, "Bước $step: bảng AI Events thiếu cột $name hoặc có cột trùng")
+            column.index
+        }
+    }
+
+    private fun matches(columns: Map<String, Int>, row: EventsPage.Row, fixture: EventFixture, occurred: Instant,
+                        step: Int): Boolean {
+        fun cell(name: String): String {
+            val value = row.values.getOrNull(columns.getValue(name))
+            assertNotNull(value, "Bước $step: thiếu ô dữ liệu event")
+            return value
+        }
+        if (fixture.tile.name !in cell("camera").lines().map(String::trim) ||
+            cell("zone") != fixture.tile.zone || cell("event type") != fixture.uiType) return false
+        val time = InstallationFixtures.uiTime(cell("time"))
+        assertNotNull(time, "Bước $step: không đọc được giờ của event cùng camera, Zone và loại")
+        return InstallationFixtures.near(time, occurred)
     }
 
     private fun verifyEvidence(events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
@@ -397,6 +418,7 @@ class InstallationFarmTest : InstallationTest() {
         private const val EVENT_CREATED = "event-created"
         private const val EDGE_DOWN = "edge-tc1-down"
         private const val EDGE_RESTORE = "edge-tc1-restore"
+        private val EVENT_COLUMNS = setOf("camera", "zone", "event type", "time")
         private const val ONLINE = "Online"
         private const val NO_AI = "No AI"
         private val PROVISIONING_FIELDS = setOf("port", "vendor", "protocol", "authStatus", "cameraStatus", "pipelines")

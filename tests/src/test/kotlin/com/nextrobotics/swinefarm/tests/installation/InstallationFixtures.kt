@@ -103,7 +103,11 @@ internal class InstallationCheckpoints(root: Path, testId: String) {
             directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
             while (true) {
                 val confirmation = request.confirmed.takeIf(Files::isRegularFile)?.let {
-                    TimeText.parseInstant(Files.readString(it).trim())
+                    try {
+                        TimeText.parseInstant(Files.readString(it).trim())
+                    } catch (_: java.io.IOException) {
+                        null
+                    }
                 }
                 if (confirmation != null && !confirmation.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) &&
                     !confirmation.isAfter(Instant.now())) return confirmation

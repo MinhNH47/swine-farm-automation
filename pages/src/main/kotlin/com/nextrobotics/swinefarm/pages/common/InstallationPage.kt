@@ -13,23 +13,26 @@ class InstallationPage(tab: Page? = null) : BasePage(tab) {
     data class Document(
         val status: Int?, val https: Boolean = false, val protocol: String? = null, val error: String? = null,
         val firstDocumentStatus: Int? = null, val firstDocumentHttps: Boolean = false, val firstDocumentHsts: String? = null,
+        val insecureDocumentStatuses: List<Int> = emptyList(),
     )
     data class Endpoint(val scheme: String?, val host: String?, val path: String?, val type: String)
     data class Traffic(
         val endpoints: MutableSet<Endpoint> = linkedSetOf(),
+        val sseResponses: MutableSet<Endpoint> = linkedSetOf(),
         var mixedContent: Int = 0,
         var consoleErrors: Int = 0,
         var scriptErrors: Int = 0,
         var failedSameOrigin: Int = 0,
     )
 
-    fun open(url: URI, timeoutMs: Long = 10_000): Document = document {
+    fun open(url: URI, timeoutMs: Long = 10_000, documentOnly: Boolean = false): Document = document {
         page.navigate(url.toASCIIString(), Page.NavigateOptions().setTimeout(timeoutMs.toDouble())
-            .setWaitUntil(WaitUntilState.LOAD))
+            .setWaitUntil(if (documentOnly) WaitUntilState.COMMIT else WaitUntilState.LOAD))
     }
 
-    fun refresh(timeoutMs: Long): Document = document {
-        page.reload(Page.ReloadOptions().setTimeout(timeoutMs.toDouble()).setWaitUntil(WaitUntilState.LOAD))
+    fun refresh(timeoutMs: Long, documentOnly: Boolean = false): Document = document {
+        page.reload(Page.ReloadOptions().setTimeout(timeoutMs.toDouble())
+            .setWaitUntil(if (documentOnly) WaitUntilState.COMMIT else WaitUntilState.LOAD))
     }
 
     fun at(origin: URI, path: String): Boolean {
@@ -41,7 +44,7 @@ class InstallationPage(tab: Page? = null) : BasePage(tab) {
 
     fun freshTab(): InstallationPage = InstallationPage(page.context().newPage())
 
-    fun captureTraffic(origin: URI): Traffic {
+    fun captureTraffic(origin: URI, auditMixedContent: Boolean = false): Traffic {
         val traffic = Traffic()
         fun add(url: String, type: String) {
             val uri = runCatching { URI(url) }.getOrNull()
@@ -53,8 +56,19 @@ class InstallationPage(tab: Page? = null) : BasePage(tab) {
         context.onResponse { response ->
             val uri = runCatching { URI(response.url()) }.getOrNull()
             if (uri != null && sameOrigin(origin, uri) && response.status() in 400..599) traffic.failedSameOrigin++
+            if (uri != null && response.status() == 200 &&
+                response.headers()["content-type"]?.substringBefore(';')?.trim()?.equals("text/event-stream", true) == true) {
+                traffic.sseResponses += Endpoint(uri.scheme, uri.host, uri.path.takeIf { it == NOTIFICATIONS }, "eventsource")
+            }
         }
         fun observe(tab: Page) {
+            if (auditMixedContent) {
+                val inspector = context.newCDPSession(tab)
+                inspector.on("Audits.issueAdded") { event ->
+                    if (event.getAsJsonObject("issue")?.get("code")?.asString == "MixedContentIssue") traffic.mixedContent++
+                }
+                inspector.send("Audits.enable")
+            }
             tab.onWebSocket { socket -> add(socket.url(), WEBSOCKET) }
             tab.onConsoleMessage { message ->
                 if (message.type() == "error") traffic.consoleErrors++
@@ -91,13 +105,14 @@ class InstallationPage(tab: Page? = null) : BasePage(tab) {
         } catch (error: PlaywrightException) {
             return Document(null, error = BROWSER_ERROR.find(error.message.orEmpty())?.value ?: NAVIGATION_ERROR)
         }
-        var first = response?.request()
-        while (true) first = first?.redirectedFrom() ?: break
-        val initial = if (first == response?.request()) response else first?.response()
+        val history = generateSequence(response?.request()) { it.redirectedFrom() }
+            .mapNotNull { it.response() }.toList()
+        val initial = history.lastOrNull() ?: response
         return Document(response?.status(), response?.url()?.let { URI(it).scheme == "https" } == true,
             response?.securityDetails()?.protocol, firstDocumentStatus = initial?.status(),
             firstDocumentHttps = initial?.url()?.let { URI(it).scheme == "https" } == true,
-            firstDocumentHsts = initial?.headerValue("strict-transport-security"))
+            firstDocumentHsts = initial?.headerValue("strict-transport-security"),
+            insecureDocumentStatuses = history.filter { URI(it.url()).scheme == "http" }.map { it.status() })
     }
 
     companion object {

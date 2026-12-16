@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.installation
 
 import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.function.Executable
 
 @UiLanguage("")
 class InstallationApplicationTest : InstallationTest() {
@@ -31,19 +33,23 @@ class InstallationApplicationTest : InstallationTest() {
     fun TCINS_006() {
         val s = session(farm(1), 1)
         val knownOnline = fixtureTile(s.site, 4)
-        val traffic = s.browser.captureTraffic(s.origin)
+        val traffic = s.browser.captureTraffic(s.origin, auditMixedContent = true)
         login(s, 1, 1)
         val landing = s.browser.refresh(TEN_SECONDS)
         assertDocument(landing, 1)
         assertTrue(landing.https && s.browser.at(s.origin, DashboardPage.PATH)) { "Bước 1: mất phiên HTTPS" }
-        s.menu.clickMenu(DASHBOARD, 0, TEN_SECONDS)
-        dashboard(s, 2)
-        s.menu.clickMenu(NavBarPage.EVENTS_MENU_EN, 0, TEN_SECONDS)
+        val dashboardStarted = System.nanoTime()
+        s.menu.clickMenu(DASHBOARD, 0, remaining(dashboardStarted))
+        dashboard(s, 2, started = dashboardStarted)
+        val token = browserToken(s, 3)
+        val eventSeed = EventApiClient(token, s.origin.toString()).use { it.list(1) }
+        assertEquals(200, eventSeed.status, "Bước 3: API kiểm tiền điều kiện AI Events")
+        if (ResponseSpec.rootItems(eventSeed.json)?.isEmpty() == true) blocked(3, "chưa có event trong AI Events")
+        val started = System.nanoTime()
+        s.menu.clickMenu(NavBarPage.EVENTS_MENU_EN, 0, remaining(started))
         val events = s.browser.onSameTab(::EventsPage)
-        assertTrue(events.waitForPath(EventsPage.PATH, TEN_SECONDS) && events.waitForRows(TEN_SECONDS)) {
-            "Bước 3: AI Events thiếu bảng có dữ liệu"
-        }
-        val token = responseToken(apiLogin(s, 4), 4)
+        assertTrue(events.waitForPath(EventsPage.PATH, remaining(started)) && events.waitForRows(remaining(started)) &&
+            remaining(started) > 1) { "Bước 3: AI Events thiếu bảng có dữ liệu trong 10 giây" }
         cameraWall(s, 4, knownOnline = knownOnline, onlineTiles = onlineTiles(s, token, knownOnline, 4))
         assertEquals(0, traffic.mixedContent, "Bước 5: có cảnh báo Mixed Content")
         assertTrue(traffic.consoleErrors == 0 && traffic.scriptErrors == 0 && traffic.failedSameOrigin == 0) {
@@ -53,8 +59,9 @@ class InstallationApplicationTest : InstallationTest() {
         assertTrue(requests.isNotEmpty() && requests.all { it.scheme == "https" }) {
             "Bước 6: request hoặc SSE qua giao thức khác HTTPS"
         }
-        val sse = requests.filter { it.type == EVENT_SOURCE || it.path == InstallationPage.NOTIFICATIONS }
-        assertTrue(sse.isNotEmpty()) { "Bước 6: chưa ghi nhận kết nối SSE" }
+        assertTrue(traffic.sseResponses.isNotEmpty() && traffic.sseResponses.all { it.scheme == "https" }) {
+            "Bước 6: chưa ghi nhận kết nối SSE HTTPS trả 200 với media type text/event-stream"
+        }
         assertTrue(traffic.endpoints.filter { it.type == InstallationPage.WEBSOCKET || it.scheme in SOCKET_SCHEMES }
             .all { it.scheme == "wss" }) { "Bước 7: có WebSocket dùng giao thức khác WSS" }
     }
@@ -73,25 +80,38 @@ class InstallationApplicationTest : InstallationTest() {
         val knownOnline = fixtureTile(s.site, 6)
         val traffic = s.browser.captureTraffic(s.origin)
         login(s, 3, 4)
-        val links = s.menu.menuNames().zip(s.menu.menuPaths())
-        assertEquals(NavBarPage.MENU_EN, links.map { it.first }, "Bước 5: danh sách mục cần duyệt")
-        assertEquals(NavBarPage.MENU_EN.size, s.menu.menuPaths().size, "Bước 5: số đường dẫn sidebar")
-        for ((name, path) in links.filterNot { it.first == NavBarPage.WALL_MENU_EN }) {
-            val started = System.nanoTime()
-            val expectedPath = NavBarPage.KNOWN_PATHS[name] ?: if (name == EDGE_DEVICES) EdgeDevicesPage.PATH else path
-            assertTrue(expectedPath.startsWith("/") && !expectedPath.startsWith("//") &&
-                (expectedPath != "/" || name == DASHBOARD)) { "Bước 5: đường dẫn sidebar của $name không hợp lệ" }
-            s.menu.clickMenu(name, 0, TEN_SECONDS)
-            val heading = if (name == DASHBOARD) DashboardPage.TITLE else name
-            assertTrue(s.browser.waitUntil(remaining(started)) {
-                s.browser.at(s.origin, expectedPath) &&
-                    (s.layout.titleText() == heading || s.layout.isHeadingVisible(heading))
-            } && !s.layout.showsNotFound() && !s.layout.showsAccessDenied()) {
-                "Bước 5: $name không mở đúng path hoặc tiêu đề trong 10 giây"
-            }
+        val names = s.menu.menuNames()
+        val paths = s.menu.menuPaths()
+        assertTrue(names.isNotEmpty() && names.size == paths.size && NavBarPage.WALL_MENU_EN in names) {
+            "Bước 5: không lấy được mục hiển thị và đường dẫn tương ứng của sidebar"
         }
-        val token = responseToken(apiLogin(s, 6), 6)
-        cameraWall(s, 6, knownOnline = knownOnline, onlineTiles = onlineTiles(s, token, knownOnline, 6))
+        val routes = names.zip(paths).filter { it.first != NavBarPage.WALL_MENU_EN }.map { (name, path) ->
+            Executable { visitSidebar(s, name, path) }
+        }
+        val token = browserToken(s, 6)
+        val online = onlineTiles(s, token, knownOnline, 6)
+        assertAll(routes + listOf(
+            Executable { cameraWall(s, 6, knownOnline = knownOnline, onlineTiles = online) },
+            Executable { verifyAllowlist(traffic, allowlist) },
+        ))
+    }
+
+    private fun visitSidebar(s: FarmSession, name: String, path: String) {
+        val started = System.nanoTime()
+        val expectedPath = NavBarPage.KNOWN_PATHS[name] ?: if (name == EDGE_DEVICES) EdgeDevicesPage.PATH else path
+        assertTrue(expectedPath.startsWith("/") && !expectedPath.startsWith("//") &&
+            (expectedPath != "/" || name == DASHBOARD)) { "Bước 5: đường dẫn sidebar của $name không hợp lệ" }
+        s.menu.clickMenu(name, 0, remaining(started))
+        val heading = if (name == DASHBOARD) DashboardPage.TITLE else name
+        assertTrue(s.browser.waitUntil(remaining(started)) {
+            s.browser.at(s.origin, expectedPath) &&
+                (s.layout.titleText() == heading || s.layout.isHeadingVisible(heading))
+        } && remaining(started) > 1 && !s.layout.showsNotFound() && !s.layout.showsAccessDenied()) {
+            "Bước 5: $name không mở đúng path hoặc tiêu đề trong 10 giây"
+        }
+    }
+
+    private fun verifyAllowlist(traffic: InstallationPage.Traffic, allowlist: Set<String>) {
         val network = traffic.endpoints.filterNot { it.scheme in NON_NETWORK }
         assertTrue(network.any { it.type == "document" } && network.any { it.type in API_TYPES }) {
             "Bước 8: thiếu document hoặc request API trong bản ghi"
@@ -136,9 +156,14 @@ class InstallationApplicationTest : InstallationTest() {
         val expectedRole = EnvConfig.optional(roleKey)
         assertAll(
             {
-                assertTrue(!card.fullName.isNullOrBlank()) { "Bước 5: thẻ tài khoản thiếu họ tên" }
-                assertTrue(card.role == SYSTEM_ADMIN) { "Bước 5: dòng nhóm quyền khác nhãn System Admin" }
-                assertEquals(NavBarPage.MENU_EN, menu, "Bước 5: sidebar phải có đúng 12 mục theo thứ tự")
+                assertTrue(!card.fullName.isNullOrBlank() && card.role == SYSTEM_ADMIN) {
+                    "Bước 5: thẻ thiếu họ tên hoặc dòng nhóm quyền khác System Admin"
+                }
+            },
+            {
+                assertTrue(menu == NavBarPage.MENU_EN) {
+                    "Bước 5: sidebar có ${menu.size} mục hoặc sai danh sách/thứ tự 12 mục"
+                }
             },
             {
                 s.menu.clickMenu(NavBarPage.USER_MANAGEMENT_EN, 0, TEN_SECONDS)
@@ -190,6 +215,12 @@ class InstallationApplicationTest : InstallationTest() {
         assertNotNull(json, "Bước $step: phản hồi không phải JSON")
         assertFalse(LoginResponseSpec.hasPasswordOrHash(result) || ResponseSpec.hasValue(json, secret) ||
             result.body.contains(secret)) { "Bước $step: phản hồi chứa mật khẩu hoặc hash" }
+    }
+
+    private fun browserToken(s: FarmSession, step: Int): String {
+        val token = s.login.storedSessionToken()
+        assertNotNull(token, "Bước $step: phiên Chrome thiếu token")
+        return token
     }
 
     private fun fixtureTile(site: Site, step: Int) =

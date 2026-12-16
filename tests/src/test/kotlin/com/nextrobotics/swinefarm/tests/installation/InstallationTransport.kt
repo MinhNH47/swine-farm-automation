@@ -123,7 +123,8 @@ internal object InstallationTransport {
         }
     }
 
-    private const val DUMMY_LOGIN = """{"username": "check_http", "password": "check_http"}"""
+    const val DUMMY_MARKER = "check_http"
+    private const val DUMMY_LOGIN = """{"username": "$DUMMY_MARKER", "password": "$DUMMY_MARKER"}"""
     private val IPV4 = Regex("""[0-9]+(?:\.[0-9]+){3}""")
     private val REFUSED = Regex("connection refused|actively refused", RegexOption.IGNORE_CASE)
     private val LOCAL_OPENSSL_ERROR = Regex(

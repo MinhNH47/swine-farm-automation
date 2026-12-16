@@ -156,15 +156,14 @@ abstract class InstallationTest : AppTest() {
         return expected
     }
 
-    protected fun dashboard(s: FarmSession, step: Int, charts: Boolean = false) {
-        val started = System.nanoTime()
+    protected fun dashboard(s: FarmSession, step: Int, charts: Boolean = false, started: Long = System.nanoTime()) {
         val dashboard = s.browser.onSameTab(::DashboardPage)
         val loaded = s.browser.waitUntil(remaining(started)) {
             dashboard.metrics().all { value -> value?.any(Char::isDigit) == true } &&
                 (!charts || dashboard.trendLineCount() > 0 && dashboard.cameraSectorCount() > 0 &&
                     dashboard.panelBoxes().all { it != null })
         }
-        assertTrue(s.browser.at(s.origin, DashboardPage.PATH) && loaded && !dashboard.hasLoadError()) {
+        assertTrue(s.browser.at(s.origin, DashboardPage.PATH) && loaded && remaining(started) > 1 && !dashboard.hasLoadError()) {
             "Bước $step: Dashboard thiếu số liệu hoặc có lỗi"
         }
     }

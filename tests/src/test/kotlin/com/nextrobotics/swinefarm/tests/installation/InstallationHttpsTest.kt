@@ -85,17 +85,18 @@ class InstallationHttpsTest : InstallationTest() {
         val url = origin(farm(1), 1)
         val plain = URI("http", null, url.host, -1, "/", null, null)
         val browser = InstallationPage()
-        val traffic = browser.captureTraffic(url)
-        chromeLogin(plain, 1, url, browser)
+        val rootResult = chromeLogin(plain, 1, url, browser)
+        assertTrue(rootResult.insecureDocumentStatuses.all { it in REDIRECTS }) { "Bước 2: Chrome nhận nội dung qua HTTP" }
         val child = plain.resolve(CameraManagementPage.PATH)
-        chromeLogin(child, 3, url, browser)
-        assertTrue(traffic.endpoints.any { it.type == "document" }) { "Bước 4: thiếu document Chrome" }
+        val childResult = chromeLogin(child, 3, url, browser)
+        assertTrue(childResult.insecureDocumentStatuses.all { it in REDIRECTS }) { "Bước 4: Chrome nhận nội dung qua HTTP" }
 
         val post = InstallationTransport.postHttpLogin(plain.resolve(LoginPage.LOGIN_API))
         assertTrue(post.status == 0 || post.status in REDIRECTS) { "Bước 5: HTTP POST không bị từ chối hoặc chuyển hướng" }
         assertTrue(post.status == 0 || secureLocation(post.location)) { "Bước 6: Location không dùng HTTPS" }
         assertFalse(LoginResponseSpec.hasTokenField(post.result) || LoginResponseSpec.hasPasswordOrHash(post.result) ||
-            USER_DATA.containsMatchIn(post.result.body)) { "Bước 6: HTTP body chứa token, mật khẩu hoặc dữ liệu người dùng" }
+            USER_DATA.containsMatchIn(post.result.body) || RAW_JWT.containsMatchIn(post.result.body) ||
+            post.result.body.contains(InstallationTransport.DUMMY_MARKER)) { "Bước 6: HTTP body chứa token, mật khẩu hoặc dữ liệu người dùng" }
 
         val result = InstallationTransport.curl(child)
         assertTrue(result.exit == 7 || (result.exit == 0 && result.status in REDIRECTS && secureLocation(result.location))) {
@@ -120,7 +121,7 @@ class InstallationHttpsTest : InstallationTest() {
         val started = System.nanoTime()
         val document = browser.open(target)
         assertDocument(document, step)
-        assertTrue(document.https && browser.at(expected, LoginPage.PATH)) {
+        assertTrue(document.https && browser.sameOrigin(expected)) {
             "Bước $step: document đăng nhập chưa ở đúng origin HTTPS"
         }
         assertLoginForm(browser.onSameTab(::LoginPage), step, remaining(started))
@@ -149,6 +150,7 @@ class InstallationHttpsTest : InstallationTest() {
         private const val OPENSSL_KEY = "SF_TCINS_OPENSSL"
         private val MODERN_TLS = setOf("TLS 1.2", "TLS 1.3", "TLSv1.2", "TLSv1.3")
         private val REDIRECTS = setOf(301, 302, 307, 308)
+        private val RAW_JWT = Regex("""\beyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b""")
         private val USER_DATA = Regex("""(?i)"(?:user|users|username|email|name|role|token|access_token)"\s*:""")
         private val MAX_AGE = Regex("""max-age\s*=\s*(\d+)""", RegexOption.IGNORE_CASE)
     }

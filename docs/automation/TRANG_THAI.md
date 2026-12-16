@@ -190,3 +190,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 Nhánh `fix/sidebar-login-expectations` cập nhật TCUXUI và TCLANG theo sidebar 12 mục, cùng đích đăng nhập của TCNAV_004–005. Đối chiếu đủ 78 TC_ID ba module với cột A. Lượt code có 7 Pass, 22 Fail, 0 Skip và 4 Blocked trên 33 ca. Web test còn AI Model Library. TCNAV_004 đạt và TCNAV_005 chờ camera để tạo event Seed. Kết quả từng nhóm và phạm vi rà tay TCLANG_019–020 ở [bàn giao sidebar](handoff/SIDEBAR_12_NAV_LOGIN.md).
 
 Review độc lập đạt về automation trên `749be74`. Cả 22 ca Fail tái hiện qua hai lượt chạy lại. Code và báo cáo review đã vào `integration/automation` cục bộ tại `fc2aa50`. [Review sidebar và đường dẫn đăng nhập](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md)
+
+## TCDASH · 16/12/2026 · fix/dash16
+
+38 hàm theo Testcases 152–192. Chưa có 029–031, 014–015 chỉ một phần. Chưa chạy nghiệp vụ. Xem handoff/TCDASH_1612.md. Đã bỏ DashboardSpec.missingKeys do I152 không còn yêu cầu danh sách khóa.

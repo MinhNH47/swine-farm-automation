@@ -10,10 +10,13 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 
 class DashboardPage(tab: Page? = null) : BasePage(tab) {
     enum class Panel(val en: String, val vi: String) {
-        TREND("Event Violations — Last 7 Days", "Sự kiện vi phạm — 7 ngày qua"),
+        TREND("Event Violations", "Sự kiện vi phạm"),
         LIVE("Critical Events — Live", "Sự kiện nghiêm trọng — Trực tiếp"),
         HEALTH("Camera Health", "Tình trạng camera"),
-        PIG("Pig In / Out — Last 10 Sessions", "Heo nhập / xuất — 10 lần gần nhất"),
+        PIG("Pig In / Out", "Heo nhập / xuất"),
+        BIO("Biosecurity", "An toàn sinh học"),
+        PPE("PPE Compliance", "Tuân thủ PPE"),
+        FACE("Face Monitoring", "Giám sát khuôn mặt"),
     }
 
     fun metricValues(labels: List<String>): List<String?> = labels.map { label ->
@@ -34,7 +37,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     private fun chart(title: String): Locator =
         page.getByText(title, Page.GetByTextOptions().setExact(true)).first().locator("xpath=../..")
 
-    data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>)
+    data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>, val severity: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String)
     data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
 
@@ -66,9 +69,46 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun contentText(): String = heading(TITLE).locator("xpath=../..").innerText()
 
-    fun contentEndsAtPanels(): Boolean = panel(Panel.PIG).evaluate(
-        "e => !e.parentElement.nextElementSibling && !e.nextElementSibling",
+    private fun period() = page.getByRole(AriaRole.COMBOBOX).first()
+
+    fun selectedPeriod(): String = period().evaluate(
+        "e => e.selectedOptions?.[0]?.textContent?.trim() ?? e.innerText.trim()"
+    ).toString()
+
+    fun periodOptions(): List<String> {
+        val native = period().locator("option")
+        if (native.count() > 0) return native.allTextContents().map(String::trim)
+        period().click()
+        return page.getByRole(AriaRole.OPTION).allInnerTexts().map(String::trim).also { page.keyboard().press("Escape") }
+    }
+
+    fun selectPeriod(label: String) {
+        if (period().locator("option").count() > 0) {
+            period().selectOption(com.microsoft.playwright.options.SelectOption().setLabel(label))
+        } else {
+            period().click()
+            page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true)).click()
+        }
+    }
+
+    fun tabHidden(): Boolean = page.evaluate("document.hidden") == true
+
+    fun hasHealthArea(): Boolean = panel(Panel.HEALTH).locator(".recharts-area").count() > 0
+
+    fun hasStackedTrend(): Boolean = trendLineCount() == 0 && stacked(Panel.TREND)
+
+    private fun stacked(item: Panel): Boolean = panel(item).evaluate(
+        """e => {
+            const series = [...e.querySelectorAll('.recharts-bar')];
+            const groups = series.map(s => [...s.querySelectorAll('.recharts-bar-rectangle')]);
+            return series.length > 1 && groups[0].length > 0 && groups.every(g =>
+                g.length === groups[0].length && g.every((b,i) =>
+                    Math.abs(b.getBoundingClientRect().x - groups[0][i].getBoundingClientRect().x) < 2));
+        }"""
     ) == true
+
+    fun remainingChartsVisible(): Boolean = panel(Panel.PIG).locator(".recharts-bar").count() == 2 &&
+        panel(Panel.BIO).locator(".recharts-line-curve").count() > 0 && stacked(Panel.PPE) && stacked(Panel.FACE)
 
     fun chartDates(panel: Panel = Panel.TREND, languageVi: Boolean = false): List<String> =
         panel(panel, languageVi).locator(X_TICKS).allTextContents()
@@ -125,18 +165,11 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     private fun trendPointY(index: Int): Double? = (panel(Panel.TREND).locator(".recharts-wrapper").evaluate(
         """(chart, index) => {
             const tick = chart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick text")[index];
-            const line = chart.querySelector(".recharts-line-curve");
-            if (!tick || !line) return null;
-            const chartTop = chart.getBoundingClientRect().top;
-            const targetX = new DOMPoint(Number(tick.getAttribute("x")), 0).matrixTransform(tick.getScreenCTM()).x;
-            const matrix = line.getScreenCTM();
-            let start = 0, end = line.getTotalLength();
-            for (let i = 0; i < 20; i++) {
-                const middle = (start + end) / 2;
-                if (line.getPointAtLength(middle).matrixTransform(matrix).x < targetX) start = middle;
-                else end = middle;
-            }
-            return line.getPointAtLength((start + end) / 2).matrixTransform(matrix).y - chartTop;
+            if (!tick) return null;
+            const x = tick.getBoundingClientRect().left + tick.getBoundingClientRect().width / 2;
+            const bars = [...chart.querySelectorAll('.recharts-bar-rectangle')]
+                .map(b => b.getBoundingClientRect()).filter(b => b.left <= x && x <= b.right && b.height > 0);
+            return bars.length ? Math.min(...bars.map(b => b.top)) - chart.getBoundingClientRect().top : null;
         }""",
         index,
     ) as? Number)?.toDouble()
@@ -155,10 +188,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             }""",
         ) == true
     }
-
-    fun trendContinuous(): Boolean =
-        panel(Panel.TREND).locator(".recharts-line-curve").getAttribute("d")
-            ?.count { it == 'M' || it == 'm' } == 1
 
     fun trendLineCount(): Int = panel(Panel.TREND).locator(".recharts-line-curve").count()
 
@@ -253,7 +282,8 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             if (pair.size != 2) return null
             pair[0] to (pair[1].replace(",", "").toIntOrNull() ?: return null)
         }
-        return TrendTooltip(lines.first(), total, breakdown)
+        val severity = breakdown.filterKeys { it in LEVELS }
+        return TrendTooltip(lines.first(), total, breakdown - LEVELS, severity)
     }
 
     private fun trendTooltip(index: Int, touch: Boolean): List<String> {
@@ -325,6 +355,10 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         const val DETAILS_VI = "Xem chi tiết sự kiện"
         const val LIVE_EMPTY = "No events in the last 24 hours"
         const val LIVE_EMPTY_VI = "Không có sự kiện trong 24 giờ qua"
+        const val WEEK = "7 days"
+        const val MONTHS = "6 months"
+        val MOBILE_TIME_VI = listOf("Thời gian hiển thị cảnh báo TB", "Thời gian xử lý sự kiện TB")
+        private val LEVELS = setOf("Critical", "High", "Medium", "Low")
         val LABELS = listOf("Active Cameras", "Offline Cameras", "Total Critical Events", "Pig In / Out")
         val LABELS_VI = listOf("Camera hoạt động", "Camera ngoại tuyến", "Tổng sự kiện nghiêm trọng", "Heo nhập / xuất")
         private val METRIC_NOTES = setOf("last 7 days", "In / Out", "7 ngày qua", "Nhập / Xuất")

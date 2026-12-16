@@ -103,7 +103,7 @@ abstract class EventsTestSupport : AppTest() {
         step: Int,
         description: String,
         camera: CameraFixture,
-        severity: String = WARNING,
+        severity: String = MEDIUM,
         type: String = PPE,
         time: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS),
         note: String? = null,
@@ -231,10 +231,11 @@ abstract class EventsTestSupport : AppTest() {
 
     protected companion object {
         const val PPE = "PPE"
-        const val WARNING = "Warning"
+        const val MEDIUM = "Medium"
         const val CRITICAL = "Critical"
         const val HIGH = "High"
-        const val INFO = "Info"
+        const val LOW = "Low"
+        val BOXES_EN = listOf("New Events", CRITICAL, MEDIUM, "False Positive Rate")
         const val NEW = "New"
         const val RESOLVED = EventsPage.RESOLVED
         const val FALSE_POSITIVE = EventsPage.FALSE_POSITIVE
@@ -264,6 +265,6 @@ abstract class EventsTestSupport : AppTest() {
         const val ORANGE = "#F54900"
         const val GREEN = "#00A63E"
         const val GRAY = "#99A1AF"
-        val SEVERITIES = listOf(CRITICAL, HIGH, WARNING, INFO)
+        val SEVERITIES = listOf(CRITICAL, HIGH, MEDIUM, LOW)
     }
 }

@@ -2,6 +2,19 @@
 
 Cập nhật 16/12/2026 · `integration/automation` có **11 module, 238 TC_ID**. Bản này bổ sung 11 ca TCINS trên nền `f87735d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
+## Nhánh fix/audit16 · 16/12/2026
+
+Chưa gộp vào integration/automation. Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm TCLOG_018 và 019 khi gồm manual. Dry-run và secretScan đạt. Chưa chạy nghiệp vụ.
+
+| Module | Phạm vi trên nhánh | Mốc kiểm tra |
+|---|---|---|
+| TCLOG | 001–032, 031 cũ chuyển thành 032 partial | 869cda4, 20d4933, review 0ade1c1 đạt R1–R4 |
+| TCEVT, TCUXUI, TCLANG, TCNAV | Medium/Low, chuông, nhãn và fixture | 869cda4, 20d4933 |
+| TCDASH, TCINS | 38 mã Dashboard 001–028 và 032–041. TCINS đổi kiểm biểu đồ | 56ebb01, 20d4933, d32545a, cần sửa tiếp |
+| TCEDG, TCNAV | 006–010, 012, 013, 015 Edge và 013, 015 Nav | c7916e0, d32545a, chờ môi trường cô lập |
+
+[Bàn giao](handoff/AUDIT16.md) · [Review phiên](handoff/REVIEW_AUDIT16.md) · [Review Dashboard, Edge và Navigation](handoff/REVIEW_DASH_EDGE_NAV_16.md)
+
 ## Module đã có code
 
 | Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |

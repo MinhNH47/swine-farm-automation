@@ -27,7 +27,7 @@ abstract class EventUxUiSupport : AppTest() {
     protected val bell = BellPanel()
     protected val events = EventsPage()
 
-    protected fun fixture(name: String, severity: String = WARNING, ts: String = TestDataFactory.nowVnIso()): EventPayload =
+    protected fun fixture(name: String, severity: String = MEDIUM, ts: String = TestDataFactory.nowVnIso()): EventPayload =
         TestDataFactory.eventPayload("TCUXUI $name $runId", severity, ts)
 
     protected fun publish(step: Int, event: EventPayload) {
@@ -135,14 +135,14 @@ abstract class EventUxUiSupport : AppTest() {
         const val NEW = "New"
         const val RESOLVED = "Resolved"
         const val FALSE_POSITIVE = "False Positive"
-        const val WARNING = "Warning"
+        const val MEDIUM = "Medium"
         const val HIGH = "High"
         const val CRITICAL = "Critical"
-        const val INFO = "Info"
+        const val LOW = "Low"
         const val LIVE_MS = 5_000
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
-        val NOTIFICATION_SEVERITIES = setOf(WARNING, HIGH, CRITICAL)
+        val NOTIFICATION_SEVERITIES = setOf(MEDIUM, HIGH, CRITICAL)
     }
 }

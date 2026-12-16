@@ -175,7 +175,7 @@ class EventsActionsTest : EventsTestSupport() {
                 { assertEquals(422, zero.status, "Bước 1: limit=0") },
                 { assertTrue(EventResponseSpec.noStackTrace(zero), "Bước 1: không có stack trace") },
                 { assertEquals(422, api.list(501).status, "Bước 2: limit=501") },
-                { assertEquals(422, api.list(mapOf("severity" to "Medium")).status, "Bước 3: mức Medium không hợp lệ") },
+                { assertEquals(422, api.list(mapOf("severity" to "Extreme")).status, "Bước 3: mức Extreme không hợp lệ") },
                 {
                     val valid = readList(4, api.list(500))
                     assertEquals(500, valid.limit, "Bước 4: limit bằng 500")
@@ -183,7 +183,7 @@ class EventsActionsTest : EventsTestSupport() {
                 },
                 {
                     val before = readList(5, api.list(1)).total
-                    val rejected = api.create(mapOf("eventType" to PPE, "severity" to WARNING))
+                    val rejected = api.create(mapOf("eventType" to PPE, "severity" to MEDIUM))
                     assertEquals(405, rejected.status, "Bước 5: POST không được hỗ trợ")
                     assertEquals(before, readList(5, api.list(1)).total, "Bước 5: POST không tạo event")
                 },
@@ -197,8 +197,8 @@ class EventsActionsTest : EventsTestSupport() {
     @DisplayName("TCEVT_019 Xác minh mở chi tiết bằng icon mắt và bằng mã sự kiện; quay lại bằng ← và nút Back giữ bộ lọc, sắp xếp, trang đang xem.")
     fun TCEVT_019() {
         openList(1)
-        val warning = serverList(1, "severity" to WARNING, "offset" to "0") { events.selectFilter(ALL_SEVERITY, WARNING) }
-        needs(1, warning.total >= 51, "Cần tối thiểu 51 event Warning")
+        val medium = serverList(1, "severity" to MEDIUM, "offset" to "0") { events.selectFilter(ALL_SEVERITY, MEDIUM) }
+        needs(1, medium.total >= 51, "Cần tối thiểu 51 event Medium")
         serverList(1, "sort" to "zone") { events.selectFilter(MOST_RECENT, SORT_ZONE) }
         serverList(1, "offset" to "50") { events.clickPage("2") }
         assertRestored(1)
@@ -209,7 +209,7 @@ class EventsActionsTest : EventsTestSupport() {
         assertColor(BLUE, navBar.menuBackground(EVENTS_MENU), "Bước 2: sidebar vẫn tô AI Events")
         detail.back()
         assertRestored(3)
-        needs(4, rows.size >= 2, "Cần thêm event Warning để trang 2 có dòng thứ hai")
+        needs(4, rows.size >= 2, "Cần thêm event Medium để trang 2 có dòng thứ hai")
         assertEquals(rows[1].id, events.rows()[1].id, "Bước 4: giữ dòng thứ hai của trang 2")
         events.codeAt(1)
         assertEquals(rows[1].id, detail.waitForDetail(10_000), "Bước 4: mã mở đúng event")
@@ -231,7 +231,7 @@ class EventsActionsTest : EventsTestSupport() {
         val total = count(1).total
         val document = events.documentIdentity()
         realtimeEvent(2, 3, "tu cap nhat 1", camera, CRITICAL, PPE, total + 1, listOf(baseline[0] + 1, baseline[1] + 1, baseline[2]))
-        realtimeEvent(4, 5, "tu cap nhat 2", camera, WARNING, PIG_COUNTING, total + 2, listOf(baseline[0] + 2, baseline[1] + 1, baseline[2] + 1))
+        realtimeEvent(4, 5, "tu cap nhat 2", camera, MEDIUM, PIG_COUNTING, total + 2, listOf(baseline[0] + 2, baseline[1] + 1, baseline[2] + 1))
         assertEquals(document, events.documentIdentity(), "Bước 5: cập nhật không tải lại")
     }
 
@@ -280,6 +280,7 @@ class EventsActionsTest : EventsTestSupport() {
         needs(1, EnvConfig.boolean("SF_TCEVT_EMPTY_ENV", false), "Cần môi trường riêng rỗng do dev dựng (SF_TCEVT_EMPTY_ENV)")
         openList(1)
         assertEquals(0, consoleErrors().size + pageErrors().size, "Bước 1: không lỗi Console")
+        assertEquals(BOXES_EN, events.metrics().map { it.label }, "Bước 2: tên và thứ tự bốn box")
         assertEquals(listOf("0", "0", "0", "—"), events.summaryValues(), "Bước 2: ba box 0 và tỷ lệ —")
         assertEquals(0, count(3).total, "Bước 3: tổng 0")
         assertTrue(events.isTableVisible() && events.rows().isEmpty(), "Bước 3: bảng rỗng")
@@ -320,8 +321,8 @@ class EventsActionsTest : EventsTestSupport() {
 
     private fun assertRestored(step: Int) {
         assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && events.waitUntil {
-            events.hasSelectedFilter(WARNING) && events.hasSelectedFilter(SORT_ZONE) && events.count()?.from == 51
-        }, "Bước $step: giữ Warning, Zone (A–Z) và trang 2")
+            events.hasSelectedFilter(MEDIUM) && events.hasSelectedFilter(SORT_ZONE) && events.count()?.from == 51
+        }, "Bước $step: giữ Medium, Zone (A–Z) và trang 2")
     }
 
     private fun realtimeEvent(publishStep: Int, observeStep: Int, description: String, camera: CameraFixture,

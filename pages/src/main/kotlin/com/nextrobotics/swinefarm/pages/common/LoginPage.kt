@@ -366,6 +366,8 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return button.getAttribute("data-state")?.let { it in setOf("active", "on", "checked") }
     }
 
+    fun activateTab() = page.bringToFront()
+
     fun newTab(): LoginPage = LoginPage(page.context().newPage())
 
     fun storedSessionToken(): String? = localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }

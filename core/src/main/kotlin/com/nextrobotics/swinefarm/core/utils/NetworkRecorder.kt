@@ -34,6 +34,11 @@ class NetworkRecorder {
     private val topLevelPaths = CopyOnWriteArrayList<String>()
     private val pendingMedia = mutableMapOf<Request, RequestStart>()
 
+    var unauthorizedCount = 0
+        private set
+    var basicChallenge = false
+        private set
+
     fun attach(page: Page) {
         page.onFrameNavigated { frame ->
             if (frame.parentFrame() == null) topLevelPaths += pathOf(frame.url())
@@ -44,6 +49,10 @@ class NetworkRecorder {
             starts += start
         }
         page.onResponse { response ->
+            if (response.status() == 401) {
+                unauthorizedCount++
+                if (response.headerValues("www-authenticate").any { BASIC.containsMatchIn(it) }) basicChallenge = true
+            }
             val request = response.request()
             pendingMedia.remove(request)?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
             entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType())
@@ -67,6 +76,8 @@ class NetworkRecorder {
     fun visitedPaths(): List<String> = topLevelPaths.toList()
 
     fun clear() {
+        unauthorizedCount = 0
+        basicChallenge = false
         starts.clear()
         entries.clear()
         topLevelPaths.clear()
@@ -74,6 +85,7 @@ class NetworkRecorder {
     }
 
     companion object {
+        private val BASIC = Regex("""(?:^|,)\s*Basic(?:\s|$)""", RegexOption.IGNORE_CASE)
         fun pathOf(url: String): String = runCatching { URI(url).path.orEmpty() }.getOrDefault("")
     }
 }

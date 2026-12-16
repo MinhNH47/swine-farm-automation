@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test
 @Tag("TCDASH")
 class DashboardCameraTest : DashboardTestSupport() {
     @Test
-    @Tag("TCDASH_028")
+    @Tag("TCDASH_033")
     @Tag("PerformanceCase")
-    @DisplayName("TCDASH_028 Tự cập nhật Dashboard sau khi thêm và xóa camera test")
-    fun TCDASH_028() {
+    @DisplayName("TCDASH_033 Tự cập nhật Dashboard sau khi thêm và xóa camera test")
+    fun TCDASH_033() {
         gated(2, "SF_DASH_CAMERA_SLOT", "Cần lượt riêng để thêm/xóa đúng camera test")
         val setup = cameraFixture()
         val token = tokenOf()
@@ -102,10 +102,10 @@ class DashboardCameraTest : DashboardTestSupport() {
     }
 
     private fun cameraFixture(): CameraWizardPage.CameraFixture {
-        val id = fixture(2, "SF_TEST_CAMERA_ID", "Dev cấp mã camera test dành riêng cho ca 028")
-        if (id != TEST_ID) blocked(2, "Dev cấp camera có mã khớp dữ liệu TCDASH_028")
+        val id = fixture(2, "SF_TEST_CAMERA_ID", "Dev cấp mã camera test dành riêng cho ca 033")
+        if (id != TEST_ID) blocked(2, "Dev cấp camera có mã khớp dữ liệu TCDASH_033")
         val name = fixture(2, "SF_TEST_CAMERA_NAME", "Dev cấp tên camera test")
-        if (name != TEST_NAME) blocked(2, "Dev cấp camera có tên khớp dữ liệu TCDASH_028")
+        if (name != TEST_NAME) blocked(2, "Dev cấp camera có tên khớp dữ liệu TCDASH_033")
         return CameraWizardPage.CameraFixture(
             name, id, "Văn phòng",
             fixture(3, "SF_DASH_CAMERA_VENDOR", "Dev cấp hãng camera, trường bắt buộc trong wizard"),

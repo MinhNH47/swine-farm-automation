@@ -53,20 +53,20 @@ class BellUxUiTest : EventUxUiSupport() {
 
     @Test
     @Tag("TCUXUI_014") @Tag("HappyCase")
-    @DisplayName("TCUXUI_014 Chuông chỉ đếm Critical, High, Warning và về 0 khi mở")
+    @DisplayName("TCUXUI_014 Chuông chỉ đếm Critical, High, Medium và về 0 khi mở")
     fun TCUXUI_014() {
         requireIsolatedFeed()
         loginAs()
         EventApiClient(tokenOf()).use { api ->
             resetUnread(api)
-            val info = fixture("dem Info", INFO)
-            publish(3, info)
+            val low = fixture("dem Low", LOW)
+            publish(3, low)
             assertStaysWithoutBadge(4)
-            val counted = listOf(WARNING, HIGH, CRITICAL).map { fixture("dem $it", it) }
+            val counted = listOf(MEDIUM, HIGH, CRITICAL).map { fixture("dem $it", it) }
             counted.forEachIndexed { i, event -> publish(i + 5, event) }
             assertBadge(8, "3")
             assertCount(9, 3, api.unreadCount())
-            val all = listOf(info) + counted
+            val all = listOf(low) + counted
             openEvents(10, *all.toTypedArray())
             all.forEach { assertEquals(NEW, events.fields(it.detectedObject).status, "Bước 10: status " + it.detectedObject) }
         }
@@ -206,7 +206,7 @@ class BellUxUiTest : EventUxUiSupport() {
     @DisplayName("TCUXUI_019 Thứ tự event và thao tác mở, đóng hộp chuông")
     fun TCUXUI_019() {
         loginAs()
-        val fixtures = listOf(WARNING, HIGH, CRITICAL).mapIndexed { i, severity ->
+        val fixtures = listOf(MEDIUM, HIGH, CRITICAL).mapIndexed { i, severity ->
             if (i > 0) waitBetweenEvents()
             fixture("ds " + (i + 1), severity).also { publish(1, it) }
         }
@@ -245,7 +245,7 @@ class BellUxUiTest : EventUxUiSupport() {
                 { assertEquals(ordered.map { it.detectedObject }, recent.take(3).map(EventResponseSpec::title), "Ba event đầu") },
                 { assertTrue(recent.all { EventResponseSpec.severity(it) in NOTIFICATION_SEVERITIES &&
                     EventResponseSpec.status(it)?.let { status -> status != FALSE_POSITIVE } == true },
-                    "Chỉ có Critical, High, Warning, không gồm False Positive") },
+                    "Chỉ có Critical, High, Medium, không gồm False Positive") },
                 { assertTrue(recent.zipWithNext().all { (a, b) ->
                     val time = EventResponseSpec.time(b)
                     time != null && EventResponseSpec.time(a)?.isBefore(time) == false
@@ -259,21 +259,21 @@ class BellUxUiTest : EventUxUiSupport() {
     @DisplayName("TCUXUI_020 Chấm mức độ, tiêu đề rút gọn, dòng phụ và giờ trong hộp chuông")
     fun TCUXUI_020() {
         loginAs()
-        val warning = fixture("dong Warning", WARNING)
-        publish(1, warning)
+        val medium = fixture("dong Medium", MEDIUM)
+        publish(1, medium)
         val high = fixture("dong High", HIGH)
         publish(1, high)
         val digits = (0..9).joinToString("")
         val critical = fixture("$LONG_TITLE $digits $digits", CRITICAL)
         publish(1, critical)
-        val ordered = arrayOf(critical, high, warning)
+        val ordered = arrayOf(critical, high, medium)
         bell.toggle()
         assertPanelRows(2, *ordered)
         val rows = bell.rows().take(3)
         assertAll("Bước 3",
             { assertTrue(bell.dotColor(critical.detectedObject)?.isRed == true, "Critical: chấm đỏ") },
             { assertTrue(bell.dotColor(high.detectedObject)?.isOrange == true, "High: chấm cam") },
-            { assertTrue(bell.dotColor(warning.detectedObject)?.isYellow == true, "Warning: chấm vàng") },
+            { assertTrue(bell.dotColor(medium.detectedObject)?.isYellow == true, "Medium: chấm vàng") },
         )
         assertTrue(bell.titleIsEllipsized(critical.detectedObject), "Bước 4: tiêu đề Critical phải hiện ellipsis trên một dòng")
         bell.toggle()
@@ -499,6 +499,6 @@ class BellUxUiTest : EventUxUiSupport() {
         private val FILTERS_EN = listOf("All Severity", "All Status")
         private val FILTERS_VI = listOf("Tất cả mức độ", "Tất cả trạng thái")
         private val STATUSES_VI = mapOf(NEW to "Mới", RESOLVED to "Đã giải quyết", FALSE_POSITIVE to "Báo động giả")
-        private val SEVERITY_VI = mapOf(CRITICAL to "Nghiêm trọng", HIGH to "Cao", WARNING to "Cảnh báo")
+        private val SEVERITY_VI = mapOf(CRITICAL to "Nghiêm trọng", HIGH to "Cao", MEDIUM to "Trung bình")
     }
 }

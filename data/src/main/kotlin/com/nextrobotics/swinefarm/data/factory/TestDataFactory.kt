@@ -15,14 +15,14 @@ object TestDataFactory {
     private val ISO_SECONDS = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
 
     const val DEFAULT_EVENT_TYPE = "PPE"
-    const val DEFAULT_SEVERITY = "Warning"
+    const val DEFAULT_SEVERITY = "Medium"
     const val DEFAULT_ZONE = "Văn phòng"
 
     /**
-     * Event test. Mặc định: loại `PPE`, mức `Warning`, khu vực `Văn phòng`, camera `SF_CAMERA_ID`.
+     * Event test. Mặc định: loại `PPE`, mức `Medium`, khu vực `Văn phòng`, camera `SF_CAMERA_ID`.
      *
      * @param detectedObject nên chứa mã chạy (`RunId`) để tìm lại event
-     * @param severity `Critical`, `High`, `Warning`, `Info`
+     * @param severity `Critical`, `High`, `Medium`, `Low`
      * @param ts thời điểm event; mặc định là bây giờ (giờ Việt Nam)
      */
     fun eventPayload(

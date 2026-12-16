@@ -9,12 +9,14 @@ import java.util.concurrent.TimeUnit
 internal object EdgeDockerReference {
     const val SSH_ALIAS_KEY = "SF_EDGE_SSH_ALIAS"
 
-    fun postgresStartedAt(expectedHost: String): Instant? {
+    enum class Container(val id: String) { POSTGRES("ai_camera_postgres"), PPE("ai_camera_ppe") }
+
+    fun startedAt(expectedHost: String, container: Container): Instant? {
         val alias = EnvConfig.optional(SSH_ALIAS_KEY)?.takeIf(SSH_ALIAS::matches) ?: return null
         val process = try {
             ProcessBuilder(
                 "ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-                "-o", "ConnectTimeout=5", alias, STARTED_AT_COMMAND,
+                "-o", "ConnectTimeout=5", alias, STARTED_AT_COMMAND + container.id,
             ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         } catch (_: IOException) {
             return null
@@ -32,5 +34,5 @@ internal object EdgeDockerReference {
     }
 
     private val SSH_ALIAS = Regex("""[A-Za-z0-9][A-Za-z0-9._-]*""")
-    private const val STARTED_AT_COMMAND = "hostname && docker inspect --format '{{.State.StartedAt}}' ai_camera_postgres"
+    private const val STARTED_AT_COMMAND = "hostname && docker inspect --format '{{.State.StartedAt}}' "
 }

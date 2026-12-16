@@ -105,6 +105,8 @@ abstract class BaseTest {
     protected fun startedRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.startedRequests()
 
     /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
+    protected fun basicChallengeInSession(): Boolean = DriverManager.session.network.basicChallenge
+
     protected fun apiCalls(): List<NetworkRecorder.Entry> = DriverManager.session.network.apiCalls()
 
     /** Request tải toàn trang (loại `document`) từ đầu test hoặc từ lần [clearNetwork] gần nhất. */

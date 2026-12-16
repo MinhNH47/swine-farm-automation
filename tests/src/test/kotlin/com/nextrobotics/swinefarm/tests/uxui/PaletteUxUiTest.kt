@@ -115,26 +115,26 @@ class PaletteUxUiTest : EventUxUiSupport() {
         loginAs()
         val critical = fixture("mau C", CRITICAL)
         val high = fixture("mau H", HIGH)
-        val warning = fixture("mau W", WARNING)
-        listOf(critical, high, warning).forEach { publish(1, it) }
-        openEvents(2, critical, high, warning)
+        val medium = fixture("mau M", MEDIUM)
+        listOf(critical, high, medium).forEach { publish(1, it) }
+        openEvents(2, critical, high, medium)
         events.setResolved(high.detectedObject)
         assertTrue(events.waitForStatus(high.detectedObject, RESOLVED), "Bước 3: thiếu trạng thái Resolved")
-        events.setFalsePositive(warning.detectedObject)
-        assertTrue(events.waitForStatus(warning.detectedObject, FALSE_POSITIVE), "Bước 4: thiếu trạng thái False Positive")
+        events.setFalsePositive(medium.detectedObject)
+        assertTrue(events.waitForStatus(medium.detectedObject, FALSE_POSITIVE), "Bước 4: thiếu trạng thái False Positive")
 
         assertEventBadge(5, critical.detectedObject, CRITICAL, "#FFE2E2", "#9F0712")
         assertEventBadge(5, high.detectedObject, HIGH, "#FFEDD4", "#9F2D00")
-        assertEventBadge(5, warning.detectedObject, WARNING, "#FEF9C2", "#894B00")
+        assertEventBadge(5, medium.detectedObject, MEDIUM, "#FEF9C2", "#894B00")
         assertEventBadge(6, critical.detectedObject, NEW, "#FEF2F2", "#C10007")
         assertEventBadge(6, high.detectedObject, RESOLVED, "#F0FDF4", "#008236")
-        assertEventBadge(6, warning.detectedObject, FALSE_POSITIVE, PAGE_BG, "#364153")
+        assertEventBadge(6, medium.detectedObject, FALSE_POSITIVE, PAGE_BG, "#364153")
         val state = events.resolvedButtonState(high.detectedObject)
         assertAll("Bước 7",
             { assertTrue(state.disabled, "Icon tick vẫn bấm được") },
             { assertTrue(near(state.opacity, EventsPage.DISABLED_OPACITY, 0.01), "Icon tick phải có opacity 0.4") },
         )
-        EventApiClient(tokenOf()).use { assertStatuses(8, it, critical to NEW, high to RESOLVED, warning to FALSE_POSITIVE) }
+        EventApiClient(tokenOf()).use { assertStatuses(8, it, critical to NEW, high to RESOLVED, medium to FALSE_POSITIVE) }
     }
 
     private fun assertEventBadge(step: Int, marker: String, label: String, background: String, text: String) {

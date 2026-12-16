@@ -8,6 +8,8 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
     /** GET /api/cameras */
     fun list(limit: Int = 500): ApiResult = get("/api/cameras", mapOf("limit" to limit))
 
+    fun restoreFixture(path: String, body: String): ApiResult = post(path, body)
+
     fun recordings(cameraId: String, date: LocalDate): ApiResult =
         get("/api/cameras/${pathSegment(cameraId)}/recordings", mapOf("date" to date))
 }

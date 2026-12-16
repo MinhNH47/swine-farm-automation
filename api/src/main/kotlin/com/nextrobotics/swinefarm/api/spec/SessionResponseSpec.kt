@@ -19,6 +19,9 @@ object SessionResponseSpec {
         result.json?.takeIf(JsonElement::isJsonObject)?.asJsonObject?.get("count")
             ?.takeIf(JsonElement::isJsonPrimitive)?.asJsonPrimitive?.isNumber == true
 
+    fun hasUnreadCountField(result: ApiResult): Boolean =
+        result.json?.takeIf(JsonElement::isJsonObject)?.asJsonObject?.get("count")?.isJsonNull == false
+
     fun hasPrivateData(result: ApiResult): Boolean {
         val json = result.json ?: return false
         return json.isJsonArray || (json.isJsonObject && DATA_FIELDS.any { key ->

@@ -117,3 +117,12 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 
 ## Đã bỏ
+
+
+
+GEN-07.17/18 dùng Medium và Low cho payload và giao diện. TCEVT_022 vẫn yêu cầu khóa API warningEvents.
+
+- Dashboard 16/12/2026 · PB-036 áp dụng theo I152 mới. Kiểm HTTP 200 và lỗi API khi tải lại. Không ràng buộc tên khóa cũ khi dev chưa chốt schema theo khoảng. Kiểm mapping TC theo nghiệp vụ trước khi dùng tag.
+
+## Edge và Navigation 16/12/2026
+Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác nhận cũ hoặc chạy song song trên cùng fixture. Xem handoff/TCEDG_TCNAV_16.md.

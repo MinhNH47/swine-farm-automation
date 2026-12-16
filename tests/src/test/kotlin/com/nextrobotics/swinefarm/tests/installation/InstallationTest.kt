@@ -160,7 +160,7 @@ abstract class InstallationTest : AppTest() {
         val dashboard = s.browser.onSameTab(::DashboardPage)
         val loaded = s.browser.waitUntil(remaining(started)) {
             dashboard.metrics().all { value -> value?.any(Char::isDigit) == true } &&
-                (!charts || dashboard.trendLineCount() > 0 && dashboard.cameraSectorCount() > 0 &&
+                (!charts || dashboard.hasStackedTrend() && dashboard.hasHealthArea() &&
                     dashboard.panelBoxes().all { it != null })
         }
         assertTrue(s.browser.at(s.origin, DashboardPage.PATH) && loaded && remaining(started) > 1 && !dashboard.hasLoadError()) {

@@ -62,6 +62,9 @@ object CameraListSpec {
 
     fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)
 
+    fun managementItems(result: ApiResult): List<ManagementCamera>? =
+        ResponseSpec.rootItems(result.json)?.map(::ManagementCamera)
+
     fun exposesPassword(result: ApiResult): Boolean = ResponseSpec.hasKeyMatching(result.json, PASSWORD_FIELD)
 
     private val CHANNEL_KEYS = listOf("nvrChannel", "channel", "channelNumber", "nvrChannelNumber")

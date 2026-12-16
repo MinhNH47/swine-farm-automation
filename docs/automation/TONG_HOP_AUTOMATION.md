@@ -16,6 +16,7 @@ Cập nhật 15/12/2026 · `integration/automation` có **10 module, 227 TC_ID**
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` | Có |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · gốc `f87735d` · [bàn giao](handoff/TCINS_001_011.md) | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -71,6 +72,7 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCUXUI · 14 ca sidebar | 08/12/2026 | Đạt | **1 / 13 / 0 / 0**. Web test còn mục AIM. 025 cần đúng Farm Manager và 033 còn lỗi reset sidebar sau F5. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
 | TCLANG · 16 ca liên quan | 08/12/2026 | Đạt | **5 / 8 / 0 / 3**. Web test còn mục AIM và các lỗi Console, đổi ngôn ngữ giữa tab, drawer. Chờ fixture MQTT và camera. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
 | TCNAV · 004–005 và hồi quy 008 | 08/12/2026 | Đạt | **1 / 1 / 0 / 1**. 004 Pass, 005 chờ event Seed, 008 Fail bước 2 trang 404. 006 chạy riêng Blocked do thiếu TTL test. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
+| TCINS · 001–011 | 16/12/2026 | Kết quả lượt code | **0 / 1 / 0 / 10** ở hai bộ lọc trên profile TEST. 009 Fail ở bước 5, 9. 007 Blocked chờ allowlist/camera. Chín ca chờ môi trường chính thức. | [Bàn giao TCINS](handoff/TCINS_001_011.md) |
 | TCLOG · 001–031 | 02/12/2026 | Cần sửa | **20 / 8 / 1 / 0** trên 29 ca chạy thường. 018 và 019 gắn `manual`. 026 còn `partial`, điểm R2. | [Review TCLOG lượt 3](handoff/REVIEW_TCLOG_N1_N5.md#lượt-3--commit-1cd04e3-02122026-1751-ict) |
 | TCUXUI · 001–012 | 02/12/2026 | Kết quả lượt code | **8 / 3 / 1 / 0** theo bản chạy nhóm 1. Ba ca 009, 010, 012 có cập nhật sau đó trong hồ sơ 013–035. | [Bàn giao nhóm 1](handoff/TCUXUI_N1.md), [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |
 | TCUXUI · 013–035 | 02/12/2026 | Kết quả lượt code | 4 Pass, 4 Fail, 15 ca chưa chạy end-to-end. Nhóm chuông chờ fixture event và lịch cô lập pipeline. | [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |

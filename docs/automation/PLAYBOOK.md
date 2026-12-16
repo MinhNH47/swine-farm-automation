@@ -106,6 +106,11 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-051] Khi test nhật ký Edge có thể chứa URL luồng chưa che, tắt toàn bộ artifact của phiên. Giữ nội dung nhật ký trong bộ nhớ; tệp Playwright tải xuống xóa sau khi đọc, kể cả khi assertion lỗi. Ghi HTTP status và số liệu kiểm, không đưa dòng log hoặc URL luồng vào báo cáo. Phạm vi TCEDG_010, 016–017, 020–021. Bằng chứng khảo sát 09/12/2026, GET nhật ký FaceID trả 200 và schema có ts, stream, text. SecretScan quét báo cáo của lượt chạy. Đọc từng dòng DOM vì message có thể tự chứa timestamp. Marker fixture phải nằm trong URL luồng đã che. Với Refresh, ghép response với request phát trong cửa sổ ngắn sau DOM click và trước poll kế tiếp của Services. Tách thời hạn phát request khỏi thời hạn chờ response.
 
+## Installation & Setup
+
+- [PB-054] Khởi động bộ ghi mạng trước điều hướng và đăng nhập, giữ qua các trang, ghi riêng request đã phát, WebSocket và cảnh báo mixed content. Khi test nhiều trại, dùng origin và context riêng. Gọi API cùng origin với token của từng phiên. Giữ mặc định xác thực TLS và tắt theo chuyển hướng khi kiểm phản hồi HTTP. Phân biệt OpenSSL cục bộ thiếu khả năng gửi ClientHello với alert từ máy chủ.
+- [PB-055] Test sự cố hạ tầng dùng thời điểm do Dev/IT xác nhận theo từng lượt. Cặp tệp ready/confirmed báo mốc dừng, tạo event và phục hồi. Tiếp tục quan sát hạ tầng trong thời gian chờ theo sheet. Kiểm phát video bằng khung hình giải mã và thời gian tiến, ghép event với camera và thời gian trong cùng cửa sổ. Lượt TEST ngày 16/12 đã kiểm chọn nhóm; bằng chứng LAN và Edge chờ [bàn giao TCINS](handoff/TCINS_001_011.md).
+
 ## Sidebar và đường dẫn sau đăng nhập
 
 - [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI và TCLANG. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được.

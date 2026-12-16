@@ -37,6 +37,14 @@ object ResponseSpec {
         return array.filter { it.isJsonObject }.map { it.asJsonObject }
     }
 
+    /** Mảng items tại gốc, với mọi phần tử là object. */
+    fun rootItems(json: JsonElement?): List<JsonObject>? {
+        val array = json?.takeIf { it.isJsonObject }?.asJsonObject?.get("items")
+            ?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        if (array.any { !it.isJsonObject }) return null
+        return array.map { it.asJsonObject }
+    }
+
     /** true khi [json] có giá trị chuỗi hoặc số (ở bất kỳ độ sâu nào) bằng [value]. */
     fun hasValue(json: JsonElement, value: String, ignoreCase: Boolean = false): Boolean =
         primitives(json).any { it.equals(value, ignoreCase) }

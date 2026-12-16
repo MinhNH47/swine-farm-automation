@@ -1,0 +1,208 @@
+package com.nextrobotics.swinefarm.tests.installation
+
+import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
+import com.nextrobotics.swinefarm.core.base.UiLanguage
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
+import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
+import com.nextrobotics.swinefarm.pages.common.InstallationPage
+import com.nextrobotics.swinefarm.pages.common.LoginPage
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.events.EventsPage
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
+
+@UiLanguage("")
+class InstallationApplicationTest : InstallationTest() {
+    @Test
+    @Tag("TCINS_006")
+    @Tag("EdgeCase")
+    @DisplayName("TCINS_006 · Tài nguyên, realtime và video camera chạy qua kết nối an toàn")
+    fun TCINS_006() {
+        val s = session(farm(1), 1)
+        val knownOnline = fixtureTile(s.site, 4)
+        val traffic = s.browser.captureTraffic(s.origin)
+        login(s, 1, 1)
+        val landing = s.browser.refresh(TEN_SECONDS)
+        assertDocument(landing, 1)
+        assertTrue(landing.https && s.browser.at(s.origin, DashboardPage.PATH)) { "Bước 1: mất phiên HTTPS" }
+        s.menu.clickMenu(DASHBOARD, 0, TEN_SECONDS)
+        dashboard(s, 2)
+        s.menu.clickMenu(NavBarPage.EVENTS_MENU_EN, 0, TEN_SECONDS)
+        val events = s.browser.onSameTab(::EventsPage)
+        assertTrue(events.waitForPath(EventsPage.PATH, TEN_SECONDS) && events.waitForRows(TEN_SECONDS)) {
+            "Bước 3: AI Events thiếu bảng có dữ liệu"
+        }
+        val token = responseToken(apiLogin(s, 4), 4)
+        cameraWall(s, 4, knownOnline = knownOnline, onlineTiles = onlineTiles(s, token, knownOnline, 4))
+        assertEquals(0, traffic.mixedContent, "Bước 5: có cảnh báo Mixed Content")
+        assertTrue(traffic.consoleErrors == 0 && traffic.scriptErrors == 0 && traffic.failedSameOrigin == 0) {
+            "Bước 5: Console có lỗi hoặc request nội bộ trả lỗi"
+        }
+        val requests = traffic.endpoints.filterNot { it.scheme in NON_NETWORK || it.type == InstallationPage.WEBSOCKET }
+        assertTrue(requests.isNotEmpty() && requests.all { it.scheme == "https" }) {
+            "Bước 6: request hoặc SSE qua giao thức khác HTTPS"
+        }
+        val sse = requests.filter { it.type == EVENT_SOURCE || it.path == InstallationPage.NOTIFICATIONS }
+        assertTrue(sse.isNotEmpty()) { "Bước 6: chưa ghi nhận kết nối SSE" }
+        assertTrue(traffic.endpoints.filter { it.type == InstallationPage.WEBSOCKET || it.scheme in SOCKET_SCHEMES }
+            .all { it.scheme == "wss" }) { "Bước 7: có WebSocket dùng giao thức khác WSS" }
+    }
+
+    @Test
+    @Tag("TCINS_007")
+    @Tag("SecurityPermissionCase")
+    @DisplayName("TCINS_007 · Host của tài nguyên và API thuộc allowlist của môi trường")
+    fun TCINS_007() {
+        val s = session(site(), 3)
+        val allowlistKey = s.site.key("ALLOWED_HOSTS")
+        val allowlist = requireValue(allowlistKey, 8).split(',').map { it.trim().lowercase() }.toSet()
+        require(allowlist.all { HOST.matches(it) } && s.origin.host.lowercase() in allowlist) {
+            "$allowlistKey cần danh sách hostname/IP cụ thể, gồm host web của môi trường"
+        }
+        val knownOnline = fixtureTile(s.site, 6)
+        val traffic = s.browser.captureTraffic(s.origin)
+        login(s, 3, 4)
+        val links = s.menu.menuNames().zip(s.menu.menuPaths())
+        assertEquals(NavBarPage.MENU_EN, links.map { it.first }, "Bước 5: danh sách mục cần duyệt")
+        assertEquals(NavBarPage.MENU_EN.size, s.menu.menuPaths().size, "Bước 5: số đường dẫn sidebar")
+        for ((name, path) in links.filterNot { it.first == NavBarPage.WALL_MENU_EN }) {
+            val started = System.nanoTime()
+            val expectedPath = NavBarPage.KNOWN_PATHS[name] ?: if (name == EDGE_DEVICES) EdgeDevicesPage.PATH else path
+            assertTrue(expectedPath.startsWith("/") && !expectedPath.startsWith("//") &&
+                (expectedPath != "/" || name == DASHBOARD)) { "Bước 5: đường dẫn sidebar của $name không hợp lệ" }
+            s.menu.clickMenu(name, 0, TEN_SECONDS)
+            val heading = if (name == DASHBOARD) DashboardPage.TITLE else name
+            assertTrue(s.browser.waitUntil(remaining(started)) {
+                s.browser.at(s.origin, expectedPath) &&
+                    (s.layout.titleText() == heading || s.layout.isHeadingVisible(heading))
+            } && !s.layout.showsNotFound() && !s.layout.showsAccessDenied()) {
+                "Bước 5: $name không mở đúng path hoặc tiêu đề trong 10 giây"
+            }
+        }
+        val token = responseToken(apiLogin(s, 6), 6)
+        cameraWall(s, 6, knownOnline = knownOnline, onlineTiles = onlineTiles(s, token, knownOnline, 6))
+        val network = traffic.endpoints.filterNot { it.scheme in NON_NETWORK }
+        assertTrue(network.any { it.type == "document" } && network.any { it.type in API_TYPES }) {
+            "Bước 8: thiếu document hoặc request API trong bản ghi"
+        }
+        val outside = network.filter { it.host !in allowlist || it.host in FORBIDDEN_HOSTS }
+        assertTrue(outside.isEmpty()) { "Bước 8: có ${outside.size} endpoint ngoài allowlist hoặc thuộc Google Fonts" }
+        assertTrue(traffic.consoleErrors == 0 && traffic.scriptErrors == 0 && traffic.failedSameOrigin == 0) {
+            "Bước 5–6: Console có lỗi hoặc request nội bộ trả lỗi"
+        }
+    }
+
+    @Test
+    @Tag("TCINS_009")
+    @Tag("HappyCase")
+    @DisplayName("TCINS_009 · Tài khoản System Admin khớp thẻ sidebar và hai API")
+    fun TCINS_009() {
+        val s = session(site(), 1)
+        val response = s.browser.open(s.origin.resolve(LoginPage.PATH))
+        requireNetworkResponse(response, 1)
+        assertTrue(s.browser.at(s.origin, LoginPage.PATH)) { "Bước 1: sai origin hoặc path login" }
+        assertLoginForm(s.login, 1)
+        assertTrue(!s.login.hasStoredToken() && s.login.languageStorage() == null) {
+            "Bước 1: phiên Chrome không có Local Storage sạch"
+        }
+        s.login.fillUsername(s.credentials.username)
+        assertTrue(s.login.usernameValue() == s.credentials.username) { "Bước 2: Username sai dữ liệu" }
+        s.login.fillPassword(s.credentials.password)
+        assertTrue(s.login.passwordLength() > 0 && s.login.fields().lastOrNull()?.type == "password") {
+            "Bước 3: ô Password rỗng hoặc không che ký tự"
+        }
+        val started = System.nanoTime()
+        s.login.submitByClick()
+        assertHome(s, 4, started)
+
+        s.browser.waitUntil(TEN_SECONDS) {
+            val current = s.menu.accountCard()
+            !current.fullName.isNullOrBlank() && !current.role.isNullOrBlank()
+        }
+        val card = s.menu.accountCard()
+        val menu = s.menu.menuNames()
+        val roleKey = s.site.key("ADMIN_ROLE")
+        val expectedRole = EnvConfig.optional(roleKey)
+        assertAll(
+            {
+                assertTrue(!card.fullName.isNullOrBlank()) { "Bước 5: thẻ tài khoản thiếu họ tên" }
+                assertTrue(card.role == SYSTEM_ADMIN) { "Bước 5: dòng nhóm quyền khác nhãn System Admin" }
+                assertEquals(NavBarPage.MENU_EN, menu, "Bước 5: sidebar phải có đúng 12 mục theo thứ tự")
+            },
+            {
+                s.menu.clickMenu(NavBarPage.USER_MANAGEMENT_EN, 0, TEN_SECONDS)
+                assertTrue(s.browser.waitUntil(TEN_SECONDS) { s.browser.at(s.origin, USERS_PATH) && s.layout.addUserVisible() }) {
+                    "Bước 6: không mở được User Management hoặc thiếu Add User"
+                }
+            },
+            { verifyAdminApi(s, card, expectedRole) },
+        )
+        if (expectedRole == null) blocked(7, "dev cần xác nhận giá trị role qua $roleKey")
+    }
+
+    private fun verifyAdminApi(s: FarmSession, card: NavBarPage.AccountCard, expectedRole: String?) {
+        val login = apiLogin(s, 7)
+        assertNoCredentials(login, s.credentials.password, 7)
+        val token = responseToken(login, 7)
+        val users = UserApiClient(token, s.origin.toString()).use { it.list() }
+        assertEquals(200, users.status, "Bước 8: GET /api/users")
+        assertNoCredentials(users, s.credentials.password, 8)
+
+        val profile = LoginResponseSpec.user(login)
+        val account = UserListSpec.installationAccount(users, s.credentials.username)
+        assertAll(
+            {
+                assertNotNull(profile, "Bước 7: thiếu user trong JSON")
+                assertTrue(profile.email == s.credentials.username && !profile.role.isNullOrBlank() &&
+                    (expectedRole == null || profile.role == expectedRole)) {
+                    "Bước 7: user.email hoặc user.role không khớp fixture System Admin"
+                }
+            },
+            {
+                assertNotNull(account, "Bước 8: API thiếu bản ghi email duy nhất")
+                assertTrue(!account.role.isNullOrBlank() && (expectedRole == null || account.role == expectedRole)) {
+                    "Bước 8: role không khớp fixture System Admin"
+                }
+            },
+            {
+                assertTrue(!card.fullName.isNullOrBlank() && profile?.name == card.fullName &&
+                    account?.fullName == card.fullName && card.role == SYSTEM_ADMIN &&
+                    profile?.role?.let { it.isNotBlank() && it == account?.role } == true) {
+                    "Bước 9: họ tên hoặc nhóm quyền trên hai API lệch thẻ tài khoản"
+                }
+            },
+        )
+    }
+
+    private fun assertNoCredentials(result: ApiResult, secret: String, step: Int) {
+        val json = result.json
+        assertNotNull(json, "Bước $step: phản hồi không phải JSON")
+        assertFalse(LoginResponseSpec.hasPasswordOrHash(result) || ResponseSpec.hasValue(json, secret) ||
+            result.body.contains(secret)) { "Bước $step: phản hồi chứa mật khẩu hoặc hash" }
+    }
+
+    private fun fixtureTile(site: Site, step: Int) =
+        CameraTile(requireValue(site.key("LIVE_CAMERA_NAME"), step), requireValue(site.key("LIVE_CAMERA_ZONE"), step))
+
+    companion object {
+        private const val DASHBOARD = "Dashboard"
+        private const val EDGE_DEVICES = "Edge Devices"
+        private const val EVENT_SOURCE = "eventsource"
+        private val NON_NETWORK = setOf("data", "blob")
+        private val SOCKET_SCHEMES = setOf("ws", "wss")
+        private val API_TYPES = setOf("xhr", "fetch", EVENT_SOURCE)
+        private val FORBIDDEN_HOSTS = setOf("fonts.googleapis.com", "fonts.gstatic.com")
+        private val HOST = Regex("""(?:[a-z0-9]+(?:[.-][a-z0-9]+)*|\[[a-f0-9:]+])""")
+    }
+}

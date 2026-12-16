@@ -176,6 +176,14 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun playAvailable(): Boolean = playButton().isVisible
     fun play() = playButton().click()
 
+    fun evidencePlaybackPosition(): Double? {
+        val video = evidence().locator("video").first()
+        return video.takeIf { it.isVisible }?.evaluate(
+            """e => !e.error && !e.paused && !e.ended && e.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+                e.videoWidth > 0 && e.getVideoPlaybackQuality().totalVideoFrames > 0 ? e.currentTime : null"""
+        )?.let { (it as? Number)?.toDouble() }
+    }
+
     fun playback(): Playback? {
         val video = evidence().locator("video").first()
         if (!video.isVisible) return null

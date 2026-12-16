@@ -5,7 +5,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BaseApiClient
 import com.nextrobotics.swinefarm.core.config.Credentials
 
-class AuthApiClient : BaseApiClient(token = null) {
+class AuthApiClient(targetOrigin: String? = null) : BaseApiClient(targetOrigin = targetOrigin) {
 
     /** `POST /api/auth/login` với body `{username, password}`. */
     fun login(credentials: Credentials): ApiResult =

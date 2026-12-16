@@ -8,7 +8,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.core.utils.CssColor
 
-class DashboardPage : BasePage() {
+class DashboardPage(tab: Page? = null) : BasePage(tab) {
     enum class Panel(val en: String, val vi: String) {
         TREND("Event Violations — Last 7 Days", "Sự kiện vi phạm — 7 ngày qua"),
         LIVE("Critical Events — Live", "Sự kiện nghiêm trọng — Trực tiếp"),

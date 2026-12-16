@@ -266,22 +266,27 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @DisplayName("TCDASH_034 Dashboard trong môi trường dữ liệu rỗng")
     fun TCDASH_034() {
         gated(1, "SF_DASH_EMPTY", "Dev cấp môi trường riêng rỗng camera, event và phiên đếm")
-        val pigEmpty = fixture(5, "SF_DASH_PIG_EMPTY_TEXT", "Dev xác nhận thông báo biểu đồ heo rỗng")
+        val labels = allLabels(false)
         openDashboard()
         assertAll(
             { assertTrue(dashboard.panelBoxes().all { it != null } && consoleErrors().isEmpty(), "Bước 1: Dashboard và Console") },
-            { assertEquals(listOf("0 / 0", "0", "0", "0 / 0"), metrics(2), "Bước 2: Bốn box khi rỗng") },
+            {
+                val values = dashboard.metrics(labels)
+                assertEquals(listOf("0 / 0", "0", "0", "0 / 0", "0", "0"), values.take(6), "Bước 2: sáu giá trị đếm")
+                assertTrue(values.takeLast(2).all { it in setOf("-", "—", "–") }, "Bước 2: hai ô thời gian phải là dấu gạch")
+            },
+            { dashboard.selectPeriod(DashboardPage.WEEK) },
             {
                 assertEquals(dayLabels(today()), dashboard.chartDates(), "Bước 3: Trục 7 ngày")
                 assertTrue((0..6).all { index -> dashboard.trendPoint(index)?.total == 0 }, "Bước 3: Bảy điểm phải có tổng 0")
             },
             { assertTrue(dashboard.liveCount() == 0 && dashboard.liveRows().isEmpty() &&
                 dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 4: Khối Live rỗng") },
-            { assertTrue(dashboard.pigBarCount() == 0 &&
-                dashboard.sectionHas(Panel.PIG, pigEmpty),
-                "Bước 5: Biểu đồ heo rỗng") },
-            { assertTrue(dashboard.cameraTotal() == 0 && dashboard.cameraSectorCount() == 0 &&
-                dashboard.panelText(Panel.HEALTH).none { "NaN" in it || "Infinity" in it }, "Bước 6: Camera Health rỗng") },
+            { assertEmptyCharts(5, dayLabels(today())) },
+            {
+                dashboard.selectPeriod(DashboardPage.MONTHS)
+                assertEmptyCharts(6, monthLabels(today()))
+            },
             { verifyEmptyApi() },
         )
         navBar.switchLanguage("VI")
@@ -295,6 +300,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @DisplayName("TCDASH_035 Chặn GET Dashboard rồi tải lại sau khi bỏ chặn")
     fun TCDASH_035() {
         openDashboard()
+        val timeLabels = allLabels(false).takeLast(2)
+        assertTrue(dashboard.metricBoxes(timeLabels).all { it != null }, "Bước 1: thiếu hai ô thời gian")
         val prior = metrics(1)
         if (critical(1) == 0 || pair(prior[0], 1).second == 0) blocked(1, "Cần camera và event hợp lệ trong 7 ngày")
         dashboard.setDashboardRequestBlocked(true)
@@ -309,7 +316,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
             assertTrue(apiCalls().none { it.path == DashboardApiClient.PATH && it.status >= 100 },
                 "Bước 4: Request bị chặn có response HTTP")
             assertTrue(dashboard.metrics().none { it in INVALID_METRICS } &&
-                !dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY) && !dashboard.pigShowsEmpty(),
+                !dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY) && !dashboard.showsEmptyData(),
                 "Bước 5: Hiện giá trị hoặc trạng thái rỗng thay cho lỗi")
             navBar.clickMenu(EVENTS_MENU)
             assertTrue(events.waitForPath(EventsPage.PATH) && layout.isBellVisible(), "Bước 6: AI Events và chuông phải dùng được")
@@ -322,6 +329,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
         dashboard.reload()
         assertTrue(dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.status == 200 } },
             "Bước 9: API chưa phục hồi")
+        assertTrue(dashboard.metricBoxes(timeLabels).all { it != null } && dashboard.remainingChartsVisible() &&
+            dashboard.hasStackedTrend(), "Bước 9: thiếu biểu đồ hoặc ô thời gian sau khi tải lại")
         assertEquals(prior, metrics(9), "Bước 9: Số bốn box phải phục hồi")
         assertTrue(!dashboard.hasLoadError() && dashboard.panelBoxes().all { it != null }, "Bước 9: Khối dữ liệu chưa phục hồi")
     }
@@ -336,6 +345,12 @@ class DashboardOverviewTest : DashboardTestSupport() {
         publish(3, seed)
         openDashboard(Role.OPERATOR)
         assertEquals("Operator", navBar.accountCard().role, "Bước 1: Nhóm quyền")
+        assertTrue(dashboard.metricBoxes(allLabels(false).takeLast(2)).all { it != null }, "Bước 2: thiếu ô thời gian")
+        for ((period, dates) in listOf(DashboardPage.MONTHS to monthLabels(today()), DashboardPage.WEEK to dayLabels(today()))) {
+            dashboard.selectPeriod(period)
+            assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == period && dashboard.chartDates() == dates },
+                "Bước 2: Operator không đổi được bộ lọc $period")
+        }
         val values = metrics(2)
         assertTrue(dashboard.panelBoxes().all { it != null }, "Bước 2: Operator thiếu biểu đồ hoặc Live")
         assertSeedRows(3, seed)
@@ -372,6 +387,13 @@ class DashboardOverviewTest : DashboardTestSupport() {
         val result = DashboardApiClient(token).use { it.overview() }
         assertEquals(401, result.status, "Bước $step: GET /api/dashboard")
         assertFalse(DashboardSpec.includesDashboardData(result), "Bước $step: Body lỗi chứa dữ liệu Dashboard")
+    }
+
+    private fun assertEmptyCharts(step: Int, labels: List<String>) {
+        Panel.entries.filter { it != Panel.LIVE }.forEach { item ->
+            assertTrue(dashboard.waitUntil { dashboard.chartDates(item) == labels }, "Bước $step: sai mốc ${item.en}")
+            assertTrue(dashboard.chartIsEmpty(item), "Bước $step: dữ liệu giả hoặc tràn khối ${item.en}")
+        }
     }
 
     private fun verifyEmptyApi() {

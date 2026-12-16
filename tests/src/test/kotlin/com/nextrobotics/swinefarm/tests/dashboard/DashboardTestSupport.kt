@@ -30,6 +30,8 @@ abstract class DashboardTestSupport : AppTest() {
     protected val layout = LayoutPage()
     protected val events = EventsPage()
 
+    protected fun monthLabels(end: LocalDate) = (5L downTo 0L).map { end.minusMonths(it).format(MONTH) }
+
     protected fun openDashboard(role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
         loginAs(role, waitForSidebar = !mobile)
         assertTrue(dashboard.waitForPath(DashboardPage.PATH), "Bước 1: Đăng nhập phải mở Dashboard")
@@ -186,6 +188,7 @@ abstract class DashboardTestSupport : AppTest() {
         TestDataFactory.vnIso(day.atTime(time).atZone(VN).toOffsetDateTime())
 
     companion object {
+        private val MONTH = DateTimeFormatter.ofPattern("MM/yyyy")
         const val CRITICAL = "Critical"
         const val HIGH = "High"
         const val MEDIUM = "Medium"

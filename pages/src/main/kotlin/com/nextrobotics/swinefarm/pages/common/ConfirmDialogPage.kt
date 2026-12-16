@@ -74,6 +74,7 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
         input().pressSequentially(value)
     }
 
+    fun confirmAction(action: String) = actionButton(action).click()
     fun actionEnabled(action: String): Boolean = actionButton(action).isEnabled
 
     fun actionLooksDisabled(action: String): Boolean =

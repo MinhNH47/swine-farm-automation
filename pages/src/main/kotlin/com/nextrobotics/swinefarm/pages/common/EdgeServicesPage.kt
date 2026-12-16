@@ -51,10 +51,30 @@ class EdgeServicesPage : BasePage() {
     fun rowData(service: String): Row = readRow(row(service))
     fun identityIsMonospaced(service: String): Boolean = usesMonospace(row(service).locator("td p.font-mono"))
     fun identityColor(service: String): CssColor.Rgba = colorOf(row(service).locator("td p.font-mono"), "color")
+    private fun statusBadge(service: String) = row(service).locator("td").nth(1).locator(":scope > span")
+    fun statusBorder(service: String): CssColor.Rgba = colorOf(statusBadge(service), "border-top-color")
+    fun stoppedDotIsRed(service: String): Boolean = statusBadge(service).locator("span:visible, i:visible")
+        .all().any { colorOf(it, "background-color").isRed }
+
+    fun spinnerRunning(service: String): Boolean = statusBadge(service).evaluate(
+        """e => [...e.querySelectorAll('svg, [class*="spin"]')].some(icon =>
+            icon.getBoundingClientRect().width > 0 && icon.getAnimations().some(a => a.playState === 'running'))"""
+    ) == true
+
+    fun logsEnabled(service: String): Boolean = serviceAction(service, LOGS_LABEL).isEnabled
+    fun restartDimmed(service: String): Boolean = serviceAction(service, RESTART_LABEL)
+        .evaluate("e => Number(getComputedStyle(e).opacity) < 1") == true
+
     fun statusColors(service: String): Pair<CssColor.Rgba, CssColor.Rgba> {
-        val status = row(service).locator("td").nth(1).locator(":scope > span")
+        val status = statusBadge(service)
         return colorOf(status, "background-color") to colorOf(status, "color")
     }
+
+    private fun startButton(service: String, label: String) = row(service).getByRole(
+        AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true),
+    )
+    fun startColor(service: String, label: String): CssColor.Rgba = colorOf(startButton(service, label), "color")
+    fun clickStart(service: String, label: String) = startButton(service, label).click()
 
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled

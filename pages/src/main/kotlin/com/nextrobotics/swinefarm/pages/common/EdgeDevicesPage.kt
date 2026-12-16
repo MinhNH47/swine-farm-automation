@@ -173,11 +173,31 @@ class EdgeDevicesPage : BasePage() {
     fun gaugeColors(metric: Metric): GaugeColors = gaugeColors(metricCard(metric), metricCard(metric).locator("p").nth(1))
 
     fun stoppedTitle(): String = stopped().locator("h2").innerText().removeSuffix(stoppedCount()).trim()
-    fun stoppedCount(): String = stopped().locator("h2 > span").innerText().trim()
+    private fun stoppedBadge() = stopped().locator("h2 > span")
+    fun stoppedCount(): String = stoppedBadge().innerText().trim()
+    fun stoppedText(): String = stopped().innerText()
+    fun stoppedBadgeColor(): CssColor.Rgba = colorOf(stoppedBadge(), "background-color")
+    private fun stoppedButton(label: String) = stopped().getByRole(AriaRole.BUTTON,
+        Locator.GetByRoleOptions().setName(label).setExact(true))
+    fun stoppedActionColor(label: String): CssColor.Rgba = colorOf(stoppedButton(label), "background-color")
+    fun clickStoppedAction(label: String) = stoppedButton(label).click()
+    fun viewServices() = stopped().getByText("View all services").click()
     fun stoppedMessage(): String = stopped().locator(":scope > p").innerText().trim()
     fun stoppedListIsEmpty(): Boolean = stopped().locator(":scope > :not(:first-child):not(p)").all().none { it.isVisible }
     fun viewAllServicesVisible(): Boolean = stopped().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions()
         .setName(Pattern.compile("^(View all services|Xem tất cả dịch vụ)$"))).isVisible
+
+    fun clickMetric(metric: Metric) = metricCard(metric).click()
+    fun warningLines(): List<String> = warnings().locator("li:visible").allInnerTexts()
+    fun warningsVisible(): Boolean = warnings().isVisible
+    private fun resourceLink() = warnings().getByText(VIEW_RESOURCES)
+    fun viewResources() = resourceLink().click()
+    fun warningHasLink(): Boolean = resourceLink().isVisible
+    fun warningColors(line: String): List<CssColor.Rgba> = listOf(
+        colorOf(warnings(), "background-color"), colorOf(warnings(), "border-top-color"),
+        colorOf(warnings().getByText(WARNING_TITLE), "color"),
+        colorOf(warnings().locator("li").filter(Locator.FilterOptions().setHasText(line)), "color"),
+    )
 
     fun warningCount(): Int = warnings().locator("li:visible").count()
 
@@ -309,7 +329,7 @@ class EdgeDevicesPage : BasePage() {
     private fun metricCard(metric: Metric): Locator = overviewMetrics().locator("button").filter(Locator.FilterOptions()
         .setHas(page.locator("p:first-of-type").filter(Locator.FilterOptions().setHasText(label(metric)))))
     private fun warnings(): Locator = root().locator("div:has(> svg.lucide-triangle-alert)").filter(Locator.FilterOptions()
-        .setHas(page.getByText("Resource warnings", Page.GetByTextOptions().setExact(true))))
+        .setHas(page.getByText(WARNING_TITLE, Page.GetByTextOptions().setExact(true))))
     private fun resourceSummary(name: String): Locator = resourceCard(name).locator("h2 + p").first()
     private fun chartLine(name: String): Locator = resourceCard(name).locator(".recharts-area-curve, .recharts-line-curve")
     private fun resourceCard(name: String): Locator = root().locator("section").filter(Locator.FilterOptions()
@@ -327,6 +347,8 @@ class EdgeDevicesPage : BasePage() {
     )
 
     companion object {
+        private const val VIEW_RESOURCES = "View Resources"
+        private const val WARNING_TITLE = "Resource warnings"
         const val PATH = "/edge-devices"
         const val MENU_EN = "Edge Devices"
         private const val REFRESH_TIMEOUT_MS = 20_000L

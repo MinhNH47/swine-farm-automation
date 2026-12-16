@@ -119,6 +119,10 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Đã bỏ
 
 
+
 GEN-07.17/18 dùng Medium và Low cho payload và giao diện. TCEVT_022 vẫn yêu cầu khóa API warningEvents.
 
 - Dashboard 16/12/2026 · PB-036 áp dụng theo I152 mới. Kiểm HTTP 200 và lỗi API khi tải lại. Không ràng buộc tên khóa cũ khi dev chưa chốt schema theo khoảng. Kiểm mapping TC theo nghiệp vụ trước khi dùng tag.
+
+## Edge và Navigation 16/12/2026
+Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác nhận cũ hoặc chạy song song trên cùng fixture. Xem handoff/TCEDG_TCNAV_16.md.

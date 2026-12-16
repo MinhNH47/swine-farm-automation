@@ -125,7 +125,6 @@ class DashboardTrendTest : DashboardTestSupport() {
         }
     }
 
-    private fun monthLabels(end: LocalDate) = (5L downTo 0L).map { end.minusMonths(it).format(MONTH) }
 
     @Test
     @Tag("TCDASH_016")
@@ -318,7 +317,6 @@ class DashboardTrendTest : DashboardTestSupport() {
     }
 
     companion object {
-        private val MONTH = java.time.format.DateTimeFormatter.ofPattern("MM/yyyy")
         private val DAY = Regex("""\b\d{2}/\d{2}\b""")
     }
 }

@@ -320,8 +320,25 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         if (blocked) page.route(DASHBOARD_ROUTE) { it.abort("blockedbyclient") } else page.unroute(DASHBOARD_ROUTE)
     }
 
-    fun pigShowsEmpty(): Boolean =
-        panel(Panel.PIG).getByText(PIG_EMPTY).filter(Locator.FilterOptions().setVisible(true)).count() > 0
+    fun chartIsEmpty(item: Panel): Boolean = panel(item).evaluate(
+        """e => {
+            const bars = [...e.querySelectorAll('.recharts-bar-rectangle')];
+            if (e.scrollWidth > e.clientWidth + 1 || /NaN|Infinity|undefined/.test(e.innerText)) return false;
+            if (bars.length) return bars.every(b => b.getBoundingClientRect().height <= 1);
+            const dots = [...e.querySelectorAll('.recharts-line-dot')];
+            if (dots.length) {
+                const baseline = e.querySelector('.recharts-xAxis .recharts-cartesian-axis-line');
+                return !!baseline && dots.every(d => Math.abs(Number(d.getAttribute('cy')) - Number(baseline.getAttribute('y1'))) <= 1);
+            }
+            return !e.querySelector('.recharts-area-area, .recharts-area-curve, .recharts-dot, .recharts-line-curve');
+        }"""
+    ) == true
+
+    fun showsEmptyData(): Boolean = Panel.entries.filter { it != Panel.HEALTH }.any { item ->
+        val block = panel(item)
+        block.isVisible && (block.getByText(EMPTY_MESSAGE).first().isVisible ||
+            (item != Panel.LIVE && chartDates(item).isNotEmpty() && chartIsEmpty(item)))
+    }
 
     fun hasLoadError(): Boolean = page.getByText(LOAD_ERROR).filter(Locator.FilterOptions().setVisible(true)).count() > 0
 
@@ -365,7 +382,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         private val LIVE_COUNT = Regex("""(\d+) (?:events in the last 24 hours|sự kiện trong 24 giờ qua)""")
         private val HEALTH_COUNT = Regex("""^[\d,]+(?=\s+\(|$)""")
         private val PERCENT = Regex("""\d+(?:\.\d+)?%""")
-        private val PIG_EMPTY = java.util.regex.Pattern.compile("^(No|There are no) .*", java.util.regex.Pattern.CASE_INSENSITIVE)
+        private val EMPTY_MESSAGE = java.util.regex.Pattern.compile("^(No|There are no) .*", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val LOAD_ERROR = java.util.regex.Pattern.compile("^(?:Failed to load|Unable to load|Could not load|Error loading).*(?:dashboard|data)", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val PAGINATION = java.util.regex.Pattern.compile("^(?:Next|Previous|Load more|Page \\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE)
         private const val CAMERA = "Camera"

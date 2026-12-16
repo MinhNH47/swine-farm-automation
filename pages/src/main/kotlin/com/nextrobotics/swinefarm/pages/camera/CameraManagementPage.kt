@@ -345,6 +345,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun actionPositions(): Pair<BoundingBox?, BoundingBox?> = boxOf(cancelButton()) to boxOf(confirmButton())
 
+    fun confirmDelete() = confirmButton().click()
     fun cancelDelete() = cancelButton().click()
 
     private fun style(button: Locator): ButtonStyle {

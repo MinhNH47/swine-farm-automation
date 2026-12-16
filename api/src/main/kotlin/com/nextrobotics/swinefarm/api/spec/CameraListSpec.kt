@@ -60,6 +60,12 @@ object CameraListSpec {
         fun hasField(name: String): Boolean = fields.has(name)
     }
 
+    fun matchesRestoreFixture(body: String, id: String, name: String): Boolean {
+        val fields = runCatching { com.google.gson.JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return false
+        return fields.text("cameraId") == id && fields.text("name") == name &&
+            !ResponseSpec.hasKeyMatching(fields, PASSWORD_FIELD)
+    }
+
     fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)
 
     fun managementItems(result: ApiResult): List<ManagementCamera>? =

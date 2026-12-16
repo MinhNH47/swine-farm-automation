@@ -1,10 +1,10 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 16/12/2026 · `integration/automation` có **11 module, 238 TC_ID**. Bản này bổ sung 11 ca TCINS trên nền `f87735d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 16/12/2026 · `integration/automation` có **11 module, 241 TC_ID**. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Nhánh fix/audit16 · 16/12/2026
 
-Chưa gộp vào integration/automation. Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm TCLOG_018 và 019 khi gồm manual. Dry-run và secretScan đạt. Chưa chạy nghiệp vụ.
+Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm TCLOG_018 và 019 khi gồm manual. Dry-run và secretScan đạt. Chưa chạy nghiệp vụ.
 
 | Module | Phạm vi trên nhánh | Mốc kiểm tra |
 |---|---|---|
@@ -19,17 +19,17 @@ Chưa gộp vào integration/automation. Bản code d32545a có 241 TC_ID duy nh
 
 | Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |
 |---|---|---:|---|---|
-| TCLOG · Đăng nhập và phiên | `TCLOG_001–031` | 31 | `tclog-n2-n5` · `1cd04e3` | Có |
-| TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–035` | 35 | `integration/automation` · `749be74` | Có |
-| TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` | Có |
-| TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` | Có |
-| TCDASH · Dashboard | `TCDASH_001–036` | 36 | `tcdash` · `49dc019` | Có |
-| TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` | Có |
+| TCLOG · Đăng nhập và phiên | `TCLOG_001–032` | 32 | `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) | Có |
+| TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–035` | 35 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
+| TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
+| TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
+| TCDASH · Dashboard | `TCDASH_001–028`, `TCDASH_032–041` | 38 | `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
+| TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` · `fix/audit16` (`01ba19d`) | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
-| TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` | Có |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` | Có |
+| TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` · `fix/audit16` (`01ba19d`) | Có |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · `fix/audit16` (`01ba19d`) | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 

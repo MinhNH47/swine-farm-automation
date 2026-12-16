@@ -1,5 +1,9 @@
 # Review AUDIT16
 
+Kết luận mới nhất: **Đạt** trong phạm vi sửa R1–R4 trên `20d4933`. Chi tiết ở cuối.
+
+## Lượt 1
+
 Commit: 869cda4668766014408f575d64fb8e1b6c83d835 · 16/12/2026 · Kết luận: Cần sửa
 
 ## Kết quả chạy
@@ -36,3 +40,16 @@ Phân biệt kiểm kiểu dữ liệu thành công với kiểm không lộ d�
 ## Việc tiếp theo cho ChatGPT
 
 Xử lý R1–R4 rồi review hash mới. Giữ công việc thủ công ở TCLOG_019 bước 12 và TCLOG_032. Chưa kết luận Pass nghiệp vụ.
+
+## Lượt 2 · Đạt
+
+Commit: 20d4933dfcbecd8cd49d35f9f68750723d4467c5 · 16/12/2026 · Phạm vi R1–R4
+
+| Mã | Kết quả đối chiếu lại |
+|---|---|
+| R1 | LoginSessionTest.kt:616–620 chuyển sang Events ở phút lẻ, Dashboard ở phút chẵn. TTL lẻ có thêm lượt về Events trước mốc T−30 giây. |
+| R2 | LoginSessionTest.kt:630–631 kiểm cờ Basic toàn phiên và riêng tab A. DriverManager.kt:192–199 gắn bộ ghi chung vào từng tab của context, bao gồm tab B. |
+| R3 | LoginSessionTest.kt:783–788 kiểm cả đường dẫn và thông báo hết phiên khi chờ mốc chưa hết hạn. |
+| R4 | LoginSessionTest.kt:714 và SessionResponseSpec.kt:22–23 loại mọi count khác null, gồm cả chuỗi số, khi kiểm token đã thu hồi. |
+
+Chạy lại trên worktree detached đúng 20d4933 với bộ lọc và lệnh lượt 1. Gradle build thành công, dry-run thu đủ 124 mã, quét tự động và `:tests:secretScan` riêng đều đạt với 4 khóa. Không chạy app. Kết luận này chỉ áp dụng cho bốn lỗi code, chưa xác nhận nghiệp vụ trên môi trường QA. Vẫn cần dev trả TTL và kiểm tay Chrome Password Manager.

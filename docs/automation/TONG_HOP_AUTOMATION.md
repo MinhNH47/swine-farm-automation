@@ -29,7 +29,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` · `fix/audit16` (`01ba19d`) | Có |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · `fix/audit16` (`01ba19d`). [Rà 17/12](handoff/TCINS_001_011.md) trên `fix/tcins17` từ `d7c9352`, compile và dry-run 11 mã, chưa chạy nghiệp vụ. | Có bản 16/12, bản sửa 17/12 chưa gộp |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · `fix/audit16` (`01ba19d`). [Rà 17/12](handoff/TCINS_001_011.md) trên `fix/tcins17` từ `d7c9352` · code `ac963f0` · [review Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`. Compile, dry-run và quét quy tắc đạt. Chưa chạy nghiệp vụ. | Có bản 16/12, bản sửa 17/12 chưa gộp |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -79,6 +79,8 @@ Compile, dry run và `:tests:secretScan` đạt ngày 08/12/2026. Bản gộp gi
 - **Smoke** TCLOG_003, TCNAV_004 và TCLANG_012 Pass. TCUXUI_029 Fail bước 5 do sidebar dư mục. TCDASH_001 Fail bước 7 và 9 do Console và tên trường API.
 
 ## Kết quả đã ghi nhận
+
+TCINS ngày 17/12/2026 chỉ kiểm cục bộ. Hai lượt code và review đều chọn 11/11 mã theo package và tag, secretScan đạt với 0 khóa mật khẩu. Kết quả nghiệp vụ ngày 16/12 bên dưới chỉ áp dụng cho bản cũ. G37/I37 vẫn yêu cầu 12 mục theo thứ tự, chờ Rin chốt trước khi thêm Đánh giá hệ thống.
 
 Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận review áp dụng cho code ở hash trong báo cáo. Khi phạm vi trùng nhau, dùng kết quả của ngày chạy mới nhất.
 

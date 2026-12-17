@@ -79,7 +79,10 @@ class InstallationApplicationTest : InstallationTest() {
         }
         val knownOnline = fixtureTile(s.site, 6)
         val traffic = s.browser.captureTraffic(s.origin)
-        login(s, 3, 4)
+        login(s, 3, 4, DashboardPage.PATH)
+        assertTrue(s.browser.waitUntil(TEN_SECONDS) { s.menu.menuIsAvailable(NavBarPage.USER_MANAGEMENT_EN) }) {
+            "Bước 5: sidebar chưa tải quyền System Admin"
+        }
         val names = s.menu.menuNames()
         val paths = s.menu.menuPaths()
         assertTrue(names.isNotEmpty() && names.size == paths.size && NavBarPage.WALL_MENU_EN in names) {
@@ -101,12 +104,13 @@ class InstallationApplicationTest : InstallationTest() {
         val expectedPath = NavBarPage.KNOWN_PATHS[name] ?: if (name == EDGE_DEVICES) EdgeDevicesPage.PATH else path
         assertTrue(expectedPath.startsWith("/") && !expectedPath.startsWith("//") &&
             (expectedPath != "/" || name == DASHBOARD)) { "Bước 5: đường dẫn sidebar của $name không hợp lệ" }
+        // Tên mục và tiêu đề trang có thể khác nhau. Khi đổi route, loại tiêu đề cũ còn trên DOM.
+        val previousTitle = if (s.browser.at(s.origin, expectedPath)) null else s.layout.titleText()
         s.menu.clickMenu(name, 0, remaining(started))
-        val heading = if (name == DASHBOARD) DashboardPage.TITLE else name
-        assertTrue(s.browser.waitUntil(remaining(started)) {
-            s.browser.at(s.origin, expectedPath) &&
-                (s.layout.titleText() == heading || s.layout.isHeadingVisible(heading))
-        } && remaining(started) > 1 && !s.layout.showsNotFound() && !s.layout.showsAccessDenied()) {
+        assertTrue(s.browser.waitForPath(expectedPath, remaining(started)) &&
+            s.layout.waitForTitleChange(previousTitle, remaining(started)) &&
+            s.browser.at(s.origin, expectedPath) && (name != DASHBOARD || s.layout.titleText() == DashboardPage.TITLE) &&
+            !s.layout.showsNotFound() && !s.layout.showsAccessDenied() && remaining(started) > 1) {
             "Bước 5: $name không mở đúng path hoặc tiêu đề trong 10 giây"
         }
     }

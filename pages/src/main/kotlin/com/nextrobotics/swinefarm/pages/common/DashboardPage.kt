@@ -62,6 +62,19 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun panelBoxes(languageVi: Boolean = false) = Panel.entries.map { boxOf(panel(it, languageVi)) }
 
+    /** Chỉ kiểm trạng thái hiển thị. Mốc chưa có mẫu có thể để trống dù trục đã vẽ. */
+    fun chartsReady(): Boolean = Panel.entries.filterNot { it == Panel.LIVE }.all { item ->
+        val block = panel(item)
+        if (!block.isVisible || block.locator("[aria-busy=true]:visible, [role=progressbar]:visible").count() > 0) {
+            return@all false
+        }
+        val lines = block.allInnerTexts().flatMap(String::lines).map(String::trim)
+        if (lines.any { INVALID_CHART.containsMatchIn(it) }) return@all false
+        val values = block.locator(".recharts-yAxis text:visible, .recharts-label:visible").allTextContents()
+        values.any { label -> label.any(Char::isDigit) } || lines.any { EMPTY_CHART.matches(it) } ||
+            (item == Panel.HEALTH && block.locator("$X_TICKS:visible").count() > 0)
+    }
+
     fun panelText(panel: Panel, languageVi: Boolean = false): List<String> = panel(panel, languageVi).visibleLines()
 
     fun sectionHas(panel: Panel, text: String, languageVi: Boolean = false): Boolean =
@@ -383,6 +396,8 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         private val HEALTH_COUNT = Regex("""^[\d,]+(?=\s+\(|$)""")
         private val PERCENT = Regex("""\d+(?:\.\d+)?%""")
         private val EMPTY_MESSAGE = java.util.regex.Pattern.compile("^(No|There are no) .*", java.util.regex.Pattern.CASE_INSENSITIVE)
+        private val EMPTY_CHART = Regex("""(?:No (?:data|samples|records|cameras)\b.*|[—–-])""", RegexOption.IGNORE_CASE)
+        private val INVALID_CHART = Regex("""\b(?:NaN|Infinity|undefined|Loading)\b""", RegexOption.IGNORE_CASE)
         private val LOAD_ERROR = java.util.regex.Pattern.compile("^(?:Failed to load|Unable to load|Could not load|Error loading).*(?:dashboard|data)", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val PAGINATION = java.util.regex.Pattern.compile("^(?:Next|Previous|Load more|Page \\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE)
         private const val CAMERA = "Camera"

@@ -108,6 +108,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Installation & Setup
 
+- [PB-056] Với TCINS_006–008, dùng một mốc 10 giây cho thao tác và nội dung đích. Khi bỏ chờ màu menu, bỏ hẳn lời gọi chờ vì timeout bằng 0 của Playwright có thể chờ vô hạn. Khi đổi route, kiểm H1 mới trong vùng nội dung. Tên menu có thể khác H1. Biểu đồ Camera Health được phép có mốc chưa có mẫu. Xem [kiểm HTML cục bộ ngày 17/12](handoff/TCINS_001_011.md).
+
 - [PB-054] Khởi động bộ ghi mạng trước điều hướng và đăng nhập, giữ qua các trang, ghi riêng request đã phát, WebSocket và cảnh báo mixed content. Khi test nhiều trại, dùng origin và context riêng. Gọi API cùng origin với token của từng phiên. Giữ mặc định xác thực TLS và tắt theo chuyển hướng khi kiểm phản hồi HTTP. Phân biệt OpenSSL cục bộ thiếu khả năng gửi ClientHello với alert từ máy chủ.
 - [PB-055] Test sự cố hạ tầng dùng thời điểm do Dev/IT xác nhận theo từng lượt. Cặp tệp ready/confirmed báo mốc dừng, tạo event và phục hồi. Tiếp tục quan sát hạ tầng trong thời gian chờ theo sheet. Kiểm phát video bằng khung hình giải mã và thời gian tiến, ghép event với camera và thời gian trong cùng cửa sổ. Lượt TEST ngày 16/12 đã kiểm chọn nhóm; bằng chứng LAN và Edge chờ [bàn giao TCINS](handoff/TCINS_001_011.md).
 

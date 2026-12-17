@@ -134,8 +134,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return range.locator("option:checked").innerText().trim() == ALL_TIME
     }
 
-    fun chooseMostRecent() {
+    fun chooseMostRecent(): Boolean {
         selectWithOption(RECENT).selectOption(SelectOption().setLabel(RECENT))
+        return hasSelectedFilter(RECENT)
     }
 
     /** Tìm theo mô tả của lượt chạy trong bảng phân trang, giữ thứ tự trang/dòng đang hiển thị. */

@@ -147,7 +147,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
      */
     fun clickMenu(name: String, settleMs: Number = 2_000, timeoutMs: Number = EnvConfig.defaultTimeoutMs) {
         menuItem(name).click(Locator.ClickOptions().setTimeout(timeoutMs.toDouble()))
-        waitUntil(settleMs) { menuBackground(name).matches(ACTIVE_BG) }
+        // Playwright hiểu timeout 0 là chờ vô hạn. TC đo thời gian mở trang bỏ qua hiệu ứng màu.
+        if (settleMs.toLong() > 0) waitUntil(settleMs) { menuBackground(name).matches(ACTIVE_BG) }
     }
 
     fun menuItemBox(name: String): BoundingBox? = boxOf(menuItem(name))

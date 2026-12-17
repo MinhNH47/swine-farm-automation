@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.InstallationPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -46,7 +47,7 @@ class InstallationFarmTest : InstallationTest() {
         if (onlineProbe.error != null || onlineProbe.status !in 200..399) {
             blocked(1, "cần đo đối chứng Google khi Internet còn hoạt động")
         }
-        openLogin(s, 2)
+        openLogin(s, 2, DashboardPage.PATH)
         val baseline = s.browser.loginAppearance()
         val outage = request(checkpoints, INTERNET_DOWN)
         val restoredAt: Instant?
@@ -58,15 +59,13 @@ class InstallationFarmTest : InstallationTest() {
             }
             val offline = FarmSession(s.site, s.origin, InstallationPage(openIsolatedTab()), s.credentials)
             val traffic = offline.browser.captureTraffic(s.origin)
-            openLogin(offline, 2)
+            openLogin(offline, 2, DashboardPage.PATH)
             assertTrue(offline.browser.loginAppearance() == baseline && offline.login.formFitsCard() &&
                 offline.login.credentialsFitViewport() && !offline.login.hasHorizontalScroll()) {
                 "Bước 2: font, icon hoặc bố cục đăng nhập khác mốc còn Internet"
             }
-            val started = System.nanoTime()
-            assertTrue(offline.login.loginAndWait(offline.credentials, TEN_SECONDS)) { "Bước 3: đăng nhập LAN thất bại" }
-            assertHome(offline, 3, started)
-            dashboard(offline, 3, charts = true, started = started)
+            val started = submitToHome(offline, 3)
+            dashboard(offline, 3, started, charts = true)
             val token = responseToken(apiLogin(offline, 4), 4)
             val online = onlineTiles(offline, token, fixture.tile, 4)
             cameraWall(offline, 4, knownOnline = fixture.tile, onlineTiles = online)
@@ -271,7 +270,7 @@ class InstallationFarmTest : InstallationTest() {
         assertTrue(events.waitForPath(EventsPage.PATH, TEN_SECONDS) && events.isTableVisible()) {
             "Bước $step: AI Events không tải bảng"
         }
-        events.chooseMostRecent()
+        assertTrue(events.chooseMostRecent()) { "Bước $step: bảng sự kiện chưa chọn sắp xếp mới nhất" }
         return events
     }
 

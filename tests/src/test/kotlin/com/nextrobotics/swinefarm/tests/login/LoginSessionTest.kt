@@ -772,7 +772,7 @@ class LoginSessionTest : AppTest() {
     }
 
     private fun loginRedirectFailure(tab: LoginPage, step: String, expectedPath: String = DASHBOARD_PATH): String =
-        "$step: không về $expectedPath; path=" + tab.currentPath() +
+        "$step: không về $expectedPath, ở /login=" + (tab.currentPath() == LoginPage.PATH) +
             ", form=" + tab.isFormVisible() + ", có token=" + tab.hasNonBlankStoredToken()
 
     private fun assertProtectedRoute(path: String, tab: LoginPage = loginPage.newTab()) {

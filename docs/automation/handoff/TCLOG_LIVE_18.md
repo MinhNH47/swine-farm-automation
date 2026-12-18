@@ -10,6 +10,8 @@ Nhánh `fix/tclog-live` từ `d7c9352`. Đọc `Testcases!A40:I71` lúc 09:25 ng
 | TCLOG_024 | H63:I63 | Bước 4–6 chuyển đúng ba tab. Bước 5 theo dõi request danh sách event của riêng tab 2. Đo thời hạn 10/5/10 giây từ thao tác tương ứng. |
 | TCLOG_031 | G70:I70 | Bước 2 so chính xác Username có hai khoảng trắng ở mỗi đầu, kiểm lỗi riêng ở ô. Bước 7 đo thời hạn 10 giây từ lúc bấm logout. |
 
+Thông báo chuyển hướng thất bại ghi đường dẫn đích cố định và cờ đang ở trang đăng nhập, có form, có token. Đường dẫn thực tế có thể mang thông tin nhạy cảm nếu ứng dụng lỗi, nên chỉ kiểm nó trong bộ nhớ.
+
 ## Kết quả code
 
 | Kiểm chứng | Kết quả |

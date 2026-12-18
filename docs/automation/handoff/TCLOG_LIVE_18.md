@@ -49,3 +49,7 @@ Commit framework `a2a463f` kiểm khả năng truy cập trước khi mở trìn
 TCLOG_018–019 vẫn cần điều kiện manual, gồm dev hoàn nguyên TTL ở TCLOG_019 bước 12. Phần thiếu của TCLOG_026 và phần Chrome Password Manager của TCLOG_032 vẫn là `partial`.
 
 Compile Kotlin và dry-run lớp `LoginSessionTest` đạt. Tập ca gồm 30 mã mặc định và 32 mã khi thêm `manual`, khớp cột A. Quét bí mật đạt với 4 khóa. Chờ bằng chứng nghiệp vụ của lượt code mới.
+
+### Kết quả chạy với cấu hình test ngày 18/12/2026
+
+Trên `bc05594`, lệnh `:tests:test -PincludeTags=TCLOG` chạy 30 ca mặc định. JUnit ghi 30 Fail, 0 Skip trong 1,04 giây. Mỗi ca dừng ở bước kiểm tra kết nối sau ba lần thất bại. Không có kết quả nghiệp vụ. TCLOG_018 và 019 không thuộc lượt mặc định. Secret scan đạt với 4 khóa. [Review lượt 2](REVIEW_TCLOG_LIVE_18.md).

@@ -501,11 +501,18 @@ class LoginSessionTest : AppTest() {
         assertFalse(LoginResponseSpec.hasTokenField(result), "$step: phản hồi từ chối chứa token")
     }
 
-    private fun assertLogout(tab: LoginPage, step: String) {
+    private fun assertLogout(tab: LoginPage, step: String, timeoutMs: Long? = null) {
+        val started = System.nanoTime()
         tab.onSameTab(::NavBarPage).logout()
-        assertTrue(tab.waitOnLoginPage(), "$step: không trở về /login")
+        val redirected = if (timeoutMs == null) tab.waitOnLoginPage() else reachedLoginWithin(tab, started, timeoutMs)
+        assertTrue(redirected, "$step: không trở về /login")
         assertEquals(EN.submit, tab.submitText(), "$step: nút Sign In")
         assertEquals(listOf(EN.username, EN.password), tab.fields().map { it.label }, "$step: nhãn form")
+    }
+
+    private fun reachedLoginWithin(tab: LoginPage, started: Long, timeoutMs: Long): Boolean {
+        val remaining = timeoutMs - (System.nanoTime() - started) / 1_000_000
+        return remaining > 0 && tab.waitForPath(LoginPage.PATH, remaining) && tab.waitForForm()
     }
 
     @Test
@@ -624,19 +631,22 @@ class LoginSessionTest : AppTest() {
         assertEquals(0, network.unauthorizedCount, "Bước 6: có phản hồi 401 trước hạn")
         waitForSessionCheckpoint(started, minutes * 60L + 60, allowExpiry = true)
         other.activateTab()
+        val tabAReturnStarted = System.nanoTime()
         loginPage.activateTab()
-        assertTrue(loginPage.waitOnLoginPage(), "Bước 7: tab A không tự về /login")
+        assertTrue(reachedLoginWithin(loginPage, tabAReturnStarted, SESSION_END_TIMEOUT_MS), "Bước 7: tab A không tự về /login trong 10 giây")
         assertShellHidden(loginPage, "Bước 7")
         assertFalse(basicChallengeInSession(), "Bước 7: trình duyệt yêu cầu đăng nhập Basic")
         assertFalse(network.basicChallenge, "Bước 8: tab A có yêu cầu đăng nhập Basic")
+        other.activateTab()
+        other.watchProtectedUi()
         other.reload()
         assertTrue(other.waitOnLoginPage(), "Bước 9: tab B vẫn còn phiên")
+        assertFalse(other.didShowProtectedUi(), "Bước 9: tab B đã vẽ dữ liệu bảo vệ sau F5")
         assertShellHidden(other, "Bước 9")
         assertRevoked(token, "Bước 10")
         loginPage.activateTab()
         fillLogin(admin, "Bước 11")
-        loginPage.submitByClick()
-        assertTrue(isAuthenticatedAt(loginPage, EventsPage.PATH), "Bước 11: không trở lại AI Events")
+        assertSignedIn(loginPage, "Bước 11", expectSidebar = false, expectedPath = EventsPage.PATH)
         assertTrue(sessionToken(loginPage, "Bước 11") != token, "Bước 11: phiên mới phải khác phiên cũ")
         log.info("{}: bước 12 cần dev khôi phục TTL 14 ngày và ghi giờ xác nhận", testId)
     }
@@ -736,29 +746,33 @@ class LoginSessionTest : AppTest() {
     @DisplayName("TCLOG_024 Xác minh đăng xuất ở 1 tab kết thúc phiên ở mọi tab của trình duyệt.")
     fun TCLOG_024() {
         startAdminSession()
-        val events = loginPage.newTab()
+        val events = LoginPage(openNewTab())
+        val eventsNetwork = observeCurrentTab().network
         events.navigate(EventsPage.PATH)
         assertTrue(isAuthenticatedAt(events, EventsPage.PATH), "Bước 2: AI Events tab 2")
-        val cameras = loginPage.newTab()
+        val cameras = LoginPage(openNewTab())
         cameras.navigate(CAMERA_MANAGEMENT_PATH)
         assertTrue(isAuthenticatedAt(cameras, CAMERA_MANAGEMENT_PATH), "Bước 3: Camera Management tab 3")
-        assertLogout(loginPage, "Bước 4")
-        val mark = startedRequests().size
-        val started = System.nanoTime()
+        switchToTab(0)
+        assertLogout(loginPage, "Bước 4", timeoutMs = SESSION_END_TIMEOUT_MS)
+        val mark = eventsNetwork.startedRequests().size
+        val tabSwitchStarted = System.nanoTime()
+        switchToTab(1)
         events.onSameTab(::NavBarPage).clickMenuIfSignedIn(DASHBOARD_MENU)
-        val remaining = 5_000 - (System.nanoTime() - started) / 1_000_000
-        assertTrue(remaining > 0 && events.waitOnLoginPage(remaining), "Bước 5: tab 2 không về /login")
-        assertFalse(startedRequests().drop(mark).any { it.path == EVENTS_API_PATH }, "Bước 5: tải thêm danh sách event")
+        assertTrue(reachedLoginWithin(events, tabSwitchStarted, SECOND_TAB_REDIRECT_TIMEOUT_MS), "Bước 5: tab 2 không về /login trong 5 giây")
+        assertFalse(eventsNetwork.startedRequests().drop(mark).any { it.path == EVENTS_API_PATH }, "Bước 5: tải thêm danh sách event")
+        switchToTab(2)
         cameras.watchProtectedUi()
+        val reloadStarted = System.nanoTime()
         cameras.reload()
-        assertTrue(cameras.waitOnLoginPage(), "Bước 6: tab 3 không về /login sau F5")
+        assertTrue(reachedLoginWithin(cameras, reloadStarted, SESSION_END_TIMEOUT_MS), "Bước 6: tab 3 không về /login trong 10 giây sau F5")
         assertFalse(cameras.didShowProtectedUi(), "Bước 6: tab 3 đã vẽ dữ liệu bảo vệ")
         assertFalse(cameras.hasNonBlankStoredToken(), "Bước 7: tab 3 còn token")
         assertProtectedRoute(USERS_PATH)
     }
 
-    private fun loginRedirectFailure(tab: LoginPage, step: String): String =
-        "$step: không về Dashboard; path=" + tab.currentPath() +
+    private fun loginRedirectFailure(tab: LoginPage, step: String, expectedPath: String = DASHBOARD_PATH): String =
+        "$step: không về $expectedPath; path=" + tab.currentPath() +
             ", form=" + tab.isFormVisible() + ", có token=" + tab.hasNonBlankStoredToken()
 
     private fun assertProtectedRoute(path: String, tab: LoginPage = loginPage.newTab()) {
@@ -931,7 +945,7 @@ class LoginSessionTest : AppTest() {
         openLogin()
         val padded = "  ${admin.username}  "
         loginPage.fillUsername(padded)
-        assertTrue(loginPage.usernameValue().trim() == admin.username && !loginPage.usernameHasFieldError(),
+        assertTrue(loginPage.usernameValue() == padded && !loginPage.usernameHasFieldError(),
             "Bước 2: Username bị thay đổi hoặc báo lỗi")
         loginPage.fillPassword(admin.password)
         assertMasked("Bước 3", loginPage)
@@ -942,7 +956,7 @@ class LoginSessionTest : AppTest() {
         assertEquals(1, observeRequests(mark, ::isLoginPost, maximum = 1).size, "Bước 5: số POST đăng nhập")
         assertTokenResponse(response, "Bước 5")
         sessionToken(loginPage, "Bước 6")
-        assertLogout(loginPage, "Bước 7")
+        assertLogout(loginPage, "Bước 7", timeoutMs = SESSION_END_TIMEOUT_MS)
         assertFalse(loginPage.hasStoredToken(), "Bước 7: chưa xóa khóa cpf_token")
     }
 
@@ -1096,14 +1110,15 @@ class LoginSessionTest : AppTest() {
         step: String,
         credentials: Credentials? = null,
         expectSidebar: Boolean = true,
+        expectedPath: String = DASHBOARD_PATH,
         submit: () -> Unit = tab::submitByClick,
     ) {
         credentials?.let { fillLogin(it, step, tab) }
         val started = System.nanoTime()
         submit()
         val remaining = SIGN_IN_TIMEOUT_MS - (System.nanoTime() - started) / 1_000_000
-        assertTrue(remaining > 0 && tab.waitForPath(DASHBOARD_PATH, remaining)) {
-            loginRedirectFailure(tab, "$step: quá 10 giây")
+        assertTrue(remaining > 0 && tab.waitForPath(expectedPath, remaining)) {
+            loginRedirectFailure(tab, "$step: quá 10 giây", expectedPath)
         }
         assertTrue(tab.onSameTab(::LayoutPage).waitForBell(), "$step: không có chuông")
         if (expectSidebar) {
@@ -1205,6 +1220,8 @@ class LoginSessionTest : AppTest() {
 
     companion object {
         private const val SIGN_IN_TIMEOUT_MS = 10_000L
+        private const val SESSION_END_TIMEOUT_MS = 10_000L
+        private const val SECOND_TAB_REDIRECT_TIMEOUT_MS = 5_000L
         private const val DASHBOARD_PATH = "/"
         private const val CAMERA_WALL_PATH = "/camera-wall"
         private const val CAMERA_MANAGEMENT_PATH = "/camera-management"

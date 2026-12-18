@@ -62,8 +62,12 @@ abstract class BaseTest {
         val profile = DeviceProfile.fromTags(testInfo.tags)
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
+        serverUrl?.let { ServerCheck.verify(testId, it) }
         DriverManager.start(profile, language, captureSessionArtifacts, captureVisualArtifacts)
     }
+
+    /** TC nhiều máy chủ kiểm từng địa chỉ khi chọn trại. */
+    protected open val serverUrl: String? get() = EnvConfig.baseUrl
 
     /** Tắt ảnh lỗi, ảnh trong trace và video cho test có thể hiện dữ liệu nhạy cảm. */
     protected open val captureVisualArtifacts: Boolean get() = true

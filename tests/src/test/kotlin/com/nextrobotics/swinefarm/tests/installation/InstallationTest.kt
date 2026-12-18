@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.base.ServerCheck
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -27,6 +28,7 @@ import java.time.ZoneId
 
 @Tag("TCINS")
 abstract class InstallationTest : AppTest() {
+    override val serverUrl: String? = null
     override val captureSessionArtifacts = false
 
     protected enum class Site {
@@ -62,6 +64,7 @@ abstract class InstallationTest : AppTest() {
         if (site != Site.TEST && origin.scheme != "https") error("$key cần là HTTPS")
         if (EnvConfig.ignoreHttpsErrors) blocked(step, "đặt SF_IGNORE_HTTPS_ERRORS=false để kiểm đúng chứng chỉ")
         if (EnvConfig.browserChannel != "chrome") blocked(step, "cần SF_BROWSER_CHANNEL=chrome")
+        ServerCheck.verify(testId, origin.toString())
         return origin
     }
 

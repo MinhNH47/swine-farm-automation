@@ -100,8 +100,11 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     }
 
     private fun waitForLoginResponse(action: () -> Unit): Response = page.waitForResponse(Predicate<Response> {
-        it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == LOGIN_API
+        isLoginPost(it.request())
     }) { action() }
+
+    private fun isLoginPost(request: Request): Boolean =
+        request.method() == "POST" && NetworkRecorder.pathOf(request.url()) == LOGIN_API
 
     data class LoginRequestMetadata(val status: Int, val payloadKeys: Set<String>?)
 
@@ -325,6 +328,45 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun feedbackVisible(text: String): Boolean = exactText(text).isVisible
 
+    /** Khi lỗi cũ còn hiện, tìm lần từ chối mới ở response hoặc thay đổi của chính dòng lỗi. */
+    fun submitAndWaitForFreshRejection(text: String): Boolean {
+        val current = exactText(text)
+        if (!current.isVisible) {
+            submitByClick()
+            return waitUntil { feedbackVisible(text) }
+        }
+        val observer = current.evaluateHandle("""error => {
+            const state = { updated: false };
+            const observer = new MutationObserver(records => {
+                state.updated ||= !error.isConnected || records.some(record => error.contains(record.target));
+            });
+            observer.observe(document, { childList: true, characterData: true, subtree: true });
+            state.stop = () => observer.disconnect();
+            return state;
+        }""")
+        var responseRejected = false
+        val submitted = mutableSetOf<Request>()
+        val requestListener = Consumer<Request> { request ->
+            if (isLoginPost(request)) submitted += request
+        }
+        val responseListener = Consumer<Response> { response ->
+            if (submitted.remove(response.request()) && response.status() in 400..499) responseRejected = true
+        }
+        page.onRequest(requestListener)
+        page.onResponse(responseListener)
+        try {
+            submitByClick()
+            return waitUntil {
+                feedbackVisible(text) && (responseRejected || observer.evaluate("state => state.updated") == true)
+            }
+        } finally {
+            page.offResponse(responseListener)
+            page.offRequest(requestListener)
+            runCatching { observer.evaluate("state => state.stop()") }
+            runCatching { observer.dispose() }
+        }
+    }
+
     fun feedback(text: String): Feedback? {
         val error = exactText(text)
         val errorBox = boxOf(error) ?: return null
@@ -499,8 +541,6 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         return watcher.seen || tab.evaluate("() => window.__swineFarmProtectedUiSeen !== false") == true
     }
 
-    fun waitOnLoginPage(timeout: Number = 10_000): Boolean = waitForPath(PATH, timeout) && waitForForm(timeout)
-
     fun browserStorageContains(value: String): Boolean =
         withRedactedPlaywrightError("Không kiểm tra được browser storage") {
             page.evaluate(
@@ -526,6 +566,8 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             internal set
         var consoleLeak = false
             internal set
+        var consoleLoginBody = false
+            internal set
         var incomplete = false
             internal set
         internal var completedLogins = 0
@@ -535,7 +577,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         val result = LoginTraffic()
         val pendingLogin = mutableSetOf<Request>()
         val requestListener = Consumer<Request> { request ->
-            val expected = request.method() == "POST" && NetworkRecorder.pathOf(request.url()) == LOGIN_API
+            val expected = isLoginPost(request)
             val hasPasswordInBody = containsSecret(request.postData().orEmpty(), password)
             if (expected) {
                 result.loginPosts++
@@ -554,24 +596,40 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             val isLogin = pendingLogin.remove(request)
             runCatching {
                 val response = request.response()
-                if (response != null && response.status() !in 300..399 && response.status() != 204) {
-                    result.responseLeak = result.responseLeak || containsSecret(response.text(), password)
+                if (response != null) {
+                    result.responseLeak = result.responseLeak || response.allHeaders().any { (key, value) ->
+                        containsSecret(key, password) || containsSecret(value, password)
+                    }
+                    if (response.status() !in 300..399 && response.status() != 204) {
+                        result.responseLeak = result.responseLeak || containsSecret(response.text(), password)
+                    }
                 }
                 if (isLogin && response != null) result.completedLogins++
             }.onFailure { result.incomplete = true }
         }
-        val consoleListener = Consumer<ConsoleMessage> { message ->
-            result.consoleLeak = result.consoleLeak || containsSecret(message.text(), password)
+        fun inspectConsoleText(text: String) {
+            result.consoleLeak = result.consoleLeak || containsSecret(text, password)
+            result.consoleLoginBody = result.consoleLoginBody || CONSOLE_LOGIN_BODY.containsMatchIn(text)
         }
+        val consoleListener = Consumer<ConsoleMessage> { message ->
+            inspectConsoleText(message.text())
+            runCatching {
+                result.consoleLoginBody = result.consoleLoginBody ||
+                    message.args().any { it.evaluate(LOGIN_BODY_IN_CONSOLE) == true }
+            }.onFailure { result.incomplete = true }
+        }
+        val pageErrorListener = Consumer<String> { inspectConsoleText(it) }
         page.onRequest(requestListener)
         page.onRequestFinished(finishListener)
         page.onConsoleMessage(consoleListener)
+        page.onPageError(pageErrorListener)
         try {
             action()
-            waitUntil(500) { result.requestLeak || result.responseLeak || result.consoleLeak }
+            waitUntil(500) { result.requestLeak || result.responseLeak || result.consoleLeak || result.consoleLoginBody }
             result.incomplete = result.incomplete || pendingLogin.isNotEmpty() || result.completedLogins != result.loginPosts
             return result
         } finally {
+            page.offPageError(pageErrorListener)
             page.offConsoleMessage(consoleListener)
             page.offRequestFinished(finishListener)
             page.offRequest(requestListener)
@@ -598,6 +656,18 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         const val LOGIN_API = "/api/auth/login"
         private const val BACKGROUND_INSET = 4
         private const val HTTPS_SCHEME = "https"
+        private val CONSOLE_LOGIN_BODY =
+            Regex("""\{(?=[^{}]*\busername["']?\s*:)(?=[^{}]*\bpassword["']?\s*:)[^{}]*\}""", RegexOption.IGNORE_CASE)
+        private const val LOGIN_BODY_IN_CONSOLE = """arg => {
+            const isLoginBody = value => value !== null && typeof value === 'object' &&
+                Object.hasOwn(value, 'username') && Object.hasOwn(value, 'password');
+            if (isLoginBody(arg)) return true;
+            if (arg === null || typeof arg !== 'object') return false;
+            return ['body', 'payload', 'data'].some(key => {
+                const descriptor = Object.getOwnPropertyDescriptor(arg, key);
+                return descriptor && isLoginBody(descriptor.value);
+            });
+        }"""
         private const val PRODUCT_NAME = "CP Swine Farm System"
         private const val TEXT_FITS = """e => {
             const range = document.createRange(); range.selectNodeContents(e);

@@ -117,6 +117,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 - [PB-056] Khi sheet giới hạn thời gian về trang đăng nhập sau khi đổi tab, bấm logout hoặc F5, lấy mốc trước thao tác và chờ URL với thời gian còn lại. Dùng bộ ghi mạng riêng cho tab cần kiểm theo PB-019. Phạm vi TCLOG_019, 024, 031. Đối chiếu sheet, compile và dry-run ngày 18/12/2026. Kiểm hành vi trên web test còn chờ.
 
+- [PB-057] Khi thử liên tiếp nhiều biến thể đăng nhập trên cùng form, theo dõi dòng lỗi cũ và request phát từ lần submit hiện tại. Dùng thay đổi của chính dòng lỗi cho nhánh xác thực tại trình duyệt và ghép phản hồi với request của lượt hiện tại cho nhánh qua API. Phạm vi TCLOG_009, 011–014, 016. Đối chiếu Testcases ngày 18/12/2026. Hành vi lúc chạy web test còn chờ.
+
 ## Đã bỏ
 
 

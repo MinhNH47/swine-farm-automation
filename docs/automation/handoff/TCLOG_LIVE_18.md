@@ -25,10 +25,27 @@ Dùng Gradle 9.3.0 cục bộ với `--offline`, `-Pkotlin.compiler.execution.st
 
 ## Điểm còn mở
 
-- TCLOG_009, 011–014 và 016 cần đổi dữ liệu giữa các lượt ngay trên cùng form theo cột H. Code hiện mở lại form để mỗi lượt có trạng thái báo lỗi mới. Cần kiểm chứng dấu hiệu xác thực của lần submit kế tiếp trên web test trước khi bỏ bước mở lại. Các nhánh mà Expected chỉ yêu cầu lỗi UI có thể không phát POST.
+- Lượt `4bad77e` còn lệch luồng ở TCLOG_009, 011–014 và 016 vì mở lại form giữa các biến thể. Đã xử lý trong mục dưới.
 - TCLOG_018 và 019 cần điều kiện chạy `manual`. TCLOG_019 bước 12 cần dev hoàn nguyên TTL và xác nhận thời điểm.
 - TCLOG_026 còn `partial` theo R2. TCLOG_032 còn `partial`, automation chọn bước 7. Chrome Password Manager ở bước 1–6 vẫn cần kiểm tay.
 
 ## Muốn reviewer soi kỹ
 
 - Ghim đúng tab của bộ ghi mạng ở TCLOG_024, mốc 10 giây khi quay lại tab A ở TCLOG_019 và chuỗi nguyên văn ngay sau khi nhập ở TCLOG_031.
+
+## Xử lý sau review f8e1808
+
+Đọc lại `Testcases!A40:I71` ngày 18/12. Phạm vi vẫn gồm TCLOG_001–032. Diff nghiệp vụ ở `LoginSessionTest.kt` và `LoginPage.kt`.
+
+| Phạm vi | Xử lý |
+|---|---|
+| TCLOG_009, 011–014, 016 | Mở form một lần. Chỉ thay ô mà bước trên sheet yêu cầu. Khi lỗi cũ đang hiện, chờ chính node lỗi đổi hoặc phản hồi 4xx của request đăng nhập bắt đầu sau khi gắn bộ ghi cho lần submit mới. Các nhánh client-side có thể dùng tín hiệu DOM. Các biên TCLOG_013/014 yêu cầu POST vẫn kiểm đúng một request, status 4xx và phản hồi không có token. |
+| TCLOG_018–019 | Đo thời hạn mở trang từ trước khi bấm menu. TCLOG_019 ghi mốc đăng nhập sau khi xác thực và luân phiên menu tới đúng AI Events ở T−1. Bước 7 kiểm riêng KPI Dashboard và bảng AI Events sau khi về trang đăng nhập. |
+| TCLOG_021, 023 | TCLOG_021 kiểm cùng tab trước khi tạo tab mới, đối chiếu thẻ tài khoản trên cả hai tab. TCLOG_023 đo 10 giây cho bước 1–2 và theo dõi lịch sử điều hướng từ khi gửi form để kiểm không quay về Camera Management. |
+| TCLOG_025 | Bước 9 nhận diện body đăng nhập dạng object hoặc văn bản có cùng cấu trúc chứa hai trường, kể cả khi giá trị đã che. Kiểm thêm header phản hồi trong phạm vi theo dõi. Chỉ đưa cờ vào kết quả. HTTPS còn cần lượt trên đích HTTPS. |
+
+Commit framework `a2a463f` kiểm khả năng truy cập trước khi mở trình duyệt. Mỗi ca gửi HEAD tới origin đang chọn, tối đa 2 giây một lần, đủ ba lần khi cả ba đều thất bại. TCINS kiểm từng origin khi chọn trại. Lượt trên `offline.invalid` xác nhận 241/241 ca thuộc 11 module, gồm manual, Fail đúng sau ba lần kiểm. Lượt unit guard riêng đạt 3/3. Đây là kết quả của guard, chưa chạy nội dung nghiệp vụ.
+
+TCLOG_018–019 vẫn cần điều kiện manual, gồm dev hoàn nguyên TTL ở TCLOG_019 bước 12. Phần thiếu của TCLOG_026 và phần Chrome Password Manager của TCLOG_032 vẫn là `partial`.
+
+Compile Kotlin và dry-run lớp `LoginSessionTest` đạt. Tập ca gồm 30 mã mặc định và 32 mã khi thêm `manual`, khớp cột A. Quét bí mật đạt với 4 khóa. Chờ bằng chứng nghiệp vụ của lượt code mới.

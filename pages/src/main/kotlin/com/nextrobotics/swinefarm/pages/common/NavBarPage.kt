@@ -232,6 +232,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return r.map { it.toDouble() }
     }
 
+    fun menuTypography(name: String) = menuItem(name).textStyle()
+
+    fun productTypography() = productLabel().textStyle()
+
     /** font-weight của chữ trong mục [name]. */
     fun menuFontWeight(name: String): Int = (menuItem(name).evaluate(TEXT_WEIGHT_JS) as Number).toInt()
 
@@ -318,7 +322,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     /** Tên sản phẩm "CP Swine Farm System"; null khi không hiển thị (sidebar thu gọn). */
     fun productName(): ProductName? {
-        val name = sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
+        val name = productLabel()
         if (!name.isVisible) return null
         val lines = (name.evaluate(
             """e => { const rg = document.createRange(); rg.selectNodeContents(e);
@@ -453,6 +457,9 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     /** Mục menu [name]; tên truy cập có thể kèm số chưa đọc ("AI Events 1039"). */
     private fun menuItem(name: String): Locator =
         nav().getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(TextMatch.exactWithOptionalCount(name))).first()
+
+    private fun productLabel(): Locator =
+        sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
 
     private fun logo(): Locator = sidebar().getByRole(AriaRole.IMG).first()
 

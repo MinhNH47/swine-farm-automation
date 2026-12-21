@@ -31,4 +31,4 @@ Kiểm bước 5–6, đủ 11 + Camera Wall, đúng thứ tự 12 mục và tr�
 
 ## Đã xử lý review
 
-Chờ review độc lập.
+Đạt trên 31d6308, commit review 237af95. Compile, dry-run 240 mã và secretScan đạt. TCINS_007 so với href đối với route chưa có chuẩn độc lập. Chưa chạy web.

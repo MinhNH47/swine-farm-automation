@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-21/12/2026 · [Rà source sidebar](handoff/SIDEBAR_12_SOURCE.md) bổ sung TCINS_007/009 và TCUXUI_006 trên fix/sidebar-12-dec21. Chờ review source.
+21/12/2026 · [Rà source sidebar](handoff/SIDEBAR_12_SOURCE.md) bổ sung TCINS_007/009 và TCUXUI_006 trên fix/sidebar-12-dec21. Code 31d6308, review 237af95 Đạt, chưa chạy web.
 
 21/12/2026 · [Sidebar 12 mục](handoff/TCUXUI_12_DEC21.md) thay yêu cầu 13 mục. Đã rà 546 TC, sửa 6 TC và đồng bộ code trên fix/sidebar-12-dec21. Dry-run nhận 36 TCUXUI, chưa chạy web. Code `eabf432`, review `2d3f05c` Đạt. Chưa tích hợp.
 

@@ -25,14 +25,16 @@ class DashboardTrendTest : DashboardTestSupport() {
         val end = duringDay(1)
         openDashboard()
         val months = monthLabels(end)
-        choose(1, DashboardPage.MONTHS, months)
-        val started = System.nanoTime()
-        dashboard.reload()
-        expectPeriod(2, DashboardPage.MONTHS, months)
-        assertTrue(System.nanoTime() - started <= 10_000_000_000L, "Bước 2: Quá 10 giây")
-        signInAgain(3)
-        expectPeriod(5, DashboardPage.MONTHS, months)
-        choose(6, DashboardPage.WEEK, dayLabels(end))
+        restoreWeekAfter {
+            choose(1, DashboardPage.MONTHS, months)
+            val started = System.nanoTime()
+            dashboard.reload()
+            expectPeriod(2, DashboardPage.MONTHS, months)
+            assertTrue(System.nanoTime() - started <= 10_000_000_000L, "Bước 2: Quá 10 giây")
+            signInAgain(3)
+            expectPeriod(5, DashboardPage.MONTHS, months)
+            choose(6, DashboardPage.WEEK, dayLabels(end))
+        }
         signInAgain(7)
         expectPeriod(9, DashboardPage.WEEK, dayLabels(end))
     }
@@ -91,33 +93,35 @@ class DashboardTrendTest : DashboardTestSupport() {
             }
         }
         charts(3, dayLabels(end))
-        choose(5, DashboardPage.MONTHS, monthLabels(end))
-        charts(6, monthLabels(end))
-        val monthly = snapshot(7)
-        for (index in listOf(0, 1, 4, 6, 7)) {
-            assertEquals(initial[index], monthly[index], "Bước 7: ${labels[index]} đổi theo bộ lọc")
-        }
-        assertEquals(live, liveCount(7), "Bước 7: Số Live đổi")
-        for (index in listOf(2, 5)) {
-            assertTrue(monthly[index].replace(",", "").toInt() >= initial[index].replace(",", "").toInt(),
-                "Bước 7: ${labels[index]} giảm")
-        }
-        val weekPigs = pair(initial[3], 1)
-        val monthPigs = pair(monthly[3], 7)
-        assertTrue(monthPigs.first >= weekPigs.first && monthPigs.second >= weekPigs.second, "Bước 7: Số heo giảm")
-        val note = fixture(7, "SF_DASH_CRITICAL_6M_EN", "Dev xác nhận dòng phụ 6 tháng")
-        assertTrue(dashboard.metricHasNote(labels[2], note), "Bước 7: Sai dòng phụ Critical")
+        restoreWeekAfter {
+            choose(5, DashboardPage.MONTHS, monthLabels(end))
+            charts(6, monthLabels(end))
+            val monthly = snapshot(7)
+            for (index in listOf(0, 1, 4, 6, 7)) {
+                assertEquals(initial[index], monthly[index], "Bước 7: ${labels[index]} đổi theo bộ lọc")
+            }
+            assertEquals(live, liveCount(7), "Bước 7: Số Live đổi")
+            for (index in listOf(2, 5)) {
+                assertTrue(monthly[index].replace(",", "").toInt() >= initial[index].replace(",", "").toInt(),
+                    "Bước 7: ${labels[index]} giảm")
+            }
+            val weekPigs = pair(initial[3], 1)
+            val monthPigs = pair(monthly[3], 7)
+            assertTrue(monthPigs.first >= weekPigs.first && monthPigs.second >= weekPigs.second, "Bước 7: Số heo giảm")
+            val note = fixture(7, "SF_DASH_CRITICAL_6M_EN", "Dev xác nhận dòng phụ 6 tháng")
+            assertTrue(dashboard.metricHasNote(labels[2], note), "Bước 7: Sai dòng phụ Critical")
 
-        val thirty = fixture(8, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày EN")
-        val dates = (29L downTo 0L).map { end.minusDays(it).format(DAY_LABEL) }
-        choose(8, thirty, dates)
-        clearNetwork()
-        val reloaded = System.nanoTime()
-        dashboard.reload()
-        expectPeriod(9, thirty, dates)
-        expectRange(9, Range.MONTH)
-        assertTrue(System.nanoTime() - reloaded <= 10_000_000_000L, "Bước 9: F5 quá 10 giây")
-        choose(11, DashboardPage.WEEK, dayLabels(end))
+            val thirty = fixture(8, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày EN")
+            val dates = (29L downTo 0L).map { end.minusDays(it).format(DAY_LABEL) }
+            choose(8, thirty, dates)
+            clearNetwork()
+            val reloaded = System.nanoTime()
+            dashboard.reload()
+            expectPeriod(9, thirty, dates)
+            expectRange(9, Range.MONTH)
+            assertTrue(System.nanoTime() - reloaded <= 10_000_000_000L, "Bước 9: F5 quá 10 giây")
+            choose(11, DashboardPage.WEEK, dayLabels(end))
+        }
         charts(11, dayLabels(end))
         assertEquals(initial, snapshot(11), "Bước 11: Số liệu chưa trở lại")
         blocked(10, "Chờ tên trường và nút áp dụng khoảng tùy chỉnh để kiểm 422")
@@ -131,7 +135,7 @@ class DashboardTrendTest : DashboardTestSupport() {
     fun TCDASH_015() {
         val months = monthLabels(duringDay(1))
         openDashboard()
-        try {
+        restoreWeekAfter {
             choose(1, DashboardPage.MONTHS, months)
             assertTrue(dashboard.hasStackedTrend(), "Bước 2: Biểu đồ không phải cột chồng")
             val points = months.mapIndexed { index, label ->
@@ -146,8 +150,6 @@ class DashboardTrendTest : DashboardTestSupport() {
             if (points.none { it.total == 0 }) blocked(4, "Cần một tháng trống")
             response(6, range = Range.SIX_MONTHS)
             blocked(6, "Chờ schema API tổng từng mức theo tháng")
-        } finally {
-            dashboard.selectPeriod(DashboardPage.WEEK)
         }
     }
 

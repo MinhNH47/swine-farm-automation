@@ -24,7 +24,7 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         val result = observe(Panel.BIO, labels, listOf(2, 1, 1, 1), "vehicle-a-f")
         assertTrue(result.counts.take(2).all { it != null }, "Bước 3: Thiếu số khử trùng")
         assertTrue(dashboard.lineChart(Panel.BIO), "Bước 4: Biosecurity phải là biểu đồ đường")
-        if (result.counts.last() == null) blocked(3, "Chưa có nguồn Cách ly để xác minh lượt A, B")
+        if (result.counts.takeLast(2).any { it == null }) blocked(3, "Chưa có nguồn Cách ly để xác minh lượt A, B")
         blocked(5, "Chờ định danh 6 lượt A–F và schema nhật ký xe, Biosecurity")
     }
 
@@ -32,13 +32,18 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
     @Tag("TCDASH_030")
     @DisplayName("TCDASH_030 Hai lượt PPE và tỉ lệ đạt trong ngày")
     fun TCDASH_030() {
-        val result = observe(Panel.PPE, labels("SF_DASH_PPE_LABELS", 2), listOf(1, 1), "ppe-second-result")
+        val labels = labels("SF_DASH_PPE_LABELS", 2)
+        val result = observe(Panel.PPE, labels, listOf(1, 1), "ppe-second-result")
+        val colors = dashboard.legendColors(Panel.PPE)
+        val compliant = present(colors[labels.first()], "Bước 3: Thiếu màu PPE đạt")
+        assertTrue(compliant.g > maxOf(compliant.r, compliant.b) && colors[labels.last()]?.isRed == true,
+            "Bước 3: PPE đạt xanh, không đạt đỏ")
         val passed = result.counts.first() ?: blocked(3, "Thiếu số PPE đạt")
         val total = result.counts.filterNotNull().sum()
         val rate = BigDecimal.valueOf(passed * 100L).divide(BigDecimal.valueOf(total.toLong()), 1, RoundingMode.HALF_UP)
         val displayed = Regex("""(?<![\d.,])(\d+\.\d)%""").find(result.tooltip)?.groupValues?.get(1)
         assertEquals(rate.toPlainString(), displayed, "Bước 4: Tỉ lệ PPE đạt")
-        blocked(5, "Cần kiểm cửa sổ Recent PPE results, màu, Access Log và schema PPE")
+        blocked(5, "Cần kiểm cửa sổ Recent PPE results, Access Log và schema PPE")
     }
 
     @Test

@@ -456,7 +456,73 @@ class LanguageSessionTest : LanguageTest() {
             "Bước $step: mục $name có nền xanh")
     }
 
+    @Test
+    @Tag("TCLANG_025")
+    @Tag("HappyCase")
+    @UiLanguage("en")
+    @DisplayName("TCLANG_025 Chuyển tên nhóm quyền Farm Manager và Pigpro giữa tiếng Anh và tiếng Việt")
+    fun TCLANG_025() {
+        val manager = credentialsOf(Role.FARM_MANAGER)
+        val pigpro = credentialsOf(Role.PIGPRO)
+        loginPage.open()
+        assertTrue(loginPage.localStorageItem(TOKEN) == null, "Pre-condition: chưa có phiên đăng nhập")
+        assertEquals(EN.lowercase(), loginPage.localStorageItem(LANG), "Pre-condition: cpf_lang là en")
+
+        fun openCard(step: Int, role: Role, label: String): String {
+            assertTrue(loginPage.loginAndWait(credentialsOf(role), TIMEOUT) && layout.currentPath() == DashboardPage.PATH,
+                "Bước $step: đăng nhập về Dashboard trong 10 giây")
+            dashboardIn(step, vi = false)
+            selected(step, vi = false)
+            val card = navBar.accountCard()
+            assertEquals(label, card.role, "Bước $step: nhóm quyền tiếng Anh")
+            return card.fullName ?: throw AssertionError("Bước $step: thiếu họ tên trên thẻ")
+        }
+
+        fun verifyVietnamese(step: Int, name: String, label: String) {
+            val document = layout.documentIdentity()
+            navBar.switchLanguage(VI)
+            sidebarIn(step, vi = true)
+            assertColor(NavBarPage.ACTIVE_TEXT, navBar.languageButtonTextColor(VI), "Bước $step: nút VI chữ trắng")
+            assertEquals(document, layout.documentIdentity(), "Bước $step: không tải lại trang")
+            val card = navBar.accountCard()
+            assertTrue(card.fullName == name, "Bước ${step + 1}: họ tên không đổi")
+            assertEquals(label, card.role, "Bước ${step + 1}: tên nhóm quyền ở VI")
+        }
+
+        fun restoreEnglishAndLogout(step: Int, label: String) {
+            switchToEnglish(step)
+            dashboardIn(step, vi = false)
+            assertEquals(label, navBar.accountCard().role, "Bước $step: khôi phục nhóm quyền EN")
+            navBar.logout()
+            loginIn(step + 1, vi = false)
+            assertTrue(loginPage.localStorageItem(TOKEN) == null, "Bước ${step + 1}: đã xóa token")
+            assertEquals(EN.lowercase(), loginPage.localStorageItem(LANG), "Bước ${step + 1}: giữ cpf_lang là en")
+        }
+
+        val managerName = openCard(1, Role.FARM_MANAGER, MANAGER_EN)
+        verifyVietnamese(2, managerName, MANAGER_VI)
+        assertFalse(navBar.sidebarText().contains(MANAGER_EN), "Bước 3: không còn nhãn nhóm quyền tiếng Anh")
+        val directory = userDirectory(browserToken(4))
+        fun verifyRole(username: String, label: String): String {
+            val account = directory.find(username)
+            assertNotNull(account, "Bước 4: tìm được tài khoản $label")
+            assertEquals(UserListSpec.roleKey(label), UserListSpec.roleKey(account.role), "Bước 4: quyền $label không đổi")
+            return account.fullName ?: blocked(4, "thiếu họ tên $label để đối chiếu thẻ")
+        }
+        assertTrue(verifyRole(manager.username, MANAGER_EN) == managerName, "Bước 4: họ tên Farm Manager khớp API")
+        val pigproName = verifyRole(pigpro.username, PIGPRO_LABEL)
+        restoreEnglishAndLogout(5, MANAGER_EN)
+
+        val name = openCard(7, Role.PIGPRO, PIGPRO_LABEL)
+        assertTrue(pigproName == name, "Bước 7: họ tên Pigpro khớp API")
+        verifyVietnamese(8, name, PIGPRO_LABEL)
+        restoreEnglishAndLogout(10, PIGPRO_LABEL)
+    }
+
     companion object {
+        private const val MANAGER_EN = "Farm Manager"
+        private const val MANAGER_VI = "Quản lý trại"
+        private const val PIGPRO_LABEL = "Pigpro"
         private const val OPERATOR_ROLE_KEY = "operator"
         private const val OPERATOR_VI = "Nhân viên vận hành"
         private const val VI_LOCALE = "vi-VN"

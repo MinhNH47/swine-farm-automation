@@ -127,3 +127,6 @@ GEN-07.17/18 dùng Medium và Low cho payload và giao diện. TCEVT_022 vẫn y
 
 ## Edge và Navigation 16/12/2026
 Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác nhận cũ hoặc chạy song song trên cùng fixture. Xem handoff/TCEDG_TCNAV_16.md.
+
+## TCLANG 21/12/2026
+Theo PB-042, chờ quyền Quản lý người dùng trước khi so 12 mục của System Admin. Với TCLANG_016, dùng cùng ngày trên trục Camera Health ở VI và EN, chỉ lấy tỷ lệ trong tooltip sau khi rê chuột.

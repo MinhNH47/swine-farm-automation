@@ -28,15 +28,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         text.isVisible && text.evaluate(METRIC_TEXT_FITS) == true
     }
 
-    fun chartDates(title: String): List<String> =
-        chart(title).locator(".recharts-xAxis text:visible").allTextContents().map(String::trim)
-
-    fun chartPercentages(title: String): List<String> =
-        LANG_PERCENT.findAll(chart(title).innerText()).map { it.value }.toList()
-
-    private fun chart(title: String): Locator =
-        page.getByText(title, Page.GetByTextOptions().setExact(true)).first().locator("xpath=../..")
-
     data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>, val severity: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String?)
     data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
@@ -275,7 +266,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     fun documentStart(): Number = page.evaluate("() => performance.timeOrigin") as Number
 
     fun trendPoint(index: Int, touch: Boolean = false): TrendTooltip? {
-        val lines = trendTooltip(index, touch)
+        val lines = chartTooltip(Panel.TREND, index, touch)
         if (lines.size < 3 || lines[1] != TOTAL_VIOLATIONS) return null
         val total = lines[2].replace(",", "").toIntOrNull() ?: return null
         val breakdown = lines.drop(3).chunked(2).associate { pair ->
@@ -286,8 +277,8 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         return TrendTooltip(lines.first(), total, breakdown - LEVELS, severity)
     }
 
-    private fun trendTooltip(index: Int, touch: Boolean): List<String> {
-        val section = panel(Panel.TREND)
+    fun chartTooltip(item: Panel, index: Int, touch: Boolean = false, languageVi: Boolean = false): List<String> {
+        val section = panel(item, languageVi)
         val tick = section.locator(X_TICKS).nth(index)
         val chart = section.locator(".recharts-wrapper")
         chart.scrollIntoViewIfNeeded()
@@ -414,7 +405,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             return rects.length > 0;
         }"""
 
-        private val LANG_PERCENT = Regex("""\d+(?:[.,]\d+)?\s*%""")
         private const val METRIC_TEXT_FITS = """e => {
             const card = e.closest('[class*=rounded]') || e.parentElement;
             const bounds = card.getBoundingClientRect();

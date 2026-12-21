@@ -208,3 +208,6 @@ Review độc lập đạt về automation trên `749be74`. Cả 22 ca Fail tái
 
 ## Bổ sung 16/12/2026 — Edge và Navigation
 Nhánh fix/edge16 bổ sung bước cho 8 TCEDG và 2 TCNAV. Chưa chạy nghiệp vụ. Xem handoff/TCEDG_TCNAV_16.md.
+
+## TCLANG 21/12/2026
+Nhánh fix/lang21 bổ sung TCLANG_025 và kiểm tooltip TCLANG_016. Dry-run thu đủ 25 ca, chưa chạy web. Giữ partial 019–020. Đã bỏ chartDates(title), chartPercentages(title) và chart(title) vì đã có Panel và chartTooltip. Xem [bàn giao](handoff/TCLANG_21.md).

@@ -279,20 +279,24 @@ class LoginSessionTest : AppTest() {
     @Tag("Windows")
     @DisplayName("TCLOG_008 Xác minh mật khẩu phân biệt hoa thường: đổi hoa thường 1 ký tự của mật khẩu đúng thì đăng nhập bị từ chối.")
     fun TCLOG_008() {
+        val deniedStatus = requireConfig("SF_INVALID_LOGIN_STATUS").toIntOrNull()
+        assumeTrue(deniedStatus != null && deniedStatus in 400..499 && deniedStatus != 429,
+            "Blocked: cần mã 4xx do dev xác nhận cho sai mật khẩu, không dùng mã giới hạn tần suất")
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         val index = admin.password.indexOfFirst { it in 'a'..'z' || it in 'A'..'Z' }
         assumeTrue(index >= 0, "Blocked: mật khẩu test cần có chữ Latin")
         val letter = admin.password[index]
         val changed = admin.password.replaceRange(index, index + 1, if (letter.isLowerCase()) letter.uppercase() else letter.lowercase())
         openLogin()
-        fillLogin(admin.copy(password = changed))
+        val modified = admin.copy(password = changed)
+        fillLogin(modified)
+        val mark = startedRequests().size
         loginPage.submitByClick()
         assertRejected(ERROR_EN, "Bước 4")
-        val response = loginApi(admin.copy(password = changed))
-        val control = loginApi(wrongAdminCredentials())
+        assertEquals(1, observeRequests(mark, ::isLoginPost, maximum = 1).size, "Bước 4: chỉ một POST đăng nhập từ web")
+        val response = loginApi(modified)
         assertDeniedApi(response, "Bước 5")
-        assertDeniedApi(control, "Đối chứng sai mật khẩu")
-        assertEquals(control.status, response.status, "Bước 5: status khi đổi hoa thường")
+        assertEquals(deniedStatus, response.status, "Bước 5: cùng mã với sai mật khẩu")
         loginPage.fillPassword(admin.password)
         assertMasked("Bước 6")
         assertSignedIn(loginPage, "Bước 7")

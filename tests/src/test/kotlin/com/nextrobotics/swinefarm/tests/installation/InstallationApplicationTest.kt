@@ -98,6 +98,7 @@ class InstallationApplicationTest : InstallationTest() {
         assertTrue(s.menu.waitUntil(TEN_SECONDS) { NavBarPage.USER_MANAGEMENT_EN in s.menu.menuNames() },
             "Bước 5: chưa tải mục User Management của System Admin")
         val names = s.menu.menuNames()
+        assertEquals(NavBarPage.ADMIN_MENU_COUNT, names.size, "Bước 5: số mục của System Admin")
         assertEquals(NavBarPage.MENU_EN, names, "Bước 5: cần đúng 12 mục sidebar theo thứ tự")
         return names
     }

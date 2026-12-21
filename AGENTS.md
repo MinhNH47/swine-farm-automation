@@ -19,6 +19,10 @@
 - Assertion: ưu tiên JUnit 6 (`org.junit.jupiter.api.Assertions`); chỉ dùng AssertJ khi JUnit 6 không đáp ứng được (so sánh collection, object phức tạp…), lúc đó mới thêm dependency `assertj-core`.
 - Bài học đã rút ra khi viết và chạy test: `docs/automation/PLAYBOOK.md` (mã PB-xxx).
 
+## Sidebar đã chốt ngày 21/12/2026
+- REQ-TCUXUI-20261221-101934, NAV-SHELL-05/11/20. System Admin có đúng 12 mục (7 chính + 5 ứng dụng), không có Đánh giá hệ thống, Restricted Zone hay AI Model Library. Dùng NavBarPage.MENU_EN, MENU_VI và ADMIN_MENU_COUNT. Các role khác theo phân quyền riêng.
+- Khi thêm module hoặc sửa điều hướng, kiểm thứ tự, nhóm và nhãn theo Testcases live. Không áp lại yêu cầu 13 mục trong lịch sử. Nếu thay đổi đã chốt, cập nhật đồng thời TCINS, TCUXUI, TCLANG và rà nơi gọi ở TCLOG, TCNAV, TCDASH.
+
 ## Naming convention
 - Mỗi ca automation lấy `TC_ID` từ cột A của tab Testcases live. Tên hàm `@Test` và `@Tag("TC_ID")` phải dùng đúng mã đó. `@DisplayName` bắt đầu bằng cùng mã, sau đó là mô tả tiếng Việt của kịch bản.
 - Page object: suffix Page.kt, không chứa assertion

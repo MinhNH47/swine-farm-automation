@@ -104,6 +104,7 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 5",
             { assertEquals(emptyList<String>(), items.map { it.name }.filterNot(navBar::menuIsAvailable), "Mục không bấm được") },
+            { assertEquals(NavBarPage.ADMIN_MENU_COUNT, items.size, "Số mục của System Admin") },
             { assertEquals(MENU_EN, items.map { it.name }, "Đúng 12 mục, không thừa hoặc thiếu") },
             { assertEquals(emptyList<String>(), navBar.menuItemsClipped(), "Mục bị cắt chữ hoặc xuống dòng") },
         )

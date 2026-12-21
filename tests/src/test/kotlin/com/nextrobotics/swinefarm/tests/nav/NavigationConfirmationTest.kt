@@ -209,6 +209,16 @@ class NavigationConfirmationTest : NavScenarioTest() {
         edge.openServices()
         assertTrue(edge.waitUntil(ROUTE_TIMEOUT_MS) { edge.hasRunningService(service) }, "Bước 1: dịch vụ được chỉ định đang chạy")
 
+        val groups = edge.groups()
+        val labels = edge.groupLabels()
+        val group = groups.indices.singleOrNull { index ->
+            groups[index].any { row ->
+                row.identity.firstOrNull() == service && row.identity.getOrNull(1)?.substringBefore(" · ") == container
+            }
+        }
+        assertNotNull(group, "Bước 1: tên dịch vụ và container phải thuộc cùng một dòng")
+        val category = labels.getOrNull(group)?.substringBefore(" · ")
+        assumeTrue(category in IMPACT_GROUPS, "Blocked: cần dịch vụ Hạ tầng hoặc Ứng dụng có mục TÁC ĐỘNG")
         val initial = containerState(container, 1)
         edge.openRestartConfirmation(service)
         try {
@@ -326,6 +336,7 @@ class NavigationConfirmationTest : NavScenarioTest() {
         private const val DELETE_BACKGROUND = "#E7000B"
         private const val DELETE_TEXT = "#FFFFFF"
         private const val STATUS_TIMEOUT_MS = 3_000L
+        private val IMPACT_GROUPS = setOf("HẠ TẦNG", "ỨNG DỤNG")
         private const val IMPACT = "TÁC ĐỘNG"
         private const val MISMATCH = "Chưa khớp — nút Khởi động lại chỉ bật khi gõ đúng tên container."
     }

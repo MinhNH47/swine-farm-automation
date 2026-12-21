@@ -3,6 +3,12 @@
 Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · Có ích · Có hại · Cập nhật`.
 Đọc các nhóm liên quan trước khi viết hoặc sửa test; cập nhật từng dòng sau mỗi lần chạy, triage.
 
+## Quy ước khi chạy lại ngày 21/12/2026
+
+- [PB-042] Dùng ADMIN_MENU_COUNT cùng danh sách tên chính xác cho System Admin. Giữ 7 mục chính và 5 ứng dụng. Không suy ra tổng kỳ vọng từ số phần tử trên DOM.
+- TCLOG_008 lấy mã từ SF_INVALID_LOGIN_STATUS do dev xác nhận, không gửi thêm mật khẩu sai để đối chứng. Chạy riêng TCLOG_006–008, đặt lại bộ đếm trước từng ca theo F45:F47, bảo đảm tối đa 10 lần đăng nhập mỗi phút.
+- TCNAV_015 cần dịch vụ thuộc Hạ tầng hoặc Ứng dụng có mục TÁC ĐỘNG. Đối chiếu tên và container cùng dòng trước khi mở hộp. Hủy cả hai lần, không restart.
+
 ## Locator
 
 - [PB-004] Tìm ô đăng nhập theo role, type và nút theo tên EN hoặc VI, để dùng được khi cpf_lang = vi · Phạm vi: LoginPage · Bằng chứng: snapshot 20261130-1707 (textbox "Username", input type=password, button "Sign In"); TCUXUI nhóm 1 · Có ích: 1 · Có hại: 0 · Cập nhật: 30/11/2026

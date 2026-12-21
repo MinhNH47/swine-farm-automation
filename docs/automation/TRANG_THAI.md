@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+21/12/2026 · [TCINS, TCLOG, TCUXUI, TCNAV](handoff/SHARED21.md) · Khóa số mục System Admin ở 12, giới hạn hai lần sai cho TCLOG_008 và kiểm nhóm dịch vụ TCNAV_015. Dry-run 96 ca mặc định, chưa chạy QA.
+
 21/12/2026 · [Rà source sidebar](handoff/SIDEBAR_12_SOURCE.md) bổ sung TCINS_007/009 và TCUXUI_006 trên fix/sidebar-12-dec21. Code 31d6308, review 237af95 Đạt, chưa chạy web.
 
 21/12/2026 · [Sidebar 12 mục](handoff/TCUXUI_12_DEC21.md) thay yêu cầu 13 mục. Đã rà 546 TC, sửa 6 TC và đồng bộ code trên fix/sidebar-12-dec21. Dry-run nhận 36 TCUXUI, chưa chạy web. Code `eabf432`, review `2d3f05c` Đạt. Đã tích hợp cùng TCUXUI_036 và bản rà source tại `e3acdd2`.

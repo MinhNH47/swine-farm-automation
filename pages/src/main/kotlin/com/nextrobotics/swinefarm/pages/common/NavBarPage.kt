@@ -480,6 +480,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val COLLAPSED_MAX_WIDTH = 120.0
         const val PRODUCT_NAME = "CP Swine Farm System"
         const val MAIN_MENU_COUNT = 7
+        const val ADMIN_MENU_COUNT = 12
         const val EVENTS_MENU_EN = "AI Events"
         const val EVENTS_MENU_VI = "Sự kiện AI"
         const val WALL_MENU_EN = "Camera Wall"

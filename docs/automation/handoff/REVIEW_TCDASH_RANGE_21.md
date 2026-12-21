@@ -22,3 +22,11 @@ Khi bộ lọc được lưu, bảo đảm hoàn tác ở cả nhánh bị chặ
 
 ## Việc tiếp theo cho ChatGPT
 Chốt cách hiển thị 026 so với DASH-HOME-11, contract 106 ngày và schema theo thời gian. Xác minh checkpoint, lịch QA và nhãn EN trước khi chạy. Không coi 014–015, 026–031 là hoàn tất nghiệp vụ.
+
+## Review lần 2
+Commit e7ca487 · 21/12/2026 · Đạt về code trong phạm vi thay đổi, giữ giới hạn partial như bàn giao.
+
+- R1 đã sửa. restoreWeekAfter dùng AutoCloseable.use để chạy cả khi assumption dừng TC. Khi cần trả về 7 ngày, kiểm GET range=7d và bộ lọc. 027 kết thúc phạm vi phục hồi trước khi sang Counting History.
+- R2 đã sửa. 026 chờ đủ trục sáu tháng trước khi đọc biểu đồ. Cần chốt yêu cầu mặc định mốc tháng hay ngày trước khi chạy.
+- 029 xét cả hai ô cách ly trống, 030 bổ sung kiểm màu đạt và không đạt. Vẫn còn bước cần fixture và API.
+- Chạy lại offline theo bàn giao, compile thành công, XML 41 ca dry-run, secretScan đạt với 4 khóa và git diff --check sạch. Chưa chạy QA hoặc thao tác thiết bị.

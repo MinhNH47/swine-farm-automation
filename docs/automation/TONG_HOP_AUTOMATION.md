@@ -1,6 +1,23 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 21/12/2026 · `integration/automation` có **11 module, 242 TC_ID**. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 21/12/2026 · `integration/automation` có **11 module, 246 TC_ID**. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+
+## Tích hợp sáu module ngày 21/12/2026
+
+Mốc kiểm code gộp `dda7299`. Cột A29:A192 của Testcases live khớp 164/164 mã, tên hàm, tag và tiền tố DisplayName. Trong sáu module, dry-run thu 162 ca mặc định và TCLOG_018/019 khi bật manual. Toàn dự án có 244 TC mặc định và 2 TC manual. Ba kiểm thử bảo mật và hai bài khảo sát thủ công không có TC_ID nên không cộng vào 246.
+
+| Module | Code | Review độc lập | Phần cần theo dõi |
+|---|---|---|---|
+| TCINS | bdd54f0 | [Đạt b7525c0](handoff/REVIEW_SHARED21.md) | 007/009 so cả số lượng và thứ tự 12 mục |
+| TCUXUI | bdd54f0 | [Đạt b7525c0](handoff/REVIEW_SHARED21.md) | 001 giữ 7 + 5, các role khác theo phân quyền. 036 chờ chuẩn GEN-14 |
+| TCLOG | bdd54f0 | [Đạt b7525c0](handoff/REVIEW_SHARED21.md) | 008 cần mã sai mật khẩu do dev xác nhận. Đặt lại bộ đếm theo F47 |
+| TCNAV | bdd54f0 | [Đạt b7525c0](handoff/REVIEW_SHARED21.md) | 015 cần dịch vụ có TÁC ĐỘNG, không restart |
+| TCLANG | aa65b29 | [Đạt c78bf4d](handoff/REVIEW_TCLANG_21.md) | Thêm 025. 016 dùng mốc ngày trong 7 ngày, cần xác nhận nhãn. 019–020 còn partial |
+| TCDASH | 6eae65e → e7ca487 | [ecf9064 cần sửa, 8e2b227 đạt sau sửa](handoff/REVIEW_TCDASH_RANGE_21.md) | 014–015, 026–031 còn partial. Thêm 029–031. Chốt mặc định 026 theo tháng hoặc theo bộ lọc toàn trang |
+
+Compile, kiểm diff và secretScan đạt. Ba kiểm thử SecretCaseMatchingTest đã chạy thành công. Kiểm offline bằng dữ liệu giả cho NetworkRecorder đạt 8 trường hợp gồm ba giá trị range hợp lệ, tham số thừa, thiếu, trùng, sai và sai endpoint. Chưa chạy nghiệp vụ QA. Kết luận review chỉ áp dụng cho phần code đã bàn giao.
+
+Xem [bốn module dùng chung](handoff/SHARED21.md), [ngôn ngữ](handoff/TCLANG_21.md) và [Dashboard](handoff/TCDASH_RANGE_21.md) để chuẩn bị fixture.
 
 ## Nhánh fix/audit16 · 16/12/2026
 
@@ -22,8 +39,8 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCLOG · Đăng nhập và phiên | `TCLOG_001–032` | 32 | `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) | Có |
 | TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–036` | 36 | [Typography](handoff/TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9` review Đạt `35b84e4`, dry-run 36, kiểm offline đạt, thiếu 19 trường GEN-14 · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) · [sidebar 12](handoff/TCUXUI_12_DEC21.md) trên fix/sidebar-12-dec21 từ cc74f8f, code `eabf432` review Đạt `2d3f05c`, dry-run 36 mã TCUXUI và kiểm offline đạt, chưa chạy QA. [006](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp | Có |
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
-| TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
-| TCDASH · Dashboard | `TCDASH_001–028`, `TCDASH_032–041` | 38 | `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
+| TCLANG · Ngôn ngữ | `TCLANG_001–025` | 25 | `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
+| TCDASH · Dashboard | `TCDASH_001–041` | 41 | `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
 | TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` · `fix/audit16` (`01ba19d`) | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |

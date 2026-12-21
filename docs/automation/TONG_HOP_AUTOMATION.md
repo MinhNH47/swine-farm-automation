@@ -20,7 +20,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |
 |---|---|---:|---|---|
 | TCLOG · Đăng nhập và phiên | `TCLOG_001–032` | 32 | `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) | Có |
-| TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–036` | 36 | [Typography](handoff/TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9` review Đạt `35b84e4`, dry-run 36, kiểm offline đạt, thiếu 19 trường GEN-14 · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) · [sidebar 12](handoff/TCUXUI_12_DEC21.md) trên fix/sidebar-12-dec21 từ cc74f8f, code `eabf432` review Đạt `2d3f05c`, dry-run 36 mã TCUXUI và kiểm offline đạt, chưa chạy QA | Chỉ bản cũ |
+| TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–036` | 36 | [Typography](handoff/TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9` review Đạt `35b84e4`, dry-run 36, kiểm offline đạt, thiếu 19 trường GEN-14 · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) · [sidebar 12](handoff/TCUXUI_12_DEC21.md) trên fix/sidebar-12-dec21 từ cc74f8f, code `eabf432` review Đạt `2d3f05c`, dry-run 36 mã TCUXUI và kiểm offline đạt, chưa chạy QA. [006](handoff/SIDEBAR_12_SOURCE.md) chờ review source | Chỉ bản cũ |
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–024` | 24 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCDASH · Dashboard | `TCDASH_001–028`, `TCDASH_032–041` | 38 | `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
@@ -29,7 +29,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
 | TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` · `fix/audit16` (`01ba19d`) | Có |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · `fix/audit16` (`01ba19d`) | Có |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) chờ review source · `fix/audit16` (`01ba19d`) | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 

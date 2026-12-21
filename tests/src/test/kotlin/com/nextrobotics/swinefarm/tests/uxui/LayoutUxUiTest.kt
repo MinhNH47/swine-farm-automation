@@ -437,11 +437,11 @@ class LayoutUxUiTest : AppTest() {
         )
 
         // Bước 5
-        val others = MENU_EN - "User Management"
+        val others = MENU_EN - USER_MANAGEMENT_EN
         assertAll(
             "Bước 5",
             { assertEquals(1, navBar.activeMenuNames().size, "Số mục có nền xanh: ${navBar.activeMenuNames()}") },
-            { assertEquals(others, navBar.menuNames() - "User Management", "11 mục còn lại chữ xám") },
+            { assertEquals(MENU_EN, navBar.menuNames(), "Đủ 12 mục đúng thứ tự, kể cả User Management") },
             *others.map { n -> { assertColor(NavBarPage.INACTIVE_TEXT, navBar.menuTextColor(n), "Chữ \"$n\"") } }.toTypedArray(),
         )
     }

@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.nextrobotics.swinefarm.api.client.DashboardApiClient.Range
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
@@ -50,6 +51,11 @@ class DashboardTrendTest : DashboardTestSupport() {
         clearNetwork()
         dashboard.selectPeriod(range)
         expectPeriod(step, range, labels)
+        expectRange(step, when (range) {
+            DashboardPage.WEEK -> Range.WEEK
+            DashboardPage.MONTHS -> Range.SIX_MONTHS
+            else -> Range.MONTH
+        })
         assertNoReload(step)
     }
 
@@ -67,7 +73,13 @@ class DashboardTrendTest : DashboardTestSupport() {
     fun TCDASH_014() {
         val end = duringDay(1)
         openDashboard()
-        val initial = metrics(1)
+        val labels = allLabels(false)
+        fun snapshot(step: Int): List<String> {
+            assertTrue(dashboard.waitUntil { dashboard.cardValues(labels).all { !it.isNullOrBlank() } },
+                "Bước $step: Chưa có đủ 8 ô")
+            return dashboard.cardValues(labels).map { present(it, "Bước $step: Thiếu giá trị ô") }
+        }
+        val initial = snapshot(1)
         val live = liveCount(1)
         expectPeriod(1, DashboardPage.WEEK, dayLabels(end))
         val options = dashboard.periodOptions()
@@ -80,21 +92,34 @@ class DashboardTrendTest : DashboardTestSupport() {
         }
         charts(3, dayLabels(end))
         choose(5, DashboardPage.MONTHS, monthLabels(end))
-        assertTrue(apiCalls().any { it.path == com.nextrobotics.swinefarm.api.client.DashboardApiClient.PATH &&
-            it.method == "GET" && it.status == 200 }, "Bước 5: Thiếu GET Dashboard 200")
         charts(6, monthLabels(end))
-        val monthly = metrics(7)
-        assertEquals(initial.take(2), monthly.take(2), "Bước 7: Số camera đổi")
+        val monthly = snapshot(7)
+        for (index in listOf(0, 1, 4, 6, 7)) {
+            assertEquals(initial[index], monthly[index], "Bước 7: ${labels[index]} đổi theo bộ lọc")
+        }
         assertEquals(live, liveCount(7), "Bước 7: Số Live đổi")
-        assertTrue(critical(7) >= initial[2].replace(",", "").toInt(), "Bước 7: Tổng Critical giảm")
+        for (index in listOf(2, 5)) {
+            assertTrue(monthly[index].replace(",", "").toInt() >= initial[index].replace(",", "").toInt(),
+                "Bước 7: ${labels[index]} giảm")
+        }
+        val weekPigs = pair(initial[3], 1)
+        val monthPigs = pair(monthly[3], 7)
+        assertTrue(monthPigs.first >= weekPigs.first && monthPigs.second >= weekPigs.second, "Bước 7: Số heo giảm")
+        val note = fixture(7, "SF_DASH_CRITICAL_6M_EN", "Dev xác nhận dòng phụ 6 tháng")
+        assertTrue(dashboard.metricHasNote(labels[2], note), "Bước 7: Sai dòng phụ Critical")
+
         val thirty = fixture(8, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày EN")
         val dates = (29L downTo 0L).map { end.minusDays(it).format(DAY_LABEL) }
         choose(8, thirty, dates)
+        clearNetwork()
+        val reloaded = System.nanoTime()
         dashboard.reload()
         expectPeriod(9, thirty, dates)
+        expectRange(9, Range.MONTH)
+        assertTrue(System.nanoTime() - reloaded <= 10_000_000_000L, "Bước 9: F5 quá 10 giây")
         choose(11, DashboardPage.WEEK, dayLabels(end))
         charts(11, dayLabels(end))
-        assertEquals(initial, metrics(11), "Bước 11: Số liệu chưa trở lại")
+        assertEquals(initial, snapshot(11), "Bước 11: Số liệu chưa trở lại")
         blocked(10, "Chờ tên trường và nút áp dụng khoảng tùy chỉnh để kiểm 422")
     }
 
@@ -119,6 +144,7 @@ class DashboardTrendTest : DashboardTestSupport() {
                 value
             }
             if (points.none { it.total == 0 }) blocked(4, "Cần một tháng trống")
+            response(6, range = Range.SIX_MONTHS)
             blocked(6, "Chờ schema API tổng từng mức theo tháng")
         } finally {
             dashboard.selectPeriod(DashboardPage.WEEK)

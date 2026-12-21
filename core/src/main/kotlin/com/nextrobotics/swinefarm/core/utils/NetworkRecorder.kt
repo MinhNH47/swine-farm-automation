@@ -15,7 +15,7 @@ class NetworkRecorder {
      * 1 response; [status] = -1 khi request lỗi (mất kết nối, bị hủy).
      * [type] là loại tài nguyên của Playwright: `document`, `xhr`, `fetch`, `script`…
      */
-    data class Entry(val method: String, val path: String, val status: Int, val type: String) {
+    data class Entry(val method: String, val path: String, val status: Int, val type: String, val dashboardRange: String? = null) {
         override fun toString(): String = "$method $path → $status ($type)"
     }
 
@@ -55,7 +55,7 @@ class NetworkRecorder {
             }
             val request = response.request()
             pendingMedia.remove(request)?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
-            entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType())
+            entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType(), dashboardRange(response.url()))
         }
         page.onRequestFailed { request ->
             pendingMedia.remove(request)
@@ -86,6 +86,14 @@ class NetworkRecorder {
 
     companion object {
         private val BASIC = Regex("""(?:^|,)\s*Basic(?:\s|$)""", RegexOption.IGNORE_CASE)
+        // Only the allowlisted range is safe to retain. Ignore duplicates and unrelated endpoints.
+        private fun dashboardRange(url: String): String? {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return null
+            if (uri.path != "/api/dashboard") return null
+            return uri.rawQuery?.split('&')?.singleOrNull { it.substringBefore('=') == "range" }
+                ?.substringAfter('=')?.takeIf { it == "7d" || it == "30d" || it == "6m" }
+        }
+
         fun pathOf(url: String): String = runCatching { URI(url).path.orEmpty() }.getOrDefault("")
     }
 }

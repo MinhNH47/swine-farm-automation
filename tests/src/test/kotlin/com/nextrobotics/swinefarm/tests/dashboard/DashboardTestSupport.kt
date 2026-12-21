@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
+import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
@@ -56,10 +59,32 @@ abstract class DashboardTestSupport : AppTest() {
         return match.groupValues[1].replace(",", "").toInt() to match.groupValues[2].replace(",", "").toInt()
     }
 
-    protected fun response(step: Int, token: String? = tokenOf()): ApiResult =
-        DashboardApiClient(token).use { it.overview() }.also {
-            assertEquals(200, it.status, "Bước $step: GET /api/dashboard")
-        }
+    protected fun response(
+        step: Int, token: String? = tokenOf(), range: DashboardApiClient.Range = DashboardApiClient.Range.WEEK,
+    ): ApiResult = DashboardApiClient(token).use { it.overview(range) }.also {
+        assertEquals(200, it.status, "Bước $step: GET /api/dashboard?range=${range.code}")
+    }
+
+    protected fun expectRange(step: Int, range: DashboardApiClient.Range) {
+        assertTrue(dashboard.waitUntil {
+            apiCalls().any { it.path == DashboardApiClient.PATH && it.method == "GET" &&
+                it.status == 200 && it.dashboardRange == range.code }
+        }, "Bước $step: Thiếu GET /api/dashboard?range=${range.code} trả 200")
+    }
+
+    protected fun allLabels(vi: Boolean): List<String> = if (vi) {
+        DashboardPage.LABELS_VI + listOf(
+            fixture(4, "SF_DASH_DIFFERENCE_VI", "Cần nhãn chênh lệch đếm heo"),
+            "Vi phạm PPE", "Thời gian hiển thị cảnh báo", "Thời gian xử lý sự kiện",
+        )
+    } else {
+        DashboardPage.LABELS + listOf(
+            fixture(4, "SF_DASH_DIFFERENCE_EN", "Cần nhãn chênh lệch đếm heo"),
+            fixture(4, "SF_DASH_PPE_EN", "Cần nhãn Vi phạm PPE"),
+            fixture(4, "SF_DASH_ALERT_TIME_EN", "Cần nhãn thời gian hiển thị cảnh báo"),
+            fixture(4, "SF_DASH_PROCESS_TIME_EN", "Cần nhãn thời gian xử lý"),
+        )
+    }
 
     protected fun totals(result: ApiResult, step: Int): DashboardSpec.Totals =
         present(DashboardSpec.totals(result), "Bước $step: Thiếu số camera hoặc sự kiện trong API")
@@ -150,6 +175,13 @@ abstract class DashboardTestSupport : AppTest() {
         assertTrue(dashboard.waitUntil(LIVE_LIMIT) {
             seeds.all { dashboard.liveRow(it.detectedObject) != null }
         }, "Bước $step: Thiếu dòng Live đã dựng")
+    }
+
+    internal fun signal(checkpoints: InstallationCheckpoints, label: String, step: Int): Long {
+        val request = checkpoints.request(label)
+        log.info("Bước {}: chờ xác nhận {}", step, request.label)
+        val confirmed = checkpoints.await(request) ?: blocked(step, "Chưa nhận xác nhận $label")
+        return System.nanoTime() - Duration.between(confirmed, Instant.now()).toNanos()
     }
 
     protected fun fixture(step: Int, key: String, condition: String): String =

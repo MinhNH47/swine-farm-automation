@@ -127,3 +127,5 @@ GEN-07.17/18 dùng Medium và Low cho payload và giao diện. TCEVT_022 vẫn y
 
 ## Edge và Navigation 16/12/2026
 Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác nhận cũ hoặc chạy song song trên cùng fixture. Xem handoff/TCEDG_TCNAV_16.md.
+
+Dashboard ngày 21/12/2026 · Chỉ giữ range hợp lệ của GET Dashboard trong NetworkRecorder, giữ nguyên path cho NAV và LOG. Dùng chartTooltip theo mốc trục để đọc cả cột 0. Tách lịch PB-012 khi đổi bộ lọc lưu theo tài khoản.

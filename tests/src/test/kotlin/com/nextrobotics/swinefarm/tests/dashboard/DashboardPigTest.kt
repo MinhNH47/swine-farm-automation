@@ -3,7 +3,7 @@ package com.nextrobotics.swinefarm.tests.dashboard
 import com.nextrobotics.swinefarm.api.client.PigCountingApiClient
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
-import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.api.client.DashboardApiClient.Range
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
@@ -13,7 +13,9 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import java.nio.file.Path
+import java.util.Locale
 
 @Tag("TCDASH")
 class DashboardPigTest : DashboardTestSupport() {
@@ -99,85 +101,110 @@ class DashboardPigTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_027")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_027 Biểu đồ 10 phiên, tooltip và Counting History")
+    @Tag("partial")
+    @DisplayName("TCDASH_027 Tổng AI Count theo chiều, ngày và tháng kết thúc")
     fun TCDASH_027() {
-        val savedField = savedField(1)
-        val sessions = latest(sessions(1, savedField))
-        if (sessions.size < 3 || DIRECTIONS.any { direction -> sessions.none { it.direction == direction } }) {
-            blocked(1, "Dev chuẩn bị từ ba phiên đã lưu có cả hai chiều trong biểu đồ")
-        }
+        val day = duringDay(1)
+        val saved = sessions(1, savedField(1)).filter { it.saved }
+        val daily = saved.groupBy { vietnamDay(it) }
+        val monthly = saved.filter { vietnamDay(it)?.withDayOfMonth(1) == day.withDayOfMonth(1) }
+        val days = (6L downTo 0L).map { day.minusDays(it) }
+        val withData = days.firstOrNull { it in daily } ?: blocked(1, "Cần ngày có phiên đã lưu")
+        val empty = days.firstOrNull { it !in daily } ?: blocked(1, "Cần ngày không có phiên")
         openDashboard()
+
         assertTrue(dashboard.sectionHas(Panel.PIG, "In") && dashboard.sectionHas(Panel.PIG, "Out"), "Bước 2: Chú thích In và Out")
-        val colors = dashboard.pigLegendColors()
+        val colors = dashboard.legendColors(Panel.PIG)
         val inColor = present(colors["In"], "Bước 2: Thiếu màu In")
         val outColor = present(colors["Out"], "Bước 2: Thiếu màu Out")
         assertTrue((inColor.isBlue || inColor.g > maxOf(inColor.r, inColor.b)) &&
             outColor.r > outColor.g && outColor.g > outColor.b, "Bước 2: Chú thích In xanh, Out cam")
-        assertEquals(sessions.size, dashboard.pigBarCount(), "Bước 3: Số cột")
-        val barColors = dashboard.pigBarColors()
-        assertEquals(sessions.size, barColors.size, "Bước 3: Mỗi phiên có một cột thật")
-        assertTrue(sessions.zip(barColors).all { (session, color) ->
-            color.matches(if (session.direction == IN) inColor.hex else outColor.hex)
-        }, "Bước 3: Màu cột từng phiên khớp chú thích chiều")
-        assertEquals(sessions.map { it.stop?.atZoneSameInstant(VN)?.format(BAR_DATE) }, dashboard.chartDates(Panel.PIG),
-            "Bước 4: Nhãn ngày giờ theo stopTime")
-        assertTrue(dashboard.pigYTicks().isNotEmpty() && dashboard.pigYTicks().all { it.toIntOrNull()?.let { n -> n >= 0 } == true },
-            "Bước 4: Vạch trục tung")
-        val inIndex = sessions.indexOfFirst { it.direction == IN }
-        val outIndex = sessions.indexOfFirst { it.direction == OUT }
-        assertTooltip(dashboard.pigTooltip(inIndex), sessions[inIndex], 5)
-        assertTrue(dashboard.waitUntil(2_000) {
-            dashboard.pigBarAtCount(inIndex, sessions[inIndex].count)
-        }, "Bước 5: Chiều cao cột phải ứng với AI Count")
-        val rows = openHistory(6, 7)
-        assertHistoryRows(rows, listOf(sessions[inIndex]), 8)
-        backToDashboard(9)
-        assertTooltip(dashboard.pigTooltip(outIndex), sessions[outIndex], 10)
-        assertHistoryRows(rows, listOf(sessions[outIndex]), 10)
-        assertBarHistory(sessions, 11)
+        val months = monthLabels(day)
+        selectPigPeriod(3, DashboardPage.MONTHS, months)
+        assertTrue(dashboard.pigYTicks().isNotEmpty() && dashboard.pigYTicks().all {
+            it.replace(",", "").toIntOrNull()?.let { n -> n >= 0 } == true
+        }, "Bước 3: Vạch trục tung")
+        assertEquals(12, dashboard.pigBarCount(), "Bước 3: Sáu cặp cột")
+        assertEquals(sumDirections(monthly), pigPoint(4, 5, months.last(), monthly.size), "Bước 4: Tổng tháng")
+        val week = dayLabels(day)
+        selectPigPeriod(5, DashboardPage.WEEK, week)
+        val index = days.indexOf(withData)
+        val sessions = daily.getValue(withData)
+        val expected = pigPoint(6, index, week[index], sessions.size)
+        assertEquals(sumDirections(sessions), expected, "Bước 6: Tổng ngày")
+        val missing = days.indexOf(empty)
+        assertEquals(0 to 0, pigPoint(7, missing, week[missing]), "Bước 7: Ngày không có phiên")
+        val rows = assertHistoryRows(openHistory(8, 8), sessions, 8)
+        assertEquals(expected, renderedTotals(rows), "Bước 8: Tổng Counting History")
+        response(9)
+        blocked(9, "Chờ trường API theo mốc và bộ lọc ngày Counting History")
     }
 
     @Test
     @Tag("TCDASH_028")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_028 Lưu phiên thứ 11 và thay phiên cũ nhất trên biểu đồ")
+    @Tag("partial")
+    @DisplayName("TCDASH_028 Lưu phiên và cập nhật tổng ngày, tháng không tải lại")
     fun TCDASH_028() {
+        val day = duringDay(1)
         val savedField = savedField(1)
         val before = sessions(1, savedField)
-        val prior = latest(before)
-        if (before.count { it.saved } != 10) blocked(1, "Dev chuẩn bị đúng 10 phiên đã lưu và một phiên mới chưa lưu")
+        val nextId = fixture(1, "SF_DASH_PIG_NEXT_ID", "Dev xác nhận mã phiên chưa lưu")
+        if (before.none { it.id == nextId && !it.saved }) blocked(1, "Cần phiên chưa lưu trong baseline")
         openDashboard()
-        assertEquals(10, dashboard.pigBarCount(), "Bước 1: Có đúng 10 cột trước khi lưu")
-        assertTooltip(dashboard.pigTooltip(0), prior.first(), 2)
+        val week = dayLabels(day)
+        selectPigPeriod(1, DashboardPage.WEEK, week)
+        val daily = pigPoint(1, 6, week.last())
+        assertEquals(sumDirections(before.filter { it.saved && vietnamDay(it) == day }), daily, "Bước 1: Tổng hôm nay")
+        assertEquals(sumDirections(savedInWeek(before, day)), pair(metrics(1)[3], 1), "Bước 1: Tổng 7 ngày")
+        val months = monthLabels(day)
+        selectPigPeriod(2, DashboardPage.MONTHS, months)
+        val monthly = pigPoint(2, 5, months.last())
         val baseline = pair(metrics(2)[3], 2)
-        val nextId = fixture(3, "SF_DASH_PIG_NEXT_ID", "Dev xác nhận mã phiên thứ 11 và bố trí thao tác lưu trong tối đa 10 phút")
-        if (before.none { it.id == nextId && !it.saved }) blocked(3, "Phiên thứ 11 phải được ghi nhận là chưa lưu trong baseline")
-        gated(3, "SF_DASH_PIG_SAVE_SLOT", "Dev sẵn sàng lưu phiên thứ 11 trong lượt này")
-        log.info("TCDASH_028 bước 3: lượt lưu phiên thứ 11 đã bắt đầu")
-        var saved: PigCountingSpec.Session? = null
-        var nextPoll = 0L
-        val seen = dashboard.waitUntil(600_000) {
-            val now = System.nanoTime()
-            if (now >= nextPoll) {
-                nextPoll = now + 5_000_000_000
-                saved = sessions(3, savedField).firstOrNull { it.id == nextId && it.saved }
-            }
-            saved != null
+        val directory = fixture(3, "SF_DASH_CHECKPOINTS", "Dev xác nhận lưu phiên trong 10 phút")
+        val checkpoints = InstallationCheckpoints(Path.of(directory), testId)
+        clearNetwork()
+        val started = signal(checkpoints, "pig-save", 3)
+        val new = present(sessions(3, savedField).singleOrNull { it.id == nextId && it.saved },
+            "Bước 3: Thiếu phiên đã lưu sau xác nhận")
+
+        assertTrue(new.count > 0 && new.direction in DIRECTIONS && vietnamDay(new) == day, "Bước 3: Sai fixture phiên")
+        fun increment(value: Pair<Int, Int>) = if (new.direction == IN) value.first + new.count to value.second
+            else value.first to value.second + new.count
+        assertTrue(observedWithin(started, 5_000) {
+            dashboard.metrics()[3]?.let { pair(it, 4) } == increment(baseline) &&
+                pigPoint(4, 5, months.last()) == increment(monthly)
+        }, "Bước 4: Tổng tháng hoặc ô heo chưa tăng đúng trong 5 giây")
+        assertNoReload(4)
+        selectPigPeriod(5, DashboardPage.WEEK, week)
+        assertEquals(increment(daily), pigPoint(5, 6, week.last()), "Bước 5: Sai tổng hôm nay")
+        assertTrue(sessions(6, savedField).any { it.id == nextId && it.saved && vietnamDay(it) == day },
+            "Bước 6: Phiên đã lưu kết thúc hôm nay")
+        response(7)
+        response(7, range = Range.SIX_MONTHS)
+        blocked(7, "Chờ trường API đếm heo theo ngày và tháng")
+    }
+
+    private fun selectPigPeriod(step: Int, label: String, ticks: List<String>) {
+        clearNetwork()
+        if (dashboard.selectedPeriod() != label) dashboard.selectPeriod(label)
+        assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == label && dashboard.chartDates(Panel.PIG) == ticks },
+            "Bước $step: Sai khoảng hoặc mốc Pig In / Out")
+        assertNoReload(step)
+    }
+
+    private fun pigPoint(step: Int, index: Int, label: String, sessions: Int? = null): Pair<Int, Int> {
+        val text = dashboard.chartTooltip(Panel.PIG, index).joinToString(" ")
+        assertTrue(text.contains(label), "Bước $step: Tooltip thiếu mốc $label")
+        fun number(name: String): Int {
+            val pattern = Regex("""\b$name\s*:?\s*([\d,]+)\b""", RegexOption.IGNORE_CASE)
+            val raw = present(pattern.find(text)?.groupValues?.get(1), "Bước $step: Thiếu $name")
+            val value = raw.replace(",", "").toInt()
+            assertEquals(String.format(Locale.US, "%,d", value), raw, "Bước $step: Định dạng $name")
+            return value
         }
-        if (!seen) blocked(3, "Dev chưa lưu phiên thứ 11 trong 10 phút")
-        val new = present(saved, "Bước 3: Phiên đã lưu phải xuất hiện trong API")
-        assertTrue(new.count > 0 && new.direction in DIRECTIONS && vietnamDay(new) == today(),
-            "Bước 3: Phiên thứ 11 phải có AI Count dương, chiều hợp lệ, kết thúc hôm nay")
-        dashboard.reload()
-        assertTrue(dashboard.waitUntil { dashboard.pigBarCount() == 10 }, "Bước 4: Vẫn đúng 10 cột")
-        assertTooltip(dashboard.pigTooltip(9), new, 5)
-        assertTooltip(dashboard.pigTooltip(0), prior[1], 5)
-        val expected = if (new.direction == IN) baseline.first + new.count to baseline.second
-            else baseline.first to baseline.second + new.count
-        assertEquals(expected, pair(metrics(6)[3], 6), "Bước 6: Tổng tăng đúng theo chiều phiên mới")
-        val newest = prior.drop(1) + new
-        assertBarHistory(newest, 7)
-        assertEquals(newest, latest(sessions(8, savedField)), "Bước 8: Mười phiên mới nhất qua API")
+        if (sessions != null) assertEquals(sessions, number("sessions?"), "Bước $step: Số phiên")
+        return number(IN) to number(OUT)
     }
 
     private fun savedField(step: Int): String =
@@ -210,9 +237,6 @@ class DashboardPigTest : DashboardTestSupport() {
     private fun sumDirections(sessions: List<PigCountingSpec.Session>): Pair<Int, Int> =
         sessions.filter { it.direction == IN }.sumOf { it.count } to sessions.filter { it.direction == OUT }.sumOf { it.count }
 
-    private fun latest(sessions: List<PigCountingSpec.Session>): List<PigCountingSpec.Session> =
-        sessions.filter { it.saved }.sortedBy { it.stop?.toInstant() }.takeLast(10)
-
     private fun assertHistoryRows(
         rows: List<PigCountingHistoryPage.Session>,
         sessions: List<PigCountingSpec.Session>,
@@ -227,35 +251,12 @@ class DashboardPigTest : DashboardTestSupport() {
     private fun renderedTotals(rows: List<PigCountingHistoryPage.Session>): Pair<Int, Int> =
         rows.filter { it.direction == IN }.sumOf { it.aiCount } to rows.filter { it.direction == OUT }.sumOf { it.aiCount }
 
-    private fun assertTooltip(tooltip: List<String>, session: PigCountingSpec.Session, step: Int) {
-        val text = tooltip.joinToString(" ")
-        assertTrue(listOf("Session ID", "Direction", "AI Count", "Gate", session.id).all { text.contains(it, true) } &&
-            DIRECTION.find(text)?.groupValues?.get(1)?.equals(session.direction, true) == true &&
-            COUNT.find(text)?.groupValues?.get(1)?.replace(",", "") == session.count.toString() &&
-            GATE.find(text)?.groupValues?.get(1)?.trim().let { !it.isNullOrEmpty() && it !in MISSING_TEXT },
-            "Bước $step: Tooltip thiếu ID, chiều, AI Count hoặc cổng")
-    }
-
-    private fun assertBarHistory(expected: List<PigCountingSpec.Session>, step: Int) {
-        val result = response(step)
-        val history = present(DashboardSpec.pigHistory(result), "Bước $step: Thiếu pigInOutHistory")
-        assertEquals(expected.size, history.size, "Bước $step: Số phần tử pigInOutHistory")
-        assertTrue(history.zip(expected).all { (point, session) ->
-            listOf(session.id, session.direction, session.count.toString()).all { ResponseSpec.hasValue(point, it, ignoreCase = true) }
-        }, "Bước $step: Mã, chiều và số đếm theo thứ tự cột")
-    }
-
     companion object {
         private const val IN = "in"
         private const val OUT = "out"
         private const val PIG_MENU = "Pig Counting"
         private const val PIG_TITLE = "Pig Counting Application"
-        private val GATE = Regex("""\bGate\s*:?\s+(.+?)(?=\s+(?:Session ID|Direction|AI Count)\b|$)""", RegexOption.IGNORE_CASE)
-        private val MISSING_TEXT = setOf("-", "—", "N/A", "undefined")
         private val DIRECTIONS = listOf(IN, OUT)
         private val GROUPED_IN = Regex("""\d{1,3}(?:,\d{3})+ / \d{1,3}""")
-        private val BAR_DATE = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-        private val DIRECTION = Regex("""Direction\s*:?\s*(In|Out)\b""", RegexOption.IGNORE_CASE)
-        private val COUNT = Regex("""AI Count\s*:?\s*([\d,]+)""", RegexOption.IGNORE_CASE)
     }
 }

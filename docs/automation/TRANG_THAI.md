@@ -208,3 +208,5 @@ Review độc lập đạt về automation trên `749be74`. Cả 22 ca Fail tái
 
 ## Bổ sung 16/12/2026 — Edge và Navigation
 Nhánh fix/edge16 bổ sung bước cho 8 TCEDG và 2 TCNAV. Chưa chạy nghiệp vụ. Xem handoff/TCEDG_TCNAV_16.md.
+
+21/12/2026 · [TCDASH range](handoff/TCDASH_RANGE_21.md) thu 41 ca khi dry-run. 014–015, 026–031 còn phần thiếu. Chưa chạy QA. Đã bỏ helper màu cung tròn và chiều cao cột từng phiên theo giao diện cũ.

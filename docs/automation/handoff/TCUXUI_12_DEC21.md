@@ -37,4 +37,4 @@ Kiểm tính đầy đủ của 7 + 5, thứ tự đúng ảnh, không lọc b�
 
 ## Đã xử lý review
 
-Chờ review độc lập.
+Review độc lập Đạt trên code `eabf432`, commit review `2d3f05c` ở nhánh `review/sidebar-12-dec21`. Đọc bằng `git show 2d3f05c:docs/automation/handoff/REVIEW_TCUXUI_12_DEC21.md`. Cả hai lượt kiểm offline với HTML giả lập đều khớp danh sách EN/VI, badge, nhãn nhóm, trạng thái bấm và phát hiện thiếu, trùng, sai thứ tự, mục dư. Chưa chạy nghiệp vụ.

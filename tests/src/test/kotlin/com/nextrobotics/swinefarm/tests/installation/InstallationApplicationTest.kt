@@ -80,11 +80,9 @@ class InstallationApplicationTest : InstallationTest() {
         val knownOnline = fixtureTile(s.site, 6)
         val traffic = s.browser.captureTraffic(s.origin)
         login(s, 3, 4)
-        val names = s.menu.menuNames()
+        val names = adminMenu(s)
         val paths = s.menu.menuPaths()
-        assertTrue(names.isNotEmpty() && names.size == paths.size && NavBarPage.WALL_MENU_EN in names) {
-            "Bước 5: không lấy được mục hiển thị và đường dẫn tương ứng của sidebar"
-        }
+        assertEquals(names.size, paths.size, "Bước 5: mỗi mục sidebar cần một đường dẫn")
         val routes = names.zip(paths).filter { it.first != NavBarPage.WALL_MENU_EN }.map { (name, path) ->
             Executable { visitSidebar(s, name, path) }
         }
@@ -96,17 +94,26 @@ class InstallationApplicationTest : InstallationTest() {
         ))
     }
 
+    private fun adminMenu(s: FarmSession): List<String> {
+        assertTrue(s.menu.waitUntil(TEN_SECONDS) { NavBarPage.USER_MANAGEMENT_EN in s.menu.menuNames() },
+            "Bước 5: chưa tải mục User Management của System Admin")
+        val names = s.menu.menuNames()
+        assertEquals(NavBarPage.MENU_EN, names, "Bước 5: cần đúng 12 mục sidebar theo thứ tự")
+        return names
+    }
+
     private fun visitSidebar(s: FarmSession, name: String, path: String) {
         val started = System.nanoTime()
         val expectedPath = NavBarPage.KNOWN_PATHS[name] ?: if (name == EDGE_DEVICES) EdgeDevicesPage.PATH else path
         assertTrue(expectedPath.startsWith("/") && !expectedPath.startsWith("//") &&
             (expectedPath != "/" || name == DASHBOARD)) { "Bước 5: đường dẫn sidebar của $name không hợp lệ" }
+        // Tên mục và tiêu đề trang có thể khác nhau. Khi đổi route, loại tiêu đề cũ còn trên DOM.
+        val previousTitle = if (s.browser.at(s.origin, expectedPath)) null else s.layout.titleText()
         s.menu.clickMenu(name, 0, remaining(started))
-        val heading = if (name == DASHBOARD) DashboardPage.TITLE else name
-        assertTrue(s.browser.waitUntil(remaining(started)) {
-            s.browser.at(s.origin, expectedPath) &&
-                (s.layout.titleText() == heading || s.layout.isHeadingVisible(heading))
-        } && remaining(started) > 1 && !s.layout.showsNotFound() && !s.layout.showsAccessDenied()) {
+        assertTrue(s.browser.waitForPath(expectedPath, remaining(started)) &&
+            s.layout.waitForTitleChange(previousTitle, remaining(started)) &&
+            s.browser.at(s.origin, expectedPath) && (name != DASHBOARD || s.layout.titleText() == DashboardPage.TITLE) &&
+            !s.layout.showsNotFound() && !s.layout.showsAccessDenied() && remaining(started) > 1) {
             "Bước 5: $name không mở đúng path hoặc tiêu đề trong 10 giây"
         }
     }
@@ -151,7 +158,6 @@ class InstallationApplicationTest : InstallationTest() {
             !current.fullName.isNullOrBlank() && !current.role.isNullOrBlank()
         }
         val card = s.menu.accountCard()
-        val menu = s.menu.menuNames()
         val roleKey = s.site.key("ADMIN_ROLE")
         val expectedRole = EnvConfig.optional(roleKey)
         assertAll(
@@ -160,11 +166,7 @@ class InstallationApplicationTest : InstallationTest() {
                     "Bước 5: thẻ thiếu họ tên hoặc dòng nhóm quyền khác System Admin"
                 }
             },
-            {
-                assertTrue(menu == NavBarPage.MENU_EN) {
-                    "Bước 5: sidebar có ${menu.size} mục hoặc sai danh sách/thứ tự 12 mục"
-                }
-            },
+            { adminMenu(s) },
             {
                 s.menu.clickMenu(NavBarPage.USER_MANAGEMENT_EN, 0, TEN_SECONDS)
                 assertTrue(s.browser.waitUntil(TEN_SECONDS) { s.browser.at(s.origin, USERS_PATH) && s.layout.addUserVisible() }) {

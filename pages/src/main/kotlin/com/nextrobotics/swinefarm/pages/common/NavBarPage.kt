@@ -23,7 +23,12 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
      * 1 mục menu: tên (không kèm số), có icon, chữ ô số cạnh tên (null khi không có),
      * icon nằm bên trái chữ (null khi mục không còn chữ, ví dụ sidebar thu gọn).
      */
-    data class MenuItem(val name: String, val hasIcon: Boolean, val badge: String?, val iconLeftOfText: Boolean? = null)
+    data class MenuItem(
+        val name: String,
+        val hasIcon: Boolean,
+        val badge: String?,
+        val iconLeftOfText: Boolean? = null,
+    )
 
     data class AccountCard(val fullName: String?, val role: String?, val hasAvatar: Boolean, val hasLogoutIcon: Boolean)
 
@@ -130,7 +135,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
                             badge: (m && m[2]) || null, icon: !!svg, iconLeft };
                  })""",
         ) as List<Map<String, Any?>>
-        return raw.map { MenuItem(it["name"].toString(), it["icon"] == true, it["badge"] as String?, it["iconLeft"] as Boolean?) }
+        return raw.map {
+            MenuItem(it["name"].toString(), it["icon"] == true, it["badge"] as String?,
+                it["iconLeft"] as Boolean?)
+        }
     }
 
     fun menuNames(): List<String> = menuItems().map { it.name }
@@ -223,6 +231,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return r.map { it.toDouble() }
     }
 
+    fun menuTypography(name: String) = menuItem(name).textStyle()
+
+    fun productTypography() = productLabel().textStyle()
+
     /** font-weight của chữ trong mục [name]. */
     fun menuFontWeight(name: String): Int = (menuItem(name).evaluate(TEXT_WEIGHT_JS) as Number).toInt()
 
@@ -309,7 +321,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     /** Tên sản phẩm "CP Swine Farm System"; null khi không hiển thị (sidebar thu gọn). */
     fun productName(): ProductName? {
-        val name = sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
+        val name = productLabel()
         if (!name.isVisible) return null
         val lines = (name.evaluate(
             """e => { const rg = document.createRange(); rg.selectNodeContents(e);
@@ -445,6 +457,9 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     private fun menuItem(name: String): Locator =
         nav().getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(TextMatch.exactWithOptionalCount(name))).first()
 
+    private fun productLabel(): Locator =
+        sidebar().getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).first()
+
     private fun logo(): Locator = sidebar().getByRole(AriaRole.IMG).first()
 
     private fun languageButton(code: String): Locator =
@@ -472,13 +487,15 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val CAMERA_MANAGEMENT_EN = "Camera Management"
         const val USER_MANAGEMENT_EN = "User Management"
         const val USER_MANAGEMENT_VI = "Quản lý người dùng"
+        const val FACEID_MENU_EN = "FaceID Access Control"
         const val FACEID_MENU_VI = "Kiểm soát FaceID"
         const val PPE_MENU_VI = "Tuân thủ PPE"
 
+        /** 12 mục theo thứ tự trên sidebar, gồm 7 mục chính và 5 ứng dụng. */
         val MENU_EN = listOf(
             "Dashboard", EVENTS_MENU_EN, WALL_MENU_EN, "Camera Playback", CAMERA_MANAGEMENT_EN, "Edge Devices",
             USER_MANAGEMENT_EN,
-            "FaceID Access Control", "Face Monitoring", "Vehicle Access Control", "Pig Counting", "PPE Compliance",
+            FACEID_MENU_EN, "Face Monitoring", "Vehicle Access Control", "Pig Counting", "PPE Compliance",
         )
         val MENU_VI = listOf(
             "Bảng điều khiển", EVENTS_MENU_VI, WALL_MENU_VI, "Xem lại camera", "Quản lý camera", "Thiết bị Edge",
@@ -492,7 +509,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         val KNOWN_PATHS = mapOf(
             "Dashboard" to "/", EVENTS_MENU_EN to "/events", WALL_MENU_EN to "/camera-wall",
             "Camera Playback" to "/playback", CAMERA_MANAGEMENT_EN to "/camera-management", USER_MANAGEMENT_EN to "/users",
-            "FaceID Access Control" to "/applications/faceid-access-control",
+            FACEID_MENU_EN to "/applications/faceid-access-control",
         )
 
         private val LOGOUT_NAME = Pattern.compile("^(sign out|log ?out|đăng xuất)$", Pattern.CASE_INSENSITIVE)

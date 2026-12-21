@@ -109,11 +109,12 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Installation & Setup
 
 - [PB-054] Khởi động bộ ghi mạng trước điều hướng và đăng nhập, giữ qua các trang, ghi riêng request đã phát, WebSocket và cảnh báo mixed content. Khi test nhiều trại, dùng origin và context riêng. Gọi API cùng origin với token của từng phiên. Giữ mặc định xác thực TLS và tắt theo chuyển hướng khi kiểm phản hồi HTTP. Phân biệt OpenSSL cục bộ thiếu khả năng gửi ClientHello với alert từ máy chủ.
+- [PB-058] TCUXUI_036 dùng chuẩn GEN-14 độc lập với trang đang đo. Dùng font thực tế của Chrome để phát hiện chữ có dấu dùng font khác dù CSS giống nhau. Kiểm offline 21/12/2026 với tiêu đề trộn font và ô th khi bảng không có dữ liệu.
 - [PB-055] Test sự cố hạ tầng dùng thời điểm do Dev/IT xác nhận theo từng lượt. Cặp tệp ready/confirmed báo mốc dừng, tạo event và phục hồi. Tiếp tục quan sát hạ tầng trong thời gian chờ theo sheet. Kiểm phát video bằng khung hình giải mã và thời gian tiến, ghép event với camera và thời gian trong cùng cửa sổ. Lượt TEST ngày 16/12 đã kiểm chọn nhóm; bằng chứng LAN và Edge chờ [bàn giao TCINS](handoff/TCINS_001_011.md).
 
 ## Sidebar và đường dẫn sau đăng nhập
 
-- [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI và TCLANG. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được.
+- [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI, TCLANG và TCINS. Chỉ tách Camera Wall sang bước riêng sau khi so đủ 12 nhãn. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được. 21/12/2026 · Rin chốt lại 12 mục theo ảnh, 7 chính và 5 ứng dụng. So toàn bộ danh sách, không lọc bỏ bất kỳ mục dư nào trước khi đối chiếu.
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 
 ## Đã bỏ

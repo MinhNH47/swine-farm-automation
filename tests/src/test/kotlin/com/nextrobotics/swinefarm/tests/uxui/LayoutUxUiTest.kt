@@ -38,10 +38,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertNotNull
 import kotlin.math.abs
+import kotlin.time.TimeSource
 
 /** Module Layout UX / UI: sidebar, header, chuông, màu, bố cục trên điện thoại. */
 @Tag("TCUXUI")
 class LayoutUxUiTest : AppTest() {
+
+    private fun loadedMenu(): List<NavBarPage.MenuItem> {
+        navBar.waitUntil(10_000) {
+            navBar.menuNames().any { it == USER_MANAGEMENT_EN || it == NavBarPage.USER_MANAGEMENT_VI }
+        }
+        return navBar.menuItems()
+    }
 
     private val layout = LayoutPage()
     private val events = EventsPage()
@@ -54,14 +62,14 @@ class LayoutUxUiTest : AppTest() {
 
     @Test
     @Tag("TCUXUI_001") @Tag("HappyCase") @Tag("Windows")
-    @DisplayName("TCUXUI_001 Xác minh sidebar hiện đủ 12 mục đúng thứ tự: 7 mục menu chính và 5 mục của nhóm \"APPLICATIONS\", mỗi mục có icon.")
+    @DisplayName("TCUXUI_001 Xác minh sidebar hiện đủ 12 mục gồm 7 mục chính và 5 ứng dụng, mỗi mục có icon.")
     fun TCUXUI_001() {
         loginAs()
 
         // Bước 1
         navBar.clickMenu("Dashboard")
         val atDashboard = navBar.waitForPath("/")
-        val items = navBar.menuItems()
+        val items = loadedMenu()
         assertAll(
             "Bước 1",
             { assertTrue(atDashboard) { "Path hiện tại: ${navBar.currentPath()}" } },
@@ -80,6 +88,7 @@ class LayoutUxUiTest : AppTest() {
             { assertEquals(NavBarPage.GROUP_EN, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
             { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, userMgmt)) { "Nhãn nhóm ${label.box?.y} không nằm dưới \"User Management\" ${userMgmt?.y}" } },
+            { assertTrue(below(navBar.menuItemBox(NavBarPage.FACEID_MENU_EN), label.box), "APPLICATIONS phải nằm trên FaceID") },
         )
 
         // Bước 4
@@ -94,8 +103,8 @@ class LayoutUxUiTest : AppTest() {
         // Bước 5
         assertAll(
             "Bước 5",
-            { assertEquals(MENU_EN.size, items.size, "Tổng số mục: ${items.map { it.name }}") },
-            { assertEquals(MENU_EN, items.map { it.name }, "Không thừa, không thiếu mục") },
+            { assertEquals(emptyList<String>(), items.map { it.name }.filterNot(navBar::menuIsAvailable), "Mục không bấm được") },
+            { assertEquals(MENU_EN, items.map { it.name }, "Đúng 12 mục, không thừa hoặc thiếu") },
             { assertEquals(emptyList<String>(), navBar.menuItemsClipped(), "Mục bị cắt chữ hoặc xuống dòng") },
         )
     }
@@ -225,9 +234,9 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 6
         navBar.switchLanguage("VI")
+        assertEquals(MENU_VI, loadedMenu().map { it.name }, "Bước 6: đúng 12 mục tiếng Việt")
         assertAll(
             "Bước 6",
-            { assertEquals(MENU_VI, navBar.menuNames(), "Mục menu tiếng Việt") },
             { assertEquals(NavBarPage.PRODUCT_NAME, navBar.productName()?.text?.replace(Regex("\\s+"), " "), "Tên sản phẩm ở VI") },
             { assertEquals(emptyList<Any>(), apiCallsWithin(), "Request /api khi chuyển ngôn ngữ") },
         )
@@ -237,7 +246,7 @@ class LayoutUxUiTest : AppTest() {
         val nameAfter = navBar.productName()
         assertAll(
             "Bước 7",
-            { assertEquals(MENU_EN, navBar.menuNames(), "Mục menu tiếng Anh") },
+            { assertEquals(MENU_EN, loadedMenu().map { it.name }, "Đúng 12 mục tiếng Anh") },
             { assertEquals(NavBarPage.PRODUCT_NAME, nameAfter?.text?.replace(Regex("\\s+"), " "), "Tên sản phẩm ở EN") },
             { assertTrue(sameBox(logo, navBar.logoBox()) && sameBox(name?.box, nameAfter?.box) && sameBox(toggle, navBar.collapseButtonBox())) { "Bố cục đầu sidebar đổi sau khi chuyển ngôn ngữ" } },
             { assertEquals(emptyList<Any>(), apiCallsWithin(), "Request /api khi chuyển ngôn ngữ") },
@@ -328,7 +337,7 @@ class LayoutUxUiTest : AppTest() {
         // Bước 1
         navBar.clickMenu("Bảng điều khiển")
         navBar.waitForPath("/")
-        val items = navBar.menuItems()
+        val items = loadedMenu()
         assertAll(
             "Bước 1",
             { assertEquals(MENU_VI.take(MAIN_MENU_COUNT), items.map { it.name }.take(MAIN_MENU_COUNT), "7 mục menu chính") },
@@ -342,6 +351,7 @@ class LayoutUxUiTest : AppTest() {
             { assertEquals(NavBarPage.GROUP_VI, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
             { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, navBar.menuItemBox("Quản lý người dùng"))) { "Nhãn nhóm không nằm dưới \"Quản lý người dùng\"" } },
+            { assertTrue(below(navBar.menuItemBox(NavBarPage.FACEID_MENU_VI), label.box), "ỨNG DỤNG phải nằm trên FaceID") },
         )
 
         // Bước 3
@@ -354,21 +364,25 @@ class LayoutUxUiTest : AppTest() {
         // Bước 4
         assertAll(
             "Bước 4",
-            { assertEquals(MENU_VI, items.map { it.name }, "Tên mục tiếng Việt") },
+            { assertEquals(MENU_VI, items.map { it.name }, "Đúng 12 mục tiếng Việt") },
+            *iconChecks(items.drop(MAIN_MENU_COUNT)),
+        )
+        // Bước 5
+        assertAll(
+            "Bước 5",
             { assertEquals(emptyList<String>(), navBar.menuItemsClipped(), "Mục bị cắt chữ hoặc tràn khỏi sidebar") },
             { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}" } },
         )
 
-        // Bước 5
-        clearNetwork()
-        assertEquals(emptyList<Any>(), apiCalls(), "Bước 5: Request /api sau khi xóa bộ ghi")
-
         // Bước 6
+        clearNetwork()
+        assertEquals(emptyList<Any>(), apiCalls(), "Bước 6: Request /api sau khi xóa bộ ghi")
+        // Bước 7
         navBar.switchLanguage("EN")
-        val names = navBar.menuNames()
+        val names = loadedMenu().map { it.name }
         assertAll(
-            "Bước 6",
-            { assertEquals(MENU_EN, names, "Mục menu tiếng Anh") },
+            "Bước 7",
+            { assertEquals(MENU_EN, names, "Đúng 12 mục tiếng Anh") },
             { assertEquals("Dashboard", names.firstOrNull()) },
             { assertEquals(emptyList<Any>(), apiCallsWithin(), "Request /api khi chuyển ngôn ngữ") },
         )
@@ -423,11 +437,11 @@ class LayoutUxUiTest : AppTest() {
         )
 
         // Bước 5
-        val others = MENU_EN - "User Management"
+        val others = MENU_EN - USER_MANAGEMENT_EN
         assertAll(
             "Bước 5",
             { assertEquals(1, navBar.activeMenuNames().size, "Số mục có nền xanh: ${navBar.activeMenuNames()}") },
-            { assertEquals(others, navBar.menuNames() - "User Management", "11 mục còn lại chữ xám") },
+            { assertEquals(MENU_EN, navBar.menuNames(), "Đủ 12 mục đúng thứ tự, kể cả User Management") },
             *others.map { n -> { assertColor(NavBarPage.INACTIVE_TEXT, navBar.menuTextColor(n), "Chữ \"$n\"") } }.toTypedArray(),
         )
     }
@@ -481,7 +495,7 @@ class LayoutUxUiTest : AppTest() {
         loginAs()
         navBar.waitForSidebar()
         layout.waitForTitle()
-
+        assertEquals(MENU_EN, loadedMenu().map { it.name }, "Bước 1: đúng 12 mục trước khi điều hướng")
         // Bước 1
         clearNetwork()
         assertEquals(emptyList<Any>(), documentRequests(), "Bước 1: Request document sau khi xóa bộ ghi")
@@ -503,7 +517,7 @@ class LayoutUxUiTest : AppTest() {
         // Bước 5
         assertAll(
             "Bước 5",
-            { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách sidebar đúng 12 mục đã duyệt") },
+            { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách sidebar đúng 12 mục") },
             { assertEquals(emptyList<Any>(), documentRequests(), "Request document khi chuyển mục") },
         )
 
@@ -630,10 +644,11 @@ class LayoutUxUiTest : AppTest() {
         navBar.clickMenu("User Management")
         navBar.waitForPath("/users")
         val fullName = navBar.accountCard().fullName
+        val labels = loadedMenu().map { it.name }
         assertAll(
             "Bước 1",
             { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}" } },
-            { assertEquals(MENU_EN, navBar.menuNames(), "Chữ các mục") },
+            { assertEquals(MENU_EN, labels, "12 mục khi mở rộng") },
         )
 
         // Bước 2
@@ -647,7 +662,7 @@ class LayoutUxUiTest : AppTest() {
             "Bước 3",
             { assertTrue(navBar.isCollapsed()) { "Sidebar width = ${navBar.sidebarWidth()}" } },
             { assertFalse(text.contains(NavBarPage.PRODUCT_NAME)) { "Còn tên sản phẩm" } },
-            { assertEquals(emptyList<String>(), MENU_EN.filter { text.contains(it) }, "Còn chữ mục menu") },
+            { assertEquals(emptyList<String>(), labels.filter { text.contains(it) }, "Còn chữ mục menu") },
             { assertFalse(text.contains(NavBarPage.GROUP_EN, ignoreCase = true)) { "Còn nhãn APPLICATIONS" } },
             { assertFalse(fullName != null && text.contains(fullName)) { "Còn họ tên ở thẻ tài khoản" } },
             { assertEquals(emptyList<Any>(), apiCallsWithin(), "Request /api khi thu gọn sidebar") },
@@ -658,13 +673,13 @@ class LayoutUxUiTest : AppTest() {
         val vi = navBar.languageButtonBox("VI")
         val items = navBar.menuItems()
         val userMgmt = navBar.menuItemBox("User Management")
-        val faceId = navBar.menuItemBox("FaceID Access Control")
+        val faceId = navBar.menuItemBox(NavBarPage.FACEID_MENU_EN)
         assertAll(
             "Bước 4",
             { assertTrue(navBar.isLogoVisible()) { "Không thấy logo" } },
             { assertEquals("Expand sidebar", navBar.toggleButtonName(), "Nút mở rộng") },
             { assertTrue(en != null && vi != null && vi.y >= en.y + en.height - 1 && abs(vi.x - en.x) <= 4) { "EN $en / VI $vi không xếp dọc" } },
-            { assertEquals(MENU_EN, items.map { it.name }, "Icon 12 mục theo thứ tự") },
+            { assertEquals(labels, items.map { it.name }, "Thứ tự 12 icon khi thu gọn") },
             *iconChecks(items, requireLeftOfText = false),
             {
                 assertTrue(userMgmt != null && faceId != null && navBar.sidebarDividerYs().any { it >= userMgmt.y + userMgmt.height - 1 && it <= faceId.y + 1 }) {
@@ -703,7 +718,7 @@ class LayoutUxUiTest : AppTest() {
         assertAll(
             "Bước 7",
             { assertTrue(near(navBar.sidebarWidth(), 256.0)) { "Sidebar width = ${navBar.sidebarWidth()}" } },
-            { assertEquals(MENU_EN, navBar.menuNames(), "Chữ 12 mục") },
+            { assertEquals(labels, navBar.visibleMenuLabels(), "Chữ 12 mục") },
             { assertTrue(textAfter.contains(NavBarPage.PRODUCT_NAME.split(" ").first()) && navBar.productName() != null) { "Thiếu tên sản phẩm" } },
             { assertEquals(fullName, navBar.accountCard().fullName, "Thẻ tài khoản") },
             { assertTrue(near(layout.contentBox()?.x, 256.0)) { "Vùng nội dung x = ${layout.contentBox()?.x}" } },
@@ -875,10 +890,16 @@ class LayoutUxUiTest : AppTest() {
     /** Bấm mục [name], chờ path đổi và tiêu đề trang (tối đa 10 giây); ghi vấn đề bố cục vào [shellIssues]. */
     private fun openFromSidebar(name: String, shellIssues: MutableList<String>): PageVisit {
         val before = navBar.currentPath()
-        navBar.clickMenu(name)
+        val previousTitle = layout.titleText()
         val expected = NavBarPage.KNOWN_PATHS[name]
-        val pathOk = if (expected != null) navBar.waitForPath(expected, 10_000) else navBar.waitUntil(10_000) { navBar.currentPath() != before }
-        val titleOk = layout.waitForTitle(10_000)
+        val start = TimeSource.Monotonic.markNow()
+        navBar.clickMenu(name, timeoutMs = 10_000)
+        fun pathMatches() = if (expected == null) navBar.currentPath() != before else navBar.currentPath() == expected
+        val remaining = 10_000 - start.elapsedNow().inWholeMilliseconds
+        val titleOk = remaining > 0 && navBar.waitUntil(remaining) {
+            pathMatches() && layout.titleText()?.let { it.isNotBlank() && (before == expected || it != previousTitle) } == true
+        }
+        val pathOk = pathMatches()
         val path = navBar.currentPath()
         val problems = buildList {
             if (!pathOk) add("path $path${expected?.let { ", cần $it" } ?: ""}")

@@ -1,5 +1,12 @@
 # Tình trạng project automation Swine Farm
 
+21/12/2026 · [Rà source sidebar](handoff/SIDEBAR_12_SOURCE.md) bổ sung TCINS_007/009 và TCUXUI_006 trên fix/sidebar-12-dec21. Code 31d6308, review 237af95 Đạt, chưa chạy web.
+
+21/12/2026 · [Sidebar 12 mục](handoff/TCUXUI_12_DEC21.md) thay yêu cầu 13 mục. Đã rà 546 TC, sửa 6 TC và đồng bộ code trên fix/sidebar-12-dec21. Dry-run nhận 36 TCUXUI, chưa chạy web. Code `eabf432`, review `2d3f05c` Đạt. Đã tích hợp cùng TCUXUI_036 và bản rà source tại `e3acdd2`.
+
+21/12/2026 · fix/tcuxui-menu13 từ d7c9352 sửa 7 ca desktop. Code `ae11bf2`, review `33cf2d3` Đạt. Compile, 35 mã dry-run, 41 fixture, 12 kiểm tra DOM offline và secretScan đạt. Chưa chạy web. Xem [bàn giao](handoff/TCUXUI.md) về 6 ca lệch số mục ở mốc sidebar. Trên feat/tcuxui-036 đã thêm [TCUXUI_036](handoff/TCUXUI_036.md), compile và dry-run đủ 36 mã, code `c2363e9` review Đạt `35b84e4`. Chờ 19 trường GEN-14, thiếu thì Skip trước đăng nhập. Chưa chạy nghiệp vụ.
+
+
 Cập nhật 16/12/2026 · Tổng hợp automation trên nhánh integration/automation.
 
 Đầu mỗi topic mới: đọc file này, rồi `PLAYBOOK.md` và `handoff/README.md`. File này ghi đè các chỗ `KE_HOACH_SUA_PROJECT.md` mô tả khác.

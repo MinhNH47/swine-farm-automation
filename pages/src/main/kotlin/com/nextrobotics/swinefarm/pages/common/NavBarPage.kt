@@ -23,7 +23,13 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
      * 1 mục menu: tên (không kèm số), có icon, chữ ô số cạnh tên (null khi không có),
      * icon nằm bên trái chữ (null khi mục không còn chữ, ví dụ sidebar thu gọn).
      */
-    data class MenuItem(val name: String, val hasIcon: Boolean, val badge: String?, val iconLeftOfText: Boolean? = null)
+    data class MenuItem(
+        val name: String,
+        val hasIcon: Boolean,
+        val badge: String?,
+        val iconLeftOfText: Boolean? = null,
+        val path: String,
+    )
 
     data class AccountCard(val fullName: String?, val role: String?, val hasAvatar: Boolean, val hasLogoutIcon: Boolean)
 
@@ -127,10 +133,13 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
                    }
                    const iconLeft = (svg && textLeft !== null) ? svg.getBoundingClientRect().right <= textLeft + 1 : null;
                    return { name: (m && m[1]) || e.getAttribute('title') || e.getAttribute('aria-label') || '',
-                            badge: (m && m[2]) || null, icon: !!svg, iconLeft };
+                            path: e.getAttribute('href') ? e.pathname : '', badge: (m && m[2]) || null, icon: !!svg, iconLeft };
                  })""",
         ) as List<Map<String, Any?>>
-        return raw.map { MenuItem(it["name"].toString(), it["icon"] == true, it["badge"] as String?, it["iconLeft"] as Boolean?) }
+        return raw.map {
+            MenuItem(it["name"].toString(), it["icon"] == true, it["badge"] as String?,
+                it["iconLeft"] as Boolean?, it["path"] as? String ?: "")
+        }
     }
 
     fun menuNames(): List<String> = menuItems().map { it.name }
@@ -359,7 +368,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     fun switchLanguage(code: String, settleMs: Number = 2_000) {
         languageButton(code).click()
         val expected = if (code.equals("VI", true)) MENU_VI.first() else MENU_EN.first()
-        waitUntil(5_000) { menuNames().firstOrNull() == expected || isCollapsed() }
+        waitUntil(5_000) { expected in menuNames() || isCollapsed() }
         waitUntil(settleMs) { languageButtonBackground(code).a == 255 }
     }
 
@@ -475,6 +484,9 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val FACEID_MENU_VI = "Kiểm soát FaceID"
         const val PPE_MENU_VI = "Tuân thủ PPE"
 
+        const val EVALUATION_VI = "Đánh giá hệ thống"
+
+        /** 7 mục chính và 5 ứng dụng có thứ tự cố định. EVAL-SYS được kiểm riêng. */
         val MENU_EN = listOf(
             "Dashboard", EVENTS_MENU_EN, WALL_MENU_EN, "Camera Playback", CAMERA_MANAGEMENT_EN, "Edge Devices",
             USER_MANAGEMENT_EN,

@@ -1,0 +1,40 @@
+# TCUXUI — sidebar desktop 13 mục
+
+Ngày 21/12/2026 · Đọc Testcases A72:I107 lúc 09:36 ICT · fix/tcuxui-menu13 từ d7c9352.
+
+## Testcase
+
+| Req ID | TC_ID live = code | Dòng | Trước → sau | File và dòng |
+| --- | --- | --- | --- | --- |
+| NAV-SHELL-05/06 | TCUXUI_001, 003, 005 | 72, 74, 76 | 12 nhãn → kiểm 13, đúng một Đánh giá hệ thống, so 7 + 5 sau khi tách, icon và đổi ngôn ngữ | LayoutUxUiTest.kt 76, 197, 343 và SidebarMenu.kt 9 |
+| NAV-SHELL-07, EVAL-SYS-01 | TCUXUI_008 | 79 | 12 lượt → mở thêm trang đánh giá, kiểm active, nội dung, tiêu đề VI và ghi path thực tế | LayoutUxUiTest.kt 506, 918 |
+| NAV-SHELL-11/12 | TCUXUI_011, 012, 033 | 82, 83, 104 | 12 → 13 nhãn, đối chiếu thứ tự khi thu gọn và mở lại, giữ kỳ vọng mặc định 256 px | LayoutUxUiTest.kt 663, 756, 852, 894 |
+
+## File đã thêm hoặc sửa
+
+- NavBarPage.kt 26, 135, 370, 486 thêm MenuItem.path từ link cùng lần đọc, hằng EVALUATION_VI, chờ ngôn ngữ theo tên Dashboard. Giữ clickMenu, menuBackground, languageButtonBackground, ACTIVE_BG và MENU_EN/VI (12 nhãn có thứ tự cố định). Không đổi LayoutPage, EventsPage, EventDetailPage và EventUxUiSupport.
+- SidebarMenu.kt và LayoutUxUiTest.kt như bảng trên. Chưa có chuẩn nhãn EN, nhóm, vị trí, hình icon hay route. Dùng nhãn VI đã chốt để nhận diện link duy nhất, đối chiếu cùng pathname khi chuyển EN. Không chốt URL từ DOM. Nếu dev dùng route riêng theo ngôn ngữ cần đối chiếu lại. Không chấp nhận AI Model Library hoặc Restricted Zone ở cả hai ngôn ngữ.
+- Cập nhật PLAYBOOK, TRANG_THAI và TONG_HOP_AUTOMATION.
+
+## Lệnh chạy
+
+```
+gradlew.bat --offline :tests:compileTestKotlin :tests:test --test-dry-run --tests "*UxUiTest" :tests:secretScan
+```
+
+## Kết quả topic code chạy
+
+| TC_ID | Kết quả | Ghi chú |
+| --- | --- | --- |
+| TCUXUI_001–035 | Compile và dry-run đạt | 35 mã duy nhất, khớp hàm, tag, tiền tố DisplayName và loại ca. 036 typography chưa có hàm, tách sau. |
+| 7 mã trong bảng | Chưa chạy nghiệp vụ theo yêu cầu | 41 fixture offline qua init script tạm kiểm helper đã biên dịch. 26 vị trí EN/VI hợp lệ và 15 ca âm. Secret scan đạt. |
+
+## Muốn reviewer soi kỹ
+
+- Kiểm thứ tự, liên kết EN/VI, ảnh hưởng đổi ngôn ngữ và thời gian chờ mở trang. Hai thao tác F5/Reload dùng chung reload() như trước. Chưa xác minh web thực tế.
+- Chờ chốt I77 (006 còn 11 mục khác), E96/H96/I96 (025), E100/I100, E101/I101 (029/030), I105/I106 (034/035) còn 12 trong khi NAV-SHELL-20 ghi 13. Giữ nguyên nghĩa, không ghi sheet. Rà phụ thuộc TCINS_009 và TCLANG_015,019–020,023–024, không sửa chéo.
+- TCDASH chỉ kiểm hồi quy khi bản tích hợp chứa commit đã review Đạt. Không tự tích hợp.
+
+## Đã xử lý review
+
+Chờ review độc lập.

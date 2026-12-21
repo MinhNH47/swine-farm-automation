@@ -37,4 +37,10 @@ gradlew.bat --offline :tests:compileTestKotlin :tests:test --test-dry-run --test
 
 ## Đã xử lý review
 
-Vòng 1 trên 0c92db8, review 6f0e726 kết luận Cần sửa. R1 đã kiểm menuIsAvailable cho đủ 13 mục EN. R2 đã kiểm nhãn nhóm nằm giữa User Management và FaceID ở EN/VI. Compile, dry-run 35 mã, 41 fixture và secretScan đạt sau sửa. Chờ review vòng 2.
+Vòng 1 trên 0c92db8, review 6f0e726 kết luận Cần sửa. R1 đã kiểm menuIsAvailable cho đủ 13 mục EN. R2 đã kiểm nhãn nhóm nằm giữa User Management và FaceID ở EN/VI. Compile, dry-run 35 mã, 41 fixture và secretScan đạt sau sửa. Vòng 2 **Đạt** trên code `ae11bf2`, commit review `33cf2d3` trên `review/tcuxui-menu13-v2`. Xem cả hai vòng bằng `git show 33cf2d3:docs/automation/handoff/REVIEW_TCUXUI.md`.
+
+## Bàn giao TCDASH
+
+- Nhánh code `fix/tcuxui-menu13` từ `d7c9352`, lần lượt `0c92db8` và `ae11bf2`. Chưa tích hợp. Không lấy riêng bản sửa vòng 2 nếu chưa có vòng 1.
+- Sau review, agent code kiểm thêm 12 assertion trên HTML giả lập bằng Playwright Chromium offline ở EN và VI. Đã kiểm đọc path, link bật, pointer-events none, aria-disabled và vị trí nhãn đúng/sai so với FaceID. Đạt 12/12, tách biệt với 41/41 fixture danh sách. Script tạm ở máy chạy, không đóng gói cùng module. Chưa có kết quả trên web QA.
+- Đã đối chiếu TCUXUI_014/015/019/022, GEN-07.17/18, NAV-SHELL-14/15 và lịch sử dòng 179. Giữ `869cda4` cho chuông với Critical, High, Medium trong 7 ngày lịch giờ Việt Nam, loại Low. API recent loại False Positive, hộp chuông giữ dòng đã hiện và số chưa đọc giảm. NAV-SHELL-15 còn tên cũ Cảnh báo. Không thay bộ lọc.

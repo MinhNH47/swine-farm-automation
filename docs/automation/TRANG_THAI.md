@@ -1,5 +1,5 @@
 # Tình trạng project automation Swine Farm
-21/12/2026 · fix/tcuxui-menu13 từ d7c9352 sửa 7 ca desktop. Compile, 35 mã dry-run, 41 fixture offline và secretScan đạt. Chưa chạy web. Xem [bàn giao](handoff/TCUXUI.md) về 6 ca lệch số mục và TCUXUI_036 còn thiếu.
+21/12/2026 · fix/tcuxui-menu13 từ d7c9352 sửa 7 ca desktop. Code `ae11bf2`, review `33cf2d3` Đạt. Compile, 35 mã dry-run, 41 fixture, 12 kiểm tra DOM offline và secretScan đạt. Chưa chạy web. Xem [bàn giao](handoff/TCUXUI.md) về 6 ca lệch số mục và TCUXUI_036 còn thiếu.
 
 
 Cập nhật 16/12/2026 · Tổng hợp automation trên nhánh integration/automation.

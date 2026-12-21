@@ -363,7 +363,7 @@ class DashboardEventsTest : DashboardTestSupport() {
             val now = System.nanoTime()
             if (now < nextPoll) return@waitUntil false
             nextPoll = now + 5_000_000_000
-            val result = DashboardApiClient(token).use { it.overview() }
+            val result = DashboardApiClient(token).use { it.overview(DashboardApiClient.Range.WEEK) }
             if (result.status == 401) {
                 token = AuthApiClient().use { it.token(credentialsOf(Role.SYSTEM_ADMIN)) } ?: token
                 return@waitUntil false

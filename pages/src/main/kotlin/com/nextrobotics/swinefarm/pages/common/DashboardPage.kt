@@ -41,6 +41,11 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         }.joinToString(" ").takeIf(String::isNotBlank)
     }
 
+    fun cardValues(labels: List<String>): List<String?> = labels.map { label ->
+        val value = metricValueArea(label).locator("h2").first()
+        if (value.isVisible) value.innerText().trim() else null
+    }
+
     fun metricHasNote(label: String, note: String): Boolean =
         metricValueArea(label).getByText(note, Locator.GetByTextOptions().setExact(true)).isVisible
 
@@ -116,21 +121,10 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     fun pigYTicks(): List<String> =
         panel(Panel.PIG).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
 
-    fun pigLegendColors(): Map<String, CssColor.Rgba> =
-        panel(Panel.PIG).locator(".recharts-legend-item").all().associate { item ->
+    fun legendColors(item: Panel): Map<String, CssColor.Rgba> =
+        panel(item).locator(".recharts-legend-item").all().associate { item ->
             item.innerText().trim() to colorOf(item.locator("svg path"), "fill")
         }
-
-    fun pigBarColors(): List<CssColor.Rgba> =
-        panel(Panel.PIG).locator(BARS).all().map { colorOf(it, "fill") }
-
-    fun pigBarAtCount(index: Int, count: Int): Boolean {
-        val section = panel(Panel.PIG)
-        val plot = boxOf(section.locator(".recharts-wrapper")) ?: return false
-        val bar = boxOf(section.locator(BARS).nth(index)) ?: return false
-        val expected = chartYAtCount(Panel.PIG, count) ?: return false
-        return kotlin.math.abs(bar.y - plot.y - expected) <= 2
-    }
 
     fun trendAtCount(index: Int, count: Int): Boolean {
         val observed = trendPointY(index) ?: return false
@@ -184,7 +178,11 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun pigBarCount(): Int = panel(Panel.PIG).locator(BARS).count()
 
-    fun cameraSectorCount(): Int = panel(Panel.HEALTH).locator(PIE_SECTORS).count()
+    fun healthAxis(): List<String> =
+        panel(Panel.HEALTH).locator(".recharts-yAxis text").allTextContents().map { it.trim().removeSuffix("%") }
+
+    fun lineChart(item: Panel): Boolean = panel(item).locator(".recharts-line-curve").first().isVisible &&
+        panel(item).locator(".recharts-bar").count() == 0
 
     fun cameraTotal(languageVi: Boolean = false): Int? =
         panel(Panel.HEALTH, languageVi).getByText(CAMERA, Locator.GetByTextOptions().setExact(true))
@@ -202,9 +200,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun cameraLegendColors(): List<CssColor.Rgba> =
         panel(Panel.HEALTH).locator(HEALTH_LABELS).all().map { colorOf(it.locator("xpath=preceding-sibling::*[1]"), "background-color") }
-
-    fun cameraSectorColors(): List<CssColor.Rgba> =
-        panel(Panel.HEALTH).locator(PIE_SECTORS).all().map { colorOf(it, "fill") }
 
     fun liveSubtitle(languageVi: Boolean = false): String? =
         panel(Panel.LIVE, languageVi).visibleLines().firstOrNull { LIVE_COUNT.matches(it) }
@@ -331,6 +326,13 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             (item != Panel.LIVE && chartDates(item).isNotEmpty() && chartIsEmpty(item)))
     }
 
+    private fun retryButton(label: String) =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(label).setExact(true))
+
+    fun canRetry(label: String): Boolean = retryButton(label).isVisible
+
+    fun retry(label: String) = retryButton(label).click()
+
     fun hasLoadError(): Boolean = page.getByText(LOAD_ERROR).filter(Locator.FilterOptions().setVisible(true)).count() > 0
 
     private fun liveLabel(detection: String, languageVi: Boolean = false): Locator =
@@ -381,7 +383,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         private const val HEALTH_LABELS = "span:text-is('Online'), span:text-is('Offline'), span:text-is('Trực tuyến'), span:text-is('Ngoại tuyến')"
         private const val LIVE_ROWS = "[class*='overflow-y-auto'] :is(a,button,[class*='cursor-pointer']):has(svg)"
         private const val TOTAL_VIOLATIONS = "Total violations"
-        private const val PIE_SECTORS = ".recharts-pie .recharts-pie-sector > path.recharts-sector[fill]"
         private const val BARS = ".recharts-bar-rectangle path.recharts-rectangle"
         private const val TOOLTIP = ".recharts-tooltip-wrapper:visible"
         private const val DASHBOARD_ROUTE = "**/api/dashboard*"

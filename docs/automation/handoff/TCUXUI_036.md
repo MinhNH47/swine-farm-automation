@@ -25,7 +25,7 @@ Chưa tìm được Typography_Review_v2.md trong thư mục dự án hoặc Dri
 | menu | AI Events chưa chọn | family, size, weight | #CAD5E2 |
 | product | CP Swine Farm System ở đầu sidebar | size, weight. Family tùy chọn | #FFFFFF |
 | label | Nhãn Active Cameras | family, size, weight | #4A5565 |
-| count | Số Active Cameras | family, size, weight | I107 không bắt buộc |
+| count | Số Active Cameras | family, size, weight | `#00A63E` theo Rin, bổ sung sau review |
 | column | Event ID | family, size, weight | #6A7282 |
 
 Tiêu đề Hộp thư sự kiện AI so với Dashboard theo bước 11. Kiểm đúng chuỗi có dấu và các font được Chrome báo cáo, chưa kiểm bằng mắt hình dạng từng glyph. EN dùng AI Event Inbox theo EventsPage.heading và TCLANG vì EVT-LIST-02 chưa chốt tên EN.

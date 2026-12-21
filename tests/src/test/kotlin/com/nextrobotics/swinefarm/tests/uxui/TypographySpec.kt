@@ -11,7 +11,7 @@ import java.util.Properties
 internal enum class TypographySpec(val step: Int) {
     TITLE(2), SUBTITLE(3), MENU(4), PRODUCT(5), LABEL(6), COUNT(7), COLUMN(9);
 
-    data class Expected(val family: String?, val size: Double, val weight: Double, val color: String?) {
+    data class Expected(val family: String?, val size: Double, val weight: Double, val color: String) {
         fun verify(step: Int, actual: TextStyle) {
             assertAll("Bước $step",
                 {
@@ -24,7 +24,7 @@ internal enum class TypographySpec(val step: Int) {
                 { assertTrue(near(actual.sizePx, size)) { "font-size ${actual.sizePx} px, cần $size ±1 px" } },
                 { assertEquals(weight, actual.weight, "font-weight") },
                 {
-                    if (color != null) assertTrue(actual.color.a == 255 && actual.color.matches(color, 0)) {
+                    assertTrue(actual.color.a == 255 && actual.color.matches(color, 0)) {
                         "color ${actual.color}, cần $color"
                     }
                 },
@@ -50,8 +50,7 @@ internal enum class TypographySpec(val step: Int) {
                 val values = config.getProperty(key, "|||").split('|').map(String::trim)
                 require(values.size == 4) { "$RESOURCE cần 4 trường cho $key" }
                 listOf("family", "size", "weight", "color").forEachIndexed { index, field ->
-                    val optional = (field == "family" && token in setOf(SUBTITLE, PRODUCT)) ||
-                        (field == "color" && token == COUNT)
+                    val optional = field == "family" && token in setOf(SUBTITLE, PRODUCT)
                     if (!optional && values[index].isBlank()) missing += "$key.$field"
                 }
                 values
@@ -62,8 +61,8 @@ internal enum class TypographySpec(val step: Int) {
                 require(size.toDouble().let { it.isFinite() && it > 0 } && weight.toDouble() in 1.0..1000.0) {
                     "$RESOURCE sai size hoặc weight của $token"
                 }
-                require(color.isEmpty() || color.matches(Regex("#[0-9A-Fa-f]{6}"))) { "$RESOURCE sai màu của $token" }
-                Expected(family.ifEmpty { null }, size.toDouble(), weight.toDouble(), color.ifEmpty { null })
+                require(color.matches(Regex("#[0-9A-Fa-f]{6}"))) { "$RESOURCE sai màu của $token" }
+                Expected(family.ifEmpty { null }, size.toDouble(), weight.toDouble(), color)
             }
         }
     }

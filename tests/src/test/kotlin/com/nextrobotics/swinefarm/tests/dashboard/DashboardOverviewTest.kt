@@ -214,41 +214,43 @@ class DashboardOverviewTest : DashboardTestSupport() {
         val day = duringDay(1)
         openDashboard()
         val labels = monthLabels(day)
-        assertEquals(labels, dashboard.chartDates(Panel.HEALTH), "Bước 1: Sáu tháng mặc định")
-        assertTrue(dashboard.lineChart(Panel.HEALTH) && dashboard.healthAxis().let { it.firstOrNull() == "0" && it.lastOrNull() == "100" },
-            "Bước 1: Biểu đồ đường với trục 0–100%")
-        val monthly = dashboard.chartTooltip(Panel.HEALTH, labels.lastIndex).joinToString(" ")
-        assertTrue(monthly.contains(labels.last()) && UPTIME.containsMatchIn(monthly) && !monthly.contains("NaN"),
-            "Bước 2: Tooltip tháng và uptime")
-        val values = metrics(3)
-        val (active, total) = pair(values[0], 3)
-        val legend = dashboard.cameraLegend()
-        val colors = legend.map { it.label }.zip(dashboard.cameraLegendColors()).toMap()
-        val online = present(colors["Online"], "Bước 3: Thiếu màu Online")
-        assertTrue(online.g > maxOf(online.r, online.b) && colors["Offline"]?.isRed == true, "Bước 3: Online xanh, Offline đỏ")
-        assertEquals(mapOf("Online" to active, "Offline" to values[1].replace(",", "").toInt()),
-            legend.associate { it.label to it.count }, "Bước 3: Số camera từng nhóm")
-        assertEquals(total, legend.sumOf { it.count }, "Bước 3: Tổng camera")
-        assertTrue(dashboard.panelText(Panel.HEALTH).none { it.contains("Warning") || it.contains("Alert") },
-            "Bước 3: Có nhóm camera ngoài yêu cầu")
-        val days = (29L downTo 0L).map { day.minusDays(it).format(DAY_LABEL) }
-        clearNetwork()
-        dashboard.selectPeriod(fixture(4, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày"))
-        assertTrue(dashboard.waitUntil { dashboard.chartDates(Panel.HEALTH) == days }, "Bước 4: Sai trục 30 ngày")
-        assertNoReload(4)
-        val date = fixture(5, "SF_DASH_OFFLINE_DATE", "Dev cung cấp ngày dd/MM có camera offline")
-        val index = days.indexOf(date)
-        if (index < 0 || index == days.lastIndex) blocked(5, "Cần một ngày đã kết thúc trong 30 ngày")
-        val tooltip = dashboard.chartTooltip(Panel.HEALTH, index).joinToString(" ")
-        val pct = present(UPTIME.find(tooltip)?.groupValues?.get(1), "Bước 5: Thiếu uptime x.x%")
-        assertTrue(date in tooltip && pct.toDouble() < 100, "Bước 5: Sai ngày hoặc uptime")
-        val times = fixture(6, "SF_DASH_ONLINE_SECONDS", "Số giây online mỗi camera trong ngày, cách nhau dấu phẩy")
-            .split(',').map { it.trim().toInt() }
-        if (times.size != total || times.any { it !in 0..86400 }) blocked(6, "Dữ liệu online không hợp lệ")
-        assertEquals(String.format(Locale.US, "%.1f", times.average() / 864.0), pct, "Bước 6: Uptime")
-        val result = response(7, range = DashboardApiClient.Range.MONTH)
-        val counts = present(DashboardSpec.cameraTotals(result), "Bước 7: Thiếu số camera")
-        assertEquals(total, counts.active + counts.offline, "Bước 7: Tổng API")
+        restoreWeekAfter {
+            assertTrue(dashboard.waitUntil { dashboard.chartDates(Panel.HEALTH) == labels }, "Bước 1: Sáu tháng mặc định")
+            assertTrue(dashboard.lineChart(Panel.HEALTH) && dashboard.healthAxis().let { it.firstOrNull() == "0" && it.lastOrNull() == "100" },
+                "Bước 1: Biểu đồ đường với trục 0–100%")
+            val monthly = dashboard.chartTooltip(Panel.HEALTH, labels.lastIndex).joinToString(" ")
+            assertTrue(monthly.contains(labels.last()) && UPTIME.containsMatchIn(monthly) && !monthly.contains("NaN"),
+                "Bước 2: Tooltip tháng và uptime")
+            val values = metrics(3)
+            val (active, total) = pair(values[0], 3)
+            val legend = dashboard.cameraLegend()
+            val colors = legend.map { it.label }.zip(dashboard.cameraLegendColors()).toMap()
+            val online = present(colors["Online"], "Bước 3: Thiếu màu Online")
+            assertTrue(online.g > maxOf(online.r, online.b) && colors["Offline"]?.isRed == true, "Bước 3: Online xanh, Offline đỏ")
+            assertEquals(mapOf("Online" to active, "Offline" to values[1].replace(",", "").toInt()),
+                legend.associate { it.label to it.count }, "Bước 3: Số camera từng nhóm")
+            assertEquals(total, legend.sumOf { it.count }, "Bước 3: Tổng camera")
+            assertTrue(dashboard.panelText(Panel.HEALTH).none { it.contains("Warning") || it.contains("Alert") },
+                "Bước 3: Có nhóm camera ngoài yêu cầu")
+            val days = (29L downTo 0L).map { day.minusDays(it).format(DAY_LABEL) }
+            clearNetwork()
+            dashboard.selectPeriod(fixture(4, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày"))
+            assertTrue(dashboard.waitUntil { dashboard.chartDates(Panel.HEALTH) == days }, "Bước 4: Sai trục 30 ngày")
+            assertNoReload(4)
+            val date = fixture(5, "SF_DASH_OFFLINE_DATE", "Dev cung cấp ngày dd/MM có camera offline")
+            val index = days.indexOf(date)
+            if (index < 0 || index == days.lastIndex) blocked(5, "Cần một ngày đã kết thúc trong 30 ngày")
+            val tooltip = dashboard.chartTooltip(Panel.HEALTH, index).joinToString(" ")
+            val pct = present(UPTIME.find(tooltip)?.groupValues?.get(1), "Bước 5: Thiếu uptime x.x%")
+            assertTrue(date in tooltip && pct.toDouble() < 100, "Bước 5: Sai ngày hoặc uptime")
+            val times = fixture(6, "SF_DASH_ONLINE_SECONDS", "Số giây online mỗi camera trong ngày, cách nhau dấu phẩy")
+                .split(',').map { it.trim().toInt() }
+            if (times.size != total || times.any { it !in 0..86400 }) blocked(6, "Dữ liệu online không hợp lệ")
+            assertEquals(String.format(Locale.US, "%.1f", times.average() / 864.0), pct, "Bước 6: Uptime")
+            val result = response(7, range = DashboardApiClient.Range.MONTH)
+            val counts = present(DashboardSpec.cameraTotals(result), "Bước 7: Thiếu số camera")
+            assertEquals(total, counts.active + counts.offline, "Bước 7: Tổng API")
+        }
         blocked(7, "Chờ schema mốc uptimePct và nhãn số camera từng offline")
     }
 
@@ -276,8 +278,10 @@ class DashboardOverviewTest : DashboardTestSupport() {
                 dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 4: Khối Live rỗng") },
             { assertEmptyCharts(5, dayLabels(today())) },
             {
-                dashboard.selectPeriod(DashboardPage.MONTHS)
-                assertEmptyCharts(6, monthLabels(today()))
+                restoreWeekAfter {
+                    dashboard.selectPeriod(DashboardPage.MONTHS)
+                    assertEmptyCharts(6, monthLabels(today()))
+                }
             },
             { verifyEmptyApi() },
         )
@@ -344,11 +348,14 @@ class DashboardOverviewTest : DashboardTestSupport() {
         openDashboard(Role.OPERATOR)
         assertEquals("Operator", navBar.accountCard().role, "Bước 1: Nhóm quyền")
         assertTrue(dashboard.metricBoxes(allLabels(false).takeLast(2)).all { it != null }, "Bước 2: thiếu ô thời gian")
-        for ((period, dates) in listOf(DashboardPage.MONTHS to monthLabels(today()), DashboardPage.WEEK to dayLabels(today()))) {
-            dashboard.selectPeriod(period)
-            assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == period && dashboard.chartDates() == dates },
-                "Bước 2: Operator không đổi được bộ lọc $period")
+        restoreWeekAfter {
+            for ((period, dates) in listOf(DashboardPage.MONTHS to monthLabels(today()), DashboardPage.WEEK to dayLabels(today()))) {
+                dashboard.selectPeriod(period)
+                assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == period && dashboard.chartDates() == dates },
+                    "Bước 2: Operator không đổi được bộ lọc $period")
+            }
         }
+
         val values = metrics(2)
         assertTrue(dashboard.panelBoxes().all { it != null }, "Bước 2: Operator thiếu biểu đồ hoặc Live")
         assertSeedRows(3, seed)

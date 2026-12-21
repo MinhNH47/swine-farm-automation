@@ -65,6 +65,19 @@ abstract class DashboardTestSupport : AppTest() {
         assertEquals(200, it.status, "Bước $step: GET /api/dashboard?range=${range.code}")
     }
 
+    /** use keeps the original assertion/abort when restoring the account preference also fails. */
+    protected fun restoreWeekAfter(block: () -> Unit) {
+        AutoCloseable {
+            if (dashboard.selectedPeriod() != DashboardPage.WEEK) {
+                clearNetwork()
+                dashboard.selectPeriod(DashboardPage.WEEK)
+                expectRange(0, DashboardApiClient.Range.WEEK)
+                assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.WEEK },
+                    "Khôi phục bộ lọc 7 ngày sau TC")
+            }
+        }.use { block() }
+    }
+
     protected fun expectRange(step: Int, range: DashboardApiClient.Range) {
         assertTrue(dashboard.waitUntil {
             apiCalls().any { it.path == DashboardApiClient.PATH && it.method == "GET" &&

@@ -120,14 +120,16 @@ class DashboardPigTest : DashboardTestSupport() {
         assertTrue((inColor.isBlue || inColor.g > maxOf(inColor.r, inColor.b)) &&
             outColor.r > outColor.g && outColor.g > outColor.b, "Bước 2: Chú thích In xanh, Out cam")
         val months = monthLabels(day)
-        selectPigPeriod(3, DashboardPage.MONTHS, months)
-        assertTrue(dashboard.pigYTicks().isNotEmpty() && dashboard.pigYTicks().all {
-            it.replace(",", "").toIntOrNull()?.let { n -> n >= 0 } == true
-        }, "Bước 3: Vạch trục tung")
-        assertEquals(12, dashboard.pigBarCount(), "Bước 3: Sáu cặp cột")
-        assertEquals(sumDirections(monthly), pigPoint(4, 5, months.last(), monthly.size), "Bước 4: Tổng tháng")
         val week = dayLabels(day)
-        selectPigPeriod(5, DashboardPage.WEEK, week)
+        restoreWeekAfter {
+            selectPigPeriod(3, DashboardPage.MONTHS, months)
+            assertTrue(dashboard.pigYTicks().isNotEmpty() && dashboard.pigYTicks().all {
+                it.replace(",", "").toIntOrNull()?.let { n -> n >= 0 } == true
+            }, "Bước 3: Vạch trục tung")
+            assertEquals(12, dashboard.pigBarCount(), "Bước 3: Sáu cặp cột")
+            assertEquals(sumDirections(monthly), pigPoint(4, 5, months.last(), monthly.size), "Bước 4: Tổng tháng")
+            selectPigPeriod(5, DashboardPage.WEEK, week)
+        }
         val index = days.indexOf(withData)
         val sessions = daily.getValue(withData)
         val expected = pigPoint(6, index, week[index], sessions.size)
@@ -158,28 +160,30 @@ class DashboardPigTest : DashboardTestSupport() {
         assertEquals(sumDirections(before.filter { it.saved && vietnamDay(it) == day }), daily, "Bước 1: Tổng hôm nay")
         assertEquals(sumDirections(savedInWeek(before, day)), pair(metrics(1)[3], 1), "Bước 1: Tổng 7 ngày")
         val months = monthLabels(day)
-        selectPigPeriod(2, DashboardPage.MONTHS, months)
-        val monthly = pigPoint(2, 5, months.last())
-        val baseline = pair(metrics(2)[3], 2)
-        val directory = fixture(3, "SF_DASH_CHECKPOINTS", "Dev xác nhận lưu phiên trong 10 phút")
-        val checkpoints = InstallationCheckpoints(Path.of(directory), testId)
-        clearNetwork()
-        val started = signal(checkpoints, "pig-save", 3)
-        val new = present(sessions(3, savedField).singleOrNull { it.id == nextId && it.saved },
-            "Bước 3: Thiếu phiên đã lưu sau xác nhận")
+        restoreWeekAfter {
+            selectPigPeriod(2, DashboardPage.MONTHS, months)
+            val monthly = pigPoint(2, 5, months.last())
+            val baseline = pair(metrics(2)[3], 2)
+            val directory = fixture(3, "SF_DASH_CHECKPOINTS", "Dev xác nhận lưu phiên trong 10 phút")
+            val checkpoints = InstallationCheckpoints(Path.of(directory), testId)
+            clearNetwork()
+            val started = signal(checkpoints, "pig-save", 3)
+            val new = present(sessions(3, savedField).singleOrNull { it.id == nextId && it.saved },
+                "Bước 3: Thiếu phiên đã lưu sau xác nhận")
 
-        assertTrue(new.count > 0 && new.direction in DIRECTIONS && vietnamDay(new) == day, "Bước 3: Sai fixture phiên")
-        fun increment(value: Pair<Int, Int>) = if (new.direction == IN) value.first + new.count to value.second
-            else value.first to value.second + new.count
-        assertTrue(observedWithin(started, 5_000) {
-            dashboard.metrics()[3]?.let { pair(it, 4) } == increment(baseline) &&
-                pigPoint(4, 5, months.last()) == increment(monthly)
-        }, "Bước 4: Tổng tháng hoặc ô heo chưa tăng đúng trong 5 giây")
-        assertNoReload(4)
-        selectPigPeriod(5, DashboardPage.WEEK, week)
-        assertEquals(increment(daily), pigPoint(5, 6, week.last()), "Bước 5: Sai tổng hôm nay")
-        assertTrue(sessions(6, savedField).any { it.id == nextId && it.saved && vietnamDay(it) == day },
-            "Bước 6: Phiên đã lưu kết thúc hôm nay")
+            assertTrue(new.count > 0 && new.direction in DIRECTIONS && vietnamDay(new) == day, "Bước 3: Sai fixture phiên")
+            fun increment(value: Pair<Int, Int>) = if (new.direction == IN) value.first + new.count to value.second
+                else value.first to value.second + new.count
+            assertTrue(observedWithin(started, 5_000) {
+                dashboard.metrics()[3]?.let { pair(it, 4) } == increment(baseline) &&
+                    pigPoint(4, 5, months.last()) == increment(monthly)
+            }, "Bước 4: Tổng tháng hoặc ô heo chưa tăng đúng trong 5 giây")
+            assertNoReload(4)
+            selectPigPeriod(5, DashboardPage.WEEK, week)
+            assertEquals(increment(daily), pigPoint(5, 6, week.last()), "Bước 5: Sai tổng hôm nay")
+            assertTrue(sessions(6, savedField).any { it.id == nextId && it.saved && vietnamDay(it) == day },
+                "Bước 6: Phiên đã lưu kết thúc hôm nay")
+        }
         response(7)
         response(7, range = Range.SIX_MONTHS)
         blocked(7, "Chờ trường API đếm heo theo ngày và tháng")

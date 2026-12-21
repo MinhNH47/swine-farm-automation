@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.api.spec.NavEventSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
+import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.near
@@ -173,7 +174,7 @@ class LanguageContentTest : LanguageTest() {
         assertTrue(loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN)), "Bước 3: đăng nhập ở VI")
         dashboardIn(3, vi = true)
         sidebarIn(3, vi = true)
-        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 3: đủ 12 nhãn VI đúng thứ tự")
+        assertEquals(NavBarPage.MENU_VI, loadedMenu(3, vi = true), "Bước 3: đủ 12 nhãn VI đúng thứ tự")
         val icons = navBar.menuIconShapes()
         assertTrue(icons.size == NavBarPage.MENU_VI.size && icons.none(String::isBlank), "Bước 3: mỗi mục có icon")
         val paths = navBar.menuPaths()
@@ -235,10 +236,14 @@ class LanguageContentTest : LanguageTest() {
 
         navBar.clickMenu(NavBarPage.MENU_VI.first())
         dashboardIn(4, vi = true)
+        // DASH-HOME-18: 7 ngày là khoảng mặc định chia mốc theo ngày.
+        dashboard.selectPeriod(WEEK_VI)
+        assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.selectedPeriod() == WEEK_VI },
+            "Bước 4: chọn khoảng 7 ngày")
         val vi = chartValues(4, vi = true)
         switchToEnglish(5)
         dashboardIn(5, vi = false)
-        assertEquals(vi, chartValues(5, vi = false), "Bước 5: chuỗi ngày và phần trăm giữ nguyên")
+        assertEquals(vi, chartValues(5, vi = false, point = vi.point), "Bước 5: chuỗi ngày và phần trăm giữ nguyên")
 
         val response = EventApiClient(browserToken(6)).use { it.summary() }
         assertEquals(200, response.status, "Bước 6: GET /api/events/summary trả 200")
@@ -285,12 +290,12 @@ class LanguageContentTest : LanguageTest() {
         eventsIn(5, vi = false)
         assertAll(
             { assertTrue(GROUPED.matches(enCount), "Bước 1: tổng EN có dấu phẩy hàng nghìn") },
-            { assertTrue(enMatch?.groupValues?.get(2)?.isNotBlank() == true,
+            { assertTrue(enMatch.groupValues[2].isNotBlank(),
                 "Bước 1: EN có đơn vị tiếng Anh theo hợp đồng") },
             { assertEquals("1–50 / $enCount sự kiện", viLine, "Bước 2: đúng khoảng 1–50, dấu phẩy và đơn vị sự kiện") },
         )
         val englishUnit = config(1, "SF_TCLANG_EVENTS_UNIT_EN", "đơn vị tiếng Anh đã được dev xác nhận")
-        assertEquals(englishUnit, enMatch?.groupValues?.get(2), "Bước 1: đơn vị EN đúng hợp đồng đã chốt")
+        assertEquals(englishUnit, enMatch.groupValues[2], "Bước 1: đơn vị EN đúng hợp đồng đã chốt")
     }
 
     @Test
@@ -352,13 +357,20 @@ class LanguageContentTest : LanguageTest() {
     @DisplayName("TCLANG_020 Duyệt khóa dịch, Console và cuộn ngang ở chế độ EN")
     fun TCLANG_020() = checkLocalizedPages(vi = false)
 
+    private fun loadedMenu(step: Int, vi: Boolean): List<String> {
+        val users = if (vi) NavBarPage.USER_MANAGEMENT_VI else NavBarPage.USER_MANAGEMENT_EN
+        assertTrue(navBar.waitUntil(TIMEOUT) { users in navBar.menuNames() },
+            "Bước $step: sidebar đã tải quyền quản lý người dùng")
+        return navBar.menuNames()
+    }
+
     private fun checkLocalizedPages(vi: Boolean) {
         layout.setViewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)
         loginAs()
         dashboardIn(1, vi)
         val initialErrors = consoleIssueCount()
         val labels = if (vi) NavBarPage.MENU_VI else NavBarPage.MENU_EN
-        val names = navBar.menuNames()
+        val names = loadedMenu(2, vi)
         val paths = navBar.menuPaths()
         assertEquals(names.size, paths.size, "Bước 2: mỗi mục sidebar có một đường dẫn")
         val routeByLabel = names.zip(paths).toMap()
@@ -459,23 +471,31 @@ class LanguageContentTest : LanguageTest() {
             "Bước $step: có dd/mm/yyyy ở trên, hh:mm:ss 24 giờ ở dưới")
     }
 
-    private fun chartValues(step: Int, vi: Boolean): Pair<List<String>, List<String>> {
-        val eventsChart = if (vi) CHART_EVENTS_VI else CHART_EVENTS_EN
-        val camerasChart = if (vi) CHART_CAMERAS_VI else CHART_CAMERAS_EN
+    private data class ChartValues(val dates: List<String>, val point: String, val percent: String)
+
+    private fun chartValues(step: Int, vi: Boolean, point: String? = null): ChartValues {
         assertTrue(dashboard.waitUntil(TIMEOUT) {
-            dashboard.chartDates(eventsChart).isNotEmpty() && dashboard.chartPercentages(camerasChart).isNotEmpty()
-        }, "Bước $step: cả hai biểu đồ có nhãn định dạng hiển thị")
-        val dates = dashboard.chartDates(eventsChart)
-        val percentages = dashboard.chartPercentages(camerasChart)
-        assertTrue(dates.all(CHART_DATE::matches) && percentages.all(ONE_DECIMAL_PERCENT::matches),
-            "Bước $step: trục ngày dd/mm và phần trăm có một chữ số lẻ, dấu chấm")
-        return dates to percentages
+            dashboard.chartDates(Panel.TREND, vi).size == 7 && dashboard.chartDates(Panel.HEALTH, vi).isNotEmpty()
+        }, "Bước $step: biểu đồ có mốc ngày trong khoảng 7 ngày")
+        val dates = dashboard.chartDates(Panel.TREND, vi)
+        assertTrue(dates.all(CHART_DATE::matches), "Bước $step: trục ngày có dạng dd/mm")
+        val ticks = dashboard.chartDates(Panel.HEALTH, vi)
+        for ((index, day) in ticks.withIndex()) {
+            if (point != null && day != point) continue
+            val tooltip = dashboard.chartTooltip(Panel.HEALTH, index, languageVi = vi)
+            val percent = tooltip.firstOrNull { '%' in it } ?: continue
+            val value = percent.substringAfterLast(' ').trim()
+            assertTrue(ONE_DECIMAL_PERCENT.matches(value), "Bước $step: tỷ lệ trực tuyến có một số lẻ, dấu chấm")
+            return ChartValues(dates, day, value)
+        }
+        throw AssertionError("Bước $step: thiếu tỷ lệ trực tuyến khi rê chuột vào mốc ${point ?: "có dữ liệu"}")
     }
 
     private fun validThousands(value: String): Boolean =
         value == "—" || ONE_DECIMAL_PERCENT.matches(value) || GROUPED.matches(value) || SMALL_NUMBER.matches(value)
 
     companion object {
+        private const val WEEK_VI = "7 ngày"
         private const val DESKTOP_WIDTH = 1440
         private const val DESKTOP_HEIGHT = 900
         private const val SIDEBAR_WIDTH = 256.0
@@ -498,10 +518,6 @@ class LanguageContentTest : LanguageTest() {
         private const val FILTER_VI = "Lọc"
         private const val EVENT_TYPE_COLUMN_VI = "LOẠI SỰ KIỆN"
         private const val ALL_TYPES_VI = "Tất cả loại"
-        private const val CHART_EVENTS_EN = "Event Violations — Last 7 Days"
-        private const val CHART_EVENTS_VI = "Sự kiện vi phạm — 7 ngày qua"
-        private const val CHART_CAMERAS_EN = "Camera Health"
-        private const val CHART_CAMERAS_VI = "Tình trạng camera"
         private const val MIXED_CAMERA = "Cổng Gate 01 test"
         private const val CAMERA_ZONE = "Văn phòng"
         private const val ADMIN_ROLE = "System Admin"

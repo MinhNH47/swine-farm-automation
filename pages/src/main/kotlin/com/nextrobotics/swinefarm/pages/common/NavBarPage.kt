@@ -481,6 +481,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         const val CAMERA_MANAGEMENT_EN = "Camera Management"
         const val USER_MANAGEMENT_EN = "User Management"
         const val USER_MANAGEMENT_VI = "Quản lý người dùng"
+        const val FACEID_MENU_EN = "FaceID Access Control"
         const val FACEID_MENU_VI = "Kiểm soát FaceID"
         const val PPE_MENU_VI = "Tuân thủ PPE"
 
@@ -490,7 +491,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         val MENU_EN = listOf(
             "Dashboard", EVENTS_MENU_EN, WALL_MENU_EN, "Camera Playback", CAMERA_MANAGEMENT_EN, "Edge Devices",
             USER_MANAGEMENT_EN,
-            "FaceID Access Control", "Face Monitoring", "Vehicle Access Control", "Pig Counting", "PPE Compliance",
+            FACEID_MENU_EN, "Face Monitoring", "Vehicle Access Control", "Pig Counting", "PPE Compliance",
         )
         val MENU_VI = listOf(
             "Bảng điều khiển", EVENTS_MENU_VI, WALL_MENU_VI, "Xem lại camera", "Quản lý camera", "Thiết bị Edge",
@@ -504,7 +505,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         val KNOWN_PATHS = mapOf(
             "Dashboard" to "/", EVENTS_MENU_EN to "/events", WALL_MENU_EN to "/camera-wall",
             "Camera Playback" to "/playback", CAMERA_MANAGEMENT_EN to "/camera-management", USER_MANAGEMENT_EN to "/users",
-            "FaceID Access Control" to "/applications/faceid-access-control",
+            FACEID_MENU_EN to "/applications/faceid-access-control",
         )
 
         private val LOGOUT_NAME = Pattern.compile("^(sign out|log ?out|đăng xuất)$", Pattern.CASE_INSENSITIVE)

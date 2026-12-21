@@ -6,9 +6,9 @@ Ngày 21/12/2026 · Đọc Testcases A72:I107 lúc 09:36 ICT · fix/tcuxui-menu1
 
 | Req ID | TC_ID live = code | Dòng | Trước → sau | File và dòng |
 | --- | --- | --- | --- | --- |
-| NAV-SHELL-05/06 | TCUXUI_001, 003, 005 | 72, 74, 76 | 12 nhãn → kiểm 13, đúng một Đánh giá hệ thống, so 7 + 5 sau khi tách, icon và đổi ngôn ngữ | LayoutUxUiTest.kt 76, 197, 343 và SidebarMenu.kt 9 |
-| NAV-SHELL-07, EVAL-SYS-01 | TCUXUI_008 | 79 | 12 lượt → mở thêm trang đánh giá, kiểm active, nội dung, tiêu đề VI và ghi path thực tế | LayoutUxUiTest.kt 506, 918 |
-| NAV-SHELL-11/12 | TCUXUI_011, 012, 033 | 82, 83, 104 | 12 → 13 nhãn, đối chiếu thứ tự khi thu gọn và mở lại, giữ kỳ vọng mặc định 256 px | LayoutUxUiTest.kt 663, 756, 852, 894 |
+| NAV-SHELL-05/06 | TCUXUI_001, 003, 005 | 72, 74, 76 | 12 nhãn → kiểm 13, đúng một Đánh giá hệ thống, so 7 + 5 sau khi tách, icon và đổi ngôn ngữ | LayoutUxUiTest.kt 76, 199, 345 và SidebarMenu.kt 9 |
+| NAV-SHELL-07, EVAL-SYS-01 | TCUXUI_008 | 79 | 12 lượt → mở thêm trang đánh giá, kiểm active, nội dung, tiêu đề VI và ghi path thực tế | LayoutUxUiTest.kt 509, 921 |
+| NAV-SHELL-11/12 | TCUXUI_011, 012, 033 | 82, 83, 104 | 12 → 13 nhãn, đối chiếu thứ tự khi thu gọn và mở lại, giữ kỳ vọng mặc định 256 px | LayoutUxUiTest.kt 666, 759, 855, 897 |
 
 ## File đã thêm hoặc sửa
 
@@ -37,4 +37,4 @@ gradlew.bat --offline :tests:compileTestKotlin :tests:test --test-dry-run --test
 
 ## Đã xử lý review
 
-Chờ review độc lập.
+Vòng 1 trên 0c92db8, review 6f0e726 kết luận Cần sửa. R1 đã kiểm menuIsAvailable cho đủ 13 mục EN. R2 đã kiểm nhãn nhóm nằm giữa User Management và FaceID ở EN/VI. Compile, dry-run 35 mã, 41 fixture và secretScan đạt sau sửa. Chờ review vòng 2.

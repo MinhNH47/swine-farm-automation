@@ -113,8 +113,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Sidebar và đường dẫn sau đăng nhập
 
-- [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI và TCLANG. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được.
-- [PB-042] 21/12/2026 · TCUXUI desktop kiểm 13 mục trước khi tách Đánh giá hệ thống. Dùng nhãn VI đã chốt để đối chiếu link EN, không gán vị trí cho mục mới. Giữ 7 + 5 cho nhóm có thứ tự.
+- [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI và TCLANG. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được. 21/12/2026 · TCUXUI desktop kiểm 13 mục trước khi tách Đánh giá hệ thống. Dùng nhãn VI đã chốt để đối chiếu link EN, không gán vị trí cho mục mới. Giữ 7 + 5 cho nhóm có thứ tự.
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 
 ## Đã bỏ

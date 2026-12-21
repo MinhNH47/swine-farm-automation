@@ -100,6 +100,7 @@ class LayoutUxUiTest : AppTest() {
             { assertEquals(NavBarPage.GROUP_EN, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
             { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, userMgmt)) { "Nhãn nhóm ${label.box?.y} không nằm dưới \"User Management\" ${userMgmt?.y}" } },
+            { assertTrue(below(navBar.menuItemBox(NavBarPage.FACEID_MENU_EN), label.box), "APPLICATIONS phải nằm trên FaceID") },
         )
 
         // Bước 4
@@ -114,6 +115,7 @@ class LayoutUxUiTest : AppTest() {
         // Bước 5
         assertAll(
             "Bước 5",
+            { assertEquals(emptyList<String>(), allItems.map { it.name }.filterNot(navBar::menuIsAvailable), "Mục không bấm được") },
             { assertTrue(evaluation.hasIcon, "Đánh giá hệ thống thiếu icon") },
             { assertEquals(emptyList<String>(), navBar.menuItemsClipped(), "Mục bị cắt chữ hoặc xuống dòng") },
         )
@@ -363,6 +365,7 @@ class LayoutUxUiTest : AppTest() {
             { assertEquals(NavBarPage.GROUP_VI, label.renderedText, "Chữ nhãn nhóm (in hoa)") },
             { assertTrue(label.color?.isGray == true) { "Màu nhãn nhóm: ${label.color}" } },
             { assertTrue(below(label.box, navBar.menuItemBox("Quản lý người dùng"))) { "Nhãn nhóm không nằm dưới \"Quản lý người dùng\"" } },
+            { assertTrue(below(navBar.menuItemBox(NavBarPage.FACEID_MENU_VI), label.box), "ỨNG DỤNG phải nằm trên FaceID") },
         )
 
         // Bước 3
@@ -697,7 +700,7 @@ class LayoutUxUiTest : AppTest() {
         val vi = navBar.languageButtonBox("VI")
         val items = navBar.menuItems()
         val userMgmt = navBar.menuItemBox("User Management")
-        val faceId = navBar.menuItemBox("FaceID Access Control")
+        val faceId = navBar.menuItemBox(NavBarPage.FACEID_MENU_EN)
         assertAll(
             "Bước 4",
             { assertTrue(navBar.isLogoVisible()) { "Không thấy logo" } },

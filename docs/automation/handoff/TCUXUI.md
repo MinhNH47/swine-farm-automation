@@ -1,4 +1,6 @@
-# TCUXUI — sidebar desktop 13 mục
+# TCUXUI — lịch sử sidebar desktop 13 mục
+
+> Đã thay thế bằng [sidebar 12 mục](TCUXUI_12_DEC21.md) theo ảnh Rin chốt ngày 21/12/2026. Các điểm chờ liên quan mục thứ 13 bên dưới đã đóng.
 
 Ngày 21/12/2026 · Đọc Testcases A72:I107 lúc 09:36 ICT · fix/tcuxui-menu13 từ d7c9352.
 

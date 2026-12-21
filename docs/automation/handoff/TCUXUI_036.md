@@ -49,4 +49,4 @@ Kiểm tính độc lập của cấu hình, dung sai ±1 px, cách so màu, loc
 
 ## Đã xử lý review
 
-Chờ review độc lập.
+Review độc lập **Đạt** trên `c2363e9`, commit `35b84e4` ở nhánh `review/tcuxui-036`. Xem bằng `git show 35b84e4:docs/automation/handoff/REVIEW_TCUXUI_036.md`. Reviewer xác nhận compile, 36 mã dry-run, kiểm offline và secretScan. Chưa chạy QA. Chờ đúng 5 family, 7 size và 7 weight từ bảng GEN-14.

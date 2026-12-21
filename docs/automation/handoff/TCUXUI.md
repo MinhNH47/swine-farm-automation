@@ -26,7 +26,7 @@ gradlew.bat --offline :tests:compileTestKotlin :tests:test --test-dry-run --test
 
 | TC_ID | Kết quả | Ghi chú |
 | --- | --- | --- |
-| TCUXUI_001–035 | Compile và dry-run đạt | 35 mã duy nhất, khớp hàm, tag, tiền tố DisplayName và loại ca. 036 typography chưa có hàm, tách sau. |
+| TCUXUI_001–035 | Compile và dry-run đạt | 35 mã duy nhất, khớp hàm, tag, tiền tố DisplayName và loại ca. 036 chưa có hàm ở mốc sidebar. [Bàn giao typography riêng](TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9`, review Đạt `35b84e4`. |
 | 7 mã trong bảng | Chưa chạy nghiệp vụ theo yêu cầu | 41 fixture offline qua init script tạm kiểm helper đã biên dịch. 26 vị trí EN/VI hợp lệ và 15 ca âm. Secret scan đạt. |
 
 ## Muốn reviewer soi kỹ

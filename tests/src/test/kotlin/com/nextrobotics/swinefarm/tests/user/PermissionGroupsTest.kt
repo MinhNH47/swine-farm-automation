@@ -2,10 +2,8 @@ package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Icon
-import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.PermissionRow
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab as PageTab
@@ -30,7 +28,9 @@ class PermissionGroupsTest : UserTestSupport() {
         openUsers()
         val header = listOf(users.subtitle(), users.addText())
         openGroupsTab(1)
-        val tab = users.tabs()[PageTab.GROUPS.ordinal]
+        fun groupsTab() = users.tabs()[PageTab.GROUPS.ordinal]
+        users.waitUntil { groupsTab().let { it.color.matches(BLUE) && it.underline.matches(BLUE) } } // chờ hết hiệu ứng (PB-009)
+        val tab = groupsTab()
         val cards = groups.cards()
         assertEquals(GROUPS_EN, cards.map { it.name }, "Bước 3: 4 thẻ theo thứ tự cấp")
         val admin = groups.actionStyle(SYSTEM_ADMIN_INDEX)
@@ -78,7 +78,7 @@ class PermissionGroupsTest : UserTestSupport() {
         }
         openGroupsTab(2)
         val cards = groups.cards()
-        val accounts = userDirectory().accounts
+        val accounts = allAccounts()
         assertAll(
             { assertEquals(total, filtered.sum(), "Bước 1: tổng 4 nhóm bằng số ở tab") },
             { assertEquals(GROUPS_EN, permissionGroups(3).map { it.name }, "Bước 3: API trả đủ 4 nhóm") },
@@ -112,7 +112,7 @@ class PermissionGroupsTest : UserTestSupport() {
             { assertColor(DISABLED_GRAY, groups.deniedColor(), "Bước 3: icon ⊗") },
             { assertTrue(rows.all { it.description.isNotEmpty() && it.descriptionColor.isGray }, "Bước 4: mỗi dòng có mô tả xám") },
             { DEFAULTS.forEach { (index, expected) -> assertEquals(expected, rows[index].cells.map { it.allowed }, "Bước 5: ${rows[index].name}") } },
-            { verifyCameraDelete(rows) },
+            { block("Bước 5: chờ dev chốt cách hiện quyền xóa camera, chỉ System Admin được xóa") },
             { assertDevText(VI_ADMIN_USERS, listOf(userManagement.first().text), 5, "chữ quản lý người dùng của System Admin") },
             { assertEquals(listOf("Thêm/Xoá · cấp thấp hơn", ADD_ONLY_VI), userManagement.subList(1, 3).map { it.text }, "Bước 5: quản lý người dùng của Farm Manager, Pigpro") },
             { assertEquals(false, userManagement.last().allowed, "Bước 5: Operator không quản lý người dùng") },
@@ -186,22 +186,12 @@ class PermissionGroupsTest : UserTestSupport() {
         return result
     }
 
-    /** Quyền xóa camera chỉ của System Admin; tên dòng hoặc cách hiện do dev cung cấp. */
-    private fun verifyCameraDelete(rows: List<PermissionRow>) {
-        val name = EnvConfig.optional(VI_CAMERA_DELETE)
-        if (name == null) {
-            block("Bước 5 cần dev xác nhận $VI_CAMERA_DELETE (cách hiện quyền xóa camera)")
-        } else {
-            val cells = rows.firstOrNull { it.name == name }?.cells?.map { it.allowed }
-            assertEquals(listOf(true, false, false, false), cells, "Bước 5: chỉ System Admin xóa được camera")
-        }
-    }
-
     /** Mức quản lý người dùng theo giá trị của API. */
     private fun userLevel(cell: Cell): String = when {
         cell.allowed == false -> PermissionGroupSpec.USER_MANAGEMENT_NONE
         cell.text == ADD_ONLY_VI -> PermissionGroupSpec.USER_MANAGEMENT_ADD
-        else -> PermissionGroupSpec.USER_MANAGEMENT_ADD_DELETE
+        ADD_DELETE_VI.containsMatchIn(cell.text) -> PermissionGroupSpec.USER_MANAGEMENT_ADD_DELETE
+        else -> cell.text
     }
 
     private companion object {
@@ -209,11 +199,11 @@ class PermissionGroupsTest : UserTestSupport() {
         const val PIGPRO_INDEX = 2
         const val USER_MANAGEMENT_ROW = 2
         const val ADD_ONLY_VI = "Chỉ thêm · cấp thấp hơn"
+        val ADD_DELETE_VI = Regex("""^Thêm\b.*xo[áa]""", RegexOption.IGNORE_CASE)
         const val EN_LEVELS = "SF_TCUSER_EN_LEVELS"
         const val EN_CARD_ACTIONS = "SF_TCUSER_EN_CARD_ACTIONS"
         const val EN_PERMISSIONS = "SF_TCUSER_EN_PERMISSIONS"
         const val VI_ADMIN_USERS = "SF_TCUSER_VI_ADMIN_USERS"
-        const val VI_CAMERA_DELETE = "SF_TCUSER_VI_CAMERA_DELETE"
         val PERMISSIONS_VI = listOf(
             "Xử lý sự kiện (Resolve)", "Quản lý camera (thêm / sửa / xoá)", "Quản lý người dùng",
             "Cấu hình thuật toán AI", "Dữ liệu đăng ký dịch vụ — thêm, sửa", "Dữ liệu đăng ký dịch vụ — xoá",

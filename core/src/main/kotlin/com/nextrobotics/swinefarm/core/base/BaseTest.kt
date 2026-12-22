@@ -17,6 +17,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler
 import org.opentest4j.TestAbortedException
 import org.slf4j.Logger
@@ -44,18 +45,22 @@ abstract class BaseTest {
     }
 
     /** Ghi nhận test lỗi (kể cả AssertionError) trước khi @AfterEach chạy. */
-    class TestStatusExtension : AfterTestExecutionCallback, TestExecutionExceptionHandler {
+    class TestStatusExtension : AfterTestExecutionCallback, TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler {
         override fun afterTestExecution(context: ExtensionContext) {
             failed.set(context.executionException.isPresent)
         }
 
         /** TC lỗi khi web đã mất kết nối giữa chừng: báo lỗi kết nối, giữ lỗi gốc ở phần suppressed. */
-        override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
-            val test = context.requiredTestInstance as BaseTest
-            val url = test.serverUrl
-            if (url != null && throwable !is TestAbortedException) {
+        override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable): Unit =
+            rethrowWithServerState(throwable)
+
+        override fun handleAfterEachMethodExecutionException(context: ExtensionContext, throwable: Throwable): Unit =
+            rethrowWithServerState(throwable)
+
+        private fun rethrowWithServerState(throwable: Throwable): Nothing {
+            if (throwable !is TestAbortedException) {
                 try {
-                    ServerCheck.verify(test.testId, url)
+                    ServerCheck.verifyCurrent()
                 } catch (lost: AssertionError) {
                     lost.addSuppressed(throwable)
                     throw lost
@@ -79,6 +84,7 @@ abstract class BaseTest {
         val profile = DeviceProfile.fromTags(testInfo.tags)
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
+        ServerCheck.reset()
         serverUrl?.let { ServerCheck.verify(testId, it) }
         DriverManager.start(profile, language, captureSessionArtifacts, captureVisualArtifacts)
     }

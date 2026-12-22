@@ -75,7 +75,7 @@ class UserListTest : UserTestSupport() {
         val operator = emailOf(Role.OPERATOR)
         val names = users.rows().flatMap { listOf(it.name, it.email) }
         val englishLines = users.contentLines()
-        changeLanguage(VI, UserManagementPage.TITLE_VI, 1)
+        changeLanguageOffline(VI, UserManagementPage.TITLE_VI, 1)
         val rows = users.rows()
         assertAll(
             { assertEquals("Quản lý người dùng và nhóm quyền (System Admin → Quản lý trại → Pigpro → Nhân viên vận hành)", users.subtitle(), "Bước 2: phụ đề") },
@@ -91,21 +91,24 @@ class UserListTest : UserTestSupport() {
             { assertEquals("Hiển thị ${rows.size} người dùng", users.shownText(), "Bước 3: dòng số người dùng") },
             { verifyAddDialogVi() },
             { verifyDeleteDialogVi(operator) },
-        )
-        val vietnameseLines = users.contentLines()
-        val vietnameseGroups = rows.map { it.group }.toSet()
-        openGroupsTab(6)
-        val vietnameseGroupLines = users.contentLines()
-        assertAll(
-            { verifyGroupsTabVi() },
-            { changeLanguage(EN, UserManagementPage.TITLE_EN, 7) },
+            { assertEquals(GROUPS_VI.toSet(), rows.map { it.group }.toSet(), "Bước 7: tên nhóm trong bảng ở chế độ VI") },
+            { assertEquals(GROUPS_VI, users.filterOptions(Filter.GROUP).drop(1), "Bước 7: tên nhóm trong ô lọc ở chế độ VI") },
             {
-                val englishGroupLines = users.contentLines()
-                changeLanguage(VI, UserManagementPage.TITLE_VI, 7)
-                val leaked = (vietnameseLines intersect englishLines) + (vietnameseGroupLines intersect englishGroupLines)
-                assertEquals(emptySet<String>(), leaked - names.toSet() - setOf(SYSTEM_ADMIN, PIGPRO), "Bước 7: chữ tiếng Anh còn lại ở chế độ VI")
+                val vietnameseLines = users.contentLines()
+                openGroupsTab(6)
+                val vietnameseGroupLines = users.contentLines()
+                assertAll(
+                    { verifyGroupsTabVi() },
+                    { assertEquals(GROUPS_VI, groups.columns().map { it.name }, "Bước 7: tên nhóm ở đầu cột bảng quyền") },
+                    {
+                        changeLanguageOffline(EN, UserManagementPage.TITLE_EN, 7)
+                        val englishGroupLines = users.contentLines()
+                        changeLanguageOffline(VI, UserManagementPage.TITLE_VI, 7)
+                        val leaked = (vietnameseLines intersect englishLines) + (vietnameseGroupLines intersect englishGroupLines)
+                        assertEquals(emptySet<String>(), leaked - names.toSet() - setOf(SYSTEM_ADMIN, PIGPRO), "Bước 7: chữ tiếng Anh còn lại ở chế độ VI")
+                    },
+                )
             },
-            { assertEquals(GROUPS_VI.toSet(), vietnameseGroups, "Bước 7: tên nhóm trong bảng ở chế độ VI") },
         )
         finishWithBlockers()
     }
@@ -171,7 +174,7 @@ class UserListTest : UserTestSupport() {
             assertNotNull(value, "Bước 1: số ở box ${metric.label}")
             value
         }
-        val accounts = userDirectory().accounts
+        val accounts = allAccounts()
         assertAll(
             { assertEquals(tab, rows.size, "Bước 2: số dòng bằng số ở tab") },
             { assertEquals(rows.map { it.group }.sortedBy(GROUPS_EN::indexOf), rows.map { it.group }, "Bước 2: xếp theo cấp nhóm từ cao xuống thấp") },
@@ -218,7 +221,7 @@ class UserListTest : UserTestSupport() {
         assertShown(all.filter { it.group == PIGPRO }, "Bước 5: lọc nhóm Pigpro")
         assertAll(
             { assertEquals(listOf(defaults[1], ACTIVE), users.filterOptions(Filter.STATUS).take(2), "Bước 6: lựa chọn tất cả và trạng thái hoạt động") },
-            { assertTrue(userDirectory().accounts.all { it.status == ACTIVE }, "Bước 6: mọi tài khoản đang hoạt động") },
+            { assertTrue(allAccounts().all { it.status == ACTIVE }, "Bước 6: mọi tài khoản đang hoạt động") },
         )
         users.search(emailPart)
         assertShown(emptyList(), "Bước 7: Operator không thuộc nhóm Pigpro")
@@ -234,6 +237,7 @@ class UserListTest : UserTestSupport() {
     @Tag("TCUSER_005") @Tag("HappyCase")
     @DisplayName("TCUSER_005 Khung thông tin ghi đúng nhóm đang đăng nhập, Operator không mở được trang")
     fun TCUSER_005() {
+        Role.entries.forEach(::credentialsOf) // thiếu tài khoản thì Skip ngay, không gom vào assertAll
         openUsers()
         changeLanguage(VI, UserManagementPage.TITLE_VI, 1)
         val style = users.infoStyle()
@@ -257,7 +261,10 @@ class UserListTest : UserTestSupport() {
                 signOut(5)
                 loginAs(Role.OPERATOR)
                 users.navigate(UserManagementPage.PATH)
-                assertFalse(users.waitUntil(ACCESS_WINDOW) { users.showsUserData() }, "Bước 5: Operator thấy bảng, khung thông tin hoặc nút Add User")
+                assertTrue(navBar.waitForSidebar(), "Bước 5: web tải xong sau khi mở /users")
+                // Web chuyển sang trang khác cũng là không mở được trang quản lý tài khoản.
+                assertFalse(users.waitUntil(ACCESS_WINDOW) { users.currentPath() == UserManagementPage.PATH && users.showsUserData() },
+                    "Bước 5: Operator thấy bảng, khung thông tin hoặc nút Add User")
             },
             {
                 reopenAsVi(Role.PIGPRO, 6)
@@ -281,9 +288,11 @@ class UserListTest : UserTestSupport() {
         assertTrue(before.any { it.group == SYSTEM_ADMIN }, "Bước 1: bảng có dòng System Admin")
         assertOwnRow(own, 2)
         assertAll(
-            { listOf(admin, own).forEach { assertLocked(it) } },
+            { assertLocked(admin, "System Admin") },
+            { assertLocked(own, "của mình") },
             { assertColor(GRAY, users.action(operatorEmail, Action.EDIT)?.color, "Bước 3: icon Sửa dòng Operator") },
             { assertColor(RED, users.action(operatorEmail, Action.DELETE)?.color, "Bước 3: icon Xóa dòng Operator") },
+            { assertEquals(true, users.action(operatorEmail, Action.DELETE)?.enabled, "Bước 3: icon Xóa dòng Operator bấm được") },
             {
                 users.clickAction(admin, Action.EDIT)
                 assertNoDialog(4, "icon Sửa dòng System Admin")
@@ -303,21 +312,21 @@ class UserListTest : UserTestSupport() {
                 openAction(operatorEmail, Action.EDIT, 7)
                 val shown = listOf(Field.NAME, Field.EMAIL, Field.GROUP).map(form::value)
                 cancelDialog(8)
-                assertEquals(listOf(operator.fullName, operator.email, operator.role), shown, "Bước 7: thông tin Operator trong hộp sửa")
+                assertTrue(listOf(operator.fullName, operator.email, operator.role) == shown, "Bước 7: hộp sửa có đúng họ tên, email, nhóm của Operator")
             },
         )
         assertEquals(before, users.rows(), "Bước 8: bảng không đổi")
     }
 
-    private fun assertLocked(email: String) {
+    private fun assertLocked(email: String, row: String) {
+        val edit = users.action(email, Action.EDIT)
+        val delete = users.action(email, Action.DELETE)
         val view = users.action(email, Action.VIEW)
         assertAll(
-            { listOf(Action.EDIT, Action.DELETE).forEach { action ->
-                val icon = users.action(email, action)
-                assertColor(DISABLED_GRAY, icon?.color, "Bước 2–3: icon ${action.name} của dòng không được quản lý")
-                assertEquals(false, icon?.enabled, "Bước 2: icon ${action.name} không bấm được")
-            } },
-            { assertTrue(view != null && view.enabled && !view.color.matches(DISABLED_GRAY), "Bước 2: icon Xem màu thường, bấm được") },
+            { assertColor(DISABLED_GRAY, edit?.color, "Bước 2–3: icon Sửa dòng $row") },
+            { assertColor(DISABLED_GRAY, delete?.color, "Bước 2–3: icon Xóa dòng $row") },
+            { assertTrue(edit?.enabled == false && delete?.enabled == false, "Bước 2: icon Sửa, Xóa dòng $row không bấm được") },
+            { assertTrue(view != null && view.enabled && !view.color.matches(DISABLED_GRAY), "Bước 2: icon Xem dòng $row màu thường, bấm được") },
         )
     }
 

@@ -122,6 +122,7 @@ abstract class BasePage(private val tab: Page? = null) {
             wait()
             true
         } catch (_: TimeoutError) {
+            ServerCheck.verifyCurrent() // mất kết nối thì ngắt TC tại đây, không chờ tiếp các bước sau
             false
         }
 }

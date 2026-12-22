@@ -38,11 +38,15 @@ class UserDialogTest : UserTestSupport() {
             { assertViewLabels(opened) },
             {
                 form.typeOver(name, "X")
-                assertEquals(opened, form.text(), "Bước 3: gõ X không đổi giá trị")
+                assertTrue(opened == form.text(), "Bước 3: gõ X không đổi giá trị")
             },
             {
-                listOf("họ tên" to name, "email" to pigpro, "nhóm" to account.role.orEmpty(), "đăng nhập cuối" to displayedLogin(account.lastLogin))
-                    .forEach { (field, value) -> assertTrue(value.isNotEmpty() && value in opened, "Bước 4: $field trong hộp khớp API") }
+                // Họ tên và nhóm có thể trùng chữ (đều là "Pigpro") nên đếm đủ số lần xuất hiện.
+                val expected = listOf(name, pigpro, account.role.orEmpty(), displayedLogin(account.lastLogin))
+                expected.forEachIndexed { index, value ->
+                    assertTrue(value.isNotEmpty() && opened.split(value).size - 1 >= expected.count { value in it },
+                        "Bước 4: ${VIEW_FIELDS[index]} trong hộp khớp API")
+                }
             },
         )
         form.close()
@@ -87,6 +91,7 @@ class UserDialogTest : UserTestSupport() {
     @Tag("TCUSER_011") @Tag("SecurityPermissionCase")
     @DisplayName("TCUSER_011 Ô nhóm quyền chỉ có nhóm được quản lý theo từng tài khoản đăng nhập")
     fun TCUSER_011() {
+        listOf(Role.SYSTEM_ADMIN, Role.FARM_MANAGER, Role.PIGPRO).forEach(::credentialsOf)
         openUsers()
         openAddDialog(1)
         assertGroups(listOf(0, 1, 2, 3), GROUPS_EN, 1)
@@ -129,7 +134,7 @@ class UserDialogTest : UserTestSupport() {
     fun TCUSER_012() {
         val name = "TC Empty $runId"
         openUsers(Role.FARM_MANAGER)
-        val before = userDirectory().accounts.size
+        val before = allAccounts().size
         openAddDialog(1)
         form.submit()
         form.waitUntil { form.style(Field.EMAIL).border.matches(ERROR_BORDER) }
@@ -149,7 +154,7 @@ class UserDialogTest : UserTestSupport() {
             { assertFalse(form.style(Field.NAME).border.matches(ERROR_BORDER), "Bước 4: ô họ và tên hết lỗi") },
             { assertEquals("", form.note(Field.NAME), "Bước 4: ô họ và tên hết chữ lỗi") },
             { (Field.entries - Field.NAME).forEach { assertInvalid(it, 4) } },
-            { assertEquals(before, userDirectory().accounts.size, "Bước 4: không tạo tài khoản") },
+            { assertEquals(before, allAccounts().size, "Bước 4: không tạo tài khoản") },
         )
         cancelDialog(5)
         changeLanguage(VI, UserManagementPage.TITLE_VI, 5)
@@ -162,7 +167,7 @@ class UserDialogTest : UserTestSupport() {
         assertAll(
             { assertEquals("Trường này là bắt buộc. Chọn Pigpro hoặc Nhân viên vận hành.", groupError, "Bước 5: chữ lỗi ô nhóm quyền") },
             { assertTrue(users.rows().none { it.name == name }, "Bước 6: bảng không có tài khoản \"$name\"") },
-            { assertTrue(userDirectory().accounts.none { it.fullName == name }, "Bước 6: API không có tài khoản \"$name\"") },
+            { assertTrue(allAccounts().none { it.fullName == name }, "Bước 6: API không có tài khoản \"$name\"") },
         )
         finishWithBlockers()
     }
@@ -206,7 +211,7 @@ class UserDialogTest : UserTestSupport() {
 
     private fun assertKept(email: String, step: Int) = assertAll(
         { assertTrue(users.rows().any { it.email.equals(email, ignoreCase = true) }, "Bước $step: bảng còn tài khoản") },
-        { assertTrue(userDirectory().accounts.any { it.email.equals(email, ignoreCase = true) }, "Bước $step: API còn tài khoản") },
+        { assertTrue(allAccounts().any { it.email.equals(email, ignoreCase = true) }, "Bước $step: API còn tài khoản") },
     )
 
     private fun assertInvalid(field: Field, step: Int) = assertAll(
@@ -246,6 +251,7 @@ class UserDialogTest : UserTestSupport() {
         const val EN_ADD_HINTS = "SF_TCUSER_EN_ADD_HINTS"
         const val EN_ADD_BUTTONS = "SF_TCUSER_EN_ADD_BUTTONS"
         const val EN_REQUIRED = "SF_TCUSER_EN_REQUIRED"
+        val VIEW_FIELDS = listOf("họ tên", "email", "nhóm", "đăng nhập cuối")
         val SAVE = Regex("""\b(save|update|create)\b""", RegexOption.IGNORE_CASE)
         val API_TIME = Regex("""^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})""")
     }

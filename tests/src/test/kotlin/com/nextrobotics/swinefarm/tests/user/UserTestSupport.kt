@@ -52,6 +52,13 @@ abstract class UserTestSupport : AppTest() {
         assertTrue(groups.waitForGroups(OPEN_LIMIT), "Bước $step: tab nhóm quyền hiện các thẻ nhóm")
     }
 
+    /** Mọi tài khoản theo `GET /api/users`, dùng khi đếm hoặc kiểm không có tài khoản. */
+    protected fun allAccounts(): List<UserListSpec.Account> {
+        val directory = userDirectory()
+        assertTrue(directory.isComplete, "GET /api/users trả thiếu tài khoản (có phân trang)")
+        return directory.accounts
+    }
+
     /** Tài khoản test của [role] theo `GET /api/users`. */
     protected fun accountOf(role: Role): UserListSpec.Account {
         val account = userDirectory().find(credentialsOf(role).username)
@@ -86,16 +93,25 @@ abstract class UserTestSupport : AppTest() {
     protected fun assertDialogClosed(step: Int) =
         assertTrue(dialog.waitUntil { !dialog.isOpen() }, "Bước $step: hộp đóng")
 
-    protected fun assertNoDialog(step: Int, what: String) =
-        assertFalse(dialog.waitUntil(DIALOG_WINDOW) { dialog.isOpen() }, "Bước $step: $what không được mở hộp")
+    /** Hộp mở nhầm thì hủy trước khi báo lỗi để các bước sau còn chạy được. */
+    protected fun assertNoDialog(step: Int, what: String) {
+        val opened = dialog.waitUntil(DIALOG_WINDOW) { dialog.isOpen() }
+        if (opened) cancelDialog(step)
+        assertFalse(opened, "Bước $step: $what không được mở hộp")
+    }
 
     protected fun assertModal(step: Int) = assertAll(
         { assertTrue(dialog.isCentered(), "Bước $step: hộp giữa màn hình") },
         { assertTrue(dialog.coversPage(), "Bước $step: lớp phủ tối cả trang kể cả sidebar") },
     )
 
-    /** Đổi ngôn ngữ: chữ đổi, không tải lại trang, không phát sinh request `/api`. */
     protected fun changeLanguage(code: String, title: String, step: Int) {
+        navBar.clickLanguage(code)
+        assertTrue(users.waitForTitle(title, OPEN_LIMIT), "Bước $step: chữ trang đổi sang $code")
+    }
+
+    /** Đổi ngôn ngữ và kiểm không tải lại trang, không phát sinh request `/api` (TCUSER_002). */
+    protected fun changeLanguageOffline(code: String, title: String, step: Int) {
         // Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho lần đổi ngôn ngữ.
         users.waitUntil {
             val previous = startedApiRequests().lastOrNull()
@@ -103,8 +119,7 @@ abstract class UserTestSupport : AppTest() {
         }
         val document = users.documentIdentity()
         clearNetwork()
-        navBar.clickLanguage(code)
-        assertTrue(users.waitForTitle(title, OPEN_LIMIT), "Bước $step: chữ trang đổi sang $code")
+        changeLanguage(code, title, step)
         users.waitUntil(NETWORK_WINDOW) { startedApiRequests().isNotEmpty() }
         val calls = startedApiRequests().map { it.method + " " + it.path }
         assertAll(

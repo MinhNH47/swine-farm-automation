@@ -26,7 +26,10 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
         val iconBackground: CssColor.Rgba,
         val box: BoundingBox?,
     )
-    data class UserRow(val name: String, val email: String, val ownLabel: String?, val group: String, val lastLogin: String)
+    data class UserRow(val name: String, val email: String, val ownLabel: String?, val group: String, val lastLogin: String) {
+        /** Báo cáo lỗi không in họ tên, email của tài khoản. */
+        override fun toString(): String = "[$group, $lastLogin]"
+    }
     data class ActionState(val enabled: Boolean, val color: CssColor.Rgba)
     data class InfoStyle(val background: CssColor.Rgba, val border: CssColor.Rgba, val color: CssColor.Rgba)
 

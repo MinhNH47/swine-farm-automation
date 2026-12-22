@@ -152,4 +152,6 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 
 - [PB-059] Khi TC bấm nút ngôn ngữ lúc hộp thoại đang mở, kiểm lớp phủ trước. Hộp của User Management che cả sidebar nên phải đóng hộp, đổi ngôn ngữ rồi mở lại. Phạm vi TCUSER_011, 012, 025. Khảo sát DOM ngày 22/12/2026, chưa chạy trên QA.
 
-- [PB-060] TC lỗi khi web mất kết nối giữa chừng thì báo lỗi kết nối qua `BaseTest` và `ServerCheck`. Test không tự bắt lỗi mạng. Phạm vi mọi class kế thừa `BaseTest`, trừ TCINS tự kiểm từng địa chỉ. Biên dịch ngày 22/12/2026, chưa thử với web ngắt thật.
+- [PB-060] TC lỗi khi web mất kết nối giữa chừng thì báo lỗi kết nối qua `BaseTest` và `ServerCheck`. Test không tự bắt lỗi mạng. Phạm vi mọi class kế thừa `BaseTest`, trừ TCINS tự kiểm từng địa chỉ. Kiểm bằng máy chủ giả trong `ServerCheckTest` ngày 22/12/2026, chưa thử với web ngắt thật.
+
+- [PB-061] Kiểm kết nối bằng Java `HttpClient` tới địa chỉ `http` thì đặt HTTP/1.1. Mặc định HTTP/2 gửi kèm `Upgrade: h2c`, web test không trả lời nên bị báo nhầm là mất kết nối. Phạm vi `ServerCheck`. Đo trên web test ngày 22/12/2026.

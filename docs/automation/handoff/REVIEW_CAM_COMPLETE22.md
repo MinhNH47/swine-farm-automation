@@ -81,3 +81,52 @@ Các mục R1–R10 thuộc code hoặc tài liệu, xác định qua đọc sou
 ## Việc tiếp theo cho ChatGPT
 
 Sửa R1–R10 theo phạm vi Camera Management. Bàn giao hash mới để review lại code, đối chiếu ID, compile và secretScan offline.
+
+## Lượt 2
+
+Commit: cda57af0de4234697461ecaf5594b8a13ba18a77 · Ngày: 22/12/2026 · Kết luận: Cần sửa R11–R13
+
+Đọc lại Testcases!A257:I292 lúc 21:16:38 GMT+7. Dữ liệu khớp lượt 1. Compile offline và git diff --check đạt. Xác nhận lại đủ 36 mã, scenario tag và tiền tố DisplayName, không dư hoặc trùng. Secret scan offline đạt với 0 giá trị mật khẩu cấu hình, trong phạm vi quy tắc code và file Git.
+
+### Kết quả chạy
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCCAM_001–036 | Chưa chạy | — | — | Kiểm source và biên dịch offline theo phạm vi Rin giao. |
+
+### Đối chiếu R1–R10
+
+| Mã | Xác minh |
+|---|---|
+| R1 | Mã và tên trường dùng TextMatch.escape. Locator thẻ AI dùng nhãn tương đối trong thẻ. |
+| R2 | Chọn phần tử gần service đích, khóa theo camera, nhãn và inventory, loại các service khác đã biết. Click cần đúng một nút. Chưa xác minh cấu trúc DOM thật. |
+| R3 | Kiểm trước thông tin đã lưu và thông tin dùng để hoàn nguyên. Đăng ký khôi phục trước Save trống đầu tiên của 030. |
+| R4 | 010 yêu cầu hai ID điều khiển riêng được dev xác nhận, đúng API restart, chỉ dấu vòng đời đổi và API/UI về Running. |
+| R5 | Hai trạng thái tóm tắt đọc theo hai nhãn dòng riêng. 024/027 kiểm nút hiện, có thuộc tính disabled và bị khóa. 026 đọc từng nhãn kiểm tra trong đúng dòng. |
+| R6 | Mốc Save, Add, Delete và điều khiển pipeline dùng deadline monotonic, kiểm thời điểm đọc trạng thái trong predicate. |
+| R7 | 018 đọc loại ô, dấu bắt buộc và hình học. 031 có hai cột, các giá trị, dấu gạch, màu nhãn AI và danh sách nút. Còn R12 cho thứ tự thanh bước và màu dấu tick. |
+| R8 | Cột fixture ở CAM_COMPLETE22 024–036 khớp lại mã và phạm vi, đã bỏ undefined. |
+| R9 | Preflight tạo và hậu kiểm dọn fixture dùng schema items/total đầy đủ, ID khác rỗng và duy nhất. API lỗi hoặc thiếu trang không được coi là xác nhận đã dọn. |
+| R10 | Khôi phục dò input/textbox. Dùng ConfirmDialogPage chung cho lớp phủ tối, căn giữa và viền Hủy. Các helper Wizard không dùng trong lượt 1 đã được bỏ. |
+
+### Lỗi còn lại
+
+| Mã | Mức | Loại | File:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R11 | Trung bình | Logic | CameraLifecycleTest.kt:451–470, CameraWallPage.kt:89–90, 125–126 | Bước 8 của 033 mới tìm chuỗi chứa LIVE, thiếu chấm trạng thái và có thể nhận cả nhãn dài khác Expected. Bước 6 hiện chỉ thấy thông báo Test Stream đạt, chưa quan sát hình ở luồng thử. | Đọc I289. Xét nhãn chứa LIVE thiếu chấm hoặc Test Stream trả khung đạt trong khi chưa có dữ liệu hình. | Tại bước 8, dùng đúng nhãn, tileBadgeDotVisible và có thể dùng playbackPosition hiện có để kiểm hình sau khi lưu, trong cùng hạn 65 giây. Tại bước 6, kiểm hình trong chính preview nếu wizard có dữ liệu media tương ứng. Nếu chưa có, ghi rõ phần thủ công/giới hạn và căn cứ. Camera Wall còn Offline trước khi Save original IP theo CAM-EDIT-15, nên trạng thái hoặc hình của Wall không thay thế bằng chứng của luồng thử trước Save. |
+| R12 | Trung bình | Logic | CameraWizardPage.kt:120–124, 156–166, CameraWizardTest.kt:393–401 | 018 so thứ tự bước bằng danh sách mà stepMarks luôn dựng từ Step.entries theo đúng thứ tự đã biết. Đảo vị trí DOM mà vẫn giữ số và nhãn sẽ qua. 023/026 kiểm icon tick hiện nhưng so màu chữ nhãn, nên icon sai màu có thể qua hoặc icon xanh cùng màu chữ khác có thể fail. | Đảo hai nhóm step trong thanh nhưng giữ label và số gốc. Đặt màu chữ label xanh trong khi icon tick xám. | Thu nhóm step theo thứ tự DOM hoặc thứ tự nhìn thấy trong thanh và so với sheet. Đọc màu SVG tick riêng, giữ màu nhãn cho bước 3 của 018. Dùng sameRow khi khẳng định mỗi cặp ô thực sự cùng hàng. |
+| R13 | Trung bình | Luồng | CameraWizardPage.kt:32, 285, 322–325, CameraFlowSupport.kt:207–212, CameraWizardTest.kt:257–267 | 028 nhận tiêu đề thực tế theo SF_CAM_EN_EDIT_TITLE nhưng CameraWizardPage.isOpen chỉ tìm tên thêm cố định hoặc regex Edit Camera. Wizard có tiêu đề EN khác do dev cung cấp vẫn đọc được form qua role dialog, song isOpen trả false nên saveEdit có thể xác nhận đóng sớm và nhánh khôi phục có thể bỏ thao tác đóng modal đang che trang. | Dùng tiêu đề dev xác nhận khác mẫu Edit Camera, giữ modal mở sau nút Save. | Nhận đúng tên tiêu đề edit đã xác nhận trong locator, hoặc xác định modal wizard theo cấu trúc scoped riêng. Dùng cùng tín hiệu nhận diện để chờ đóng và khôi phục, giữ hành vi các caller cũ. |
+
+### Phân loại và giới hạn
+
+- 033 bước 6 còn thiếu bằng chứng hình của luồng thử trước khi lưu. Bước 8 có thể kiểm dữ liệu hình của đúng camera bằng helper sẵn có sau khi lưu. Phạm vi này khác với 015, vốn dùng checkpoint ngắt/nối vật lý và chưa có lượt chạy.
+- 035–036 đã dùng viewport giả lập đúng cột F và kiểm bảng cuộn nội bộ, hộp thoại, sidebar, thay đổi dọc/ngang. Cử chỉ vuốt và xoay thiết bị thật còn cần đối chứng khi có lịch. Không có lỗi app đã được xác nhận.
+- Các luồng dùng camera một lần, gồm hai ca phân quyền, được kiểm về phạm vi ID, phiên và cleanup qua source. Endpoint, fixture, DOM và phản hồi thật vẫn cần xác nhận khi có lịch chạy.
+
+### Đề xuất thêm vào PLAYBOOK
+
+Đọc thứ tự phần tử quan sát được trước khi đối chiếu danh sách Expected. Khi kiểm màu icon, chọn trực tiếp phần tử icon.
+
+### Việc tiếp theo cho ChatGPT
+
+Sửa R11–R13 trong phạm vi code và mô tả chính xác phần còn cần thiết bị hoặc giao diện thực tế. Chuyển hash code mới để kiểm lại offline.

@@ -1,0 +1,36 @@
+package com.nextrobotics.swinefarm.api.spec
+
+import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.core.base.ApiResult
+
+/** Danh sách xe đã đăng ký. Tên trường theo Review UI tab 05 và danh sách gap, chưa đối chiếu với web test. */
+object VehicleWhitelistSpec {
+    class Vehicle internal constructor(private val fields: JsonObject) {
+        val id: String? get() = fields.get("id")?.takeIf { it.isJsonPrimitive }?.asString
+        val plate: String get() = fields.firstText("plate", "licensePlate", "plateNumber").orEmpty()
+        val vehicleType: String? get() = fields.firstText("vehicleType", "type")
+        val vendor: String? get() = fields.firstText("vendor", "company")
+        val driver: String? get() = fields.firstText("driver")
+        val validTo: String? get() = fields.firstText("validTo")
+        val registrationMethod: String? get() = fields.firstText("registrationMethod")
+        val accessPolicy: String? get() = fields.firstText("accessPolicy", "policy")
+
+        /** Trạng thái dạng chữ thường; API chỉ có cờ `active` thì đổi thành active, disabled. */
+        val status: String? get() = fields.firstText("status")?.lowercase()
+            ?: fields.get("active")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                ?.let { if (it.asBoolean) "active" else "disabled" }
+    }
+
+    fun vehicles(result: ApiResult): List<Vehicle> = ResponseSpec.items(result.json).map(::Vehicle)
+
+    fun find(result: ApiResult, plate: String): Vehicle? = vehicles(result).firstOrNull { samePlate(it.plate, plate) }
+
+    /** false khi API trả thiếu xe so với trường tổng. */
+    fun isComplete(result: ApiResult): Boolean =
+        ResponseSpec.integerField(result.json, "total")?.let { it == vehicles(result).size } ?: true
+
+    /** `51D-678.90` và `51D67890` là một biển. */
+    fun samePlate(first: String, second: String): Boolean = canonical(first) == canonical(second)
+
+    private fun canonical(plate: String): String = plate.filter(Char::isLetterOrDigit).uppercase()
+}

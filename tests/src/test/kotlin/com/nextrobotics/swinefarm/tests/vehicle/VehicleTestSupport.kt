@@ -1,0 +1,326 @@
+package com.nextrobotics.swinefarm.tests.vehicle
+
+import com.nextrobotics.swinefarm.api.client.ApiCall
+import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.client.VehicleApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.vehicle.Paint
+import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleBatchPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.abort
+import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.function.Executable
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+/** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
+abstract class VehicleTestSupport : BlockerTest() {
+    protected val vehicle = VehicleAccessPage()
+    protected val gate = VehicleGatePage()
+    protected val zoneDialog = VehicleZoneDialog()
+    protected val accessLog = VehicleLogPage()
+    protected val registration = VehicleRegistrationPage()
+    protected val batch = VehicleBatchPage()
+    protected val fleet = RegisteredVehiclesPage()
+    protected val dialog = ConfirmDialogPage()
+
+    @TempDir
+    protected lateinit var files: Path
+
+    /** Bộ khu vực và camera; [drawn] là camera nào đã vẽ vùng, theo thứ tự khai báo. */
+    protected enum class GateSet(val prefix: String, val drawn: List<Boolean>) {
+        FOUR_CAMERAS("SF_TCVEH_SETUP", listOf(true, true, true, false)),
+        THREE_CAMERAS("SF_TCVEH_GATE", listOf(true, true, false)),
+        ALL_DRAWN("SF_TCVEH_MULTI", listOf(true, true, true)),
+        THREE_STEPS("SF_TCVEH_FLOW", listOf(true, true, true, true)),
+    }
+
+    protected class Gate(val zone: String, val areaId: String, val cameras: List<CameraListSpec.Camera>) {
+        val codes: List<String> = cameras.map { it.identity.orEmpty() }
+    }
+
+    private class Restore(val name: String, val action: () -> Unit)
+
+    private val restores = ArrayDeque<Restore>()
+
+    protected fun blocked(step: Int, reason: String): Nothing = abort("Blocked: Bước $step $reason")
+
+    // ── Mở trang ──────────────────────────────────────────────────────────────
+
+    protected fun openModule(role: Role = Role.SYSTEM_ADMIN, step: Int = 1) {
+        loginAs(role)
+        vehicle.setViewport(1440, 900)
+        val start = System.nanoTime()
+        fun remainingMs() = (OPEN_LIMIT - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).coerceAtLeast(1)
+        navBar.clickMenu(VehicleAccessPage.TITLE_EN, settleMs = 1, timeoutMs = remainingMs())
+        assertTrue(vehicle.waitForPath(VehicleAccessPage.PATH, remainingMs()), "Bước $step: URL ${VehicleAccessPage.PATH} trong 10 giây")
+        assertTrue(vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, remainingMs()), "Bước $step: tiêu đề trang trong 10 giây")
+    }
+
+    protected fun openLog(step: Int = 1) {
+        vehicle.openTab(Tab.LOG)
+        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước $step: tab Access Log hiện bảng")
+        assertTrue(accessLog.waitForRows(OPEN_LIMIT), "Bước $step: bảng hiện các lượt")
+    }
+
+    protected fun openRegistration(tab: SubTab = SubTab.MANUAL, step: Int = 1) {
+        vehicle.openTab(Tab.REGISTRATION)
+        assertTrue(registration.waitForForm(OPEN_LIMIT), "Bước $step: tab Vehicle Registration mở")
+        if (tab == SubTab.MANUAL) return
+        registration.openSubTab(tab)
+        val opened = if (tab == SubTab.BATCH) batch.waitForPanel(OPEN_LIMIT) else fleet.waitForRows(OPEN_LIMIT)
+        assertTrue(opened, "Bước $step: tab con ${tab.en} mở")
+    }
+
+    protected fun chooseZone(gate: Gate, step: Int = 1) {
+        assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
+        this.gate.chooseZone(gate.zone)
+        assertTrue(this.gate.waitForCameras(gate.cameras.size), "Bước $step: danh sách camera của khu vực hiện")
+    }
+
+    /** Bỏ tick mọi camera rồi chỉ tick [codes]. */
+    protected fun tickOnly(gate: Gate, vararg codes: String) = gate.codes.forEach { this.gate.setCamera(it, it in codes) }
+
+    /** Tìm [plate] ở Registered Vehicles, bảng phải còn đúng một dòng. */
+    protected fun findVehicle(plate: String, step: Int): RegisteredVehiclesPage.Vehicle {
+        fleet.search(plate)
+        fun plates() = fleet.rows().map { it.text(RegisteredVehiclesPage.Column.PLATE) }
+        assertTrue(vehicle.waitUntil { plates() == listOf(plate) }, "Bước $step: tìm $plate còn đúng 1 dòng")
+        return fleet.rows().single()
+    }
+
+    protected fun openEdit(row: RegisteredVehiclesPage.Vehicle, step: Int) {
+        fleet.openAction(row, RegisteredVehiclesPage.Action.EDIT)
+        assertTrue(dialog.waitForOpen(), "Bước $step: hộp Edit mở")
+    }
+
+    // ── API ───────────────────────────────────────────────────────────────────
+
+    protected fun <T> api(role: Role = Role.SYSTEM_ADMIN, call: VehicleApiClient.() -> T): T =
+        VehicleApiClient(tokenOf(role)).use(call)
+
+    protected fun assertOk(result: ApiResult, step: Int, what: String): ApiResult =
+        result.also { assertEquals(200, it.status, "Bước $step: $what trả 200") }
+
+    protected fun whitelist(step: Int, role: Role = Role.SYSTEM_ADMIN): ApiResult {
+        val result = assertOk(api(role) { whitelist() }, step, "API danh sách xe")
+        if (!VehicleWhitelistSpec.isComplete(result)) blocked(step, "API danh sách xe có phân trang, chưa đọc đủ xe")
+        return result
+    }
+
+    protected fun disinfectionSeconds(gate: Gate, step: Int, role: Role = Role.SYSTEM_ADMIN): Int =
+        VehicleGateSpec.disinfectionSeconds(assertOk(api(role) { disinfection(gate.areaId) }, step, "API thời gian khử trùng"))
+            ?: blocked(step, "chưa nhận ra trường thời gian khử trùng trong response API")
+
+    protected fun isRunning(camera: String, step: Int, role: Role = Role.SYSTEM_ADMIN): Boolean =
+        VehicleGateSpec.isRunning(assertOk(api(role) { cameraState(camera) }, step, "API trạng thái camera"))
+            ?: blocked(step, "chưa nhận ra trường trạng thái trong response camera-state")
+
+    /** Request do dev cung cấp trong [key]; chưa có thì ghi blocker và trả null. */
+    protected fun devCall(key: String, step: Int, values: Map<String, String> = emptyMap()): ApiCall? {
+        val text = EnvConfig.optional(key)
+        if (text == null) {
+            block("Bước $step cần dev cung cấp request $key")
+            return null
+        }
+        return (ApiCall.parse(text) ?: blocked(step, "$key sai dạng \"METHOD /api/path [body]\"")).with(values)
+    }
+
+    /** Kỳ vọng 403 và response không phải tệp. */
+    protected fun assertForbidden(call: ApiCall, step: Int, what: String, role: Role = Role.OPERATOR) {
+        val result = api(role) { send(call) }
+        assertEquals(403, result.status, "Bước $step: $what trả 403")
+        assertTrue(result.body.isBlank() || result.json != null, "Bước $step: $what không trả nội dung tệp")
+    }
+
+    /** Request ghi dữ liệu phát sinh khi chạy [action] và trong 1 giây sau đó. */
+    protected fun writesDuring(action: () -> Unit): List<String> {
+        clearNetwork()
+        action()
+        fun writes() = startedRequests().filter { it.path.startsWith("/api/") && it.method != "GET" }.map { "${it.method} ${it.path}" }
+        vehicle.waitUntil(WRITE_WINDOW) { writes().isNotEmpty() }
+        return writes()
+    }
+
+    // ── Fixture ───────────────────────────────────────────────────────────────
+
+    /** Đọc cấu hình của [set] rồi xác nhận qua API: đủ camera, Online, đúng tình trạng vẽ vùng và pipeline. */
+    protected fun gateOf(set: GateSet, running: Boolean? = false): Gate {
+        val zone = requireConfig("${set.prefix}_ZONE")
+        val areaId = requireConfig("${set.prefix}_AREA_ID")
+        val codes = requireConfig("${set.prefix}_CAMERAS").split('|').map(String::trim)
+        if (codes.size != set.drawn.size) blocked(1, "${set.prefix}_CAMERAS cần đúng ${set.drawn.size} mã camera")
+        val found = CameraListSpec.cameras(assertOk(api { areaCameras(zone) }, 1, "API camera của khu vực")).associateBy { it.identity }
+        if (found.keys != codes.toSet()) blocked(1, "camera của khu vực trên API khác ${set.prefix}_CAMERAS")
+        val cameras = codes.map { found.getValue(it) }
+        if (cameras.any { !it.status.equals("online", ignoreCase = true) }) blocked(1, "có camera của ${set.prefix} chưa Online")
+        codes.zip(set.drawn).forEachIndexed { index, (code, drawn) ->
+            val zones = zonesOf(code, 1)
+            if (zones.isNotEmpty() != drawn) blocked(1, "camera thứ ${index + 1} của ${set.prefix} cần ${if (drawn) "đã" else "chưa"} vẽ vùng")
+        }
+        if (running != null && codes.any { isRunning(it, 1) != running }) {
+            blocked(1, "pipeline của ${set.prefix} cần ở trạng thái ${if (running) "đang chạy" else "chưa chạy"}")
+        }
+        return Gate(zone, areaId, cameras)
+    }
+
+    protected fun zonesOf(camera: String, step: Int): List<VehicleGateSpec.Zone> =
+        VehicleGateSpec.zones(assertOk(api { zones(camera) }, step, "API vùng của camera"))
+            ?: blocked(step, "chưa nhận ra tọa độ vùng trong response vehicle-zones")
+
+    /** Quyền Operator phải ở giá trị mặc định; test không tự đổi quyền nhóm. */
+    protected fun requireDefaultOperator() {
+        credentialsOf(Role.OPERATOR)
+        val groups = PermissionGroupSpec.groups(UserApiClient(tokenOf()).use { it.permissionGroups() })
+        val operator = groups?.firstOrNull { it.name == "Operator" }?.permissions ?: blocked(1, "không đọc được quyền nhóm Operator")
+        if (OPERATOR_DEFAULTS.any { (index, value) -> operator[index] != value }) blocked(1, "quyền nhóm Operator khác mặc định")
+    }
+
+    protected fun requireVehicle(plate: String): VehicleWhitelistSpec.Vehicle =
+        VehicleWhitelistSpec.find(whitelist(1), plate) ?: blocked(1, "cần xe $plate đã đăng ký")
+
+    /** Tổng số lượt trên server: trường tổng của API, hoặc số dòng khi API trả hết trong một lần. */
+    protected fun logTotal(step: Int): Int {
+        val result = assertOk(api { log(LOG_LIMIT) }, step, "API nhật ký")
+        val count = VehicleLogSpec.entries(result).size
+        return VehicleLogSpec.total(result)
+            ?: if (count < LOG_LIMIT) count else blocked(step, "API nhật ký trả $LOG_LIMIT dòng và không có trường tổng, không so được với badge")
+    }
+
+    protected fun boxes(step: Int): Map<Box, Int?> {
+        assertTrue(vehicle.waitForBoxes(OPEN_LIMIT), "Bước $step: 5 box có số")
+        return vehicle.boxValues()
+    }
+
+    // ── Chữ do dev cung cấp ───────────────────────────────────────────────────
+
+    /** Mọi chữ trong biến [key] đang hiện trên trang. */
+    protected fun assertDevShown(key: String, step: Int, what: String) {
+        val expected = devTexts(key, step, what) ?: return
+        assertEquals(emptyList<String>(), expected.filterNot(vehicle::shows), "Bước $step: $what còn thiếu trên trang")
+    }
+
+    protected fun devTexts(key: String, step: Int, what: String): List<String>? {
+        val texts = EnvConfig.optional(key)?.split('|')?.map(String::trim)
+        if (texts == null) block("Bước $step cần dev xác nhận $key ($what)")
+        return texts
+    }
+
+    protected fun assertPaint(expected: List<String>, actual: Paint?, what: String) {
+        assertNotNull(actual, "$what: không thấy nhãn")
+        assertAll(
+            listOf("nền" to actual.background, "chữ" to actual.color, "viền" to actual.border).zip(expected)
+                .map { (part, hex) -> Executable { assertColor(hex, part.second, "$what, ${part.first}") } },
+        )
+    }
+
+    protected fun formatted(seconds: Int): String = "${seconds / 60}m %02ds".format(seconds % 60)
+
+    protected fun displayDate(date: LocalDate): String = DATE.format(date)
+
+    protected val today: LocalDate get() = LocalDate.now(TimeText.VN_ZONE)
+
+    // ── Trả lại môi trường ────────────────────────────────────────────────────
+
+    /** Đăng ký việc trả lại trước khi test đổi dữ liệu; chạy ngược thứ tự kể cả khi test lỗi. */
+    protected fun onTeardown(name: String, action: () -> Unit) = restores.addFirst(Restore(name, action))
+
+    @AfterEach
+    fun restoreEnvironment() {
+        val steps = restores.map { Executable { log.info("Trả lại: {}", it.name); it.action() } }
+        restores.clear()
+        assertAll("Trả lại môi trường", steps)
+    }
+
+    /** Mở lại trang bằng phiên đang đăng nhập để thao tác trả lại không phụ thuộc bước test dừng. */
+    protected fun reopenGate(gate: Gate) {
+        vehicle.navigate(VehicleAccessPage.PATH)
+        assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
+        if (this.gate.selectedZone() != gate.zone) this.gate.chooseZone(gate.zone)
+        assertTrue(this.gate.waitForCameras(gate.cameras.size), "Trả lại: danh sách camera của khu vực")
+    }
+
+    protected fun keepDisinfection(gate: Gate, original: Int) = onTeardown("thời gian khử trùng $original giây") {
+        if (disinfectionSeconds(gate, 0) != original) {
+            reopenGate(gate)
+            if (original == DEFAULT_DISINFECTION) {
+                this.gate.pressDefaultDuration(Duration.DISINFECTION)
+            } else {
+                this.gate.typeDuration(Duration.DISINFECTION, original.toString())
+                this.gate.pressSaveDuration(Duration.DISINFECTION)
+            }
+            assertTrue(vehicle.waitUntil { disinfectionSeconds(gate, 0) == original }, "Trả lại: thời gian khử trùng về $original giây")
+        }
+    }
+
+    /** Trả vùng của [camera] về đúng dữ liệu đọc trước test bằng request lưu vùng do dev cung cấp. */
+    protected fun keepZones(camera: String) {
+        val original = VehicleGateSpec.rawZones(assertOk(api { zones(camera) }, 1, "API vùng của camera"))
+            ?: blocked(1, "không đọc được vùng ban đầu của camera")
+        onTeardown("vùng của $camera") {
+            fun current() = VehicleGateSpec.rawZones(api { zones(camera) })
+            if (current() != original) {
+                val text = EnvConfig.optional(SAVE_ZONES)
+                assertNotNull(text, "Trả lại: vùng của $camera đã đổi, thiếu $SAVE_ZONES để trả về")
+                val call = ApiCall.parse(text)?.with(mapOf("cameraId" to camera, "zones" to original))
+                assertNotNull(call, "Trả lại: $SAVE_ZONES sai dạng")
+                val saved = api { send(call) }
+                assertTrue(saved.isSuccess, "Trả lại: lưu vùng của $camera trả ${saved.status}")
+                assertEquals(original, current(), "Trả lại: vùng của $camera khác ban đầu")
+            }
+        }
+    }
+
+    protected companion object {
+        const val FLEET_PLATE = "51D-67890"
+        const val DEFAULT_DISINFECTION = 180
+        const val LOG_LIMIT = 200
+        const val DOWNLOAD_LIMIT = 30_000L
+        const val NO_DOWNLOAD_WINDOW = 3_000L
+        const val SAVE_ZONES = "SF_TCVEH_API_SAVE_ZONES"
+        const val BLUE = NavBarPage.ACTIVE_BG
+        const val GRAY_TEXT = "#6A7282"
+        const val WHITE = "#FFFFFF"
+        const val DASH = "—"
+        val GREEN_TAG = listOf("#DCFCE7", "#016630", "#B9F8CF")
+        val RED_TAG = listOf("#FFE2E2", "#9F0712", "#FFC9C9")
+        val GRAY_TAG = listOf("#F3F4F6", "#1E2939", "#E5E7EB")
+        val AMBER_TAG = listOf("#FEF3C6", "#973C00", "#FEE685")
+        val ORANGE_TAG = listOf("#FFEDD4", "#9F2D00", "#FFD6A7")
+        val DATE_TEXT = Regex("""\d{2}/\d{2}/\d{4}""")
+        val CLOCK_TEXT = Regex("""\d{2}:\d{2}:\d{2}""")
+        private const val WRITE_WINDOW = 1_000L
+        private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+
+        /** Vị trí quyền trong `PermissionGroupSpec` → giá trị mặc định của Operator. */
+        private val OPERATOR_DEFAULTS = mapOf(0 to "false", 1 to "false", 3 to "false", 4 to "true")
+    }
+}

@@ -464,7 +464,6 @@ class VehicleVerificationTest : VehicleTestSupport() {
         const val DRAG_TOLERANCE = 3.0
         val ZONE_COUNT = Regex("""· \d+ zones?$""")
         val APPLIED_TIME = Regex("""\d+m \d{2}s""")
-        val INVALID_NUMBERS = listOf("0", "-5", "12.5", "abc", "@#", "")
         val PLATE_TEXT = Regex("""\d{2}[A-Z]\d?-?\d{3}""")
         val TYPE_DOTS = listOf("#2B7FFF", "#00BC7D")
         val REMOVED_FIELDS = Regex("anchor point|consecutive frames", RegexOption.IGNORE_CASE)

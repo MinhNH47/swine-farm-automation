@@ -37,7 +37,7 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     data class Frame(val lines: List<String>, val paint: Paint, val hasIcon: Boolean)
     data class DurationBlock(
         val lines: List<String>, val value: String, val paint: Paint, val iconColor: CssColor.Rgba,
-        val save: ControlState?, val useDefault: ControlState?, val error: FieldError?,
+        val editable: Boolean, val save: ControlState?, val useDefault: ControlState?, val error: FieldError?,
     )
     data class PerCamera(val lines: List<String>, val running: Boolean, val dot: CssColor.Rgba, val status: CssColor.Rgba?)
     data class LiveTile(
@@ -132,7 +132,7 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
         val icon = block.locator("svg").first()
         return DurationBlock(
             block.visibleLines(), input.inputValue(), paintOf(block), colorOf(icon, "color"),
-            stateOf(block.button(SAVE)), stateOf(block.button(USE_DEFAULT)), errorOf(input),
+            input.isEditable, stateOf(block.button(SAVE)), stateOf(block.button(USE_DEFAULT)), errorOf(input),
         )
     }
 

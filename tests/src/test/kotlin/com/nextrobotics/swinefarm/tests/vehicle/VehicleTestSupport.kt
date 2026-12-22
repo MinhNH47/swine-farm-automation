@@ -69,6 +69,9 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     private class Restore(val name: String, val action: () -> Unit)
 
+    /** Tài khoản đang đăng nhập ở phiên chính. */
+    protected var sessionRole = Role.SYSTEM_ADMIN
+
     private val restores = ArrayDeque<Restore>()
 
     protected fun blocked(step: Int, reason: String): Nothing = abort("Blocked: Bước $step $reason")
@@ -77,6 +80,7 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     protected fun openModule(role: Role = Role.SYSTEM_ADMIN, step: Int = 1) {
         loginAs(role)
+        sessionRole = role
         vehicle.setViewport(1440, 900)
         val start = System.nanoTime()
         fun remainingMs() = (OPEN_LIMIT - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).coerceAtLeast(1)
@@ -292,41 +296,70 @@ abstract class VehicleTestSupport : BlockerTest() {
         assertAll("Trả lại môi trường", steps)
     }
 
-    /** Mở lại trang bằng phiên đang đăng nhập để thao tác trả lại không phụ thuộc bước test dừng. */
+    /** Mở lại trang bằng System Admin để thao tác trả lại không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     protected fun reopenGate(gate: Gate) {
+        vehicle.setViewport(1440, 900)
         vehicle.navigate(VehicleAccessPage.PATH)
+        val signedOut = !vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT)
+        if (signedOut || sessionRole != Role.SYSTEM_ADMIN) {
+            if (!signedOut) navBar.logout()
+            loginAs()
+            sessionRole = Role.SYSTEM_ADMIN
+            vehicle.navigate(VehicleAccessPage.PATH)
+        }
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
         if (this.gate.selectedZone() != gate.zone) this.gate.chooseZone(gate.zone)
         assertTrue(this.gate.waitForCameras(gate.cameras.size), "Trả lại: danh sách camera của khu vực")
     }
 
-    protected fun keepDisinfection(gate: Gate, original: Int) = onTeardown("thời gian khử trùng $original giây") {
-        if (disinfectionSeconds(gate, 0) != original) {
+    protected fun keepDisinfection(gate: Gate, original: Int) =
+        keepDuration(gate, Duration.DISINFECTION, original, DEFAULT_DISINFECTION) { disinfectionSeconds(gate, 0) }
+
+    /** Trả thời gian của khối [kind] về [original] trên giao diện rồi đọc lại bằng [read]; cùng đơn vị với ô nhập. */
+    protected fun keepDuration(gate: Gate, kind: Duration, original: Int, default: Int, read: () -> Int) = onTeardown("${kind.name} về $original") {
+        if (read() != original) {
             reopenGate(gate)
-            if (original == DEFAULT_DISINFECTION) {
-                this.gate.pressDefaultDuration(Duration.DISINFECTION)
+            if (original == default) {
+                this.gate.pressDefaultDuration(kind)
             } else {
-                this.gate.typeDuration(Duration.DISINFECTION, original.toString())
-                this.gate.pressSaveDuration(Duration.DISINFECTION)
+                this.gate.typeDuration(kind, original.toString())
+                this.gate.pressSaveDuration(kind)
             }
-            assertTrue(vehicle.waitUntil { disinfectionSeconds(gate, 0) == original }, "Trả lại: thời gian khử trùng về $original giây")
+            assertTrue(vehicle.waitUntil { read() == original }, "Trả lại: ${kind.name} về $original")
         }
     }
+
+    /** Tắt pipeline do test bật. Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy. */
+    protected fun keepStopped(gate: Gate) = onTeardown("pipeline của khu vực dừng") {
+        fun anyRunning() = gate.codes.any { isRunning(it, 0) }
+        if (anyRunning()) {
+            reopenGate(gate)
+            this.gate.pressStopZone()
+            assertTrue(vehicle.waitUntil(startLimit()) { !anyRunning() }, "Trả lại: pipeline dừng")
+        }
+    }
+
+    /** Thời gian khởi động pipeline tối đa do dev cung cấp, tính bằng mili giây. */
+    protected fun startLimit(): Long = requireConfig("SF_TCVEH_START_SECONDS").toLongOrNull()?.times(1_000)
+        ?: blocked(1, "SF_TCVEH_START_SECONDS cần là số giây")
+
+    protected fun waitRunning(camera: String, running: Boolean, step: Int): Boolean =
+        vehicle.waitUntil(startLimit()) { isRunning(camera, step) == running }
 
     /** Trả vùng của [camera] về đúng dữ liệu đọc trước test bằng request lưu vùng do dev cung cấp. */
     protected fun keepZones(camera: String) {
         val original = VehicleGateSpec.rawZones(assertOk(api { zones(camera) }, 1, "API vùng của camera"))
             ?: blocked(1, "không đọc được vùng ban đầu của camera")
+        val zones = zonesOf(camera, 1)
         onTeardown("vùng của $camera") {
-            fun current() = VehicleGateSpec.rawZones(api { zones(camera) })
-            if (current() != original) {
+            if (zonesOf(camera, 0) != zones) {
                 val text = EnvConfig.optional(SAVE_ZONES)
                 assertNotNull(text, "Trả lại: vùng của $camera đã đổi, thiếu $SAVE_ZONES để trả về")
                 val call = ApiCall.parse(text)?.with(mapOf("cameraId" to camera, "zones" to original))
                 assertNotNull(call, "Trả lại: $SAVE_ZONES sai dạng")
                 val saved = api { send(call) }
                 assertTrue(saved.isSuccess, "Trả lại: lưu vùng của $camera trả ${saved.status}")
-                assertEquals(original, current(), "Trả lại: vùng của $camera khác ban đầu")
+                assertEquals(zones, zonesOf(camera, 0), "Trả lại: vùng của $camera khác ban đầu")
             }
         }
     }
@@ -346,6 +379,7 @@ abstract class VehicleTestSupport : BlockerTest() {
         const val DRIVER = "Nguyễn Văn Trường"
         val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
         private const val PLATE_NUMBERS = 10_000
+        val INVALID_NUMBERS = listOf("0", "-5", "12.5", "abc", "@#", "")
         val GREEN_TAG = listOf("#DCFCE7", "#016630", "#B9F8CF")
         val RED_TAG = listOf("#FFE2E2", "#9F0712", "#FFC9C9")
         val GRAY_TAG = listOf("#F3F4F6", "#1E2939", "#E5E7EB")

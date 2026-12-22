@@ -1,5 +1,5 @@
 # Review TCVEH_001_052
-Lượt mới nhất: [lượt 2](#lượt-2), commit `e16b1c3`, 22/12/2026, **Cần sửa** (còn R17–R19). Phần dưới đây là nội dung lượt 1.
+Lượt mới nhất: [lượt 3](#lượt-3), commit `40237d8`, 22/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1.
 
 Commit: `1c15d7c` (code `94134c0`, gốc `500185d`) · Ngày: 22/12/2026 · Kết luận: **Cần sửa**
 
@@ -150,3 +150,30 @@ Các góp ý lượt 1 không sửa đều có lý do chấp nhận được: `l
 ### Việc tiếp theo cho topic code
 
 Sửa R17 trước khi chạy ca có bật pipeline, R18 trước khi chạy đợt 4, R19 trước khi chạy 022. Các ca không bật pipeline ở đợt 1, 2 không bị ba lỗi này chặn, trừ 022.
+
+## Lượt 3
+
+Commit: `40237d8` (code sửa `095aad5`) · Ngày: 22/12/2026 · Kết luận: **Đạt** về code, chưa có kết quả chạy trên web.
+
+Đọc `git diff db011c2 40237d8` và kiểm lại từng tình huống trên code. R17–R19 đã xử lý, không thấy lỗi mới phải sửa trước khi chạy.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `clean compileTestKotlin --no-build-cache --rerun-tasks` | Đạt, exit 0, không có cảnh báo |
+| Dry-run `*tests.vehicle*` | Đạt, exit 0, 52 mã, mỗi mã một lần |
+| Dry-run toàn project | Đạt, exit 0, 338 ca |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| `git diff --check` từ `db011c2` và từ `500185d` | Đạt, exit 0 |
+
+| Mã | Trạng thái | Bằng chứng trên code |
+|---|---|---|
+| R17 | Đã xử lý | `allStopped` trả false với trạng thái lạ và API lỗi, không dừng bằng `blocked`. `keepStopped`, `showZone` dùng hàm này nên teardown vẫn mở trang, bấm tắt rồi mới báo lỗi |
+| R18 | Đã xử lý theo đề xuất lượt 2 | Chờ khối biển số có biển, có khối chưa đăng ký hoặc có câu "No recognition result yet", rồi kiểm trước và sau khi ghi tệp ready. 013 các giai đoạn sau, 017 và 018 lượt hai vẫn qua được bước chờ. 028 ở tab nhật ký nên bỏ qua bước chờ và so dòng theo giờ |
+| R19 | Đã xử lý | Tìm vùng thuật toán theo viền `#10B981`, không phụ thuộc số hình |
+
+### Cần xem ở lượt chạy đầu
+
+- R18: nếu web hiện sẵn "No recognition result yet" trong lúc còn tải, cả hai lần kiểm trước đều có thể chạy trước khi kết quả cũ hiện ra. Hai lần này chỉ cách nhau rất ngắn, nên 013 bước 3 và 020 bước 2 vẫn có thể nhận kết quả cũ. Trước khi tin kết quả đợt 4, mở lại trang ở khu vực đã có lượt và xem câu này có hiện trước kết quả không. Nếu có, đối chiếu lượt mới nhất trên API trước khi phát lượt.
+- Lần kiểm sau khi ghi tệp ready mà Blocked thì tệp ready vẫn còn, dev có thể phát lượt cho ca đã dừng. Dev nên xem log của ca trước khi phát.
+- Các góp ý lượt 2 còn để lại (047 bước 6, 041 và 042 khi API trả mã cổng, lời gọi có thể Blocked trong `assertAll`) phụ thuộc response thật. 021 và thứ tự phát lượt đã sửa.
+- Giả định DOM, API của lượt 1 và lượt 2 chưa được kiểm chứng. Pass, Fail và flaky chỉ biết sau khi chạy.

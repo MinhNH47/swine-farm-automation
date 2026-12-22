@@ -22,7 +22,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Mỗi yêu cầu viết automation cho một module có hai agent theo AGENTS.md.
-- TCLOG có 31 TC. Review lượt 3 còn R2 tại TCLOG_026. Xem handoff/REVIEW_TCLOG_N1_N5.md.
+- TCLOG có 32 TC theo Testcases live ngày 18/12/2026. Sau review `f8e1808`, nhánh `fix/tclog-live` đã sửa luồng dùng lại form, kiểm nội dung khi hết phiên và dò body đăng nhập trong Console. Review `8eac9fa` của `bc05594` Đạt phần sửa vòng 2. Cả 30 ca mặc định Fail do không kết nối được máy chủ sau 3 lần. Chưa kiểm được nghiệp vụ. TCLOG_026 còn R2, TCLOG_032 còn phần Chrome Password Manager kiểm tay. [Bàn giao TCLOG](handoff/TCLOG_LIVE_18.md)
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
 - TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 

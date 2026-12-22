@@ -124,6 +124,9 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI, TCLANG và TCINS. Chỉ tách Camera Wall sang bước riêng sau khi so đủ 12 nhãn. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được. 21/12/2026 · Rin chốt lại 12 mục theo ảnh, 7 chính và 5 ứng dụng. So toàn bộ danh sách, không lọc bỏ bất kỳ mục dư nào trước khi đối chiếu.
 - [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
+- [PB-056] Khi sheet giới hạn thời gian về trang đăng nhập sau khi đổi tab, bấm logout hoặc F5, lấy mốc trước thao tác và chờ URL với thời gian còn lại. Dùng bộ ghi mạng riêng cho tab cần kiểm theo PB-019. Phạm vi TCLOG_019, 024, 031. Đối chiếu sheet, compile và dry-run ngày 18/12/2026. Kiểm hành vi trên web test còn chờ.
+
+- [PB-057] Khi thử liên tiếp nhiều biến thể đăng nhập trên cùng form, theo dõi dòng lỗi cũ và request phát từ lần submit hiện tại. Dùng thay đổi của chính dòng lỗi cho nhánh xác thực tại trình duyệt và ghép phản hồi với request của lượt hiện tại cho nhánh qua API. Phạm vi TCLOG_009, 011–014, 016. Đối chiếu Testcases ngày 18/12/2026. Hành vi lúc chạy web test còn chờ.
 
 ## Đã bỏ
 

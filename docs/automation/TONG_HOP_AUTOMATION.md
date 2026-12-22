@@ -52,7 +52,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 
 | Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |
 |---|---|---:|---|---|
-| TCLOG · Đăng nhập và phiên | `TCLOG_001–032` | 32 | `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) | Có |
+| TCLOG · Đăng nhập và phiên | `TCLOG_001–032` | 32 | `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) · `fix/tclog-live` (`a2a463f`, `bc05594`) · review `8eac9fa` Đạt phần sửa vòng 2. Compile, dry-run 30/32 và secretScan đạt. Kết quả 30 ca Fail do không kết nối được máy chủ ngày 18/12 cần chạy lại vì bộ kiểm kết nối cũ có thể báo nhầm (PB-061). [Bàn giao](handoff/TCLOG_LIVE_18.md) · tích hợp 22/12/2026 | Có |
 | TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–036` | 36 | [Typography](handoff/TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9` review Đạt `35b84e4`, dry-run 36, kiểm offline đạt, thiếu 19 trường GEN-14 · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) · [sidebar 12](handoff/TCUXUI_12_DEC21.md) trên fix/sidebar-12-dec21 từ cc74f8f, code `eabf432` review Đạt `2d3f05c`, dry-run 36 mã TCUXUI và kiểm offline đạt, chưa chạy QA. [006](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp | Có |
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–025` | 25 | `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
@@ -122,6 +122,7 @@ Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận revie
 | TCLANG · 16 ca liên quan | 08/12/2026 | Đạt | **5 / 8 / 0 / 3**. Web test còn mục AIM và các lỗi Console, đổi ngôn ngữ giữa tab, drawer. Chờ fixture MQTT và camera. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
 | TCNAV · 004–005 và hồi quy 008 | 08/12/2026 | Đạt | **1 / 1 / 0 / 1**. 004 Pass, 005 chờ event Seed, 008 Fail bước 2 trang 404. 006 chạy riêng Blocked do thiếu TTL test. | [Review bản sửa](handoff/REVIEW_SIDEBAR_12_NAV_LOGIN.md) |
 | TCINS · 001–011 | 16/12/2026 | Đạt qua review lượt 2 | **0 / 1 / 0 / 10** ở hai bộ lọc trên profile TEST. 009 Fail ở bước 5, 9 qua hai lần chạy lại. 007 Blocked chờ allowlist/camera. Chín ca chờ môi trường chính thức. | [Bàn giao TCINS](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md) |
+| TCLOG · 001–032 | 18/12/2026 | Đạt phần sửa vòng 2 | **0 / 30 / 0 / 0** trên `bc05594`. Sau ba lần không kết nối được, từng TC Fail trước khi vào nghiệp vụ. 018, 019 thuộc nhóm manual. 026, 032 còn partial. | [Review lượt 2](handoff/REVIEW_TCLOG_LIVE_18.md) |
 | TCLOG · 001–031 | 02/12/2026 | Cần sửa | **20 / 8 / 1 / 0** trên 29 ca chạy thường. 018 và 019 gắn `manual`. 026 còn `partial`, điểm R2. | [Review TCLOG lượt 3](handoff/REVIEW_TCLOG_N1_N5.md#lượt-3--commit-1cd04e3-02122026-1751-ict) |
 | TCUXUI · 001–012 | 02/12/2026 | Kết quả lượt code | **8 / 3 / 1 / 0** theo bản chạy nhóm 1. Ba ca 009, 010, 012 có cập nhật sau đó trong hồ sơ 013–035. | [Bàn giao nhóm 1](handoff/TCUXUI_N1.md), [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |
 | TCUXUI · 013–035 | 02/12/2026 | Kết quả lượt code | 4 Pass, 4 Fail, 15 ca chưa chạy end-to-end. Nhóm chuông chờ fixture event và lịch cô lập pipeline. | [Bàn giao 013–035](handoff/TCUXUI_013_035.md) |

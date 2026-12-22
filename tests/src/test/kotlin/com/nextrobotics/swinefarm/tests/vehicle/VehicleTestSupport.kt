@@ -111,12 +111,12 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     protected fun chooseZone(gate: Gate, step: Int = 1) {
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
-        assertTrue(showZone(gate, step), "Bước $step: danh sách camera của khu vực hiện")
+        assertTrue(showZone(gate), "Bước $step: danh sách camera của khu vực hiện")
     }
 
     /** Khu vực đang chạy thì web tự mở lại và khóa ô Zone, nên chờ khôi phục trước rồi mới chọn. */
-    private fun showZone(gate: Gate, step: Int): Boolean {
-        if (gate.codes.any { pipeline(it, step) != PipelineState.STOPPED }) vehicle.waitUntil(OPEN_LIMIT) { this.gate.selectedZone() == gate.zone }
+    private fun showZone(gate: Gate): Boolean {
+        if (!allStopped(gate)) vehicle.waitUntil(OPEN_LIMIT) { this.gate.selectedZone() == gate.zone }
         if (this.gate.selectedZone() != gate.zone) {
             if (!vehicle.waitUntil(OPEN_LIMIT) { this.gate.zoneCanBeChanged() }) return false
             this.gate.chooseZone(gate.zone)
@@ -193,6 +193,10 @@ abstract class VehicleTestSupport : BlockerTest() {
     protected fun pipeline(camera: String, step: Int, role: Role = Role.SYSTEM_ADMIN): PipelineState =
         VehicleGateSpec.pipelineState(assertOk(api(role) { cameraState(camera) }, step, "API trạng thái camera"))
             ?: blocked(step, "chưa nhận ra trạng thái trong response camera-state")
+
+    /** Không Blocked khi gặp trạng thái lạ hay API lỗi: khi đó chưa thể coi là đã dừng. */
+    private fun allStopped(gate: Gate): Boolean =
+        gate.codes.all { VehicleGateSpec.pipelineState(api { cameraState(it) }) == PipelineState.STOPPED }
 
     protected fun isRunning(camera: String, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
 
@@ -330,7 +334,7 @@ abstract class VehicleTestSupport : BlockerTest() {
             vehicle.navigate(VehicleAccessPage.PATH)
         }
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
-        assertTrue(showZone(gate, 0), "Trả lại: danh sách camera của khu vực")
+        assertTrue(showZone(gate), "Trả lại: danh sách camera của khu vực")
     }
 
     protected fun keepDisinfection(gate: Gate, original: Int) =
@@ -356,9 +360,10 @@ abstract class VehicleTestSupport : BlockerTest() {
     /**
      * Tắt pipeline do test bật. Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy.
      * Pipeline đang khởi động vẫn trả "chưa chạy", nên theo dõi tới hết thời gian khởi động của lệnh bật cuối.
+     * Trạng thái lạ cũng phải bấm tắt, rồi mới báo lỗi nếu API vẫn chưa ghi đã dừng.
      */
     protected fun keepStopped(gate: Gate) = onTeardown("pipeline của khu vực dừng") {
-        fun active() = gate.codes.any { pipeline(it, 0) != PipelineState.STOPPED }
+        fun active() = !allStopped(gate)
         if (active() || vehicle.waitUntil(startRemaining()) { active() }) {
             reopenGate(gate)
             assertTrue(vehicle.waitUntil(startLimit()) { !active() || this.gate.stopZone()?.enabled == true }, "Trả lại: nút tắt pipeline bấm được")

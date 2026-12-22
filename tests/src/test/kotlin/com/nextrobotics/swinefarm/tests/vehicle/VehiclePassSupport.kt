@@ -15,7 +15,9 @@ import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage.Row
@@ -91,13 +93,21 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         area: Gate, plate: String, step: Int, label: String, scenario: String, vararg live: Live,
         recentStep: Int? = null, sameVehicle: Boolean = false, since: Instant = Instant.now().minus(CLOCK_SKEW),
     ): Pass {
-        if (!sameVehicle && gate.plateShown()?.lines?.contains(plate) == true) blocked(step, "trang đang hiện lượt cũ của $plate, cần xe khác qua cổng trước")
-        live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi phát lượt, không phân biệt được lượt mới (${it.what})") }
-        val pass = Pass(plate, since, confirm(step, label, listOf(plate, scenario)))
+        fun requireFresh() {
+            if (!sameVehicle && gate.plateShown()?.lines?.contains(plate) == true) blocked(step, "trang đang hiện lượt cũ của $plate, cần xe khác qua cổng trước")
+            live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi phát lượt, không phân biệt được lượt mới (${it.what})") }
+        }
+        if (gate.hasTitle(Panel.PLATE, Panel.PLATE.en) && !vehicle.waitUntil(OPEN_LIMIT, ::plateLoaded)) blocked(step, "khối biển số chưa tải xong")
+        requireFresh()
+        // Kiểm lại sau khi ghi tệp ready: kết quả của lượt cũ có thể vừa tải xong.
+        val pass = Pass(plate, since, confirm(step, label, listOf(plate, scenario), ::requireFresh))
         val recent = recentStep?.let { Live("Bước $it: dòng đầu Recent results là lượt $plate") { recentIs(area, pass, it) } }
         assertLive(pass, step, live.toList() + listOfNotNull(recent))
         return pass
     }
+
+    private fun plateLoaded(): Boolean =
+        gate.plateShown() != null || gate.unregisteredBlock() != null || VehicleGatePage.NO_RESULT in gate.panelLines(Panel.PLATE)
 
     /** Kiểm mọi điều kiện trong cùng một lần chờ. Tệp của dev đến quá 5 giây thì không đo được, ghi blocker thay vì Đạt. */
     private fun assertLive(pass: Pass, step: Int, checks: List<Live>) {
@@ -117,11 +127,12 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return pass.plate in lines && lines.windowed(2).any { it == TimeText.vietnamLines(time) }
     }
 
-    /** Chờ người thao tác xác nhận [label]; hết hạn thì Blocked. */
-    protected fun confirm(step: Int, label: String, details: List<String>): Instant {
+    /** Chờ người thao tác xác nhận [label]; hết hạn thì Blocked. [requested] chạy ngay sau khi ghi tệp ready. */
+    protected fun confirm(step: Int, label: String, details: List<String>, requested: () -> Unit = {}): Instant {
         val points = checkpoints ?: InstallationCheckpoints(Path.of(requireConfig(CHECKPOINTS)), testId).also { checkpoints = it }
         val request = points.request(label, details)
         log.info("Chờ dev: {} ({})", request.label, details)
+        requested()
         return points.await(request) ?: blocked(step, "hết hạn chờ dev xác nhận $label")
     }
 

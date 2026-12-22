@@ -314,6 +314,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil { rowsMatch() }, "Bước 3, 4: 5 dòng mới nhất ở trên, có biển số, ngày trên giờ dưới, khớp API")
         assertAll(gate.recentRows().zip(expected).flatMapIndexed { index, (row, entry) ->
             val tag = when {
+                entry.registered == null -> null
                 entry.registered == false -> AMBER_TAG
                 entry.compliance == "Passed" -> GREEN_TAG
                 entry.compliance == "Failed" -> RED_TAG
@@ -405,12 +406,10 @@ class VehicleVerificationTest : VehicleTestSupport() {
         SPRAY_TRIANGLE.last().let { (x, y) -> zoneDialog.addPoint(x, y) }
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: thêm lại đỉnh thứ 3")
         zoneDialog.closeShapeAt(2)
-        assertTrue(vehicle.waitUntil { zoneDialog.shapes().size == 2 }, "Bước 6: vùng thuật toán khép")
-        val spray = zoneDialog.shapes().last()
-        assertAll(
-            { assertColor(SPRAY_COLOR, spray.stroke, "Bước 6: viền vùng thuật toán") },
-            { assertColor("#009966", spray.labelBackground, "Bước 6: nền nhãn vùng thuật toán") },
-        )
+        // Vùng phương tiện chỉ còn 2 đỉnh nên web có thể không vẽ: tìm vùng thuật toán theo màu viền, không theo số hình.
+        fun spray() = zoneDialog.shapes().firstOrNull { it.stroke.matches(SPRAY_COLOR) }
+        assertTrue(vehicle.waitUntil { spray() != null }, "Bước 6: vùng thuật toán khép, viền $SPRAY_COLOR")
+        assertColor("#009966", spray()?.labelBackground, "Bước 6: nền nhãn vùng thuật toán")
         val listed = zoneDialog.zoneRows().size
         assertEquals(2, listed, "Bước 7: danh sách có 2 vùng trước khi xóa")
         zoneDialog.deleteZone(1)

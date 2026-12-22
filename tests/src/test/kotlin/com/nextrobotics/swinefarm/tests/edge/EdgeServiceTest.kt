@@ -229,10 +229,7 @@ class EdgeServiceTest : EdgeScenario() {
         assertTrue(DATABASE_CONFIRMATION.all { it in dialog.content() }, "Bước 3: đủ cảnh báo, ba dòng IMPACT và hướng dẫn")
         assertTrue(services.confirmationInputVisible() && dialog.cancelHasBorder() && leftOf(dialog.cancelBox(), dialog.actionBox(RESTART)),
             "Bước 3: có ô nhập, Cancel có viền và bên trái Restart")
-        val (background, border, color) = services.dialogWarningColors(DATABASE_CONFIRMATION.first())
-        assertColor("#FEF2F2", background, "Bước 3: nền khung đỏ")
-        assertColor(RED_BORDER, border, "Bước 3: viền khung đỏ")
-        assertColor("#9F0712", color, "Bước 3: chữ khung đỏ")
+        assertRedWarning(DATABASE_CONFIRMATION.first(), 3)
 
         listOf("ai_camera_post", "AI_CAMERA_POSTGRES").forEachIndexed { index, wrong ->
             val step = index + 4
@@ -281,9 +278,11 @@ class EdgeServiceTest : EdgeScenario() {
         services.openRestartConfirmation(PPE)
         val dialog = ConfirmDialogPage("Restart $PPE?")
         assertTrue(dialog.waitForOpen() && PPE_ID in dialog.content() &&
-            "Cameras will lose AI processing for about 30 seconds." in dialog.content() &&
-            "IMPACT" !in dialog.content() && "To confirm, type $PPE_ID below" in dialog.content(),
+            AI_WARNING in dialog.content() &&
+            IMPACT !in dialog.content() && "To confirm, type $PPE_ID below" in dialog.content(),
             "Bước 4: cảnh báo AI, tên và hướng dẫn")
+        assertTrue(dialog.actionLooksDisabled(RESTART), "Bước 4: nút Restart mờ")
+        assertAiWarning(4)
         val clicked = confirmPpe(4, RESTART)
         assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước 6: đang khởi động lại")
         awaitRunning(7)
@@ -399,6 +398,88 @@ class EdgeServiceTest : EdgeScenario() {
             assertTrue(it.isNotBlank(), "Bước $step: API có StartedAt của CSDL chính")
         }
 
+    @Test
+    @Tag("TCEDG_022")
+    @Tag("HappyCase")
+    @DisplayName("TCEDG_022 — Mức cảnh báo khi mở và hủy Restart theo nhóm dịch vụ")
+    fun TCEDG_022() {
+        val countKey = requireConfig("SF_EDGE_RESTART_COUNT_FIELD")
+        val statusKey = requireConfig("SF_EDGE_STATUS_FIELD")
+        val running = requireConfig("SF_EDGE_RUNNING_VALUE")
+        fun snapshot(step: Int): Map<String, EdgeSystemSpec.Runtime> {
+            val result = EdgeSystemApiClient(tokenOf()).use { it.services() }
+            assertEquals(200, result.status, "Bước $step: GET danh sách dịch vụ")
+            val rows = EdgeSystemSpec.services(result)
+            assertNotNull(rows, "Bước $step: đúng cấu trúc danh sách")
+            assertEquals(13, rows.size, "Bước $step: đúng 13 container")
+            return EXPECTED_GROUPS.flatten().associate { (_, id) ->
+                val runtime = EdgeSystemSpec.runtime(result, id, countKey, statusKey)
+                assertNotNull(runtime, "Bước $step: đủ trường kiểm trạng thái của $id")
+                assertEquals(running, runtime.status, "Bước $step: $id đang chạy")
+                id to runtime
+            }
+        }
+        fun checkRows(step: Int) {
+            val rows = services.groups().flatten()
+            assertEquals(13, rows.size, "Bước $step: 13 dòng dịch vụ")
+            assertTrue(rows.all { it.status == RUNNING }, "Bước $step: tất cả dòng Running")
+        }
+        openOverview()
+        selectTab(Tab.SERVICES, 1)
+        checkRows(1)
+        val initial = snapshot(1)
+        val missing = mutableListOf<String>()
+        val targets = listOf(FACE_ID to FACE_CONTAINER) + EXPECTED_GROUPS.drop(1).flatten().filterNot { it.second == POSTGRES_ID }
+        targets.forEachIndexed { index, (name, id) ->
+            val step = index + 2
+            val dialog = ConfirmDialogPage("$RESTART $name?")
+            services.openRestartConfirmation(name)
+            assertTrue(dialog.waitForOpen(), "Bước $step: hộp có đúng tiêu đề của $name")
+            try {
+                val lines = dialog.content()
+                val prompt = "To confirm, type $id below"
+                assertTrue(id in lines && prompt in lines, "Bước $step: mã và hướng dẫn $id")
+                assertTrue(dialog.inputValue().isEmpty() && !dialog.actionEnabled(RESTART) &&
+                    dialog.actionLooksDisabled(RESTART), "Bước $step: ô trống, nút mờ và vô hiệu")
+                if (id == FACE_CONTAINER) {
+                    assertTrue(AI_WARNING in lines && IMPACT !in lines, "Bước 2: cảnh báo AI không có IMPACT")
+                    assertAiWarning(step)
+                } else {
+                    val impact = lines.indexOf(IMPACT)
+                    assertTrue(impact > lines.indexOf(id) + 1 && lines.indexOf(prompt) > impact + 1,
+                        "Bước $step: có cảnh báo và mô tả tác động của $name")
+                    val warning = lines[impact - 1]
+                    assertTrue(warning.isNotBlank() && lines.subList(impact + 1, lines.indexOf(prompt)).any { it.isNotBlank() },
+                        "Bước $step: nội dung cảnh báo và tác động không trống")
+                    val impactLines = lines.subList(impact + 1, lines.indexOf(prompt))
+                    val key = "SF_EDGE_IMPACT_${id.uppercase()}"
+                    val expected = EnvConfig.optional(key)
+                    if (expected.isNullOrBlank()) missing.add(key)
+                    else assertTrue(expected.split('|').map(String::trim) == impactLines, "Bước $step: tác động khớp $name")
+                    assertRedWarning(warning, step)
+                }
+            } finally {
+                dialog.cancel()
+                assertTrue(edge.waitUntil { !dialog.isOpen() }, "Bước ${step + 1}: Cancel đóng hộp")
+            }
+        }
+        checkRows(10)
+        assertEquals(initial, snapshot(11), "Bước 11: cả 13 container giữ nguyên StartedAt và RestartCount")
+        if (missing.isNotEmpty()) blocked(3, "Thiếu mô tả dev xác nhận, các dòng cách nhau bằng | trong $missing")
+    }
+
+    private fun assertAiWarning(step: Int) {
+        val (background, border, _) = services.dialogWarningColors(AI_WARNING)
+        assertTrue(background.isYellow || border.isYellow, "Bước $step: khung vàng")
+    }
+
+    private fun assertRedWarning(warning: String, step: Int) {
+        val (background, border, color) = services.dialogWarningColors(warning)
+        assertColor("#FEF2F2", background, "Bước $step: nền khung đỏ")
+        assertColor(RED_BORDER, border, "Bước $step: viền khung đỏ")
+        assertColor("#9F0712", color, "Bước $step: chữ khung đỏ")
+    }
+
     private fun serviceDirectory(step: Int): List<EdgeSystemSpec.Service> {
         val result = EdgeSystemApiClient(tokenOf()).use { it.services() }
         assertEquals(200, result.status, "Bước $step: API danh sách dịch vụ trả 200")
@@ -433,6 +514,8 @@ class EdgeServiceTest : EdgeScenario() {
     }
 
     companion object {
+        private const val AI_WARNING = "Cameras will lose AI processing for about 30 seconds."
+        private const val IMPACT = "IMPACT"
         private const val START_LABEL = "SF_EDGE_START_EN"
         private const val STOPPED_LABEL = "SF_EDGE_STOPPED_EN"
         private const val RESTARTING_LABEL = "SF_EDGE_RESTARTING_EN"
@@ -458,7 +541,7 @@ class EdgeServiceTest : EdgeScenario() {
         private val START_VI = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(TimeText.VN_ZONE)
         private val DATABASE_CONFIRMATION = listOf(
             "System-wide interruption: event recording pauses and users may see errors for about 10–20 seconds.",
-            "IMPACT",
+            IMPACT,
             "Pages may fail to load until the service is ready.",
             "AI events and FaceID access events during the interruption may not be recorded.",
             "New logins may be refused; existing sessions are retained.",

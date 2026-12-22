@@ -215,3 +215,5 @@ Nhánh fix/edge16 bổ sung bước cho 8 TCEDG và 2 TCNAV. Chưa chạy nghi�
 Nhánh fix/lang21 bổ sung TCLANG_025 và kiểm tooltip TCLANG_016. Dry-run thu đủ 25 ca, chưa chạy web. Giữ partial 019–020. Đã bỏ chartDates(title), chartPercentages(title) và chart(title) vì đã có Panel và chartTooltip. Xem [bàn giao](handoff/TCLANG_21.md).
 
 21/12/2026 · [TCDASH range](handoff/TCDASH_RANGE_21.md) thu 41 ca khi dry-run. 014–015, 026–031 còn phần thiếu. Chưa chạy QA. Đã bỏ helper màu cung tròn và chiều cao cột từng phiên theo giao diện cũ.
+
+22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.

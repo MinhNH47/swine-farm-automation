@@ -21,6 +21,15 @@ object EdgeSystemSpec {
         )
     }
 
+    fun errorMessage(result: ApiResult): String? {
+        val body = result.json ?: return result.body.trim()
+        return when {
+            body.isJsonObject -> body.asJsonObject.text("detail") ?: body.asJsonObject.text("message")
+            body.isJsonPrimitive && body.asJsonPrimitive.isString -> body.asString
+            else -> null
+        }
+    }
+
     private fun overviewField(result: ApiResult, path: String): com.google.gson.JsonElement? {
         val value = result.json ?: return null
         return path.split('.').fold(value) { node, key ->

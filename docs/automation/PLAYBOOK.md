@@ -138,3 +138,5 @@ Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác
 Theo PB-042, chờ quyền Quản lý người dùng trước khi so 12 mục của System Admin. Với TCLANG_016, dùng cùng ngày trên trục Camera Health ở VI và EN, chỉ lấy tỷ lệ trong tooltip sau khi rê chuột.
 
 Dashboard ngày 21/12/2026 · Chỉ giữ range hợp lệ của GET Dashboard trong NetworkRecorder, giữ nguyên path cho NAV và LOG. Dùng chartTooltip theo mốc trục để đọc cả cột 0. Tách lịch PB-012 khi đổi bộ lọc lưu theo tài khoản.
+
+TCEDG 22/12/2026 · 13 container tách riêng 12 menu. Khi thử lỗi Overview, gỡ route trong finally, 500/403 dùng checkpoint dev và phục hồi trước kiểm 401. Xem handoff/EDGE22.md.

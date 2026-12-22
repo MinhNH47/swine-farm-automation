@@ -1,7 +1,6 @@
 package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -10,16 +9,15 @@ import com.nextrobotics.swinefarm.pages.user.UserFormPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Action
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
 import java.util.concurrent.TimeUnit
 
-abstract class UserTestSupport : AppTest() {
+abstract class UserTestSupport : BlockerTest() {
     protected val users = UserManagementPage()
     protected val form = UserFormPage()
     protected val groups = PermissionGroupsPage()
@@ -27,8 +25,6 @@ abstract class UserTestSupport : AppTest() {
 
     /** Trang hiện email của mọi tài khoản nên không lưu ảnh, video, trace. */
     override val captureSessionArtifacts = false
-
-    private val blockers = mutableListOf<String>()
 
     /** Đăng nhập bằng [role] rồi mở trang từ sidebar; [title] theo ngôn ngữ đang chọn. */
     protected fun openUsers(role: Role = Role.SYSTEM_ADMIN, step: Int = 1, title: String = UserManagementPage.TITLE_EN) {
@@ -105,54 +101,16 @@ abstract class UserTestSupport : AppTest() {
         { assertTrue(dialog.coversPage(), "Bước $step: lớp phủ tối cả trang kể cả sidebar") },
     )
 
-    protected fun changeLanguage(code: String, title: String, step: Int) {
-        navBar.clickLanguage(code)
-        assertTrue(users.waitForTitle(title, OPEN_LIMIT), "Bước $step: chữ trang đổi sang $code")
+    protected fun changeLanguage(code: String, title: String, step: Int) = changeLanguage(code, step) {
+        users.waitForTitle(title, OPEN_LIMIT)
     }
 
     /** Đổi ngôn ngữ và kiểm không tải lại trang, không phát sinh request `/api` (TCUSER_002). */
-    protected fun changeLanguageOffline(code: String, title: String, step: Int) {
-        // Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho lần đổi ngôn ngữ.
-        users.waitUntil {
-            val previous = startedApiRequests().lastOrNull()
-            previous == null || TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - previous.observedAtNanos) >= NETWORK_IDLE
-        }
-        val document = users.documentIdentity()
-        clearNetwork()
-        changeLanguage(code, title, step)
-        users.waitUntil(NETWORK_WINDOW) { startedApiRequests().isNotEmpty() }
-        val calls = startedApiRequests().map { it.method + " " + it.path }
-        assertAll(
-            { assertEquals(document, users.documentIdentity(), "Bước $step: không tải lại trang khi đổi sang $code") },
-            { assertEquals(emptyList<String>(), calls, "Bước $step: request /api phát sinh khi đổi sang $code") },
-        )
-    }
-
-    private fun startedApiRequests() = startedRequests().filter { it.path.startsWith("/api/") }
-
-    // ── Chữ do dev cung cấp ───────────────────────────────────────────────────
-
-    /** So [actual] với biến [key] (các chữ cách nhau bằng `|`). Biến còn trống thì ghi blocker, TC kết thúc ở [finishWithBlockers]. */
-    protected fun assertDevText(key: String, actual: List<String>, step: Int, what: String) {
-        val expected = EnvConfig.optional(key)
-        if (expected == null) block("Bước $step cần dev xác nhận $key ($what)")
-        else assertEquals(expected.split('|').map(String::trim), actual, "Bước $step: $what")
-    }
-
-    protected fun block(reason: String) {
-        log.info("Blocked: {}", reason)
-        blockers += reason
-    }
-
-    /** Gọi cuối TC, sau khi mọi phần kiểm được đã đạt. */
-    protected fun finishWithBlockers() {
-        if (blockers.isNotEmpty()) abort<Nothing>("Blocked: " + blockers.joinToString(" | "))
+    protected fun changeLanguageOffline(code: String, title: String, step: Int) = changeLanguageOffline(users, code, step) {
+        users.waitForTitle(title, OPEN_LIMIT)
     }
 
     protected companion object {
-        const val EN = "EN"
-        const val VI = "VI"
-        const val OPEN_LIMIT = 10_000L
         const val BLUE = NavBarPage.ACTIVE_BG
         const val GRAY = "#4A5565"
         const val LIGHT_BLUE = "#EFF6FF"
@@ -164,7 +122,5 @@ abstract class UserTestSupport : AppTest() {
         val GROUPS_EN = listOf(SYSTEM_ADMIN, "Farm Manager", PIGPRO, "Operator")
         val GROUPS_VI = listOf(SYSTEM_ADMIN, "Quản lý trại", PIGPRO, "Nhân viên vận hành")
         private const val DIALOG_WINDOW = 1_000L
-        private const val NETWORK_IDLE = 1_000L
-        private const val NETWORK_WINDOW = 1_500L
     }
 }

@@ -1,0 +1,48 @@
+package com.nextrobotics.swinefarm.tests.support
+
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
+import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+
+/** Hands off operator actions using fresh files for each run. No infrastructure commands are issued. */
+internal class InstallationCheckpoints(root: Path, testId: String) {
+    private val directory = Files.createTempDirectory(root, "$testId-")
+
+    class Request internal constructor(internal val confirmed: Path, internal val issued: Instant, val label: String)
+
+    /** [details] là nội dung gửi kèm cho người thao tác (biển số, kịch bản), ghi từ dòng 2 của tệp ready. */
+    fun request(label: String, details: List<String> = emptyList()): Request {
+        val issued = Instant.now()
+        Files.writeString(directory.resolve("$label.ready"), (listOf(issued.toString()) + details).joinToString("\n"), CREATE_NEW)
+        return Request(directory.resolve("$label.confirmed"), issued, directory.resolve(label).toString())
+    }
+
+    fun await(request: Request, timeout: Duration = Duration.ofMinutes(10)): Instant? {
+        val deadline = System.nanoTime() + timeout.toNanos()
+        directory.fileSystem.newWatchService().use { watcher ->
+            directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
+            while (true) {
+                val confirmation = request.confirmed.takeIf(Files::isRegularFile)?.let {
+                    try {
+                        TimeText.parseInstant(Files.readString(it).trim())
+                    } catch (_: java.io.IOException) {
+                        null
+                    }
+                }
+                if (confirmation != null && !confirmation.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) &&
+                    !confirmation.isAfter(Instant.now())) return confirmation
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0) return null
+                val tick = watcher.poll(minOf(remaining, TimeUnit.SECONDS.toNanos(1)), TimeUnit.NANOSECONDS)
+                tick?.pollEvents()
+                tick?.reset()
+            }
+        }
+    }
+}

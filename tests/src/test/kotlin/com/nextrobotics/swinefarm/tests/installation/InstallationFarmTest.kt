@@ -13,6 +13,7 @@ import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue

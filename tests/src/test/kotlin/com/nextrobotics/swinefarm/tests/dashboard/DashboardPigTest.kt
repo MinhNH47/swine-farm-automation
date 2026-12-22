@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.nio.file.Path
 import java.util.Locale
 

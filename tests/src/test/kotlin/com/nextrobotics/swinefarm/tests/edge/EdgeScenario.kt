@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import java.nio.file.Files
 import java.nio.file.Path

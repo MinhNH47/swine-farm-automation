@@ -2,7 +2,7 @@ package com.nextrobotics.swinefarm.tests.dashboard
 
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName

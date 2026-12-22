@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.core.base
 
 import com.google.gson.JsonObject
+import com.microsoft.playwright.Download
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.TimeoutError
@@ -10,6 +11,9 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.driver.DriverManager
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.function.Consumer
 import java.util.function.Predicate
 
 /**
@@ -106,6 +110,31 @@ abstract class BasePage(private val tab: Page? = null) {
     protected fun appears(locator: Locator, timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean =
         falseOnTimeout { locator.waitFor(Locator.WaitForOptions().setTimeout(timeoutMs.toDouble())) }
 
+    // ── Tệp tải về ────────────────────────────────────────────────────────────
+
+    class DownloadedFile(val name: String, val bytes: ByteArray) {
+        fun text(): String = bytes.toString(Charsets.UTF_8)
+    }
+
+    /**
+     * Chạy [trigger] rồi đọc mọi tệp trình duyệt tải về vào bộ nhớ; danh sách rỗng khi hết [timeoutMs] không có tệp.
+     * Tệp tạm bị xóa trước khi trả về, kể cả khi [trigger] hoặc bước đọc lỗi.
+     */
+    protected fun collectDownloads(timeoutMs: Number = EnvConfig.defaultTimeoutMs, trigger: () -> Unit): List<DownloadedFile> {
+        val downloads = CopyOnWriteArrayList<Download>()
+        val listener = Consumer<Download> { downloads += it }
+        page.onDownload(listener)
+        try {
+            trigger()
+            if (waitUntil(timeoutMs) { downloads.isNotEmpty() }) waitUntil(EXTRA_DOWNLOAD_WINDOW) { downloads.size > 1 }
+            return downloads.map { DownloadedFile(it.suggestedFilename(), Files.readAllBytes(it.path())) }
+        } finally {
+            page.offDownload(listener)
+            val deleted = downloads.map { download -> runCatching { download.delete() }.isSuccess }
+            check(deleted.all { it }) { "Không xóa được một hoặc nhiều tệp tải về tạm" }
+        }
+    }
+
     // ── Đo phần tử ────────────────────────────────────────────────────────────
 
     /** Màu thuộc tính CSS [prop] (`background-color`, `color`…) của [locator]. */
@@ -125,4 +154,8 @@ abstract class BasePage(private val tab: Page? = null) {
             ServerCheck.verifyCurrent() // mất kết nối thì ngắt TC tại đây, không chờ tiếp các bước sau
             false
         }
+
+    private companion object {
+        const val EXTRA_DOWNLOAD_WINDOW = 700
+    }
 }

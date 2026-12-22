@@ -97,6 +97,7 @@ abstract class InstallationTest : AppTest() {
     }
 
     protected fun openLogin(s: FarmSession, step: Int) {
+        ServerCheck.verify(testId, s.origin.toString()) // từ đây kiểm lại kết nối theo trại đang mở
         val started = System.nanoTime()
         val response = s.browser.open(s.origin.resolve(LoginPage.PATH))
         requireNetworkResponse(response, step)
@@ -204,6 +205,7 @@ abstract class InstallationTest : AppTest() {
         (TEN_SECONDS - (System.nanoTime() - startedNanos) / 1_000_000).coerceAtLeast(1)
 
     protected fun requireNetworkResponse(document: InstallationPage.Document, step: Int) {
+        if (document.error != null) ServerCheck.verifyCurrent()
         if (document.error in NETWORK_UNAVAILABLE) blocked(step, "không tới được môi trường (${document.error})")
         assertDocument(document, step)
     }

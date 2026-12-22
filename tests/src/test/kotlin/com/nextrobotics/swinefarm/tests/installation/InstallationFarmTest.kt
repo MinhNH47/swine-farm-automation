@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
+import com.nextrobotics.swinefarm.core.base.ServerCheck
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.InstallationPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
@@ -150,6 +151,7 @@ class InstallationFarmTest : InstallationTest() {
 
             restore = request(checkpoints, EDGE_RESTORE)
             waitThreeMinutes(confirm(checkpoints, restore, 10))
+            ServerCheck.verify(testId, tc1.origin.toString())
             val started = System.nanoTime()
             val cameraUrl = tc1.origin.resolve(CameraManagementPage.PATH)
             assertDocument(tc1.browser.open(cameraUrl), 10)

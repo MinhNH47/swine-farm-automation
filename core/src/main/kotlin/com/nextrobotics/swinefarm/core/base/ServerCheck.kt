@@ -27,7 +27,7 @@ object ServerCheck {
     internal fun reset() = current.remove()
 
     /** Kiểm lại máy chủ của TC đang chạy; TC chưa chọn máy chủ thì bỏ qua. */
-    internal fun verifyCurrent() {
+    fun verifyCurrent() {
         current.get()?.let { (testId, url) -> verify(testId, url) }
     }
 

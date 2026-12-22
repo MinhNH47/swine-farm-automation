@@ -265,6 +265,7 @@ class UserListTest : UserTestSupport() {
                 // Web chuyển sang trang khác cũng là không mở được trang quản lý tài khoản.
                 assertFalse(users.waitUntil(ACCESS_WINDOW) { users.currentPath() == UserManagementPage.PATH && users.showsUserData() },
                     "Bước 5: Operator thấy bảng, khung thông tin hoặc nút Add User")
+                block("Bước 5: chờ SRS chốt cách web báo không có quyền")
             },
             {
                 reopenAsVi(Role.PIGPRO, 6)

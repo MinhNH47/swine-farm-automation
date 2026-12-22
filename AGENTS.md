@@ -34,6 +34,7 @@
   - Cột: A TC_ID, B Feature Module, C Scenario Type, D OS, E Test Scenario, F Pre-condition, G Data input, H Steps, I Expected result.
 - Trước bàn giao và khi review, đối chiếu tập TC_ID theo phạm vi với cột A, kiểm mã thiếu, dư hoặc trùng. So tên hàm, tag và tiền tố DisplayName của từng ca, đồng thời đối chiếu kịch bản với E–I. Khi sheet đánh lại mã, dò theo nội dung kịch bản, ghi mã cũ → mã live và cập nhật tên hàm, tag, DisplayName, bộ lọc và bàn giao liên quan. Nếu chỉ đổi số dòng, giữ mã khớp cột A.
 - Scenario Type → thêm @Tag("HappyCase") / @Tag("NegativeCase")...
+- Khi ghi kết quả lên Testcases, lưu mã lúc chạy, mã hiện tại, ngày, commit automation, phạm vi đã kiểm và dấu vân tay B–I theo [Đối chiếu TC_ID và kết quả](docs/automation/requirements/RESULT_MAPPING.md). Dò lại cột A và đối chiếu kịch bản trước khi ghi. Nếu Steps, Data input hoặc Expected đổi, giữ kết quả cũ trong lịch sử và ghi trạng thái mới khi có bằng chứng cho kịch bản hiện tại.
 
 ## Nguồn requirement (Review UI v2)
 - File đang dùng: Google Sheet [Review_UI_v2_Swine_Farm](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit), spreadsheetId `1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s` (chuyển từ xlsx ngày 01/12/2026). Đọc bằng Google Sheets `get_values`.

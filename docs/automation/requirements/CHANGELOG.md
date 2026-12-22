@@ -1,5 +1,11 @@
 # Changelog requirement (Testcases ↔ Review UI)
 
+## Đồng bộ kết quả automation vào Testcases
+
+| Ngày và mã | Phạm vi | Ô ghi | Trước → sau và căn cứ | Kiểm tra |
+|---|---|---|---|---|
+| 11/12/2026 · `REQ-RESULTS-20261211-100823` | 10 module có hồ sơ automation | `Testcases!Z41:AG308`, chỉ các ô theo bảng đối chiếu | Ô trống → 33 Passed, 58 Failed, 87 Blocked, 1 Skipped, ngày chạy và quan sát. Thêm 14 Note cho phần kiểm chưa đủ, yêu cầu đã đổi hoặc kết quả tay có sẵn. Nguồn và cặp mã lúc chạy → mã hiện tại có trong [bảng đối chiếu](RESULT_MAPPING.md). | Đã đọc lại 193 dòng có cập nhật. Final Result khớp 179 trạng thái. |
+
 - Nguồn chuẩn: [Swine Farm TestCases — tab Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588). Đích đồng bộ: [Review UI v2](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit) (Google Sheet, chuyển từ xlsx `1tvDoMs…` ngày 01/12/2026; bản xlsx chỉ còn lưu trữ). File cũ "Tổng hợp Review UI Swine Farm_v1" (`14r23k…`, Sheet1) không còn dùng.
 - Baseline theo nhóm: `TCUXUI_N1.md` (TCUXUI_001–012), `TCLOG.md` (TCLOG_001–032).
 - Từ 01/12/2026 sửa trực tiếp trên sheet (quy tắc ở `AGENTS.md`, mục Sửa trực tiếp trên sheet). Các file `sync/*.csv` là đề xuất cũ, chỉ còn để tra lịch sử.

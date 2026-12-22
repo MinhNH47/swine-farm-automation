@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -31,6 +32,7 @@ import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
@@ -74,6 +76,9 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     private val restores = ArrayDeque<Restore>()
 
+    /** Lúc mọi lệnh bật đã gửi phải có kết quả, theo System.nanoTime; null khi test chưa gửi lệnh bật. */
+    private var startSettled: Long? = null
+
     protected fun blocked(step: Int, reason: String): Nothing = abort("Blocked: Bước $step $reason")
 
     // ── Mở trang ──────────────────────────────────────────────────────────────
@@ -106,8 +111,17 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     protected fun chooseZone(gate: Gate, step: Int = 1) {
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
-        this.gate.chooseZone(gate.zone)
-        assertTrue(this.gate.waitForCameras(gate.cameras.size), "Bước $step: danh sách camera của khu vực hiện")
+        assertTrue(showZone(gate, step), "Bước $step: danh sách camera của khu vực hiện")
+    }
+
+    /** Khu vực đang chạy thì web tự mở lại và khóa ô Zone, nên chờ khôi phục trước rồi mới chọn. */
+    private fun showZone(gate: Gate, step: Int): Boolean {
+        if (gate.codes.any { pipeline(it, step) != PipelineState.STOPPED }) vehicle.waitUntil(OPEN_LIMIT) { this.gate.selectedZone() == gate.zone }
+        if (this.gate.selectedZone() != gate.zone) {
+            if (!vehicle.waitUntil(OPEN_LIMIT) { this.gate.zoneCanBeChanged() }) return false
+            this.gate.chooseZone(gate.zone)
+        }
+        return this.gate.waitForCameras(gate.cameras.size)
     }
 
     /** Bỏ tick mọi camera rồi chỉ tick [codes]. */
@@ -176,9 +190,11 @@ abstract class VehicleTestSupport : BlockerTest() {
         VehicleGateSpec.disinfectionSeconds(assertOk(api(role) { disinfection(gate.areaId) }, step, "API thời gian khử trùng"))
             ?: blocked(step, "chưa nhận ra trường thời gian khử trùng trong response API")
 
-    protected fun isRunning(camera: String, step: Int, role: Role = Role.SYSTEM_ADMIN): Boolean =
-        VehicleGateSpec.isRunning(assertOk(api(role) { cameraState(camera) }, step, "API trạng thái camera"))
-            ?: blocked(step, "chưa nhận ra trường trạng thái trong response camera-state")
+    protected fun pipeline(camera: String, step: Int, role: Role = Role.SYSTEM_ADMIN): PipelineState =
+        VehicleGateSpec.pipelineState(assertOk(api(role) { cameraState(camera) }, step, "API trạng thái camera"))
+            ?: blocked(step, "chưa nhận ra trạng thái trong response camera-state")
+
+    protected fun isRunning(camera: String, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
 
     /** Request do dev cung cấp trong [key]; chưa có thì ghi blocker và trả null. */
     protected fun devCall(key: String, step: Int, values: Map<String, String> = emptyMap()): ApiCall? {
@@ -222,7 +238,8 @@ abstract class VehicleTestSupport : BlockerTest() {
             val zones = zonesOf(code, 1)
             if (zones.isNotEmpty() != drawn) blocked(1, "camera thứ ${index + 1} của ${set.prefix} cần ${if (drawn) "đã" else "chưa"} vẽ vùng")
         }
-        if (running != null && codes.any { isRunning(it, 1) != running }) {
+        val required = if (running == true) PipelineState.RUNNING else PipelineState.STOPPED
+        if (running != null && codes.any { pipeline(it, 1) != required }) {
             blocked(1, "pipeline của ${set.prefix} cần ở trạng thái ${if (running) "đang chạy" else "chưa chạy"}")
         }
         return Gate(zone, areaId, cameras)
@@ -258,10 +275,15 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     // ── Chữ do dev cung cấp ───────────────────────────────────────────────────
 
-    /** Mọi chữ trong biến [key] đang hiện trên trang. */
-    protected fun assertDevShown(key: String, step: Int, what: String) {
-        val expected = devTexts(key, step, what) ?: return
-        assertEquals(emptyList<String>(), expected.filterNot(vehicle::shows), "Bước $step: $what còn thiếu trên trang")
+    /** Mọi chữ trong biến [key] hiện trên trang. */
+    protected fun assertDevShown(key: String, step: Int, what: String) =
+        assertEquals(emptyList<String>(), devMissing(key, step, what), "Bước $step: $what còn thiếu trên trang")
+
+    /** Chờ rồi trả các chữ của [key] chưa từng hiện; thông báo có thể tự tắt nên chỉ cần thấy một lần. */
+    protected fun devMissing(key: String, step: Int, what: String): List<String> {
+        val waiting = devTexts(key, step, what).orEmpty().toMutableList()
+        vehicle.waitUntil { waiting.removeAll(vehicle::shows); waiting.isEmpty() }
+        return waiting
     }
 
     protected fun devTexts(key: String, step: Int, what: String): List<String>? {
@@ -308,8 +330,7 @@ abstract class VehicleTestSupport : BlockerTest() {
             vehicle.navigate(VehicleAccessPage.PATH)
         }
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
-        if (this.gate.selectedZone() != gate.zone) this.gate.chooseZone(gate.zone)
-        assertTrue(this.gate.waitForCameras(gate.cameras.size), "Trả lại: danh sách camera của khu vực")
+        assertTrue(showZone(gate, 0), "Trả lại: danh sách camera của khu vực")
     }
 
     protected fun keepDisinfection(gate: Gate, original: Int) =
@@ -319,32 +340,54 @@ abstract class VehicleTestSupport : BlockerTest() {
     protected fun keepDuration(gate: Gate, kind: Duration, original: Int, default: Int, read: () -> Int) = onTeardown("${kind.name} về $original") {
         if (read() != original) {
             reopenGate(gate)
+            assertTrue(vehicle.waitUntil { this.gate.duration(kind)?.value?.isNotEmpty() == true }, "Trả lại: ô ${kind.name} có giá trị")
             if (original == default) {
+                assertTrue(vehicle.waitUntil { this.gate.duration(kind)?.useDefault?.enabled == true }, "Trả lại: nút mặc định của ${kind.name} bấm được")
                 this.gate.pressDefaultDuration(kind)
             } else {
                 this.gate.typeDuration(kind, original.toString())
+                assertTrue(vehicle.waitUntil { this.gate.duration(kind)?.save?.enabled == true }, "Trả lại: nút Save của ${kind.name} bấm được")
                 this.gate.pressSaveDuration(kind)
             }
             assertTrue(vehicle.waitUntil { read() == original }, "Trả lại: ${kind.name} về $original")
         }
     }
 
-    /** Tắt pipeline do test bật. Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy. */
+    /**
+     * Tắt pipeline do test bật. Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy.
+     * Pipeline đang khởi động vẫn trả "chưa chạy", nên theo dõi tới hết thời gian khởi động của lệnh bật cuối.
+     */
     protected fun keepStopped(gate: Gate) = onTeardown("pipeline của khu vực dừng") {
-        fun anyRunning() = gate.codes.any { isRunning(it, 0) }
-        if (anyRunning()) {
+        fun active() = gate.codes.any { pipeline(it, 0) != PipelineState.STOPPED }
+        if (active() || vehicle.waitUntil(startRemaining()) { active() }) {
             reopenGate(gate)
-            this.gate.pressStopZone()
-            assertTrue(vehicle.waitUntil(startLimit()) { !anyRunning() }, "Trả lại: pipeline dừng")
+            assertTrue(vehicle.waitUntil(startLimit()) { !active() || this.gate.stopZone()?.enabled == true }, "Trả lại: nút tắt pipeline bấm được")
+            if (active()) this.gate.pressStopZone()
+            assertTrue(vehicle.waitUntil(startLimit()) { !active() }, "Trả lại: pipeline dừng")
+            assertFalse(vehicle.waitUntil(startRemaining().coerceAtLeast(STOP_STABLE)) { active() }, "Trả lại: pipeline tự chạy lại sau khi tắt")
         }
     }
+
+    /** Mọi thao tác có thể bật pipeline phải đi qua đây để [keepStopped] biết phải theo dõi tới khi nào. */
+    protected fun <T> issueStart(action: () -> T): T {
+        val limit = startLimit()
+        try {
+            return action()
+        } finally {
+            startSettled = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limit)
+        }
+    }
+
+    /** Mili giây còn phải theo dõi sau lệnh bật cuối, tối thiểu 1 vì 0 là chờ không giới hạn. */
+    private fun startRemaining(): Long =
+        startSettled?.let { TimeUnit.NANOSECONDS.toMillis(it - System.nanoTime()) }?.coerceAtLeast(1) ?: 1
 
     /** Thời gian khởi động pipeline tối đa do dev cung cấp, tính bằng mili giây. */
     protected fun startLimit(): Long = requireConfig("SF_TCVEH_START_SECONDS").toLongOrNull()?.times(1_000)
         ?: blocked(1, "SF_TCVEH_START_SECONDS cần là số giây")
 
     protected fun waitRunning(camera: String, running: Boolean, step: Int): Boolean =
-        vehicle.waitUntil(startLimit()) { isRunning(camera, step) == running }
+        vehicle.waitUntil(startLimit()) { pipeline(camera, step) == if (running) PipelineState.RUNNING else PipelineState.STOPPED }
 
     /** Trả vùng của [camera] về đúng dữ liệu đọc trước test bằng request lưu vùng do dev cung cấp. */
     protected fun keepZones(camera: String) {
@@ -393,6 +436,7 @@ abstract class VehicleTestSupport : BlockerTest() {
         val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         const val FADED = 0.6
         private const val WRITE_WINDOW = 1_000L
+        private const val STOP_STABLE = 3_000L
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 
         /** Vị trí quyền trong `PermissionGroupSpec` → giá trị mặc định của Operator. */

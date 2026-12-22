@@ -211,7 +211,8 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { assertTrue(rows.size > 1 && dates.all { it >= 0 } && rows.drop(1).all { row -> dates.all { row[it].matches(DATE_TEXT) } }, "Bước 2: ngày ví dụ dd/mm/yyyy") },
         )
         batch.drop(SampleFiles.pdf(files, "vehicles.pdf"), "application/pdf")
-        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileFrame("vehicles.pdf") != null }, "Bước 3: không nhận vehicles.pdf")
+        // Thông báo từ chối có thể nêu tên file, nên chỉ ô file nền xanh mới là đã nhận.
+        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileFrame("vehicles.pdf")?.background?.matches("#F0FDF4") == true }, "Bước 3: không nhận vehicles.pdf")
         batch.attach(SampleFiles.xlsx(files, "vehicles.xlsx", listOf(VehicleBatchPage.COLUMNS)))
         assertTrue(batch.waitForFile("vehicles.xlsx"), "Bước 4: ô file hiện vehicles.xlsx")
         assertPaint(listOf("#F0FDF4", "#008236", "#05DF72"), batch.fileFrame("vehicles.xlsx"), "Bước 4: ô file")

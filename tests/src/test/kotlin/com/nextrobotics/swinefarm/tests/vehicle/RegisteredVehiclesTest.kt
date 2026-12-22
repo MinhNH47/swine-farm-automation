@@ -41,6 +41,9 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         val disabled = first(RegisteredVehiclesPage.DISABLED)
         val expired = first(RegisteredVehiclesPage.EXPIRED)
         val active = first(RegisteredVehiclesPage.ACTIVE)
+        val allow = devTexts("SF_TCVEH_EN_POLICIES", 4, "nhãn Danh sách cho phép, Danh sách từ chối")?.first()
+        val allowed = rows.firstOrNull { it.text(Column.POLICY) == allow }
+        if (allow != null && allowed == null) block("Bước 4 cần xe thuộc Danh sách cho phép ở trang đầu danh sách")
         assertAll(
             { assertTrue(fleet.toolbarBoxes().zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 2: ô tìm, 2 ô lọc, nút Export cùng hàng") },
             { assertTrue(fleet.toolbarBoxes().map { it?.width ?: 0.0 }.let { widths -> widths.first() == widths.max() }, "Bước 2: ô tìm rộng nhất") },
@@ -62,10 +65,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
                 assertColor(background, fleet.paint(expired, Column.STATUS)?.background, "Bước 4: nền nhãn Expired")
                 assertColor(color, fleet.paint(expired, Column.STATUS)?.color, "Bước 4: chữ nhãn Expired")
             } },
-            { devTexts("SF_TCVEH_EN_POLICIES", 4, "nhãn Danh sách cho phép, Danh sách từ chối")?.first()?.let { allow ->
-                val row = rows.firstOrNull { it.text(Column.POLICY) == allow } ?: blocked(4, "cần xe thuộc Danh sách cho phép ở trang đầu danh sách")
-                assertPaint(GREEN_TAG, fleet.paint(row, Column.POLICY), "Bước 4: nhãn $allow")
-            } },
+            { allowed?.let { assertPaint(GREEN_TAG, fleet.paint(it, Column.POLICY), "Bước 4: nhãn $allow") } },
             { assertEquals(rows.size, count.shown, "Bước 5: số đang hiện") },
             { assertEquals(VehicleWhitelistSpec.vehicles(whitelist(5)).size, count.total, "Bước 5: tổng số xe") },
             { assertDevText("SF_TCVEH_EN_LIST_COUNT", listOf(fleet.countText().replace(NUMBER, "#")), 5, "chữ dòng đếm, số thay bằng #") },

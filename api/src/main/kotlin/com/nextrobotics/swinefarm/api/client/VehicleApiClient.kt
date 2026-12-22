@@ -34,9 +34,6 @@ class VehicleApiClient(token: String?) : BaseApiClient(token) {
     /** GET /api/vehicle-access/whitelist */
     fun whitelist(): ApiResult = get(WHITELIST)
 
-    /** PATCH /api/vehicle-access/whitelist/{id} */
-    fun updateVehicle(id: String, fields: Map<String, String>): ApiResult = patch("$WHITELIST/${pathSegment(id)}", fields)
-
     /** GET /api/vehicle-access/areas/{areaId}/disinfection */
     fun disinfection(areaId: String): ApiResult = get("/api/vehicle-access/areas/${pathSegment(areaId)}/disinfection")
 

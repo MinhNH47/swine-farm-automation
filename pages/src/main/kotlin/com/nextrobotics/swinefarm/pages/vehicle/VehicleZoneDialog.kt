@@ -68,6 +68,8 @@ class VehicleZoneDialog(tab: Page? = null) : VehiclePanelPage(tab) {
 
     fun vertexCount(): Int = vertices().count()
 
+    fun vertexColor(index: Int): CssColor.Rgba = colorOf(vertices().nth(index), "fill")
+
     fun vertexBox(index: Int): BoundingBox? = boxOf(vertices().nth(index))
 
     fun dragVertex(index: Int, dx: Double, dy: Double) {

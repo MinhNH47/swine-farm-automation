@@ -23,8 +23,6 @@ data class FieldError(val text: String, val native: Boolean)
 /** Phần chung của các khối trong trang Vehicle Access Control. Locator dựa trên nhãn của TC, chưa đối chiếu với DOM thật. */
 abstract class VehiclePanelPage(tab: Page?) : BasePage(tab) {
 
-    fun pressEscape() = page.keyboard().press("Escape")
-
     protected fun content(): Locator =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1)).first().locator("xpath=../../..")
 

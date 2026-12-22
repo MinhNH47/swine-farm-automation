@@ -7,10 +7,16 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 object VehicleWhitelistSpec {
     class Vehicle internal constructor(private val fields: JsonObject) {
         val id: String? get() = fields.get("id")?.takeIf { it.isJsonPrimitive }?.asString
-        val plate: String get() = fields.firstText("plate", "licensePlate", "plateNumber").orEmpty()
+        val plate: String get() = fields.firstText(*PLATE_KEYS).orEmpty()
+
+        /** Tên trường biển số mà API đang dùng. */
+        val plateField: String? get() = PLATE_KEYS.firstOrNull(fields::has)
         val vehicleType: String? get() = fields.firstText("vehicleType", "type")
         val vendor: String? get() = fields.firstText("vendor", "company")
         val driver: String? get() = fields.firstText("driver")
+        val phone: String? get() = fields.firstText("driverPhone", "phone")
+        val gate: String? get() = fields.firstText("gate", "allowedGate", "accessGate")
+        val validFrom: String? get() = fields.firstText("validFrom")
         val validTo: String? get() = fields.firstText("validTo")
         val registrationMethod: String? get() = fields.firstText("registrationMethod")
         val accessPolicy: String? get() = fields.firstText("accessPolicy", "policy")
@@ -31,6 +37,11 @@ object VehicleWhitelistSpec {
 
     /** `51D-678.90` và `51D67890` là một biển. */
     fun samePlate(first: String, second: String): Boolean = canonical(first) == canonical(second)
+
+    /** [text] có chứa [plate], bỏ qua dấu gạch, dấu chấm và khoảng trắng. */
+    fun mentions(text: String, plate: String): Boolean = canonical(plate) in canonical(text)
+
+    private val PLATE_KEYS = arrayOf("plate", "licensePlate", "plateNumber")
 
     private fun canonical(plate: String): String = plate.filter(Char::isLetterOrDigit).uppercase()
 }

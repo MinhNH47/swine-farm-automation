@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.vehicle
 
+import com.nextrobotics.swinefarm.api.client.ApiCall
+import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
@@ -39,9 +41,14 @@ class VehicleRecordTest : VehicleTestSupport() {
         openRegistration()
         val policy = fillForm(plate, "Pickup")
         OPTIONAL.forEach { assertEquals("", registration.value(it), "Bước 2: ${it.en} để trống") }
-        val saved = registerVehicles(listOf(plate), 3) { registration.pressSubmit() }.single()
+        // Thông báo có thể tự tắt nên đọc ngay sau khi bấm.
+        var missing = emptyList<String>()
+        val saved = registerVehicles(listOf(plate), 3) {
+            registration.pressSubmit()
+            missing = devMissing("SF_TCVEH_EN_REGISTERED", 3, "thông báo đăng ký thành công")
+        }.single()
+        assertEquals(emptyList<String>(), missing, "Bước 3: thông báo đăng ký thành công còn thiếu trên trang")
         assertTrue(vehicle.waitUntil { registration.value(Field.PLATE).isEmpty() && registration.value(Field.VENDOR).isEmpty() }, "Bước 3: form về trống")
-        assertDevShown("SF_TCVEH_EN_REGISTERED", 3, "thông báo đăng ký thành công")
         registration.openSubTab(SubTab.VEHICLES)
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 4: danh sách xe hiện")
         val row = findVehicle(plate, 4)
@@ -143,6 +150,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     @Tag("TCVEH_041") @Tag("E2ECase")
     @DisplayName("TCVEH_041 Chỉ đăng ký dòng Ready, đúng chính sách theo file; báo cáo lỗi 3 dòng; Clear Upload")
     fun TCVEH_041() {
+        val (allow, deny) = requirePolicies("SF_TCVEH_EN_POLICIES")
         val file = mixedFile()
         openModule()
         openRegistration(SubTab.BATCH)
@@ -169,11 +177,11 @@ class VehicleRecordTest : VehicleTestSupport() {
 
         batch.press(VehicleBatchPage.Action.CLEAR)
         assertTrue(vehicle.waitUntil { batch.fileFrame(file.path.fileName.toString()) == null && !batch.hasPreview() }, "Bước 4: file và kết quả kiểm tra không còn")
-        val (allow, deny) = requirePolicies("SF_TCVEH_EN_POLICIES")
         registration.openSubTab(SubTab.VEHICLES)
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 5: danh sách xe hiện")
         assertListed("61A-", file.valid, 5, listOf(allow, allow, deny))
-        assertSaved(file.valid, 6, Role.SYSTEM_ADMIN)
+        assertSaved(file.valid, listOf(allow, allow, deny), 6, Role.SYSTEM_ADMIN)
+        finishWithBlockers()
     }
 
     @Test
@@ -205,7 +213,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         devTexts("SF_TCVEH_EN_FILE_METHOD", 5, "nhãn phương thức đăng ký theo file")?.let { (method) ->
             assertTrue(rows.all { it.text(Column.METHOD) == method }, "Bước 5: phương thức đăng ký theo file")
         }
-        assertSaved(plates, 6, Role.OPERATOR)
+        assertSaved(plates, listOf(allow, allow), 6, Role.OPERATOR)
         finishWithBlockers()
     }
 
@@ -257,8 +265,27 @@ class VehicleRecordTest : VehicleTestSupport() {
         return rows
     }
 
-    private fun assertSaved(plates: List<String>, step: Int, role: Role) {
+    /**
+     * Giá trị chính sách trên API chưa rõ, nên kiểm xe cùng chính sách có cùng giá trị và khác chính sách thì khác giá trị;
+     * nhãn từng xe đã kiểm ở bảng.
+     */
+    private fun assertSaved(plates: List<String>, policies: List<String>, step: Int, role: Role) {
         val result = whitelist(step, role)
+        val vehicles = plates.mapNotNull { VehicleWhitelistSpec.find(result, it) }
+        val fields = mapOf("chính sách" to vehicles.map { it.accessPolicy }, "cổng" to vehicles.map { it.gate }, "điện thoại" to vehicles.map { it.phone }, "Valid from" to vehicles.map { it.validFrom })
+        fields.filterValues { null in it }.keys.forEach { block("Bước $step cần dev cho biết trường $it trong response danh sách xe") }
+        fun <T : Any> each(values: List<T?>, what: String, matches: (T) -> Boolean) =
+            values.filterNotNull().forEach { assertTrue(matches(it), "Bước $step: $what đang là $it") }
+        val gateName = requireConfig("SF_TCVEH_CSV_GATE")
+        assertAll(
+            { each(vehicles.map { it.gate }, "cổng") { it.equals(gateName, ignoreCase = true) } },
+            { each(vehicles.map { it.phone }, "điện thoại") { it == PHONE } },
+            { each(vehicles.map { it.validFrom }, "Valid from") { isDate(it, today) } },
+            { if (null !in fields.getValue("chính sách")) {
+                val saved = vehicles.map { it.accessPolicy }
+                assertEquals(policies.map(policies::indexOf), saved.map(saved::indexOf), "Bước $step: chính sách từng xe theo file, đang là $saved")
+            } },
+        )
         assertAll(plates.map { plate ->
             Executable {
                 val saved = VehicleWhitelistSpec.find(result, plate)
@@ -302,8 +329,10 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertRejected(3, "trước Valid from")
         fleet.typeEdit(EditField.VALID_TO, displayDate(FAR_DATE))
         val pressed = Instant.now()
+        clearNetwork()
         fleet.saveEdit()
         assertTrue(vehicle.waitUntil { !dialog.isOpen() }, "Bước 4: hộp đóng")
+        val save = startedRequests().lastOrNull { it.path.startsWith("${VehicleApiClient.WHITELIST}/") && it.method != "GET" }
         assertTrue(vehicle.waitUntil { findVehicle(plate, 4).text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, "Bước 4: xe về Active")
         val updated = findVehicle(plate, 4)
         val time = updated.text(Column.UPDATED)
@@ -314,16 +343,25 @@ class VehicleRecordTest : VehicleTestSupport() {
             { assertTrue(Duration.between(pressed, moment).abs() <= CLOCK_TOLERANCE, "Bước 4: Cập nhật cuối là lúc vừa lưu") },
             { assertEquals("active", VehicleWhitelistSpec.find(whitelist(5), plate)?.status, "Bước 5: API trả xe Active") },
         )
+        // Dùng đúng endpoint mà nút Save vừa gọi. PUT cần đủ mọi trường, gửi thiếu có thể làm mất dữ liệu xe.
+        val field = original.plateField
+        if (save?.method == "PATCH" && field != null) assertPlateLocked(id, plate, field, save.path)
+        else block("Bước 6 cần dev cung cấp API sửa một trường của xe, web đang lưu bằng ${save?.method}")
+        finishWithBlockers()
+    }
+
+    private fun assertPlateLocked(id: String, plate: String, field: String, path: String) {
+        fun change(value: String) = api { send(ApiCall("PATCH", path, """{"$field":"$value"}""")) }
         val other = newPlates("60C-9").single()
         onTeardown("biển số $plate") {
             if (plateOf(id) != plate) {
-                api { updateVehicle(id, mapOf("plate" to plate)) }
+                change(plate)
                 assertEquals(plate, plateOf(id), "Trả lại: biển số của xe $id")
             }
         }
-        val result = api { updateVehicle(id, mapOf("plate" to other)) }
+        val result = change(other)
         assertAll(
-            { assertTrue(result.isSuccess || result.status in 400..499, "Bước 6: API trả 4xx hoặc bỏ qua plate, đang trả ${result.status}") },
+            { assertTrue(result.isSuccess || result.status in REFUSALS, "Bước 6: API từ chối đổi biển hoặc bỏ qua plate, đang trả ${result.status}") },
             { assertEquals(plate, plateOf(id), "Bước 6: biển số không đổi") },
         )
     }
@@ -400,6 +438,9 @@ class VehicleRecordTest : VehicleTestSupport() {
     }
 
     private companion object {
+
+        /** Từ chối nội dung. 401, 404, 405 là gọi sai nên không chứng minh quy tắc cấm đổi biển số. */
+        val REFUSALS = setOf(400, 403, 409, 422)
         const val PHONE = "0901234567"
         const val WRONG_PLATE = "6OC-1234"
         const val WRONG_GATE = "Back Gate"

@@ -5,8 +5,10 @@ import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.ZoneType
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
@@ -14,7 +16,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.RecentRow
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage.Row
@@ -43,6 +44,9 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** [since] là lúc yêu cầu dev phát, [done] là mốc dev ghi khi xe rời khu của giai đoạn. */
     protected class Pass(val plate: String, val since: Instant, val done: Instant)
 
+    /** Điều phải hiện trong 5 giây sau mốc dev. [what] bắt đầu bằng "Bước N:"; [shown] phải còn sai trước khi phát lượt. */
+    protected class Live(val what: String, val shown: () -> Boolean)
+
     private var checkpoints: InstallationCheckpoints? = null
 
     /** Điều kiện chung của đợt 4, kiểm trước khi mở web. */
@@ -64,9 +68,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 60 giây, 2 phút; sai thì Blocked, không tự đổi. */
     protected fun openFlow(area: Gate): Map<Box, Int?> {
         openModule()
-        assertTrue(gate.zoneCanBeChanged() || gate.selectedZone() == area.zone, "Bước 1: chọn được khu vực")
-        if (gate.selectedZone() != area.zone) chooseZone(area)
-        assertTrue(gate.waitForCameras(area.cameras.size), "Bước 1: danh sách camera của khu vực hiện")
+        chooseZone(area)
         val required = Duration.entries.map { gate.duration(it)?.value }
         if (required != listOf("60", "2")) blocked(1, "khu vực cần khử trùng 60 giây, cách ly 2 phút, đang là $required")
         return boxes(1)
@@ -80,9 +82,39 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return plate
     }
 
-    protected fun pass(plate: String, step: Int, label: String, scenario: String): Pass {
-        val since = Instant.now().minus(CLOCK_SKEW)
-        return Pass(plate, since, confirm(step, label, listOf(plate, scenario)))
+    /**
+     * Nhờ dev phát lượt rồi kiểm mọi [live] trong 5 giây tính từ mốc dev, thêm dòng đầu Recent results nếu có [recentStep].
+     * Khối biển số, giám sát không ghi giờ lượt: trang đã đúng điều kiện từ trước thì Blocked vì có thể là kết quả của lượt cũ.
+     * [sameVehicle] là giai đoạn hoặc lượt sau của cùng xe trong TC. [since] là mốc bắt đầu khi lượt đã qua giai đoạn trước.
+     */
+    protected fun pass(
+        area: Gate, plate: String, step: Int, label: String, scenario: String, vararg live: Live,
+        recentStep: Int? = null, sameVehicle: Boolean = false, since: Instant = Instant.now().minus(CLOCK_SKEW),
+    ): Pass {
+        if (!sameVehicle && gate.plateShown()?.lines?.contains(plate) == true) blocked(step, "trang đang hiện lượt cũ của $plate, cần xe khác qua cổng trước")
+        live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi phát lượt, không phân biệt được lượt mới (${it.what})") }
+        val pass = Pass(plate, since, confirm(step, label, listOf(plate, scenario)))
+        val recent = recentStep?.let { Live("Bước $it: dòng đầu Recent results là lượt $plate") { recentIs(area, pass, it) } }
+        assertLive(pass, step, live.toList() + listOfNotNull(recent))
+        return pass
+    }
+
+    /** Kiểm mọi điều kiện trong cùng một lần chờ. Tệp của dev đến quá 5 giây thì không đo được, ghi blocker thay vì Đạt. */
+    private fun assertLive(pass: Pass, step: Int, checks: List<Live>) {
+        if (checks.isEmpty()) return
+        val deadline = pass.done.plusMillis(LIVE_LIMIT)
+        val left = Elapsed.between(Instant.now(), deadline).toMillis()
+        val waiting = checks.toMutableList()
+        vehicle.waitUntil(if (left > 0) left else LATE_WINDOW) { waiting.removeAll { it.shown() }; waiting.isEmpty() }
+        val late = Instant.now().isAfter(deadline)
+        assertEquals(emptyList<String>(), waiting.map { it.what }, "Bước $step: chưa hiện trong 5 giây sau mốc dev")
+        if (late) block("Bước $step chưa đo được mức 5 giây: tệp confirmed đến muộn hoặc đọc trang quá 5 giây sau mốc dev")
+    }
+
+    private fun recentIs(area: Gate, pass: Pass, step: Int): Boolean {
+        val time = entries(area, pass, step).singleOrNull()?.time ?: return false
+        val lines = gate.recentRows().firstOrNull()?.lines.orEmpty()
+        return pass.plate in lines && lines.windowed(2).any { it == TimeText.vietnamLines(time) }
     }
 
     /** Chờ người thao tác xác nhận [label]; hết hạn thì Blocked. */
@@ -93,15 +125,14 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return points.await(request) ?: blocked(step, "hết hạn chờ dev xác nhận $label")
     }
 
-    /** Chờ [condition] trong 5 giây tính từ mốc dev; tệp đến muộn thì kiểm trong 1 giây còn lại. */
-    protected fun within5s(pass: Pass, condition: () -> Boolean): Boolean =
-        vehicle.waitUntil((LIVE_LIMIT - Elapsed.between(pass.done, Instant.now()).toMillis()).coerceIn(1_000L, LIVE_LIMIT), condition)
-
     // ── Nhật ký ───────────────────────────────────────────────────────────────
 
-    protected fun entries(area: Gate, pass: Pass, step: Int): List<VehicleLogSpec.Entry> =
-        VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT, area.areaId) }, step, "API nhật ký"))
-            .filter { it.plate == pass.plate && it.time?.isBefore(pass.since) == false }
+    protected fun entries(area: Gate, pass: Pass, step: Int): List<VehicleLogSpec.Entry> {
+        val found = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT, area.areaId) }, step, "API nhật ký"))
+            .filter { VehicleWhitelistSpec.samePlate(it.plate.orEmpty(), pass.plate) }
+        if (found.any { it.time == null }) blocked(step, "chưa nhận ra giờ lượt ${pass.plate} trong response nhật ký")
+        return found.filter { it.time?.isBefore(pass.since) == false }
+    }
 
     /** Lượt tìm theo biển số và mốc giờ, có đúng một dòng. */
     protected fun entryOf(area: Gate, pass: Pass, step: Int): VehicleLogSpec.Entry {
@@ -113,11 +144,15 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     /** Dòng đầu nhật ký là lượt [pass], sau khi API xác nhận lượt đã ghi. */
     protected fun topRow(area: Gate, pass: Pass, step: Int): Row {
-        entryOf(area, pass, step)
+        val entry = entryOf(area, pass, step)
         openLog(step)
-        assertTrue(vehicle.waitUntil { accessLog.firstRow()?.first(VehicleLogPage.PLATE) == pass.plate }, "Bước $step: dòng đầu là ${pass.plate}")
+        assertTrue(vehicle.waitUntil { accessLog.firstRow()?.let { isRowOf(it, pass, entry) } == true }, "Bước $step: dòng đầu là lượt vừa phát của ${pass.plate}")
         return accessLog.rows().first()
     }
+
+    /** So cả giờ vì các TC dùng chung một xe. */
+    protected fun isRowOf(row: Row, pass: Pass, entry: VehicleLogSpec.Entry): Boolean =
+        row.first(VehicleLogPage.PLATE) == pass.plate && row.lines(VehicleLogPage.TIME) == entry.time?.let(TimeText::vietnamLines)
 
     protected fun assertRow(row: Row, step: Int, expected: Map<String, String>) =
         assertEquals(expected, expected.mapValues { row.first(it.key) }, "Bước $step: dòng ${row.first(VehicleLogPage.PLATE)}")
@@ -159,6 +194,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     /** Thẻ [kind] có đủ [times]; trạng thái theo chữ dev cung cấp, không đạt thì có chữ đỏ. */
     protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String) {
+        vehicle.waitUntil { gate.step(kind)?.lines?.let { lines -> times.all { time -> lines.any { time in it } } } == true }
         val state = gate.step(kind)
         assertNotNull(state, "Bước $step: có thẻ ${kind.name}")
         assertAll(
@@ -180,20 +216,21 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil { gate.compliance(label) == expected }, "Bước $step: $label là $expected")
     }
 
-    /** Mỗi box trong [boxes] tăng đúng 1 so với [before]. */
-    protected fun assertBoxesUp(before: Map<Box, Int?>, pass: Pass, step: Int, vararg boxes: Box) {
+    /** Mỗi box trong [boxes] tăng đúng 1 so với [before], không F5. */
+    protected fun boxesUp(before: Map<Box, Int?>, step: Int, vararg boxes: Box): Live {
         val expected = boxes.associateWith { box -> before[box]?.plus(1) }
-        fun shown() = vehicle.boxValues().filterKeys { it in expected }
-        within5s(pass) { shown() == expected }
-        assertEquals(expected, shown(), "Bước $step: box tăng 1 trong 5 giây, không F5")
+        return Live("Bước $step: các box thành $expected") { vehicle.boxValues().filterKeys { it in expected } == expected }
     }
 
-    protected fun assertRecent(pass: Pass, step: Int, colors: List<String>, vararg description: String): RecentRow {
-        assertTrue(within5s(pass) { gate.recentRows().firstOrNull()?.lines?.contains(pass.plate) == true }, "Bước $step: dòng đầu Recent results là ${pass.plate}")
+    /** Thẻ [kind] ghi [time]. */
+    protected fun stepShows(kind: Step, time: String, step: Int) =
+        Live("Bước $step: thẻ ${kind.name} ghi $time") { gate.step(kind)?.lines?.any { time in it } == true }
+
+    /** Kiểm dòng đầu Recent results, sau khi [pass] đã xác nhận dòng đó là lượt vừa phát. */
+    protected fun assertRecent(step: Int, colors: List<String>, vararg description: String) {
         val row = gate.recentRows().first()
         assertPaint(colors, row.badgePaint, "Bước $step: nhãn kết quả")
         description.forEach { text -> assertTrue(row.lines.any { text in it }, "Bước $step: mô tả ghi $text, đang là ${row.lines}") }
-        return row
     }
 
     // ── AI Events ─────────────────────────────────────────────────────────────
@@ -201,7 +238,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Event của lượt, tìm theo biển số và mốc giờ. Giả định nội dung event có biển số. */
     protected fun eventsOf(pass: Pass, step: Int): List<JsonObject> =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
-            .filter { pass.plate in it.toString() && EventResponseSpec.time(it)?.isBefore(pass.since) == false }
+            .filter { VehicleWhitelistSpec.mentions(it.toString(), pass.plate) && EventResponseSpec.time(it)?.isBefore(pass.since) == false }
 
     protected fun openEvents(step: Int) {
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
@@ -236,9 +273,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return text.toIntOrNull() ?: blocked(step, "số chuông đang là $text, không đo được mức tăng 1")
     }
 
-    protected fun returnToGate(step: Int) {
+    protected fun returnToGate(area: Gate, step: Int) {
         navBar.clickMenu(VehicleAccessPage.TITLE_EN)
         vehicle.openTab(Tab.VERIFICATION)
+        chooseZone(area, step)
         boxes(step)
     }
 
@@ -250,6 +288,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         const val FULL_PASS = "$WASHED; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly"
         const val EVENT_WINDOW = 10_000L
         const val LIVE_LIMIT = 5_000L
+        private const val LATE_WINDOW = 1_000L
         private const val CHECKPOINTS = "SF_TCVEH_CHECKPOINT_DIR"
         private const val DISINFECTION_CAMERA = 2
         private const val EVENT_LIMIT = 50

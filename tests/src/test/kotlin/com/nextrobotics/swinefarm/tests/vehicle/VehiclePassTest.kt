@@ -36,18 +36,18 @@ class VehiclePassTest : VehiclePassSupport() {
         val day = today
         val before = openFlow(area)
         if ((before[Box.TODAY] ?: 0) == 0) blocked(1, "cần ít nhất 1 lượt xe trong ngày trước 23:50")
-        val pass = pass(plate, 2, "pass", "Bắt đầu lúc 23:54. $FULL_PASS, trước 23:59")
+        val pass = pass(area, plate, 2, "pass", "Bắt đầu lúc 23:54. $FULL_PASS, trước 23:59", boxesUp(before, 3, Box.TODAY))
         if (!pass.done.atZone(TimeText.VN_ZONE).toLocalDate().isEqual(day)) blocked(2, "lượt xong sau 00:00")
-        assertBoxesUp(before, pass, 3, Box.TODAY)
-        entryOf(area, pass, 3)
+        val entry = entryOf(area, pass, 3)
         val checkAt = day.plusDays(1).atStartOfDay(TimeText.VN_ZONE).toInstant().plusSeconds(AFTER_MIDNIGHT)
         val remaining = Duration.between(Instant.now(), checkAt).toMillis().coerceAtLeast(0)
         assertTrue(vehicle.waitUntil(remaining + LIVE_LIMIT) { !Instant.now().isBefore(checkAt) }, "Bước 4: chờ qua 00:01, không F5")
         assertEquals(Box.entries.associateWith { 0 }, vehicle.boxValues(), "Bước 4: 5 box về 0")
         openLog(5)
-        val row = accessLog.rows().firstOrNull { it.first(VehicleLogPage.PLATE) == plate }
+        val row = accessLog.rows().firstOrNull { isRowOf(it, pass, entry) }
         assertNotNull(row, "Bước 5: lượt $plate vẫn trong nhật ký")
         assertEquals(displayDate(day), row.first(VehicleLogPage.TIME), "Bước 5: lượt ghi ngày hôm trước")
+        finishWithBlockers()
     }
 
     @Test
@@ -57,8 +57,8 @@ class VehiclePassTest : VehiclePassSupport() {
         val area = flowGate()
         val plate = flowPlate()
         val before = openFlow(area)
-        val washed = pass(plate, 2, "prewash", "$WASHED. Xác nhận lúc xe rời khu rửa sơ bộ")
-        assertTrue(within5s(washed) { gate.plateShown()?.lines?.contains(plate) == true }, "Bước 3: License Plate Result hiện $plate trong 5 giây")
+        val washed = pass(area, plate, 2, "prewash", "$WASHED. Xác nhận lúc xe rời khu rửa sơ bộ",
+            Live("Bước 3: License Plate Result hiện $plate") { gate.plateShown()?.lines?.contains(plate) == true })
         val shown = gate.plateShown()
         assertNotNull(shown, "Bước 3: có khung biển số")
         assertAll(
@@ -69,21 +69,20 @@ class VehiclePassTest : VehiclePassSupport() {
             { assertColor(BLUE, gate.plateTextColor("View Details"), "Bước 3: link View Details") },
         )
         assertStep(Step.PREWASH, Outcome.PASSED, 4)
-        val sprayed = pass(plate, 5, "disinfection", "$SPRAYED. Xác nhận lúc xe rời khu khử trùng")
-        assertTrue(within5s(sprayed) { gate.step(Step.DISINFECTION)?.lines?.any { "1m 05s" in it } == true }, "Bước 5: khử trùng thực tế 1m 05s trong 5 giây")
+        pass(area, plate, 5, "disinfection", "$SPRAYED. Xác nhận lúc xe rời khu khử trùng",
+            stepShows(Step.DISINFECTION, "1m 05s", 5), sameVehicle = true, since = washed.since)
         assertStep(Step.DISINFECTION, Outcome.PASSED, 5, "1m 00s", "1m 05s")
         assertColor("#00A63E", gate.step(Step.DISINFECTION)?.colors?.entries?.firstOrNull { "1m 05s" in it.key }?.value, "Bước 5: chữ thời gian thực tế")
-        val isolated = pass(plate, 6, "isolation", "$ISOLATED. Xác nhận lúc xe rời khu cách ly")
-        assertTrue(within5s(isolated) { gate.step(Step.ISOLATION)?.lines?.any { "2m 10s" in it } == true }, "Bước 6: cách ly thực tế 2m 10s trong 5 giây")
-        assertBoxesUp(before, isolated, 8, Box.TODAY, Box.APPROVED)
+        val whole = pass(area, plate, 6, "isolation", "$ISOLATED. Xác nhận lúc xe rời khu cách ly",
+            stepShows(Step.ISOLATION, "2m 10s", 6), boxesUp(before, 8, Box.TODAY, Box.APPROVED),
+            recentStep = 8, sameVehicle = true, since = washed.since)
         assertStep(Step.ISOLATION, Outcome.PASSED, 6, "2m 00s", "2m 10s")
         assertCompliance("Passed", 6)
         assertTrue(vehicle.waitUntil { gate.hasBanner("Entry APPROVED") }, "Bước 7: banner Entry APPROVED")
         confirm(7, "gate-stayed-closed", listOf(plate, "Hỏi người trực cổng. Chỉ xác nhận khi cổng vật lý không tự mở; cổng tự mở thì không xác nhận và báo lỗi"))
-        assertRecent(isolated, 8, GREEN_TAG)
+        assertRecent(8, GREEN_TAG)
         assertDevShown("SF_TCVEH_EN_RECENT_PASSED", 8, "mô tả đạt đủ các bước")
 
-        val whole = Pass(plate, washed.since, isolated.done)
         val row = topRow(area, whole, 9)
         assertRow(row, 9, mapOf(
             VehicleLogPage.DISINFECTION to "1m 05s", VehicleLogPage.SPRAYING to "Detected",
@@ -101,12 +100,12 @@ class VehiclePassTest : VehiclePassSupport() {
     fun TCVEH_014() {
         val area = flowGate()
         val before = openFlow(area)
-        val pass = pass(flowPlate(), 2, "pass", "$WASHED; phun khử trùng 45 giây; dừng trước khu cách ly. Xác nhận lúc phiên đóng")
-        assertBoxesUp(before, pass, 4, Box.DENIED, Box.VIOLATIONS)
+        val pass = pass(area, flowPlate(), 2, "pass", "$WASHED; phun khử trùng 45 giây; dừng trước khu cách ly. Xác nhận lúc phiên đóng",
+            boxesUp(before, 4, Box.DENIED, Box.VIOLATIONS), recentStep = 4)
         assertStep(Step.PREWASH, Outcome.PASSED, 3)
         assertStep(Step.DISINFECTION, Outcome.FAILED, 3, "45s")
         assertCompliance("Failed", 3)
-        assertRecent(pass, 4, RED_TAG, "15s")
+        assertRecent(4, RED_TAG, "15s")
         val row = topRow(area, pass, 5)
         assertRow(row, 5, mapOf(
             VehicleLogPage.DISINFECTION to "45s", VehicleLogPage.SPRAYING to "Detected",
@@ -125,13 +124,13 @@ class VehiclePassTest : VehiclePassSupport() {
     fun TCVEH_015() {
         val area = flowGate()
         val before = openFlow(area)
-        val pass = pass(flowPlate(), 2, "pass", "$MISSED; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng")
-        assertBoxesUp(before, pass, 4, Box.DENIED, Box.VIOLATIONS)
+        val pass = pass(area, flowPlate(), 2, "pass", "$MISSED; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng",
+            boxesUp(before, 4, Box.DENIED, Box.VIOLATIONS), recentStep = 4)
         assertStep(Step.PREWASH, Outcome.FAILED, 3)
         assertPending(Step.DISINFECTION, 3)
         assertPending(Step.ISOLATION, 3)
         assertCompliance("Failed", 3)
-        assertRecent(pass, 4, RED_TAG)
+        assertRecent(4, RED_TAG)
         assertDevShown("SF_TCVEH_EN_RECENT_PREWASH", 4, "mô tả rửa sơ bộ thiếu vùng phun")
         val row = topRow(area, pass, 5)
         assertRow(row, 5, mapOf(VehicleLogPage.DISINFECTION to NO_SPRAY, VehicleLogPage.COMPLIANCE to "Failed", VehicleLogPage.DECISION to "Denied"))
@@ -149,14 +148,13 @@ class VehiclePassTest : VehiclePassSupport() {
         val area = flowGate()
         val before = openFlow(area)
         val unread = unreadBadge(1)
-        val pass = pass(flowPlate(), 2, "pass", "$WASHED; $SPRAYED; ở khu cách ly 90 giây. Xác nhận lúc xe rời khu cách ly")
-        assertTrue(within5s(pass) { unreadBadge(4) == unread + 1 }, "Bước 4: chuông tăng 1 trong 5 giây")
-        assertBoxesUp(before, pass, 4, Box.DENIED, Box.VIOLATIONS)
+        val pass = pass(area, flowPlate(), 2, "pass", "$WASHED; $SPRAYED; ở khu cách ly 90 giây. Xác nhận lúc xe rời khu cách ly",
+            Live("Bước 4: chuông tăng 1") { unreadBadge(4) == unread + 1 }, boxesUp(before, 4, Box.DENIED, Box.VIOLATIONS), recentStep = 4)
         assertStep(Step.PREWASH, Outcome.PASSED, 3)
         assertStep(Step.DISINFECTION, Outcome.PASSED, 3, "1m 05s")
         assertStep(Step.ISOLATION, Outcome.FAILED, 3, "2m 00s", "1m 30s")
         assertCompliance("Failed", 3)
-        assertRecent(pass, 4, RED_TAG, "30s")
+        assertRecent(4, RED_TAG, "30s")
         val row = topRow(area, pass, 5)
         assertRow(row, 5, mapOf(
             VehicleLogPage.DISINFECTION to "1m 05s", VehicleLogPage.SPRAYING to "Detected",
@@ -183,9 +181,9 @@ class VehiclePassTest : VehiclePassSupport() {
         if (saved.status != "active" || !saved.vehicleType.equals("Motorbike", ignoreCase = true)) blocked(1, "xe $plate cần là Motorbike, Active")
         openFlow(area)
         val newBefore = newEvents(1)
-        returnToGate(1)
-        val good = pass(plate, 2, "pass-1", "$WASHED. Xác nhận lúc phiên đóng")
-        assertTrue(within5s(good) { gate.hasBanner("Entry APPROVED") }, "Bước 3: banner Entry APPROVED")
+        returnToGate(area, 1)
+        val good = pass(area, plate, 2, "pass-1", "$WASHED. Xác nhận lúc phiên đóng",
+            Live("Bước 3: banner Entry APPROVED") { gate.hasBanner("Entry APPROVED") })
         assertStep(Step.PREWASH, Outcome.PASSED, 3)
         listOf(Step.DISINFECTION, Step.ISOLATION).forEach { assertStep(it, Outcome.NOT_APPLICABLE, 3) }
         assertCompliance("Passed", 3)
@@ -197,11 +195,11 @@ class VehiclePassTest : VehiclePassSupport() {
         assertExtraColumns(first, Outcome.PASSED, Outcome.NOT_APPLICABLE, 4)
         assertNoEvent(good, 5)
         assertTrue(newEvents(5) <= newBefore, "Bước 5: box New Events không tăng")
-        returnToGate(6)
+        returnToGate(area, 6)
 
         val before = boxes(6)
-        val bad = pass(plate, 6, "pass-2", "$MISSED. Xác nhận lúc phiên đóng")
-        assertBoxesUp(before, bad, 7, Box.DENIED, Box.VIOLATIONS)
+        val bad = pass(area, plate, 6, "pass-2", "$MISSED. Xác nhận lúc phiên đóng",
+            boxesUp(before, 7, Box.DENIED, Box.VIOLATIONS), sameVehicle = true)
         assertStep(Step.PREWASH, Outcome.FAILED, 7)
         assertCompliance("Failed", 7)
         val second = topRow(area, bad, 8)
@@ -222,9 +220,8 @@ class VehiclePassTest : VehiclePassSupport() {
         val area = flowGate()
         val plate = newPlates("72B-1").single()
         val before = openFlow(area)
-        val unknown = pass(plate, 2, "pass-1", "Biển chưa đăng ký, không phun. Xác nhận lúc phiên đóng")
-        assertTrue(within5s(unknown) { gate.unregisteredBlock() != null }, "Bước 4: khối biển số chưa đăng ký hiện trong 5 giây")
-        assertBoxesUp(before, unknown, 5, Box.UNKNOWN)
+        val unknown = pass(area, plate, 2, "pass-1", "Biển chưa đăng ký, không phun. Xác nhận lúc phiên đóng",
+            Live("Bước 4: khối biển số chưa đăng ký hiện") { gate.unregisteredBlock() != null }, boxesUp(before, 5, Box.UNKNOWN), recentStep = 5)
         val block = gate.unregisteredBlock()
         val button = gate.unregisteredButton()
         assertNotNull(block, "Bước 4: có khối biển số chưa đăng ký")
@@ -242,7 +239,7 @@ class VehiclePassTest : VehiclePassSupport() {
             { assertFalse(gate.hasSafetyPanel(), "Bước 4: khối thay cho giám sát 3 bước") },
             { assertDevText("SF_TCVEH_EN_UNREGISTERED", block.lines, 4, "chữ khối biển số chưa đăng ký") },
         )
-        assertRecent(unknown, 5, AMBER_TAG)
+        assertRecent(5, AMBER_TAG)
 
         gate.openRegistration()
         assertTrue(registration.waitForForm(OPEN_LIMIT), "Bước 6: tab Manual Registration mở")
@@ -258,8 +255,7 @@ class VehiclePassTest : VehiclePassSupport() {
 
         vehicle.openTab(Tab.VERIFICATION)
         boxes(8)
-        val next = pass(plate, 8, "pass-2", FULL_PASS)
-        assertTrue(within5s(next) { gate.step(Step.ISOLATION)?.lines?.any { "2m 10s" in it } == true }, "Bước 9: cách ly thực tế 2m 10s")
+        val next = pass(area, plate, 8, "pass-2", FULL_PASS, stepShows(Step.ISOLATION, "2m 10s", 9), sameVehicle = true)
         assertStep(Step.PREWASH, Outcome.PASSED, 9)
         assertStep(Step.DISINFECTION, Outcome.PASSED, 9, "1m 05s")
         assertStep(Step.ISOLATION, Outcome.PASSED, 9, "2m 10s")
@@ -288,10 +284,10 @@ class VehiclePassTest : VehiclePassSupport() {
         chooseZone(area)
         tickOnly(area, *drawn.toTypedArray())
         keepStopped(area)
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         drawn.forEach { assertTrue(waitRunning(it, true, 1), "Bước 1: pipeline của $it chạy") }
-        val pass = pass(plate, 2, "pass", "Xe đã hết hạn đăng ký, không phun. Xác nhận lúc phiên đóng")
-        assertTrue(within5s(pass) { gate.plateTag("Not Whitelisted") != null }, "Bước 3: nhãn Not Whitelisted")
+        val pass = pass(area, plate, 2, "pass", "Xe đã hết hạn đăng ký, không phun. Xác nhận lúc phiên đóng",
+            Live("Bước 3: nhãn Not Whitelisted") { gate.plateTag("Not Whitelisted") != null })
         assertEquals(true, gate.plateTag("Not Whitelisted")?.color?.isRed, "Bước 3: nhãn Not Whitelisted màu đỏ")
         val row = topRow(area, pass, 4)
         assertRow(row, 4, mapOf(VehicleLogPage.DECISION to "Denied", VehicleLogPage.COMPLIANCE to "Not Performed"))
@@ -316,11 +312,9 @@ class VehiclePassTest : VehiclePassSupport() {
         assertTrue(vehicle.waitUntil { EventResponseSpec.count(unread()) == 0 && layout.bellBadgeText() == null }, "Bước 1: số chưa đọc về 0")
         assertEquals("{\"count\":0}", unread().body.filterNot(Char::isWhitespace), "Bước 1: body")
         bell.toggle()
-        returnToGate(2)
-        if (gate.selectedZone() != area.zone) chooseZone(area, 2)
+        returnToGate(area, 2)
 
-        val good = pass(plate, 2, "pass-1", FULL_PASS)
-        assertTrue(within5s(good) { gate.step(Step.ISOLATION)?.lines?.any { "2m 10s" in it } == true }, "Bước 2: khối giám sát hiện lượt $plate")
+        val good = pass(area, plate, 2, "pass-1", FULL_PASS, stepShows(Step.ISOLATION, "2m 10s", 2))
         Step.entries.forEach { assertStep(it, Outcome.PASSED, 2) }
         assertCompliance("Passed", 2)
         entryOf(area, good, 2)
@@ -328,8 +322,8 @@ class VehiclePassTest : VehiclePassSupport() {
         assertNoEvent(good, 4)
         assertTrue(newEvents(4) <= newBefore, "Bước 4: box New Events không tăng")
 
-        val bad = pass(unknown, 5, "pass-2", "Biển chưa đăng ký, có phun 30 giây. Xác nhận lúc phiên đóng")
-        assertTrue(within5s(bad) { layout.bellBadgeText() == "1" }, "Bước 6: chuông hiện số 1 trong 5 giây")
+        val bad = pass(area, unknown, 5, "pass-2", "Biển chưa đăng ký, có phun 30 giây. Xác nhận lúc phiên đóng",
+            Live("Bước 6: chuông hiện số 1") { layout.bellBadgeText() == "1" })
         entryOf(area, bad, 5)
         assertEvent(bad, 6, "Medium")
         assertAll(
@@ -352,15 +346,14 @@ class VehiclePassTest : VehiclePassSupport() {
         assertNotNull(badge, "Bước 1: badge có số")
         if (badge <= PAGE_SIZE) blocked(1, "nhật ký cần hơn $PAGE_SIZE lượt")
         val top = accessLog.firstRow()
-        val pass = pass(plate, 2, "pass", FULL_PASS)
-        val arrived = within5s(pass) {
+        val pass = pass(area, plate, 2, "pass", FULL_PASS, Live("Bước 3: lượt $plate ở dòng đầu, Decision Approved, không F5") {
             val row = accessLog.firstRow()
             row != top && row?.first(VehicleLogPage.PLATE) == plate && row.first(VehicleLogPage.DECISION) == "Approved"
-        }
-        assertTrue(arrived, "Bước 3: lượt $plate ở dòng đầu, Decision Approved trong 5 giây, không F5")
-        entryOf(area, pass, 3)
+        })
+        val entry = entryOf(area, pass, 3)
         val rows = accessLog.rows()
         assertAll(
+            { assertTrue(isRowOf(rows.first(), pass, entry), "Bước 3: dòng đầu đúng giờ của lượt vừa phát") },
             { assertEquals(badge + 1, accessLog.badgeCount(), "Bước 3: badge tăng 1") },
             { assertEquals(top?.cells, rows.getOrNull(1)?.cells, "Bước 3: chỉ có 1 dòng mới, dòng đầu cũ xuống dòng 2") },
             { assertEquals(PAGE_SIZE, rows.size, "Bước 4: trang đầu có 50 dòng") },
@@ -368,6 +361,7 @@ class VehiclePassTest : VehiclePassSupport() {
         assertTrue(accessLog.openNextPage(), "Bước 4: mở trang 2")
         val next = accessLog.rows()
         assertTrue(next.isNotEmpty() && next.none { row -> rows.any { it.cells == row.cells } }, "Bước 4: trang 2 có các lượt tiếp theo")
+        finishWithBlockers()
     }
 
     private companion object {

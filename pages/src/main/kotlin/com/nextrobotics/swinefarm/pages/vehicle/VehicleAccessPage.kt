@@ -70,7 +70,8 @@ class VehicleAccessPage(tab: Page? = null) : VehiclePanelPage(tab) {
     /** Chữ đang hiện trong trang, không gồm sidebar. */
     fun shownText(): String = content().innerText()
 
-    fun shows(text: String): Boolean = content().getByText(exactly(text)).filter(visible()).first().isVisible
+    /** Tìm trên cả trang vì thông báo và hộp thoại có thể nằm ngoài khối nội dung. */
+    fun shows(text: String): Boolean = page.getByText(exactly(text)).filter(visible()).first().isVisible
 
     fun hasButtonNamed(name: String): Boolean = content().button(exactly(name)).first().isVisible
 

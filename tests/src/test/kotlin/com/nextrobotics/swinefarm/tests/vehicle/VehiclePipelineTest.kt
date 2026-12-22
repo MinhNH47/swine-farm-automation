@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.Zone
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.ZoneType
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
@@ -136,14 +137,14 @@ class VehiclePipelineTest : VehicleTestSupport() {
         chooseZone(area)
         keepStopped(area)
         tickOnly(area, undrawn)
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         assertDevShown("SF_TCVEH_EN_NO_VEHICLE_ZONE", 1, "báo camera chưa có vùng phương tiện")
         assertFalse(vehicle.waitUntil(limit) { isRunning(undrawn, 1) }, "Bước 1: pipeline của $undrawn không được chạy")
         assertEquals(null, gate.runningFrame(), "Bước 1: không có khung xanh")
 
         tickOnly(area, first)
         assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 2: nút bật pipeline bấm được")
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(first, true, 3), "Bước 3: pipeline chạy trong thời gian khởi động tối đa")
         assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 4: có khung xanh")
         val frame = gate.runningFrame()
@@ -154,7 +155,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertColor("#F0FDF4", frame.paint.background, "Bước 4: nền khung") },
             { assertColor("#B9F8CF", frame.paint.border, "Bước 4: viền khung") },
             { assertColor("#016630", frame.paint.color, "Bước 4: chữ khung") },
-            { assertTrue(frame.lines.any { first in it && Regex("""\b1\b""").containsMatchIn(it) }, "Bước 4: dòng phụ ghi 1 camera $first") },
+            { assertTrue(frame.lines.any { first in it } && showsCount(frame.lines, area, 1), "Bước 4: dòng phụ ghi 1 camera $first") },
             { assertDevText("SF_TCVEH_EN_RUNNING_ONE", frame.lines.take(1), 4, "chữ pipeline đang theo dõi camera này") },
             { assertEquals(false, gate.startZone()?.enabled, "Bước 4: nút bật mờ") },
             { assertColor("#4A5565", stop.paint.background, "Bước 4: nền nút tắt") },
@@ -175,6 +176,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil { gate.runningFrame() == null && gate.zoneCanBeChanged() }, "Bước 8: khung xanh mất, Zone chọn lại được")
         finishWithBlockers()
     }
+
+    /** [count] đứng riêng trong [lines], không tính số nằm trong mã camera. */
+    private fun showsCount(lines: List<String>, area: Gate, count: Int): Boolean =
+        lines.any { line -> Regex("""\b$count\b""").containsMatchIn(area.codes.fold(line) { text, code -> text.replace(code, "") }) }
 
     private fun assertStillRunning(area: Gate, camera: String, after: String) {
         assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 6: $camera vẫn chạy sau $after")
@@ -197,11 +202,11 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertEquals(listOf(true, true, false), area.codes.map { gate.camera(it)?.checked }, "Bước 1: 2 camera được tick")
         assertButton(gate.startZone()?.text, "Start pipeline for zone (2)", 2)
         keepStopped(area)
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(first, true, 2) && waitRunning(second, true, 2), "Bước 2: cả 2 camera chạy")
         assertTrue(vehicle.waitUntil { gate.runningFrame()?.lines?.any { first in it && second in it } == true }, "Bước 3: khung xanh ghi mã 2 camera")
         assertAll(
-            { assertTrue(gate.runningFrame()?.lines.orEmpty().any { Regex("""\b2\b""").containsMatchIn(it) }, "Bước 3: khung xanh ghi 2 camera") },
+            { assertTrue(showsCount(gate.runningFrame()?.lines.orEmpty(), area, 2), "Bước 3: khung xanh ghi 2 camera") },
             { assertTrue(gate.hasPerCameraSection(), "Bước 3: có mục Per camera") },
             { listOf(first, second).forEach { code ->
                 val row = gate.perCamera(code)
@@ -223,12 +228,12 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertTrue(waitRunning(first, true, 4), "Bước 4: $first vẫn chạy") },
         )
         assertButton(gate.perCameraButton(second)?.text, "Start pipeline for this camera", 5)
-        gate.pressPerCamera(second)
+        issueStart { gate.pressPerCamera(second) }
         assertTrue(waitRunning(second, true, 5), "Bước 5: $second chạy lại")
-        gate.setCamera(third, true)
+        issueStart { gate.pressCamera(third) }
         assertTrue(waitRunning(third, true, 6), "Bước 6: $third được thêm vào pipeline")
         assertTrue(vehicle.waitUntil { gate.stopZone()?.text == "Stop pipeline for zone (3)" }, "Bước 6: nút tắt ghi 3 camera")
-        gate.setCamera(third, false)
+        gate.pressCamera(third)
         assertTrue(waitRunning(third, false, 7), "Bước 7: $third bị gỡ khỏi pipeline")
         assertTrue(vehicle.waitUntil { gate.stopZone()?.text == "Stop pipeline for zone (2)" }, "Bước 8: nút tắt ghi 2 camera")
         gate.pressStopZone()
@@ -291,7 +296,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         )
 
         keepStopped(area)
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(camera, true, 8), "Bước 8: pipeline của $camera chạy")
         openZones(camera, 8)
         zoneDialog.dragVertex(0, DRAG, DRAG)
@@ -308,7 +313,11 @@ class VehiclePipelineTest : VehicleTestSupport() {
         }
         saveZones(9)
         val restored = zonesOf(camera, 9)
-        assertEquals(original.map { it.type to it.points.size }.toSet(), restored.map { it.type to it.points.size }.toSet(), "Bước 9: vùng về như ban đầu")
+        assertEquals(original.size, restored.size, "Bước 9: số vùng về như ban đầu")
+        original.forEach { zone ->
+            assertTrue(restored.any { it.type == zone.type && (zone.name == null || it.name == zone.name) && isClose(percent(zone), percent(it)) },
+                "Bước 9: vùng ${zone.name ?: zone.type} về như ban đầu")
+        }
         gate.pressStopZone()
         assertTrue(waitRunning(camera, false, 9), "Bước 9: pipeline dừng")
         finishWithBlockers()
@@ -329,8 +338,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
         if (zone.points.all { (x, y) -> x <= 1 && y <= 1 }) zone.points.map { (x, y) -> x * 100 to y * 100 } else zone.points
 
     private fun assertClose(expected: List<Pair<Double, Double>>, actual: List<Pair<Double, Double>>, what: String) =
-        assertTrue(expected.size == actual.size && expected.zip(actual).all { (a, b) -> abs(a.first - b.first) <= 1 && abs(a.second - b.second) <= 1 },
-            "$what, đang là $actual")
+        assertTrue(isClose(expected, actual), "$what, đang là $actual")
+
+    private fun isClose(expected: List<Pair<Double, Double>>, actual: List<Pair<Double, Double>>): Boolean =
+        expected.size == actual.size && expected.zip(actual).all { (a, b) -> abs(a.first - b.first) <= 1 && abs(a.second - b.second) <= 1 }
 
     @Test
     @Tag("TCVEH_024") @Tag("SecurityPermissionCase")
@@ -338,6 +349,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
     fun TCVEH_024() {
         requireDefaultOperator()
         val area = gateOf(GateSet.THREE_CAMERAS)
+        startLimit()
         val camera = area.codes.first()
         val seconds = disinfectionSeconds(area, 1)
         if (seconds == FORBIDDEN_SECONDS) blocked(1, "khu vực đang đặt sẵn $FORBIDDEN_SECONDS giây, không phân biệt được request bị từ chối")
@@ -363,20 +375,20 @@ class VehiclePipelineTest : VehicleTestSupport() {
         keepDisinfection(area, seconds)
         keepZones(camera)
         val writes = writesDuring {
-            gate.pressStartZone()
+            issueStart { gate.pressStartZone() }
             gate.pressStopZone()
             gate.pressSaveDuration(Duration.DISINFECTION)
             gate.pressDefaultDuration(Duration.DISINFECTION)
             gate.pressDraw(camera)
-            if ("pipeline từng camera" in buttons) gate.pressPerCamera(camera)
+            if ("pipeline từng camera" in buttons) issueStart { gate.pressPerCamera(camera) }
         }
         assertAll(
             { assertEquals(emptyList<String>(), writes, "Bước 4: bấm nút không gửi request") },
             { assertFalse(dialog.isOpen(), "Bước 4: hộp Draw zone không mở") },
         )
         val values = mapOf("areaId" to area.areaId, "cameraId" to camera)
-        devCall("SF_TCVEH_API_START", 5, values)?.let { assertForbidden(it, 5, "API bật pipeline") }
-        assertFalse(isRunning(camera, 6, Role.OPERATOR), "Bước 6: $camera không chạy")
+        devCall("SF_TCVEH_API_START", 5, values)?.let { call -> issueStart { assertForbidden(call, 5, "API bật pipeline") } }
+        assertEquals(PipelineState.STOPPED, pipeline(camera, 6, Role.OPERATOR), "Bước 6: $camera không chạy")
         devCall("SF_TCVEH_API_SAVE_DISINFECTION", 7, values + ("seconds" to FORBIDDEN_SECONDS.toString()))?.let { assertForbidden(it, 7, "API lưu thời gian khử trùng") }
         assertEquals(seconds, disinfectionSeconds(area, 8, Role.OPERATOR), "Bước 8: thời gian khử trùng giữ nguyên")
         val raw = VehicleGateSpec.rawZones(api { zones(camera) }) ?: blocked(9, "không đọc được vùng của camera")

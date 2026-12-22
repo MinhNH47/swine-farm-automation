@@ -100,6 +100,8 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     fun setCamera(code: String, checked: Boolean) = checkbox(cameraRow(code)).setChecked(checked)
 
     /** Bấm ô tick mà không chờ trạng thái đổi: khi pipeline đang chạy web thêm hoặc gỡ camera trước. */
+    fun pressCamera(code: String) = press(checkbox(cameraRow(code)))
+
     fun textColorInCamera(code: String, text: String): CssColor.Rgba? =
         cameraRow(code).getByText(text).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
@@ -261,14 +263,18 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     fun refreshIconColor(): CssColor.Rgba? =
         refreshButton().locator("svg").takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
-    /** Bấm làm mới; null khi web không gửi request nhật ký. */
+    /** Bấm làm mới rồi đọc response của request gửi ngay sau lần bấm; null khi web không gửi request nhật ký. */
     fun refreshRecent(): Refresh? {
-        val response = try {
-            page.waitForResponse({ NetworkRecorder.pathOf(it.url()) == LOG_PATH }) { refreshButton().click() }
+        val request = try {
+            page.waitForRequest(
+                { NetworkRecorder.pathOf(it.url()) == LOG_PATH },
+                Page.WaitForRequestOptions().setTimeout(REFRESH_WINDOW),
+            ) { refreshButton().click() }
         } catch (_: TimeoutError) {
             return null
         }
-        val query = response.url().substringAfter('?', "").split('&')
+        val response = request.response() ?: return null
+        val query = request.url().substringAfter('?', "").split('&')
         return Refresh(
             query.firstOrNull { it.startsWith("areaId=") }?.substringAfter('=')
                 ?.let { URLDecoder.decode(it, Charsets.UTF_8) },
@@ -330,6 +336,7 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
         const val NO_RESULT_NOTE = "Nothing appears here until the disinfection service reports a vehicle at the selected gate. " +
             "A plate read is what the guard acts on, so this panel never fills itself in."
         const val CAMERAS_TITLE = "Cameras in this area"
+        private const val REFRESH_WINDOW = 1_000.0
         private const val LOG_PATH = "/api/vehicle-access/log"
         private val DRAW = exactly("Draw zone", "Vẽ vùng")
         private val SAVE = exactly("Save", "Lưu")

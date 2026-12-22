@@ -15,7 +15,7 @@ object VehicleLogSpec {
         val decision: String? get() = fields.firstText("decision")
         val compliance: String? get() = fields.firstText("compliance", "complianceStatus")?.let(::normalized)
 
-        /** null khi API không cho biết xe đã đăng ký hay chưa. */
+        /** null khi API không cho biết. `whitelisted` không dùng được: xe hết hạn đã đăng ký nhưng không còn trong danh sách cho phép. */
         val registered: Boolean? get() = REGISTERED_KEYS.firstNotNullOfOrNull { key ->
             fields.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
         }
@@ -38,12 +38,13 @@ object VehicleLogSpec {
     fun total(result: ApiResult): Int? =
         listOf("total", "totalItems", "totalCount").firstNotNullOfOrNull { ResponseSpec.integerField(result.json, it) }
 
-    private val REGISTERED_KEYS = listOf("registered", "whitelisted", "isRegistered", "isWhitelisted")
+    private val REGISTERED_KEYS = listOf("registered", "isRegistered")
 }
 
 /** Thời gian khử trùng, trạng thái pipeline và vùng vẽ của khu vực cổng. */
 object VehicleGateSpec {
     enum class ZoneType { VEHICLE, ALGORITHM }
+    enum class PipelineState { RUNNING, STOPPED, CHANGING }
     data class Zone(val type: ZoneType, val name: String?, val points: List<Pair<Double, Double>>)
 
     /** Giây khử trùng đang áp dụng; null khi chưa nhận ra trường. */
@@ -54,12 +55,18 @@ object VehicleGateSpec {
             .mapNotNull { ResponseSpec.integerField(source, it) }.distinct().singleOrNull()
     }
 
-    /** null khi chưa nhận ra trường trạng thái. */
-    fun isRunning(result: ApiResult): Boolean? {
+    /** null khi chưa nhận ra trường hoặc giá trị trạng thái. */
+    fun pipelineState(result: ApiResult): PipelineState? {
         val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         val source = root.objectAt("data") ?: root
-        source.get("running")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.let { return it.asBoolean }
-        return source.firstText("state", "status")?.lowercase()?.let { it == "running" }
+        source.get("running")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+            ?.let { return if (it.asBoolean) PipelineState.RUNNING else PipelineState.STOPPED }
+        return when (source.firstText("state", "status")?.lowercase()) {
+            "running" -> PipelineState.RUNNING
+            "stopped", "not_running", "idle", "off" -> PipelineState.STOPPED
+            "starting", "stopping", "restarting" -> PipelineState.CHANGING
+            else -> null
+        }
     }
 
     /** null khi API không trả danh sách vùng hoặc có vùng chưa nhận ra tọa độ. */

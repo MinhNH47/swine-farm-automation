@@ -52,7 +52,7 @@ class VehicleMobileTest : VehicleTestSupport() {
             { assertNoScroll(1) },
         )
         keepStopped(area)
-        gate.pressStartZone()
+        issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(camera, true, 2), "Bước 2: pipeline bật")
         assertTrue(vehicle.waitUntil { gate.stopZone()?.enabled == true }, "Bước 2: nút tắt bấm được")
         gate.pressStopZone()

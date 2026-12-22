@@ -314,13 +314,15 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil { rowsMatch() }, "Bước 3, 4: 5 dòng mới nhất ở trên, có biển số, ngày trên giờ dưới, khớp API")
         assertAll(gate.recentRows().zip(expected).flatMapIndexed { index, (row, entry) ->
             val tag = when {
-                entry.registered == false || entry.compliance == "Not Performed" -> AMBER_TAG
+                entry.registered == false -> AMBER_TAG
                 entry.compliance == "Passed" -> GREEN_TAG
-                else -> RED_TAG
+                entry.compliance == "Failed" -> RED_TAG
+                else -> null
             }
+            if (tag == null) block("Bước 3 dòng ${index + 1}: API không cho biết xe đã đăng ký hay chưa, hoặc xe đã đăng ký không có kết quả khử trùng")
             listOf(
                 Executable { assertTrue(row.hasImage, "Bước 3: dòng ${index + 1} có ảnh thu nhỏ") },
-                Executable { assertPaint(tag, row.badgePaint, "Bước 3: nhãn kết quả dòng ${index + 1}") },
+                Executable { if (tag != null) assertPaint(tag, row.badgePaint, "Bước 3: nhãn kết quả dòng ${index + 1}") },
                 Executable {
                     val description = row.lines.filterNot { it == entry.plate || it == row.badge || it.matches(DATE_TEXT) || it.matches(CLOCK_TEXT) }
                     assertTrue(description.isNotEmpty(), "Bước 3: dòng ${index + 1} có mô tả")
@@ -328,12 +330,15 @@ class VehicleVerificationTest : VehicleTestSupport() {
             )
         })
         assertDevShown("SF_TCVEH_EN_RECENT_LABELS", 3, "nhãn đạt, không đạt, chưa đăng ký")
-        val refresh = gate.refreshRecent()
-        assertNotNull(refresh, "Bước 5: Refresh gửi GET /api/vehicle-access/log")
-        assertAll(
-            { assertEquals(area.areaId, refresh.areaId, "Bước 5: areaId của request") },
-            { assertEquals(200, refresh.status, "Bước 5: HTTP status") },
-        )
+        // Bấm hai lần: request tự cập nhật của trang khó trùng cả hai lần nên không làm nút hỏng thành đạt.
+        repeat(2) {
+            val refresh = gate.refreshRecent()
+            assertNotNull(refresh, "Bước 5: Refresh gửi GET /api/vehicle-access/log")
+            assertAll(
+                { assertEquals(area.areaId, refresh.areaId, "Bước 5: areaId của request") },
+                { assertEquals(200, refresh.status, "Bước 5: HTTP status") },
+            )
+        }
         finishWithBlockers()
     }
 
@@ -393,8 +398,19 @@ class VehicleVerificationTest : VehicleTestSupport() {
         zoneDialog.chooseType(Type.ALGORITHM)
         SPRAY_TRIANGLE.forEach { (x, y) -> zoneDialog.addPoint(x, y) }
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: vùng thuật toán có 3 đỉnh")
+        (2..4).forEach { assertColor(SPRAY_COLOR, zoneDialog.vertexColor(it), "Bước 6: đỉnh vùng thuật toán") }
         zoneDialog.undoLastPoint()
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 4 }, "Bước 6: bỏ đỉnh cuối")
+        // TC không khép vùng thuật toán; khép thêm để thấy viền và nhãn nêu ở Data input trước khi xóa.
+        SPRAY_TRIANGLE.last().let { (x, y) -> zoneDialog.addPoint(x, y) }
+        assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: thêm lại đỉnh thứ 3")
+        zoneDialog.closeShapeAt(2)
+        assertTrue(vehicle.waitUntil { zoneDialog.shapes().size == 2 }, "Bước 6: vùng thuật toán khép")
+        val spray = zoneDialog.shapes().last()
+        assertAll(
+            { assertColor(SPRAY_COLOR, spray.stroke, "Bước 6: viền vùng thuật toán") },
+            { assertColor("#009966", spray.labelBackground, "Bước 6: nền nhãn vùng thuật toán") },
+        )
         val listed = zoneDialog.zoneRows().size
         assertEquals(2, listed, "Bước 7: danh sách có 2 vùng trước khi xóa")
         zoneDialog.deleteZone(1)
@@ -424,8 +440,12 @@ class VehicleVerificationTest : VehicleTestSupport() {
             { assertEquals(Tab.entries.map { it.vi }, vehicle.tabs().map { it.text }, "Bước 2: 3 tab") },
         )
         chooseZone(area, 3)
-        if (gate.zoneCanBeChanged()) tickOnly(area, first)
-        assertDevText("SF_TCVEH_VI_ONE_SELECTED", listOfNotNull(gate.cameraField()?.text), 3, "ô Camera khi chọn 1/3")
+        if (gate.zoneCanBeChanged()) {
+            tickOnly(area, first)
+            assertDevText("SF_TCVEH_VI_ONE_SELECTED", listOfNotNull(gate.cameraField()?.text), 3, "ô Camera khi chọn 1/3")
+        } else {
+            block("Bước 3 cần pipeline chưa chạy để chọn đúng 1 trong 3 camera")
+        }
         assertAll(
             { Panel.entries.forEach { assertTrue(gate.hasTitle(it, it.vi), "Bước 4: tiêu đề ${it.vi}") } },
             { assertTrue(gate.hasZoneLabel("Khu vực quan sát"), "Bước 4: nhãn Khu vực quan sát") },
@@ -460,6 +480,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
             Box.UNKNOWN to ("#D08700" to "#FEFCE8"),
         )
         const val RECENT_LIMIT = 5
+        const val SPRAY_COLOR = "#10B981"
         const val DRAG = 20.0
         const val DRAG_TOLERANCE = 3.0
         val ZONE_COUNT = Regex("""· \d+ zones?$""")

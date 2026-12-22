@@ -1,4 +1,6 @@
 # Review TCVEH_001_052
+Lượt mới nhất: [lượt 2](#lượt-2), commit `e16b1c3`, 22/12/2026, **Cần sửa** (còn R17–R19). Phần dưới đây là nội dung lượt 1.
+
 Commit: `1c15d7c` (code `94134c0`, gốc `500185d`) · Ngày: 22/12/2026 · Kết luận: **Cần sửa**
 
 Đọc độc lập `A447:I498` tab Testcases và toàn bộ diff. Chưa chạy ca nào trên web vì chưa có yêu cầu chạy, nên các lỗi dưới đây suy ra từ code, chưa tái hiện trên trình duyệt. 52 mã khớp cột A. Tên hàm, tag TC_ID, tag loại kịch bản và tiền tố DisplayName khớp nhau.
@@ -84,3 +86,67 @@ Viết tắt: `VTS` = VehicleTestSupport.kt, `VPS` = VehiclePassSupport.kt.
 ## Việc tiếp theo cho topic code
 
 Sửa theo thứ tự R1, R2, R6, R7 (an toàn môi trường), R3, R4, R5 (đạt sai), rồi R8–R16. Cập nhật bàn giao cho R8 và R15, chạy lại compile, dry-run, secretScan rồi gửi commit mới để review lại. Chưa chạy các ca có bật pipeline trên web trước khi sửa R1, R2, R6.
+
+## Lượt 2
+
+Commit: `e16b1c3` (code sửa `0a4adb4`) · Ngày: 22/12/2026 · Kết luận: **Cần sửa**
+
+Đọc `git diff 4dd127e e16b1c3` và kiểm lại từng tình huống trên code. 16 lỗi lượt 1 đã xử lý. Bản sửa còn hai lỗi Trung bình và một lỗi Thấp. Chưa chạy ca nào trên web.
+
+### Kết quả chạy lượt 2
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `clean compileTestKotlin --no-build-cache --rerun-tasks` | Đạt, exit 0, không có cảnh báo |
+| Dry-run `*tests.vehicle*` | Đạt, exit 0, 52 mã, mỗi mã một lần |
+| Dry-run toàn project | Đạt, exit 0, 338 ca |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| `git diff --check` từ `4dd127e` và từ `500185d` | Đạt, exit 0 |
+
+### Trạng thái R1–R16
+
+| Mã | Trạng thái | Bằng chứng trên code |
+|---|---|---|
+| R1 | Đã xử lý | `keepStopped` theo dõi tới hết hạn của lệnh bật cuối. Mọi lệnh bật trên khu vực thật đều qua `issueStart`. Còn trường hợp giá trị lạ, xem R17 |
+| R2 | Đã xử lý | `pipelineState` có ba nhóm giá trị, giá trị khác thành Blocked |
+| R3 | Đã xử lý | Nhật ký và Recent results so cả giờ. Khối không có giờ được kiểm trước khi phát. Còn khe hở về thời điểm kiểm, xem R18 |
+| R4 | Đã xử lý | `assertLive` dùng một hạn chung, quá hạn thì Blocked phần đo |
+| R5 | Đã xử lý | Dùng path của nút Save, chỉ khi là PATCH. Bỏ 401, 404, 405 |
+| R6 | Đã xử lý | `showZone` chờ khôi phục khu vực, teardown chờ nút bấm được |
+| R7 | Đã xử lý | 024 gọi `startLimit()` ở đầu |
+| R8 | Đã xử lý | 041 đọc nhãn chính sách trước khi tạo file, bàn giao đã bổ sung |
+| R9 | Đã xử lý | Bắt request trong 1 giây sau click, làm hai lần. Request tự cập nhật cách 5 giây khó trùng cả hai lần |
+| R10 | Đã xử lý | Điều kiện dữ liệu nằm ngoài `assertAll`. Các lời gọi API trong `assertAll` xem ở góp ý |
+| R11 | Đã xử lý | Khu vực đang chạy thì không chọn lại Zone, bước 3 ghi Blocked |
+| R12 | Đã xử lý | Chờ chữ hiện và tìm trên cả trang. 035 đọc thông báo ngay sau khi bấm |
+| R13 | Đã xử lý | So cổng, điện thoại, Valid from và nhóm chính sách. Thiếu trường thì Blocked |
+| R14 | Đã xử lý | Chỉ dùng trường đăng ký |
+| R15 | Đã xử lý | Kiểm màu đỉnh, viền và nhãn. Cách chờ vùng khép xem R19 |
+| R16 | Đã xử lý | API so biển bỏ dấu, lượt thiếu giờ thì Blocked |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R17 | Trung bình | Luồng | `VehicleTestSupport.kt:360-369`, `showZone` | 009, 010, 019, 023, 024, 051, 052 | Teardown dùng chung `pipeline()`, hàm này dừng bằng `blocked` khi gặp giá trị lạ. Teardown thoát trước khi bấm tắt, nên pipeline test đã bật vẫn chạy. Lỗi có hiện trong báo cáo nhưng môi trường không được trả lại. | Khu vực ban đầu là "stopped". Sau Start, API trả "active" hoặc "error": test Blocked, teardown đọc lại cùng giá trị và dừng ngay. | Trong teardown, coi mọi giá trị khác STOPPED, kể cả chưa nhận ra, là cần tắt. Vẫn mở trang, bấm tắt, rồi mới báo giá trị lạ. `showZone` cũng không được dừng vì giá trị lạ khi đang trả lại môi trường. |
+| R18 | Trung bình | Logic | `VehiclePassSupport.kt:90-101` | 003, 013–020 | Điều kiện "còn sai trước khi phát lượt" được đọc một lần, ngay sau khi 5 box có số. Khối kết quả biển số có thể chưa tải xong lúc đó. | Trang vừa mở, khối biển số còn trống nên qua kiểm trước. Kết quả lượt cũ của cùng xe hiện ra trong lúc chờ dev. `assertLive` thấy đúng ngay: 013 bước 3, 020 bước 2 đạt dù lượt mới chưa lên màn hình. | Chờ khối biển số ổn định (có biển số hoặc câu "No recognition result yet") trước khi kiểm. Kiểm lại ngay sau khi ghi tệp ready, trước khi dev phát lượt. |
+| R19 | Thấp | Chạy | `VehicleVerificationTest.kt:408` | 022 | Chờ đúng 2 `polygon`, trong khi vùng phương tiện chỉ còn 2 đỉnh sau bước 5. | Web không vẽ `polygon` cho vùng 2 đỉnh: chỉ có 1 hình và ca fail sai, dù vùng thuật toán đã khép đúng. Bước này do bản sửa thêm, TC không có. | Chờ có hình mang màu viền `#10B981` rồi kiểm chính hình đó, không phụ thuộc tổng số hình. |
+
+### Góp ý lượt 2
+
+- 047 bước 6: PATCH chỉ gửi biển số. Nếu API đòi đủ trường và trả 400 vì thiếu trường khác, ca vẫn đạt. Khi chạy thật nên xem body lỗi có nói về biển số không, hoặc gửi lại body của Save và chỉ đổi biển.
+- 041, 042 bước 6: cổng so với giá trị trong file. API trả mã cổng thay vì tên thì ca fail sai.
+- Trong `assertAll` vẫn còn lời gọi có thể Blocked, như `whitelist(5)` ở 043, 047 và `waitRunning` ở 010. API phân trang hoặc trả giá trị lạ sẽ thành Fail.
+- 021: API không có trường đăng ký và xe chưa đăng ký có compliance "Failed" thì ca chờ nhãn đỏ. Nên Blocked mỗi khi `registered` là null.
+- 013–016, 020 dùng chung một xe, nên chạy liền nhau sẽ Blocked nếu không có xe khác xen giữa. Cần ghi rõ thứ tự phát cho dev.
+
+Các góp ý lượt 1 không sửa đều có lý do chấp nhận được: `limit=200` cần để tìm lượt theo giờ, Excel kiểm tay, 033 và 034 đã kiểm danh sách xe, SecretScan là file dùng chung. Riêng 047 bước 3 vẫn là điểm phải xem ở lượt chạy đầu.
+
+### Chưa kiểm được
+
+- Chưa có Pass, Fail trên web và chưa phân biệt được flaky.
+- Giả định DOM, API của lượt 1 vẫn còn. Thêm: bộ giá trị camera-state, thứ tự `circle` và `polygon` trong khung vẽ, `polygon` của vùng 2 đỉnh, phương thức của nút Save, giờ trên Recent results có trùng giờ API không.
+
+### Việc tiếp theo cho topic code
+
+Sửa R17 trước khi chạy ca có bật pipeline, R18 trước khi chạy đợt 4, R19 trước khi chạy 022. Các ca không bật pipeline ở đợt 1, 2 không bị ba lỗi này chặn, trừ 022.

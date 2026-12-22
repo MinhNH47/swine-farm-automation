@@ -148,6 +148,49 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
         val dot = badgeDot(badge).filter(Locator.FilterOptions().setVisible(true)).first()
         return dot.isVisible && dot.evaluate("e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })") == true
     }
+    private fun closeButton() = modal().locator("button:has(svg.lucide-x)")
+    fun closeWithX() = closeButton().click()
+    fun clickOutside() = page.mouse().click(2.0, 2.0)
+    fun modalPosition(): Double? = (modal().locator("video").first().takeIf { it.isVisible }
+        ?.evaluate(PLAYBACK_POSITION) as? Number)?.toDouble()
+
+    fun modalFits(): Boolean = modal().evaluate("""e => {
+        const r = e.getBoundingClientRect();
+        return r.top >= -1 && r.left >= -1 && r.right <= innerWidth + 1 &&
+            r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1;
+    }""") == true
+
+    private fun modalLabel(text: String) = modal().getByText(text, Locator.GetByTextOptions().setExact(true)).first()
+    fun modalLabelBox(text: String) = visibleBox(modalLabel(text))
+    fun modalLabelColor(text: String) = colorOf(modalLabel(text), "color")
+    fun modalCloseBox() = visibleBox(closeButton())
+    fun modalVideoBox() = visibleBox(modal().locator("video").first())
+    fun darkBackdrop(): Boolean = page.evaluate("""() => {
+        const e = document.elementFromPoint(2,2);
+        if (!e) return false;
+        const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number);
+        return !!c && c.slice(0,3).every(v => v < 90) && (c[3] ?? 1) > 0;
+    }""") == true
+
+    private fun cameraCells(id: String) = table().locator("tbody tr").filter(
+        Locator.FilterOptions().setHas(page.getByText(id, Page.GetByTextOptions().setExact(true))),
+    ).locator("td")
+    private fun eye(id: String) = cameraCells(id).nth(4).locator("button:has(svg.lucide-eye)")
+    fun openListCamera(id: String) = eye(id).click()
+    fun hasEye(id: String): Boolean = eye(id).isVisible
+    fun zoneLines(id: String): List<String> = cameraCells(id).nth(1).innerText().lines().map(String::trim)
+    fun statusDot(id: String) = colorOf(cameraCells(id).nth(2).locator(".rounded-full").first(), "background-color")
+    fun fixedWidthId(id: String): Boolean = cameraCells(id).first().evaluate(
+        """e => [e, ...e.querySelectorAll('*')].some(t => /mono/i.test(getComputedStyle(t).fontFamily))""",
+    ) == true
+    fun headerColors() = table().getByRole(AriaRole.COLUMNHEADER).all().map { colorOf(it, "color") }
+    fun tableScrollable(): Boolean = table().evaluate("""table => {
+        for(let e=table.parentElement;e && e!==document.body;e=e.parentElement) {
+            if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth>e.clientWidth) return true;
+        }
+        return false;
+    }""") == true
+
     fun closeModal() = page.keyboard().press("Escape")
 
     fun tableVisible(): Boolean = table().isVisible

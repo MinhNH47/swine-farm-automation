@@ -28,10 +28,50 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     fun isOpen(): Boolean = title().isVisible
 
     fun fillBasics(fixture: CameraFixture) {
-        field(NAME).fill(fixture.name)
-        field(ID).fill(fixture.id)
-        field(ZONE).selectOption(SelectOption().setLabel(fixture.zone))
-        field(VENDOR).fill(fixture.vendor)
+        fillBasics(Basics(fixture.name, fixture.id, fixture.zone, fixture.vendor))
+    }
+
+    data class Basics(val name: String, val id: String, val zone: String, val vendor: String)
+
+    fun fillBasics(data: Basics) {
+        field(NAME).fill(data.name)
+        field(ID).fill(data.id)
+        field(ZONE).selectOption(SelectOption().setLabel(data.zone))
+        field(VENDOR).fill(data.vendor)
+    }
+
+    fun basics(): Basics = Basics(field(NAME).inputValue(), field(ID).inputValue(),
+        field(ZONE).locator("option:checked").innerText().trim(), field(VENDOR).inputValue())
+
+    fun changeId(value: String) = field(ID).fill(value)
+    fun changeName(value: String) = field(NAME).fill(value)
+    fun infoVisible(): Boolean = field(ID).isVisible && field(NAME).isVisible
+    fun connectionsVisible(): Boolean = field(PROTOCOL).isVisible && field(IP).isVisible
+    fun validationVisible(text: String): Boolean = wizard().getByText(text, Locator.GetByTextOptions().setExact(true)).isVisible
+    fun idBorder() = colorOf(field(ID), "border-top-color")
+    fun nameBorder() = colorOf(field(NAME), "border-top-color")
+    fun completedStepColor() = colorOf(wizard().locator("svg[class*='lucide-check']").first(), "color")
+    fun footerButtons(): List<String> = wizard().locator("button:visible").allInnerTexts().map(String::trim).filter(String::isNotEmpty)
+    fun nextColor() = colorOf(button(NEXT), "background-color")
+    fun previous(label: String) = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).click()
+    fun cancel() = button(CANCEL).click()
+    fun ipValue(): String = field(IP).inputValue()
+    fun portValue(): String = field(PORT).inputValue()
+    fun enterIp(value: String) = field(IP).fill(value)
+    fun enterPort(value: String) = field(PORT).fill(value)
+    fun ipErrorVisible(text: String): Boolean = field(IP).locator("..").getByText(text).isVisible
+    fun protocols(): List<String> = field(PROTOCOL).locator("option").allInnerTexts().map(String::trim)
+    fun protocol(): String = field(PROTOCOL).locator("option:checked").innerText().trim()
+    fun selectProtocol(label: String) = field(PROTOCOL).selectOption(SelectOption().setLabel(label))
+    fun connectionLabels(): List<String> = wizard().locator("label:visible").allInnerTexts().map(String::trim)
+    private fun named(label: String) = field(Pattern.compile("^" + Pattern.quote(label) + "$"))
+    fun placeholder(label: String): String? = named(label).getAttribute("placeholder")
+    fun visibleField(label: String): Boolean = named(label).isVisible
+    fun enterField(label: String, value: String) = named(label).fill(value)
+    fun typeChannel(label: String, value: String): String {
+        val input = named(label)
+        input.pressSequentially(value)
+        return input.inputValue()
     }
 
     fun fillConnection(fixture: CameraFixture) {
@@ -87,8 +127,10 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         wizard().locator("label").filter(Locator.FilterOptions().setHasText(label))
             .locator("xpath=parent::*").locator("input,select")
 
-    private fun wizard(): Locator =
-        title().locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
+    private fun wizard(): Locator {
+        val dialog = page.getByRole(AriaRole.DIALOG)
+        return if (dialog.isVisible) dialog else title().locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
+    }
 
     private fun title(): Locator = page.getByText(TITLE, Page.GetByTextOptions().setExact(true))
 
@@ -106,7 +148,8 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         private val DELETE_CONFIRM = Pattern.compile("^(Delete|Confirm Delete)$")
         private val STATUS = Pattern.compile("^(Online|Offline)$", Pattern.CASE_INSENSITIVE)
         private val AI_STEP = Pattern.compile("^(AI Models|AI Model Selection|Select AI Models)$")
-        private val NAME = Pattern.compile("^Camera Name")
+        private val NAME = Pattern.compile("^Camera Name", Pattern.CASE_INSENSITIVE)
+        private val PROTOCOL = Pattern.compile("^Protocol")
         private val ID = Pattern.compile("^Camera ID")
         private val ZONE = Pattern.compile("^Zone")
         private val VENDOR = Pattern.compile("^Vendor")

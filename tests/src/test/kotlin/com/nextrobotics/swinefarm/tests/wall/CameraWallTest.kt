@@ -36,7 +36,6 @@ import java.time.LocalTime
 import kotlin.math.abs
 
 @Tag("TCWALL")
-@Tag("HappyCase")
 @Execution(ExecutionMode.SAME_THREAD)
 class CameraWallTest : AppTest() {
     override val captureSessionArtifacts = false
@@ -49,10 +48,11 @@ class CameraWallTest : AppTest() {
     private data class Counts(val total: Int, val online: Int, val alerts: Int, val offline: Int)
 
     @Test
-    @Tag("TCWALL_001")
+    @Tag("TCWALL_001") @Tag("HappyCase")
     @DisplayName("TCWALL_001 — Kiểm bố cục và số ô Camera Wall dạng lưới")
     fun TCWALL_001() {
         val fixture = prepare()
+        assertAdminMenu(1)
         val openedAt = System.nanoTime()
         navBar.clickMenu(CameraWallPage.TITLE_EN, settleMs = LIMIT_MS)
         assertTrue(within(openedAt) {
@@ -107,7 +107,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_002")
+    @Tag("TCWALL_002") @Tag("HappyCase")
     @DisplayName("TCWALL_002 — Kiểm chữ tiếng Việt và đổi ngôn ngữ tại Camera Wall")
     fun TCWALL_002() {
         val fixture = prepare()
@@ -163,7 +163,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_003")
+    @Tag("TCWALL_003") @Tag("HappyCase")
     @DisplayName("TCWALL_003 — Đối chiếu số camera giữa Camera Wall, Camera Management, Dashboard và API")
     fun TCWALL_003() {
         val fixture = prepare(statusStep = 2)
@@ -196,10 +196,11 @@ class CameraWallTest : AppTest() {
         assertEquals(counts.offline, managed[OFFLINE], "Bước 4: Box Offline")
 
         val dashboardNetwork = observeCurrentTab().network
+        dashboardNetwork.clear()
         dashboard.navigate(DashboardPage.PATH)
         val labels = DashboardPage.LABELS.take(2)
         assertTrue(dashboard.waitUntil {
-            dashboardNetwork.apiCalls().any { it.path == DashboardApiClient.PATH && it.status == 200 } &&
+            dashboardNetwork.apiCalls().any { it.method == "GET" && it.path == DashboardApiClient.PATH && it.status == 200 } &&
                 dashboard.metrics(labels).all { it != null }
         },
             "Bước 5: Dashboard có số tại Active Cameras và Offline Cameras")
@@ -211,7 +212,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_004")
+    @Tag("TCWALL_004") @Tag("HappyCase")
     @DisplayName("TCWALL_004 — Lọc Offline Only, With Alerts và All Cameras qua hai chế độ")
     fun TCWALL_004() {
         val fixture = prepare(statusStep = 6)
@@ -241,7 +242,7 @@ class CameraWallTest : AppTest() {
         if (counts.alerts > 0) assertTrue(wall.tableVisible(), "Bước 4: Hiện bảng camera có cảnh báo")
         val alertRows = wall.tableRows()
         assertEquals(counts.alerts, alertRows.size, "Bước 4: Số dòng bằng box With Alerts")
-        assertTrue(alertRows.all { it.alertIcon || it.alertText in ALERT_TEXT },
+        assertTrue(alertRows.all { it.alertIcon && it.alertText == ACTIVE_ALERT },
             "Bước 4: Mỗi dòng hiển thị dấu hiệu có cảnh báo")
 
         wall.selectFilter(ALL)
@@ -258,7 +259,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_005")
+    @Tag("TCWALL_005") @Tag("HappyCase")
     @DisplayName("TCWALL_005 — Kiểm màu Grid/List và giữ bộ lọc khi đổi chế độ")
     fun TCWALL_005() {
         val fixture = prepare()
@@ -287,7 +288,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_006")
+    @Tag("TCWALL_006") @Tag("HappyCase")
     @DisplayName("TCWALL_006 — Kiểm phát hình và đồng hồ Việt Nam của camera Online")
     fun TCWALL_006() {
         val fixture = prepare(statusStep = 6).online
@@ -330,7 +331,7 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_007")
+    @Tag("TCWALL_007") @Tag("HappyCase")
     @DisplayName("TCWALL_007 — Kiểm ô camera Offline, không phát hình hoặc mở khung lớn")
     fun TCWALL_007() {
         val fixture = prepare(statusStep = 5).offline
@@ -376,12 +377,194 @@ class CameraWallTest : AppTest() {
             "Bước 5: Mã fixture có trạng thái Offline")
     }
 
-    private fun prepare(statusStep: Int? = null): Fixture {
+    @Test
+    @Tag("TCWALL_011") @Tag("HappyCase")
+    @DisplayName("TCWALL_011 Xem lớn camera Online từ lưới và danh sách")
+    fun TCWALL_011() {
+        val camera = prepare().online
+        openWall()
+        assertTile(camera, 1)
+        openLarge(camera, 1, fromList = false, video = true)
+        checkLarge(camera, 2)
+        assertColor("#05DF72", wall.modalLabelColor(LIVE), "Bước 3: màu LIVE")
+        wall.closeWithX()
+        checkClosed(5, Mode.GRID)
+        wall.selectMode(Mode.LIST)
+        openLarge(camera, 5, fromList = true, video = true)
+        checkLarge(camera, 6)
+        wall.closeModal()
+        checkClosed(6, Mode.LIST)
+    }
+
+    @Test
+    @Tag("TCWALL_012") @Tag("EdgeCase")
+    @DisplayName("TCWALL_012 Đóng khung bằng X, nền tối và Esc giữ chế độ xem")
+    fun TCWALL_012() {
+        val camera = prepare().online
+        val console = observeCurrentTab().console
+        openWall()
+        assertTile(camera, 1)
+        wall.selectFilter(ALL)
+        openLarge(camera, 1, fromList = false)
+        wall.closeWithX()
+        checkClosed(2, Mode.GRID)
+        openLarge(camera, 3, fromList = false)
+        wall.clickOutside()
+        checkClosed(3, Mode.GRID)
+        openLarge(camera, 4, fromList = false)
+        wall.closeModal()
+        checkClosed(4, Mode.GRID)
+        wall.selectMode(Mode.LIST)
+        openLarge(camera, 5, fromList = true)
+        wall.closeModal()
+        checkClosed(6, Mode.LIST)
+        assertTrue(console.consoleErrors().isEmpty() && console.pageErrors().isEmpty(), "Bước 7: Console không có lỗi")
+    }
+
+    @Test
+    @Tag("TCWALL_013") @Tag("HappyCase")
+    @DisplayName("TCWALL_013 Đối chiếu từng dòng danh sách, trạng thái và cột cảnh báo")
+    fun TCWALL_013() {
+        val fixture = prepare()
+        openWall()
+        waitForGridData(1)
+        wall.selectMode(Mode.LIST)
+        assertTrue(wall.waitUntil { wall.tableRows().size == fixture.cameras.size }, "Bước 1: đủ dòng camera")
+        assertEquals(HEADERS_EN, wall.tableHeaders(), "Bước 1: năm tiêu đề in hoa đúng thứ tự")
+        wall.headerColors().forEach { assertColor(SIGNAL_GRAY, it, "Bước 2: chữ tiêu đề") }
+        val online = fixture.online.identity.orEmpty()
+        val offline = fixture.offline.identity.orEmpty()
+        assertTrue(wall.fixedWidthId(online), "Bước 2: mã camera đơn cách")
+        assertEquals(listOf(name(fixture.online), fixture.online.zone), wall.zoneLines(online), "Bước 3: tên và khu vực")
+        assertEquals(ONLINE, rowStatus(fixture.online, 3), "Bước 3: trạng thái")
+        assertTrue(wall.hasEye(online) && wall.statusDot(online).let { it.g > maxOf(it.r, it.b) }, "Bước 3: mắt và chấm xanh")
+        assertEquals(OFFLINE, rowStatus(fixture.offline, 4), "Bước 4: trạng thái")
+        assertTrue(wall.statusDot(offline).isRed, "Bước 4: chấm đỏ")
+        val records = cameras(cameraResponse(5), 5)
+        val rows = wall.tableRows()
+        assertRowIds(5, records, rows)
+        val byId = records.associateBy { it.camera.identity }
+        for (row in rows) {
+            val record = byId.getValue(row.cameraId)
+            assertEquals(record.camera.status, row.status, "Bước 5: trạng thái theo mã camera")
+            assertNotNull(record.alert, "Bước 5: API có cờ cảnh báo")
+            assertEquals(if (record.alert == true) ACTIVE_ALERT else "", row.alertText, "Bước 3–5: nhãn Active hoặc trống")
+        }
+    }
+
+    @Test
+    @Tag("TCWALL_016") @Tag("HappyCase") @Tag("Android")
+    @DisplayName("TCWALL_016 Xem lớn và xoay Camera Wall trên Android")
+    fun TCWALL_016() = mobileWall()
+
+    @Test
+    @Tag("TCWALL_017") @Tag("HappyCase") @Tag("iOS")
+    @DisplayName("TCWALL_017 Xem lớn và xoay Camera Wall trên iOS")
+    fun TCWALL_017() = mobileWall()
+
+    @Test
+    @Tag("TCWALL_014") @Tag("RecoveryCase")
+    @DisplayName("TCWALL_014 Mất mạng 30 giây, phục hồi 60 giây và đồng bộ Camera Wall")
+    fun TCWALL_014() {
+        val camera = prepare().online
+        openWall()
+        assertTile(camera, 1)
+        val initial = metrics(1)
+        val name = name(camera)
+        assertEquals(LIVE, wall.tileBadge(name, camera.zone), "Bước 1: camera đang LIVE")
+        val token = loginPage.storedSessionToken()
+        assertNotNull(token, "Bước 1: thiếu phiên UI")
+        CameraApiClient(token).use { api ->
+            verifyCameraRecovery(wall, { online ->
+                val response = api.list()
+                assertEquals(200, response.status, "Bước 3/6: GET camera")
+                val row = readCameras(response, EnvConfig.optional(STATUS_FIELD)).singleOrNull { it.camera.identity == camera.identity }
+                row?.camera?.status == (if (online) ONLINE else OFFLINE)
+            }, { online ->
+                val difference = if (online) 0 else 1
+                val boxes = wall.metrics().map { it.number }
+                val status = wall.tileBadge(name, camera.zone)
+                boxes.getOrNull(1) == initial.online - difference && boxes.getOrNull(3) == initial.offline + difference &&
+                    if (online) status == LIVE && wall.playbackPosition(name, camera.zone) != null
+                    else status == OFFLINE_BADGE && wall.tileSignal(name, camera.zone) == NO_SIGNAL
+            })
+        }
+        wall.selectMode(Mode.LIST)
+        assertTrue(wall.waitUntil { wall.tableRows().any { it.cameraId == camera.identity && it.status == ONLINE } },
+            "Bước 7: danh sách đã Online")
+    }
+
+    private fun mobileWall() {
+        val camera = prepare(mobile = true).online
+        val start = System.nanoTime()
+        openWall()
+        assertTrue(within(start) { navBar.mobileMenuVisible() && !navBar.mobileSidebarVisible() },
+            "Bước 1: mở trong 10 giây với sidebar thu gọn")
+        assertTile(camera, 2)
+        val columns = wall.gridColumns() ?: 0
+        assertTrue(columns in 1 until GRID_COLUMNS && !wall.hasHorizontalScroll() &&
+            wall.gridBounds().all { it != null && it.x >= 0 && it.x + it.width <= 391 } &&
+            wall.metrics().let { boxes -> boxes.size == 4 && boxes.all { it.bounds?.let { b -> b.x >= 0 && b.x + b.width <= 391 } == true } },
+            "Bước 2: lưới ít hơn bốn cột, box vừa chiều ngang")
+        wall.selectMode(Mode.LIST)
+        assertTrue(wall.waitUntil { wall.tableVisible() && wall.tableScrollable() && !wall.hasHorizontalScroll() },
+            "Bước 3: chỉ cuộn ngang bảng")
+        openLarge(camera, 4, fromList = true, video = true)
+        wall.closeWithX()
+        checkClosed(5, Mode.LIST)
+        wall.setViewport(844, 390)
+        wall.selectMode(Mode.GRID)
+        assertTile(camera, 6)
+        assertFalse(wall.hasHorizontalScroll(), "Bước 7: màn ngang không tràn")
+        openLarge(camera, 7, fromList = false)
+        wall.clickOutside()
+        checkClosed(8, Mode.GRID)
+    }
+
+    private fun openLarge(camera: Camera, step: Int, fromList: Boolean, video: Boolean = false) {
+        val start = System.nanoTime()
+        if (fromList) wall.openListCamera(camera.identity.orEmpty()) else wall.expandTile(name(camera), camera.zone)
+        assertTrue(within(start) { wall.modalVisible() && wall.modalFits() }, "Bước $step: khung mở vừa màn hình")
+        if (video) {
+            var first: Double? = null
+            assertTrue(within(start) {
+                val time = wall.modalPosition()
+                if (first == null) first = time
+                time != null && time > (first ?: time)
+            }, "Bước $step: hình chạy trong mười giây")
+        }
+    }
+
+    private fun checkLarge(camera: Camera, step: Int) {
+        val id = "${camera.identity} • $LIVE"
+        val lines = wall.modalText()
+        val video = wall.modalVideoBox()
+        assertNotNull(video, "Bước $step: vùng phát")
+        assertTrue(wall.darkBackdrop() && wall.modalBadgeDotVisible(LIVE) &&
+            lines.containsAll(listOf(name(camera), camera.zone.orEmpty(), LIVE, id, CLOSE_HINT)),
+            "Bước $step: nền tối, tên camera, khu vực, LIVE và hướng dẫn đóng")
+        val center = video.x + video.width / 2
+        fun atCorner(box: BoundingBox?, left: Boolean, top: Boolean): Boolean = box != null &&
+            (box.x + box.width / 2 < center) == left && (box.y + box.height / 2 < video.y + video.height / 2) == top
+        assertTrue(atCorner(wall.modalLabelBox(name(camera)), true, true) &&
+            atCorner(wall.modalLabelBox(camera.zone.orEmpty()), true, true) &&
+            atCorner(wall.modalLabelBox(LIVE), false, true) && atCorner(wall.modalCloseBox(), false, true) &&
+            atCorner(wall.modalLabelBox(id), true, false) && below(wall.modalLabelBox(CLOSE_HINT), video),
+            "Bước $step: đúng vị trí thông tin và nút đóng")
+    }
+
+    private fun checkClosed(step: Int, mode: Mode) {
+        assertTrue(wall.waitUntil { !wall.modalVisible() && wall.selectedFilter() == ALL &&
+            (if (mode == Mode.GRID) wall.gridVisible() else wall.tableVisible()) },
+            "Bước $step: đóng khung, giữ chế độ và bộ lọc")
+    }
+
+    private fun prepare(statusStep: Int? = null, mobile: Boolean = false): Fixture {
         val onlineId = config(1, ONLINE_ID, "Cần mã camera Online có hình và đã gán Edge")
         val offlineId = config(1, OFFLINE_ID, "Cần mã camera Offline ổn định và đã gán Edge")
         if (onlineId == offlineId) blocked(1, "Cần hai mã camera khác nhau")
-        wall.setViewport(1440, 900)
-        loginAs()
+        if (!mobile) wall.setViewport(1440, 900)
+        loginAs(waitForSidebar = !mobile)
         val response = cameraResponse(1)
         val expectedField = EnvConfig.optional(STATUS_FIELD)
         val expectedRecords = readCameras(response, expectedField)
@@ -644,6 +827,7 @@ class CameraWallTest : AppTest() {
         private const val NO_SIGNAL_VI = "Không có tín hiệu"
         private const val ONLINE_ROW_VI = "Trực tuyến"
         private const val OFFLINE_ROW_VI = "Ngoại tuyến"
+        private const val CLOSE_HINT = "Click outside or press Esc to close"
         private const val CLOSE_HINT_VI = "Bấm ra ngoài hoặc nhấn Esc để đóng"
         private const val VI_SUBTITLE = "Xem trực tiếp tất cả camera trên các trang trại"
         private const val ALL = "All Cameras"
@@ -678,11 +862,11 @@ class CameraWallTest : AppTest() {
         private val FILTERS_VI = listOf("Tất cả camera", "Có cảnh báo", "Ngoại tuyến")
         private val HEADERS_EN = listOf("CAMERA ID", "ZONE", "STATUS", "WITH ALERTS", "ACTIONS")
         private val HEADERS_VI = listOf("MÃ CAMERA", "KHU VỰC", "TRẠNG THÁI", "CÓ CẢNH BÁO", "THAO TÁC")
-        private val ALERT_TEXT = setOf("Yes", "Alert", WITH_ALERTS)
+        private const val ACTIVE_ALERT = "Active"
         private val ALLOWED_TERMS = setOf("ai", "camera", "esc", "n/a", "ppe", "roi", "rtsp")
         private val ENGLISH_UI = METRICS_EN + FILTERS_EN + HEADERS_EN +
             listOf(CameraWallPage.TITLE_EN, LIVE, NO_SIGNAL, "Expand", "Play", "Grid", "List", "Close",
-                "Click outside or press Esc to close", "Media server error")
+                CLOSE_HINT, "Media server error")
         private val ENGLISH_COMMAND = Regex("""\b(?:expand|retry|close|loading|play|offline|online)\b""", RegexOption.IGNORE_CASE)
     }
 }

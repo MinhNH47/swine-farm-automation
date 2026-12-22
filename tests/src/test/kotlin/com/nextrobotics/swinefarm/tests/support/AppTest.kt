@@ -6,6 +6,11 @@ import com.nextrobotics.swinefarm.api.client.MqttEventPublisher
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.BaseTest
+import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import java.nio.file.Path
+import java.time.Duration
+import java.time.Instant
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -40,6 +45,15 @@ abstract class AppTest : BaseTest() {
             "Bỏ qua: thiếu ${role.userKey} hoặc ${role.passKey} (xem .env.example)"
         }
         return EnvConfig.credentials(role)
+    }
+
+    /** Sau khi đã đăng nhập bằng System Admin trên desktop EN. */
+    protected fun assertAdminMenu(step: Int) {
+        assertTrue(navBar.waitUntil { NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames() },
+            "Bước $step: chưa tải quyền System Admin")
+        val names = navBar.menuNames()
+        assertEquals(NavBarPage.ADMIN_MENU_COUNT, names.size, "Bước $step: số mục sidebar System Admin")
+        assertEquals(NavBarPage.MENU_EN, names, "Bước $step: 7 mục chính và 5 ứng dụng theo thứ tự")
     }
 
     /** Mở `/login`, đăng nhập bằng [role] và chờ rời khỏi `/login`. */
@@ -87,6 +101,32 @@ abstract class AppTest : BaseTest() {
         val directory = UserListSpec.directory(response)
         assertNotNull(directory, "Chưa nhận diện được schema GET /api/users")
         return directory
+    }
+
+    /** TCWALL_014 và TCCAM_015 dùng cùng mốc đo. Kỹ thuật viên thao tác dây mạng. */
+    protected fun verifyCameraRecovery(
+        view: BasePage,
+        apiMatches: (Boolean) -> Boolean,
+        uiMatches: (Boolean) -> Boolean,
+    ) {
+        val checkpoints = InstallationCheckpoints(Path.of(requireConfig("SF_CAMERA_CHECKPOINTS")), testId)
+        val document = view.documentIdentity()
+        fun transition(online: Boolean) {
+            val step = if (online) 5 else 2
+            val request = checkpoints.request(if (online) "camera-reconnected" else "camera-disconnected")
+            log.info("Bước {}: chờ xác nhận thao tác {}", step, request.label)
+            val confirmed = checkpoints.await(request)
+                ?: Assumptions.abort<Instant>("Blocked: chưa có xác nhận thao tác bước $step")
+            val deadline = confirmed.plusSeconds(if (online) 60 else 30)
+            val budget = Duration.between(Instant.now(), deadline).toMillis()
+            assertTrue(budget > 0 && view.waitUntil(budget) { apiMatches(online) } && !Instant.now().isAfter(deadline),
+                "Bước ${step + 1}: quá hạn đổi trạng thái camera trên API")
+            val observedAt = System.nanoTime()
+            assertTrue(view.waitUntil(5_000) { uiMatches(online) } && System.nanoTime() - observedAt <= 5_000_000_000L,
+                "Bước ${step + 2}: UI chưa đồng bộ trong 5 giây từ khi API đổi")
+            assertEquals(document, view.documentIdentity(), "Bước ${step + 2}: trang không tải lại")
+        }
+        AutoCloseable { transition(true) }.use { transition(false) }
     }
 
     /** Màu [actual] khớp mã [expectedHex] của TC (sai số ±2 mỗi kênh, PB-001). */

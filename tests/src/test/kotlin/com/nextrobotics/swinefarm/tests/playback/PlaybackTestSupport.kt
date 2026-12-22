@@ -205,11 +205,22 @@ abstract class PlaybackTestSupport : AppTest() {
     }
 
     protected fun navigateCalendarTo(day: LocalDate) {
-        val caption = playback.monthHeading()
-        val english = day.format(MONTH_EN)
-        val vietnamese = "tháng ${day.monthValue} ${day.year}"
-        if (!caption.equals(english, ignoreCase = true) && !caption.equals(vietnamese, ignoreCase = true)) {
-            playback.changeMonth(next = day.month == today.month)
+        fun offset(): Int? {
+            val caption = playback.monthHeading()
+            return (0..2).firstOrNull { delta ->
+                val month = today.minusMonths(delta.toLong())
+                caption.equals(month.format(MONTH_EN), true) ||
+                    caption.equals("tháng ${month.monthValue} ${month.year}", true)
+            }
+        }
+        val target = (today.year - day.year) * 12 + today.monthValue - day.monthValue
+        val start = offset()
+        assertNotNull(start, "Lịch phải hiển thị tháng thuộc khoảng kiểm tra")
+        repeat(kotlin.math.abs(target - start)) { i ->
+            val next = target < start
+            playback.changeMonth(next = next)
+            val expected = start + (i + 1) * (if (next) -1 else 1)
+            assertTrue(playback.waitUntil { offset() == expected }, "Chuyển đúng tháng khi chọn ngày")
         }
     }
 

@@ -1,5 +1,7 @@
 # Playbook automation Swine Farm
 
+Camera 22/12/2026 · Tách cửa sổ lưu 30 ngày khỏi số ngày fixture có bản ghi. Dùng AppTest.verifyCameraRecovery với checkpoint theo TC_ID cho WALL_014 và CAM_015. Xem handoff/CAM22.md.
+
 Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · Có ích · Có hại · Cập nhật`.
 Đọc các nhóm liên quan trước khi viết hoặc sửa test; cập nhật từng dòng sau mỗi lần chạy, triage.
 

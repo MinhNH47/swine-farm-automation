@@ -85,7 +85,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun tableCount(): TableCount? {
         val text = visibleText(content().getByText(CAMERA_COUNT, Locator.GetByTextOptions().setExact(true)).first())
-        val count = text?.let { FILTER_COUNT.matchEntire(it) } ?: return null
+        val count = text?.replace(",", "")?.replace(".", "")?.let { FILTER_COUNT.matchEntire(it) } ?: return null
         val filtered = count.groupValues[1].toIntOrNull() ?: return null
         val total = count.groupValues[2].toIntOrNull() ?: return null
         return TableCount(filtered, total)
@@ -164,13 +164,60 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun pageText(): String = content().innerText()
 
+    fun detailValues(): List<String> = dialog().locator("dd:visible").allInnerTexts().map(String::trim)
+    fun closeBox(): BoundingBox? = visibleBox(closeIcon())
+    private fun closeIcon() = dialog().locator("button:has(svg.lucide-x)")
+
+    private fun pipeline(id: String) = cell(cameraRow(id), Column.PIPELINE)
+    fun pipelineControls(id: String) = pipeline(id).locator("button:visible").all().map(::iconName)
+    fun pipelineBadges(id: String, label: String) = pipeline(id)
+        .getByText(label, Locator.GetByTextOptions().setExact(true)).all().filter { it.isVisible }.map(::badge)
+
+    fun edgeReadOnly(label: String): Boolean {
+        val field = dialog().locator("label").filter(Locator.FilterOptions().setHasText("Edge Device")).locator("..")
+        return field.isVisible && !field.locator("select, [role=combobox], input:enabled:not([readonly])").first().isVisible &&
+            (field.getByText(label, Locator.GetByTextOptions().setExact(true)).first().isVisible ||
+                field.locator("input").first().let { it.isVisible && it.inputValue() == label })
+    }
+
+    fun actions(id: String): List<Control> =
+        cell(cameraRow(id), Column.ACTIONS).locator("button:visible").all().map(::control)
+
+    fun openEdit(id: String) = cell(cameraRow(id), Column.ACTIONS)
+        .locator("button:has(svg[class*='lucide-settings'])").click()
+
+    fun editorId(): String? {
+        val id = dialog().locator("label").filter(Locator.FilterOptions().setHasText("Camera ID"))
+            .locator("..").locator("input")
+        return if (id.isVisible) id.inputValue() else null
+    }
+
+    fun dialogText(): List<String> = dialog().innerText().lines().map(String::trim).filter(String::isNotEmpty)
+
+    fun dialogFits(): Boolean = dialog().evaluate("""d => {
+        const r = d.getBoundingClientRect();
+        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 &&
+            d.scrollWidth <= d.clientWidth + 1;
+    }""") == true
+
+    fun singleColumnEditor(): Boolean = dialog().evaluate("""d => {
+        const fields = Array.from(d.querySelectorAll('input,select')).filter(e => e.offsetWidth > 0);
+        const buttons = Array.from(d.querySelectorAll('button')).filter(e => e.offsetWidth > 0);
+        return fields.length >= 2 && fields.every((e,i) => !i ||
+            fields[i-1].getBoundingClientRect().bottom <= e.getBoundingClientRect().top + 1) &&
+            buttons.length >= 2 && buttons.slice(-2).every(b => {
+                const r = b.getBoundingClientRect();
+                return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+            });
+    }""") == true
+
     fun openDetails(id: String) = cameraRow(id).locator("button:has(svg.lucide-eye)").click()
 
     fun detailLabels(): List<String> = dialog().locator("dt:visible").allInnerTexts().map(String::trim)
 
-    fun closeDetails() = dialog().locator("button:has(svg.lucide-x)").click()
+    fun closeDetails() = closeIcon().click()
 
-    fun deleteDialogTitle(): String? = visibleText(dialog().getByRole(AriaRole.HEADING))
+    fun dialogTitle(): String? = visibleText(dialog().getByRole(AriaRole.HEADING))
 
     fun deleteDialogMessage(): String? {
         val current = dialog()
@@ -225,24 +272,40 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     private fun visibleText(locator: Locator): String? = locator.takeIf { it.isVisible }?.innerText()?.trim()
 
 
+    fun nextCameraPage(label: String): Boolean {
+        val previous = visibleRowIds()
+        val next = content().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true))
+        if (!next.isVisible || !next.isEnabled) return false
+        next.click()
+        return waitUntil {
+            val ids = visibleRowIds()
+            ids.isNotEmpty() && ids.none { it.isNullOrBlank() } && ids != previous
+        }
+    }
+
     fun listedCameras(): List<ListedCamera> {
         val rows = page.locator("tbody tr:has(td:nth-child(2))")
         if (!appears(rows.first())) return emptyList()
         return rows.all().map { row ->
             val cells = row.locator("td")
             val identity = cells.nth(0).innerText().lineSequence().map(String::trim).filter(String::isNotBlank).toList()
-            ListedCamera(identity.getOrNull(1), identity.firstOrNull(), cells.nth(1).innerText().trim())
+            ListedCamera(identity.getOrNull(1), identity.firstOrNull(), cells.nth(1).innerText().lineSequence().first().trim())
         }
     }
 
-    fun refreshStyle(): ButtonStyle = style(page.getByRole(
+    private fun refreshButton() = page.getByRole(
         AriaRole.BUTTON, Page.GetByRoleOptions().setName("Refresh All").setExact(true),
-    ))
-
-    fun addStyle(): ButtonStyle = style(
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(Pattern.compile("^(Add|Add Camera)$", Pattern.CASE_INSENSITIVE)))
-            .or(page.locator("button:has(svg.lucide-plus)").and(page.getByRole(AriaRole.BUTTON))),
     )
+    fun refreshStyle(): ButtonStyle = style(refreshButton())
+    fun refreshAll() = refreshButton().click()
+
+    fun openAdd() = addButton().click()
+
+    fun addStyle(): ButtonStyle = style(addButton())
+
+    private fun addButton(): Locator =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(Pattern.compile("^(Add|Add Camera)$", Pattern.CASE_INSENSITIVE)))
+            .or(page.locator("button:has(svg.lucide-plus)").and(page.getByRole(AriaRole.BUTTON)))
 
     fun firstCamera(): String? {
         val row = page.getByRole(AriaRole.ROW).filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL))).first()
@@ -365,6 +428,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         const val PATH = "/camera-management"
+        const val PAGE_SIZE = 50
         const val TITLE_EN = "Camera Management"
         const val TITLE_VI = "Quản lý camera"
         const val DELETE_TITLE = "Xoá camera này?"
@@ -377,9 +441,9 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
             Pattern.CASE_INSENSITIVE,
         )
         private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
-        private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*)?[\d,.]+\s+camera(?:s)?$""", Pattern.CASE_INSENSITIVE)
+        private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*[\d,.]+(?:\s+cameras?)?|[\d,.]+\s+cameras?)$""", Pattern.CASE_INSENSITIVE)
         private val CANCEL = Pattern.compile("^(?:Cancel|Hủy)$")
-        private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)\s+Camera""")
+        private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)(?:\s+cameras?)?""", RegexOption.IGNORE_CASE)
         private val ADDRESS_WITH_PORT = Regex("""^(?:\[[^\]]+]|[^:\s]+):\d+""")
         private val EXPORT_CONTROL = Pattern.compile("Export|Download|[Xx]uất|[Tt]ải xuống", Pattern.CASE_INSENSITIVE)
         private val NUMBER = Regex("""\d[\d,.]*""")

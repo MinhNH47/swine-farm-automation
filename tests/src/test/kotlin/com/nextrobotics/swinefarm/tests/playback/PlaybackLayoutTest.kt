@@ -26,6 +26,7 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
     @DisplayName("TCCPB_001 Xác minh bố cục Camera Playback EN khi chưa chọn camera")
     fun TCCPB_001() {
         login()
+        assertAdminMenu(1)
         val openedAt = System.nanoTime()
         navBar.clickMenu(CameraPlaybackPage.TITLE_EN)
         val remaining = 10_000 - Duration.ofNanos(System.nanoTime() - openedAt).toMillis()
@@ -130,7 +131,17 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         val (managementCameras, managementTotal) = try {
             val management = CameraManagementPage(openNewTab())
             management.navigate(CameraManagementPage.PATH)
-            management.listedCameras() to (management.listedCount() ?: management.total())
+            val rows = management.listedCameras().toMutableList()
+            val total = management.listedCount() ?: management.total()
+            if (total != null && total > CameraManagementPage.PAGE_SIZE) {
+                val next = fixtureConfig("SF_CAM_NEXT_PAGE_EN", 6)
+                repeat((total - 1) / CameraManagementPage.PAGE_SIZE) {
+                    assertTrue(management.nextCameraPage(next), "Bước 6: chuyển trang Camera Management")
+                    rows.addAll(management.listedCameras())
+                }
+                assertEquals(rows.size, rows.map { it.id }.distinct().size, "Bước 6: mã camera không lặp giữa các trang")
+            }
+            rows to total
         } finally {
             switchToTab(0)
         }
@@ -243,7 +254,7 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
             { assertEquals("NGÀY: ${dateLabel(day)}", playback.dateHeading()?.uppercase(), "Bước $step: nhãn và ngày chọn") },
             { assertEquals("Tháng ${day.monthValue} ${day.year}", playback.monthHeading(), "Bước $step: tiêu đề lịch") },
             { assertEquals(listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7"), playback.weekdays(), "Bước $step: thứ tự hàng thứ") },
-            { assertEquals(VI_RETENTION, playback.retentionNote(), "Bước $step: ghi chú lưu trữ và UTC+7") },
+            { assertTrue(playback.retentionNote()?.let { VI_RETENTION.containsMatchIn(it) && "UTC+7" in it } == true, "Bước $step: giữ 30 ngày, UTC+7") },
         )
     }
 
@@ -274,7 +285,7 @@ class PlaybackLayoutTest : PlaybackTestSupport() {
         private const val EN_NO_CAMERA = "Select a camera to see its recordings"
         private const val VI_SUBTITLE = "Xem lại hình đã ghi theo dòng thời gian 24 giờ, mỗi đoạn 30 phút theo khung giờ"
         private const val VI_NO_CAMERA = "Chọn camera để xem bản ghi."
-        private const val VI_RETENTION = "Bản ghi được giữ 72 giờ. Giờ hiển thị theo giờ Việt Nam (UTC+7)."
+        private val VI_RETENTION = Regex("""\b30\s+ngày\b""", RegexOption.IGNORE_CASE)
         private const val VI_PLAYER_HEADING = "Bấm một đoạn trên dòng thời gian để phát"
         private const val VI_PLAYER_MESSAGE = "Chọn một đoạn 30 phút để phát"
         private const val VI_TIMELINE_NOTE = "Mỗi ô là một đoạn 30 phút theo khung giờ (06:00–06:30, 06:30–07:00...). Bấm một ô để phát từ đầu đoạn."

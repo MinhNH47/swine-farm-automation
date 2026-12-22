@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Column
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Control
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.TableCount
+import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
@@ -33,7 +34,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 @Tag("TCCAM")
-@Tag("HappyCase")
 class CameraManagementTest : AppTest() {
     private val camera = CameraManagementPage()
     private val dashboard = DashboardPage()
@@ -41,10 +41,11 @@ class CameraManagementTest : AppTest() {
     override val captureSessionArtifacts = false
 
     @Test
-    @Tag("TCCAM_001")
+    @Tag("TCCAM_001") @Tag("HappyCase")
     @DisplayName("TCCAM_001 Bố cục Camera Management ở chế độ EN")
     fun TCCAM_001() {
         openCamera()
+        assertAdminMenu(1)
         val controls = camera.headerControls()
         val refresh = controls.getOrNull(0)
         val add = controls.getOrNull(1)
@@ -87,7 +88,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_002")
+    @Tag("TCCAM_002") @Tag("HappyCase")
     @DisplayName("TCCAM_002 Bản VI của trang, bảng và hộp thoại")
     fun TCCAM_002() {
         openCamera()
@@ -162,7 +163,7 @@ class CameraManagementTest : AppTest() {
                     camera.openDelete(id)
                     try {
                         assertAll(
-                            { assertEquals(CameraManagementPage.DELETE_TITLE, camera.deleteDialogTitle(), "Bước 6: tiêu đề xác nhận") },
+                            { assertEquals(CameraManagementPage.DELETE_TITLE, camera.dialogTitle(), "Bước 6: tiêu đề xác nhận") },
                             { assertDeleteMessage(name, id) },
                             { assertEquals(DELETE_BUTTONS_VI, camera.dialogButtons(), "Bước 6: nút Hủy và Xóa") },
                         )
@@ -188,7 +189,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_003")
+    @Tag("TCCAM_003") @Tag("HappyCase")
     @DisplayName("TCCAM_003 Đối chiếu bốn box với camera API và Dashboard")
     fun TCCAM_003() {
         openCamera()
@@ -206,16 +207,14 @@ class CameraManagementTest : AppTest() {
         val blockers = listOfNotNull("Bước 5 cần camera chưa gán Edge có một mô hình AI".takeIf { unassigned == null })
         recordBlockers(blockers)
 
-        val unassignedInUi = unassigned != null && unassigned in camera.visibleRowIds()
         clearNetwork()
         dashboard.navigate(DashboardPage.PATH)
         val active = listOf(DashboardPage.LABELS.first())
-        dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.status == 200 } }
-        if (records.isNotEmpty()) dashboard.waitUntil {
-            val value = dashboard.metrics(active).single()?.replace(SPACE, "")
-            value != null && value != "0/0"
-        }
-        val displayed = dashboard.metrics(active).single()?.replace(SPACE, "")
+        assertTrue(dashboard.waitUntil {
+            apiCalls().any { it.method == "GET" && it.path == DashboardApiClient.PATH && it.status == 200 } &&
+                dashboard.metrics(active).single()?.replace(SPACE, "")?.replace(",", "") == "$online/$total"
+        }, "Bước 4: Dashboard chưa tải Active Cameras khớp Camera Management")
+        val displayed = dashboard.metrics(active).single()?.replace(SPACE, "")?.replace(",", "")
         assertAll(
             { assertEquals(total, online + offline, "Bước 1: Total = Online + Offline") },
             { assertEquals(total, records.size, "Bước 2: Total gồm cả camera chưa gán Edge") },
@@ -226,7 +225,7 @@ class CameraManagementTest : AppTest() {
             { assertEquals(ai, records.count { it.aiModels?.isNotEmpty() == true }, "Bước 2: AI Enabled đếm camera có mô hình") },
             {
                 assertEquals(200, overview.status, "Bước 3: GET /api/dashboard")
-                val totals = DashboardSpec.totals(overview)
+                val totals = DashboardSpec.cameraTotals(overview)
                 assertNotNull(totals, "Bước 3: activeCameras, offlineCameras trong $.kpi")
                 assertAll(
                     { assertEquals(online, totals.active, "Bước 3: activeCameras bằng Online") },
@@ -236,7 +235,7 @@ class CameraManagementTest : AppTest() {
             { assertEquals("$online/$total", displayed, "Bước 4–5: Active Cameras khớp Online / Total") },
             {
                 if (unassigned != null) {
-                    assertTrue(unassignedInUi, "Bước 5: mã camera chưa gán Edge có trong bảng Camera Management")
+                    assertEquals(1, records.count { it.identity == unassigned && it.hasNullEdge }, "Bước 5: tính đúng một camera chưa gán Edge trong tổng")
                 }
             },
         )
@@ -245,7 +244,7 @@ class CameraManagementTest : AppTest() {
 
 
     @Test
-    @Tag("TCCAM_004")
+    @Tag("TCCAM_004") @Tag("HappyCase")
     @DisplayName("TCCAM_004 Lọc kết hợp khu vực, RTSP, Online và đặt lại")
     fun TCCAM_004() {
         openCamera()
@@ -327,7 +326,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_005")
+    @Tag("TCCAM_005") @Tag("HappyCase")
     @DisplayName("TCCAM_005 Định danh, vị trí, IP, kênh NVR, vendor và trường password")
     fun TCCAM_005() {
         openCamera()
@@ -434,7 +433,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_006")
+    @Tag("TCCAM_006") @Tag("HappyCase")
     @DisplayName("TCCAM_006 Nhãn, màu và API của ba trạng thái Authenticated")
     fun TCCAM_006() {
         openCamera()
@@ -475,7 +474,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_007")
+    @Tag("TCCAM_007") @Tag("HappyCase")
     @DisplayName("TCCAM_007 Icon, màu, bộ lọc và API của Online và Offline")
     fun TCCAM_007() {
         openCamera()
@@ -525,7 +524,7 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_008")
+    @Tag("TCCAM_008") @Tag("HappyCase")
     @DisplayName("TCCAM_008 Edge Device và nhãn AI Models")
     fun TCCAM_008() {
         openCamera()
@@ -603,6 +602,488 @@ class CameraManagementTest : AppTest() {
         finishWithBlockers(blockers)
     }
 
+
+    @Test
+    @Tag("TCCAM_011") @Tag("HappyCase")
+    @DisplayName("TCCAM_011 Kiểm ba thao tác, đóng xem và sửa, hủy xóa camera")
+    fun TCCAM_011() {
+        openCamera()
+        val id = onlineFixture()
+        val name = camera.rowDetails(id)?.name
+        assertNotNull(name, "Bước 1: tên camera")
+        val before = camera.metrics().map { it.value }
+        assertTrue(before.size == 4 && before.none { it == null }, "Bước 1: đủ số ở bốn box")
+        val actions = camera.actions(id)
+        assertEquals(3, actions.size, "Bước 1: ba nút thao tác")
+        assertTrue(actions[0].icon == "lucide-eye" && actions[1].icon?.startsWith("lucide-settings") == true &&
+            actions[2].icon?.startsWith("lucide-trash") == true && actions.zipWithNext().all { (a,b) -> leftOf(a.box,b.box) },
+            "Bước 1: mắt, bánh răng, thùng rác từ trái qua phải")
+        actions.forEachIndexed { i, action ->
+            val color = action.style.icon
+            assertNotNull(color, "Bước 2: màu icon")
+            assertColor(if (i == 2) "#E7000B" else "#4A5565", color, "Bước 2: màu thao tác")
+        }
+        camera.openDetails(id)
+        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogTitle() == name }, "Bước 3: tên camera ở tiêu đề")
+        val box = camera.dialogBox()
+        assertNotNull(box, "Bước 3: kích thước hộp")
+        assertTrue(kotlin.math.abs(box.x + box.width / 2 - 720) <= 2 && kotlin.math.abs(box.y + box.height / 2 - 450) <= 2,
+            "Bước 3: hộp giữa màn hình")
+        closeCameraDialog(4)
+        camera.openEdit(id)
+        assertTrue(camera.waitUntil { camera.dialogOpen() && INFO in camera.dialogText() && camera.editorId() == id },
+            "Bước 5: Camera Info hiện đúng Camera ID")
+        closeCameraDialog(6)
+        camera.openDelete(id)
+        assertTrue(camera.waitUntil { camera.deleteDialogMessage()?.let { name in it && id in it } == true },
+            "Bước 7: hộp xóa nêu tên và mã")
+        camera.cancelDelete()
+        assertTrue(camera.waitUntil { !camera.dialogOpen() && camera.hasCamera(id) }, "Bước 8: hủy giữ camera")
+        assertEquals(before, camera.metrics().map { it.value }, "Bước 8: bốn box không đổi")
+        assertTrue(readCameras(9).singleOrNull { it.identity == id }?.name == name, "Bước 9: API còn mã và tên")
+    }
+
+    @Test
+    @Tag("TCCAM_014") @Tag("EdgeCase")
+    @DisplayName("TCCAM_014 Phân trang 50 camera và đối chiếu tổng với API")
+    fun TCCAM_014() {
+        openCamera()
+        val total = readCameras(1).size
+        val size = CameraManagementPage.PAGE_SIZE
+        if (total <= size) abort<Nothing>("Blocked: cần ít nhất 51 camera")
+        val label = requireConfig("SF_CAM_NEXT_PAGE_EN")
+        assertTrue(camera.waitUntil { camera.visibleRowIds().size == size }, "Bước 1: trang đầu 50 dòng")
+        val first = camera.visibleRowIds()
+        assertEquals(TableCount(total, total), camera.tableCount(), "Bước 2: T / T")
+        assertTrue(camera.nextCameraPage(label), "Bước 3: mở trang sau")
+        val second = camera.visibleRowIds()
+        assertEquals(minOf(size, total - size), second.size, "Bước 3: số dòng trang hai")
+        val ids = first + second
+        assertTrue(ids.none { it.isNullOrBlank() } && ids.distinct().size == ids.size, "Bước 3: mã không trùng")
+        assertEquals(total, readCameras(4).size, "Bước 4: tổng camera API")
+    }
+
+    @Test
+    @Tag("TCCAM_035") @Tag("HappyCase") @Tag("Android")
+    @DisplayName("TCCAM_035 Bảng và hộp camera khi xoay màn hình Android")
+    fun TCCAM_035() = mobileCamera()
+
+    @Test
+    @Tag("TCCAM_036") @Tag("HappyCase") @Tag("iOS")
+    @DisplayName("TCCAM_036 Bảng và hộp camera khi xoay màn hình iOS")
+    fun TCCAM_036() = mobileCamera()
+
+    @Test
+    @Tag("TCCAM_009") @Tag("HappyCase")
+    @DisplayName("TCCAM_009 Trạng thái pipeline, màu và nút điều khiển theo API")
+    fun TCCAM_009() {
+        openCamera()
+        val running = onlineFixture()
+        val stopped = requireConfig("SF_CAM_STOPPED_ID")
+        val configured = requireConfig("SF_CAM_CONFIGURED_ID")
+        val unassigned = requireConfig(UNASSIGNED_ID)
+        val empty = requireConfig(NO_AI_ID)
+        val expected = mapOf(running to RUNNING, stopped to "stopped", configured to "configured", unassigned to UNREACHABLE)
+        if (expected.size != 4 || empty in expected) abort<Nothing>("Blocked: cần năm camera riêng biệt")
+        val inventory = readCameras(1)
+        val counts = expected.mapValues { (id, state) ->
+            val states = inventory.singleOrNull { it.identity == id }?.pipelineStates
+            assertNotNull(states, "Bước 1: cần pipelines[].state")
+            if (states.isEmpty() || states.any { it != state }) abort<Int>("Blocked: cần fixture ổn định cùng trạng thái $state")
+            states.size
+        }
+        fun check(step: Int, id: String, label: String, colors: List<String>, buttons: List<String>) {
+            val badges = camera.pipelineBadges(id, label)
+            val count = counts.getValue(id)
+            assertEquals(count, badges.size, "Bước $step: số nhãn theo service")
+            badges.forEach {
+                if (colors.size == 3) assertBadgeColors(it, colors, "Bước $step:")
+                else {
+                    assertColor(colors[0], it.style.background, "Bước $step: nền")
+                    assertColor(colors[1], it.style.text, "Bước $step: chữ")
+                }
+            }
+            val icons = camera.pipelineControls(id)
+            assertEquals(buttons.size * count, icons.size, "Bước $step: số nút pipeline")
+            buttons.forEach { name ->
+                assertEquals(count, icons.count { it?.startsWith("lucide-$name") == true }, "Bước $step: nút $name")
+            }
+        }
+        check(2, running, "Running", AUTH_COLORS.take(2), listOf("refresh", "square"))
+        check(3, stopped, requireConfig("SF_CAM_EN_STOPPED"), listOf("#FEF2F2", "#C10007", "#FFC9C9"), listOf("play"))
+        check(4, configured, "Configured, not running", listOf("#FFF7ED", "#CA3500", "#FFD6A7"), listOf("play", "square"))
+        check(5, unassigned, requireConfig(EN_UNREACHABLE), UNASSIGNED_COLORS, emptyList())
+        assertCell(empty, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 6)
+        assertTrue(camera.pipelineControls(empty).isEmpty(), "Bước 6: không có nút")
+        val after = readCameras(7).associateBy { it.identity }
+        expected.forEach { (id, state) ->
+            assertEquals(List(counts.getValue(id)) { state }, after[id]?.pipelineStates, "Bước 7: pipelines theo trạng thái")
+        }
+        assertEquals(emptyList<String>(), after[empty]?.pipelineStates, "Bước 7: camera không AI có pipelines rỗng")
+    }
+
+    @Test
+    @Tag("TCCAM_012") @Tag("HappyCase")
+    @DisplayName("TCCAM_012 Chi tiết camera Online và Offline khớp bảng và API")
+    fun TCCAM_012() {
+        openCamera()
+        val labels = requireConfig("SF_CAM_DETAIL_LABELS_EN").split('|').map(String::trim)
+        if (labels.size != 12 || labels.any(String::isBlank)) abort<Nothing>("Blocked: cần 12 nhãn EN theo I268")
+        val online = onlineFixture()
+        val offline = fixture(readCameras(1), OFFLINE_ID) { it.isStatus(OFFLINE) }
+            ?: abort<String>("Blocked: cần camera Offline")
+        fun details(id: String, step: Int): List<String> {
+            val name = camera.rowDetails(id)?.name
+            assertNotNull(name, "Bước $step: tên camera")
+            camera.openDetails(id)
+            assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogTitle() == name }, "Bước $step: tiêu đề camera")
+            val box = camera.dialogBox()
+            val close = camera.closeBox()
+            assertNotNull(box, "Bước $step: hộp chi tiết")
+            assertNotNull(close, "Bước $step: nút X")
+            assertTrue(kotlin.math.abs(box.x + box.width / 2 - 720) <= 2 && kotlin.math.abs(box.y + box.height / 2 - 450) <= 2 &&
+                close.x > 720 && close.y < 450, "Bước $step: hộp ở giữa, X trên phải")
+            assertEquals(labels, camera.detailLabels(), "Bước $step: thứ tự 12 nhãn")
+            val values = camera.detailValues()
+            assertTrue(values.size == 12 && values.first() == id && values.none(String::isBlank), "Bước $step: mã và 12 giá trị")
+            return values
+        }
+        val models = camera.aiBadges(online).map { it.label }
+        val pipeline = camera.cameraCell(online, Column.PIPELINE).orEmpty().lines().filter(String::isNotBlank)
+        val first = details(online, 1)
+        assertTrue(first[8] == ONLINE && models.isNotEmpty() && models.all { it in first[10] } &&
+            pipeline.isNotEmpty() && pipeline.all { it in first[11] }, "Bước 3: Online, mô hình và pipeline khớp bảng")
+        closeCameraDialog(4)
+        val second = details(offline, 5)
+        assertTrue(second[8] == OFFLINE && second.none { it.contains("media server", true) ||
+            Regex("""\b[A-Z]+_[A-Z_]+\b|Exception|Traceback""").containsMatchIn(it) }, "Bước 6: Offline, không lộ lỗi kỹ thuật")
+        closeCameraDialog(6)
+        val records = readCameras(7)
+        for (values in listOf(first, second)) {
+            val record = records.singleOrNull { it.identity == values.first() }
+            assertNotNull(record, "Bước 7: API còn camera")
+            assertTrue(listOf("physicalLocation", "protocol", "model").all(record::hasField) &&
+                values[2] == (record.location ?: "—") && values[4] == (record.protocol ?: "—") &&
+                values[6] == (record.model ?: "—"), "Bước 7: vị trí, giao thức, model và giá trị null")
+        }
+    }
+
+    @Test
+    @Tag("TCCAM_034") @Tag("EdgeCase")
+    @DisplayName("TCCAM_034 Camera chưa gán Edge có pipeline không kết nối và không có nút")
+    fun TCCAM_034() {
+        openCamera()
+        val records = readCameras(1)
+        val id = fixture(records, UNASSIGNED_ID) { it.hasNullEdge && it.aiModels?.size == 1 }
+            ?: abort<String>("Blocked: cần một camera chưa gán Edge có một mô hình")
+        val total = camera.metrics().first().value
+        val label = requireConfig(EN_UNREACHABLE)
+        val unassigned = requireConfig(EN_UNASSIGNED)
+        checkAuth(id, UNASSIGNED, UNASSIGNED_COLORS, 2)
+        assertCell(id, Column.EDGE, unassigned, 2)
+        assertColor("#99A1AF", camera.cameraCellColor(id, Column.EDGE), "Bước 2: chữ chưa gán")
+        assertCell(id, Column.PIPELINE, label, 2)
+        assertTrue(camera.pipelineControls(id).isEmpty(), "Bước 2: không có nút điều khiển")
+        camera.openEdit(id)
+        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.edgeReadOnly(UNASSIGNED) }, "Bước 3: Edge chỉ đọc")
+        closeCameraDialog(4)
+        camera.openDetails(id)
+        assertTrue(camera.waitUntil { camera.detailValues().let { it.size == 12 && it[9] == unassigned && label in it[11] } },
+            "Bước 4: Edge và pipeline trong hộp chi tiết")
+        closeCameraDialog(4)
+        val current = readCameras(5)
+        val row = current.singleOrNull { it.identity == id }
+        assertNotNull(row, "Bước 5: có camera")
+        assertTrue(row.hasNullEdge && row.pipelineStates == listOf(UNREACHABLE) && current.size == total,
+            "Bước 5: edgeDevice null, pipeline unreachable, tổng gồm camera")
+    }
+
+    private val wizard by lazy { camera.onSameTab(::CameraWizardPage) }
+
+    private fun addForm(): CameraWizardPage.Basics {
+        val data = CameraWizardPage.Basics(requireConfig("SF_CAM_TEST_NAME"), "TCCAM-$runId",
+            requireConfig(ZONE_ONE), requireConfig("SF_CAM_TEST_VENDOR"))
+        camera.openAdd()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() }, "Bước 1: mở Camera Info")
+        wizard.fillBasics(data)
+        assertEquals(data, wizard.basics(), "Bước 1: giữ dữ liệu bước đầu")
+        return data
+    }
+
+    private fun toConnections(step: Int) {
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.connectionsVisible() }, "Bước $step: mở Connections")
+    }
+
+    private fun closeWithoutAdding(step: Int, id: String) {
+        closeCameraDialog(step)
+        assertFalse(camera.hasCamera(id) || readCameras(step).any { it.identity == id }, "Bước $step: chưa tạo camera")
+    }
+
+    @Test
+    @Tag("TCCAM_019") @Tag("NegativeCase")
+    @DisplayName("TCCAM_019 Bước đầu chặn mã trùng nhưng cho phép trùng tên")
+    fun TCCAM_019() {
+        openCamera()
+        val id = onlineFixture()
+        val name = camera.rowDetails(id)?.name
+        assertNotNull(name, "Bước 1: tên camera đang có")
+        val duplicate = CameraWizardPage.Basics(name, id, requireConfig(ZONE_ONE), "Hikvision")
+        val error = requireConfig("SF_CAM_EN_VALIDATION")
+        camera.openAdd()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() }, "Bước 1: Camera Info")
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.idBorder().isRed }, "Bước 2: chặn để trống")
+        wizard.fillBasics(duplicate)
+        assertEquals(duplicate, wizard.basics(), "Bước 3: dữ liệu camera")
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.idBorder().isRed &&
+            !wizard.nameBorder().isRed && wizard.validationVisible(error) }, "Bước 4: lỗi mã, không lỗi tên")
+        assertEquals(duplicate, wizard.basics(), "Bước 4: giữ dữ liệu sau lỗi")
+        val unique = "TCCAM-$runId"
+        wizard.changeId(unique)
+        assertEquals(duplicate.copy(id = unique), wizard.basics(), "Bước 5: chỉ đổi mã")
+        toConnections(6)
+        assertColor("#00A63E", wizard.completedStepColor(), "Bước 6: tick xanh lá")
+        closeWithoutAdding(7, unique)
+    }
+
+    @Test
+    @Tag("TCCAM_020") @Tag("HappyCase")
+    @DisplayName("TCCAM_020 Quay lại giữ dữ liệu, hủy xóa dữ liệu nháp")
+    fun TCCAM_020() {
+        openCamera()
+        val total = count(1).total
+        val previous = requireConfig("SF_CAM_EN_PREVIOUS")
+        val ip = requireConfig(TEST_IP)
+        val data = addForm()
+        val actions = listOf("Cancel", "Next Step")
+        assertEquals(actions, wizard.footerButtons(), "Bước 2: hủy và tiếp theo")
+        toConnections(2)
+        assertEquals(listOf(previous) + actions, wizard.footerButtons(), "Bước 3: thứ tự nút")
+        assertColor("#155DFC", wizard.nextColor(), "Bước 3: màu nút tiếp theo")
+        wizard.enterIp(ip)
+        wizard.previous(previous)
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.basics() == data }, "Bước 4: giữ dữ liệu")
+        toConnections(5)
+        assertTrue(wizard.ipValue() == ip, "Bước 5: giữ IP")
+        wizard.cancel()
+        assertTrue(camera.waitUntil { !camera.dialogOpen() && !camera.hasCamera(data.id) }, "Bước 6: hủy không thêm camera")
+        assertEquals(total, count(6).total, "Bước 6: tổng không đổi")
+        camera.openAdd()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.basics().let {
+            it.id.isEmpty() && it.name.isEmpty() && it.vendor.isEmpty()
+        } }, "Bước 7: hộp mới không còn tên, mã và nhà cung cấp cũ")
+        closeWithoutAdding(7, data.id)
+    }
+
+    @Test
+    @Tag("TCCAM_021") @Tag("HappyCase")
+    @DisplayName("TCCAM_021 Giao thức, cổng và kênh NVR trong bước kết nối")
+    fun TCCAM_021() {
+        openCamera()
+        val data = addForm()
+        toConnections(1)
+        val labels = listOf("Protocol", "Camera IP Address", "Port", "Main Stream URL", requireConfig("SF_CAM_EN_SUB_STREAM"))
+        assertEquals(labels, wizard.connectionLabels(), "Bước 2: thứ tự và không có dấu bắt buộc")
+        assertEquals(RTSP, wizard.protocol(), "Bước 2: giao thức mặc định")
+        assertEquals("554", wizard.portValue(), "Bước 2: cổng mặc định")
+        val placeholder = requireConfig("SF_CAM_STREAM_PLACEHOLDER")
+        assertTrue(labels.takeLast(2).all { wizard.placeholder(it) == placeholder }, "Bước 2: placeholder hai luồng")
+        assertEquals(listOf(RTSP, "ONVIF", NVR), wizard.protocols(), "Bước 3: ba giao thức")
+        wizard.selectProtocol(NVR)
+        val nvr = requireConfig(NVR_IP_LABEL)
+        val channel = requireConfig(EN_CHANNEL)
+        assertEquals(labels + listOf(nvr, channel), wizard.connectionLabels(), "Bước 4: thêm IP NVR và kênh")
+        assertEquals("", wizard.typeChannel(channel, "abc"), "Bước 5: không nhận chữ")
+        assertEquals("4", wizard.typeChannel(channel, "4"), "Bước 6: nhận kênh 4")
+        wizard.selectProtocol(RTSP)
+        assertFalse(wizard.visibleField(nvr) || wizard.visibleField(channel), "Bước 7: ẩn cả hai ô")
+        closeWithoutAdding(8, data.id)
+    }
+
+    private fun invalidAddress(value: String, step: Int) {
+        val message = requireConfig("SF_CAM_EN_IPV4_ERROR")
+        val port = wizard.portValue()
+        wizard.enterIp(value)
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.connectionsVisible() && wizard.ipErrorVisible(message) &&
+            wizard.ipValue() == value && wizard.portValue() == port }, "Bước $step: sai định dạng, giữ IP và cổng")
+    }
+
+    private fun duplicateAddress(existing: ManagementCamera) {
+        val ip = existing.ip ?: abort<String>("Blocked: thiếu IP đối chứng")
+        val port = existing.port ?: abort<String>("Blocked: thiếu cổng đối chứng")
+        wizard.enterIp(ip)
+        wizard.enterPort(port)
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.connectionsVisible() && wizard.ipValue() == ip &&
+            wizard.portValue() == port && listOfNotNull(existing.name, existing.identity).any(wizard::ipErrorVisible) },
+            "Bước 5: báo trùng IP và cổng với đúng camera")
+    }
+
+    @Test
+    @Tag("TCCAM_022") @Tag("NegativeCase")
+    @DisplayName("TCCAM_022 Kiểm tra địa chỉ sai định dạng và trùng kết nối camera")
+    fun TCCAM_022() {
+        openCamera()
+        val online = onlineFixture()
+        val existing = readCameras(1).single { it.identity == online }
+        val data = addForm()
+        toConnections(1)
+        val values = requireConfig(INVALID_IPS).split('|')
+        if (values.size != 3) abort<Nothing>("Blocked: cần ba chuỗi sai theo G278")
+        values.forEachIndexed { index, ip -> invalidAddress(ip, index + 2) }
+        duplicateAddress(existing)
+        wizard.selectProtocol(NVR)
+        wizard.enterIp(requireConfig(TEST_IP))
+        wizard.enterPort("554")
+        wizard.enterField(requireConfig(NVR_IP_LABEL), requireConfig(NVR_ADDRESS).substringBefore(':'))
+        wizard.enterField(requireConfig(EN_CHANNEL), requireConfig(NVR_CHANNEL))
+        val id = requireConfig(NVR_ID)
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.connectionsVisible() && camera.dialogText().any { id in it } },
+            "Bước 6: nêu đúng camera trùng kênh NVR")
+        closeWithoutAdding(7, data.id)
+    }
+
+    @Test
+    @Tag("TCCAM_032") @Tag("NegativeCase")
+    @DisplayName("TCCAM_032 Chặn tên trống, IP sai và trùng khi sửa, đóng không lưu")
+    fun TCCAM_032() {
+        openCamera()
+        val edit = requireConfig("SF_CAM_EDIT_ID")
+        val online = onlineFixture()
+        val records = readCameras(1)
+        val original = records.singleOrNull { it.identity == edit && it.identity != online }
+            ?: abort<ManagementCamera>("Blocked: cần camera sửa khác camera online")
+        val existing = records.single { it.identity == online }
+        camera.openEdit(edit)
+        wizard.changeName("")
+        assertEquals("", wizard.basics().name, "Bước 1: tên trống")
+        wizard.next()
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.nameBorder().isRed }, "Bước 2: giữ bước 1")
+        wizard.changeName(existing.name ?: abort<String>("Blocked: thiếu tên camera đối chứng"))
+        toConnections(3)
+        invalidAddress(requireConfig(INVALID_IPS).split('|').last(), 4)
+        duplicateAddress(existing)
+        closeCameraDialog(6)
+        val current = readCameras(7).singleOrNull { it.identity == edit }
+        assertNotNull(current, "Bước 7: API còn camera sửa")
+        assertTrue(current.name == original.name && current.ip == original.ip && current.port == original.port,
+            "Bước 7: giữ tên, IP và cổng cũ")
+    }
+
+    private fun onlineFixture(): String {
+        val id = fixture(readCameras(1), ONLINE_ID) { it.isAssignedOnline() }
+            ?: abort<String>("Blocked: cần camera Online đúng fixture")
+        assertTrue(camera.waitUntil { camera.hasCamera(id) }, "Bước 1: bảng có camera Online")
+        return id
+    }
+
+    private fun closeCameraDialog(step: Int) {
+        camera.closeDetails()
+        assertTrue(camera.waitUntil { !camera.dialogOpen() }, "Bước $step: đóng hộp bằng X")
+    }
+
+    @Test
+    @Tag("TCCAM_015") @Tag("RecoveryCase")
+    @DisplayName("TCCAM_015 Đồng bộ trạng thái mất mạng, nối lại và làm mới bảng camera")
+    fun TCCAM_015() {
+        openCamera()
+        val id = onlineFixture()
+        val initial = camera.metrics().map { it.value }
+        val active = initial[1]
+        val inactive = initial[2]
+        assertNotNull(active, "Bước 1: Online")
+        assertNotNull(inactive, "Bước 1: Offline")
+        assertEquals(ONLINE, camera.rowStatus(id)?.label, "Bước 1: camera Online")
+        verifyCameraRecovery(camera, { online ->
+            readCameras(if (online) 6 else 3).singleOrNull { it.identity == id }?.cameraStatus ==
+                (if (online) "online" else "offline")
+        }, { online ->
+            val difference = if (online) 0 else 1
+            val values = camera.metrics().map { it.value }
+            values.getOrNull(1) == active - difference && values.getOrNull(2) == inactive + difference &&
+                camera.rowStatus(id)?.label == (if (online) ONLINE else OFFLINE)
+        })
+        val document = camera.documentIdentity()
+        clearNetwork()
+        camera.refreshAll()
+        assertTrue(camera.waitUntil {
+            apiCalls().any { it.method == "GET" && it.path == "$API/cameras" && it.status == 200 } &&
+                camera.metrics().map { it.value } == initial && camera.hasCamera(id)
+        }, "Bước 8: Refresh All tải lại bảng và bốn box")
+        assertEquals(document, camera.documentIdentity(), "Bước 8: không tải lại trang")
+        val records = readCameras(8)
+        assertEquals(TableCount(records.size, records.size), count(8), "Bước 8: tổng sau làm mới")
+        val rows = camera.visibleRowIds()
+        assertEquals(minOf(PAGE_SIZE, records.size), rows.size, "Bước 8: số dòng")
+        for (key in rows) {
+            assertNotNull(key, "Bước 8: mã camera")
+            val item = records.singleOrNull { it.identity == key }
+            assertNotNull(item, "Bước 8: API có mã camera")
+            assertTrue(camera.rowStatus(key)?.label.equals(item.cameraStatus, true), "Bước 8: trạng thái camera")
+            val auth = when (item.authStatus) {
+                AUTH_API -> AUTHENTICATED
+                NO_AUTH_API -> NO_AUTH
+                requireConfig(AUTH_UNASSIGNED) -> UNASSIGNED
+                else -> throw AssertionError("Bước 8: trạng thái xác thực không hợp lệ")
+            }
+            assertEquals(auth, camera.authBadge(key)?.label, "Bước 8: nhãn xác thực")
+            val states = item.pipelineStates
+            assertNotNull(states, "Bước 8: cần pipelines")
+            if (states.isEmpty()) assertCell(key, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 8)
+            for ((state, number) in states.groupingBy { it }.eachCount()) {
+                val label = when (state) {
+                    RUNNING -> "Running"
+                    UNREACHABLE -> requireConfig(EN_UNREACHABLE)
+                    "stopped" -> requireConfig("SF_CAM_EN_STOPPED")
+                    "configured" -> "Configured, not running"
+                    else -> throw AssertionError("Bước 8: trạng thái pipeline không hợp lệ")
+                }
+                assertEquals(number, camera.pipelineBadges(key, label).size, "Bước 8: nhãn pipeline")
+            }
+        }
+    }
+
+    private fun mobileCamera() {
+        loginAs(waitForSidebar = false)
+        val started = System.nanoTime()
+        camera.navigate(CameraManagementPage.PATH)
+        assertTrue(camera.waitUntil(OPEN_LIMIT) { camera.isCameraTableVisible() && navBar.mobileMenuVisible() &&
+            !navBar.mobileSidebarVisible() } && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) <= OPEN_LIMIT,
+            "Bước 1: trang mở trong 10 giây và sidebar thu gọn")
+        val id = onlineFixture()
+        val boxes = camera.metrics().map { it.box }
+        assertTrue(boxes.size == 4 && sameRow(boxes[0], boxes[1]) && sameRow(boxes[2], boxes[3]) &&
+            below(boxes[2], boxes[0]) && leftOf(boxes[0], boxes[1]) && leftOf(boxes[2], boxes[3]) &&
+            !camera.hasHorizontalScroll(), "Bước 2: bốn box xếp hai cột")
+        assertTrue(camera.tableScrollsWithinContainer() && !camera.hasHorizontalScroll(), "Bước 3: chỉ bảng cuộn ngang")
+        camera.openDetails(id)
+        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogFits() }, "Bước 4: hộp chi tiết vừa màn hình")
+        closeCameraDialog(5)
+        camera.openDelete(id, touch = true)
+        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogFits() }, "Bước 5: hộp xóa vừa màn hình")
+        camera.cancelDelete()
+        assertTrue(camera.waitUntil { !camera.dialogOpen() && camera.hasCamera(id) }, "Bước 6: hủy giữ camera")
+        camera.openAdd()
+        checkEditor(7)
+        closeCameraDialog(8)
+        camera.openEdit(id)
+        checkEditor(8)
+        assertEquals(id, camera.editorId(), "Bước 8: đúng camera cần sửa")
+        camera.setViewport(844, 390)
+        assertTrue(camera.waitUntil { camera.dialogFits() && !camera.hasHorizontalScroll() }, "Bước 9: hộp vừa màn ngang")
+        closeCameraDialog(10)
+        assertTrue(camera.hasCamera(id) && readCameras(10).any { it.identity == id }, "Bước 10: camera còn sau khi đóng")
+    }
+
+    private fun checkEditor(step: Int) {
+        assertTrue(camera.waitUntil { camera.dialogOpen() && INFO in camera.dialogText() &&
+            camera.dialogFits() && camera.singleColumnEditor() && !camera.hasHorizontalScroll() },
+            "Bước $step: Camera Info một cột, nút dưới hộp không bị che")
+    }
 
     private fun openCamera() {
         if (!EnvConfig.hasCredentials(Role.SYSTEM_ADMIN)) {
@@ -692,7 +1173,8 @@ class CameraManagementTest : AppTest() {
             .let { it == NO_AUTH_CANONICAL || (it == null && identity == EnvConfig.optional(NO_AUTH_ID)) }
 
     private fun ManagementCamera.isAssignedOnline(): Boolean = isStatus(ONLINE) && isBasicAuth() &&
-        reportedEdge != null && pipelineStatus.equals(RUNNING, ignoreCase = true) &&
+        reportedEdge != null && (if (hasField("pipelines")) pipelineStates?.contains("running") == true
+            else pipelineStatus.equals(RUNNING, ignoreCase = true)) &&
         aiModels?.map { it.normalizedLabel() }?.toSet()?.let { it.size >= 2 && PIG_COUNTING.normalizedLabel() in it } == true
 
     private fun ManagementCamera.isBasicAuth(): Boolean {
@@ -812,12 +1294,18 @@ class CameraManagementTest : AppTest() {
     }
 
     companion object {
+        private const val UNREACHABLE = "unreachable"
+        private const val EN_UNREACHABLE = "SF_CAM_EN_UNREACHABLE"
+        private const val INVALID_IPS = "SF_CAM_INVALID_IPS"
+        private const val TEST_IP = "SF_CAM_TEST_IP"
+        private const val NVR_IP_LABEL = "SF_CAM_EN_NVR_IP"
+        private const val INFO = "Camera Info"
         private const val TITLE_EN = CameraManagementPage.TITLE_EN
         private const val TITLE_VI = CameraManagementPage.TITLE_VI
         private const val OPEN_LIMIT = 10_000
         private const val NETWORK_IDLE = 350
         private const val NETWORK_WINDOW = 1_500
-        private const val PAGE_SIZE = 50
+        private const val PAGE_SIZE = CameraManagementPage.PAGE_SIZE
         private const val API = "/api"
         private const val DOCUMENT = "document"
         private const val EN = "EN"

@@ -130,8 +130,58 @@ class CameraPlaybackPage : BasePage() {
     fun playIconVisible(): Boolean = screen().locator("svg.lucide-circle-play").isVisible
     fun controlsVisible(): Boolean = control(Control.PLAY).isVisible || control(Control.PAUSE).isVisible
     fun progressVisible(): Boolean = progress().isVisible
-    fun downloadVisible(): Boolean = player().locator("[download], button:has(svg.lucide-download)").all().any { it.isVisible } ||
-        player().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD)).isVisible
+    private fun downloadButton() = root().locator("[download], button:has(svg.lucide-download)")
+        .or(root().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD)))
+        .filter(Locator.FilterOptions().setVisible(true))
+
+    fun downloadVisible(): Boolean = downloadButton().isVisible
+
+    data class Clip(val downloads: Int, val decoded: Boolean, val sameFrame: Boolean?)
+
+    /** Chỉ mở bản tải tạm trong trang trắng cục bộ. Không lưu clip vào báo cáo. */
+    fun inspectDownloadedClip(): Clip {
+        val sample = screen().locator("video").evaluate("""v => {
+            const sample = $SAMPLE_FRAME;
+            return [v.currentTime, sample(v)];
+        }""") as List<*>
+        val downloads = mutableListOf<com.microsoft.playwright.Download>()
+        val observer = java.util.function.Consumer<com.microsoft.playwright.Download> { downloads.add(it) }
+        page.onDownload(observer)
+        try {
+            val file = page.waitForDownload { downloadButton().click() }
+            if (file.failure() != null) return Clip(downloads.size, false, null)
+            val local = page.context().newPage()
+            try {
+                local.setContent("""<input type="file"><video muted></video>""")
+                local.locator("input").setInputFiles(file.path())
+                val result = local.evaluate("""async ([time, expected]) => {
+                    const sample = $SAMPLE_FRAME;
+                    const v = document.querySelector('video');
+                    const url = URL.createObjectURL(document.querySelector('input').files[0]);
+                    try {
+                        const ready = new Promise(resolve => {
+                            v.onerror = () => resolve(false);
+                            v.onloadeddata = () => {
+                                v.onseeked = () => resolve(true);
+                                v.currentTime = time;
+                            };
+                            setTimeout(() => resolve(false), 10000);
+                        });
+                        v.src = url;
+                        if (!await ready || !v.videoWidth || !v.videoHeight) return [false, null];
+                        const frame = sample(v);
+                        return [true, frame && expected ? frame === expected : null];
+                    } finally { URL.revokeObjectURL(url); }
+                }""", sample) as List<*>
+                return Clip(downloads.size, result[0] == true, result[1] as? Boolean)
+            } finally {
+                local.close()
+            }
+        } finally {
+            page.offDownload(observer)
+            downloads.forEach { it.delete() }
+        }
+    }
 
     fun timelineHeading(): String? = text(timeline().locator("h3"))
     fun timelineFootnotes(): List<String> = timeline().locator("p:visible").allInnerTexts().map(String::trim)
@@ -353,6 +403,18 @@ class CameraPlaybackPage : BasePage() {
         private val TIMELINE_TITLE = Pattern.compile("timeline|dòng thời gian", Pattern.CASE_INSENSITIVE)
         private val RECORDING = Pattern.compile("save recordings?|recording (?:on|off)|lưu bản ghi|ghi hình", Pattern.CASE_INSENSITIVE)
         private val FARM_NAME = Pattern.compile("^(?:Farm|Trang trại|Trại)$", Pattern.CASE_INSENSITIVE)
+        private const val SAMPLE_FRAME = """v => {
+            const c = document.createElement('canvas');
+            c.width = 64; c.height = 36;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(v, 0, 0, c.width, c.height);
+            try {
+                const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+                if (new Set(pixels).size <= 2) return null;
+                // Chỉ trả dấu vân tay để trace không giữ ảnh camera.
+                return String(pixels.reduce((h, p) => Math.imul(h ^ p, 16777619), 2166136261));
+            } catch (e) { if (e.name === 'SecurityError') return null; throw e; }
+        }"""
         private val DOWNLOAD = Pattern.compile("download|tải xuống", Pattern.CASE_INSENSITIVE)
         private val CLOCK = Regex("""\b\d{2}:\d{2}\b""")
         private val VIDEO_CLOCK = Regex("""^(?:\d{2}/\d{2}/\d{4}\s+)?\d{2}:\d{2}:\d{2}$""").toPattern()

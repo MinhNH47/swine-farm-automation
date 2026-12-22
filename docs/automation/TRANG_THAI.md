@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+22/12/2026 · CAM22 rà 66 dòng live, 47 ca được thu trong dry-run (thêm 19), 19 chưa có auto. Chưa chạy QA. Xem [CAM22](handoff/CAM22.md).
+
 21/12/2026 · [TCINS, TCLOG, TCUXUI, TCNAV](handoff/SHARED21.md) · Khóa số mục System Admin ở 12, giới hạn hai lần sai cho TCLOG_008 và kiểm nhóm dịch vụ TCNAV_015. Dry-run 96 ca mặc định, chưa chạy QA.
 
 21/12/2026 · [Rà source sidebar](handoff/SIDEBAR_12_SOURCE.md) bổ sung TCINS_007/009 và TCUXUI_006 trên fix/sidebar-12-dec21. Code 31d6308, review 237af95 Đạt, chưa chạy web.

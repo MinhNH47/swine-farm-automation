@@ -55,6 +55,14 @@ object CameraListSpec {
                 }
             }
         }
+        val model: String? get() = fields.text("model")
+        val pipelineStates: List<String>? get() {
+            val values = fields.get("pipelines")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return values.map { item ->
+                if (!item.isJsonObject) return null
+                item.asJsonObject.text("state") ?: return null
+            }
+        }
         val pipelineStatus: String? get() = fields.text("pipelineStatus")
 
         fun hasField(name: String): Boolean = fields.has(name)

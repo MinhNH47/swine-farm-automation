@@ -80,8 +80,8 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
             { assertEquals(today.format(MONTH_EN), playback.monthHeading(), "Bước 2: lịch ở tháng và năm hiện tại") },
             { assertTrue(playback.monthNavigationVisible(), "Bước 2: hai nút chuyển tháng") },
             { assertEquals("Sunday", playback.firstWeekdayName(), "Bước 2: cột đầu là Chủ nhật") },
-            { assertTrue(playback.retentionNote()?.let { "72" in it && "UTC+7" in it } == true,
-                "Bước 2: ghi chú giữ 72 giờ và giờ UTC+7") },
+            { assertTrue(playback.retentionNote()?.let { Regex("""\b30\s+days?\b""", RegexOption.IGNORE_CASE).containsMatchIn(it) && "UTC+7" in it } == true,
+                "Bước 2: ghi chú giữ 30 ngày và giờ UTC+7") },
             { assertSelected(today, 3) },
         )
         val yesterday = today.minusDays(1)
@@ -112,8 +112,12 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
     @Tag("EdgeCase")
     @DisplayName("TCCPB_010 Xác minh thời hạn ngày chọn và điều hướng tháng")
     fun TCCPB_010() {
-        requireFixture(today.dayOfMonth in 4 until today.lengthOfMonth(), 1,
-            "ngày chạy ${dateLabel(today)} ngoài điều kiện ngày 4 đến áp chót. Ngày 1–2 cần Rin chốt bước 8 vì tháng trước còn ngày hợp lệ theo bước 2")
+        requireFixture(today.dayOfMonth in 2 until today.lengthOfMonth(), 1,
+            "F253: cần hôm qua và ngày mai trong tháng hiện tại")
+        val retained = today.minusDays(29)
+        val expired = today.minusDays(31)
+        val tomorrow = today.plusDays(1)
+        val yesterday = today.minusDays(1)
         val camera = continuousCamera()
         login()
         openPlayback()
@@ -121,44 +125,40 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         awaitSlots(1)
         assertDate(1, today)
         val currentMonth = today.format(MONTH_EN)
-        val pastMonth = today.minusMonths(1).format(MONTH_EN)
         assertEquals(currentMonth, playback.monthHeading(), "Bước 1: lịch ở tháng hiện tại")
-
-        val earliest = today.dayOfMonth - 2
         val dates = playback.monthDays()
-        assertEquals(today.lengthOfMonth(), dates.size, "Bước 2: lấy đủ ngày trong tháng")
-        val todayNumber = today.dayOfMonth
-        val misstyled = dates.filter {
-            val enabled = it.number in earliest..todayNumber
-            it.disabled == enabled || it.style.text.matches(DIM) == enabled
-        }
-        val tomorrow = today.plusDays(1)
-        val expired = today.minusDays(3)
-        assertAll(
-            { assertTrue(misstyled.isEmpty(), "Bước 2: chỉ hôm nay, hôm qua và hôm kia có chữ thường và chọn được") },
-            { assertColor(DIM, playback.day(tomorrow).style.text, "Bước 3: màu chữ ngày mai") },
-            { assertColor(DIM, playback.day(expired).style.text, "Bước 3: màu chữ ngày quá hạn") },
-        )
+        assertEquals(today.lengthOfMonth(), dates.size, "Bước 2: đủ ngày trong tháng")
+        assertTrue(dates.filter { it.number >= yesterday.dayOfMonth }.all {
+            val future = it.number > today.dayOfMonth
+            it.disabled == future && it.style.text.matches(DIM) == future
+        }, "Bước 2: hôm qua và hôm nay chọn được, tương lai mờ")
+        assertColor(DIM, playback.day(tomorrow).style.text, "Bước 3: ngày mai mờ")
         playback.selectDay(tomorrow, attemptDisabled = true)
         assertDate(4, today)
-        playback.selectDay(expired, attemptDisabled = true)
-        assertDate(5, today)
-        for (day in listOf(today.minusDays(2), today.minusDays(1), today)) selectDate(6, day)
-        assertColor(DIM, playback.nextMonthStyle().text, "Bước 7: nút tháng sau mờ tại tháng hiện tại")
-        assertTrue(playback.nextMonthDisabled(), "Bước 7: nút tháng sau bị vô hiệu hóa")
+        assertSelected(today, 4)
+        selectDate(5, yesterday)
+        assertColor(DIM, playback.nextMonthStyle().text, "Bước 6: nút tháng sau mờ")
+        assertTrue(playback.nextMonthDisabled(), "Bước 6: không chọn được tháng tương lai")
         playback.changeMonth(next = true, attemptDisabled = true)
-        assertEquals(currentMonth, playback.monthHeading(), "Bước 7: không nhảy sang tháng tương lai")
-        playback.changeMonth(next = false)
-        assertEquals(pastMonth, playback.monthHeading(), "Bước 8: lịch sang tháng trước")
-        val pastDays = playback.monthDays()
-        assertTrue(pastDays.size == today.minusMonths(1).lengthOfMonth() && pastDays.all { it.disabled && it.style.text.matches(DIM) },
-            "Bước 8: toàn bộ ngày tháng trước mờ và không chọn được")
-        assertTrue(!playback.nextMonthDisabled() && !playback.nextMonthStyle().text.matches(DIM),
-            "Bước 8: nút tháng sau không còn mờ")
-        playback.changeMonth(next = true)
-        assertEquals(currentMonth, playback.monthHeading(), "Bước 9: lịch về tháng hiện tại")
-        assertDate(9, today)
-        assertTrue(playback.day(today).selected, "Bước 9: hôm nay vẫn được chọn")
+        assertEquals(currentMonth, playback.monthHeading(), "Bước 6: lịch không đổi")
+        navigateCalendarTo(retained)
+        if (retained.month != today.month) {
+            assertTrue(!playback.nextMonthDisabled() && !playback.nextMonthStyle().text.matches(DIM),
+                "Bước 7: nút về tháng hiện tại khả dụng")
+        }
+        val valid = playback.day(retained)
+        assertTrue(!valid.disabled && !valid.style.text.matches(DIM), "Bước 7: D−29 còn hạn")
+        selectDate(7, retained)
+        navigateCalendarTo(expired)
+        val invalid = playback.day(expired)
+        assertColor(DIM, invalid.style.text, "Bước 8: D−31 mờ")
+        assertTrue(invalid.disabled, "Bước 8: D−31 bị khóa")
+        playback.selectDay(expired, attemptDisabled = true)
+        assertDate(8, retained)
+        navigateCalendarTo(today)
+        selectDate(9, today)
+        assertSelected(today, 9)
+        requireFixture(retained.month != today.month, 7, "D−29 cùng tháng, chưa kiểm được nút về tháng hiện tại")
     }
 
     @Test

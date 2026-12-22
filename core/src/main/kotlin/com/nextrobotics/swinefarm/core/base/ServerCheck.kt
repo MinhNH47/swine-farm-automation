@@ -16,7 +16,19 @@ object ServerCheck {
     private const val ATTEMPTS = 3
     private const val TIMEOUT_MS = 2_000L
     private val client by lazy {
-        HttpClient.newBuilder().connectTimeout(Duration.ofMillis(TIMEOUT_MS)).build()
+        // HTTP/2 mặc định gửi kèm "Upgrade: h2c", web test không trả lời request đó (PB-061).
+        HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofMillis(TIMEOUT_MS)).build()
+    }
+
+    /** Máy chủ TC đang dùng: địa chỉ gần nhất đã [verify] thành công. */
+    private val current = ThreadLocal<Pair<String, String>?>()
+
+    /** Gọi đầu mỗi TC để không kiểm nhầm máy chủ của TC trước. */
+    internal fun reset() = current.remove()
+
+    /** Kiểm lại máy chủ của TC đang chạy; TC chưa chọn máy chủ thì bỏ qua. */
+    fun verifyCurrent() {
+        current.get()?.let { (testId, url) -> verify(testId, url) }
     }
 
     fun verify(testId: String, url: String) {
@@ -31,6 +43,7 @@ object ServerCheck {
             // Kể cả 4xx/5xx cũng chứng tỏ server phản hồi. TC tự kiểm trạng thái HTTP và chứng chỉ.
             client.send(request, HttpResponse.BodyHandlers.discarding())
         }
+        current.set(testId to url)
     }
 
     internal fun checkResponse(testId: String, timeoutMs: Long, probe: () -> Unit) {

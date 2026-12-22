@@ -140,3 +140,8 @@ Dùng checkpoint mới theo lần chạy trên Edge cô lập. Không dùng xác
 Theo PB-042, chờ quyền Quản lý người dùng trước khi so 12 mục của System Admin. Với TCLANG_016, dùng cùng ngày trên trục Camera Health ở VI và EN, chỉ lấy tỷ lệ trong tooltip sau khi rê chuột.
 
 Dashboard ngày 21/12/2026 · Chỉ giữ range hợp lệ của GET Dashboard trong NetworkRecorder, giữ nguyên path cho NAV và LOG. Dùng chartTooltip theo mốc trục để đọc cả cột 0. Tách lịch PB-012 khi đổi bộ lọc lưu theo tài khoản.
+
+TCEVT 22/12 · EVT-DETAIL-05 giữ bằng chứng với New kể cả quá 180 ngày. Kiểm 034 bằng event đã đóng, chỉ tải file cùng origin, không chạy tác vụ dọn từ test.
+
+### TCEVT 22/12/2026 • Review UI 06 dòng 188
+Gửi cùng điều kiện lọc ở danh sách và summary, bỏ phân trang và sort. Đếm Critical gồm cả High. Low còn trong dropdown nhưng không xuất hiện trong bảng. Khi kiểm clip cần phân biệt giờ trên lớp phủ HTML với giờ ghi trong hình.

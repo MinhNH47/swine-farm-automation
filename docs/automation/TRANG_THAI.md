@@ -217,3 +217,8 @@ Nhánh fix/edge16 bổ sung bước cho 8 TCEDG và 2 TCNAV. Chưa chạy nghi�
 Nhánh fix/lang21 bổ sung TCLANG_025 và kiểm tooltip TCLANG_016. Dry-run thu đủ 25 ca, chưa chạy web. Giữ partial 019–020. Đã bỏ chartDates(title), chartPercentages(title) và chart(title) vì đã có Panel và chartTooltip. Xem [bàn giao](handoff/TCLANG_21.md).
 
 21/12/2026 · [TCDASH range](handoff/TCDASH_RANGE_21.md) thu 41 ca khi dry-run. 014–015, 026–031 còn phần thiếu. Chưa chạy QA. Đã bỏ helper màu cung tròn và chiều cao cột từng phiên theo giao diện cũ.
+
+22/12/2026 · [TCEVT](handoff/EVT22.md) thêm 034, dry-run 34 mã. Cần dev cung cấp fixture 179/181 ngày đã đóng. Chưa chạy QA.
+
+### TCEVT 22/12/2026 sau 14 giờ 18
+Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân tích AI và clip tối đa 15 giây. Đọc lại 34 ca, dry-run thu 34, chưa chạy QA. EVT22.md ghi fixture và giới hạn đối chiếu giờ trong hình 027.

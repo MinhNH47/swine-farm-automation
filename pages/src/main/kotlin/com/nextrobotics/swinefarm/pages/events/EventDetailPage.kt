@@ -199,12 +199,8 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         return label.isVisible && colorOf(label, "color").isGray
     }
 
-    fun clickDisabledAction(label: String) {
-        val target = action(label)
-        target.scrollIntoViewIfNeeded()
-        val box = boxOf(target) ?: return
-        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
-    }
+    fun analysisValue(label: String): String? = page.getByText(label, Page.GetByTextOptions().setExact(true))
+        .filter(Locator.FilterOptions().setVisible(true)).first().locator("xpath=following-sibling::*[1]").visibleText()
 
     fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
         .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
@@ -312,7 +308,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         private const val ACTIONS = "Actions"
         private const val INFORMATION = "Event information"
         private const val INFORMATION_VI = "Thông tin sự kiện"
-        private val DETAIL_LABELS = listOf("Severity", "Status", "Camera", "Detected at")
+        private val DETAIL_LABELS = listOf("Severity", "Status", "Camera", "Detected At")
         private val DETAIL_PATH: Pattern = Pattern.compile("^/events/([^/]+)$")
     }
 }

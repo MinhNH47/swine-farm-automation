@@ -27,5 +27,5 @@ class EventApiClient(token: String?, targetOrigin: String? = null) : BaseApiClie
     fun recent(): ApiResult = get("/api/events/recent")
 
     /** GET thống kê cho các box trên AI Events. */
-    fun summary(): ApiResult = get("/api/events/summary")
+    fun summary(filters: Map<String, Any> = emptyMap()): ApiResult = get("/api/events/summary", filters)
 }

@@ -29,8 +29,9 @@ class EventsActionsTest : EventsTestSupport() {
         assertTrue(listOf(a, b).all { events.status(it.marker) == NEW }, "Bước 2: hai fixture ở trạng thái New")
         assertEquals(listOf("View Evidence", RESOLVED, MARK_FALSE_POSITIVE), events.rowActionNames(a.marker), "Bước 3: chỉ có mắt, tick, X")
         assertEquals(RESOLVED, events.rowTooltip(a.marker, RESOLVED), "Bước 4: tooltip trên tick")
+        val resolveStarted = System.nanoTime()
         changeRow(5, a, RESOLVED)
-        awaitMetrics(5) { newCountIs(it, n - 1) }
+        awaitMetrics(5, resolveStarted) { newCountIs(it, n - 1) }
         changeRow(6, b, FALSE_POSITIVE)
         awaitMetrics(6) { newCountIs(it, n - 2) && it.lastOrNull() != rate }
         assertEquals(total, count(6).total, "Bước 6: tổng danh sách không đổi")
@@ -123,9 +124,12 @@ class EventsActionsTest : EventsTestSupport() {
             "Bước 4: hai fixture đã xử lý, bỏ chọn, không hộp thoại")
         selectOwned(5, seeds.drop(2))
         assertBulkEnabled(5)
+        val originalDocument = events.documentIdentity()
+        val changeStarted = System.nanoTime()
         events.bulkChange(MARK_FALSE_POSITIVE)
         assertTrue(seeds.drop(2).all { events.waitForStatus(it.marker, FALSE_POSITIVE) }, "Bước 6: hai fixture thành False Positive")
-        awaitMetrics(7) { newCountIs(it, n - 4) }
+        awaitMetrics(7, changeStarted) { newCountIs(it, n - 4) }
+        assertEquals(originalDocument, events.documentIdentity(), "Bước 7: box cập nhật không tải lại trang")
         val api = firstPage(8)
         seeds.forEachIndexed { i, seed ->
             val entry = api.items.singleOrNull { EventResponseSpec.title(it) == seed.marker }
@@ -246,21 +250,20 @@ class EventsActionsTest : EventsTestSupport() {
         val id = seededId(seed, 1)
         openList(2, Role.OPERATOR)
         expectRows(2, seed)
-        assertTrue(events.resolvedButtonState(seed.marker).disabled, "Bước 2: tick hiện nhưng không bấm được")
-        events.attemptDisabledRowAction(seed.marker, RESOLVED)
-        assertEquals(NEW, events.status(seed.marker), "Bước 2: giữ New")
-        events.selectRow(seed.marker)
-        assertEquals(setOf(id), events.selectedIds(), "Bước 3: chỉ chọn fixture")
-        assertTrue(events.bulkState(RESOLVE_SELECTED).disabled, "Bước 3: Operator không được Resolve Selected")
-        events.attemptDisabledBulk(RESOLVE_SELECTED)
-        assertEquals(NEW, events.status(seed.marker), "Bước 3: Status giữ New")
+        assertEquals(listOf("View Evidence"), events.rowActionNames(seed.marker), "Bước 2: chỉ có icon mắt")
+        assertEquals(NEW, events.status(seed.marker), "Bước 2: trạng thái New")
+        if (events.rowSelectionVisible(seed.marker)) {
+            events.selectRow(seed.marker)
+            assertEquals(setOf(id), events.selectedIds(), "Bước 3: chỉ chọn fixture")
+        }
+        assertFalse(events.bulkActionVisible(RESOLVE_SELECTED) || events.bulkActionVisible(MARK_FALSE_POSITIVE),
+            "Bước 3: không hiện nút đổi trạng thái hàng loạt")
         events.clickViewEvidence(seed.marker)
-        assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) && detail.actionsVisible() &&
+        assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) &&
             detail.evidenceVisible() && detail.timelineMoments().isNotEmpty(), "Bước 4: đủ nội dung chi tiết")
-        val detailActions = listOf("Resolve", FALSE_POSITIVE, "Note")
-        assertTrue(detailActions.all { it in detail.actionNames() && detail.actionDisabled(it) },
-            "Bước 5: ba nút hiện và bị vô hiệu")
-        detailActions.forEach(detail::clickDisabledAction)
+        val actions = detail.actionNames()
+        assertTrue(actions.none { it == "Resolve" || it == FALSE_POSITIVE }, "Bước 5: không hiện nút đổi trạng thái")
+        if ("Note" in actions && !detail.actionDisabled("Note")) detail.clickAction("Note")
         assertTrue(!detail.noteEditorVisible() && detail.statusIs(NEW), "Bước 5: không mở ghi chú, trạng thái New")
         val rejected = EventApiClient(tokenOf(Role.OPERATOR)).use { it.updateStatus(id, RESOLVED) }
         assertEquals(403, rejected.status, "Bước 6: Operator PATCH bị từ chối")

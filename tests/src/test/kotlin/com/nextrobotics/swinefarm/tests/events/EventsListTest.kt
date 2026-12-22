@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
@@ -25,8 +26,14 @@ class EventsListTest : EventsTestSupport() {
     fun TCEVT_001() {
         val seed = publish(1, "bo cuc", camera(1))
         loginAs()
-        navBar.clickMenu(EVENTS_MENU)
-        assertTrue(events.waitForPath(EventsPage.PATH, 10_000), "Bước 2: đường dẫn danh sách")
+        assertTrue(navBar.waitUntil { NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames() }, "Bước 2: chờ quyền System Admin")
+        val menu = navBar.menuNames()
+        assertEquals(NavBarPage.ADMIN_MENU_COUNT, menu.size, "Bước 2: đúng 12 mục")
+        assertEquals(NavBarPage.MENU_EN, menu, "Bước 2: đúng thứ tự 7 mục chính và 5 ứng dụng")
+        val started = System.nanoTime()
+        navBar.clickMenu(EVENTS_MENU, settleMs = 0, timeoutMs = 10_000)
+        assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && System.nanoTime() - started <= 10_000_000_000L,
+            "Bước 2: đường dẫn danh sách trong 10 giây từ lúc bấm")
         assertColor(BLUE, navBar.menuBackground(EVENTS_MENU), "Bước 2: nền mục sidebar")
         assertColor(WHITE, navBar.menuTextColor(EVENTS_MENU), "Bước 2: chữ mục sidebar")
         assertColor(WHITE, navBar.menuIconColor(EVENTS_MENU), "Bước 2: icon mục sidebar")
@@ -73,7 +80,12 @@ class EventsListTest : EventsTestSupport() {
         compareTable(8, list)
         val stats = summary(9)
         assertEquals(metricNumbers(9), listOf(stats.newEvents, stats.criticalEvents, stats.warningEvents), "Bước 9: API khớp ba box")
-        assertEquals(events.summaryValues().last().removeSuffix("%").toDoubleOrNull(), stats.falsePositiveRate, "Bước 9: tỷ lệ báo động giả")
+        val displayed = events.summaryValues().last()
+        if (stats.falsePositiveRate == null) {
+            assertEquals("—", displayed, "Bước 9: API null phải hiển thị dấu gạch dài")
+        } else {
+            assertEquals(String.format(Locale.ROOT, "%.1f%%", stats.falsePositiveRate), displayed, "Bước 9: tỷ lệ báo động giả")
+        }
     }
 
     @Test
@@ -139,7 +151,7 @@ class EventsListTest : EventsTestSupport() {
     @Test
     @Tag("TCEVT_003")
     @Tag("HappyCase")
-    @DisplayName("TCEVT_003 Xác minh cách đếm 4 box: \"New Events\" chỉ gồm Critical, High, Medium còn New; \"Critical\", \"Medium\" đếm mọi Status; event Low không vào box; lọc không làm đổi box.")
+    @DisplayName("TCEVT_003 Đếm Critical và High, ẩn Low, đối chiếu các box theo giờ và camera")
     fun TCEVT_003() {
         isolatedFeed(2)
         val camera = camera(2)
@@ -148,22 +160,43 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(events.waitForRows(), "Bước 1: dữ liệu tải xong")
         val (n, c, mediumCount) = metricNumbers(1)
         val rate = events.falsePositiveRate(false)
+        val original = events.documentIdentity()
         val seeds = SEVERITIES.map { publish(2, "box ${it.lowercase()}", camera, it) }
-        awaitMetrics(3) { values ->
-            values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 3, c + 1, mediumCount + 1) && values.lastOrNull() == rate
+        val visible = seeds.dropLast(1)
+        val started = System.nanoTime()
+        awaitMetrics(3, started) { values ->
+            values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 3, c + 2, mediumCount + 1) &&
+                values.lastOrNull() == rate && visible.all { events.hasDetection(it.marker) }
         }
-        expectRows(4, *seeds.toTypedArray())
+        confirmMatches(3, seeds, visible)
+        assertEquals(original, events.documentIdentity(), "Bước 3: cập nhật không F5")
         changeRow(4, seeds.first(), RESOLVED)
-        awaitMetrics(5) { values -> values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 2, c + 1, mediumCount + 1) }
-        val after = events.summaryValues()
+        awaitMetrics(5) { values ->
+            values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 2, c + 2, mediumCount + 1)
+        }
         events.toggleFilters(FILTER)
-        events.selectFilter(ALL_TIME, "Last Hour")
-        serverList(6, "severity" to LOW) { events.selectFilter(ALL_SEVERITY, LOW) }
-        assertTrue(events.rowSeverities().isNotEmpty() && events.rowSeverities().all { it == LOW }, "Bước 6: chỉ có mức Low")
-        confirmMatches(6, seeds, listOf(seeds.last()))
-        assertEquals(after, events.summaryValues(), "Bước 7: bộ lọc không đổi box")
-        val stats = summary(8)
-        assertEquals(listOf(n + 2, c + 1, mediumCount + 1), listOf(stats.newEvents, stats.criticalEvents, stats.warningEvents), "Bước 8: tổng API")
+        serverList(6) { events.selectFilter(ALL_TIME, LAST_HOUR) }
+        val captured = requiredValue(events.captureList(mapOf("camera" to camera.id), emptySet()) {
+            events.selectFilter(ALL_CAMERAS, camera.id)
+        }, "Bước 6: thiếu GET danh sách theo camera")
+        val filters = captured.query.filterKeys { it in ACTIVE_FILTER_QUERY }.mapValues { it.value.single() }
+        assertTrue(filters.keys.any { it in TIME_KEYS }, "Bước 6: thiếu bộ lọc thời gian")
+        val page = readList(6, captured.result)
+        assertTrue(events.waitUntil { events.rows().map { it.id } == page.items.map(EventResponseSpec::id) },
+            "Bước 6: bảng khớp danh sách đã lọc")
+        confirmMatches(6, seeds, visible)
+        val rows = allServerItems(7, *filters.toList().toTypedArray())
+        val now = Instant.now()
+        assertTrue(rows.isNotEmpty() && rows.all {
+            EventResponseSpec.camera(it) == camera.id && EventResponseSpec.severity(it) in SEVERITIES.dropLast(1) &&
+                EventResponseSpec.time(it)?.let { time -> time in now.minusSeconds(3600)..now } == true
+        }, "Bước 6: camera đã chọn trong một giờ, không có Low")
+        val expected = listOf(rows.count { EventResponseSpec.status(it) == NEW },
+            rows.count { EventResponseSpec.severity(it) in setOf(CRITICAL, HIGH) },
+            rows.count { EventResponseSpec.severity(it) == MEDIUM })
+        assertEquals(expected, metricNumbers(7), "Bước 7: box theo toàn bộ kết quả lọc")
+        val stats = summary(8, filters)
+        assertEquals(expected, listOf(stats.newEvents, stats.criticalEvents, stats.warningEvents), "Bước 8: tổng API")
     }
 
     @Test
@@ -203,7 +236,8 @@ class EventsListTest : EventsTestSupport() {
         val camera = camera(1)
         val seeds = SEVERITIES.map { publish(1, "loc muc ${it.lowercase()}", camera, it) }
         openList(2)
-        expectRows(2, *seeds.toTypedArray())
+        expectRows(2, *seeds.dropLast(1).toTypedArray())
+        assertFalse(events.hasDetection(seeds.last().marker), "Bước 2: Low không hiện")
         changeRow(2, seeds[1], FALSE_POSITIVE)
         assertEquals(listOf(ALL_SEVERITY) + SEVERITIES, events.filterOptions(ALL_SEVERITY), "Bước 3: lựa chọn mức")
         serverList(4, "severity" to CRITICAL, "offset" to "0") { events.selectFilter(ALL_SEVERITY, CRITICAL) }
@@ -221,7 +255,7 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(falsePositive.items.isNotEmpty() && falsePositive.items.all { EventResponseSpec.status(it) == FALSE_POSITIVE }, "Bước 8: API chỉ trả False Positive")
         compareTable(8, falsePositive)
         serverList(9, "status" to NEW) { events.selectFilter(ALL_STATUS, NEW) }
-        confirmMatches(9, seeds, seeds - seeds[1])
+        confirmMatches(9, seeds, listOf(seeds.first(), seeds[2]))
         assertTrue(events.rows().all { it.values[8] == NEW }, "Bước 9: bảng chỉ có New")
     }
 
@@ -314,7 +348,7 @@ class EventsListTest : EventsTestSupport() {
         events.toggleFilters(FILTER)
         assertTrue(events.hasSelectedFilter(ALL_TIME), "Bước 2: mặc định All time")
         verifyTimeRange(2, seeds, seeds)
-        listOf("Last Hour" to 1, "Last 24 Hours" to 3, "Last 7 Days" to 5,
+        listOf(LAST_HOUR to 1, "Last 24 hours" to 3, LAST_WEEK to 5,
             "Last 30 Days" to 6, ALL_TIME to 7).forEachIndexed { index, (range, count) ->
             val step = index + 3
             serverList(step) { events.selectFilter(ALL_TIME, range) }
@@ -339,8 +373,8 @@ class EventsListTest : EventsTestSupport() {
         val zone = camera.zone
         serverList(3, "zone" to zone) { events.selectFilter(ALL_ZONES, zone) }
         serverList(3, "camera" to camera.id) { events.selectFilter(ALL_CAMERAS, camera.id) }
-        serverList(3) { events.selectFilter(ALL_TIME, "Last 7 Days") }
-        assertTrue(listOf(MEDIUM, NEW, PPE, zone, camera.id, "Last 7 Days").all(events::hasSelectedFilter),
+        serverList(3) { events.selectFilter(ALL_TIME, LAST_WEEK) }
+        assertTrue(listOf(MEDIUM, NEW, PPE, zone, camera.id, LAST_WEEK).all(events::hasSelectedFilter),
             "Bước 3: đủ sáu bộ lọc")
         serverList(4, "offset" to "0", absent = ACTIVE_FILTER_QUERY) { events.resetFilters(RESET) }
         assertTrue(listOf(ALL_SEVERITY, ALL_STATUS, ALL_TYPES, ALL_ZONES, ALL_CAMERAS, ALL_TIME, MOST_RECENT)
@@ -390,7 +424,7 @@ class EventsListTest : EventsTestSupport() {
         needs(1, a.zone != b.zone && a.id != b.id, "Cần 2 camera ở 2 khu vực")
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
         val seeds = listOf(
-            publish(1, "sap xep 1", a, LOW, time = now.minusSeconds(2)),
+            publish(1, "sap xep 1", a, MEDIUM, time = now.minusSeconds(2)),
             publish(1, "sap xep 2", b, CRITICAL, DISINFECTION, now.minusSeconds(1)),
             publish(1, "sap xep 3", a, HIGH, FACE_RECOGNITION, now),
         )
@@ -492,12 +526,14 @@ class EventsListTest : EventsTestSupport() {
     }
 
     private fun assertSeverityOrder(step: Int, severities: List<String>) {
-        assertTrue(severities.isNotEmpty() && severities.all { it in SEVERITIES }, "Bước $step: các mức có trong danh mục")
+        assertTrue(severities.isNotEmpty() && severities.all { it in SEVERITIES.dropLast(1) }, "Bước $step: các mức có trong danh mục")
         val ranks = severities.map(SEVERITIES::indexOf)
-        assertEquals(ranks.sorted(), ranks, "Bước $step: thứ tự Critical, High, Medium, Low")
+        assertEquals(ranks.sorted(), ranks, "Bước $step: thứ tự Critical, High, Medium")
     }
 
     companion object {
+        private const val LAST_WEEK = "Last 7 days"
+        private val TIME_KEYS = setOf("timeRange", "from", "startTime")
         private const val SUBTITLE_EN = "Review, assign, and manage AI-detected incidents"
         private const val SUBTITLE_VI = "Xem xét, phân công và quản lý các sự cố AI trên tất cả các trang trại"
         private const val ALL_SEVERITY_VI = "Tất cả mức độ"

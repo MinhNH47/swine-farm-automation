@@ -186,12 +186,12 @@ abstract class EventsTestSupport : AppTest() {
         assertEquals(api.total, count(step).total, "Bước $step: tổng ở dòng đếm và API")
     }
 
-    protected fun summaryResponse(step: Int): ApiResult = EventApiClient(tokenOf()).use { client ->
-        client.summary().also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
+    protected fun summaryResponse(step: Int, filters: Map<String, String> = emptyMap()): ApiResult = EventApiClient(tokenOf()).use { client ->
+        client.summary(filters).also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
     }
 
-    protected fun summary(step: Int): EventResponseSpec.Summary = requiredValue(
-        EventResponseSpec.summary(summaryResponse(step)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
+    protected fun summary(step: Int, filters: Map<String, String> = emptyMap()): EventResponseSpec.Summary = requiredValue(
+        EventResponseSpec.summary(summaryResponse(step, filters)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
     )
 
     protected fun metricNumbers(step: Int): List<Int> =
@@ -199,8 +199,10 @@ abstract class EventsTestSupport : AppTest() {
             requiredValue(value.filter(Char::isDigit).toIntOrNull(), "Bước $step: số nguyên ở box")
         }.also { assertEquals(3, it.size, "Bước $step: ba box đếm") }
 
-    protected fun awaitMetrics(step: Int, predicate: (List<String>) -> Boolean) {
-        assertTrue(events.waitUntil(5_000) { predicate(events.summaryValues()) }, "Bước $step: số liệu box cập nhật trong 5 giây")
+    protected fun awaitMetrics(step: Int, started: Long = System.nanoTime(), predicate: (List<String>) -> Boolean) {
+        val budget = 5_000L - (System.nanoTime() - started) / 1_000_000L
+        assertTrue(budget > 0 && events.waitUntil(budget) { predicate(events.summaryValues()) } &&
+            System.nanoTime() - started <= 5_000_000_000L, "Bước $step: số liệu box cập nhật trong 5 giây kể từ thao tác")
     }
 
     protected fun newCountIs(values: List<String>, expected: Int): Boolean =
@@ -213,8 +215,10 @@ abstract class EventsTestSupport : AppTest() {
     }
 
     protected fun openDetail(step: Int, id: String, target: EventDetailPage = detail) {
+        val started = System.nanoTime()
         target.open(id)
-        assertTrue(target.waitForDetail(10_000) == id && target.waitForContent(10_000), "Bước $step: mở nội dung đúng event")
+        assertTrue(target.waitForDetail(10_000) == id && target.waitForContent(10_000) &&
+            System.nanoTime() - started <= 10_000_000_000L, "Bước $step: mở nội dung đúng event")
     }
 
     protected fun changeRow(step: Int, seed: Seed, status: String) {
@@ -249,12 +253,13 @@ abstract class EventsTestSupport : AppTest() {
         const val ALL_TYPES = "All Types"
         const val ALL_ZONES = "All Zones"
         const val ALL_CAMERAS = "All Cameras"
-        const val ALL_TIME = "All Time"
-        const val MOST_RECENT = "Most Recent"
-        const val SORT_SEVERITY = "Severity (High to Low)"
-        const val SORT_ZONE = "Zone (A–Z)"
-        const val SORT_TYPE = "Event Type (A–Z)"
-        const val SORT_CAMERA = "Camera (A–Z)"
+        const val ALL_TIME = "All time"
+        const val LAST_HOUR = "Last hour"
+        const val MOST_RECENT = "Most recent"
+        const val SORT_SEVERITY = "Severity (High to low)"
+        const val SORT_ZONE = "Zone (A-Z)"
+        const val SORT_TYPE = "Event Type (A-Z)"
+        const val SORT_CAMERA = "Camera (A-Z)"
         const val FILTER = "Filter"
         const val RESET = "Reset"
         const val EVENTS_MENU = "AI Events"

@@ -287,8 +287,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun resolvedButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), RESOLVED))
 
     fun bulkActionsStayDisabled(): Boolean = listOf(RESOLVE_SELECTED, MARK_FALSE_POSITIVE).all { name ->
-        val action = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name).setExact(true))
-            .filter(Locator.FilterOptions().setHasText(name))
+        val action = bulkButton(name)
         val before = stateOf(action)
         if (!before.disabled) return@all false
         action.scrollIntoViewIfNeeded()
@@ -503,7 +502,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return colorOf(row, "background-color") to colorOf(row.locator("input[type=checkbox]"), "accent-color")
     }
 
-    fun selectRow(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX).check()
+    private fun rowCheckbox(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX)
+    fun selectRow(marker: String) = rowCheckbox(marker).check()
     fun selectPageRows() = page.getByRole(AriaRole.COLUMNHEADER)
         .getByRole(AriaRole.CHECKBOX).check()
 
@@ -523,7 +523,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
     fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
-    fun attemptDisabledBulk(name: String) = clickPointer(bulkButton(name))
+    fun rowSelectionVisible(marker: String): Boolean = rowCheckbox(marker).isVisible
 
     fun rowTooltip(marker: String, name: String): String? {
         val action = button(rowForDetection(marker), name)
@@ -601,7 +601,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     private fun clickPointer(action: Locator) {
         action.scrollIntoViewIfNeeded()
-        val box = boxOf(action) ?: return
+        val box = requireNotNull(boxOf(action)) { "Không tìm được vị trí nút cần kiểm tra" }
         page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
     }
 
@@ -621,7 +621,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private const val RATE_EN = "False Positive Rate"
         private const val RATE_VI = "Tỷ lệ báo động giả"
         private const val ALL_TIME = "All time"
-        private const val RECENT = "Most Recent"
+        private const val RECENT = "Most recent"
         private const val FIRST_PAGE = "First page"
         private const val NEXT_PAGE = "Next"
         private val TIME = setOf("TIME", "THỜI GIAN")

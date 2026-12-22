@@ -13,6 +13,9 @@ object UserListSpec {
         val fullName: String?,
         val role: String?,
         val email: String? = null,
+        val status: String? = null,
+        val lastLogin: String? = null,
+        val reportsLastLogin: Boolean = false,
     ) {
         fun matches(username: String): Boolean = identifiers.any { it.equals(username, ignoreCase = true) }
     }
@@ -23,6 +26,8 @@ object UserListSpec {
         fun find(username: String): Account? = accounts.singleOrNull { it.matches(username) }
     }
 
+    private const val LAST_LOGIN = "lastLogin"
+
     /** null khi không nhận diện được schema (body không phải JSON, bản ghi thiếu cả username lẫn email). */
     fun directory(result: ApiResult): Directory? {
         val json = result.json ?: return null
@@ -32,7 +37,7 @@ object UserListSpec {
             if (identifiers.isEmpty()) return null
             val fullName = listOf("fullName", "full_name", "name", "displayName").firstNotNullOfOrNull { user.text(it) }
             val role = user.text("roleName") ?: user.text("role") ?: user.objectAt("role")?.text("name")
-            Account(identifiers, fullName, role, email)
+            Account(identifiers, fullName, role, email, user.text("status"), user.text(LAST_LOGIN), user.has(LAST_LOGIN))
         }
         return Directory(accounts, includesAllRows(json, accounts.size))
     }

@@ -7,4 +7,7 @@ class UserApiClient(token: String?, targetOrigin: String? = null) : BaseApiClien
 
     /** `GET /api/users`; đọc kết quả bằng `UserListSpec.directory`. */
     fun list(): ApiResult = get("/api/users")
+
+    /** `GET /api/permission-groups`; đọc kết quả bằng `PermissionGroupSpec.groups`. */
+    fun permissionGroups(): ApiResult = get("/api/permission-groups")
 }

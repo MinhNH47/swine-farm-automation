@@ -149,3 +149,7 @@ Gửi cùng điều kiện lọc ở danh sách và summary, bỏ phân trang v�
 TCEDG 22/12/2026 · 13 container tách riêng 12 menu. Khi thử lỗi Overview, gỡ route trong finally, 500/403 dùng checkpoint dev và phục hồi trước kiểm 401. Xem handoff/EDGE22.md.
 
 Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục System Admin. Dùng tài khoản riêng cho ba role và checkpoint PPE_PERMISSION_TEST_AUTHORIZED trước bước 6. TCEDG_018 kiểm thời hạn RAID 30 ngày.
+
+- [PB-059] Khi TC bấm nút ngôn ngữ lúc hộp thoại đang mở, kiểm lớp phủ trước. Hộp của User Management che cả sidebar nên phải đóng hộp, đổi ngôn ngữ rồi mở lại. Phạm vi TCUSER_011, 012, 025. Khảo sát DOM ngày 22/12/2026, chưa chạy trên QA.
+
+- [PB-060] TC lỗi khi web mất kết nối giữa chừng thì báo lỗi kết nối qua `BaseTest` và `ServerCheck`. Test không tự bắt lỗi mạng. Phạm vi mọi class kế thừa `BaseTest`, trừ TCINS tự kiểm từng địa chỉ. Biên dịch ngày 22/12/2026, chưa thử với web ngắt thật.

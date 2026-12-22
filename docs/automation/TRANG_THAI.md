@@ -39,6 +39,8 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCINS_001–011 đã tích hợp từ `tcins` ở `9f7aceb`, theo Testcases dòng 29–39 ngày 16/12/2026. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
+- TCUSER đợt 1 có 15/31 ca trên nhánh `tcuser`, chưa tích hợp, chưa chạy trên QA. Còn 006, 008, 013–018, 020, 021, 026–031. [Bàn giao TCUSER](handoff/TCUSER_001_031.md)
+
 ### Phạm vi bản tích hợp
 
 Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module**, gồm 227 mã đã đối chiếu ngày 15/12 và 11 mã TCINS. Gradle build và `:tests:secretScan` đạt.

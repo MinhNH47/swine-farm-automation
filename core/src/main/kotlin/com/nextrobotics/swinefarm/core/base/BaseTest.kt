@@ -17,6 +17,8 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler
+import org.opentest4j.TestAbortedException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
@@ -42,9 +44,24 @@ abstract class BaseTest {
     }
 
     /** Ghi nhận test lỗi (kể cả AssertionError) trước khi @AfterEach chạy. */
-    class TestStatusExtension : AfterTestExecutionCallback {
+    class TestStatusExtension : AfterTestExecutionCallback, TestExecutionExceptionHandler {
         override fun afterTestExecution(context: ExtensionContext) {
             failed.set(context.executionException.isPresent)
+        }
+
+        /** TC lỗi khi web đã mất kết nối giữa chừng: báo lỗi kết nối, giữ lỗi gốc ở phần suppressed. */
+        override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
+            val test = context.requiredTestInstance as BaseTest
+            val url = test.serverUrl
+            if (url != null && throwable !is TestAbortedException) {
+                try {
+                    ServerCheck.verify(test.testId, url)
+                } catch (lost: AssertionError) {
+                    lost.addSuppressed(throwable)
+                    throw lost
+                }
+            }
+            throw throwable
         }
     }
 

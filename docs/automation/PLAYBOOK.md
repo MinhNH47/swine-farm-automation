@@ -158,3 +158,7 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-060] TC lỗi khi web mất kết nối giữa chừng thì báo lỗi kết nối qua `BaseTest` và `ServerCheck`. Test không tự bắt lỗi mạng. Phạm vi mọi class kế thừa `BaseTest`. TCINS dùng hai trại thì chỉ kiểm lại trại mở gần nhất, vì TCINS_011 cố ý ngắt TC1. Kiểm bằng máy chủ giả trong `ServerCheckTest` ngày 22/12/2026, chưa thử với web ngắt thật.
 
 - [PB-061] Kiểm kết nối bằng Java `HttpClient` tới địa chỉ `http` thì đặt HTTP/1.1. Mặc định HTTP/2 gửi kèm `Upgrade: h2c`, web test không trả lời nên bị báo nhầm là mất kết nối. Phạm vi `ServerCheck`. Đo trên web test ngày 22/12/2026.
+
+- [PB-062] TC đổi cấu hình dùng chung (thời gian, vùng, pipeline) thì đăng ký bước trả lại bằng `onTeardown` trước khi bấm Save hay Start, rồi đọc lại API để xác nhận. Khu vực đang chạy từ trước thì Blocked, không tắt hộ. Không có cách trả lại chính xác thì dừng ngay ở bước 1. Phạm vi TCVEH 006–010, 019, 023, 024, 051, 052. Viết ngày 22/12/2026, chưa chạy trên web.
+
+- [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.

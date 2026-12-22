@@ -41,6 +41,8 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCUSER đợt 1 có 15/31 ca tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. Còn 006, 008, 013–018, 020, 021, 026–031. [Bàn giao TCUSER](handoff/TCUSER_001_031.md)
 
+- TCVEH có code 52/52 ca trên nhánh `tcveh`, chưa tích hợp. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
+
 ### Phạm vi bản tích hợp
 
 Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module**, gồm 227 mã đã đối chiếu ngày 15/12 và 11 mã TCINS. Gradle build và `:tests:secretScan` đạt.

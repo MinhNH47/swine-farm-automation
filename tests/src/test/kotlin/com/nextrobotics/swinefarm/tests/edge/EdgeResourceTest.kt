@@ -190,7 +190,7 @@ class EdgeResourceTest : EdgeScenario() {
         private const val USED = "Used "
         private val MISSING_DISK_TYPE = setOf("", "—", "-")
         private val DEPLOYMENT_PURPOSE = Regex("""\b(?:OS|operating system)\b.*\bDocker\b""", RegexOption.IGNORE_CASE)
-        private val RAID_PURPOSE = Regex("""record(?:ings?|ed video).*\b72\s*(?:h|hours?)\b""", RegexOption.IGNORE_CASE)
+        private val RAID_PURPOSE = Regex("""record(?:ings?|ed video).*\b30[ -]*days?\b""", RegexOption.IGNORE_CASE)
         private val CHARTS = linkedMapOf(CPU to "#2563EB", RAM to "#9333EA", GPU to "#16A34A")
         private val DISKS = listOf(Metric.DEPLOYMENT to "/", Metric.RAID to "/data")
         private val NUMBER = Regex("""\d+(?:\.\d+)?""")
@@ -199,7 +199,7 @@ class EdgeResourceTest : EdgeScenario() {
         private val GPU_MODEL = Regex("""([^\n]+) · driver ([^\n]+)""")
         private val TEMPERATURE = Regex("""(\d+(?:\.\d+)?)\s*°C""")
         private val POWER = Regex("""(\d+(?:\.\d+)?)\s*W""")
-        private val BACKUP = Regex("""\bbackup\b|bản sao lưu""", RegexOption.IGNORE_CASE)
+        private val BACKUP = Regex("""\bbackups?\b|bản sao lưu""", RegexOption.IGNORE_CASE)
         private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
         private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     }

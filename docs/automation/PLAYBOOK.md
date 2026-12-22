@@ -140,3 +140,5 @@ Theo PB-042, chờ quyền Quản lý người dùng trước khi so 12 mục c�
 Dashboard ngày 21/12/2026 · Chỉ giữ range hợp lệ của GET Dashboard trong NetworkRecorder, giữ nguyên path cho NAV và LOG. Dùng chartTooltip theo mốc trục để đọc cả cột 0. Tách lịch PB-012 khi đổi bộ lọc lưu theo tài khoản.
 
 TCEDG 22/12/2026 · 13 container tách riêng 12 menu. Khi thử lỗi Overview, gỡ route trong finally, 500/403 dùng checkpoint dev và phục hồi trước kiểm 401. Xem handoff/EDGE22.md.
+
+Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục System Admin. Dùng tài khoản riêng cho ba role và checkpoint PPE_PERMISSION_TEST_AUTHORIZED trước bước 6. TCEDG_018 kiểm thời hạn RAID 30 ngày.

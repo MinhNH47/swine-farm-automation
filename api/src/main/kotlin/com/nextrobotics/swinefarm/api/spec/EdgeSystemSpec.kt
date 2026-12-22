@@ -69,6 +69,20 @@ object EdgeSystemSpec {
         }
     }
 
+    fun noLogData(result: ApiResult): Boolean {
+        val body = result.json ?: return result.body.isBlank() || result.body.trim().equals("Forbidden", true)
+        if (body.isJsonArray) return body.asJsonArray.size() == 0
+        if (!body.isJsonObject) return false
+        return body.asJsonObject.entrySet().all { (key, value) ->
+            when (key) {
+                "lines", "logs", "data", "items" -> value.isJsonNull || value.isJsonArray && value.asJsonArray.size() == 0
+                "detail", "message", "error", "code", "status" -> value.isJsonPrimitive &&
+                    !value.asString.contains('\n') && !value.asString.contains("[stdout]") && !value.asString.contains("[stderr]")
+                else -> false
+            }
+        }
+    }
+
     fun logLines(result: ApiResult): List<String>? {
         val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         val lines = root.get("lines")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null

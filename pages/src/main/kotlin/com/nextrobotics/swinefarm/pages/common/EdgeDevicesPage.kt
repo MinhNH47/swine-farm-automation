@@ -155,6 +155,11 @@ class EdgeDevicesPage : BasePage() {
     }""") as String)
 
     fun infoTitle(): String = info().locator("h2").innerText().trim()
+    private fun serviceRowsVisible() = root().locator("table tbody tr:has(td)").first().isVisible
+
+    fun edgeDataVisible(): Boolean = info().isVisible || overviewMetrics().isVisible ||
+        serviceRowsVisible() || RESOURCE_TITLES.any { resourceCard(it).isVisible }
+
     fun infoLabels(): List<String> = info().locator("dt").allInnerTexts().map(String::trim)
     fun infoValues(): List<String> = info().locator("dd").allInnerTexts().map(String::trim)
     fun infoBoxes(): List<BoundingBox?> = info().locator("dl > div").all().map(::boxOf)
@@ -378,7 +383,7 @@ class EdgeDevicesPage : BasePage() {
 
     private fun ready(tab: Tab): Boolean = when (tab) {
         Tab.OVERVIEW -> info().isVisible && overviewMetrics().isVisible && stopped().isVisible
-        Tab.SERVICES -> root().locator("table tbody tr:has(td)").first().isVisible
+        Tab.SERVICES -> serviceRowsVisible()
         Tab.RESOURCES -> resourceCard("Disks").isVisible
     }
 

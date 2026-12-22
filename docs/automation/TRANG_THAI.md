@@ -217,3 +217,5 @@ Nhánh fix/lang21 bổ sung TCLANG_025 và kiểm tooltip TCLANG_016. Dry-run th
 21/12/2026 · [TCDASH range](handoff/TCDASH_RANGE_21.md) thu 41 ca khi dry-run. 014–015, 026–031 còn phần thiếu. Chưa chạy QA. Đã bỏ helper màu cung tròn và chiều cao cột từng phiên theo giao diện cũ.
 
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
+
+22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.

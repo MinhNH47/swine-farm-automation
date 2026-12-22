@@ -1,6 +1,6 @@
 # EDGE22 · TCEDG_001–025
 
-22/12/2026 · Testcases live A293:I317 khoảng 09 giờ 13 ICT · fix/edge22 từ d8e39fe
+22/12/2026 · Testcases live A293:I317 đọc lại 14 giờ 26 ICT, sau SRS CPF-SRS v0.1 dòng 188 tab 06 · fix/edge22 từ d8e39fe
 
 ## Testcase
 
@@ -17,19 +17,19 @@ O, S, R, M lần lượt là EdgeOverviewTest.kt, EdgeServiceTest.kt, EdgeResour
 | TCEDG_007 | 299 | O:243 | O04–05|Giữ kiểm biên ổ triển khai, cần fixture dung lượng 85%. |
 | TCEDG_008 | 300 | O:278 | O04–05|Giữ biên RAM và GPU, cần mẫu và schema API. |
 | TCEDG_009 | 301 | O:328 | O10–12|Giữ kiểm giờ dừng, nhật ký và hộp xác nhận PPE trên Edge cô lập. |
-| TCEDG_010 | 302 | S:26 | S17|Farm Manager mở UI, ba role kiểm 403 khi có xác nhận, Operator đọc nhật ký. Không áp 12 mục admin cho các role này. |
-| TCEDG_011 | 303 | S:59 | S01–04|Giữ bảng 13 dịch vụ và 3 nhóm, đối chiếu mã và port API. |
-| TCEDG_012 | 304 | S:103 | S05–07|Giữ đối chiếu FaceID qua mẫu inspect/stats, cần checkpoint PPE. |
-| TCEDG_013 | 305 | S:172 | S08/12|Giữ kiểm tự tải và trạng thái API, cần trường RestartCount và trạng thái do dev xác nhận. |
-| TCEDG_014 | 306 | S:214 | S09–11|Tái dùng kiểm khung đỏ. Cần SSH đối chiếu StartedAt trước và sau Cancel, Escape. |
-| TCEDG_015 | 307 | S:262 | S09–12|Bổ sung khung vàng và nút mờ trước nhập. Cần xác nhận cô lập, Docker và kiểm audit qua checkpoint. |
-| TCEDG_016 | 308 | S:328 | S13–16|Giữ kiểm drawer FaceID và định dạng log. Cần có dữ liệu log. |
-| TCEDG_017 | 309 | S:352 | S15–16|Giữ kiểm che ở UI, download và API, thiếu mẫu camera thì Blocked. |
-| TCEDG_018 | 310 | R:22 | R01–07|Giữ bố cục 4 thẻ, màu và kiểm vắng nút xuất. |
+| TCEDG_010 | 302 | S:27 | O15/S17/R09 | Farm Manager, Pigpro và Operator không thấy menu, không xem dữ liệu bằng URL trực tiếp. Kiểm 403 Overview, restart và logs cho cả ba nhóm, không có dòng log. Giữ checkpoint PPE và so StartedAt. |
+| TCEDG_011 | 303 | S:79 | S01–04|Giữ bảng 13 dịch vụ và 3 nhóm, đối chiếu mã và port API. |
+| TCEDG_012 | 304 | S:123 | S05–07|Giữ đối chiếu FaceID qua mẫu inspect/stats, cần checkpoint PPE. |
+| TCEDG_013 | 305 | S:192 | S08/12|Giữ kiểm tự tải và trạng thái API, cần trường RestartCount và trạng thái do dev xác nhận. |
+| TCEDG_014 | 306 | S:234 | S09–11|Tái dùng kiểm khung đỏ. Cần SSH đối chiếu StartedAt trước và sau Cancel, Escape. |
+| TCEDG_015 | 307 | S:282 | S09–12|Bổ sung khung vàng và nút mờ trước nhập. Cần xác nhận cô lập, Docker và kiểm audit qua checkpoint. |
+| TCEDG_016 | 308 | S:348 | S13–16|Giữ kiểm drawer FaceID và định dạng log. Cần có dữ liệu log. |
+| TCEDG_017 | 309 | S:372 | S15–16|Giữ kiểm che ở UI, download và API, thiếu mẫu camera thì Blocked. |
+| TCEDG_018 | 310 | R:22 | R01–08 | Giữ bố cục, màu, vắng nút xuất. Sửa RAID từ 72 giờ thành 30 ngày, loại chữ backup. |
 | TCEDG_019 | 311 | R:81 | R06/08|Giữ sai số lệnh máy và cửa sổ 1 giờ. Cần mẫu đủ và timestamp. |
 | TCEDG_020 | 312 | M:23 | O17/S18|Giữ checkMobile dọc ngang Android, đóng hộp bằng Cancel. |
 | TCEDG_021 | 313 | M:30 | O17/S18|Giữ checkMobile dọc ngang iOS. Chưa chạy thiết bị. |
-| TCEDG_022 | 314 | S:405 | S09–11|Thêm kiểm 8 dịch vụ bằng Cancel, so runtime cả 13. Thiếu mô tả IMPACT chặn kết luận sau bước 11. |
+| TCEDG_022 | 314 | S:425 | S09–11|Thêm kiểm 8 dịch vụ bằng Cancel, so runtime cả 13. Thiếu mô tả IMPACT chặn kết luận sau bước 11. |
 | TCEDG_023 | 315 | O:459 | O16|Thêm chờ 8 giây cho riêng GET Overview sau F5, kiểm skeleton, chữ ẩn, phụ đề và 200. |
 | TCEDG_024 | 316 | O:491 | O16|Thêm chặn GET, giữ snapshot, retry, tự phục hồi, xóa Session Storage, thử lại khi không có dữ liệu. |
 | TCEDG_025 | 317 | O:526 | O16|Thêm checkpoint 500, 403, bình thường và phiên sai 401. Đăng nhập trên form vừa chuyển về. |
@@ -50,3 +50,7 @@ Compile và dry-run thu 25 TC, 25 skipped theo chế độ dry-run. Secret scan 
 ## Cần review
 
 Kiểm kết quả 022 khi thiếu câu chữ, đường về khi phiên sai 025, giới hạn 5 và 10 giây của 024, gỡ route và bảo vệ dữ liệu lỗi.
+
+## Sau SRS 22/12/2026
+
+Đọc lại 25 ca A293:I317 và các mục EDG-OVERVIEW-05/15, EDG-SERVICE-17, EDG-RESOURCE-05/08/09. EdgeScenario.openOverview chỉ dành cho System Admin. TCEDG_010 dùng ba tài khoản tách biệt, yêu cầu phiên còn hiệu lực và sidebar hoặc phản hồi từ chối sau điều hướng. EdgeSystemSpec kiểm body lỗi không có dữ liệu logs. Không giả định chính xác nội dung thông báo 403. Cần xác minh trên QA khi dev xác nhận đủ tài khoản và checkpoint. Chưa chạy web hoặc restart. TCEDG_018 kiểm mô tả EN có thời hạn 30 ngày thay cho 72 giờ. Chưa kiểm ngưỡng P95 bằng tải thực vì TCEDG_006–008 kiểm ngưỡng UI.

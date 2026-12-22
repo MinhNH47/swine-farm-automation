@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.core.utils.TraceRedactor
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.*
@@ -22,24 +23,36 @@ class EdgeServiceTest : EdgeScenario() {
     @Test
     @Tag("TCEDG_010")
     @Tag("SecurityPermissionCase")
-    @DisplayName("TCEDG_010 — Quyền xem Edge Devices, nhật ký và thao tác dịch vụ")
+    @DisplayName("TCEDG_010 — Chỉ System Admin truy cập được dữ liệu và thao tác Edge")
     fun TCEDG_010() {
-        openOverview(role = Role.FARM_MANAGER)
-        assertEquals(7, edge.infoLabels().size, "Bước 1: Farm Manager xem được Overview và đủ thông tin Edge")
-        assertEquals(6, edge.metricLabels().size, "Bước 1: Farm Manager xem đủ sáu ô số liệu")
-        selectTab(Tab.SERVICES, 2)
-        assertEquals(13, services.rowCount(), "Bước 2: có đủ 13 dịch vụ")
-        assertTrue(services.restartVisible(PPE), "Bước 2: icon Restart hiện")
-        assertFalse(services.restartEnabled(PPE) || ConfirmDialogPage().isOpen(), "Bước 2: Restart bị vô hiệu, không có hộp xác nhận")
-        services.openLogs(FACE_ID)
-        assertTrue(services.waitForLogContent(), "Bước 3: ngăn nhật ký có nội dung")
-        assertTrue(services.downloadVisible(), "Bước 4: có nút Download (.log)")
-        assertFalse(services.downloadEnabled(), "Bước 4: nút tải bị vô hiệu")
-        services.closeLogs()
-        selectTab(Tab.RESOURCES, 5)
-        assertTrue(edge.resourceCards().all { it != null }, "Bước 5: đủ bốn thẻ tài nguyên")
         val roles = listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR)
-        roles.forEach { verifyConfiguredRole(it, 6) }
+        roles.forEachIndexed { index, role ->
+            val step = index + 2
+            verifyConfiguredRole(role, step)
+            loginAs(role)
+            assertTrue(navBar.waitUntil { navBar.menuNames().isNotEmpty() }, "Bước $step: sidebar đã tải")
+            assertNoEdgeMenu(if (index == 0) 1 else step)
+            clearNetwork()
+            edge.navigate(EdgeDevicesPage.PATH)
+            assertFalse(edge.waitUntil(3_000) {
+                edge.edgeDataVisible() || apiCalls().any { it.path in EDGE_DATA_PATHS && it.status in 200..299 }
+            }, "Bước $step: $role không được xem dữ liệu Edge bằng đường dẫn trực tiếp")
+            assertTrue(navBar.waitForSidebar() && navBar.menuNames().isNotEmpty() ||
+                apiCalls().any { it.path in EDGE_DATA_PATHS && it.status == 403 },
+                "Bước $step: ứng dụng đã tải hoặc đã nhận phản hồi từ chối, không tính trang trống")
+            assertNoEdgeMenu(step)
+            assertTrue(loginPage.hasStoredToken(), "Bước $step: phiên $role phải còn hiệu lực")
+            if (index != roles.lastIndex) {
+                if (!navBar.waitForSidebar(1_000)) edge.navigate("/")
+                assertTrue(navBar.waitForSidebar(), "Bước $step: có sidebar để đăng xuất")
+                navBar.logout()
+                assertTrue(loginPage.waitOnLoginPage(), "Bước $step: đăng xuất trước khi đổi quyền")
+            }
+        }
+        roles.forEach { role ->
+            val status = EdgeSystemApiClient(tokenOf(role)).use { it.overview().status }
+            assertEquals(403, status, "Bước 5: từ chối số liệu với $role")
+        }
         val before = ppeStartedAt(6)
         checkpoint(6, "PPE_PERMISSION_TEST_AUTHORIZED")
         roles.forEachIndexed { i, role ->
@@ -47,9 +60,16 @@ class EdgeServiceTest : EdgeScenario() {
             assertEquals(403, restartStatus(role, PPE_ID), "Bước $step: từ chối restart với $role")
             assertEquals(before, ppeStartedAt(step), "Bước $step: không đổi StartedAt")
         }
-        val result = EdgeSystemApiClient(tokenOf(Role.OPERATOR)).use { it.logs(PPE_ID) }
-        assertEquals(200, result.status, "Bước 8: Operator GET nhật ký PPE trả 200")
-        assertTrue(EdgeSystemSpec.logLines(result).orEmpty().isNotEmpty(), "Bước 8: API có dòng nhật ký")
+        roles.forEach { role ->
+            val result = EdgeSystemApiClient(tokenOf(role)).use { it.logs(PPE_ID) }
+            assertEquals(403, result.status, "Bước 8: từ chối nhật ký với $role")
+            assertTrue(EdgeSystemSpec.noLogData(result), "Bước 8: phản hồi không chứa dòng nhật ký cho $role")
+        }
+    }
+
+    private fun assertNoEdgeMenu(step: Int) {
+        assertFalse(EdgeDevicesPage.MENU_EN in navBar.menuNames() || EdgeDevicesPage.PATH in navBar.menuPaths(),
+            "Bước $step: không có mục Edge Devices")
     }
 
     @Test
@@ -514,6 +534,7 @@ class EdgeServiceTest : EdgeScenario() {
     }
 
     companion object {
+        private val EDGE_DATA_PATHS = setOf(EdgeSystemApiClient.OVERVIEW, EdgeSystemApiClient.SERVICES, EdgeSystemApiClient.RESOURCES)
         private const val AI_WARNING = "Cameras will lose AI processing for about 30 seconds."
         private const val IMPACT = "IMPACT"
         private const val START_LABEL = "SF_EDGE_START_EN"

@@ -2,9 +2,25 @@
 
 Cập nhật 21/12/2026 · `integration/automation` có **11 module, 246 TC_ID**. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
-## Tích hợp sáu module ngày 21/12/2026
+## Tích hợp sáu module ngày 22/12/2026
 
 Mốc kiểm code gộp `dda7299`. Cột A29:A192 của Testcases live khớp 164/164 mã, tên hàm, tag và tiền tố DisplayName. Trong sáu module, dry-run thu 162 ca mặc định và TCLOG_018/019 khi bật manual. Toàn dự án có 244 TC mặc định và 2 TC manual. Ba kiểm thử bảo mật và hai bài khảo sát thủ công không có TC_ID nên không cộng vào 246.
+
+## Tích hợp năm module ngày 22/12/2026
+
+Nền d8e39fe. Đối chiếu [Testcases A193:I317](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588) và Review UI v2, nhật ký 06 dòng 188. Có code 106/125 mã, tăng 24 từ 82. Tên hàm, tag, loại kịch bản và tiền tố DisplayName khớp 106 mã, không trùng. Còn 19 mã chưa có auto, xem từng dòng trong [CAM22](handoff/CAM22.md).
+
+|Module|Có code / live|Thêm|Code và review|Điểm cần kiểm trên QA|
+|---|---:|---:|---|---|
+|TCEVT|34/34|1|[82930b5](handoff/EVT22.md) · [c39f1d1](handoff/REVIEW_EVT22.md)|023 nhãn AI và DOM, 027 mới so giờ lớp phủ, 034 cần fixture lưu bằng chứng|
+|TCWALL|13/17|6|[3990df2](handoff/CAM22.md) · [38fd92a](handoff/REVIEW_CAM22.md)|014 cần ngắt và nối lại camera. Chưa có 008–010, 015|
+|TCCPB|13/13|0|3990df2 · 38fd92a|006 đối chứng dấu giờ trong clip. 010 cần chốt F253 khi D−29 cùng tháng vào ngày 30|
+|TCCAM|21/36|13|3990df2 · 38fd92a|015 cần camera thật. Thiếu 010, 013, 016–018, 023–031, 033 gồm kiểm 403 khi xóa và điều kiện thêm camera|
+|TCEDG|25/25|4|[a6f4743](handoff/EDGE22.md) · [846233e](handoff/REVIEW_EDGE22.md)|Kiểm 403, checkpoint và restart trên QA cô lập. 13 là số dịch vụ|
+
+Bản gộp c538d4f dùng AppTest.assertAdminMenu cho 001 desktop EN ở cả năm module theo NAV-SHELL-05/11/20. System Admin có 7 mục chính và 5 ứng dụng. TCUXUI kiểm ranh giới nhóm. Các role khác theo phân quyền. Review tích hợp [a993bb3](handoff/REVIEW_INTEGRATION22.md).
+
+Compile và secretScan đạt. Dry-run mặc định thu 268 TC_ID và 3 test bảo mật. TCLOG_018/019 cần bật manual. Chạy riêng SecretCaseMatchingTest đạt 3/3. Chưa chạy nghiệp vụ QA, chưa có kết quả Pass/Fail của 106 TC.
 
 | Module | Code | Review độc lập | Phần cần theo dõi |
 |---|---|---|---|
@@ -41,11 +57,11 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–025` | 25 | `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCDASH · Dashboard | `TCDASH_001–041` | 41 | `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
-| TCEVT · AI Events | `TCEVT_001–033` | 33 | `d3a7d9e` · merge `ae7117a` · `fix/audit16` (`01ba19d`) | Có |
-| TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `7a3494d` · merge `036942c` | Có |
-| TCWALL · Camera Wall | `TCWALL_001–007` | 7 | `tcwall` · code `8e4d34f` · bàn giao fixture `5b3b0fd` · review `d2a723e` | Có |
-| TCCAM · Camera Management | `TCCAM_001–008` | 8 | `tccam` · code `c121b6e` · review `8150ad5` | Có |
-| TCEDG · Edge Devices | `TCEDG_001–021` | 21 | `tcedg` · code `35198df` · review `7a5de02` · `fix/audit16` (`01ba19d`) | Có |
+| TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f` | Có |
+| TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
+| TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
+| TCCAM · Camera Management | `TCCAM_001–009, 011–012, 014–015, 019–022, 032, 034–036` | 21 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
+| TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) | Có |
 
 ## Đối chiếu TC_ID với Testcases live

@@ -64,7 +64,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) | Có |
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
-| TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `0a4adb4` · [Bàn giao](handoff/TCVEH_001_052.md) · [review lượt 1](handoff/REVIEW_TCVEH_001_052.md) Cần sửa, đã sửa, chờ review lượt 2, chưa chạy trên web | Chưa |
+| TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · [review lượt 2](handoff/REVIEW_TCVEH_001_052.md) Cần sửa, đã sửa, chờ review lượt 3, chưa chạy trên web | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 

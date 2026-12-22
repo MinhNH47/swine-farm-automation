@@ -100,8 +100,6 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     fun setCamera(code: String, checked: Boolean) = checkbox(cameraRow(code)).setChecked(checked)
 
     /** Bấm ô tick mà không chờ trạng thái đổi: khi pipeline đang chạy web thêm hoặc gỡ camera trước. */
-    fun clickCamera(code: String) = checkbox(cameraRow(code)).click()
-
     fun textColorInCamera(code: String, text: String): CssColor.Rgba? =
         cameraRow(code).getByText(text).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 

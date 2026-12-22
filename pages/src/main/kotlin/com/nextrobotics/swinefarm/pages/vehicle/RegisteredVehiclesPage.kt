@@ -109,8 +109,6 @@ class RegisteredVehiclesPage(tab: Page? = null) : VehiclePanelPage(tab) {
 
     fun hasEditField(field: EditField): Boolean = editControl(field).isVisible
 
-    fun editFieldCount(): Int = dialog().locator("input:visible, select:visible, textarea:visible").count()
-
     fun hasCheckbox(): Boolean = dialog().locator("input[type=checkbox], [role=checkbox], [role=switch]").first().isVisible
 
     fun editValue(field: EditField): String = editControl(field).let {

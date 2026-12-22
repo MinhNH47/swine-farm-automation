@@ -290,7 +290,6 @@ class VehicleLogTest : VehicleTestSupport() {
     private companion object {
         const val DETECTED = "Detected"
         const val NOT_APPLICABLE = "N/A"
-        const val NO_SPRAY = "–"
         val REMOVED_COLUMNS = setOf("CAMERA", "CONFIDENCE", "FARM")
         val REMOVED_PLATE_LABELS = Regex("simulated|unverified|giả lập|chưa xác minh", RegexOption.IGNORE_CASE)
         val SCHEDULES = listOf("Scheduled", "Not Scheduled")

@@ -11,7 +11,6 @@ import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Action
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import org.junit.jupiter.api.Assertions.assertAll
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull

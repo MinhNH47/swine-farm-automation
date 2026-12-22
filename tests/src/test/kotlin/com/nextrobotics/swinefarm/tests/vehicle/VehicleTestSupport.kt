@@ -375,6 +375,9 @@ abstract class VehicleTestSupport : BlockerTest() {
         const val GRAY_TEXT = "#6A7282"
         const val WHITE = "#FFFFFF"
         const val DASH = "—"
+
+        /** Cột DISINFECTION khi lượt không phun (gạch ngắn, khác [DASH]). */
+        const val NO_SPRAY = "–"
         const val VENDOR = "An Phát"
         const val DRIVER = "Nguyễn Văn Trường"
         val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)

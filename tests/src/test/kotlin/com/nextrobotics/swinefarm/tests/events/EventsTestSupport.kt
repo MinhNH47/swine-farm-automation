@@ -186,12 +186,12 @@ abstract class EventsTestSupport : AppTest() {
         assertEquals(api.total, count(step).total, "Bước $step: tổng ở dòng đếm và API")
     }
 
-    protected fun summaryResponse(step: Int): ApiResult = EventApiClient(tokenOf()).use { client ->
-        client.summary().also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
+    protected fun summaryResponse(step: Int, filters: Map<String, String> = emptyMap()): ApiResult = EventApiClient(tokenOf()).use { client ->
+        client.summary(filters).also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
     }
 
-    protected fun summary(step: Int): EventResponseSpec.Summary = requiredValue(
-        EventResponseSpec.summary(summaryResponse(step)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
+    protected fun summary(step: Int, filters: Map<String, String> = emptyMap()): EventResponseSpec.Summary = requiredValue(
+        EventResponseSpec.summary(summaryResponse(step, filters)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
     )
 
     protected fun metricNumbers(step: Int): List<Int> =
@@ -253,12 +253,13 @@ abstract class EventsTestSupport : AppTest() {
         const val ALL_TYPES = "All Types"
         const val ALL_ZONES = "All Zones"
         const val ALL_CAMERAS = "All Cameras"
-        const val ALL_TIME = "All Time"
-        const val MOST_RECENT = "Most Recent"
-        const val SORT_SEVERITY = "Severity (High to Low)"
-        const val SORT_ZONE = "Zone (A–Z)"
-        const val SORT_TYPE = "Event Type (A–Z)"
-        const val SORT_CAMERA = "Camera (A–Z)"
+        const val ALL_TIME = "All time"
+        const val LAST_HOUR = "Last hour"
+        const val MOST_RECENT = "Most recent"
+        const val SORT_SEVERITY = "Severity (High to low)"
+        const val SORT_ZONE = "Zone (A-Z)"
+        const val SORT_TYPE = "Event Type (A-Z)"
+        const val SORT_CAMERA = "Camera (A-Z)"
         const val FILTER = "Filter"
         const val RESET = "Reset"
         const val EVENTS_MENU = "AI Events"

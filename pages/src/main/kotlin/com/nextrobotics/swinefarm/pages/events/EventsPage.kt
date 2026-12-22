@@ -502,7 +502,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return colorOf(row, "background-color") to colorOf(row.locator("input[type=checkbox]"), "accent-color")
     }
 
-    fun selectRow(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX).check()
+    private fun rowCheckbox(marker: String) = rowForDetection(marker).getByRole(AriaRole.CHECKBOX)
+    fun selectRow(marker: String) = rowCheckbox(marker).check()
     fun selectPageRows() = page.getByRole(AriaRole.COLUMNHEADER)
         .getByRole(AriaRole.CHECKBOX).check()
 
@@ -522,7 +523,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
     fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
-    fun attemptDisabledBulk(name: String) = clickPointer(bulkButton(name))
+    fun rowSelectionVisible(marker: String): Boolean = rowCheckbox(marker).isVisible
 
     fun rowTooltip(marker: String, name: String): String? {
         val action = button(rowForDetection(marker), name)
@@ -620,7 +621,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private const val RATE_EN = "False Positive Rate"
         private const val RATE_VI = "Tỷ lệ báo động giả"
         private const val ALL_TIME = "All time"
-        private const val RECENT = "Most Recent"
+        private const val RECENT = "Most recent"
         private const val FIRST_PAGE = "First page"
         private const val NEXT_PAGE = "Next"
         private val TIME = setOf("TIME", "THỜI GIAN")

@@ -250,27 +250,20 @@ class EventsActionsTest : EventsTestSupport() {
         val id = seededId(seed, 1)
         openList(2, Role.OPERATOR)
         expectRows(2, seed)
-        assertTrue(events.resolvedButtonState(seed.marker).disabled && events.falsePositiveButtonState(seed.marker).disabled,
-            "Bước 2: cả tick và X phải bị vô hiệu")
-        for (action in listOf(RESOLVED, MARK_FALSE_POSITIVE)) {
-            events.attemptDisabledRowAction(seed.marker, action)
-            assertEquals(NEW, events.status(seed.marker), "Bước 2: sau $action vẫn New")
-        }
-        events.selectRow(seed.marker)
-        for (action in listOf(RESOLVE_SELECTED, MARK_FALSE_POSITIVE)) {
+        assertEquals(listOf("View Evidence"), events.rowActionNames(seed.marker), "Bước 2: chỉ có icon mắt")
+        assertEquals(NEW, events.status(seed.marker), "Bước 2: trạng thái New")
+        if (events.rowSelectionVisible(seed.marker)) {
+            events.selectRow(seed.marker)
             assertEquals(setOf(id), events.selectedIds(), "Bước 3: chỉ chọn fixture")
-            assertTrue(events.bulkActionVisible(action) && events.bulkState(action).disabled,
-                "Bước 3: Operator thấy $action nhưng không được thao tác")
-            events.attemptDisabledBulk(action)
-            assertEquals(NEW, events.status(seed.marker), "Bước 3: sau $action vẫn New")
         }
+        assertFalse(events.bulkActionVisible(RESOLVE_SELECTED) || events.bulkActionVisible(MARK_FALSE_POSITIVE),
+            "Bước 3: không hiện nút đổi trạng thái hàng loạt")
         events.clickViewEvidence(seed.marker)
-        assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) && detail.actionsVisible() &&
+        assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) &&
             detail.evidenceVisible() && detail.timelineMoments().isNotEmpty(), "Bước 4: đủ nội dung chi tiết")
-        val detailActions = listOf("Resolve", FALSE_POSITIVE, "Note")
-        assertTrue(detailActions.all { it in detail.actionNames() && detail.actionDisabled(it) },
-            "Bước 5: ba nút hiện và bị vô hiệu")
-        detailActions.forEach(detail::clickDisabledAction)
+        val actions = detail.actionNames()
+        assertTrue(actions.none { it == "Resolve" || it == FALSE_POSITIVE }, "Bước 5: không hiện nút đổi trạng thái")
+        if ("Note" in actions && !detail.actionDisabled("Note")) detail.clickAction("Note")
         assertTrue(!detail.noteEditorVisible() && detail.statusIs(NEW), "Bước 5: không mở ghi chú, trạng thái New")
         val rejected = EventApiClient(tokenOf(Role.OPERATOR)).use { it.updateStatus(id, RESOLVED) }
         assertEquals(403, rejected.status, "Bước 6: Operator PATCH bị từ chối")

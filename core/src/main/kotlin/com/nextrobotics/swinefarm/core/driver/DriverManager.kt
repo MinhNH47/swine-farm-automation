@@ -5,6 +5,7 @@ import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.TimeoutError
+import com.nextrobotics.swinefarm.core.base.ServerCheck
 import com.nextrobotics.swinefarm.core.config.BrowserConfig
 import com.nextrobotics.swinefarm.core.config.DeviceProfile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
@@ -171,6 +172,7 @@ object DriverManager {
             session.page.waitForCondition({ condition() }, Page.WaitForConditionOptions().setTimeout(timeoutMs.toDouble()))
             true
         } catch (_: TimeoutError) {
+            ServerCheck.verifyCurrent()
             false
         }
 

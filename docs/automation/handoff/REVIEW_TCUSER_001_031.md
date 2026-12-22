@@ -1,5 +1,6 @@
 # Review TCUSER_001_031, đợt 1
-Commit: 4dccffc (gồm c09effc, so với c4d1143) · Ngày: 22/12/2026 · Kết luận: Cần sửa
+Lượt 1: 4dccffc (gồm c09effc, so với c4d1143) · 22/12/2026 · Cần sửa
+Lượt 2: 25db68a (code 866bd1e) · 22/12/2026 · Đạt phần code, chưa chạy trên QA. Xem mục Lượt 2
 
 Chưa chạy trên QA theo yêu cầu của người dùng. Kết luận dựa trên đọc code, Testcases live A318:I329 và A336:I342, DOM khảo sát ngày 22/12/2026, biên dịch, dry-run và một phép thử cục bộ trên localhost.
 
@@ -62,3 +63,43 @@ Hai mâu thuẫn đã nêu trong bàn giao là có thật trên sheet và cần 
 
 ## Việc tiếp theo cho ChatGPT
 Sửa R1 trước, kèm test offline cho `verify`. Tiếp theo R2–R11, rồi R12–R16. Bàn giao hash mới để review lượt 2. Chưa gộp `tcuser` hoặc `ServerCheck` vào `integration/automation` trước khi R1 đạt.
+
+## Lượt 2
+Commit: 25db68a (code 866bd1e) · Ngày: 22/12/2026 · Kết luận: Đạt phần code, còn ba mục mức Thấp
+
+Chưa chạy trên QA theo yêu cầu của người dùng. Các mục "Chờ SRS" trong bàn giao không tính là lỗi. Kết luận này thay phần "Việc tiếp theo" của lượt 1.
+
+| Lệnh | Kết quả |
+|---|---|
+| `testClasses --offline` | exit 0 |
+| `:core:test --rerun --offline` | exit 0, 4/4 Pass. Chạy thêm 5 lần đều đạt, test máy chủ giả mất 0,2–0,3 giây |
+| `:tests:test --test-dry-run --tests "*tests.user*" --offline` | exit 0, đủ 15 mã |
+| `:tests:secretScan --offline` | exit 0, đạt với 4 khóa |
+| `git diff --check 4dccffc 25db68a` | exit 0 |
+
+### Đối chiếu lượt 1
+| Mã | Kết quả | Ghi chú |
+|---|---|---|
+| R1 | Đã sửa | HTTP/1.1, có test với máy chủ giả bỏ qua request kèm `Upgrade`. Bàn giao ghi topic code đã đo được lỗi này trên web test, review không đo lại |
+| R2, R3, R5–R9, R11–R14, R16 | Đã sửa | R3 chuyển thành Blocked chờ SRS |
+| R4 | Sửa phần lớn | Hết Fail sai khi web chuyển trang. Còn N1 |
+| R10 | Để lại | Chưa mở web, giả định đã ghi trong bàn giao |
+| R15 | Sửa một phần | `userLevel` đã ánh xạ tường minh. Còn N2 |
+
+### Thay đổi chung ở core
+- `BasePage.falseOnTimeout` kiểm máy chủ khi hết giờ. Web còn phản hồi thì vẫn trả false, các lần chờ âm giữ nguyên kết quả và thêm một request HEAD. HEAD gửi từ JVM nên không vào `NetworkRecorder`, không mang token nên không kéo dài phiên. Các ca chặn route trong trình duyệt như TCEDG_024 không bị ảnh hưởng.
+- Web mất kết nối thì lần chờ ném `AssertionError`. Không chỗ nào trong page hoặc test bắt và bỏ qua lỗi này. Những TC đổi kết quả chờ thành Blocked, ví dụ `NavigationTest.kt:163, 493, 500`, giờ báo lỗi kết nối.
+- Handler `@AfterEach` giữ lỗi gốc ở suppressed, bỏ qua `TestAbortedException`. `reset()` chạy trước `verify` ở đầu TC nên TC sau không dùng địa chỉ của TC trước. Khi `@BeforeEach` thất bại, địa chỉ hiện tại trống nên `@AfterEach` không kiểm lại.
+- TCINS dùng địa chỉ kiểm gần nhất. TCINS_011 mở TC1 rồi TC2 nên lúc TC1 cố ý ngắt, bước kiểm lại vẫn trỏ tới TC2 và không làm TC dừng nhầm.
+
+### Còn lại
+| Mã | Mức | Loại | file:dòng | Mô tả | Đề xuất |
+|---|---|---|---|---|---|
+| N1 | Thấp | Logic | `UserListTest.kt:264–267` | Sidebar hiện nhưng phần nội dung trắng hoặc tải quá 5 giây thì bước 5 của TCUSER_005 vẫn đạt. Khi các biến chữ đã có giá trị, TC có thể Pass dù chưa kiểm cách báo không có quyền | Thêm `block(...)` cho phần này như đã làm với quyền xóa camera, thay bằng assertion khi có SRS |
+| N2 | Thấp | Logic | `PermissionGroupsTest.kt:131` | Bước 7 của TCUSER_024 vẫn chỉ so ✓/⊗. Mức quản lý người dùng đổi sau khi sang EN không bị phát hiện. Bàn giao ghi R15 đã sửa | So thêm mức của dòng quản lý người dùng khi có nhãn EN, hoặc ghi vào "Chờ SRS" |
+| N3 | Thấp | Luồng | `ServerCheck.kt:23–32` | TC dùng hai trại chỉ kiểm lại địa chỉ gần nhất. TCINS_010, 011 mất TC1 ngoài ý muốn thì báo lỗi chờ thông thường, JUnit vẫn sang TC sau | Chấp nhận được. Ghi giới hạn này vào PB-060, bỏ cụm "trừ TCINS" đã cũ |
+
+Trong `assertAll`, mỗi nhánh còn lại chạy tới lần chờ hết giờ đầu tiên rồi mới dừng, đúng như bàn giao đã ghi. Lệnh Playwright không qua `BasePage` cũng chờ hết timeout của nó trước khi handler kiểm lại.
+
+### Việc tiếp theo cho ChatGPT
+Có thể tích hợp phần code. Đưa bản `ServerCheck` này thay bản cũ ở `fix/tclog-live` và worktree chính. Xử lý N1–N3 cùng lượt sửa theo SRS. Khi được chạy QA, chạy 15 ca và khảo sát ô nhóm quyền khi mở (R10).

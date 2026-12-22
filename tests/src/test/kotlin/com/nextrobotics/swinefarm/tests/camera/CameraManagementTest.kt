@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Column
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Control
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.TableCount
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
@@ -709,10 +710,12 @@ class CameraManagementTest : AppTest() {
                     assertColor(colors[1], it.style.text, "Bước $step: chữ")
                 }
             }
+            val inventoryNames = inventory.single { it.identity == id }.pipelines.orEmpty().map { it.service }.toSet()
             services.forEach { service ->
+                val target = PipelineTarget(id, service.service, inventoryNames)
                 assertAll(
-                    { assertTrue(camera.serviceHasStatus(id, service.service, label), "Bước $step: tên và nhãn của đúng service") },
-                    { assertEquals(buttons, camera.serviceActions(id, service.service), "Bước $step: nút của đúng service") },
+                    { assertTrue(camera.serviceHasStatus(target, label), "Bước $step: tên và nhãn của đúng service") },
+                    { assertEquals(buttons, camera.serviceActions(target, label), "Bước $step: nút của đúng service") },
                 )
             }
         }
@@ -1044,6 +1047,7 @@ class CameraManagementTest : AppTest() {
             val pipelines = item.pipelines
             assertNotNull(pipelines, "Bước 8: cần tên và trạng thái của pipelines")
             if (pipelines.isEmpty()) assertCell(key, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 8)
+            val names = pipelines.map { it.service }.toSet()
             for ((service, state) in pipelines) {
                 val label = when (state) {
                     RUNNING -> "Running"
@@ -1052,7 +1056,7 @@ class CameraManagementTest : AppTest() {
                     "configured" -> "Configured, not running"
                     else -> throw AssertionError("Bước 8: trạng thái pipeline không hợp lệ")
                 }
-                assertTrue(camera.serviceHasStatus(key, service, label), "Bước 8: nhãn đúng với service trong API")
+                assertTrue(camera.serviceHasStatus(PipelineTarget(key, service, names), label), "Bước 8: nhãn đúng với service trong API")
             }
         }
     }

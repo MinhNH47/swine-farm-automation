@@ -6,6 +6,8 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.Step
 import com.nextrobotics.swinefarm.tests.support.leftOf
+import com.nextrobotics.swinefarm.tests.support.below
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,7 +42,7 @@ class CameraWizardTest : CameraFlowSupport() {
             { assertTrue(near(dialog.x + dialog.width / 2, width / 2.0, 3.0) &&
                 near(dialog.y + dialog.height / 2, height / 2.0, 3.0) && close.x > dialog.x + dialog.width / 2,
                 "Bước 1: hộp giữa màn hình và nút X ở bên phải") },
-            { assertTrue(wizard.overlayCoversViewport(), "Bước 1: nền trang phủ tối") },
+            { assertTrue(ConfirmDialogPage("Add New Camera").coversPage(), "Bước 1: nền trang phủ tối") },
         )
         checkStepBar(wizard, 0, 2)
         val marks = wizard.stepMarks()
@@ -50,14 +52,31 @@ class CameraWizardTest : CameraFlowSupport() {
             { assertColor(PENDING_BACKGROUND, marks[1].background, "Bước 3: nền số bước chưa tới") },
             { assertColor(PENDING_TEXT, marks[1].color, "Bước 3: chữ bước chưa tới") },
         )
-        val boxes = wizard.labelBoxes()
-        val fields = wizard.connectionLabels()
+        val fields = wizard.infoFields()
+        val boxes = fields.map { it.box }
         val edgeLabel = stepOneLabels[6]
         assertAll(
-            { assertEquals(stepOneLabels, fields, "Bước 4: đúng thứ tự, dấu bắt buộc và kiểu hiển thị bước 1") },
-            { assertTrue(boxes.size == 8 && (0..4 step 2).all { leftOf(boxes[it], boxes[it + 1]) },
-                "Bước 4: ba hàng hai cột") },
-            { assertTrue(wizard.multiline(stepOneLabels.last()), "Bước 4: mô tả là ô nhiều dòng") },
+            { assertEquals(stepOneLabels, fields.map { it.label }, "Bước 4: đúng thứ tự các ô của bước 1") },
+            {
+                val required = fields.indices.filter { fields[it].label.trimEnd().endsWith('*') }
+                assertEquals(listOf(0, 1, 2, 4), required, "Bước 4: chỉ tên, mã, khu vực và nhà cung cấp có dấu bắt buộc")
+            },
+            {
+                assertTrue(boxes.size == 8 && (0..4 step 2).all { leftOf(boxes[it], boxes[it + 1]) } &&
+                    (0..4 step 2).all { below(boxes[it + 2], boxes[it]) } && below(boxes[7], boxes[6]),
+                    "Bước 4: ba hàng hai cột rồi hai hàng riêng")
+                val left = boxes[0]
+                val right = boxes[1]
+                assertNotNull(left, "Bước 4: biên cột trái")
+                assertNotNull(right, "Bước 4: biên cột phải")
+                assertTrue(boxes.takeLast(2).all { box -> box != null && near(box.x, left.x, 3.0) &&
+                    near(box.x + box.width, right.x + right.width, 3.0) }, "Bước 4: Edge và mô tả chiếm toàn hàng")
+            },
+            {
+                assertTrue(fields.getOrNull(2)?.tag == "SELECT" && fields.getOrNull(4)?.tag == "INPUT" &&
+                    fields.getOrNull(4)?.type == "text" && fields.getOrNull(7)?.tag == "TEXTAREA",
+                    "Bước 4: khu vực là dropdown, nhà cung cấp là ô chữ và mô tả nhiều dòng")
+            },
             { assertEquals(expectedZones.toSet(), wizard.zoneOptions().toSet(), "Bước 5: danh sách khu vực mặc định") },
             { assertEquals(initialZones.toSet(), wizard.zoneOptions().toSet(), "Bước 5: danh sách khớp thanh lọc") },
             {
@@ -122,6 +141,7 @@ class CameraWizardTest : CameraFlowSupport() {
         val connectionError = requireConfig("SF_CAM_EN_AUTH_UNREACHABLE")
         val authOk = requireConfig("SF_CAM_EN_AUTH_OK")
         val failedStates = labels("SF_CAM_EN_CONFIRM_FAILED", 2)
+        val checkLabels = confirmCheckLabels()
         val previous = requireConfig("SF_CAM_EN_PREVIOUS")
         openAdd(fixture)
         wizard.authType(BASIC_AUTH)
@@ -131,8 +151,8 @@ class CameraWizardTest : CameraFlowSupport() {
         checkResult(wizard, false, streamError, 3)
         toConfirm(wizard, Step.AUTH, 4)
         assertAll(
-            { assertTrue(failedStates.all(wizard::resultVisible), "Bước 5: hai dòng kết quả lỗi") },
-            { assertFalse(wizard.submitEnabled(), "Bước 5: không thể xác nhận khi kiểm tra lỗi") },
+            { assertTrue(checkSummaryStates(wizard, checkLabels, failedStates), "Bước 5: hai dòng kết quả lỗi") },
+            { assertTrue(wizard.submitDisabled(), "Bước 5: nút xác nhận hiện và có thuộc tính disabled khi kiểm tra lỗi") },
         )
         repeat(3) { wizard.previous(previous) }
         assertStep(wizard, Step.CONNECTION, 6)
@@ -186,7 +206,8 @@ class CameraWizardTest : CameraFlowSupport() {
         val fixture = addFixture()
         val cameraLabels = labels("SF_CAM_EN_SUMMARY_CAMERA", 8)
         val connectionLabels = labels("SF_CAM_EN_SUMMARY_CONNECTION", 10)
-        val checkLabels = labels("SF_CAM_EN_CONFIRM_OK", 2)
+        val checkLabels = confirmCheckLabels()
+        val expectedChecks = labels("SF_CAM_EN_CONFIRM_OK", 2)
         val edgeText = requireConfig("SF_CAM_EN_SUMMARY_EDGE")
         val aiCounter = requireConfig("SF_CAM_EN_SUMMARY_AI_TWO")
         openAdd(fixture)
@@ -211,10 +232,13 @@ class CameraWizardTest : CameraFlowSupport() {
                     !wizard.text().contains(fixture.password), "Bước 6: mật khẩu chỉ hiện ký tự che")
             },
             {
-                checkLabels.forEach { label ->
-                    val (bg, fg) = wizard.summaryLabelStyle(label)
-                    assertColor("#DCFCE7", bg, "Bước 7: nền nhãn kiểm tra đạt")
-                    assertColor(RESULT_TEXT, fg, "Bước 7: chữ nhãn kiểm tra đạt")
+                assertTrue(checkSummaryStates(wizard, checkLabels, expectedChecks),
+                    "Bước 7: xác thực và luồng đều hiện kết quả đạt ở đúng dòng")
+                checkLabels.zip(expectedChecks).forEach { (label, state) ->
+                    val colors = wizard.summaryCheckStyle(label, state)
+                    assertNotNull(colors, "Bước 7: nhãn kết quả trong dòng $label")
+                    assertColor("#DCFCE7", colors.first, "Bước 7: nền nhãn kiểm tra đạt")
+                    assertColor(RESULT_TEXT, colors.second, "Bước 7: chữ nhãn kiểm tra đạt")
                 }
             },
             { assertTrue(wizard.confirmedModels(setOf(PPE, PIG_COUNTING), aiCounter), "Bước 8: hai nhãn AI màu tím") },
@@ -311,11 +335,15 @@ class CameraWizardTest : CameraFlowSupport() {
         val failed = requireConfig("SF_CAM_EN_AUTH_BAD_CREDENTIALS")
         openAuthentication(id, 1)
         checkBlankCredentials(1)
+        checkResult(wizard, true, passed, 1)
+        closeEditor(step = 1)
+        openAuthentication(id, 1)
+        wizard.enterCredentials(username, original)
+        checkResult(wizard, true, passed, 1)
+        closeEditor(step = 1)
+        openAuthentication(id, 1)
+        checkBlankCredentials(1)
         toConfirm(wizard, Step.AUTH, 2)
-        saveEdit(wizard, 2)
-        assertTrue(management.hasCamera(id), "Bước 2: camera còn sau khi lưu hai ô trống")
-        openAuthentication(id, 3)
-        checkResult(wizard, true, passed, 3)
         AutoCloseable {
             if (wizard.isOpen()) closeEditor(step = 8)
             openAuthentication(id, 8)
@@ -327,6 +355,10 @@ class CameraWizardTest : CameraFlowSupport() {
             checkResult(wizard, true, passed, 9)
             closeEditor(step = 10)
         }.use {
+            saveEdit(wizard, 2)
+            assertTrue(management.hasCamera(id), "Bước 2: camera còn sau khi lưu hai ô trống")
+            openAuthentication(id, 3)
+            checkResult(wizard, true, passed, 3)
             wizard.enterCredentials(username, wrong)
             toConfirm(wizard, Step.AUTH, 4)
             saveEdit(wizard, 4)

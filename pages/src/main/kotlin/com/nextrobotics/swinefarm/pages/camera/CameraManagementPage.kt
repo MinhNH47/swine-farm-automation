@@ -7,6 +7,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import java.util.regex.Pattern
 
@@ -76,8 +77,9 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun resetFilters() = resetButton().click()
 
-    fun hasSearchControl(): Boolean = content().locator("input[type=search]:visible, input[placeholder*=search i]:visible").first().isVisible ||
-        content().getByRole(AriaRole.SEARCHBOX).first().isVisible
+    fun hasSearchControl(): Boolean = content().locator("input:visible").first().isVisible ||
+        content().getByRole(AriaRole.SEARCHBOX).first().isVisible ||
+        content().getByRole(AriaRole.TEXTBOX).first().isVisible
 
     fun hasExportControl(): Boolean = content().getByRole(
         AriaRole.BUTTON, Locator.GetByRoleOptions().setName(EXPORT_CONTROL),
@@ -173,28 +175,54 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         START("lucide-play"), STOP("lucide-square"), RESTART("lucide-refresh-cw"),
     }
 
-    fun serviceHasStatus(id: String, service: String, label: String): Boolean {
-        val name = serviceName(id, service)
-        if (!name.isVisible) return false
-        return name.evaluate("""(e, label) => {
-            for (let row = e.parentElement; row && row.tagName !== 'TD'; row = row.parentElement) {
-                if ([...row.querySelectorAll('span, p')].some(node => node.innerText.trim() === label)) return true;
-                if (row.querySelector('button')) return false;
-            }
-            return false;
-        }""", label) == true
+    data class PipelineTarget(val id: String, val service: String, val inventory: Set<String>) {
+        init { require(service in inventory) { "Service phải có trong danh sách của chính camera fixture" } }
     }
 
-    fun serviceActions(id: String, service: String): Set<PipelineAction> =
-        PipelineAction.entries.filter { serviceButton(id, service, it).isVisible }.toSet()
+    fun serviceHasStatus(target: PipelineTarget, label: String): Boolean = serviceRow(target, label) != null
 
-    fun actOnService(id: String, service: String, action: PipelineAction) =
-        serviceButton(id, service, action).click(Locator.ClickOptions().setTimeout(5_000.0))
-
-    fun tryServiceAction(id: String, service: String, action: PipelineAction) {
-        val button = serviceButton(id, service, action)
-        if (button.isEnabled) actOnService(id, service, action)
+    fun serviceActions(target: PipelineTarget, label: String): Set<PipelineAction> {
+        val row = serviceRow(target, label) ?: return emptySet()
+        return PipelineAction.entries.filter { serviceButton(row, it).count() == 1 }.toSet()
     }
+
+    fun actOnService(target: PipelineTarget, label: String, action: PipelineAction) {
+        uniqueServiceButton(target, label, action).click(Locator.ClickOptions().setTimeout(5_000.0))
+    }
+
+    fun tryServiceAction(target: PipelineTarget, label: String, action: PipelineAction) {
+        val button = uniqueServiceButton(target, label, action)
+        if (button.isEnabled) button.click(Locator.ClickOptions().setTimeout(5_000.0))
+    }
+
+    private fun uniqueServiceButton(target: PipelineTarget, label: String, action: PipelineAction): Locator {
+        val row = checkNotNull(serviceRow(target, label)) { "Không xác định duy nhất hàng service mục tiêu" }
+        val button = serviceButton(row, action)
+        check(button.count() == 1) { "Không xác định duy nhất nút thao tác service mục tiêu" }
+        return button
+    }
+
+    private fun serviceRow(target: PipelineTarget, label: String): Locator? {
+        val pipeline = cell(cameraIdRow(target.id), Column.PIPELINE)
+        val name = pipeline.getByText(target.service, Locator.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true))
+        if (name.count() != 1) return null
+        val row = name.locator("xpath=ancestor::*[ancestor::td]").all().asReversed().firstOrNull { candidate ->
+            candidate.getByText(label, Locator.GetByTextOptions().setExact(true))
+                .filter(Locator.FilterOptions().setVisible(true)).count() == 1
+        } ?: return null
+        var scoped = row.filter(Locator.FilterOptions()
+            .setHas(page.getByText(target.service, Page.GetByTextOptions().setExact(true)))
+            .setVisible(true))
+        for (other in target.inventory - target.service) {
+            scoped = scoped.filter(Locator.FilterOptions()
+                .setHasNot(page.getByText(other, Page.GetByTextOptions().setExact(true))))
+        }
+        return scoped.takeIf { it.count() == 1 }
+    }
+
+    private fun serviceButton(row: Locator, action: PipelineAction): Locator =
+        row.locator("button:visible:has(svg." + action.icon + ")")
 
     fun tryAdd() {
         if (addButton().isEnabled) openAdd()
@@ -212,33 +240,13 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     private fun cameraIdRow(id: String): Locator = tableRows().filter(
         Locator.FilterOptions().setHas(page.locator("td:first-child > div > div > div:nth-child(2)")
-            .filter(Locator.FilterOptions().setHasText(Pattern.compile("^" + Pattern.quote(id) + "$")))),
+            .filter(Locator.FilterOptions().setHasText(Pattern.compile("^" + TextMatch.escape(id) + "$")))),
     )
 
     fun addVisible(): Boolean = addButton().isVisible
 
     fun deleteVisibleInActions(): Boolean =
         tableRows().locator("td:last-child button:has(svg[class*='lucide-trash']):visible").first().isVisible
-
-    fun clickOutsideDialog() = page.mouse().click(2.0, 2.0)
-
-    fun overlayCoversViewport(): Boolean = dialog().evaluate("""d => {
-        return [...document.querySelectorAll('[data-state=open], [data-overlay], [class*=inset-0]')].some(e => {
-            if (e === d || e.contains(d)) return false;
-            const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-            return b.x <= 1 && b.y <= 1 && b.right >= innerWidth - 1 && b.bottom >= innerHeight - 1 &&
-                s.display !== 'none' && s.backgroundColor !== 'transparent' && s.backgroundColor !== 'rgba(0, 0, 0, 0)';
-        });
-    }""") == true
-
-    private fun serviceName(id: String, service: String): Locator =
-        cell(cameraIdRow(id), Column.PIPELINE).getByText(service, Locator.GetByTextOptions().setExact(true))
-
-    private fun serviceRow(id: String, service: String): Locator = serviceName(id, service)
-            .locator("xpath=ancestor::div[ancestor::td and .//button][1]")
-
-    private fun serviceButton(id: String, service: String, action: PipelineAction): Locator =
-        serviceRow(id, service).locator("button:has(svg." + action.icon + ")")
 
     fun pipelineControls(id: String) = pipeline(id).locator("button:visible").all().map(::iconName)
     fun pipelineBadges(id: String, label: String) = pipeline(id)

@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.util.regex.Pattern
 
 class CameraWizardPage(tab: Page) : BasePage(tab) {
@@ -81,7 +82,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     fun protocol(): String = field(PROTOCOL).locator("option:checked").innerText().trim()
     fun selectProtocol(label: String) = field(PROTOCOL).selectOption(SelectOption().setLabel(label))
     fun connectionLabels(): List<String> = wizard().locator("label:visible").allInnerTexts().map(String::trim)
-    private fun named(label: String) = field(Pattern.compile("^" + Pattern.quote(label) + "$"))
+    private fun named(label: String) = field(Pattern.compile("^" + TextMatch.escape(label) + "$"))
     fun placeholder(label: String): String? = named(label).getAttribute("placeholder")
     fun visibleField(label: String): Boolean = named(label).isVisible
     fun enterField(label: String, value: String) = named(label).fill(value)
@@ -138,18 +139,13 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
 
     fun close() = footer(CLOSE).click()
     fun headingText(): String? = wizardTitle().takeIf { it.isVisible }?.innerText()?.trim()
-    fun closeVisible() = footer(CLOSE).isVisible
     fun closeBox(): BoundingBox? = footer(CLOSE).takeIf { it.isVisible }?.boundingBox()
     fun bounds() = wizard().boundingBox()
-    fun labelBoxes(): List<BoundingBox?> = wizard().locator("label:visible").all().map(::boxOf)
     fun subtitle(): String? = wizardTitle().locator("xpath=following-sibling::*[1]").allInnerTexts().singleOrNull()?.trim()
     fun text(): String = wizard().innerText()
-    fun overlayCoversViewport(): Boolean = visualOverlayCoversViewport()
-    fun fieldOptions(label: String) = named(label).locator("option").allTextContents().map(String::trim)
     fun zoneOptions(): List<String> = field(ZONE).locator("option").all().filter { it.getAttribute("value")?.isNotBlank() == true }
         .map { it.textContent().trim() }
     fun fieldValue(label: String): String = named(label).inputValue()
-    fun fieldReadOnly(label: String): Boolean = named(label).let { it.isDisabled || it.getAttribute("readonly") != null }
     fun idReadOnly(): Boolean = field(ID).let { it.isDisabled || it.getAttribute("readonly") != null }
     fun tryChangeId() {
         val id = field(ID)
@@ -157,7 +153,6 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     }
     fun idBackground() = colorOf(field(ID), "background-color")
     fun idColor() = colorOf(field(ID), "color")
-    fun multiline(label: String) = named(label).evaluate("e => e.tagName === 'TEXTAREA'") == true
     fun stepMarks(): List<StepMark> = Step.entries.mapNotNull { step ->
         val label = wizard().getByText(step.title, Locator.GetByTextOptions().setExact(true)).first()
         if (!label.isVisible) return@mapNotNull null
@@ -216,11 +211,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     }
 
     fun confirmedModels(names: Set<String>, countLabel: String): Boolean =
-        resultVisible(countLabel) && names.all { name ->
-            val label = resultLabel(name)
-            label.isVisible && colorOf(label, "background-color").matches("#FAF5FF") &&
-                colorOf(label, "color").matches("#8200DB")
-        }
+        resultVisible(countLabel) && names.all(::modelBadgeIsPurple)
 
     fun selectedModels(): Int = modelNames().count(::modelSelected)
     fun modelStyle(name: String): ModelStyle {
@@ -238,35 +229,72 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
             .map { it.innerText().trim() } == labels &&
             preview.locator("svg.lucide-chevron-right:visible").count() == labels.size - 1
     }
+    fun submitDisabled(): Boolean = footer(CONFIRM).let { it.isVisible && it.getAttribute("disabled") != null && !it.isEnabled }
     fun submitEnabled(): Boolean = footer(CONFIRM).isVisible && footer(CONFIRM).isEnabled
     fun confirmStyle() = colorOf(footer(CONFIRM), "background-color")
     fun confirmIcon(): String? = footer(CONFIRM).locator("svg").first().getAttribute("class")
     fun confirm() = footer(CONFIRM).click()
-    fun summaryItem(label: String): String? {
-        val value = resultLabel(label).locator("xpath=following-sibling::*[1]")
-        return value.takeIf { it.isVisible }?.innerText()?.trim()
+    data class InfoField(val label: String, val box: BoundingBox?, val tag: String, val type: String?)
+
+    fun infoFields(): List<InfoField> = wizard().locator("label:visible").all().map { label ->
+        val input = label.locator("xpath=parent::*").locator("input,select,textarea").first()
+        val layout = if (input.isVisible) visibleBox(input) else visibleBox(label.locator("xpath=.."))
+        InfoField(label.innerText().trim(), layout,
+            if (input.isVisible) input.evaluate("e => e.tagName").toString() else "",
+            if (input.isVisible) input.evaluate("e => e.type || null") as? String else null)
     }
-    fun summaryLabelStyle(label: String): Pair<CssColor.Rgba, CssColor.Rgba> =
-        resultLabel(label).let { colorOf(it, "background-color") to colorOf(it, "color") }
+
+    fun summaryCheckHasState(checkLabel: String, state: String): Boolean {
+        val value = summaryValue(checkLabel) ?: return false
+        return value.innerText().trim() == state ||
+            value.getByText(state, Locator.GetByTextOptions().setExact(true)).filter(Locator.FilterOptions().setVisible(true)).count() == 1
+    }
+
+    fun summaryCheckStyle(checkLabel: String, state: String): Pair<CssColor.Rgba, CssColor.Rgba>? {
+        val value = summaryValue(checkLabel) ?: return null
+        val badge = value.getByText(state, Locator.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true))
+        val target = if (badge.count() == 1) badge else value.takeIf { it.innerText().trim() == state } ?: return null
+        return colorOf(target, "background-color") to colorOf(target, "color")
+    }
+
+    fun summaryColumnBox(heading: String, labels: List<String>): BoundingBox? {
+        val title = wizard().getByText(heading, Locator.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true))
+        if (title.count() != 1) return null
+        val column = title.locator("xpath=ancestor::*[ancestor::*[@role='dialog']]").all().asReversed().firstOrNull { ancestor ->
+            labels.all { label ->
+                ancestor.getByText(label, Locator.GetByTextOptions().setExact(true))
+                    .filter(Locator.FilterOptions().setVisible(true)).count() == 1
+            }
+        }
+        return column?.let(::visibleBox)
+    }
+
+    private fun summaryValue(label: String): Locator? {
+        val row = wizard().getByText(label, Locator.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true))
+        if (row.count() != 1) return null
+        return row.locator("xpath=following-sibling::*[1]").takeIf { it.isVisible }
+    }
+
+    fun modelBadgeIsPurple(name: String): Boolean {
+        val label = resultLabel(name)
+        return label.isVisible && colorOf(label, "background-color").matches("#FAF5FF") &&
+            colorOf(label, "color").matches("#8200DB") && colorOf(label, "border-top-color").matches("#E9D4FF")
+    }
+
+    fun summaryItem(label: String): String? = summaryValue(label)?.innerText()?.trim()
     fun summaryReadOnly(): Boolean = wizard().locator("input:visible, select:visible, textarea:visible").all()
         .all { it.isDisabled || it.getAttribute("readonly") != null }
 
     private fun footer(name: Pattern) = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name))
     private fun resultLabel(label: String) = wizard().getByText(label, Locator.GetByTextOptions().setExact(true)).first()
     private fun modelCard(label: String) = wizard().locator("label:has(input[type=checkbox]), button[role=checkbox]")
-        .filter(Locator.FilterOptions().setHas(resultLabel(label)))
+        .filter(Locator.FilterOptions().setHas(page.getByText(label, Page.GetByTextOptions().setExact(true))))
+        .or(wizard().locator("button[role=checkbox]").and(page.getByText(label, Page.GetByTextOptions().setExact(true))))
     private fun checkbox(card: Locator) = card.locator("input[type=checkbox]").or(card.and(wizard().locator("[role=checkbox]")))
     private fun wizardTitle() = title().or(page.getByText(EDIT_TITLE))
-
-    private fun visualOverlayCoversViewport(): Boolean = wizard().evaluate("""d => {
-        const nodes = [...document.querySelectorAll('[data-state=open], [data-overlay], [class*=inset-0]')];
-        return nodes.some(e => {
-            if (e === d || e.contains(d)) return false;
-            const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-            return b.x <= 1 && b.y <= 1 && b.right >= innerWidth - 1 && b.bottom >= innerHeight - 1 &&
-                s.display !== 'none' && s.backgroundColor !== 'transparent' && s.backgroundColor !== 'rgba(0, 0, 0, 0)';
-        });
-    }""") == true
 
     fun next() = button(NEXT).click()
 

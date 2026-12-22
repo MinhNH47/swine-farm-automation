@@ -76,6 +76,12 @@ object CameraListSpec {
         }
         val pipelineStatus: String? get() = fields.text("pipelineStatus")
 
+        fun pipelineMarker(service: String, field: String): String? {
+            val pipelines = fields.get("pipelines")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return pipelines.mapNotNull { value -> value.takeIf { it.isJsonObject }?.asJsonObject }
+                .singleOrNull { it.text("service") == service }?.identifier(field)?.takeIf(String::isNotBlank)
+        }
+
         fun hasField(name: String): Boolean = fields.has(name)
     }
 
@@ -83,6 +89,16 @@ object CameraListSpec {
         val fields = runCatching { com.google.gson.JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return false
         return fields.text("cameraId") == id && fields.text("name") == name &&
             !ResponseSpec.hasKeyMatching(fields, PASSWORD_FIELD)
+    }
+
+    /** Dùng trước và sau thao tác ghi. Tránh coi response lỗi hoặc trang thiếu là danh sách rỗng. */
+    fun completeManagementList(result: ApiResult): List<ManagementCamera>? {
+        val rows = ResponseSpec.rootItems(result.json) ?: return null
+        val total = ResponseSpec.integerField(result.json, "total") ?: return null
+        if (total != rows.size) return null
+        val records = rows.map(::ManagementCamera)
+        val ids = records.map { it.identity }
+        return records.takeIf { ids.all { id -> !id.isNullOrBlank() } && ids.toSet().size == ids.size }
     }
 
     fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)

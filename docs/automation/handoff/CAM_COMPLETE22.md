@@ -17,13 +17,13 @@
 | 263 | TCCAM_007 | HappyCase | CAM-LIST-15 | Giữ sau đối chiếu | Online/Offline, icon, nhãn và trạng thái API | Online đúng điều kiện, Offline ổn định |
 | 264 | TCCAM_008 | HappyCase | CAM-LIST-16/17 | Giữ sau đối chiếu | Edge, tên và số mô hình, vô hiệu AI | Edge có Pig Counting, chưa Edge, không AI |
 | 265 | TCCAM_009 | HappyCase | CAM-LIST-18–19 | Sửa | Nhãn và nút theo đúng từng service, trạng thái API | Năm camera với trạng thái riêng |
-| 266 | TCCAM_010 | E2ECase | CAM-LIST-19 | Thêm | Bật, dừng, restart đúng ID/service, API, hồi phục | Hai camera/service QA, nhãn dừng, API restart dev |
+| 266 | TCCAM_010 | E2ECase | CAM-LIST-19 | Thêm | Bật, dừng, restart đúng ID/service, API, hồi phục | Hai camera/service QA dành riêng, API restart và chỉ dấu vòng đời dev |
 | 267 | TCCAM_011 | HappyCase | CAM-LIST-20 | Giữ sau đối chiếu | Ba thao tác theo thứ tự, xem/sửa/xóa Hủy | Online Basic Auth gán Edge |
 | 268 | TCCAM_012 | HappyCase | CAM-LIST-21/22 | Giữ sau đối chiếu | 12 nhãn/giá trị, Online/Offline và lỗi kỹ thuật | Online, Offline, 12 nhãn EN |
 | 269 | TCCAM_013 | E2ECase | CAM-LIST-23 | Thêm | Xác nhận hai lần, Hủy rồi Xóa, cập nhật 5 giây | RTSP QA còn trống, nhãn xóa và hai nhãn đạt |
 | 270 | TCCAM_014 | EdgeCase | CAM-LIST-24 | Giữ sau đối chiếu | 50 dòng mỗi trang, mã khác nhau, tổng API | 51+ camera, nhãn trang sau |
 | 271 | TCCAM_015 | RecoveryCase | CAM-LIST-25 | Sửa | Ngắt/nối với checkpoint và đối chiếu từng service sau Refresh | Camera thật, người ngắt/nối, SF_CAMERA_CHECKPOINTS |
-| 272 | TCCAM_016 | SecurityPermissionCase | CAM-LIST-26 | Thêm | Operator xem, nút cấm, API sửa/dừng/xóa 403 | Admin, Operator, RTSP QA gán Pig Counting, API dừng dev |
+| 272 | TCCAM_016 | SecurityPermissionCase | CAM-LIST-26 | Thêm | Operator xem, nút cấm, API sửa/dừng/xóa 403 | Admin, Operator, RTSP QA dùng một lần, service dừng để đối chiếu nút bật và endpoint dev |
 | 273 | TCCAM_017 | SecurityPermissionCase | CAM-LIST-26 | Thêm | Pigpro thêm/sửa/điều khiển, xóa ẩn và 403 | Admin, Pigpro, RTSP QA gán Pig Counting |
 | 274 | TCCAM_018 | HappyCase | CAM-ADD-01–05 | Thêm | Hộp mới, 5 bước, màu, khu vực và Edge chỉ đọc | 8 nhãn trường, phụ đề, danh sách khu vực |
 | 275 | TCCAM_019 | NegativeCase | CAM-ADD-06 | Giữ sau đối chiếu | Bước 1 chặn mã trùng, cho phép tên trùng | Camera đã có, thông báo xác thực |
@@ -31,19 +31,19 @@
 | 277 | TCCAM_021 | HappyCase | CAM-ADD-08–11 | Sửa | Ba giao thức, cổng 554, mặc định và kênh NVR | Nhãn và placeholder luồng, nhãn IP/kênh NVR |
 | 278 | TCCAM_022 | NegativeCase | CAM-ADD-10/11 | Sửa | IPv4 sai, trùng IP/cổng và trùng NVR/kênh | 3 chuỗi IPv4 sai, IP trùng, NVR/kênh trùng |
 | 279 | TCCAM_023 | HappyCase | CAM-ADD-14–16 | Thêm | Basic Auth/No Auth, mặt nạ, hai kết quả đạt | RTSP QA chưa thêm, tài khoản và nhãn kết quả |
-| 280 | TCCAM_024 | NegativeCase | CAM-ADD-16 | Thêm | Thông tin sai, IP trống, khung lỗi và khóa thêm | RTSP QA, nhãn năm ô pipeline |
-| 281 | TCCAM_025 | HappyCase | CAM-ADD-17–18 | Thêm | Năm mô hình, chọn nhiều, xem trước pipeline | RTSP QA, nhãn tóm tắt, mẫu nhãn kiểm tra |
-| 282 | TCCAM_026 | HappyCase | CAM-ADD-19–21 | Thêm | Tóm tắt chỉ đọc, che mật khẩu, hai nhãn đạt | RTSP QA, user trùng đã xác nhận, Edge/Pig Counting |
-| 283 | TCCAM_027 | E2ECase | CAM-ADD-22 | Thêm | Khóa sau 0/1 kiểm tra, thêm và đồng bộ, dọn camera | Camera sửa Basic Auth gán Edge, nhãn EN |
-| 284 | TCCAM_028 | HappyCase | CAM-EDIT-01–05 | Thêm | Hộp sửa, mã khóa, giá trị đã lưu, ô trống | Camera sửa và user QA, nhãn thành công/lỗi |
-| 285 | TCCAM_029 | HappyCase | CAM-EDIT-08/09 | Thêm | Mật khẩu trống dùng tài khoản cũ, nhập sai báo đúng loại | Camera sửa riêng, cặp thông tin xác thực đúng |
-| 286 | TCCAM_030 | E2ECase | CAM-EDIT-08/12 | Thêm | Giữ/đổi thông tin xác thực, API che, hoàn nguyên | Camera sửa chưa Face Monitoring, Wall, nhãn tóm tắt |
-| 287 | TCCAM_031 | E2ECase | CAM-EDIT-10/12 | Thêm | Hủy, lưu tên và AI, đồng bộ Camera Wall, hoàn nguyên | Camera sửa, camera trùng, IP sai |
-| 288 | TCCAM_032 | NegativeCase | CAM-EDIT-11 | Giữ sau đối chiếu | Tên trống và IP sai/trùng, đóng không lưu | Camera sửa riêng và IPv4 trống QA, Wall/Dashboard |
-| 289 | TCCAM_033 | RecoveryCase | CAM-EDIT-15 | Thêm | IP trống Offline, IP gốc Online, ba trang và API | Camera chưa Edge với một AI |
-| 290 | TCCAM_034 | EdgeCase | CAM-LIST-14/16/18 | Sửa | Chưa gán Edge, không có nút pipeline, có trong tổng | Giả lập Android, fixture Online |
-| 291 | TCCAM_035 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang Android, cuộn bảng và hộp | Giả lập iOS, fixture Online |
-| 292 | TCCAM_036 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang iOS, cuộn bảng và hộp | undefined |
+| 280 | TCCAM_024 | NegativeCase | CAM-ADD-16 | Thêm | Thông tin sai, IP trống, khung lỗi và khóa thêm | RTSP QA, thông tin sai, IPv4 trống được xác nhận, nhãn hai lỗi và hai dòng tóm tắt |
+| 281 | TCCAM_025 | HappyCase | CAM-ADD-17–18 | Thêm | Năm mô hình, chọn nhiều, xem trước pipeline | RTSP QA, nhãn năm thẻ và năm ô pipeline |
+| 282 | TCCAM_026 | HappyCase | CAM-ADD-19–21 | Thêm | Tóm tắt chỉ đọc, che mật khẩu, hai nhãn đạt | RTSP QA, hai nhãn đạt riêng, nhãn và dữ liệu tóm tắt |
+| 283 | TCCAM_027 | E2ECase | CAM-ADD-22 | Thêm | Khóa sau 0/1 kiểm tra, thêm và đồng bộ, dọn camera | RTSP QA, user trùng đã xác nhận, hai nhãn kiểm tra và Edge/Pig Counting |
+| 284 | TCCAM_028 | HappyCase | CAM-EDIT-01–05 | Thêm | Hộp sửa, mã khóa, giá trị đã lưu, ô trống | Camera sửa Basic Auth gán Edge, ô vị trí/mẫu trống, nhãn EN |
+| 285 | TCCAM_029 | HappyCase | CAM-EDIT-08/09 | Thêm | Mật khẩu trống dùng tài khoản cũ, nhập sai báo đúng loại | Camera sửa và user QA, nhãn kiểm tra với thông tin đã lưu và nhập mới |
+| 286 | TCCAM_030 | E2ECase | CAM-EDIT-08/12 | Thêm | Giữ/đổi thông tin xác thực, API che, hoàn nguyên | Camera sửa riêng, cặp thông tin xác thực đúng để hoàn nguyên |
+| 287 | TCCAM_031 | E2ECase | CAM-EDIT-10/12 | Thêm | Hủy, lưu tên và AI, đồng bộ Camera Wall, hoàn nguyên | Camera sửa chưa Face Monitoring, Wall, các nhãn cột và kết quả tóm tắt |
+| 288 | TCCAM_032 | NegativeCase | CAM-EDIT-11 | Giữ sau đối chiếu | Tên trống và IP sai/trùng, đóng không lưu | Camera sửa, camera đối chứng trùng tên/IP và IPv4 sai |
+| 289 | TCCAM_033 | RecoveryCase | CAM-EDIT-15 | Thêm | IP trống Offline, IP gốc Online, ba trang và API | Camera sửa riêng và IPv4 trống QA, Wall/Dashboard và nhãn kết quả luồng |
+| 290 | TCCAM_034 | EdgeCase | CAM-LIST-14/16/18 | Sửa | Chưa gán Edge, không có nút pipeline, có trong tổng | Camera chưa Edge với một AI, nhãn chưa gán và không kết nối |
+| 291 | TCCAM_035 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang Android, cuộn bảng và hộp | Giả lập Android, fixture Online, thiết bị thật để đối chứng |
+| 292 | TCCAM_036 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang iOS, cuộn bảng và hộp | Giả lập iOS, fixture Online, thiết bị thật để đối chứng |
 
 ## File đã thêm hoặc sửa
 
@@ -68,3 +68,27 @@ Xác minh tĩnh từng hàm @Test, tag ID, scenario tag và tiền tố DisplayN
 - Xác nhận thao tác hủy/hoàn nguyên chỉ đụng camera QA riêng. 013/016/017/027 dùng mã camera sở hữu riêng. 010 dùng hai service QA đã xác nhận. 030/031/033 yêu cầu camera chuyên dùng cho sửa. 030 lưu mật khẩu thử trên ứng dụng QA có chủ đích rồi khôi phục thông tin đúng, và tắt capture như các ca có dữ liệu xác thực.
 - Đối chiếu điều kiện hai kiểm tra ở 027 gồm cả trạng thái chỉ một kiểm tra đạt. Rà các nhãn EN do dev cung cấp và đường dẫn request dừng/restart trong `.env.example`, không suy ra giá trị từ ghi chú cũ.
 - Endpoint PUT camera theo tab 05 và đường dẫn tài nguyên camera. Dừng pipeline dùng mẫu endpoint dev xác nhận. Các mốc trên Wall, Dashboard và khi thay đổi IP cần dữ liệu live mới xác nhận được runtime.
+
+## Đã xử lý review
+
+| Mã | Thay đổi code hoặc tài liệu |
+|---|---|
+| R1 | Dùng TextMatch.escape cho regex Playwright của mã camera/nhãn ô. Locator con trong bộ lọc thẻ AI đi từ đối tượng trang để được tính tương đối trong thẻ. |
+| R2 | Ràng buộc danh tính camera, service, nhãn trạng thái và danh sách service cùng camera trước khi tìm nút. Locator gần nhất chứa nhãn tách riêng, loại mọi service khác đã biết, yêu cầu đúng một nút mới thao tác. |
+| R3 | TCCAM_030 kiểm thông tin cũ và thông tin hoàn nguyên trên hai lần mở hộp. Đăng ký hoàn nguyên trước lần lưu đầu với hai ô trống, kể cả khi lần lưu hoặc kiểm tiếp theo thất bại. |
+| R4 | TCCAM_010 dùng hai mã fixture pipeline riêng đã được dev xác nhận. Sau POST restart đúng service, API cần thay chỉ dấu vòng đời do dev cung cấp và API/UI về Running. |
+| R5 | Đối chiếu kết quả theo hai tên dòng tóm tắt khác nhau. 024 và 027 xác nhận phần tử nút tồn tại và có thuộc tính disabled. 026 đọc màu nhãn tại đúng dòng xác thực hoặc luồng. |
+| R6 | Dùng một deadline monotonic từ trước nút Save/Add/Delete hoặc nút pipeline, trừ thời gian thao tác khỏi ngân sách. Predicate kiểm cả thời điểm quan sát. |
+| R7 | 018 kiểm cấu trúc các ô, dấu bắt buộc, loại control và hình học năm hàng. 031 kiểm cột tóm tắt, dữ liệu trống, nhãn tím và ba nút dưới hộp. |
+| R8 | Sửa cột fixture cho từng mã 024–036. |
+| R9 | Chỉ kết luận đã dọn camera khi API trả 200, items hợp lệ, total đúng kích thước và mã duy nhất. Kiểm cùng phạm vi trước khi tạo mới. |
+| R10 | Dò cả textbox của trang. Dùng ConfirmDialogPage cho lớp phủ tối, giữa màn hình và viền Hủy. Bỏ helper wizard không có caller. |
+
+### Phạm vi còn kiểm một phần
+
+- **033 bước 6** kiểm khung Test Stream báo luồng truy cập được. Bước 8 kiểm ô Camera Wall về LIVE. Phần khẳng định có khung hình giải mã trước khi lưu IP gốc cần kiểm bằng dữ liệu và giao diện thật.
+- **035–036** có thao tác cuộn trong khung và đổi viewport giả lập. Cử chỉ vuốt và xoay bằng máy Android/iOS thật cần kiểm trên thiết bị.
+
+### Điều kiện chạy và trạng thái
+
+Cả 36 ca vẫn là **Chưa chạy**. Nhãn dev, cấu trúc DOM, phản hồi API, tài khoản dữ liệu QA và trạng thái phần cứng cần được xác nhận trước khi phân loại Pass/Fail/Blocked. Ca 010 cần hai service QA có thể điều khiển và trường chỉ dấu restart đã chốt. Ca tạo/xóa cần danh sách items/total đầy đủ để xác nhận sở hữu và dọn dữ liệu. Secret scan độc lập quét quy tắc code và file Git với 0 giá trị mật khẩu cấu hình trong worktree.

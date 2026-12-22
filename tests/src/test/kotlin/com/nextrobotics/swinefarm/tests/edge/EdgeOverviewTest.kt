@@ -3,6 +3,9 @@ package com.nextrobotics.swinefarm.tests.edge
 import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
 import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Metric
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
@@ -27,11 +30,12 @@ class EdgeOverviewTest : EdgeScenario() {
     fun TCEDG_001() {
         openOverview()
         val header = edge.header()
+        assertEquals(EdgeDevicesPage.MENU_EN, header.title, "Bước 2: tiêu đề EN")
+        assertEquals(REFRESH_EN, header.refresh, "Bước 2: nút Refresh")
         assertTrue(header.subtitle.matches(SUBTITLE_EN), "Bước 2: phụ đề EN kèm tên máy Edge")
         assertTrue(header.updated.startsWith(UPDATED_EN) && edge.updatedTime() != null && header.hasRefreshBorder,
             "Bước 2: nhãn giờ cập nhật và nút Refresh có viền")
-        val (titleGroup, updateGroup) = edge.headerGroupBoxes()
-        assertTrue(leftOf(titleGroup, updateGroup), "Bước 2: giờ cập nhật và Refresh ở bên phải tiêu đề và phụ đề")
+        verifyHeaderPosition()
         assertEquals(Tab.entries.map { it.en }, edge.tabLabels(), "Bước 3: đúng ba tab theo thứ tự")
         assertTrue(edge.tabsHaveIcons(), "Bước 3: ba tab có icon")
 
@@ -44,7 +48,7 @@ class EdgeOverviewTest : EdgeScenario() {
         assertEquals(Metric.entries.map { it.en }, edge.metricLabels(), "Bước 5: đúng sáu ô theo thứ tự")
         assertTrue(edge.metricBoxes().zipWithNext().all { (a, b) -> leftOf(a, b) }, "Bước 5: sáu ô cùng hàng")
         assertEquals(STOPPED_EN, edge.stoppedTitle(), "Bước 6: tiêu đề khối dịch vụ không chạy")
-        assertTrue(edge.viewAllServicesVisible(), "Bước 6: có View all services")
+        assertTrue(edge.viewAllServicesVisible(vi = false), "Bước 6: có View all services")
         verifyAllRunning(6)
     }
 
@@ -57,6 +61,9 @@ class EdgeOverviewTest : EdgeScenario() {
         openOverview(vi = true)
         assertTrue(EdgeServicesPage.MENU_VI in navBar.activeMenuNames(), "Bước 1: menu Thiết bị Edge được chọn")
         val header = edge.header()
+        assertEquals(EdgeServicesPage.MENU_VI, header.title, "Bước 2: tiêu đề VI")
+        verifyHeaderPosition()
+        assertEquals(REFRESH_VI, header.refresh, "Bước 2: nút Làm mới")
         assertTrue(header.subtitle.matches(SUBTITLE_VI), "Bước 2: phụ đề VI kèm tên máy Edge")
         assertTrue(header.updated.matches(UPDATED_VI_FORMAT) && edge.updatedTime() != null && header.hasRefreshBorder,
             "Bước 2: Cập nhật lúc hh:mm:ss và nút Làm mới có viền")
@@ -79,7 +86,7 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(deployment.startsWith("Còn trống ") && storageValues(deployment).size == 2,
             "Bước 5: dòng Còn trống có dung lượng trống và tổng")
         assertEquals(STOPPED_VI, edge.stoppedTitle(), "Bước 5: tiêu đề Dịch vụ không chạy")
-        assertTrue(edge.viewAllServicesVisible(), "Bước 5: có Xem tất cả dịch vụ")
+        assertTrue(edge.viewAllServicesVisible(vi = true), "Bước 5: có Xem tất cả dịch vụ")
         assertEquals("Tất cả 13 dịch vụ đang chạy", edge.stoppedMessage(), "Bước 5: thông báo toàn bộ dịch vụ đang chạy")
 
         val document = edge.documentIdentity()
@@ -364,14 +371,20 @@ class EdgeOverviewTest : EdgeScenario() {
         assertFalse(edge.gaugeColors(metric).border.matches(RED_BORDER), "Bước $step: bỏ viền đỏ")
     }
 
+    private fun verifyHeaderPosition() {
+        val (titleGroup, updateGroup) = edge.headerGroupBoxes()
+        assertTrue(leftOf(titleGroup, updateGroup), "Bước 2: thời điểm và nút làm mới ở bên phải tiêu đề")
+    }
+
     private fun verifyLanguage(vi: Boolean) {
+        assertTrue(edge.waitUntil { edge.viewAllServicesVisible(vi) }, "Bước 6: liên kết xem tất cả dịch vụ đổi ngôn ngữ")
         val title = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
         assertTrue(edge.waitUntil { edge.header().title == title }, "Bước 6: tiêu đề đổi theo ngôn ngữ")
         val header = edge.header()
         assertTrue(
             header.subtitle.matches(if (vi) SUBTITLE_VI else SUBTITLE_EN) &&
                 header.updated.startsWith(if (vi) UPDATED_VI else UPDATED_EN) &&
-                header.refresh == if (vi) "Làm mới" else "Refresh",
+                header.refresh == if (vi) REFRESH_VI else REFRESH_EN,
             "Bước 6: phụ đề, thời điểm và nhãn nút Refresh đổi theo ngôn ngữ",
         )
         assertEquals(Tab.entries.map { if (vi) it.vi else it.en }, edge.tabLabels(), "Bước 6: nhãn ba tab đổi")
@@ -404,11 +417,158 @@ class EdgeOverviewTest : EdgeScenario() {
         assertEquals(referenceNumber(reference, totalField, step), sizes[1], tolerance, "Bước $step: tổng dung lượng khớp máy Edge")
     }
 
+    private data class OverviewSnapshot(val time: String, val values: List<String>, val info: List<String>, val stopped: String)
+
+    private fun loaded(step: Int, checkHost: Boolean = true): OverviewSnapshot {
+        assertTrue(edge.overviewDataVisible(), "Bước $step: đủ ba khối dữ liệu")
+        val header = edge.header()
+        if (checkHost) assertTrue(header.subtitle.matches(SUBTITLE_VI), "Bước $step: phụ đề có tên máy")
+        assertTrue(header.updated.matches(UPDATED_VI_FORMAT) && edge.updatedTime() != null, "Bước $step: giờ tải")
+        val values = Metric.entries.map { edge.metric(it).value }
+        assertTrue(edge.metricLabels().size == 6 && values.all { it.isNotBlank() && "NaN" !in it },
+            "Bước $step: sáu ô số liệu")
+        assertTrue(edge.infoTitle() == INFO_VI && edge.infoValues().size == 7 &&
+            edge.stoppedTitle() == STOPPED_VI && edge.stoppedCount() == "0", "Bước $step: thông tin máy và dịch vụ")
+        return OverviewSnapshot(header.updated, values, edge.infoValues(), edge.stoppedText())
+    }
+
+    private fun emptyHeader(step: Int) {
+        val header = edge.header()
+        assertEquals("Giám sát và bảo trì máy Edge — dịch vụ, tài nguyên", header.subtitle, "Bước $step: chưa có tên máy")
+        assertEquals("Cập nhật lúc —", header.updated, "Bước $step: chưa có giờ")
+        assertTrue(edge.noOverviewValues(), "Bước $step: không có số liệu giả")
+    }
+
+    private fun responseSeen(status: Int) = apiCalls().any {
+        it.method == "GET" && it.path == EdgeSystemApiClient.OVERVIEW && it.status == status
+    }
+
+    private fun recovered(step: Int, timeout: Int, prior: String? = null): OverviewSnapshot {
+        assertTrue(edge.waitUntil(timeout) {
+            responseSeen(200) && !edge.overviewError() && edge.overviewDataVisible() &&
+                edge.updatedTime() != null && edge.header().updated != prior
+        }, "Bước $step: GET 200 và dữ liệu mới trong $timeout ms")
+        return loaded(step)
+    }
+
+    @Test
+    @UiLanguage("vi")
+    @Tag("TCEDG_023")
+    @Tag("EdgeCase")
+    @DisplayName("TCEDG_023 — Khung chờ lần tải đầu của Tổng quan và chữ dành cho trình đọc màn hình")
+    fun TCEDG_023() {
+        openOverview(vi = true)
+        clearNetwork()
+        edge.duringSlowReload {
+            assertTrue(startedRequests().any { it.path == EdgeSystemApiClient.OVERVIEW && it.method == "GET" } &&
+                !responseSeen(200), "Bước 2: request Tổng quan đang chờ")
+            assertTrue(edge.waitUntil { edge.graySkeletons() }, "Bước 3: khung xám chờ tải")
+            emptyHeader(4)
+            assertTrue(edge.loadingTextHidden(), "Bước 5: chữ đang tải chỉ dành cho trình đọc màn hình")
+        }
+        val result = recovered(6, 10_000)
+        assertTrue(edge.skeletonsGone(), "Bước 6: khung chờ biến mất")
+        assertTrue(result == loaded(7), "Bước 7: bỏ độ trễ giữ nguyên dữ liệu")
+    }
+
+    private fun errorCard(step: Int, status: Int, prior: OverviewSnapshot? = null): String {
+        assertTrue(edge.waitUntil(10_000) { responseSeen(status) && edge.overviewError() },
+            "Bước $step: GET Tổng quan gặp lỗi và có hộp lỗi")
+        assertTrue(edge.redErrorCard(), "Bước $step: hộp đỏ có icon, tiêu đề và Thử lại")
+        if (prior != null) assertTrue(prior == loaded(step, checkHost = false), "Bước $step: giữ dữ liệu và giờ tải")
+        val detail = edge.overviewErrorDetail()
+        assertNotNull(detail, "Bước $step: có dòng chi tiết lỗi")
+        if (status == -1) assertTrue(detail.startsWith("Lỗi mạng hoặc kết nối · ") &&
+            detail.substringAfter("·").isNotBlank(), "Bước $step: chi tiết lỗi mạng")
+        return detail
+    }
+
+    @Test
+    @UiLanguage("vi")
+    @Tag("TCEDG_024")
+    @Tag("RecoveryCase")
+    @DisplayName("TCEDG_024 — Giữ dữ liệu cũ khi mất mạng và phục hồi Tổng quan qua Thử lại")
+    fun TCEDG_024() {
+        openOverview(vi = true)
+        val prior = loaded(1)
+        clearNetwork()
+        edge.blockOverview()
+        try {
+            errorCard(3, -1, prior)
+            clearNetwork()
+            edge.retryOverview()
+            errorCard(6, -1, prior)
+        } finally {
+            edge.unblockOverview()
+        }
+        recovered(7, 10_000, prior.time)
+        edge.blockOverview()
+        try {
+            assertTrue(edge.clearOverviewSession(), "Bước 8: xóa Session Storage")
+            clearNetwork()
+            edge.reload()
+            errorCard(9, -1)
+            emptyHeader(9)
+        } finally {
+            edge.unblockOverview()
+        }
+        clearNetwork()
+        edge.retryOverview()
+        val result = recovered(10, 5_000)
+        assertTrue(result == loaded(11), "Bước 11: dữ liệu vẫn hiện")
+    }
+
+    @Test
+    @UiLanguage("vi")
+    @Tag("TCEDG_025")
+    @Tag("NegativeCase")
+    @DisplayName("TCEDG_025 — Chi tiết lỗi 500, 403 và đăng nhập lại từ Tổng quan khi phiên sai")
+    fun TCEDG_025() {
+        openOverview(vi = true)
+        val before = loaded(1)
+        val token = loginPage.storedSessionToken()
+        assertNotNull(token, "Bước 1: đã đăng nhập")
+        clearNetwork()
+        if (EnvConfig.optional("SF_EDGE_ISOLATED_CASE") != testId) blocked(2, ISOLATED)
+        try {
+            checkpoint(2, "OVERVIEW_500")
+            val detail = errorCard(2, 500, before)
+            val response = EdgeSystemApiClient(token).use { it.overview() }
+            assertEquals(500, response.status, "Bước 3: API mô phỏng lỗi 500")
+            val message = EdgeSystemSpec.errorMessage(response)
+            assertTrue(!message.isNullOrBlank() && detail == "HTTP 500 · $message", "Bước 3: dòng lỗi khớp API")
+            clearNetwork()
+            checkpoint(4, "OVERVIEW_403")
+            assertTrue(errorCard(4, 403, before) == "HTTP 403 · Bạn không có quyền thực hiện thao tác này.",
+                "Bước 4: đúng nội dung lỗi 403")
+        } finally {
+            clearNetwork()
+            checkpoint(5, "OVERVIEW_NORMAL")
+        }
+        recovered(5, 10_000, before.time)
+        clearNetwork()
+        edge.setLocalStorageItem("cpf_token", INVALID_TOKEN)
+        var errorShown = false
+        assertTrue(edge.waitUntil(10_000) {
+            if (edge.overviewError()) errorShown = true
+            responseSeen(401) && edge.currentPath() == LoginPage.PATH
+        } && !errorShown && loginPage.waitForForm(), "Bước 6: 401 về đăng nhập, không có hộp lỗi")
+        clearNetwork()
+        assertTrue(loginPage.loginAndWait(credentialsOf(Role.SYSTEM_ADMIN), 10_000), "Bước 7: rời biểu mẫu đăng nhập")
+        assertTrue(edge.waitForTab(Tab.OVERVIEW), "Bước 7: đăng nhập lại về Tổng quan")
+        assertTrue(loginPage.hasNonBlankStoredToken() && loginPage.storedSessionToken() != token &&
+            loginPage.storedSessionToken() != INVALID_TOKEN, "Bước 7: token mới")
+        recovered(7, 10_000)
+    }
+
     companion object {
         private const val INFO_EN = "Edge information"
         private const val INFO_VI = "Thông tin Edge"
         private const val STOPPED_EN = "Services not running"
         private const val STOPPED_VI = "Dịch vụ không chạy"
+        private const val REFRESH_EN = "Refresh"
+        private const val REFRESH_VI = "Làm mới"
+        private const val INVALID_TOKEN = "token-sai"
         private const val UPDATED_EN = "Updated at "
         private const val UPDATED_VI = "Cập nhật lúc "
         private val UPDATED_VI_FORMAT = Regex("""Cập nhật lúc \d{2}:\d{2}:\d{2}""")

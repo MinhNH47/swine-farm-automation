@@ -21,6 +21,15 @@ object EdgeSystemSpec {
         )
     }
 
+    fun errorMessage(result: ApiResult): String? {
+        val body = result.json ?: return result.body.trim()
+        return when {
+            body.isJsonObject -> body.asJsonObject.text("detail") ?: body.asJsonObject.text("message")
+            body.isJsonPrimitive && body.asJsonPrimitive.isString -> body.asString
+            else -> null
+        }
+    }
+
     private fun overviewField(result: ApiResult, path: String): com.google.gson.JsonElement? {
         val value = result.json ?: return null
         return path.split('.').fold(value) { node, key ->
@@ -57,6 +66,20 @@ object EdgeSystemSpec {
                 },
                 service.text("startedAt").orEmpty(),
             )
+        }
+    }
+
+    fun noLogData(result: ApiResult): Boolean {
+        val body = result.json ?: return result.body.isBlank() || result.body.trim().equals("Forbidden", true)
+        if (body.isJsonArray) return body.asJsonArray.size() == 0
+        if (!body.isJsonObject) return false
+        return body.asJsonObject.entrySet().all { (key, value) ->
+            when (key) {
+                "lines", "logs", "data", "items" -> value.isJsonNull || value.isJsonArray && value.asJsonArray.size() == 0
+                "detail", "message", "error", "code", "status" -> value.isJsonPrimitive &&
+                    !value.asString.contains('\n') && !value.asString.contains("[stdout]") && !value.asString.contains("[stderr]")
+                else -> false
+            }
         }
     }
 

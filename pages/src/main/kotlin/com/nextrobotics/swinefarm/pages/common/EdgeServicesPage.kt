@@ -117,7 +117,6 @@ class EdgeServicesPage : BasePage() {
         return true;
     }""") == true
     fun downloadVisible(): Boolean = downloadButton().isVisible
-    fun downloadEnabled(): Boolean = downloadButton().isEnabled
     fun logRefreshVisible(): Boolean = logRefreshButton().isVisible
     fun refreshLogs() = logRefreshButton().click()
     fun closeVisible(): Boolean = closeButton().isVisible

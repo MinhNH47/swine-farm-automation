@@ -35,9 +35,9 @@ abstract class EdgeScenario : AppTest() {
     // The app can display credentials before masking. Disable every browser artifact for this module.
     final override val captureSessionArtifacts = false
 
-    protected fun openOverview(vi: Boolean = false, role: Role = Role.SYSTEM_ADMIN) {
+    protected fun openOverview(vi: Boolean = false) {
+        val role = Role.SYSTEM_ADMIN
         if (!EnvConfig.hasCredentials(role)) blocked(1, "cần tài khoản ${role.name} được cấp cho web test")
-        if (role != Role.SYSTEM_ADMIN) verifyConfiguredRole(role, 1)
         loginAs(role)
         val menu = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
         assertTrue(navBar.waitUntil(10_000) { navBar.menuIsAvailable(menu) }, "Bước 1: sidebar có mục $menu với quyền ${role.name}")

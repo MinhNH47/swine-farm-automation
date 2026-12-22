@@ -155,6 +155,11 @@ class EdgeDevicesPage : BasePage() {
     }""") as String)
 
     fun infoTitle(): String = info().locator("h2").innerText().trim()
+    private fun serviceRowsVisible() = root().locator("table tbody tr:has(td)").first().isVisible
+
+    fun edgeDataVisible(): Boolean = info().isVisible || overviewMetrics().isVisible ||
+        serviceRowsVisible() || RESOURCE_TITLES.any { resourceCard(it).isVisible }
+
     fun infoLabels(): List<String> = info().locator("dt").allInnerTexts().map(String::trim)
     fun infoValues(): List<String> = info().locator("dd").allInnerTexts().map(String::trim)
     fun infoBoxes(): List<BoundingBox?> = info().locator("dl > div").all().map(::boxOf)
@@ -184,8 +189,7 @@ class EdgeDevicesPage : BasePage() {
     fun viewServices() = stopped().getByText("View all services").click()
     fun stoppedMessage(): String = stopped().locator(":scope > p").innerText().trim()
     fun stoppedListIsEmpty(): Boolean = stopped().locator(":scope > :not(:first-child):not(p)").all().none { it.isVisible }
-    fun viewAllServicesVisible(): Boolean = stopped().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions()
-        .setName(Pattern.compile("^(View all services|Xem tất cả dịch vụ)$"))).isVisible
+    fun viewAllServicesVisible(vi: Boolean): Boolean = stoppedButton(if (vi) "Xem tất cả dịch vụ" else "View all services").isVisible
 
     fun clickMetric(metric: Metric) = metricCard(metric).click()
     fun warningLines(): List<String> = warnings().locator("li:visible").allInnerTexts()
@@ -307,9 +311,79 @@ class EdgeDevicesPage : BasePage() {
 
     fun scrollTabsHorizontally(): Boolean = scrollHorizontally(tabs().locator("xpath=.."))
 
+    private fun loadingText() = root().getByText("Đang tải…", Locator.GetByTextOptions().setExact(true))
+    private fun skeletons() = root().locator("[class*='animate-pulse']:visible, [data-slot='skeleton']:visible")
+    fun graySkeletons(): Boolean = skeletons().evaluateAll("""nodes => nodes.some(n =>
+        [n, ...n.querySelectorAll('*')].some(e => {
+            const [r,g,b,a=1] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number) || []
+            return e.offsetWidth > 0 && e.offsetHeight > 0 && a > 0 && r > 50 && r < 255 &&
+                Math.max(r,g,b)-Math.min(r,g,b) < 24
+        }))""") == true
+
+    fun skeletonsGone(): Boolean = skeletons().count() == 0
+    fun loadingTextHidden(): Boolean = loadingText().count() == 1 && loadingText().evaluate("""e => {
+        const s = getComputedStyle(e), b = e.getBoundingClientRect()
+        return (b.width <= 2 && b.height <= 2 && s.overflow === 'hidden') ||
+            s.clipPath === 'inset(50%)' || s.clip.replaceAll(' ', '') === 'rect(0px,0px,0px,0px)'
+    }""") == true
+
+    fun noOverviewValues(): Boolean = !info().isVisible && !overviewMetrics().isVisible && !stopped().isVisible &&
+        root().visibleLines().none { it == "0" || "NaN" in it }
+
+    fun overviewDataVisible(): Boolean = ready(Tab.OVERVIEW)
+    fun clearOverviewSession(): Boolean = page.evaluate("() => {sessionStorage.clear(); return sessionStorage.length === 0}") == true
+
+    private fun retryButton() = root().getByRole(AriaRole.BUTTON,
+        Locator.GetByRoleOptions().setName("Thử lại").setExact(true))
+    private fun errorTitle() = root().getByText("Không tải được dữ liệu", Locator.GetByTextOptions().setExact(true))
+    fun retryOverview() = retryButton().click()
+    fun overviewError(): Boolean = errorTitle().isVisible || retryButton().isVisible
+    fun redErrorCard(): Boolean = errorTitle().isVisible && retryButton().isVisible &&
+        errorTitle().evaluate("""e => {
+            for(let p=e.parentElement;p && p.tagName!=='BODY';p=p.parentElement) {
+                if(!p.innerText.includes('Thử lại')) continue
+                const s=getComputedStyle(p)
+                return [s.color,s.backgroundColor,s.borderTopColor,getComputedStyle(e).color].some(c=>{
+                    const [r,g,b,a=1]=c.match(/[\d.]+/g)?.map(Number)||[]
+                    return a>0 && r>g+5 && r>b+5
+                }) && (p.innerText.includes('⚠') || !!p.querySelector('svg'))
+            }
+            return false
+        }""") == true
+
+    fun overviewErrorDetail(): String? = root().visibleLines().firstOrNull {
+        it.startsWith("HTTP ") || it.startsWith("Lỗi mạng hoặc kết nối · ")
+    }
+
+    private val overviewPattern = Pattern.compile(".*/api/system/overview(?:\\?.*)?$")
+    private val abortOverview = Consumer<com.microsoft.playwright.Route> { it.abort() }
+    fun blockOverview() = page.route(overviewPattern, abortOverview)
+    fun unblockOverview() = page.unroute(overviewPattern, abortOverview)
+
+    fun duringSlowReload(observe: () -> Unit) {
+        var pending: com.microsoft.playwright.Route? = null
+        var received = 0L
+        val hold = Consumer<com.microsoft.playwright.Route> {
+            if (pending == null) {
+                pending = it
+                received = System.nanoTime()
+            } else it.resume()
+        }
+        page.route(overviewPattern, hold)
+        try {
+            page.reload(Page.ReloadOptions().setWaitUntil(com.microsoft.playwright.options.WaitUntilState.DOMCONTENTLOADED))
+            if (!waitUntil(10_000) { pending != null }) error("GET Overview chưa bắt đầu")
+            observe()
+            waitUntil(9_000) { System.nanoTime() - received >= TimeUnit.SECONDS.toNanos(8) }
+        } finally {
+            page.unroute(overviewPattern, hold)
+            pending?.resume()
+        }
+    }
+
     private fun ready(tab: Tab): Boolean = when (tab) {
         Tab.OVERVIEW -> info().isVisible && overviewMetrics().isVisible && stopped().isVisible
-        Tab.SERVICES -> root().locator("table tbody tr:has(td)").first().isVisible
+        Tab.SERVICES -> serviceRowsVisible()
         Tab.RESOURCES -> resourceCard("Disks").isVisible
     }
 

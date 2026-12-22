@@ -29,6 +29,7 @@ class EdgeOverviewTest : EdgeScenario() {
     @DisplayName("TCEDG_001 — Bố cục và nội dung Overview tiếng Anh")
     fun TCEDG_001() {
         openOverview()
+        assertAdminMenu(1)
         val header = edge.header()
         assertEquals(EdgeDevicesPage.MENU_EN, header.title, "Bước 2: tiêu đề EN")
         assertEquals(REFRESH_EN, header.refresh, "Bước 2: nút Refresh")

@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
@@ -26,10 +25,7 @@ class EventsListTest : EventsTestSupport() {
     fun TCEVT_001() {
         val seed = publish(1, "bo cuc", camera(1))
         loginAs()
-        assertTrue(navBar.waitUntil { NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames() }, "Bước 2: chờ quyền System Admin")
-        val menu = navBar.menuNames()
-        assertEquals(NavBarPage.ADMIN_MENU_COUNT, menu.size, "Bước 2: đúng 12 mục")
-        assertEquals(NavBarPage.MENU_EN, menu, "Bước 2: đúng thứ tự 7 mục chính và 5 ứng dụng")
+        assertAdminMenu(2)
         val started = System.nanoTime()
         navBar.clickMenu(EVENTS_MENU, settleMs = 0, timeoutMs = 10_000)
         assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && System.nanoTime() - started <= 10_000_000_000L,

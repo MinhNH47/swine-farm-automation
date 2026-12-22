@@ -1,4 +1,4 @@
-﻿# CAM22 — Camera Wall, Playback và Management
+# CAM22 — Camera Wall, Playback và Management
 
 22/12/2026 · Testcases A227:I292 đọc lại khoảng 14:26 UTC+7 · Review UI v2, lịch sử dòng 188. Nền d8e39fe, nhánh fix/cam22.
 
@@ -6,21 +6,21 @@
 
 |Dòng|TC_ID|Req ID|Code tại bàn giao|Kịch bản|
 |---|---|---|---|---|
-|227|TCWALL_001|WALL-LIVE-01/03/04/05/07/08|Rà lại · CameraWallTest.kt:53|Xác minh bố cục Camera Wall ở chế độ EN dạng lưới|
+|227|TCWALL_001|WALL-LIVE-01/02/03/04/05/07/08|Rà lại · CameraWallTest.kt:53|Xác minh bố cục Camera Wall ở chế độ EN dạng lưới|
 |228|TCWALL_002|WALL-LIVE-18|Rà lại · CameraWallTest.kt:112|Xác minh chữ tiếng Việt của Camera Wall|
 |229|TCWALL_003|WALL-LIVE-06|Rà lại · CameraWallTest.kt:168|Xác minh cách đếm 4 box|
-|230|TCWALL_004|WALL-LIVE-03/04|Rà lại · CameraWallTest.kt:217|Xác minh dropdown lọc "All Cameras", "With Alerts", "Offline Only" lọc đúng số ô bằng số box và áp cho cả dạng lưới, dạng danh sách|
-|231|TCWALL_005|WALL-LIVE-08|Rà lại · CameraWallTest.kt:264|Xác minh 2 nút chế độ xem lưới và danh sách|
-|232|TCWALL_006|WALL-LIVE-10|Rà lại · CameraWallTest.kt:293|Xác minh ô camera Online|
-|233|TCWALL_007|WALL-LIVE-09/12|Rà lại · CameraWallTest.kt:336|Xác minh ô camera Offline|
-|234|TCWALL_008|WALL-LIVE-12|Chưa có auto|Xác minh ô camera có event mức High chưa xử lý (người vi phạm PPE) bật nhãn Alert, viền đỏ, box "With Alerts" tăng; Alert giữ khi người đã ra khỏi ROI và tắt khi event được đổi sang Resolved; chỉ sinh 1 event|
+|230|TCWALL_004|WALL-LIVE-03/16|Rà lại · CameraWallTest.kt:217|Xác minh dropdown lọc "All Cameras", "With Alerts", "Offline Only" lọc đúng số ô bằng số box và áp cho cả dạng lưới, dạng danh sách|
+|231|TCWALL_005|WALL-LIVE-04|Rà lại · CameraWallTest.kt:264|Xác minh 2 nút chế độ xem lưới và danh sách|
+|232|TCWALL_006|WALL-LIVE-08|Rà lại · CameraWallTest.kt:293|Xác minh ô camera Online|
+|233|TCWALL_007|WALL-LIVE-10|Rà lại · CameraWallTest.kt:336|Xác minh ô camera Offline|
+|234|TCWALL_008|WALL-LIVE-09/12|Chưa có auto|Xác minh ô camera có event mức High chưa xử lý (người vi phạm PPE) bật nhãn Alert, viền đỏ, box "With Alerts" tăng; Alert giữ khi người đã ra khỏi ROI và tắt khi event được đổi sang Resolved; chỉ sinh 1 event|
 |235|TCWALL_009|WALL-LIVE-12|Chưa có auto|Xác minh Alert bật theo event mức Critical, High chưa xử lý|
-|236|TCWALL_010|WALL-LIVE-13|Chưa có auto|Xác minh event mức Medium, Low không bật Alert trên ô camera|
-|237|TCWALL_011|WALL-LIVE-14|Thêm · CameraWallTest.kt:383|Xác minh khung xem lớn mở từ nút phóng to (dạng lưới) và icon mắt (dạng danh sách)|
-|238|TCWALL_012|WALL-LIVE-15/16|Thêm · CameraWallTest.kt:402|Xác minh đóng khung xem lớn bằng nút X, bấm ra ngoài khung và phím Esc; sau khi đóng về đúng chế độ xem và bộ lọc trước đó|
-|239|TCWALL_013|WALL-LIVE-17|Thêm · CameraWallTest.kt:427|Xác minh dạng danh sách|
+|236|TCWALL_010|WALL-LIVE-12|Chưa có auto|Xác minh event mức Medium, Low không bật Alert trên ô camera|
+|237|TCWALL_011|WALL-LIVE-13|Thêm · CameraWallTest.kt:383|Xác minh khung xem lớn mở từ nút phóng to (dạng lưới) và icon mắt (dạng danh sách)|
+|238|TCWALL_012|WALL-LIVE-14|Thêm · CameraWallTest.kt:402|Xác minh đóng khung xem lớn bằng nút X, bấm ra ngoài khung và phím Esc; sau khi đóng về đúng chế độ xem và bộ lọc trước đó|
+|239|TCWALL_013|WALL-LIVE-15/16|Thêm · CameraWallTest.kt:427|Xác minh dạng danh sách|
 |240|TCWALL_014|WALL-LIVE-17|Thêm · CameraWallTest.kt:468|Xác minh camera mất kết nối được phát hiện trong tối đa 30 giây rồi chuyển OFFLINE ở ô, box, danh sách trong tối đa 5 giây, không cần F5; cắm lại mạng thì camera tự kết nối trong tối đa 60 giây|
-|241|TCWALL_015|WALL-LIVE-18|Chưa có auto|Xác minh camera mới thêm ở Camera Management hiện trên Camera Wall dạng hình trực tiếp không kèm cảnh báo AI, "Total Cameras" tăng 1 khớp Dashboard; xóa camera thì ô mất|
+|241|TCWALL_015|WALL-LIVE-17|Chưa có auto|Xác minh camera mới thêm ở Camera Management hiện trên Camera Wall dạng hình trực tiếp không kèm cảnh báo AI, "Total Cameras" tăng 1 khớp Dashboard; xóa camera thì ô mất|
 |242|TCWALL_016|WALL-LIVE-18|Thêm · CameraWallTest.kt:458|Xác minh Camera Wall trên Android (Chrome) màn dọc và ngang|
 |243|TCWALL_017|WALL-LIVE-18|Thêm · CameraWallTest.kt:463|Xác minh Camera Wall trên iOS (Safari) màn dọc và ngang|
 |244|TCCPB_001|CPB-PLAY-01/02/12|Rà lại · PlaybackLayoutTest.kt:27|Xác minh bố cục Camera Playback ở chế độ EN khi chưa chọn camera|

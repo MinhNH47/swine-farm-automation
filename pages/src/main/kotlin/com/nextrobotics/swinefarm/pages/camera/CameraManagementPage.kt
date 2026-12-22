@@ -76,7 +76,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun resetFilters() = resetButton().click()
 
-    fun hasSearchControl(): Boolean = content().locator("input:visible").first().isVisible ||
+    fun hasSearchControl(): Boolean = content().locator("input[type=search]:visible, input[placeholder*=search i]:visible").first().isVisible ||
         content().getByRole(AriaRole.SEARCHBOX).first().isVisible
 
     fun hasExportControl(): Boolean = content().getByRole(
@@ -169,12 +169,88 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     private fun closeIcon() = dialog().locator("button:has(svg.lucide-x)")
 
     private fun pipeline(id: String) = cell(cameraRow(id), Column.PIPELINE)
+    enum class PipelineAction(val icon: String) {
+        START("lucide-play"), STOP("lucide-square"), RESTART("lucide-refresh-cw"),
+    }
+
+    fun serviceHasStatus(id: String, service: String, label: String): Boolean {
+        val name = serviceName(id, service)
+        if (!name.isVisible) return false
+        return name.evaluate("""(e, label) => {
+            for (let row = e.parentElement; row && row.tagName !== 'TD'; row = row.parentElement) {
+                if ([...row.querySelectorAll('span, p')].some(node => node.innerText.trim() === label)) return true;
+                if (row.querySelector('button')) return false;
+            }
+            return false;
+        }""", label) == true
+    }
+
+    fun serviceActions(id: String, service: String): Set<PipelineAction> =
+        PipelineAction.entries.filter { serviceButton(id, service, it).isVisible }.toSet()
+
+    fun actOnService(id: String, service: String, action: PipelineAction) =
+        serviceButton(id, service, action).click(Locator.ClickOptions().setTimeout(5_000.0))
+
+    fun tryServiceAction(id: String, service: String, action: PipelineAction) {
+        val button = serviceButton(id, service, action)
+        if (button.isEnabled) actOnService(id, service, action)
+    }
+
+    fun tryAdd() {
+        if (addButton().isEnabled) openAdd()
+    }
+
+    fun tryEdit(id: String) {
+        if (editByIdButton(id).isEnabled) openEditById(id)
+    }
+
+    fun openEditById(id: String) = editByIdButton(id).click()
+    fun openDeleteById(id: String) = actionCellById(id).locator("button:has(svg[class*='lucide-trash'])").click()
+
+    private fun editByIdButton(id: String) = actionCellById(id).locator("button:has(svg[class*='lucide-settings'])")
+    private fun actionCellById(id: String) = cell(cameraIdRow(id), Column.ACTIONS)
+
+    private fun cameraIdRow(id: String): Locator = tableRows().filter(
+        Locator.FilterOptions().setHas(page.locator("td:first-child > div > div > div:nth-child(2)")
+            .filter(Locator.FilterOptions().setHasText(Pattern.compile("^" + Pattern.quote(id) + "$")))),
+    )
+
+    fun addVisible(): Boolean = addButton().isVisible
+
+    fun deleteVisibleInActions(): Boolean =
+        tableRows().locator("td:last-child button:has(svg[class*='lucide-trash']):visible").first().isVisible
+
+    fun clickOutsideDialog() = page.mouse().click(2.0, 2.0)
+
+    fun overlayCoversViewport(): Boolean = dialog().evaluate("""d => {
+        return [...document.querySelectorAll('[data-state=open], [data-overlay], [class*=inset-0]')].some(e => {
+            if (e === d || e.contains(d)) return false;
+            const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+            return b.x <= 1 && b.y <= 1 && b.right >= innerWidth - 1 && b.bottom >= innerHeight - 1 &&
+                s.display !== 'none' && s.backgroundColor !== 'transparent' && s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+        });
+    }""") == true
+
+    private fun serviceName(id: String, service: String): Locator =
+        cell(cameraIdRow(id), Column.PIPELINE).getByText(service, Locator.GetByTextOptions().setExact(true))
+
+    private fun serviceRow(id: String, service: String): Locator = serviceName(id, service)
+            .locator("xpath=ancestor::div[ancestor::td and .//button][1]")
+
+    private fun serviceButton(id: String, service: String, action: PipelineAction): Locator =
+        serviceRow(id, service).locator("button:has(svg." + action.icon + ")")
+
     fun pipelineControls(id: String) = pipeline(id).locator("button:visible").all().map(::iconName)
     fun pipelineBadges(id: String, label: String) = pipeline(id)
         .getByText(label, Locator.GetByTextOptions().setExact(true)).all().filter { it.isVisible }.map(::badge)
 
+    fun clickEdgeDisplay() = edgeField().locator("label").click()
+
+    private fun edgeField(): Locator = dialog().locator("label")
+        .filter(Locator.FilterOptions().setHasText("Edge Device")).locator("..")
+
     fun edgeReadOnly(label: String): Boolean {
-        val field = dialog().locator("label").filter(Locator.FilterOptions().setHasText("Edge Device")).locator("..")
+        val field = edgeField()
         return field.isVisible && !field.locator("select, [role=combobox], input:enabled:not([readonly])").first().isVisible &&
             (field.getByText(label, Locator.GetByTextOptions().setExact(true)).first().isVisible ||
                 field.locator("input").first().let { it.isVisible && it.inputValue() == label })
@@ -183,8 +259,10 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun actions(id: String): List<Control> =
         cell(cameraRow(id), Column.ACTIONS).locator("button:visible").all().map(::control)
 
-    fun openEdit(id: String) = cell(cameraRow(id), Column.ACTIONS)
-        .locator("button:has(svg[class*='lucide-settings'])").click()
+    fun openEdit(id: String) = editButton(id).click()
+
+    private fun editButton(id: String) = cell(cameraRow(id), Column.ACTIONS)
+        .locator("button:has(svg[class*='lucide-settings'])")
 
     fun editorId(): String? {
         val id = dialog().locator("label").filter(Locator.FilterOptions().setHasText("Camera ID"))
@@ -377,16 +455,24 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         if (touch) button.tap() else button.click()
     }
 
-    fun tableScrollsWithinContainer(): Boolean {
+    fun tableScrollsWithinContainer(exercise: Boolean = false): Boolean {
         val table = tables().first()
         if (!table.isVisible) return false
         return table.evaluate(
-            """table => {
+            """(table, exercise) => {
                 for (let e=table.parentElement; e && e!==document.body; e=e.parentElement) {
-                    if (/^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) return true;
+                    if (/^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) {
+                        if (!exercise) return true;
+                        const from = e.scrollLeft, pageX = window.scrollX;
+                        e.scrollLeft = e.scrollWidth;
+                        const scrolled = e.scrollLeft !== from && window.scrollX === pageX;
+                        e.scrollLeft = from;
+                        return scrolled;
+                    }
                 }
                 return false;
             }""",
+            exercise,
         ) == true
     }
 

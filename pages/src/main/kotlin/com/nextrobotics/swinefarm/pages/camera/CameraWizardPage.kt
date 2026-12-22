@@ -7,6 +7,8 @@ import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.microsoft.playwright.options.BoundingBox
+import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
 class CameraWizardPage(tab: Page) : BasePage(tab) {
@@ -19,13 +21,14 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         val port: String,
         val username: String,
         val password: String,
+        val mainStream: String? = null,
     ) {
         override fun toString(): String = "CameraFixture"
     }
 
     fun open() = button(ADD).click()
 
-    fun isOpen(): Boolean = title().isVisible
+    fun isOpen(): Boolean = wizardTitle().isVisible
 
     fun fillBasics(fixture: CameraFixture) {
         fillBasics(Basics(fixture.name, fixture.id, fixture.zone, fixture.vendor))
@@ -45,6 +48,20 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
 
     fun changeId(value: String) = field(ID).fill(value)
     fun changeName(value: String) = field(NAME).fill(value)
+    fun infoFieldsEmpty(): Boolean =
+        wizard().locator("input:visible, select:visible, textarea:visible").all()
+            .filter { it.isEditable }.all { it.inputValue().isEmpty() }
+
+    fun stepsFit(): Boolean = Step.entries.all { step ->
+        val label = resultLabel(step.title)
+        val labelBox = visibleBox(label)
+        val frame = bounds()
+        labelBox != null && frame != null && labelBox.x >= frame.x - 1 &&
+            labelBox.x + labelBox.width <= frame.x + frame.width + 1
+    }
+
+    private fun visibleBox(locator: Locator): BoundingBox? = locator.takeIf { it.isVisible }?.boundingBox()
+
     fun infoVisible(): Boolean = field(ID).isVisible && field(NAME).isVisible
     fun connectionsVisible(): Boolean = field(PROTOCOL).isVisible && field(IP).isVisible
     fun validationVisible(text: String): Boolean = wizard().getByText(text, Locator.GetByTextOptions().setExact(true)).isVisible
@@ -74,23 +91,186 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         return input.inputValue()
     }
 
-    fun fillConnection(fixture: CameraFixture) {
+    fun fillConnection(fixture: CameraFixture) = withRedactedInput {
         field(IP).fill(fixture.ip)
         field(PORT).fill(fixture.port)
+        fixture.mainStream?.let { field(MAIN_STREAM).fill(it) }
     }
 
-    fun fillAuthentication(fixture: CameraFixture) {
+    fun fillAuthentication(fixture: CameraFixture) = enterCredentials(fixture.username, fixture.password)
+
+    fun enterCredentials(username: String, secret: String) = withRedactedInput {
+        field(USER).fill(username)
+        field(PASSWORD).fill(secret)
+    }
+
+    private inline fun withRedactedInput(action: () -> Unit) {
         try {
-            field(USER).fill(fixture.username)
-            field(PASSWORD).fill(fixture.password)
+            action()
         } catch (_: PlaywrightException) {
-            throw IllegalStateException("Không điền được thông tin xác thực camera")
+            throw IllegalStateException("Không điền được dữ liệu kết nối camera")
         }
     }
 
+    enum class Step(val title: String) {
+        INFO("Camera Info"), CONNECTION("Connections"), AUTH("Authentications"), AI("AI & Edge"), CONFIRM("Confirm"),
+    }
+
+    data class StepMark(
+        val title: String, val number: String, val completed: Boolean, val background: CssColor.Rgba, val color: CssColor.Rgba,
+        val round: Boolean,
+    )
+
+    data class ResultStyle(
+        val background: CssColor.Rgba, val title: CssColor.Rgba, val detail: CssColor.Rgba, val icon: CssColor.Rgba,
+        val checkIcon: Boolean, val directlyBelow: Boolean,
+    )
+
+    data class ModelStyle(val background: CssColor.Rgba, val border: CssColor.Rgba, val check: CssColor.Rgba)
+
+    fun at(step: Step): Boolean = when (step) {
+        Step.INFO -> infoVisible()
+        Step.CONNECTION -> connectionsVisible()
+        Step.AUTH -> field(AUTH_TYPE).isVisible
+        Step.AI -> hasAiStep()
+        Step.CONFIRM -> footer(CONFIRM).isVisible
+    }
+
+    fun close() = footer(CLOSE).click()
+    fun headingText(): String? = wizardTitle().takeIf { it.isVisible }?.innerText()?.trim()
+    fun closeVisible() = footer(CLOSE).isVisible
+    fun closeBox(): BoundingBox? = footer(CLOSE).takeIf { it.isVisible }?.boundingBox()
+    fun bounds() = wizard().boundingBox()
+    fun labelBoxes(): List<BoundingBox?> = wizard().locator("label:visible").all().map(::boxOf)
+    fun subtitle(): String? = wizardTitle().locator("xpath=following-sibling::*[1]").allInnerTexts().singleOrNull()?.trim()
+    fun text(): String = wizard().innerText()
+    fun overlayCoversViewport(): Boolean = visualOverlayCoversViewport()
+    fun fieldOptions(label: String) = named(label).locator("option").allTextContents().map(String::trim)
+    fun zoneOptions(): List<String> = field(ZONE).locator("option").all().filter { it.getAttribute("value")?.isNotBlank() == true }
+        .map { it.textContent().trim() }
+    fun fieldValue(label: String): String = named(label).inputValue()
+    fun fieldReadOnly(label: String): Boolean = named(label).let { it.isDisabled || it.getAttribute("readonly") != null }
+    fun idReadOnly(): Boolean = field(ID).let { it.isDisabled || it.getAttribute("readonly") != null }
+    fun tryChangeId() {
+        val id = field(ID)
+        if (id.isEnabled) id.press("End").also { id.press("X") }
+    }
+    fun idBackground() = colorOf(field(ID), "background-color")
+    fun idColor() = colorOf(field(ID), "color")
+    fun multiline(label: String) = named(label).evaluate("e => e.tagName === 'TEXTAREA'") == true
+    fun stepMarks(): List<StepMark> = Step.entries.mapNotNull { step ->
+        val label = wizard().getByText(step.title, Locator.GetByTextOptions().setExact(true)).first()
+        if (!label.isVisible) return@mapNotNull null
+        val group = label.locator("xpath=..")
+        val badge = label.locator("xpath=preceding-sibling::*[1]")
+        if (!badge.isVisible) return@mapNotNull null
+        StepMark(step.title, badge.innerText().trim(), badge.locator("svg[class*='lucide-check']").isVisible,
+            colorOf(badge, "background-color"), colorOf(label, "color"),
+            group.evaluate("e => { const b = e.firstElementChild; return !!b && (b.classList.contains('rounded-full') || parseFloat(getComputedStyle(b).borderRadius) >= b.clientHeight / 2); }") == true)
+    }
+    fun stepSeparators(): Int = wizard().locator("svg.lucide-chevron-right:visible").count()
+    fun authType(label: String) = field(AUTH_TYPE).selectOption(SelectOption().setLabel(label))
+    fun authTypes(): List<String> = field(AUTH_TYPE).locator("option").allTextContents().map(String::trim)
+    fun credentialsVisible(): Pair<Boolean, Boolean> = field(USER).isVisible to field(PASSWORD).isVisible
+    fun credentialsEmpty(): Boolean = field(USER).inputValue().isEmpty() && field(PASSWORD).inputValue().isEmpty()
+    fun credentialsMasked(): Boolean = field(PASSWORD).getAttribute("type") == "password"
+    fun credentialPlaceholders(): List<String?> = listOf(field(USER), field(PASSWORD)).map { it.getAttribute("placeholder") }
+    fun checkAuthentication() = footer(CHECK_AUTH).click()
+    fun checkStream() = footer(CHECK_STREAM).click()
+    fun checkColor(authentication: Boolean) = colorOf(footer(if (authentication) CHECK_AUTH else CHECK_STREAM), "background-color")
+    fun streamCheckOutlined(): Boolean = colorOf(footer(CHECK_STREAM), "border-top-color").a > 0
+    fun resultVisible(label: String): Boolean = resultLabel(label).isVisible
+    fun resultStyle(label: String): ResultStyle? {
+        val title = resultLabel(label)
+        if (!title.isVisible) return null
+        val container = title.locator("xpath=ancestor::*[.//svg and .//p][1]")
+        val detail = title.locator("xpath=following-sibling::*[1]")
+        val icon = container.locator("svg").first()
+        if (!detail.isVisible || !icon.isVisible) return null
+        val button = boxOf(footer(CHECK_AUTH))
+        val box = boxOf(container)
+        return ResultStyle(colorOf(container, "background-color"), colorOf(title, "color"), colorOf(detail, "color"),
+            colorOf(icon, "color"), icon.getAttribute("class").orEmpty().contains("lucide-check"),
+            box != null && button != null && box.y >= button.y + button.height - 1)
+    }
+    fun resultDetailContains(label: String, vararg contents: String): Boolean =
+        resultLabel(label).locator("xpath=following-sibling::*[1]").allInnerTexts().singleOrNull()
+            ?.let { detail -> contents.all(detail::contains) } == true
+    fun modelNames(): List<String> = wizard().locator("label:visible:has(input[type=checkbox]), button[role=checkbox]:visible")
+        .allInnerTexts().map { it.lineSequence().firstOrNull().orEmpty().trim() }
+    fun modelHasIconAndCheckbox(name: String): Boolean {
+        val card = modelCard(name)
+        return card.locator("svg:visible").first().isVisible && checkbox(card).isVisible
+    }
+    fun modelSelected(name: String): Boolean = checkbox(modelCard(name)).let {
+        if (it.getAttribute("role") == "checkbox") it.getAttribute("aria-checked") == "true" else it.isChecked
+    }
+    fun setModel(name: String, selected: Boolean) {
+        if (modelSelected(name) != selected) modelCard(name).click()
+    }
+    fun selectionCounter(count: Int): Boolean {
+        val title = resultLabel("Select AI Models")
+        if (!title.isVisible) return false
+        val header = title.locator("xpath=..")
+        return Regex("\\b$count\\b").containsMatchIn(header.innerText()) && selectedModels() == count
+    }
+
+    fun confirmedModels(names: Set<String>, countLabel: String): Boolean =
+        resultVisible(countLabel) && names.all { name ->
+            val label = resultLabel(name)
+            label.isVisible && colorOf(label, "background-color").matches("#FAF5FF") &&
+                colorOf(label, "color").matches("#8200DB")
+        }
+
+    fun selectedModels(): Int = modelNames().count(::modelSelected)
+    fun modelStyle(name: String): ModelStyle {
+        val card = modelCard(name)
+        val box = checkbox(card)
+        return ModelStyle(colorOf(card, "background-color"), colorOf(card, "border-top-color"),
+            colorOf(box, if (box.getAttribute("role") == "checkbox") "background-color" else "accent-color"))
+    }
+    fun previewInOrder(heading: String, labels: List<String>): Boolean {
+        val title = resultLabel(heading)
+        val preview = title.locator("xpath=following-sibling::*[1]")
+        if (!preview.isVisible) return false
+        val children = preview.locator(":scope > *:visible").all()
+        return children.filterNot { it.evaluate("e => e.matches('svg')") == true }
+            .map { it.innerText().trim() } == labels &&
+            preview.locator("svg.lucide-chevron-right:visible").count() == labels.size - 1
+    }
+    fun submitEnabled(): Boolean = footer(CONFIRM).isVisible && footer(CONFIRM).isEnabled
+    fun confirmStyle() = colorOf(footer(CONFIRM), "background-color")
+    fun confirmIcon(): String? = footer(CONFIRM).locator("svg").first().getAttribute("class")
+    fun confirm() = footer(CONFIRM).click()
+    fun summaryItem(label: String): String? {
+        val value = resultLabel(label).locator("xpath=following-sibling::*[1]")
+        return value.takeIf { it.isVisible }?.innerText()?.trim()
+    }
+    fun summaryLabelStyle(label: String): Pair<CssColor.Rgba, CssColor.Rgba> =
+        resultLabel(label).let { colorOf(it, "background-color") to colorOf(it, "color") }
+    fun summaryReadOnly(): Boolean = wizard().locator("input:visible, select:visible, textarea:visible").all()
+        .all { it.isDisabled || it.getAttribute("readonly") != null }
+
+    private fun footer(name: Pattern) = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name))
+    private fun resultLabel(label: String) = wizard().getByText(label, Locator.GetByTextOptions().setExact(true)).first()
+    private fun modelCard(label: String) = wizard().locator("label:has(input[type=checkbox]), button[role=checkbox]")
+        .filter(Locator.FilterOptions().setHas(resultLabel(label)))
+    private fun checkbox(card: Locator) = card.locator("input[type=checkbox]").or(card.and(wizard().locator("[role=checkbox]")))
+    private fun wizardTitle() = title().or(page.getByText(EDIT_TITLE))
+
+    private fun visualOverlayCoversViewport(): Boolean = wizard().evaluate("""d => {
+        const nodes = [...document.querySelectorAll('[data-state=open], [data-overlay], [class*=inset-0]')];
+        return nodes.some(e => {
+            if (e === d || e.contains(d)) return false;
+            const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+            return b.x <= 1 && b.y <= 1 && b.right >= innerWidth - 1 && b.bottom >= innerHeight - 1 &&
+                s.display !== 'none' && s.backgroundColor !== 'transparent' && s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+        });
+    }""") == true
+
     fun next() = button(NEXT).click()
 
-    fun hasAiStep(): Boolean = wizard().getByText(AI_STEP).filter(Locator.FilterOptions().setVisible(true)).count() > 0
+    fun hasAiStep(): Boolean = wizard().getByText(AI_STEP).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
     fun showsReview(id: String, name: String): Boolean =
         wizard().getByText(id, Locator.GetByTextOptions().setExact(true)).isVisible &&
@@ -125,11 +305,11 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
 
     private fun field(label: Pattern): Locator =
         wizard().locator("label").filter(Locator.FilterOptions().setHasText(label))
-            .locator("xpath=parent::*").locator("input,select")
+            .locator("xpath=parent::*").locator("input, select, textarea")
 
     private fun wizard(): Locator {
         val dialog = page.getByRole(AriaRole.DIALOG)
-        return if (dialog.isVisible) dialog else title().locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
+        return if (dialog.isVisible) dialog else wizardTitle().locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
     }
 
     private fun title(): Locator = page.getByText(TITLE, Page.GetByTextOptions().setExact(true))
@@ -139,11 +319,18 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
 
     companion object {
         private const val CAMERA_API = "/api/cameras"
+        private val EDIT_TITLE = Pattern.compile("^Edit Camera(?: Details)?$", Pattern.CASE_INSENSITIVE)
+        private val CLOSE = Pattern.compile("^(Close|X)$", Pattern.CASE_INSENSITIVE)
+        private val AUTH_TYPE = Pattern.compile("^Authentications? Type", Pattern.CASE_INSENSITIVE)
+        private val CHECK_AUTH = Pattern.compile("^Test Authentications?$", Pattern.CASE_INSENSITIVE)
+        private val CHECK_STREAM = Pattern.compile("^Test Stream$", Pattern.CASE_INSENSITIVE)
+        private val MAIN_STREAM = Pattern.compile("^Main Stream URL", Pattern.CASE_INSENSITIVE)
+        private val CONFIRM = Pattern.compile("^(Add Camera & Deploy to Edge|Save Changes)$", Pattern.CASE_INSENSITIVE)
         private const val TITLE = "Add New Camera"
         private val ADD = Pattern.compile("^Add Camera$")
         private val NEXT = Pattern.compile("^Next Step$")
         private val CANCEL = Pattern.compile("^Cancel$")
-        private val SAVE = Pattern.compile("^(Add Camera|Confirm|Save Camera|Create Camera)$")
+        private val SAVE = Pattern.compile("^(Add Camera|Confirm|Save Camera|Create Camera|Add Camera & Deploy to Edge)$")
         private val DELETE = Pattern.compile("^Delete Camera$", Pattern.CASE_INSENSITIVE)
         private val DELETE_CONFIRM = Pattern.compile("^(Delete|Confirm Delete)$")
         private val STATUS = Pattern.compile("^(Online|Offline)$", Pattern.CASE_INSENSITIVE)

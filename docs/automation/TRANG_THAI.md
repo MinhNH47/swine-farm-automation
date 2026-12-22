@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+22/12/2026 · Camera Management có code 36/36 TC_ID trên fix/tccam-complete22, gồm 15 mã mới và 21 mã đã đối chiếu. Compile và kiểm tĩnh. Chưa chạy Web/QA theo yêu cầu Rin. Xem [CAM_COMPLETE22](handoff/CAM_COMPLETE22.md).
+
 22/12/2026 · CAM22 rà 66 dòng live, 47 ca được thu trong dry-run (thêm 19), 19 chưa có auto. Chưa chạy QA. Xem [CAM22](handoff/CAM22.md).
 
 21/12/2026 · [TCINS, TCLOG, TCUXUI, TCNAV](handoff/SHARED21.md) · Khóa số mục System Admin ở 12, giới hạn hai lần sai cho TCLOG_008 và kiểm nhóm dịch vụ TCNAV_015. Dry-run 96 ca mặc định, chưa chạy QA.

@@ -46,6 +46,14 @@ abstract class BaseApiClient(
         return send("PATCH", path) { ctx -> ctx.patch(path, authorize(options)) }
     }
 
+    protected fun put(path: String, body: Any): ApiResult {
+        val options = RequestOptions.create().setHeader("Content-Type", "application/json").setData(gson.toJson(body))
+        return send("PUT", path) { ctx -> ctx.put(path, authorize(options)) }
+    }
+
+    protected fun delete(path: String): ApiResult =
+        send("DELETE", path) { ctx -> ctx.delete(path, authorize(RequestOptions.create())) }
+
     /** Mã hóa 1 đoạn path (`/`, `?`, `#`, `..` không đổi được endpoint đích). */
     protected fun pathSegment(value: String): String =
         java.net.URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20").replace(".", "%2E")

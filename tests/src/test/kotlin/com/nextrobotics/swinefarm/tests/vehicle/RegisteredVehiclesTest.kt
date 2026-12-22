@@ -225,14 +225,12 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     }
 
     private companion object {
-        const val FADED = 0.6
         val STATUSES = listOf(
             RegisteredVehiclesPage.ALL_STATUSES, RegisteredVehiclesPage.ACTIVE, RegisteredVehiclesPage.EXPIRED, RegisteredVehiclesPage.DISABLED,
         )
         val DATES = listOf(Column.VALID_FROM, Column.VALID_TO)
         val SEARCHED = listOf(Column.PLATE, Column.VENDOR, Column.DRIVER)
         val SEARCHES = listOf("51D", "CP Logistics", "Trần Văn Bình")
-        val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         val NUMBER = Regex("""\d+""")
         val EDITED = mapOf(
             EditField.VENDOR to Column.VENDOR, EditField.DRIVER to Column.DRIVER, EditField.TYPE to Column.TYPE,

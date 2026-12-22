@@ -77,7 +77,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { assertEquals(VehicleRegistrationPage.PLATE_HINT, registration.placeholder(Field.PLATE), "Bước 2: placeholder") },
             { assertEquals("Format: 60C-12345 or 51AB12345", registration.noteUnder(Field.PLATE), "Bước 2: gợi ý dưới ô") },
         )
-        fillDates(displayDate(today), VALID_TO)
+        fillDates(displayDate(today), displayDate(FAR_DATE))
         submitRejected(3, before)
         val empty = registration.error(Field.PLATE)
         assertNotNull(empty, "Bước 3: báo lỗi tại ô biển số")
@@ -279,8 +279,6 @@ class VehicleRegistrationTest : VehicleTestSupport() {
     }
 
     private companion object {
-        const val VENDOR = "An Phát"
-        const val VALID_TO = "31/12/2027"
         const val INVALID_PLATE = "6OC-1234"
         const val ERROR_WINDOW = 1_000L
         val VALID_PLATES = listOf("60C-123", "60C-1234", "60C-12345", "51AB12345")

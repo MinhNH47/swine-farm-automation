@@ -109,6 +109,38 @@ abstract class VehicleTestSupport : BlockerTest() {
     /** Bỏ tick mọi camera rồi chỉ tick [codes]. */
     protected fun tickOnly(gate: Gate, vararg codes: String) = gate.codes.forEach { this.gate.setCamera(it, it in codes) }
 
+    /**
+     * Biển mới theo 4 số cuối của mã chạy, là phút và giây nên có thể trùng lượt chạy trước: trùng thì lấy số kế tiếp.
+     * Các [prefixes] dùng chung một đuôi số.
+     */
+    protected fun newPlates(vararg prefixes: String): List<String> {
+        val used = whitelist(1)
+        val first = runId.takeLast(4).toInt()
+        return (0 until PLATE_NUMBERS).asSequence()
+            .map { "%04d".format((first + it) % PLATE_NUMBERS) }
+            .map { suffix -> prefixes.map { it + suffix } }
+            .firstOrNull { plates -> plates.none { VehicleWhitelistSpec.find(used, it) != null } }
+            ?: blocked(1, "không còn biển số trống cho ${prefixes.joinToString()}")
+    }
+
+    /** Bấm đăng ký rồi chờ xe có trên server. Xe không xóa được nên biển số đã tạo ghi vào log để bàn giao. */
+    protected fun registerVehicles(plates: List<String>, step: Int, role: Role = Role.SYSTEM_ADMIN, press: () -> Unit): List<VehicleWhitelistSpec.Vehicle> {
+        press()
+        var saved = emptyList<VehicleWhitelistSpec.Vehicle>()
+        vehicle.waitUntil(OPEN_LIMIT) {
+            val result = whitelist(step, role)
+            saved = plates.mapNotNull { VehicleWhitelistSpec.find(result, it) }
+            saved.size == plates.size
+        }
+        log.info("Xe đã đăng ký: {}", saved.map { it.plate })
+        assertEquals(plates, saved.map { it.plate }, "Bước $step: xe được lưu")
+        return saved
+    }
+
+    /** Ngày của API (yyyy-MM-dd, dd/MM/yyyy hoặc mốc thời gian) có phải ngày [expected] giờ Việt Nam. */
+    protected fun isDate(text: String?, expected: LocalDate): Boolean = text != null &&
+        (text == expected.toString() || text == displayDate(expected) || TimeText.parseInstant(text)?.atZone(TimeText.VN_ZONE)?.toLocalDate() == expected)
+
     /** Tìm [plate] ở Registered Vehicles, bảng phải còn đúng một dòng. */
     protected fun findVehicle(plate: String, step: Int): RegisteredVehiclesPage.Vehicle {
         fleet.search(plate)
@@ -310,6 +342,10 @@ abstract class VehicleTestSupport : BlockerTest() {
         const val GRAY_TEXT = "#6A7282"
         const val WHITE = "#FFFFFF"
         const val DASH = "—"
+        const val VENDOR = "An Phát"
+        const val DRIVER = "Nguyễn Văn Trường"
+        val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
+        private const val PLATE_NUMBERS = 10_000
         val GREEN_TAG = listOf("#DCFCE7", "#016630", "#B9F8CF")
         val RED_TAG = listOf("#FFE2E2", "#9F0712", "#FFC9C9")
         val GRAY_TAG = listOf("#F3F4F6", "#1E2939", "#E5E7EB")
@@ -317,6 +353,8 @@ abstract class VehicleTestSupport : BlockerTest() {
         val ORANGE_TAG = listOf("#FFEDD4", "#9F2D00", "#FFD6A7")
         val DATE_TEXT = Regex("""\d{2}/\d{2}/\d{4}""")
         val CLOCK_TEXT = Regex("""\d{2}:\d{2}:\d{2}""")
+        val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
+        const val FADED = 0.6
         private const val WRITE_WINDOW = 1_000L
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 

@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
@@ -25,8 +26,14 @@ class EventsListTest : EventsTestSupport() {
     fun TCEVT_001() {
         val seed = publish(1, "bo cuc", camera(1))
         loginAs()
-        navBar.clickMenu(EVENTS_MENU)
-        assertTrue(events.waitForPath(EventsPage.PATH, 10_000), "Bước 2: đường dẫn danh sách")
+        assertTrue(navBar.waitUntil { NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames() }, "Bước 2: chờ quyền System Admin")
+        val menu = navBar.menuNames()
+        assertEquals(NavBarPage.ADMIN_MENU_COUNT, menu.size, "Bước 2: đúng 12 mục")
+        assertEquals(NavBarPage.MENU_EN, menu, "Bước 2: đúng thứ tự 7 mục chính và 5 ứng dụng")
+        val started = System.nanoTime()
+        navBar.clickMenu(EVENTS_MENU, settleMs = 0, timeoutMs = 10_000)
+        assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && System.nanoTime() - started <= 10_000_000_000L,
+            "Bước 2: đường dẫn danh sách trong 10 giây từ lúc bấm")
         assertColor(BLUE, navBar.menuBackground(EVENTS_MENU), "Bước 2: nền mục sidebar")
         assertColor(WHITE, navBar.menuTextColor(EVENTS_MENU), "Bước 2: chữ mục sidebar")
         assertColor(WHITE, navBar.menuIconColor(EVENTS_MENU), "Bước 2: icon mục sidebar")
@@ -73,7 +80,12 @@ class EventsListTest : EventsTestSupport() {
         compareTable(8, list)
         val stats = summary(9)
         assertEquals(metricNumbers(9), listOf(stats.newEvents, stats.criticalEvents, stats.warningEvents), "Bước 9: API khớp ba box")
-        assertEquals(events.summaryValues().last().removeSuffix("%").toDoubleOrNull(), stats.falsePositiveRate, "Bước 9: tỷ lệ báo động giả")
+        val displayed = events.summaryValues().last()
+        if (stats.falsePositiveRate == null) {
+            assertEquals("—", displayed, "Bước 9: API null phải hiển thị dấu gạch dài")
+        } else {
+            assertEquals(String.format(Locale.ROOT, "%.1f%%", stats.falsePositiveRate), displayed, "Bước 9: tỷ lệ báo động giả")
+        }
     }
 
     @Test
@@ -148,10 +160,12 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(events.waitForRows(), "Bước 1: dữ liệu tải xong")
         val (n, c, mediumCount) = metricNumbers(1)
         val rate = events.falsePositiveRate(false)
+        val original = events.documentIdentity()
         val seeds = SEVERITIES.map { publish(2, "box ${it.lowercase()}", camera, it) }
         awaitMetrics(3) { values ->
             values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 3, c + 1, mediumCount + 1) && values.lastOrNull() == rate
         }
+        assertEquals(original, events.documentIdentity(), "Bước 3: cập nhật box không cần F5")
         expectRows(4, *seeds.toTypedArray())
         changeRow(4, seeds.first(), RESOLVED)
         awaitMetrics(5) { values -> values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 2, c + 1, mediumCount + 1) }

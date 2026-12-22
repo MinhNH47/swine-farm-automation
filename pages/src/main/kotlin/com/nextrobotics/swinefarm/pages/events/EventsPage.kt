@@ -287,8 +287,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun resolvedButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), RESOLVED))
 
     fun bulkActionsStayDisabled(): Boolean = listOf(RESOLVE_SELECTED, MARK_FALSE_POSITIVE).all { name ->
-        val action = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name).setExact(true))
-            .filter(Locator.FilterOptions().setHasText(name))
+        val action = bulkButton(name)
         val before = stateOf(action)
         if (!before.disabled) return@all false
         action.scrollIntoViewIfNeeded()
@@ -601,7 +600,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     private fun clickPointer(action: Locator) {
         action.scrollIntoViewIfNeeded()
-        val box = boxOf(action) ?: return
+        val box = requireNotNull(boxOf(action)) { "Không tìm được vị trí nút cần kiểm tra" }
         page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
     }
 

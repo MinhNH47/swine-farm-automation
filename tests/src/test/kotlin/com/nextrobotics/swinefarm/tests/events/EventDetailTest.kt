@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.events
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
+import com.nextrobotics.swinefarm.api.client.EventEvidenceClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 
 class EventDetailTest : EventsTestSupport() {
 
@@ -144,6 +146,8 @@ class EventDetailTest : EventsTestSupport() {
         val alert = config(2, ALERT_LABEL, "Cần nhãn mục thời gian phản hồi từ dev")
         openList(1)
         events.toggleFilters(FILTER)
+        val until = Instant.now()
+        val from = until.minusSeconds(3600)
         val lastHour = serverList(1) { events.selectFilter(ALL_TIME, "Last Hour") }
         assertTrue(lastHour.total >= 100, "Bước 1: có tối thiểu 100 event trong Last hour")
         val sources = lastHour.items.toMutableList()
@@ -157,14 +161,14 @@ class EventDetailTest : EventsTestSupport() {
             offset += page.items.size
         }
         assertTrue(lastHourIds.containsAll(data.keys), "Bước 1: 100 mã trong file đều nằm trong kết quả Last hour")
-        val until = Instant.now()
-        val from = until.minusSeconds(3600)
-        val sample = sources.filter { EventResponseSpec.id(it) in data.keys }.distinctBy(EventResponseSpec::id).take(3)
-        assertEquals(3, sample.size, "Bước 2: ba event trong khoảng chạy")
-        val observed = sample.associate { event ->
-            val id = requiredValue(EventResponseSpec.id(event), "Bước 2: mã event mẫu")
+        val sample = sources.filter { EventResponseSpec.id(it) in data.keys }
+        assertEquals(100, sample.size, "Bước 1: mỗi mã mẫu phải xuất hiện đúng một lần")
+        assertTrue(sample.all { event ->
             val timestamp = EventResponseSpec.time(event)
-            assertTrue(timestamp != null && !timestamp.isBefore(from) && !timestamp.isAfter(until), "Bước 2: event trong khoảng chạy")
+            timestamp != null && !timestamp.isBefore(from) && !timestamp.isAfter(until)
+        }, "Bước 1: cả 100 event mẫu đều nằm trong giờ trước khi lọc")
+        val observed = sample.take(3).associate { event ->
+            val id = requiredValue(EventResponseSpec.id(event), "Bước 2: mã event mẫu")
             openDetail(2, id)
             id to timingValues(2, process, alert)
         }
@@ -187,10 +191,7 @@ class EventDetailTest : EventsTestSupport() {
             val rendered = requiredValue(DURATION.find(detail.durationText().orEmpty()), "Bước 2: thời lượng dạng m:ss")
             val seconds = rendered.groupValues[1].toInt() * 60 + rendered.groupValues[2].toInt()
             assertTrue(seconds > 15, "Bước 2: clip dài hơn 15 giây")
-            detail.play()
-            assertTrue(detail.waitUntil(10_000) {
-                detail.playback()?.let { it.current > 0 && it.ready >= 2 } == true
-            }, "Bước 3: video phát trong khung tối đa 10 giây")
+            playInFrame(3)
             assertTrue(detail.waitUntil((seconds + 10L) * 1_000) { detail.playback()?.ended == true }, "Bước 4: video phát đến hết")
             val ended = requiredValue(detail.playback(), "Bước 4: trạng thái trình phát")
             assertTrue(ended.current > 15, "Bước 4: phát quá giây 15")
@@ -324,6 +325,72 @@ class EventDetailTest : EventsTestSupport() {
             { assertEquals(404, response.status, "Bước 3: GET trả 404") },
             { assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && events.waitForRows(), "Bước 4: quay về danh sách") },
         )
+    }
+
+    @Test
+    @Tag("TCEVT_034")
+    @Tag("EdgeCase")
+    @Tag("Windows")
+    @DisplayName("TCEVT_034 Ảnh và video event đã đóng còn ở ngày 179 và hết hạn ở ngày 181")
+    fun TCEVT_034() {
+        val today = LocalDate.now(TimeText.VN_ZONE)
+        needs(1, config(1, "SF_TCEVT_RETENTION_DATE", "Dev xác nhận đã chạy dọn dữ liệu hôm nay") == today.toString(),
+            "Cần ngày dọn dữ liệu trùng ngày chạy theo giờ Việt Nam")
+        val kept = config(1, "SF_TCEVT_179_ID", "Cần event đã đóng cách đây 179 ngày")
+        val expired = config(1, "SF_TCEVT_181_ID", "Cần event đã đóng cách đây 181 ngày")
+        val image = config(1, "SF_TCEVT_179_IMAGE", "Cần đường dẫn ảnh E179")
+        val video = config(1, "SF_TCEVT_179_VIDEO", "Cần đường dẫn video E179")
+        val oldImage = config(1, "SF_TCEVT_181_IMAGE", "Cần đường dẫn ảnh E181 trước dọn dữ liệu")
+        val oldVideo = config(1, "SF_TCEVT_181_VIDEO", "Cần đường dẫn video E181 trước dọn dữ liệu")
+        val imageField = config(1, "SF_TCEVT_IMAGE_FIELD", "Cần tên trường ảnh")
+        val videoField = config(1, "SF_TCEVT_EVIDENCE_FIELD", "Cần tên trường video")
+        needs(1, kept != expired && setOf(image, video, oldImage, oldVideo).size == 4,
+            "Cần hai event và bốn đường dẫn bằng chứng riêng")
+        checkRole(1, Role.SYSTEM_ADMIN)
+        fun checkFixture(step: Int, id: String, days: Long): com.google.gson.JsonObject {
+            val data = byId(step, id)
+            needs(step, EventResponseSpec.status(data) in setOf(RESOLVED, FALSE_POSITIVE) &&
+                EventResponseSpec.time(data)?.atZone(TimeText.VN_ZONE)?.toLocalDate() == today.minusDays(days),
+                "Cần event đã đóng cách ngày chạy $days ngày theo EVT-DETAIL-05")
+            return data
+        }
+        checkFixture(1, expired, 181)
+        loginAs()
+        val playback = detail.observeEvidence {
+            openDetail(1, kept)
+            assertTrue(detail.playAvailable(), "Bước 1: có nút phát")
+            playInFrame(2)
+        }
+        assertFalse(playback.openedTab || playback.downloaded, "Bước 2: phát ngay trong khung")
+        val data = checkFixture(3, kept, 179)
+        val files = EventEvidenceClient(tokenOf())
+        val imageLink = requiredValue(EventResponseSpec.string(data, imageField), "Bước 3: thiếu link ảnh")
+        val videoLink = requiredValue(EventResponseSpec.string(data, videoField), "Bước 3: thiếu link video")
+        assertTrue(files.sameFile(imageLink, image) && files.sameFile(videoLink, video),
+            "Bước 3: link ảnh và video trùng với fixture E179")
+        assertTrue(detail.evidenceSourceLoaded(playback, videoLink), "Bước 3: phát đúng video trong API")
+        fun verify(step: Int, path: String, kind: String, status: Int) {
+            val file = files.download(path)
+            assertEquals(status, file.status, "Bước $step: mã HTTP bằng chứng")
+            val media = file.type.startsWith("video/") || file.type.startsWith("image/")
+            if (status == 200) {
+                assertTrue(file.type.startsWith(kind) && file.bytes > 0, "Bước $step: tải được tệp $kind có dữ liệu")
+            } else {
+                assertFalse(media && file.bytes > 0, "Bước $step: không còn dữ liệu ảnh hoặc video")
+            }
+        }
+        verify(4, image, "image/", 200)
+        verify(5, video, "video/", 200)
+        verify(6, oldImage, "image/", 404)
+        verify(7, oldVideo, "video/", 404)
+    }
+
+    private fun playInFrame(step: Int) {
+        val start = System.nanoTime()
+        detail.play()
+        assertTrue(detail.waitUntil(10_000) {
+            detail.playback()?.let { it.current > 0 && it.ready >= 2 } == true
+        } && System.nanoTime() - start <= 10_000_000_000L, "Bước $step: video phát trong khung tối đa 10 giây")
     }
 
     private fun assertDetails(step: Int, seed: Seed, severity: String): EventDetailPage.Details {

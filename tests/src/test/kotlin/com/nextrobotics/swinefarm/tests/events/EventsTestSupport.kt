@@ -199,8 +199,10 @@ abstract class EventsTestSupport : AppTest() {
             requiredValue(value.filter(Char::isDigit).toIntOrNull(), "Bước $step: số nguyên ở box")
         }.also { assertEquals(3, it.size, "Bước $step: ba box đếm") }
 
-    protected fun awaitMetrics(step: Int, predicate: (List<String>) -> Boolean) {
-        assertTrue(events.waitUntil(5_000) { predicate(events.summaryValues()) }, "Bước $step: số liệu box cập nhật trong 5 giây")
+    protected fun awaitMetrics(step: Int, started: Long = System.nanoTime(), predicate: (List<String>) -> Boolean) {
+        val budget = 5_000L - (System.nanoTime() - started) / 1_000_000L
+        assertTrue(budget > 0 && events.waitUntil(budget) { predicate(events.summaryValues()) } &&
+            System.nanoTime() - started <= 5_000_000_000L, "Bước $step: số liệu box cập nhật trong 5 giây kể từ thao tác")
     }
 
     protected fun newCountIs(values: List<String>, expected: Int): Boolean =
@@ -213,8 +215,10 @@ abstract class EventsTestSupport : AppTest() {
     }
 
     protected fun openDetail(step: Int, id: String, target: EventDetailPage = detail) {
+        val started = System.nanoTime()
         target.open(id)
-        assertTrue(target.waitForDetail(10_000) == id && target.waitForContent(10_000), "Bước $step: mở nội dung đúng event")
+        assertTrue(target.waitForDetail(10_000) == id && target.waitForContent(10_000) &&
+            System.nanoTime() - started <= 10_000_000_000L, "Bước $step: mở nội dung đúng event")
     }
 
     protected fun changeRow(step: Int, seed: Seed, status: String) {

@@ -202,7 +202,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun clickDisabledAction(label: String) {
         val target = action(label)
         target.scrollIntoViewIfNeeded()
-        val box = boxOf(target) ?: return
+        val box = requireNotNull(boxOf(target)) { "Không tìm được vị trí nút chi tiết cần kiểm tra" }
         page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
     }
 

@@ -79,7 +79,7 @@ class InstallationApplicationTest : InstallationTest() {
         }
         val knownOnline = fixtureTile(s.site, 6)
         val traffic = s.browser.captureTraffic(s.origin)
-        login(s, 3, 4)
+        login(s, 3, 4, DashboardPage.PATH)
         val names = adminMenu(s)
         val paths = s.menu.menuPaths()
         assertEquals(names.size, paths.size, "Bước 5: mỗi mục sidebar cần một đường dẫn")

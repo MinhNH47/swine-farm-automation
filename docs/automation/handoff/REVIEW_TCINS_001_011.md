@@ -1,5 +1,49 @@
 # Review TCINS_001_011
 
+## Review sau tích hợp ngày 17/12/2026
+
+Commit: ac963f01b14831852a07aa29d1d0b9fcbff5c5fc · Mốc tích hợp: d7c935210d9b13f4a0ecf4ebe9996834d620e35c · Kết luận: Đạt
+
+### Nguồn và phạm vi
+
+Trong worktree review riêng, dò lại cột A rồi đọc A29:I39 lúc 09:38:10 ICT. Header `TC_ID` ở dòng 28, 11 mã TCINS ở dòng 29–39, dòng 40 bắt đầu TCLOG. A29:I39 giữ nguyên so với lượt 16/12. Kiểm 81 cặp bước và Expected, tiền điều kiện và dữ liệu. Tập hàm `@Test`, tên hàm, tag TC_ID, Scenario Type, tiền tố `@DisplayName` và tag kế thừa `TCINS` đều khớp 11/11, thiếu/dư/trùng bằng 0. Đối chiếu Review UI v2 các tab 02–07 theo phạm vi. [Testcases live](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=A29:I39), [Review UI v2](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=175898624)
+
+### Kết quả chạy
+
+| Kiểm tra | Giờ Việt Nam | Kết quả |
+|---|---|---|
+| `git diff --check d7c9352` | Trước compile | Đạt |
+| `:tests:compileTestKotlin` | 09:36:52–09:36:56 | Đạt |
+| `:tests:test --test-dry-run --tests "com.nextrobotics.swinefarm.tests.installation.*"` | 09:36:56–09:37:00 | Đủ 11 TC_ID, XML ghi skipped do dry-run |
+| `:tests:test --test-dry-run -PincludeTags=TCINS` | 09:37:00–09:37:03 | Cùng 11 TC_ID, XML ghi skipped do dry-run |
+| `:tests:secretScan` | 09:37:03–09:37:05 | Đạt kiểm quy tắc code và file Git, 0 khóa mật khẩu được nạp |
+
+Gradle chạy offline từ gốc worktree. Worktree và thư mục cha không có `.env`, tiến trình không có `ENV_FILE` trỏ từ ngoài vào. Hai lệnh dry-run chỉ xác nhận lựa chọn test. Lượt review không dùng tài khoản, URL, camera, event, LAN trại hoặc Edge. Secret scan chạy thêm sau khi chuẩn bị báo cáo, trước commit.
+
+### Đối chiếu từng ca
+
+| Req ID hoặc ô live | TC_ID live và code | Trước → sau, kết quả review | File và dòng |
+|---|---|---|---|
+| H29:I29, 07 J236 câu 839 | TCINS_001 | Giữ kiểm HTTPS, form, status document đầu và curl. Xác nhận kết nối mạng, chỉ báo Chrome và DevTools theo bàn giao. | InstallationHttpsTest.kt:23 |
+| H30:I30 bước 3 | TCINS_002 | So thời điểm hết hạn với thời điểm chạy → so ngày hết hạn sau ngày test theo giờ Việt Nam. Vẫn đối chiếu Issued By, SAN và hạn dev cung cấp, giữ xác thực chứng chỉ mặc định. | InstallationHttpsTest.kt:36–54 |
+| H31:I31 bước 3 | TCINS_003 | Đọc TLS ở lần mở đầu → tải lại rồi kiểm HTTPS, origin và TLS của document Chrome. Giữ tách curl và hai probe TLS cũ bằng OpenSSL. | InstallationHttpsTest.kt:61–76 |
+| H32:I32 | TCINS_004 | Giữ hai đường dẫn trình duyệt, POST dữ liệu giả và GET trực tiếp. Kiểm status, Location, body và giới hạn redirect. | InstallationHttpsTest.kt:87–106 |
+| H33:I33 | TCINS_005 | Giữ HSTS max-age dương trên document Chrome và phản hồi curl. DevTools là bước kiểm tay. | InstallationHttpsTest.kt:114–120 |
+| GEN-06, NAV-SHELL-13–18, I34 bước 2–7 | TCINS_006 | Giữ Dashboard chỉ kiểm box số, route, lỗi và hạn 10 giây. Tiếp tục giữ bằng chứng Console/Network/SSE/WebSocket và video. Click menu với settle 0 bỏ chờ màu. | InstallationApplicationTest.kt:35–67, NavBarPage.kt:148–152 |
+| FACE-VERIFY-01 E328, EVAL-SYS-01, F35:I35 | TCINS_007 | Duyệt từ URL gốc, giữ bản ghi xuyên đăng nhập. Tiêu đề phải hiện và đổi khi chuyển route, bỏ ràng buộc trùng tên mục. Giữ route đã biết, dùng href UI cho mục mới. TEST nhận camera Online do dev cấu hình, tại trại vẫn yêu cầu gán Edge. Giữ hạn 10 giây và kiểm host. | InstallationApplicationTest.kt:81–127, InstallationTest.kt:155–166 |
+| DASH-HOME-11/14 D32/D35, 05 B4, H36:I36 | TCINS_008 | Điền và mở Dashboard trong cùng hạn 10 giây. Kiểm panel đã hiển thị số hoặc trạng thái trống, Camera Health có thể chỉ còn trục ngày. Bỏ ràng buộc phải có glyph cột/vùng, giữ kiểm đang tải, dữ liệu lỗi và lỗi UI. Đọc lại Most recent trước khi đối chiếu event. | DashboardPage.kt:66–77, InstallationFarmTest.kt:50–83, 267–274 |
+| NAV-SHELL-05/11/20 D51/D57/D66, 04 C159/E159, G37:I37 | TCINS_009 | Giữ so danh sách chính xác 12 mục theo thứ tự, không AI Model Library. Review UI v2 có 13 mục sau khi thêm Đánh giá hệ thống. Route, nhãn EN, vị trí mục mới còn do dev cung cấp. Rin chốt G37/I37 trước khi thay đổi comparator hoặc danh sách dùng chung. | InstallationApplicationTest.kt:157–175, NavBarPage.kt:479–483 |
+| F38:I38 | TCINS_010 | Giữ hai phiên và inventory 29/37, đối chiếu từng camera, Edge, AI, trạng thái, phát hình và kết quả API. | InstallationFarmTest.kt:91–100, 189–263 |
+| H39:I39 bước 7, 12 | TCINS_011 | Giữ mốc dừng/khôi phục, hai URL, F5 60 giây và đối chiếu ±1 phút. Kiểm lựa chọn Most recent trước khi tìm event. | InstallationFarmTest.kt:106–184, 267–274, EventsPage.kt:137–140 |
+
+### Lỗi và phần còn vướng
+
+Các lỗi xác định ở mốc tích hợp đã xử lý trong diff. Cụ thể, 007 giả định tên menu và heading giống nhau dù trường hợp FaceID dùng hai nhãn, 008 buộc có glyph biểu đồ khi không có mẫu, và các ca đo thời gian truyền settle 0 làm Playwright chờ vô hạn nếu màu không đổi. Kiểm nhánh sửa với đối chiếu tĩnh, compile và hai bộ lọc dry-run. Bằng chứng Chromium cục bộ trong bàn giao code bổ sung xác nhận 007 nhận H1 khác tên mục và từ chối H1 cũ hoặc trang 404. [Playwright Java waitForCondition](https://playwright.dev/java/docs/api/class-page#page-wait-for-condition)
+
+Bước chạy nghiệp vụ còn chờ QA an toàn và các điều kiện trong bàn giao. Câu 839 vẫn chờ URL và CA chính thức. 007 cần allowlist và camera Online đúng môi trường. 009 cần xác nhận role và quyết định G37/I37 với NAV-SHELL-05/11/20. Các case trại vẫn cần lịch và thao tác xác nhận Dev/IT, bảng camera, event và API theo từng ca. Kết quả nghiệp vụ ngày 16/12 áp dụng cho các hash ghi trong lịch sử bên dưới.
+
+## Lịch sử review 16/12/2026
+
 Commit: 310b06f0fd012d46187f3b62fa590af65a8a17cf · Ngày: 16/12/2026 · Kết luận: Đạt
 
 ## Lượt 1

@@ -68,7 +68,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | 21 tại `c538d4f` · đợt bổ sung trên nhánh riêng |
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) | Có |
+| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Chưa |
 
@@ -120,6 +120,8 @@ Compile, dry run và `:tests:secretScan` đạt ngày 08/12/2026. Bản gộp gi
 - **Smoke** TCLOG_003, TCNAV_004 và TCLANG_012 Pass. TCUXUI_029 Fail bước 5 do sidebar dư mục. TCDASH_001 Fail bước 7 và 9 do Console và tên trường API.
 
 ## Kết quả đã ghi nhận
+
+TCINS ngày 17/12/2026 chỉ kiểm cục bộ. Hai lượt code và review đều chọn 11/11 mã theo package và tag, secretScan đạt với 0 khóa mật khẩu. Kết quả nghiệp vụ ngày 16/12 bên dưới chỉ áp dụng cho bản cũ. G37/I37 vẫn yêu cầu 12 mục theo thứ tự, chờ Rin chốt trước khi thêm Đánh giá hệ thống.
 
 Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận review áp dụng cho code ở hash trong báo cáo. Khi phạm vi trùng nhau, dùng kết quả của ngày chạy mới nhất.
 

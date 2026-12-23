@@ -96,13 +96,15 @@ abstract class InstallationTest : AppTest() {
         }
     }
 
-    protected fun openLogin(s: FarmSession, step: Int) {
+    protected fun openLogin(s: FarmSession, step: Int, path: String = LoginPage.PATH) {
         ServerCheck.verify(testId, s.origin.toString()) // từ đây kiểm lại kết nối theo trại đang mở
         val started = System.nanoTime()
-        val response = s.browser.open(s.origin.resolve(LoginPage.PATH))
+        val response = s.browser.open(s.origin.resolve(path))
         requireNetworkResponse(response, step)
-        assertTrue(s.browser.at(s.origin, LoginPage.PATH)) { "Bước $step: trình duyệt không ở trang login của môi trường" }
         assertLoginForm(s.login, step, remaining(started))
+        assertTrue(s.browser.at(s.origin, LoginPage.PATH) || s.browser.at(s.origin, path)) {
+            "Bước $step: trình duyệt không ở trang login của môi trường"
+        }
         assertTrue(remaining(started) > 1) { "Bước $step: login tải quá 10 giây" }
     }
 
@@ -110,14 +112,21 @@ abstract class InstallationTest : AppTest() {
         assertEquals(200, response.status, "Bước $step: document Chrome (lỗi ${response.error ?: "không có"})")
     }
 
-    protected fun login(s: FarmSession, openStep: Int, submitStep: Int) {
-        openLogin(s, openStep)
-        val started = System.nanoTime()
-        assertTrue(s.login.loginAndWait(s.credentials, remaining(started))) { "Bước $submitStep: không đăng nhập được" }
-        assertHome(s, submitStep, started)
+    protected fun login(s: FarmSession, openStep: Int, submitStep: Int, path: String = LoginPage.PATH) {
+        openLogin(s, openStep, path)
+        submitToHome(s, submitStep)
     }
 
-    protected fun assertHome(s: FarmSession, step: Int, started: Long = System.nanoTime()) {
+    protected fun submitToHome(s: FarmSession, step: Int): Long {
+        val started = System.nanoTime()
+        s.login.fillUsername(s.credentials.username)
+        s.login.fillPassword(s.credentials.password)
+        s.login.submitByClick()
+        assertHome(s, step, started)
+        return started
+    }
+
+    protected fun assertHome(s: FarmSession, step: Int, started: Long) {
         assertTrue(s.browser.waitForPath(DashboardPage.PATH, remaining(started)) &&
             s.browser.at(s.origin, DashboardPage.PATH)) { "Bước $step: origin hoặc path Dashboard sai" }
         assertTrue(s.layout.waitForBell(remaining(started)) && !s.login.isFormVisible() &&
@@ -149,25 +158,26 @@ abstract class InstallationTest : AppTest() {
 
     protected fun onlineTiles(s: FarmSession, token: String, fixture: CameraTile, step: Int): Set<CameraTile> {
         val rows = cameraApi(s, token, step)
-        val assigned = rows.filter { it.reportedStatus.equals("online", true) && !it.reportedEdge.isNullOrBlank() }
-        val expected = assigned.mapNotNull { camera ->
+        val online = rows.filter {
+            it.reportedStatus.equals("online", true) && (s.site == Site.TEST || !it.reportedEdge.isNullOrBlank())
+        }
+        val expected = online.mapNotNull { camera ->
             val name = camera.name ?: return@mapNotNull null
             val zone = camera.zone ?: return@mapNotNull null
             CameraTile(name, zone)
         }.toSet()
-        if (fixture !in expected) blocked(step, "fixture camera cần Online, gán Edge và có tên/Zone đúng")
-        assertEquals(assigned.size, expected.size, "Bước $step: camera Online thiếu hoặc trùng định danh tile")
+        if (fixture !in expected) blocked(step, "cần camera Online đúng tên/Zone, tại trại cần gán Edge")
+        assertEquals(online.size, expected.size, "Bước $step: camera Online thiếu hoặc trùng định danh tile")
         return expected
     }
 
-    protected fun dashboard(s: FarmSession, step: Int, charts: Boolean = false, started: Long = System.nanoTime()) {
+    protected fun dashboard(s: FarmSession, step: Int, started: Long, charts: Boolean = false) {
         val dashboard = s.browser.onSameTab(::DashboardPage)
         val loaded = s.browser.waitUntil(remaining(started)) {
             dashboard.metrics().all { value -> value?.any(Char::isDigit) == true } &&
-                (!charts || dashboard.hasStackedTrend() && dashboard.hasHealthArea() &&
-                    dashboard.panelBoxes().all { it != null })
+                (!charts || dashboard.chartsReady())
         }
-        assertTrue(s.browser.at(s.origin, DashboardPage.PATH) && loaded && remaining(started) > 1 && !dashboard.hasLoadError()) {
+        assertTrue(loaded && s.browser.at(s.origin, DashboardPage.PATH) && !dashboard.hasLoadError() && remaining(started) > 1) {
             "Bước $step: Dashboard thiếu số liệu hoặc có lỗi"
         }
     }

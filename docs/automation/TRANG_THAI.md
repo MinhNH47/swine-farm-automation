@@ -21,6 +21,8 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 ## 1. Tóm tắt
 
+- 17/12/2026 · `fix/tcins17` từ `d7c9352`. [Rà TCINS_001–011](handoff/TCINS_001_011.md) sau tích hợp. Đã sửa kiểm ngày hết hạn, TLS sau tải lại, duyệt sidebar, Dashboard offline và lựa chọn sắp xếp. Compile, hai dry-run 11 mã và quét quy tắc đạt. Chưa chạy nghiệp vụ. Rin cần chốt G37/I37 trước khi đổi menu chung từ 12 sang 13 mục.
+
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
 - Mỗi yêu cầu viết automation cho một module có hai agent theo AGENTS.md.

@@ -12,7 +12,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.net.URI
-import java.time.Instant
 import java.time.LocalDate
 import javax.security.auth.x500.X500Principal
 
@@ -49,9 +48,9 @@ class InstallationHttpsTest : InstallationTest() {
             "Bước 3: tổ chức cấp chứng chỉ không khớp hoặc Issued By trùng Issued To"
         }
         assertTrue(InstallationTransport.sanMatches(certificate, url.host)) { "Bước 3: SAN không khớp tên máy chủ" }
-        val actualExpiry = certificate.notAfter.toInstant()
-        assertTrue(actualExpiry.isAfter(Instant.now()) && actualExpiry.atZone(VN).toLocalDate() == expires) {
-            "Bước 3: chứng chỉ hết hạn hoặc ngày hết hạn khác thông tin dev"
+        val actualExpiry = certificate.notAfter.toInstant().atZone(VN).toLocalDate()
+        assertTrue(actualExpiry == expires && actualExpiry.isAfter(LocalDate.now(VN))) {
+            "Bước 3: ngày hết hạn phải sau ngày kiểm tra và khớp thông tin dev"
         }
     }
 
@@ -61,8 +60,13 @@ class InstallationHttpsTest : InstallationTest() {
     @DisplayName("TCINS_003 · Chrome dùng TLS 1.2 trở lên và máy chủ từ chối TLS cũ")
     fun TCINS_003() {
         val url = origin(farm(1), 1)
-        val document = chromeLogin(url, 1)
-        assertTrue(document.protocol in MODERN_TLS) { "Bước 3: Chrome không ghi nhận TLS 1.2 hoặc TLS 1.3" }
+        val browser = InstallationPage()
+        chromeLogin(url, 1, browser = browser)
+        val document = browser.refresh(TEN_SECONDS)
+        assertDocument(document, 3)
+        assertTrue(document.https && browser.sameOrigin(url) && document.protocol in MODERN_TLS) {
+            "Bước 3: sau khi tải lại, Chrome không ghi nhận TLS 1.2 hoặc TLS 1.3 trên đúng origin"
+        }
         curlLogin(url, 4, tls12 = true)
         val openssl = InstallationTransport.openssl(EnvConfig.optional(OPENSSL_KEY))
             ?: blocked(5, "cần OpenSSL của Git for Windows ($OPENSSL_KEY)")

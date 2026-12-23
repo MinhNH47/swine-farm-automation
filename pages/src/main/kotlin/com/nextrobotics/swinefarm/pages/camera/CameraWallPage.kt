@@ -155,6 +155,7 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     fun expandTile(name: String, zone: String?) = expandButton(wallTile(name, zone)).click()
     fun modalVisible(): Boolean = modal().isVisible
     fun modalText(): List<String> = modal().innerText().lines().map(String::trim).filter(String::isNotEmpty)
+    fun modalTopLeftText(): List<String> = (modal().evaluate(MODAL_TOP_LEFT) as List<*>).filterIsInstance<String>()
     fun modalBadgeDotVisible(label: String): Boolean {
         val badge = modal().locator("span.rounded-full").locator("..")
             .filter(Locator.FilterOptions().setHasText(exactPattern(label)))
@@ -316,6 +317,23 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         private const val WARNING_ICON = "svg.lucide-triangle-alert, svg.lucide-alert-triangle, svg[data-lucide='triangle-alert']"
+        private const val MODAL_TOP_LEFT = """root => {
+            const video = root.querySelector('video');
+            if (!video) return [];
+            const frame = video.getBoundingClientRect();
+            const range = document.createRange();
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const text = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const value = node.data.trim();
+                if (!value || getComputedStyle(node.parentElement).visibility !== 'visible') continue;
+                range.selectNodeContents(node);
+                const bounds = range.getBoundingClientRect();
+                if (bounds.width && bounds.height && bounds.x + bounds.width / 2 < frame.x + frame.width / 2 &&
+                    bounds.y < frame.y + frame.height / 4) text.push(value);
+            }
+            return text;
+        }"""
         private const val ALERT_EDGES = """e => {
             const css = getComputedStyle(e);
             const result = [];

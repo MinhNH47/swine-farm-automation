@@ -102,6 +102,16 @@ abstract class AppTest : BaseTest() {
         return directory
     }
 
+    protected fun qaOrigin(): String {
+        val configured = requireConfig("SF_CAM_QA_ORIGIN").trimEnd('/')
+        val uri = runCatching { java.net.URI(configured) }.getOrNull()
+        if (uri == null || uri.scheme !in setOf("http", "https") || uri.host == null || uri.rawUserInfo != null ||
+            uri.path.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null || configured != EnvConfig.baseUrl.trimEnd('/')) {
+            Assumptions.abort<Nothing>("Blocked: SF_CAM_QA_ORIGIN phải là origin QA đã xác nhận và trùng SF_URL")
+        }
+        return configured
+    }
+
     /** TCWALL_014 và TCCAM_015 dùng cùng mốc đo. Kỹ thuật viên thao tác dây mạng. */
     protected fun verifyCameraRecovery(
         view: BasePage,

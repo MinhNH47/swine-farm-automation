@@ -66,15 +66,6 @@ abstract class CameraFlowSupport : AppTest() {
         return record
     }
 
-    protected fun qaOrigin(): String {
-        val configured = requireConfig("SF_CAM_QA_ORIGIN").trimEnd('/')
-        val uri = runCatching { URI(configured) }.getOrNull()
-        needFixture(uri != null && uri.isAbsolute && uri.host != null && uri.rawUserInfo == null &&
-            uri.path.isEmpty() && uri.rawQuery == null && uri.rawFragment == null && configured == EnvConfig.baseUrl.trimEnd('/'),
-            "SF_CAM_QA_ORIGIN phải là origin QA đã xác nhận và trùng SF_URL")
-        return configured
-    }
-
     protected fun needFixture(ready: Boolean, reason: String) {
         if (!ready) abort<Nothing>("Blocked: $reason")
     }

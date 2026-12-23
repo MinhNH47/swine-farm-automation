@@ -474,6 +474,7 @@ class CameraWallTest : AppTest() {
     @Tag("TCWALL_014") @Tag("RecoveryCase")
     @DisplayName("TCWALL_014 Mất mạng 30 giây, phục hồi 60 giây và đồng bộ Camera Wall")
     fun TCWALL_014() {
+        qaOrigin()
         val id = config(2, RECOVERY_ID, "Cần camera QA riêng được phép tháo/cắm dây")
         val fixture = prepare(statusStep = 3)
         if (id in setOf(fixture.online.identity, fixture.offline.identity)) {
@@ -534,10 +535,7 @@ class CameraWallTest : AppTest() {
         assertTile(camera, 2)
         val columns = wall.gridColumns() ?: 0
         assertTrue(columns in 1 until GRID_COLUMNS && !wall.hasHorizontalScroll() &&
-            wall.gridBounds().all { it != null && it.x >= -1 && it.x + it.width <= NARROW + 1 } &&
-            wall.metrics().let { boxes -> boxes.size == 4 && boxes.all {
-                it.bounds?.let { b -> b.x >= -1 && b.x + b.width <= NARROW + 1 } == true
-            } },
+            mobilePanelsFit(NARROW),
             "Bước 2: lưới ít hơn bốn cột, box vừa chiều ngang")
         wall.selectMode(Mode.LIST)
         assertTrue(wall.waitUntil { wall.tableVisible() && wall.tableScrollable() && !wall.hasHorizontalScroll() },
@@ -548,12 +546,19 @@ class CameraWallTest : AppTest() {
         wall.setViewport(TALL, NARROW)
         wall.selectMode(Mode.GRID)
         assertTile(camera, 6)
-        assertTrue(wall.gridBounds().all { it != null && it.x >= -1 && it.x + it.width <= TALL + 1 } &&
-            wall.metrics().size == 4, "Bước 6: lưới đã trở lại và các ô vừa nội dung màn ngang")
+        assertTrue(mobilePanelsFit(TALL), "Bước 6: lưới đã trở lại và các ô, box vừa nội dung màn ngang")
         assertFalse(wall.hasHorizontalScroll(), "Bước 7: màn ngang không tràn")
         openLarge(camera, 7, fromList = false)
         assertTrue(wall.clickOutside(), "Bước 8: bấm vào nền tối bên ngoài khung")
         checkClosed(8, Mode.GRID)
+    }
+
+    private fun mobilePanelsFit(width: Int): Boolean {
+        val tiles = wall.gridBounds()
+        val metrics = wall.metrics()
+        return tiles.isNotEmpty() && metrics.size == 4 && (tiles + metrics.map { it.bounds }).all {
+            it != null && it.x >= -1 && it.x + it.width <= width + 1
+        }
     }
 
     private fun openLarge(camera: Camera, step: Int, fromList: Boolean, video: Boolean = false) {
@@ -578,6 +583,8 @@ class CameraWallTest : AppTest() {
         assertTrue(wall.darkBackdrop() && wall.modalBadgeDotVisible(LIVE) &&
             lines.containsAll(listOf(name(camera), camera.zone.orEmpty(), LIVE, id, CLOSE_HINT)),
             "Bước $step: nền tối, tên camera, khu vực, LIVE và hướng dẫn đóng")
+        assertEquals(listOf(name(camera), camera.zone.orEmpty()), wall.modalTopLeftText(),
+            "Bước $step: góc trên trái chỉ có tên camera và khu vực")
         val center = video.x + video.width / 2
         fun atCorner(box: BoundingBox?, left: Boolean, top: Boolean): Boolean = box != null &&
             (box.x + box.width / 2 < center) == left && (box.y + box.height / 2 < video.y + video.height / 2) == top

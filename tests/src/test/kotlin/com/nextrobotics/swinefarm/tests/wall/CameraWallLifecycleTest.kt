@@ -54,8 +54,9 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
             assertTrue(observeWithin(wall, openingWall, UPDATE_MS) { total(wall) == before.size + 1 },
                 "Bước 3: Total Cameras tăng 1 trong 5 giây từ khi về tab Wall")
             assertEquals(document, wall.documentIdentity(), "Bước 3: Camera Wall giữ nguyên document")
+            val viewingTile = System.nanoTime()
             var firstFrame: Double? = null
-            assertTrue(observeWithin(wall, submitted, APPEAR_MS) {
+            assertTrue(observeWithin(wall, viewingTile, APPEAR_MS) {
                 val position = wall.playbackPosition(fixture.name, fixture.zone)
                 val previous = firstFrame
                 if (previous == null) firstFrame = position

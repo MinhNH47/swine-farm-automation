@@ -2,6 +2,12 @@
 
 Cập nhật 21/12/2026 · `integration/automation` có **11 module, 246 TC_ID**. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
+## Camera Management trên `fix/tccam-complete22` · 23/12/2026
+
+Đối chiếu Testcases `A257:I292` và Review UI v2, nhật ký dòng 188. Nhánh từ `c4d1143` có đủ **36/36 mã**, gồm 15 ca thêm, 11 ca sửa và 10 ca giữ sau đối chiếu. Code `e4f64ee`, review `a99629a` **Đạt ở mức code** sau R1–R13. Compile offline, kiểm diff, kiểm tĩnh tên hàm/tag/DisplayName và secretScan đạt. Cả 36 ca chưa chạy, chưa có phân loại Pass/Fail/Blocked từ QA.
+
+033 cần đối chứng hình của luồng thử trong wizard trước khi lưu IP gốc. 035–036 cần đối chứng vuốt/xoay trên thiết bị thật. 010 cần hai service QA riêng và chỉ dấu restart. 015 giữ checkpoint ngắt/nối. Bảng Req ID và fixture từng ca nằm trong hồ sơ bàn giao. [Bàn giao CAM_COMPLETE22](handoff/CAM_COMPLETE22.md) · [Review lượt 3](handoff/REVIEW_CAM_COMPLETE22.md#lượt-3)
+
 ## Tích hợp sáu module ngày 22/12/2026
 
 Mốc kiểm code gộp `dda7299`. Cột A29:A192 của Testcases live khớp 164/164 mã, tên hàm, tag và tiền tố DisplayName. Trong sáu module, dry-run thu 162 ca mặc định và TCLOG_018/019 khi bật manual. Toàn dự án có 244 TC mặc định và 2 TC manual. Ba kiểm thử bảo mật và hai bài khảo sát thủ công không có TC_ID nên không cộng vào 246.
@@ -60,7 +66,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
-| TCCAM · Camera Management | `TCCAM_001–009, 011–012, 014–015, 019–022, 032, 034–036` | 21 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
+| TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | 21 tại `c538d4f` · đợt bổ sung trên nhánh riêng |
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) | Có |
 

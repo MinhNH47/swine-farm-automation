@@ -54,13 +54,14 @@ Toàn bộ tên hàm, tag mã, Scenario Type và DisplayName lấy theo phạm v
 
 ## Fixture và điều kiện chạy lại
 
-- **023** · Hai probe chỉ đọc qua tài khoản System Admin lúc 22:05:41–22:05:55 và 22:06:42–22:06:57 GMT+7. QA trả một PPE Critical trong cửa sổ 20 item truy vấn; mẫu này có khóa `aiConfidence` nhưng không có điểm dạng số. DOM chỉ xác nhận được H3 Event information, chưa xác nhận được nhãn và các cặp giá trị của Phân tích AI. Cần dev cấp event PPE Critical theo G215 có điểm API và xác nhận `SF_TCEVT_AI_SECTION_LABEL`, ba nhãn trường, tên trường và đơn vị. Nếu cấu hình đã xác nhận mà DOM lệch, assertion bước 5 Fail. Summary thực tế trả `critical` và `medium`, I195/I214 vẫn nêu `criticalEvents` và `warningEvents`.
-- **027** · Cần event PPE hoặc Disinfection do AI thật sinh, clip cùng origin hoặc có CORS cho phép canvas, và giờ ghi HH:mm:ss trong pixel. Đặt `SF_TCEVT_FRAME_CLOCK_CROP` theo tỷ lệ `x,y,w,h`, `SF_TCEVT_FRAME_DETECTION_SECONDS` theo vị trí frame do dev xác nhận độc lập, và `SF_TCEVT_TESSERACT` trỏ tới trình OCR local. Không ghi PNG hoặc nội dung clip ra disk. Khi canvas tainted, quá cửa sổ lấy mẫu 0,5 giây hoặc OCR không đọc được, bước 4 Blocked cần xác nhận fixture. Khi đọc được giờ khác timestamp API quá 2 giây, bước 4 Fail.
+- **006** · G198 và G140 của TCLANG_014 cùng chốt sáu loại EN theo thứ tự Face Recognition, PPE, LPR, Disinfection, Pig Counting, Camera Offline. Cả hai cùng phạm vi. Lượt QA dừng tại bước 2 nên chưa xác minh dropdown thực tế ở bước 4.
+- **023** · Hai probe chỉ đọc qua tài khoản System Admin lúc 22:05:41–22:05:55 và 22:06:42–22:06:57 GMT+7. QA trả một PPE Critical trong cửa sổ 20 item truy vấn; mẫu này có khóa `aiConfidence` nhưng không có điểm dạng số. DOM chỉ xác nhận được H3 Event information, chưa xác nhận được nhãn và các cặp giá trị của Phân tích AI. Cần broker hoạt động và QA ingest lưu điểm thực cho đúng event PPE Critical vừa publish theo payload G215. Cần dev xác nhận selector của riêng khối phân tích AI (`SF_TCEVT_AI_SECTION_SELECTOR`), nhãn khối, ba nhãn trường, tên trường API và đơn vị. Bước 5 kiểm ba cặp DOM trong khối này, sau khi đã kiểm Timeline, thao tác và API. Khi DOM lệch cấu hình đã xác nhận, assertion bước 5 Fail. Summary thực tế trả `critical` và `medium`, I195/I214 vẫn nêu `criticalEvents` và `warningEvents`.
+- **027** · Cần event PPE hoặc Disinfection do AI thật sinh, clip cùng origin hoặc có CORS cho phép canvas, và giờ ghi HH:mm:ss trong pixel. Đặt `SF_TCEVT_FRAME_CLOCK_CROP` theo tỷ lệ `x,y,w,h`, `SF_TCEVT_FRAME_DETECTION_SECONDS` theo vị trí frame do dev xác nhận độc lập, và `SF_TCEVT_TESSERACT` trỏ tới trình OCR local. Không ghi PNG hoặc nội dung clip ra disk. Nếu clip có sẵn, các bước phát, thời lượng và nguồn API vẫn được kiểm khi thiếu OCR. Khi canvas tainted, quá cửa sổ lấy mẫu 0,5 giây hoặc OCR không đọc được, phần giờ ghi ở bước 4 Blocked. Khi đọc được giờ khác timestamp API quá 2 giây, bước 4 Fail.
 - **034** · Dev chuẩn bị dữ liệu ở QA và xác nhận đã hoàn thành tác vụ dọn theo ngày Việt Nam. Tệp `SF_TCEVT_RETENTION_WITNESS` có `capturedAt`, `cleanedAt` dạng ISO-8601 có offset, và đối tượng `expired` gồm `id`, `ts`, `status`, `image`, `video` lấy từ event E181 lúc còn truy cập được. Dùng `Resolved` đúng G226. Thêm `unclosed` cùng cấu trúc cho event New 181 ngày, dùng ID đó ở `SF_TCEVT_181_NEW_ID`. Cấu hình độc lập E179 và tên trường ảnh/clip. So ngày 179/181 với ngày hoàn tất dọn và kiểm trước/sau theo cùng ID. Nếu thiếu đối chứng New, bước 8 của sheet vẫn kiểm GET 404 của E181 trước khi báo Blocked ở đối chứng SRS. Test 034 chỉ đọc.
 
 ## Dùng lại ở TCWALL_008–010
 
-Trong class test đã kế thừa AppTest, tạo `EventFixtures("TCWALL", runId) { tokenOf() }` cho từng ca và gọi `close()` ở AfterEach hoặc use. Gọi `verifyCamera(step, cameraId)` để nhận `Camera(id, zone)`. Gọi `publish(step, description, camera, severity, type, time, note)` để nhận Seed có marker riêng. Dùng `awaitId(step, seed, Status.NEW)` cho fixture hiển thị trong Events; dùng `setStatus(step, seed, Status.RESOLVED)` hoặc `FALSE_POSITIVE` cho bước qua API hoặc dọn, còn bước sheet yêu cầu thao tác UI thì dùng ID của fixture cho UI.
+Trong class TCWALL đã kế thừa AppTest, chạy các bước xác nhận QA origin, broker và farm hiện có, rồi tạo `EventFixtures("TCWALL", runId, targetOrigin = qaOrigin()) { tokenOf() }` cho từng ca. `qaOrigin()` của TCWALL kiểm origin trùng `SF_URL`, nên `tokenOf()` lấy token đúng môi trường. Gọi `close()` ở AfterEach hoặc use. Gọi `verifyCamera(step, cameraId)` để nhận `Camera(id, zone)`. Gọi `publish(step, description, camera, severity, type, time, note)` để nhận Seed có marker riêng. Dùng `awaitId(step, seed, Status.NEW)` cho fixture hiển thị trong Events; dùng `setStatus(step, seed, Status.RESOLVED)` hoặc `FALSE_POSITIVE` cho bước qua API hoặc dọn, còn bước sheet yêu cầu thao tác UI thì dùng ID của fixture cho UI.
 
 | TC | Cách dùng |
 |---|---|
@@ -68,7 +69,7 @@ Trong class test đã kế thừa AppTest, tạo `EventFixtures("TCWALL", runId)
 | 009 | Dùng helper cho Medium Pig Counting, High PPE và Critical PPE. Chờ đúng ba marker và đổi trạng thái của High/Critical theo Steps. Lượt đủ PPE Low có bằng chứng từ dịch vụ PPE, vì Low ẩn ở AI Events. |
 | 010 | Dùng helper cho Camera Offline Medium của đúng camera đếm. Face/vehicle/pig dùng chứng cứ dịch vụ và phiên đếm theo checkpoint. |
 
-Cleanup xác minh lại camera, loại, mức, marker, mốc giây và ID trước PATCH. Chuyển event MQTT còn New sang Resolved, giữ event đã đóng và không xóa log. Low ẩn không được dò hay PATCH từ danh sách, nên dùng môi trường cô lập và để dev dọn theo marker nếu cần. Khi không xác minh được event được publish, báo marker cần đối chiếu và không PATCH event khác. Nguồn PPE vật lý do TCWALL theo dõi và hoàn nguyên theo ID mà lượt đó nhận diện.
+Helper tìm qua các trang API theo offset để nhận diện fixture cũ và ghi nhớ ID đã xác minh. Cleanup lấy lại đúng ID và xác minh camera, loại, mức, marker và mốc giây trước PATCH. Chuyển event MQTT còn New sang Resolved, giữ event đã đóng và không xóa log. Low ẩn không được dò hay PATCH từ danh sách, nên dùng môi trường cô lập và để dev dọn theo marker nếu cần. Khi không xác minh được event được publish, báo marker cần đối chiếu và không PATCH event khác. Nguồn PPE vật lý do TCWALL theo dõi và hoàn nguyên theo ID mà lượt đó nhận diện.
 
 ## Lệnh chạy
 
@@ -82,14 +83,15 @@ $env:ENV_FILE = 'D:\Java\Project\SwineFarm\.env'
 
 ## Kết quả topic code chạy
 
-Lượt nhóm trên QA từ 22:11:24 đến 22:13:47 GMT+7 theo thời điểm suite. Sau khi tách phép tìm dropdown theo ý nghĩa khỏi phép so nhãn literal, lượt chạy lại xác nhận 010 Pass, 019 Fail bước 3 và 009 Pass ở lượt cuối 22:17:17–22:17:30. Compile đạt, dry-run theo tag thu đúng 34. Đối chiếu đủ tên hàm, Scenario Type, tag và mô tả E. SecretScan sau từng lượt đạt với 4 khóa.
+Lượt nhóm đầu trên QA từ 22:11:24 đến 22:13:47 GMT+7 theo thời điểm suite. Sau khi tách phép tìm dropdown theo ý nghĩa khỏi phép so nhãn literal, lượt chạy lại xác nhận 010 Pass, 019 Fail bước 3 và 009 Pass ở lượt cuối 22:17:17–22:17:30. Lượt package sau khi xử lý review từ 22:25:50 đến 22:28:29 GMT+7 cho kết quả dưới đây. Compile đạt, dry-run theo tag thu đúng 34. Đối chiếu đủ tên hàm, Scenario Type, tag và mô tả E. SecretScan sau từng lượt đạt với 4 khóa.
 
 | Phạm vi | Pass | Fail | Skip | Blocked |
 |---|---:|---:|---:|---:|
 | 001–012 | 2 | 2 | 0 | 8 |
 | 013–022 | 1 | 2 | 0 | 7 |
-| 023–034 | 0 | 1 | 0 | 11 |
-| Tổng quy đổi theo kết quả chạy mới nhất | 3 | 5 | 0 | 26 |
+| 023–031, 034 | 0 | 1 | 0 | 9 |
+| 032–033 | 0 | 0 | 0 | 2 |
+| Tổng | 3 | 5 | 0 | 26 |
 
 - Pass 009, 010 và 017.
 - Fail 002 (phụ đề, thời gian và dòng đếm VI), 006 bước 2 (nhãn/giá trị mặc định), 018 bước 3 (Extreme trả 200), 019 bước 3 (mất trạng thái khi bấm ←), 031 bước 2 (không hiện thông báo không tìm thấy).
@@ -102,4 +104,4 @@ Lượt nhóm trên QA từ 22:11:24 đến 22:13:47 GMT+7 theo thời điểm s
 
 ## Đã xử lý review
 
-Chờ commit review độc lập.
+Vòng 1 tại `798d264` yêu cầu sửa R1–R4. Đã thêm duyệt trang và kiểm lại ID fixture, truyền QA origin vào cả hai API client, giới hạn DOM bước 5 của 023 trong khối AI đã định danh, và kiểm phát clip với API trong 027 trước khi báo thiếu OCR. 010 giữ so sánh tổng đầu và cuối; nếu GET không lọc độc lập xác nhận tổng đã đổi trong lượt, báo Blocked ở bước 6. [Báo cáo review](REVIEW_EVT_ASSERTIONS22.md)

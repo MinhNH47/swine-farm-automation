@@ -19,7 +19,12 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** Một phiên fixture MQTT cho một ca test. Chỉ ghi trên event của chính phiên. */
-class EventFixtures(private val prefix: String, runId: String, private val token: () -> String) : AutoCloseable {
+class EventFixtures(
+    private val prefix: String,
+    runId: String,
+    private val targetOrigin: String? = null,
+    private val token: () -> String,
+) : AutoCloseable {
     @ConsistentCopyVisibility
     data class Camera internal constructor(val id: String, val zone: String)
     @ConsistentCopyVisibility
@@ -30,11 +35,12 @@ class EventFixtures(private val prefix: String, runId: String, private val token
 
     private val runMarker = UUID.randomUUID().toString().take(8) + "-" + runId
     private val seeds = linkedSetOf<Seed>()
+    private val knownIds = mutableMapOf<Seed, String>()
     private val cameras = mutableSetOf<Camera>()
     private var publisher: MqttEventPublisher? = null
 
     fun verifyCamera(step: Int, id: String): Camera {
-        val response = CameraApiClient(token()).use { it.list() }
+        val response = CameraApiClient(token(), targetOrigin).use { it.list() }
         assertEquals(200, response.status, "Bước $step: GET danh sách camera fixture")
         val camera = CameraListSpec.cameras(response).singleOrNull { it.identity == id }
         val zone = camera?.zone?.takeIf(String::isNotBlank)
@@ -73,7 +79,7 @@ class EventFixtures(private val prefix: String, runId: String, private val token
 
     fun awaitId(step: Int, seed: Seed, expected: Status? = null): String {
         check(seed in seeds) { "Event không thuộc lượt tạo fixture" }
-        return EventApiClient(token()).use { api ->
+        return EventApiClient(token(), targetOrigin).use { api ->
             val event = find(api, seed, step)
             assertNotNull(event, "Bước $step: API nhận diện event của lượt")
             val id = EventResponseSpec.id(event)
@@ -81,6 +87,7 @@ class EventFixtures(private val prefix: String, runId: String, private val token
             if (expected != null) {
                 assertEquals(expected.label, EventResponseSpec.status(event), "Bước $step: trạng thái fixture")
             }
+            knownIds[seed] = id
             id
         }
     }
@@ -89,14 +96,14 @@ class EventFixtures(private val prefix: String, runId: String, private val token
     fun setStatus(step: Int, seed: Seed, status: Status): String {
         require(status != Status.NEW) { "MQTT tạo New, API chỉ dùng chuyển sang trạng thái đã xử lý" }
         val id = awaitId(step, seed)
-        EventApiClient(token()).use { api -> change(api, step, seed, id, status) }
+        EventApiClient(token(), targetOrigin).use { api -> change(api, step, seed, id, status) }
         return id
     }
 
     override fun close() {
         try {
             if (seeds.none { it.severity != "Low" }) return
-            EventApiClient(token()).use { api ->
+            EventApiClient(token(), targetOrigin).use { api ->
                 var failure: Throwable? = null
                 for (seed in seeds.filter { it.severity != "Low" }) {
                     try {
@@ -122,24 +129,49 @@ class EventFixtures(private val prefix: String, runId: String, private val token
             publisher?.close()
             publisher = null
             seeds.clear()
+            knownIds.clear()
             cameras.clear()
         }
     }
 
     private fun find(api: EventApiClient, seed: Seed, step: Int): JsonObject? {
+        knownIds[seed]?.let { id ->
+            val response = api.byId(id)
+            assertEquals(200, response.status, "Bước $step: GET lại fixture theo ID đã xác minh")
+            val event = EventResponseSpec.event(response)
+            assertNotNull(event, "Bước $step: chi tiết fixture")
+            assertTrue(EventResponseSpec.id(event) == id && owns(event, seed),
+                "Bước $step: ID đã ghi phải vẫn thuộc đúng fixture")
+            return event
+        }
+
         var found: JsonObject? = null
         DriverManager.waitUntil(8_000) {
-            val response = api.list(mapOf("camera" to seed.camera.id, "eventType" to seed.type,
-                "severity" to seed.severity, "limit" to 500, "offset" to 0))
-            assertEquals(200, response.status, "Bước $step: GET event fixture")
-            val items = EventResponseSpec.list(response)
-            assertNotNull(items, "Bước $step: schema danh sách event fixture")
-            val hits = items.items.filter { owns(it, seed) }
-            assertTrue(hits.size <= 1, "Bước $step: marker fixture xuất hiện nhiều lần")
-            found = hits.singleOrNull()
+            found = findInPages(api, seed, step)
             found != null
         }
         return found
+    }
+
+    private fun findInPages(api: EventApiClient, seed: Seed, step: Int): JsonObject? {
+        var offset = 0
+        var firstTotal = 0
+        do {
+            val response = api.list(mapOf("camera" to seed.camera.id, "eventType" to seed.type,
+                "severity" to seed.severity, "limit" to PAGE_SIZE, "offset" to offset))
+            assertEquals(200, response.status, "Bước $step: GET event fixture")
+            val page = EventResponseSpec.list(response)
+            assertNotNull(page, "Bước $step: schema danh sách event fixture")
+            assertEquals(offset, page.offset, "Bước $step: API áp dụng offset khi tìm fixture")
+            if (offset == 0) firstTotal = page.total
+            assertTrue(page.items.size <= PAGE_SIZE, "Bước $step: kích cỡ trang tìm fixture")
+            val matches = page.items.filter { owns(it, seed) }
+            assertTrue(matches.size <= 1, "Bước $step: marker fixture xuất hiện nhiều lần")
+            matches.singleOrNull()?.let { return it }
+            if (page.items.isEmpty()) return null
+            offset += page.items.size
+        } while (offset < firstTotal)
+        return null
     }
 
     private fun change(api: EventApiClient, step: Int, seed: Seed, id: String, status: Status) {
@@ -163,6 +195,7 @@ class EventFixtures(private val prefix: String, runId: String, private val token
 
     private companion object {
         const val CLEANUP_STEP = 0
+        const val PAGE_SIZE = 500
         val SEVERITIES = setOf("Critical", "High", "Medium", "Low")
         val CLOSED = setOf(Status.RESOLVED.label, Status.FALSE_POSITIVE.label)
     }

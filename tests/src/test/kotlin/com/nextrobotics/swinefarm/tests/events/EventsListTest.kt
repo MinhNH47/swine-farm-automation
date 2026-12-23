@@ -423,9 +423,16 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(events.rowSeverities().isNotEmpty() && events.rowSeverities().all { it == MEDIUM }, "Bước 4: chỉ còn Medium")
         serverList(5, "offset" to "0") { events.selectFilter(ALL_SEVERITY, ALL_SEVERITY) }
         serverList(5, "offset" to "50") { events.clickPage("2") }
-        serverList(5, "sort" to "severity", "offset" to "0") { events.selectFilter(MOST_RECENT, SORT_SEVERITY) }
+        val sorted = serverList(5, "sort" to "severity", "offset" to "0", absent = ACTIVE_FILTER_QUERY) {
+            events.selectFilter(MOST_RECENT, SORT_SEVERITY)
+        }
         assertSeverityOrder(5, events.rowSeverities())
-        assertEquals(1 to total, count(6).let { it.from to it.total }, "Bước 6: về trang 1 với tổng không lọc")
+        val after = count(6)
+        assertEquals(1 to sorted.total, after.from to after.total, "Bước 6: về trang 1, tổng UI khớp API")
+        if (sorted.total != total && firstPage(6).total == sorted.total) {
+            blocked(6, "Tổng không lọc đã đổi trong lượt chạy ($total → ${sorted.total}); cần dữ liệu ổn định")
+        }
+        assertEquals(total, after.total, "Bước 6: tổng không lọc ở đầu và cuối ca bằng nhau")
     }
 
     @Test

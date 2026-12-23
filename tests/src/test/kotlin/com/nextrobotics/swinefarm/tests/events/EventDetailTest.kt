@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.opentest4j.TestAbortedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -62,28 +63,6 @@ class EventDetailTest : EventsTestSupport() {
             detail.informationLabels().take(4), "Bước 5: thứ tự bốn mục thông tin")
         assertTrue(detail.informationHasIcon("Camera") && detail.informationHasIcon("Detected At"),
             "Bước 5: icon camera và đồng hồ")
-        val analysis = config(5, "SF_TCEVT_AI_SECTION_LABEL", "Cần nhãn khối phân tích AI đã xác nhận trên QA")
-        val type = config(5, "SF_TCEVT_AI_TYPE_LABEL", "Cần nhãn loại vi phạm trong phần phân tích AI")
-        val confidence = config(5, "SF_TCEVT_AI_CONFIDENCE_LABEL", "Cần nhãn độ tin cậy trong phần phân tích AI")
-        val detected = config(5, "SF_TCEVT_AI_OBJECT_LABEL", "Cần nhãn đối tượng phát hiện trong phần phân tích AI")
-        needs(5, setOf(analysis, type, confidence, detected).size == 4, "Nhãn khối và ba nhãn trường phải phân biệt")
-        val data = byId(5, id)
-        val field = config(5, "SF_TCEVT_AI_CONFIDENCE_FIELD", "Cần trường API độ tin cậy", "aiConfidence")
-        val unit = config(5, "SF_TCEVT_AI_CONFIDENCE_UNIT", "Cần đơn vị độ tin cậy fraction hoặc percent")
-        needs(5, unit in setOf("fraction", "percent"), "Đơn vị độ tin cậy cần là fraction hoặc percent")
-        val score = EventResponseSpec.decimal(data, field)
-            ?: blocked(5, "Fixture PPE theo G215 chưa có độ tin cậy xác nhận qua API")
-        val expectedPercent = if (unit == "fraction") score * 100 else score
-        needs(5, expectedPercent in 0.0..100.0, "Điểm độ tin cậy fixture ngoài miền đã xác nhận")
-        val fields = requiredValue(detail.analysisFields(analysis, listOf(type, confidence, detected)),
-            "Bước 5: khối Phân tích AI có ba cặp nhãn và giá trị nhìn thấy")
-        assertEquals(PPE, fields[type], "Bước 5: loại vi phạm")
-        assertEquals(seed.marker, fields[detected], "Bước 5: đối tượng phát hiện")
-        val displayed = requiredValue(PERCENT.matchEntire(fields[confidence].orEmpty()), "Bước 5: độ tin cậy hiện bằng phần trăm")
-        val number = displayed.groupValues[1].replace(',', '.')
-        val precision = number.substringAfter('.', "").length
-        assertEquals(expectedPercent, number.toDouble(), 0.5 * Math.pow(10.0, -precision.toDouble()),
-            "Bước 5: độ tin cậy khớp API theo độ chính xác hiển thị")
         assertTimeline(6)
         assertEquals(listOf(RESOLVE, FALSE_POSITIVE, NOTE), detail.actionNames(), "Bước 7: ba nút theo thứ tự")
         val boxes = detail.actionBoxes()
@@ -96,7 +75,8 @@ class EventDetailTest : EventsTestSupport() {
         assertFalse(detail.resetToNewVisible(), "Bước 7: không có Reset to New")
         assertTrue(detail.placeholderVisible(), "Bước 7: chưa có ghi chú")
         assertColor(GRAY, detail.placeholderColor(), "Bước 7: chữ mờ")
-        assertDetailApi(8, id, details, seed)
+        val data = assertDetailApi(8, id, details, seed)
+        assertAiAnalysis(seed, data)
     }
 
     @Test
@@ -210,13 +190,12 @@ class EventDetailTest : EventsTestSupport() {
     fun TCEVT_027() {
         val id = config(1, "SF_TCEVT_EVIDENCE_ID", "Cần ID event AI thật PPE hoặc Disinfection có clip và giờ ghi hình")
         loginAs()
-        val ocrPath = Path.of(config(4, "SF_TCEVT_TESSERACT", "Cần trình OCR Tesseract cục bộ"))
-        needs(4, Files.isRegularFile(ocrPath), "Chưa tìm thấy trình OCR cục bộ")
-        val crop = BurnedVideoClock.crop(config(4, "SF_TCEVT_FRAME_CLOCK_CROP", "Cần vùng chứa giờ ghi trên khung hình"))
-            ?: blocked(4, "Vùng giờ ghi cần x,y,w,h theo tỷ lệ từ 0 đến 1")
-        val detectionPosition = config(4, "SF_TCEVT_FRAME_DETECTION_SECONDS", "Cần vị trí trong clip tương ứng lúc phát hiện")
-            .toDoubleOrNull()?.takeIf { it >= 0 && it < 15 }
-            ?: blocked(4, "Vị trí phát hiện phải từ 0 đến dưới 15 giây")
+        val input = try {
+            Result.success(videoClockInput())
+        } catch (unavailable: TestAbortedException) {
+            Result.failure(unavailable)
+        }
+        val clock = input.getOrNull()
         var frameClock: EventDetailPage.VideoClockFrame? = null
         val playback = detail.observeEvidence {
             openDetail(1, id)
@@ -225,10 +204,9 @@ class EventDetailTest : EventsTestSupport() {
             val seconds = rendered.groupValues[1].toInt() * 60 + rendered.groupValues[2].toInt()
             assertTrue(seconds in 1..15, "Bước 2: clip từ 0:01 đến 0:15")
             playInFrame(3)
-            needs(4, detail.playback()?.let { detectionPosition < it.duration } == true,
-                "Mốc phát hiện phải nằm trong clip đã cấp")
-            if (detail.waitUntil(15_000) { detail.playback()?.let { it.current >= detectionPosition || it.ended } == true }) {
-                frameClock = detail.videoClockFrame(crop)
+            if (clock != null && detail.playback()?.let { clock.position < it.duration } == true &&
+                detail.waitUntil(15_000) { detail.playback()?.let { it.current >= clock.position || it.ended } == true }) {
+                frameClock = detail.videoClockFrame(clock.crop)
             }
             assertTrue(detail.waitUntil((seconds + 10L) * 1_000) { detail.playback()?.ended == true }, "Bước 4: video phát đến hết")
             val ended = requiredValue(detail.playback(), "Bước 4: trạng thái trình phát")
@@ -240,17 +218,20 @@ class EventDetailTest : EventsTestSupport() {
         assertFalse(playback.downloaded, "Bước 3: không tải file trong lúc phát")
         val data = byId(5, id)
         val timestamp = requiredValue(EventResponseSpec.time(data), "Bước 5: API có giờ phát hiện")
-        val frame = frameClock ?: blocked(4, "Cần đọc được pixel video đã giải mã, kiểm CORS và clip fixture")
-        needs(4, frame.second in detectionPosition..(detectionPosition + 0.5),
-            "Cần lấy khung hình tại mốc phát hiện với sai số lấy mẫu tối đa 0,5 giây")
-        val burned = runCatching { BurnedVideoClock.read(ocrPath, frame.png) }.getOrNull()
-            ?: blocked(4, "OCR chưa đọc được giờ ghi HH:mm:ss từ khung hình, cần xác nhận crop và bản ghi")
-        assertTrue((-2L..2L).any { timestamp.plusSeconds(it).atZone(TimeText.VN_ZONE).toLocalTime().withNano(0) == burned },
-            "Bước 4: giờ ghi trong pixel video khớp thời điểm phát hiện từ GET chi tiết trong hai giây")
         assertTrue(EventResponseSpec.type(data) in setOf(DISINFECTION, PPE), "Bước 5: loại event của fixture")
         val field = config(5, "SF_TCEVT_EVIDENCE_FIELD", "Cần xác nhận trường API link video", "videoClipUrl")
         val source = requiredValue(EventResponseSpec.string(data, field), "Bước 5: API có link video bằng chứng")
         assertTrue(detail.evidenceSourceLoaded(playback, source), "Bước 5: trình phát đã mở và phát hết link trong API")
+        val available = input.getOrThrow()
+        needs(4, detail.playback()?.let { available.position < it.duration } == true,
+            "Mốc phát hiện phải nằm trong clip đã cấp")
+        val frame = frameClock ?: blocked(4, "Cần đọc được pixel video đã giải mã, kiểm CORS và clip fixture")
+        needs(4, frame.second in available.position..(available.position + 0.5),
+            "Cần lấy khung hình tại mốc phát hiện với sai số lấy mẫu tối đa 0,5 giây")
+        val burned = runCatching { BurnedVideoClock.read(available.ocrPath, frame.png) }.getOrNull()
+            ?: blocked(4, "OCR chưa đọc được giờ ghi HH:mm:ss từ khung hình, cần xác nhận crop và bản ghi")
+        assertTrue((-2L..2L).any { timestamp.plusSeconds(it).atZone(TimeText.VN_ZONE).toLocalTime().withNano(0) == burned },
+            "Bước 4: giờ ghi trong pixel video khớp thời điểm phát hiện từ GET chi tiết trong hai giây")
     }
 
     @Test
@@ -498,12 +479,52 @@ class EventDetailTest : EventsTestSupport() {
         return details
     }
 
-    private fun assertDetailApi(step: Int, id: String, details: EventDetailPage.Details, seed: Seed) {
+    private fun assertDetailApi(step: Int, id: String, details: EventDetailPage.Details, seed: Seed): JsonObject {
         val response = byId(step, id)
         assertEquals(details.severity, EventResponseSpec.severity(response), "Bước $step: mức trong API")
         assertEquals(details.status, EventResponseSpec.status(response), "Bước $step: trạng thái trong API")
         assertEquals(details.camera, EventResponseSpec.camera(response), "Bước $step: camera trong API")
         assertEquals(seed.time, EventResponseSpec.time(response), "Bước $step: thời điểm trong API")
+        return response
+    }
+
+    private fun assertAiAnalysis(seed: Seed, data: JsonObject) {
+        val selector = config(5, "SF_TCEVT_AI_SECTION_SELECTOR", "Cần selector của riêng khối phân tích AI từ DOM QA")
+        val analysis = config(5, "SF_TCEVT_AI_SECTION_LABEL", "Cần nhãn khối phân tích AI đã xác nhận trên QA")
+        val type = config(5, "SF_TCEVT_AI_TYPE_LABEL", "Cần nhãn loại vi phạm trong phần phân tích AI")
+        val confidence = config(5, "SF_TCEVT_AI_CONFIDENCE_LABEL", "Cần nhãn độ tin cậy trong phần phân tích AI")
+        val detected = config(5, "SF_TCEVT_AI_OBJECT_LABEL", "Cần nhãn đối tượng phát hiện trong phần phân tích AI")
+        needs(5, setOf(analysis, type, confidence, detected).size == 4, "Nhãn khối và ba nhãn trường phải phân biệt")
+        val fields = requiredValue(detail.analysisFields(selector, analysis, listOf(type, confidence, detected)),
+            "Bước 5: khối Phân tích AI có ba cặp nhãn và giá trị nhìn thấy")
+        assertEquals(PPE, fields[type], "Bước 5: loại vi phạm")
+        assertEquals(seed.marker, fields[detected], "Bước 5: đối tượng phát hiện")
+        val displayed = requiredValue(PERCENT.matchEntire(fields[confidence].orEmpty()), "Bước 5: độ tin cậy hiện bằng phần trăm")
+        val number = displayed.groupValues[1].replace(',', '.')
+        assertTrue(number.toDouble() in 0.0..100.0, "Bước 5: độ tin cậy hiển thị từ 0 đến 100%")
+        val field = config(5, "SF_TCEVT_AI_CONFIDENCE_FIELD", "Cần trường API độ tin cậy", "aiConfidence")
+        val unit = config(5, "SF_TCEVT_AI_CONFIDENCE_UNIT", "Cần đơn vị độ tin cậy fraction hoặc percent")
+        needs(5, unit in setOf("fraction", "percent"), "Đơn vị độ tin cậy cần là fraction hoặc percent")
+        val score = EventResponseSpec.decimal(data, field)
+            ?: blocked(5, "Cần QA ingest trả độ tin cậy cho đúng event PPE vừa publish theo G215")
+        val expectedPercent = if (unit == "fraction") score * 100 else score
+        needs(5, expectedPercent in 0.0..100.0, "Điểm độ tin cậy fixture ngoài miền đã xác nhận")
+        val precision = number.substringAfter('.', "").length
+        assertEquals(expectedPercent, number.toDouble(), 0.5 * Math.pow(10.0, -precision.toDouble()),
+            "Bước 5: độ tin cậy khớp API theo độ chính xác hiển thị")
+    }
+
+    private data class VideoClockInput(val ocrPath: Path, val crop: List<Double>, val position: Double)
+
+    private fun videoClockInput(): VideoClockInput {
+        val ocrPath = Path.of(config(4, "SF_TCEVT_TESSERACT", "Cần trình OCR Tesseract cục bộ"))
+        needs(4, Files.isRegularFile(ocrPath), "Chưa tìm thấy trình OCR cục bộ")
+        val crop = BurnedVideoClock.crop(config(4, "SF_TCEVT_FRAME_CLOCK_CROP", "Cần vùng chứa giờ ghi trên khung hình"))
+            ?: blocked(4, "Vùng giờ ghi cần x,y,w,h theo tỷ lệ từ 0 đến 1")
+        val detectionPosition = config(4, "SF_TCEVT_FRAME_DETECTION_SECONDS", "Cần vị trí trong clip tương ứng lúc phát hiện")
+            .toDoubleOrNull()?.takeIf { it >= 0 && it < 15 }
+            ?: blocked(4, "Vị trí phát hiện phải từ 0 đến dưới 15 giây")
+        return VideoClockInput(ocrPath, crop, detectionPosition)
     }
 
     private fun assertTimeline(step: Int) {

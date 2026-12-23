@@ -157,7 +157,7 @@ TCEVT 22/12 · EVT-DETAIL-05 giữ bằng chứng với New kể cả quá 180 n
 ### TCEVT 22/12/2026 • Review UI 06 dòng 188
 Gửi cùng điều kiện lọc ở danh sách và summary, bỏ phân trang và sort. Đếm Critical gồm cả High. Low còn trong dropdown nhưng không xuất hiện trong bảng. Khi kiểm clip cần phân biệt giờ trên lớp phủ HTML với giờ ghi trong hình.
 
-- [PB-069] Cắt pixel từ video đã giải mã và dùng OCR local cho giờ ghi trên hình. So với thời điểm phát hiện lấy qua GET chi tiết, dùng mốc trong clip do fixture xác nhận. Với event hết hạn phải 404 sau dọn, ghi lại ID, giờ, trạng thái và link trước dọn để xác minh fixture. Phạm vi TCEVT_027/034. Ngày 23/12/2026 đã kiểm trích pixel bằng Chromium offline, còn chờ clip ghi giờ và dữ liệu retention QA. [Bàn giao EVT](handoff/EVT_ASSERTIONS22.md)
+- [PB-069] Cắt pixel từ video đã giải mã và dùng OCR local cho giờ ghi trên hình. So với thời điểm phát hiện lấy qua GET chi tiết, dùng mốc trong clip do fixture xác nhận. Với event hết hạn phải 404 sau dọn, ghi lại ID, giờ, trạng thái và link trước dọn để xác minh fixture. Phạm vi TCEVT_027/034. Ngày 23/12/2026 đã kiểm trích pixel bằng Chromium offline, còn chờ clip ghi giờ và dữ liệu retention QA. Dùng offset để tìm event fixture lịch sử. Lưu ID vừa xác minh và đọc lại đúng chi tiết trước khi đổi trạng thái. TCWALL truyền origin đã xác minh vào helper cùng token của môi trường đó. [Bàn giao EVT](handoff/EVT_ASSERTIONS22.md)
 
 TCEDG 22/12/2026 · 13 container tách riêng 12 menu. Khi thử lỗi Overview, gỡ route trong finally, 500/403 dùng checkpoint dev và phục hồi trước kiểm 401. Xem handoff/EDGE22.md.
 

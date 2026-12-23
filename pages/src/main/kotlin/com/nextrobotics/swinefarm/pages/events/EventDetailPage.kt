@@ -235,27 +235,26 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     }
 
     /** Đọc nhãn và giá trị trong cùng khối, từ các cặp DOM riêng biệt đang hiển thị. */
-    fun analysisFields(heading: String, labels: List<String>): Map<String, String>? {
-        val title = page.getByText(heading, Page.GetByTextOptions().setExact(true))
+    fun analysisFields(regionSelector: String, heading: String, labels: List<String>): Map<String, String>? {
+        val region = page.locator(regionSelector).filter(Locator.FilterOptions().setVisible(true))
+        if (region.count() != 1) return null
+        val title = region.getByText(heading, Locator.GetByTextOptions().setExact(true))
             .filter(Locator.FilterOptions().setVisible(true))
         if (title.count() != 1) return null
-        val values = title.evaluate(
-            """(title, labels) => {
+        val values = region.evaluate(
+            """(section, labels) => {
                 const isVisible = e => e?.getClientRects().length > 0 &&
                     getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0';
                 const text = e => e.innerText?.trim();
-                for (let section = title.parentElement; section && section !== document.body; section = section.parentElement) {
-                    const rows = labels.map(label => [...section.querySelectorAll('*')].filter(e =>
-                        e.children.length === 0 && text(e) === label && isVisible(e)));
-                    if (rows.some(matches => matches.length !== 1)) continue;
-                    const cells = rows.map(([label]) => {
-                        const next = label.nextElementSibling ?? label.parentElement.nextElementSibling;
-                        return section.contains(next) && isVisible(next) ? next : null;
-                    });
-                    if (cells.some(cell => !cell) || new Set(cells).size !== labels.length) continue;
-                    return cells.map(text);
-                }
-                return null;
+                const rows = labels.map(label => [...section.querySelectorAll('*')].filter(e =>
+                    e.children.length === 0 && text(e) === label && isVisible(e)));
+                if (rows.some(matches => matches.length !== 1)) return null;
+                const cells = rows.map(([label]) => {
+                    const next = label.nextElementSibling ?? label.parentElement.nextElementSibling;
+                    return section.contains(next) && isVisible(next) ? next : null;
+                });
+                if (cells.some(cell => !cell) || new Set(cells).size !== labels.length) return null;
+                return cells.map(text);
             }""", labels,
         ) as? List<*> ?: return null
         return labels.zip(values.map { it as? String ?: return null }).toMap()

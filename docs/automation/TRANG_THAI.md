@@ -235,7 +235,7 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 
 ### TCEVT 23/12/2026 · fix/tcevt-assertions22
 
-Đối chiếu A193:I226 từng ca. Bổ sung DOM phân tích AI, giờ từ pixel video, fixture 179/181 ngày và đối chứng New, cùng helper MQTT dùng cho TCEVT và TCWALL. Hai probe QA chỉ đọc thấy PPE Critical thiếu giá trị độ tin cậy dạng số, summary dùng khóa critical và medium. Probe Chromium offline xác nhận đọc khối thông tin đúng và trích pixel không lẫn DOM overlay. Kết quả lượt chạy, các lệch Expected và điều kiện mở lại các ca Blocked nằm trong [bàn giao EVT](handoff/EVT_ASSERTIONS22.md).
+Đối chiếu A193:I226 từng ca. Bổ sung DOM phân tích AI, giờ từ pixel video, fixture 179/181 ngày và đối chứng New, cùng helper MQTT dùng cho TCEVT và TCWALL. Helper chuyển origin QA sang cả camera client và event client, duyệt offset cho event cũ và kiểm lại dấu nhận diện khi dọn theo ID. Hai probe QA chỉ đọc thấy PPE Critical thiếu giá trị độ tin cậy dạng số, summary dùng khóa critical và medium. Probe Chromium offline xác nhận đọc khối thông tin đúng và trích pixel không lẫn DOM overlay. Kết quả lượt chạy, các lệch Expected và điều kiện mở lại các ca Blocked nằm trong [bàn giao EVT](handoff/EVT_ASSERTIONS22.md).
 
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 

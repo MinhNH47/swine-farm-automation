@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+23/12/2026 · Gộp `fix/tccam-complete22`, `tcveh` và `fix/tcins17` vào `integration/automation`, tổng 13 module, 352 TC_ID. `BaseApiClient.put` giữ một bản nhận cả chuỗi JSON và object, thêm `delete`. TCINS_007 giữ kiểm đủ 12 mục và mở từ URL gốc. Mã PB trùng đổi thành PB-065–067 (Camera) và PB-068 (TCINS). Compile, dry-run 350 ca mặc định và secretScan đạt, chưa chạy web.
+
 23/12/2026 · Camera Management có code 36/36 TC_ID trên fix/tccam-complete22, gồm 15 mã mới và 21 mã đã đối chiếu. Code `e4f64ee`, review `a99629a` Đạt ở mức code sau R1–R13. Compile, kiểm diff, đối chiếu ID và secretScan offline đạt. Cả 36 ca chưa chạy theo yêu cầu Rin. Còn đối chứng preview trước lưu của 033 và cử chỉ trên thiết bị thật ở 035–036. Xem [CAM_COMPLETE22](handoff/CAM_COMPLETE22.md).
 
 22/12/2026 · CAM22 rà 66 dòng live, 47 ca được thu trong dry-run (thêm 19), 19 chưa có auto. Chưa chạy QA. Xem [CAM22](handoff/CAM22.md).
@@ -21,7 +23,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 ## 1. Tóm tắt
 
-- 17/12/2026 · `fix/tcins17` từ `d7c9352`. [Rà TCINS_001–011](handoff/TCINS_001_011.md) sau tích hợp. Đã sửa kiểm ngày hết hạn, TLS sau tải lại, duyệt sidebar, Dashboard offline và lựa chọn sắp xếp. Compile, hai dry-run 11 mã và quét quy tắc đạt. Chưa chạy nghiệp vụ. Rin cần chốt G37/I37 trước khi đổi menu chung từ 12 sang 13 mục.
+- 17/12/2026 · `fix/tcins17` từ `d7c9352`. [Rà TCINS_001–011](handoff/TCINS_001_011.md) sau tích hợp. Đã sửa kiểm ngày hết hạn, TLS sau tải lại, duyệt sidebar, Dashboard offline và lựa chọn sắp xếp. Compile, hai dry-run 11 mã và quét quy tắc đạt. Chưa chạy nghiệp vụ. Đã tích hợp ngày 23/12/2026, sidebar giữ 12 mục theo quyết định ngày 21/12.
 
 - Giai đoạn 1 (dựng lại project) xong: Kotlin + Playwright for Java + JUnit 6, Gradle Kotlin DSL; đã dọn code thừa, dependency không dùng, thư mục rỗng.
 - TCUXUI nhóm 1 (TCUXUI_001–012) đã automate: **8 Pass · 3 Fail (lỗi sản phẩm / dữ liệu) · 1 Skip (`manual`)**.
@@ -45,7 +47,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCUSER đợt 1 có 15/31 ca tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. Còn 006, 008, 013–018, 020, 021, 026–031. [Bàn giao TCUSER](handoff/TCUSER_001_031.md)
 
-- TCVEH có code 52/52 ca trên nhánh `tcveh`, chưa tích hợp. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
+- TCVEH có code 52/52 ca, tích hợp ngày 23/12/2026. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
 
 ### Phạm vi bản tích hợp
 

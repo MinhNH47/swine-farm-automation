@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 21/12/2026 · `integration/automation` có **11 module, 246 TC_ID**. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 23/12/2026 · `integration/automation` có **13 module, 352 TC_ID**, dry-run mặc định thu 350 ca, TCLOG_018/019 cần bật manual. Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Camera Management trên `fix/tccam-complete22` · 23/12/2026
 
@@ -66,11 +66,11 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
-| TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | 21 tại `c538d4f` · đợt bổ sung trên nhánh riêng |
+| TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Có |
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
-| TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Chưa |
+| TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -121,7 +121,7 @@ Compile, dry run và `:tests:secretScan` đạt ngày 08/12/2026. Bản gộp gi
 
 ## Kết quả đã ghi nhận
 
-TCINS ngày 17/12/2026 chỉ kiểm cục bộ. Hai lượt code và review đều chọn 11/11 mã theo package và tag, secretScan đạt với 0 khóa mật khẩu. Kết quả nghiệp vụ ngày 16/12 bên dưới chỉ áp dụng cho bản cũ. G37/I37 vẫn yêu cầu 12 mục theo thứ tự, chờ Rin chốt trước khi thêm Đánh giá hệ thống.
+TCINS ngày 17/12/2026 chỉ kiểm cục bộ. Hai lượt code và review đều chọn 11/11 mã theo package và tag, secretScan đạt với 0 khóa mật khẩu. Kết quả nghiệp vụ ngày 16/12 bên dưới chỉ áp dụng cho bản cũ. G37/I37 giữ 12 mục theo quyết định ngày 21/12, không có Đánh giá hệ thống.
 
 Số liệu theo thứ tự **Pass / Fail / Skip / Blocked**. Kết luận review áp dụng cho code ở hash trong báo cáo. Khi phạm vi trùng nhau, dùng kết quả của ngày chạy mới nhất.
 

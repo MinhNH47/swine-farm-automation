@@ -16,6 +16,8 @@ object CameraListSpec {
 
     data class WallCamera(val camera: Camera, val alert: Boolean?, val edgeAssigned: Boolean)
 
+    data class Pipeline(val service: String, val state: String)
+
     data class NvrChannel(val value: String, val path: String)
 
     class ManagementCamera internal constructor(private val fields: JsonObject) {
@@ -63,7 +65,22 @@ object CameraListSpec {
                 item.asJsonObject.text("state") ?: return null
             }
         }
+        val description: String? get() = fields.text("description")
+        val mainStream: String? get() = fields.text("mainStreamUrl") ?: fields.text("streamUrl")
+        val pipelines: List<Pipeline>? get() {
+            val values = fields.get("pipelines")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return values.map { item ->
+                if (!item.isJsonObject) return null
+                Pipeline(item.asJsonObject.text("service") ?: return null, item.asJsonObject.text("state") ?: return null)
+            }
+        }
         val pipelineStatus: String? get() = fields.text("pipelineStatus")
+
+        fun pipelineMarker(service: String, field: String): String? {
+            val pipelines = fields.get("pipelines")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            return pipelines.mapNotNull { value -> value.takeIf { it.isJsonObject }?.asJsonObject }
+                .singleOrNull { it.text("service") == service }?.identifier(field)?.takeIf(String::isNotBlank)
+        }
 
         fun hasField(name: String): Boolean = fields.has(name)
     }
@@ -74,10 +91,23 @@ object CameraListSpec {
             !ResponseSpec.hasKeyMatching(fields, PASSWORD_FIELD)
     }
 
+    /** Dùng trước và sau thao tác ghi. Tránh coi response lỗi hoặc trang thiếu là danh sách rỗng. */
+    fun completeManagementList(result: ApiResult): List<ManagementCamera>? {
+        val rows = ResponseSpec.rootItems(result.json) ?: return null
+        val total = ResponseSpec.integerField(result.json, "total") ?: return null
+        if (total != rows.size) return null
+        val records = rows.map(::ManagementCamera)
+        val ids = records.map { it.identity }
+        return records.takeIf { ids.all { id -> !id.isNullOrBlank() } && ids.toSet().size == ids.size }
+    }
+
     fun managementCameras(result: ApiResult): List<ManagementCamera> = ResponseSpec.items(result.json).map(::ManagementCamera)
 
     fun managementItems(result: ApiResult): List<ManagementCamera>? =
         ResponseSpec.rootItems(result.json)?.map(::ManagementCamera)
+
+    fun containsCredentialValue(result: ApiResult, value: String): Boolean =
+        result.json?.let { ResponseSpec.hasValue(it, value) } == true || result.body.contains(value)
 
     fun exposesPassword(result: ApiResult): Boolean = ResponseSpec.hasKeyMatching(result.json, PASSWORD_FIELD)
 

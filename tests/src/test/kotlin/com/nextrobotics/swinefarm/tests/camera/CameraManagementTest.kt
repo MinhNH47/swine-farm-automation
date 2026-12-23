@@ -13,6 +13,8 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Badge
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Column
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Control
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.Filter
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.TableCount
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
@@ -207,6 +209,7 @@ class CameraManagementTest : AppTest() {
         val blockers = listOfNotNull("Bước 5 cần camera chưa gán Edge có một mô hình AI".takeIf { unassigned == null })
         recordBlockers(blockers)
 
+        val shownIds = if (unassigned == null) emptyList() else readCameraPages(total, 5)
         clearNetwork()
         dashboard.navigate(DashboardPage.PATH)
         val active = listOf(DashboardPage.LABELS.first())
@@ -235,7 +238,8 @@ class CameraManagementTest : AppTest() {
             { assertEquals("$online/$total", displayed, "Bước 4–5: Active Cameras khớp Online / Total") },
             {
                 if (unassigned != null) {
-                    assertEquals(1, records.count { it.identity == unassigned && it.hasNullEdge }, "Bước 5: tính đúng một camera chưa gán Edge trong tổng")
+                    assertTrue(shownIds.count { it == unassigned } == 1 && records.count { it.identity == unassigned && it.hasNullEdge } == 1,
+                        "Bước 5: bảng và API cùng tính đúng một camera chưa gán Edge")
                 }
             },
         )
@@ -295,12 +299,13 @@ class CameraManagementTest : AppTest() {
                     camera.selectFilter(Filter.STATUS, ONLINE)
                     awaitFiltered(rtspInZone.filter { it.isStatus(ONLINE) }, total)
                     val n3 = count(4).filtered
-                    val ids = camera.visibleRowIds()
+                    val ids = readCameraPages(n3, 5) {
+                        assertTrue(camera.columnText(Column.STATUS).all { it == ONLINE }, "Bước 4: các trang lọc chỉ có Online")
+                    }
                     assertAll(
                         { assertEquals(total, count(4).total, "Bước 4: tổng sau chọn Online") },
                         { assertTrue(n3 <= n2, "Bước 4: n3 không lớn hơn n2") },
-                        { assertTrue(camera.columnText(Column.STATUS).all { it == ONLINE }, "Bước 4: cả bảng chỉ có Online") },
-                        { assertEquals(n3, ids.size, "Bước 5: ghi đủ mã camera đang hiện") },
+                            { assertEquals(n3, ids.size, "Bước 5: ghi đủ mã camera đang hiện") },
                         { assertTrue(ids.all { !it.isNullOrBlank() } && ids.toSet().size == ids.size, "Bước 5: mã có giá trị và không trùng") },
                         {
                             val records = readCameras(6)
@@ -686,15 +691,17 @@ class CameraManagementTest : AppTest() {
         val expected = mapOf(running to RUNNING, stopped to "stopped", configured to "configured", unassigned to UNREACHABLE)
         if (expected.size != 4 || empty in expected) abort<Nothing>("Blocked: cần năm camera riêng biệt")
         val inventory = readCameras(1)
-        val counts = expected.mapValues { (id, state) ->
-            val states = inventory.singleOrNull { it.identity == id }?.pipelineStates
-            assertNotNull(states, "Bước 1: cần pipelines[].state")
-            if (states.isEmpty() || states.any { it != state }) abort<Int>("Blocked: cần fixture ổn định cùng trạng thái $state")
-            states.size
+        val matching = expected.mapValues { (id, state) ->
+            val pipelines = inventory.singleOrNull { it.identity == id }?.pipelines
+            assertNotNull(pipelines, "Bước 1: cần pipelines[].service và pipelines[].state")
+            pipelines.filter { it.state == state }.ifEmpty {
+                abort<List<CameraListSpec.Pipeline>>("Blocked: fixture cần ít nhất một service ở trạng thái $state")
+            }
         }
-        fun check(step: Int, id: String, label: String, colors: List<String>, buttons: List<String>) {
+        fun check(step: Int, id: String, label: String, colors: List<String>, buttons: Set<PipelineAction>) {
             val badges = camera.pipelineBadges(id, label)
-            val count = counts.getValue(id)
+            val services = matching.getValue(id)
+            val count = services.size
             assertEquals(count, badges.size, "Bước $step: số nhãn theo service")
             badges.forEach {
                 if (colors.size == 3) assertBadgeColors(it, colors, "Bước $step:")
@@ -703,21 +710,25 @@ class CameraManagementTest : AppTest() {
                     assertColor(colors[1], it.style.text, "Bước $step: chữ")
                 }
             }
-            val icons = camera.pipelineControls(id)
-            assertEquals(buttons.size * count, icons.size, "Bước $step: số nút pipeline")
-            buttons.forEach { name ->
-                assertEquals(count, icons.count { it?.startsWith("lucide-$name") == true }, "Bước $step: nút $name")
+            val inventoryNames = inventory.single { it.identity == id }.pipelines.orEmpty().map { it.service }.toSet()
+            services.forEach { service ->
+                val target = PipelineTarget(id, service.service, inventoryNames)
+                assertAll(
+                    { assertTrue(camera.serviceHasStatus(target, label), "Bước $step: tên và nhãn của đúng service") },
+                    { assertEquals(buttons, camera.serviceActions(target, label), "Bước $step: nút của đúng service") },
+                )
             }
         }
-        check(2, running, "Running", AUTH_COLORS.take(2), listOf("refresh", "square"))
-        check(3, stopped, requireConfig("SF_CAM_EN_STOPPED"), listOf("#FEF2F2", "#C10007", "#FFC9C9"), listOf("play"))
-        check(4, configured, "Configured, not running", listOf("#FFF7ED", "#CA3500", "#FFD6A7"), listOf("play", "square"))
-        check(5, unassigned, requireConfig(EN_UNREACHABLE), UNASSIGNED_COLORS, emptyList())
+        check(2, running, "Running", AUTH_COLORS.take(2), setOf(PipelineAction.RESTART, PipelineAction.STOP))
+        check(3, stopped, requireConfig("SF_CAM_EN_STOPPED"), listOf("#FEF2F2", "#C10007", "#FFC9C9"), setOf(PipelineAction.START))
+        check(4, configured, "Configured, not running", listOf("#FFF7ED", "#CA3500", "#FFD6A7"), setOf(PipelineAction.START, PipelineAction.STOP))
+        check(5, unassigned, requireConfig(EN_UNREACHABLE), UNASSIGNED_COLORS, emptySet())
         assertCell(empty, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 6)
         assertTrue(camera.pipelineControls(empty).isEmpty(), "Bước 6: không có nút")
         val after = readCameras(7).associateBy { it.identity }
         expected.forEach { (id, state) ->
-            assertEquals(List(counts.getValue(id)) { state }, after[id]?.pipelineStates, "Bước 7: pipelines theo trạng thái")
+            assertTrue(after[id]?.pipelines?.filter { it.state == state }?.toSet() == matching.getValue(id).toSet(),
+                "Bước 7: đúng service và state trong pipelines")
         }
         assertEquals(emptyList<String>(), after[empty]?.pipelineStates, "Bước 7: camera không AI có pipelines rỗng")
     }
@@ -794,7 +805,7 @@ class CameraManagementTest : AppTest() {
         val current = readCameras(5)
         val row = current.singleOrNull { it.identity == id }
         assertNotNull(row, "Bước 5: có camera")
-        assertTrue(row.hasNullEdge && row.pipelineStates == listOf(UNREACHABLE) && current.size == total,
+        assertTrue(row.hasNullEdge && row.pipelineStates == listOf(UNREACHABLE) && current.size == total && id in readCameraPages(current.size, 5),
             "Bước 5: edgeDevice null, pipeline unreachable, tổng gồm camera")
     }
 
@@ -871,9 +882,8 @@ class CameraManagementTest : AppTest() {
         assertTrue(camera.waitUntil { !camera.dialogOpen() && !camera.hasCamera(data.id) }, "Bước 6: hủy không thêm camera")
         assertEquals(total, count(6).total, "Bước 6: tổng không đổi")
         camera.openAdd()
-        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.basics().let {
-            it.id.isEmpty() && it.name.isEmpty() && it.vendor.isEmpty()
-        } }, "Bước 7: hộp mới không còn tên, mã và nhà cung cấp cũ")
+        assertTrue(wizard.waitUntil { wizard.infoVisible() && wizard.infoFieldsEmpty() },
+            "Bước 7: các ô nhập của form mới không giữ dữ liệu nháp")
         closeWithoutAdding(7, data.id)
     }
 
@@ -893,7 +903,7 @@ class CameraManagementTest : AppTest() {
         assertEquals(listOf(RTSP, "ONVIF", NVR), wizard.protocols(), "Bước 3: ba giao thức")
         wizard.selectProtocol(NVR)
         val nvr = requireConfig(NVR_IP_LABEL)
-        val channel = requireConfig(EN_CHANNEL)
+        val channel = requireConfig(NVR_CHANNEL_FIELD)
         assertEquals(labels + listOf(nvr, channel), wizard.connectionLabels(), "Bước 4: thêm IP NVR và kênh")
         assertEquals("", wizard.typeChannel(channel, "abc"), "Bước 5: không nhận chữ")
         assertEquals("4", wizard.typeChannel(channel, "4"), "Bước 6: nhận kênh 4")
@@ -939,7 +949,7 @@ class CameraManagementTest : AppTest() {
         wizard.enterIp(requireConfig(TEST_IP))
         wizard.enterPort("554")
         wizard.enterField(requireConfig(NVR_IP_LABEL), requireConfig(NVR_ADDRESS).substringBefore(':'))
-        wizard.enterField(requireConfig(EN_CHANNEL), requireConfig(NVR_CHANNEL))
+        wizard.enterField(requireConfig(NVR_CHANNEL_FIELD), requireConfig(NVR_CHANNEL))
         val id = requireConfig(NVR_ID)
         wizard.next()
         assertTrue(wizard.waitUntil { wizard.connectionsVisible() && camera.dialogText().any { id in it } },
@@ -998,15 +1008,18 @@ class CameraManagementTest : AppTest() {
         assertNotNull(active, "Bước 1: Online")
         assertNotNull(inactive, "Bước 1: Offline")
         assertEquals(ONLINE, camera.rowStatus(id)?.label, "Bước 1: camera Online")
-        verifyCameraRecovery(camera, { online ->
-            readCameras(if (online) 6 else 3).singleOrNull { it.identity == id }?.cameraStatus ==
-                (if (online) "online" else "offline")
-        }, { online ->
-            val difference = if (online) 0 else 1
-            val values = camera.metrics().map { it.value }
-            values.getOrNull(1) == active - difference && values.getOrNull(2) == inactive + difference &&
-                camera.rowStatus(id)?.label == (if (online) ONLINE else OFFLINE)
-        })
+        CameraApiClient(browserToken(2)).use { api ->
+            verifyCameraRecovery(camera, { online ->
+                val result = api.list()
+                result.status == 200 && CameraListSpec.managementCameras(result)
+                    .singleOrNull { it.identity == id }?.cameraStatus == (if (online) "online" else "offline")
+            }, { online ->
+                val difference = if (online) 0 else 1
+                val values = camera.metrics().map { it.value }
+                values.getOrNull(1) == active - difference && values.getOrNull(2) == inactive + difference &&
+                    camera.rowStatus(id)?.label == (if (online) ONLINE else OFFLINE)
+            })
+        }
         val document = camera.documentIdentity()
         clearNetwork()
         camera.refreshAll()
@@ -1031,10 +1044,11 @@ class CameraManagementTest : AppTest() {
                 else -> throw AssertionError("Bước 8: trạng thái xác thực không hợp lệ")
             }
             assertEquals(auth, camera.authBadge(key)?.label, "Bước 8: nhãn xác thực")
-            val states = item.pipelineStates
-            assertNotNull(states, "Bước 8: cần pipelines")
-            if (states.isEmpty()) assertCell(key, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 8)
-            for ((state, number) in states.groupingBy { it }.eachCount()) {
+            val pipelines = item.pipelines
+            assertNotNull(pipelines, "Bước 8: cần tên và trạng thái của pipelines")
+            if (pipelines.isEmpty()) assertCell(key, Column.PIPELINE, requireConfig("SF_CAM_EN_NO_AI_SERVICE"), 8)
+            val names = pipelines.map { it.service }.toSet()
+            for ((service, state) in pipelines) {
                 val label = when (state) {
                     RUNNING -> "Running"
                     UNREACHABLE -> requireConfig(EN_UNREACHABLE)
@@ -1042,7 +1056,7 @@ class CameraManagementTest : AppTest() {
                     "configured" -> "Configured, not running"
                     else -> throw AssertionError("Bước 8: trạng thái pipeline không hợp lệ")
                 }
-                assertEquals(number, camera.pipelineBadges(key, label).size, "Bước 8: nhãn pipeline")
+                assertTrue(camera.serviceHasStatus(PipelineTarget(key, service, names), label), "Bước 8: nhãn đúng với service trong API")
             }
         }
     }
@@ -1059,7 +1073,7 @@ class CameraManagementTest : AppTest() {
         assertTrue(boxes.size == 4 && sameRow(boxes[0], boxes[1]) && sameRow(boxes[2], boxes[3]) &&
             below(boxes[2], boxes[0]) && leftOf(boxes[0], boxes[1]) && leftOf(boxes[2], boxes[3]) &&
             !camera.hasHorizontalScroll(), "Bước 2: bốn box xếp hai cột")
-        assertTrue(camera.tableScrollsWithinContainer() && !camera.hasHorizontalScroll(), "Bước 3: chỉ bảng cuộn ngang")
+        assertTrue(camera.tableScrollsWithinContainer(exercise = true) && !camera.hasHorizontalScroll(), "Bước 3: chỉ bảng cuộn ngang")
         camera.openDetails(id)
         assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogFits() }, "Bước 4: hộp chi tiết vừa màn hình")
         closeCameraDialog(5)
@@ -1081,7 +1095,7 @@ class CameraManagementTest : AppTest() {
 
     private fun checkEditor(step: Int) {
         assertTrue(camera.waitUntil { camera.dialogOpen() && INFO in camera.dialogText() &&
-            camera.dialogFits() && camera.singleColumnEditor() && !camera.hasHorizontalScroll() },
+            camera.dialogFits() && camera.singleColumnEditor() && wizard.stepsFit() && !camera.hasHorizontalScroll() },
             "Bước $step: Camera Info một cột, nút dưới hộp không bị che")
     }
 
@@ -1152,6 +1166,16 @@ class CameraManagementTest : AppTest() {
             camera.tableCount() == expectedCount && camera.visibleRowIds().let { ids ->
                 ids.size == minOf(expected.size, PAGE_SIZE) && ids.all { it in expectedIds }
             }
+        }
+    }
+
+    private fun readCameraPages(total: Int, step: Int, observePage: () -> Unit = {}): List<String?> = buildList {
+        val pages = (total - 1).coerceAtLeast(0) / PAGE_SIZE + 1
+        val next = if (pages > 1) requireConfig("SF_CAM_NEXT_PAGE_EN") else null
+        repeat(pages) { index ->
+            if (index > 0 && next != null) assertTrue(camera.nextCameraPage(next), "Bước $step: sang trang camera tiếp theo")
+            observePage()
+            addAll(camera.visibleRowIds())
         }
     }
 
@@ -1298,6 +1322,7 @@ class CameraManagementTest : AppTest() {
         private const val EN_UNREACHABLE = "SF_CAM_EN_UNREACHABLE"
         private const val INVALID_IPS = "SF_CAM_INVALID_IPS"
         private const val TEST_IP = "SF_CAM_TEST_IP"
+        private const val NVR_CHANNEL_FIELD = "SF_CAM_EN_NVR_CHANNEL_FIELD"
         private const val NVR_IP_LABEL = "SF_CAM_EN_NVR_IP"
         private const val INFO = "Camera Info"
         private const val TITLE_EN = CameraManagementPage.TITLE_EN

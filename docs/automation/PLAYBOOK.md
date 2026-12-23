@@ -82,6 +82,12 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-050] Chỉ kiểm tên trường JSON literal khi Expected nêu tên trường. Với kênh NVR ở TCCAM_005, đối chiếu giá trị đọc được với fixture và nhãn UI rồi ghi đường dẫn trường đã đọc. Kiểm cục bộ các tên trường kênh tương thích đạt ngày 08/12/2026. Web test còn chờ NVR đủ điều kiện.
 
+- [PB-059] Các luồng thêm và phân quyền có thao tác ghi dùng camera RTSP QA chưa đăng ký, mã riêng và origin khớp cấu hình QA. Dọn theo đúng mã/IP sau ca. Với sửa camera riêng, lưu trạng thái gốc để hoàn nguyên ngay khi luồng chính lỗi. Dùng cùng phiên UI cho API, tắt capture khi xử lý thông tin xác thực. Cổng thêm mới chỉ mở khi cả hai kiểm tra đạt. Phạm vi CAM_COMPLETE22, kiểm code và compile ngày 22/12/2026.
+
+- [PB-060] Đăng ký hoàn nguyên trước lần ghi đầu, kể cả lưu giá trị trống để kiểm dữ liệu cũ. Chỉ xác nhận camera fixture đã mất qua danh sách API đúng schema và đủ phạm vi. So kết quả xác thực và luồng theo tên hai dòng tóm tắt riêng vì cùng trạng thái có thể dùng cùng nhãn. Xác minh restart bằng chỉ dấu vòng đời của chính service. Phạm vi review CAM_COMPLETE22 ngày 22/12/2026.
+
+- [PB-061] Đọc các bước wizard theo thứ tự DOM của thanh bước. Đọc màu nét trên SVG tick và màu chữ trên nhãn theo từng Expected. Khi xác minh Camera Wall phục hồi, kiểm video đã giải mã với vị trí phát tăng, nhãn và chấm trạng thái của đúng camera trong cùng deadline. Phạm vi review CAM_COMPLETE22 ngày 23/12/2026.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

@@ -130,3 +130,42 @@ Commit: cda57af0de4234697461ecaf5594b8a13ba18a77 · Ngày: 22/12/2026 · Kết l
 ### Việc tiếp theo cho ChatGPT
 
 Sửa R11–R13 trong phạm vi code và mô tả chính xác phần còn cần thiết bị hoặc giao diện thực tế. Chuyển hash code mới để kiểm lại offline.
+
+## Lượt 3
+
+Commit: e4f64ee3cb154c71871f2ef0cb2d4205ff9d711e · Ngày: 23/12/2026 · Kết luận: Đạt trong phạm vi review code
+
+Đọc lại Testcases!A257:I292 và Review UI v2 tab 06 A188:E215 lúc 09:29:29 GMT+7. Hai phạm vi khớp nội dung đã đọc ở các lượt trước. Đã đối chiếu lại 36/36 phương thức, tag TC_ID, tiền tố DisplayName, scenario tag và ba tag lớp TCCAM. Compile offline và git diff --check từ baseline c4d1143 đạt. Secret scan offline đạt phần quy tắc code và file Git với 0 giá trị mật khẩu cấu hình trong worktree review.
+
+### Kết quả chạy
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCCAM_001–036 | Chưa chạy | — | — | Phạm vi lần này là viết code, đối chiếu tĩnh và compile offline. |
+
+Có 36 ca có code, gồm 33 ca có phạm vi tự động hóa và 3 ca có phần đối chứng thủ công đã ghi rõ. Chưa xác minh fixture live. Không chạy test, dry-run, trình duyệt, API ứng dụng, QA hay production.
+
+### Xác minh sửa lỗi
+
+| Mã | Kết quả review |
+|---|---|
+| R11 | 033 bước 8 so đúng nhãn LIVE, có chấm. CameraWallPage.playbackPosition chỉ trả vị trí khi video có dữ liệu hình, kích thước, khung đã giải mã và đang phát. Hai vị trí liên tiếp phải tăng. Management, Wall và Dashboard cùng đạt trước deadline 65 giây tính từ lần lưu IP gốc. Bước 6 kiểm kết quả Test Stream trong wizard. Phần hình của luồng thử trước Save chờ hợp đồng preview hoặc đối chứng thủ công. |
+| R12 | Thanh wizard đọc các nhãn từ DOM trong cùng thanh bước, so với năm nhãn Expected và đếm bốn dấu phân cách trong thanh. Màu dấu tick lấy từ SVG stroke. Bước 3 của 018 dùng riêng màu số và màu chữ. Ba cặp ô của 018 kiểm cùng hàng trước khi so thứ tự. |
+| R13 | Nhận diện wizard bằng panel có cấu trúc Camera Info hoặc tiêu đề xác nhận, bao gồm SF_CAM_EN_EDIT_TITLE. Cùng panel dùng để thao tác và xác nhận hộp đã đóng, giữ đường vào Add hiện có. |
+
+R1–R10 đã đối chiếu ở lượt 2. Diff mới chỉ sửa Page Object Wizard, hai lớp test Camera Management và tài liệu bàn giao. Kiểm sidebar System Admin vẫn dùng assertAdminMenu. 015 giữ AppTest.verifyCameraRecovery. Các test TCWALL và TCCPB giữ nguyên. Các ca phân quyền giữ camera dùng một lần, phiên Operator/Pigpro riêng, kiểm HTTP 403 và hậu kiểm danh sách đầy đủ để dọn fixture.
+
+### Phân loại và phần còn chờ
+
+- **TCCAM_033 bước 6** cần dev chỉ ra phần tử hoặc hợp đồng media xác nhận hình của luồng thử trong wizard trước Save. Code đã kiểm thông báo luồng truy cập được ngay trong wizard và kiểm video của luồng đã lưu ở bước 8.
+- **TCCAM_035–036** có giả lập viewport dọc/ngang, kiểm bảng cuộn trong khung và bố cục hộp. Còn đối chứng thao tác vuốt/xoay bằng thiết bị thật.
+- Luồng 010 cần hai service QA riêng cùng chỉ dấu restart. 015 cần người thao tác theo checkpoint. Các ca tạo, sửa, xóa và phân quyền cần fixture, nhãn và endpoint chính thức đã mô tả trong CAM_COMPLETE22.md. Chưa có kết luận Pass/Fail/Blocked từ môi trường.
+- Không còn mục R1–R13 cần sửa trong phạm vi code đã thống nhất. Không có kết luận lỗi sản phẩm từ kiểm tĩnh.
+
+### Đề xuất thêm vào PLAYBOOK
+
+Quy tắc thu thanh bước theo DOM và kiểm tiến độ video đã được cập nhật trong commit bàn giao.
+
+### Việc tiếp theo cho ChatGPT
+
+Cập nhật TONG_HOP_AUTOMATION.md với 36 mã có code, 3 ca có phần đối chứng thủ công và 36 ca Chưa chạy. Giữ ba mục trên trong hồ sơ để đối chứng khi có lịch chạy QA.

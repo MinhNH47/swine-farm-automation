@@ -1,21 +1,18 @@
 package com.nextrobotics.swinefarm.tests.events
 
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Camera as CameraFixture
 import com.google.gson.JsonObject
-import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
-import com.nextrobotics.swinefarm.api.client.MqttEventPublisher
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.api.spec.NavEventSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -33,21 +30,21 @@ abstract class EventsTestSupport : AppTest() {
     protected val detail = EventDetailPage()
     protected val layout = LayoutPage()
     override val captureSessionArtifacts = false
-    private var publisher: MqttEventPublisher? = null
-
-    protected data class CameraFixture(val id: String, val zone: String)
-    protected data class Seed(val marker: String, val camera: CameraFixture, val time: Instant)
+    protected val fixtures = EventFixtures("TCEVT", runId) { tokenOf() }
 
     @AfterEach
-    fun disconnectEventsBroker() {
-        publisher?.close()
-    }
+    fun closeEventFixtures() = fixtures.close()
 
     protected fun openList(step: Int, role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
         checkRole(step, role)
         loginAs(role, waitForSidebar = !mobile)
+        val started = System.nanoTime()
         events.open()
         assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && events.heading(), "Bước $step: mở danh sách AI Events")
+        if (mobile) {
+            assertTrue(layout.waitForMobileMenu() && !navBar.mobileSidebarVisible() &&
+                System.nanoTime() - started <= 10_000_000_000L, "Bước $step: danh sách và header mobile trong 10 giây, sidebar ẩn")
+        }
     }
 
     protected fun checkRole(step: Int, role: Role) {
@@ -78,26 +75,12 @@ abstract class EventsTestSupport : AppTest() {
         checkRole(step, Role.SYSTEM_ADMIN)
         val id = if (secondary) config(step, "SF_TCEVT_CAMERA_2_ID", "Cần camera thứ hai ở khu vực khác")
             else config(step, "SF_CAMERA_ID", "Cần mã camera đã xác minh", "FaceID")
-        val list = CameraApiClient(tokenOf()).use { it.list() }
-        assertEquals(200, list.status, "Bước $step: GET danh sách camera")
-        val camera = CameraListSpec.cameras(list).singleOrNull { it.identity == id }
-            ?: blocked(step, "Cần camera fixture tồn tại duy nhất trong GET /api/cameras")
-        val zone = camera.zone?.takeIf(String::isNotBlank) ?: blocked(step, "Camera fixture phải có khu vực")
-        if (!secondary && id == "FaceID") needs(step, zone == "Office Area", "Camera FaceID phải thuộc Office Area")
-        return CameraFixture(id, zone)
+        return fixtures.verifyCamera(step, id).also { camera ->
+            if (!secondary && id == "FaceID") needs(step, camera.zone == "Office Area", "Camera FaceID phải thuộc Office Area")
+        }
     }
 
-    protected fun broker(step: Int): MqttEventPublisher {
-        publisher?.let { return it }
-        config(step, "SF_MQTT_HOST", "Cần địa chỉ broker của môi trường test")
-        val mqtt = MqttEventPublisher.fromEnv()
-        if (!mqtt.probeConnection()) {
-            mqtt.close()
-            blocked(step, "MQTT CONNECT không thành công, cần broker đang nhận kết nối từ máy test")
-        }
-        publisher = mqtt
-        return mqtt
-    }
+    protected fun broker(step: Int) = fixtures.connect(step)
 
     protected fun publish(
         step: Int,
@@ -107,24 +90,9 @@ abstract class EventsTestSupport : AppTest() {
         type: String = PPE,
         time: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS),
         note: String? = null,
-    ): Seed {
-        val marker = "TCEVT $description $runId"
-        val payload = EventPayload(type, severity, camera.id, camera.zone, marker, time.atZone(TimeText.VN_ZONE).toOffsetDateTime().toString(), note)
-        assertTrue(broker(step).publish(payload), "Bước $step: broker xác nhận MQTT publish")
-        return Seed(marker, camera, time)
-    }
+    ): Seed = fixtures.publish(step, description, camera, severity, type, time, note)
 
-    protected fun seededId(seed: Seed, step: Int, limit: Int = 50): String =
-        EventApiClient(tokenOf()).use { api ->
-            var id: String? = null
-            assertTrue(events.waitUntil(10_000) {
-                val result = api.list(limit)
-                id = NavEventSpec.find(result, seed.marker)?.id
-                    ?: EventResponseSpec.find(result, seed.marker)?.let(EventResponseSpec::id)
-                id != null
-            }, "Bước $step: event của lượt chạy xuất hiện trong API")
-            requiredValue(id, "Bước $step: mã event fixture")
-        }
+    protected fun seededId(seed: Seed, step: Int): String = fixtures.awaitId(step, seed, EventFixtures.Status.NEW)
 
     protected fun expectRows(step: Int, vararg seeds: Seed) {
         seeds.forEach { assertTrue(events.waitForEvent(it.marker), "Bước $step: bảng có dòng ${it.marker}") }
@@ -148,7 +116,7 @@ abstract class EventsTestSupport : AppTest() {
     protected fun serverList(
         step: Int, vararg query: Pair<String, String>, absent: Set<String> = emptySet(), action: () -> Unit,
     ): EventResponseSpec.EventList {
-        val call = requiredValue(events.captureList(query.toMap(), absent, action),
+        val call = requiredValue(events.captureList(query.toMap(), absent, action = action),
             "Bước $step: GET /api/events phải có ${query.toMap()} và bỏ các tham số $absent")
         val response = readList(step, call.result)
         val ids = response.items.map { requiredValue(EventResponseSpec.id(it), "Bước $step: mỗi item có mã") }

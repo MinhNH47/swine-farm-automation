@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.events
 
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Camera as CameraFixture
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
@@ -28,6 +30,9 @@ class EventsActionsTest : EventsTestSupport() {
         val rate = events.falsePositiveRate(false)
         assertTrue(listOf(a, b).all { events.status(it.marker) == NEW }, "Bước 2: hai fixture ở trạng thái New")
         assertEquals(listOf("View Evidence", RESOLVED, MARK_FALSE_POSITIVE), events.rowActionNames(a.marker), "Bước 3: chỉ có mắt, tick, X")
+        val icons = events.actionIconClasses(a.marker)
+        assertTrue(icons.size == 3 && EYE_ICON.containsMatchIn(icons[0]) && CHECK_ICON.containsMatchIn(icons[1]) &&
+            CIRCLE_X_ICON.containsMatchIn(icons[2]), "Bước 3: SVG theo thứ tự mắt, tick và X tròn")
         assertEquals(RESOLVED, events.rowTooltip(a.marker, RESOLVED), "Bước 4: tooltip trên tick")
         val resolveStarted = System.nanoTime()
         changeRow(5, a, RESOLVED)
@@ -242,7 +247,7 @@ class EventsActionsTest : EventsTestSupport() {
     @Test
     @Tag("TCEVT_021")
     @Tag("SecurityPermissionCase")
-    @DisplayName("TCEVT_021 Xác minh Operator xem được danh sách và chi tiết nhưng không đổi được Status, ghi chú; API PATCH bằng token Operator trả 403, token Farm Manager trả 200.")
+    @DisplayName("TCEVT_021 Xác minh Operator xem được danh sách và chi tiết nhưng không thấy các nút đổi Status (icon tick, icon X, 2 nút hàng loạt, nút ở trang chi tiết), không ghi chú được; API PATCH bằng token Operator trả 403, token Farm Manager trả 200.")
     fun TCEVT_021() {
         checkRole(1, Role.OPERATOR)
         checkRole(1, Role.FARM_MANAGER)
@@ -261,10 +266,9 @@ class EventsActionsTest : EventsTestSupport() {
         events.clickViewEvidence(seed.marker)
         assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) &&
             detail.evidenceVisible() && detail.timelineMoments().isNotEmpty(), "Bước 4: đủ nội dung chi tiết")
-        val actions = detail.actionNames()
-        assertTrue(actions.none { it == "Resolve" || it == FALSE_POSITIVE }, "Bước 5: không hiện nút đổi trạng thái")
-        if ("Note" in actions && !detail.actionDisabled("Note")) detail.clickAction("Note")
-        assertTrue(!detail.noteEditorVisible() && detail.statusIs(NEW), "Bước 5: không mở ghi chú, trạng thái New")
+        assertFalse(detail.statusControlsVisible(), "Bước 5: không hiện điều khiển đổi trạng thái")
+        assertFalse(detail.noteCanBeEdited() || detail.noteEditorVisible(), "Bước 5: Operator không có điều khiển sửa ghi chú")
+        assertTrue(detail.statusIs(NEW), "Bước 5: trạng thái New")
         val rejected = EventApiClient(tokenOf(Role.OPERATOR)).use { it.updateStatus(id, RESOLVED) }
         assertEquals(403, rejected.status, "Bước 6: Operator PATCH bị từ chối")
         assertEquals(NEW, EventResponseSpec.status(byId(6, id)), "Bước 6: dữ liệu không đổi")
@@ -292,6 +296,10 @@ class EventsActionsTest : EventsTestSupport() {
         val api = firstPage(5)
         assertTrue(api.items.isEmpty() && api.total == 0, "Bước 5: API danh sách rỗng")
     }
+
+    private val EYE_ICON = Regex("""\b(?:lucide|icon)-eye\b""")
+    private val CHECK_ICON = Regex("""\b(?:lucide|icon)-(?:check|circle-check|check-circle)\b""")
+    private val CIRCLE_X_ICON = Regex("""\b(?:lucide|icon)-(?:circle-x|x-circle)\b""")
 
     private fun assertEventStatus(step: Int, seed: Seed, expected: String) {
         val id = requiredValue(events.rowId(seed.marker), "Bước $step: event fixture")
@@ -324,7 +332,7 @@ class EventsActionsTest : EventsTestSupport() {
 
     private fun assertRestored(step: Int) {
         assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && events.waitUntil {
-            events.hasSelectedFilter(MEDIUM) && events.hasSelectedFilter(SORT_ZONE) && events.count()?.from == 51
+            events.hasSelectedFilter(MEDIUM) && events.hasSelectedEquivalentFilter(SORT_ZONE) && events.count()?.from == 51
         }, "Bước $step: giữ Medium, Zone (A–Z) và trang 2")
     }
 

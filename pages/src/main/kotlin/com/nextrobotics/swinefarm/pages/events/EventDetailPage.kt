@@ -169,6 +169,11 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun placeholderVisible(): Boolean = notes().getByText(EMPTY_NOTE).first().isVisible
     fun placeholderColor() = colorOf(notes().getByText(EMPTY_NOTE).first(), "color")
     fun noteEditorVisible(): Boolean = editor().isVisible
+
+    fun noteControlsBelowEditor(vararg names: String): Boolean {
+        val input = boxOf(editor()) ?: return false
+        return names.all { name -> boxOf(action(name))?.let { it.y >= input.y + input.height - 1 } == true }
+    }
     fun fillNote(text: String) = editor().fill(text)
     fun noteBorderColor() = colorOf(editor(), "border-color")
 
@@ -194,13 +199,77 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
             (values[3] as Number).toInt())
     }
 
+    data class VideoClockFrame(val second: Double, val png: ByteArray)
+
+    /** Pixel lấy trực tiếp từ video giải mã, tách khỏi lớp phủ của ứng dụng. */
+    fun videoClockFrame(crop: List<Double>): VideoClockFrame? {
+        val video = evidence().locator("video").first()
+        if (!video.isVisible) return null
+        val frame = video.evaluate(
+            """(video, [x, y, width, height]) => {
+                if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+                const w = Math.ceil(width * video.videoWidth), h = Math.ceil(height * video.videoHeight);
+                const canvas = document.createElement('canvas');
+                canvas.width = w * 2;
+                canvas.height = h * 2;
+                const context = canvas.getContext('2d');
+                if (!context) return null;
+                try {
+                    context.drawImage(video, x * video.videoWidth, y * video.videoHeight, w, h,
+                        0, 0, canvas.width, canvas.height);
+                    return [video.currentTime, canvas.toDataURL('image/png').split(',')[1]];
+                } catch (error) {
+                    if (error.name === 'SecurityError') return null;
+                    throw error;
+                }
+            }""", crop,
+        ) as? List<*> ?: return null
+        val second = (frame.getOrNull(0) as? Number)?.toDouble() ?: return null
+        val image = frame.getOrNull(1) as? String ?: return null
+        return VideoClockFrame(second, java.util.Base64.getDecoder().decode(image))
+    }
+
     fun timelineLastIsMuted(): Boolean {
         val label = timeline().locator("ol > li").last().locator("h4,p").first()
         return label.isVisible && colorOf(label, "color").isGray
     }
 
-    fun analysisValue(label: String): String? = page.getByText(label, Page.GetByTextOptions().setExact(true))
-        .filter(Locator.FilterOptions().setVisible(true)).first().locator("xpath=following-sibling::*[1]").visibleText()
+    /** Đọc nhãn và giá trị trong cùng khối, từ các cặp DOM riêng biệt đang hiển thị. */
+    fun analysisFields(heading: String, labels: List<String>): Map<String, String>? {
+        val title = page.getByText(heading, Page.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true))
+        if (title.count() != 1) return null
+        val values = title.evaluate(
+            """(title, labels) => {
+                const isVisible = e => e?.getClientRects().length > 0 &&
+                    getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0';
+                const text = e => e.innerText?.trim();
+                for (let section = title.parentElement; section && section !== document.body; section = section.parentElement) {
+                    const rows = labels.map(label => [...section.querySelectorAll('*')].filter(e =>
+                        e.children.length === 0 && text(e) === label && isVisible(e)));
+                    if (rows.some(matches => matches.length !== 1)) continue;
+                    const cells = rows.map(([label]) => {
+                        const next = label.nextElementSibling ?? label.parentElement.nextElementSibling;
+                        return section.contains(next) && isVisible(next) ? next : null;
+                    });
+                    if (cells.some(cell => !cell) || new Set(cells).size !== labels.length) continue;
+                    return cells.map(text);
+                }
+                return null;
+            }""", labels,
+        ) as? List<*> ?: return null
+        return labels.zip(values.map { it as? String ?: return null }).toMap()
+    }
+
+    fun statusControlsVisible(): Boolean = matchingActions(STATUS_ACTIONS).isVisible
+
+    fun noteCanBeEdited(): Boolean = actions().getByRole(
+        AriaRole.BUTTON, Locator.GetByRoleOptions().setName(NOTE_ACTIONS),
+    ).filter(Locator.FilterOptions().setVisible(true)).all().any { it.isEnabled }
+
+    private fun matchingActions(names: Pattern): Locator =
+        actions().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(names))
+            .filter(Locator.FilterOptions().setVisible(true)).first()
 
     fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
         .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
@@ -296,6 +365,8 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     companion object {
         private val RECORDING = Pattern.compile("RECORDING|ĐANG GHI", Pattern.CASE_INSENSITIVE)
+        private val STATUS_ACTIONS = Pattern.compile("^(Resolve|Resolved|False Positive|Mark as False Positive|Reset to New)$", Pattern.CASE_INSENSITIVE)
+        private val NOTE_ACTIONS = Pattern.compile("^(Note|Edit Note|Add Note)$", Pattern.CASE_INSENSITIVE)
         private val EVIDENCE_RESOURCES = setOf("media", "fetch", "xhr", "other")
         private val DURATION = Pattern.compile("Duration|Thời lượng", Pattern.CASE_INSENSITIVE)
         private val TECHNICAL_ERROR = Pattern.compile("TypeError|ReferenceError|Internal Server Error|stack trace", Pattern.CASE_INSENSITIVE)

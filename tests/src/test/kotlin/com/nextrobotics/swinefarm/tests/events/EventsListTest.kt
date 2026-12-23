@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.events
 
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
@@ -53,6 +54,7 @@ class EventsListTest : EventsTestSupport() {
             below(firstFilters.first(), events.metricBoxes().last()), "Bước 4: bộ lọc ở dưới box, theo thứ tự trái sang phải")
         assertTrue(count(5).from == 1 && events.textVisible("Sort by:") && events.hasSelectedFilter(MOST_RECENT),
             "Bước 5: dòng đếm và sắp xếp")
+        assertTrue(COUNT_UNIT_EN.containsMatchIn(events.countLine().orEmpty()), "Bước 5: dòng đếm có đơn vị sự kiện EN")
         val (counter, sort) = events.countAndSortBoxes(MOST_RECENT)
         assertTrue(leftOf(counter, sort), "Bước 5: đếm bên trái, sắp xếp bên phải")
         assertEquals(COLUMNS_EN, events.columns(), "Bước 6: 11 cột theo thứ tự")
@@ -66,8 +68,8 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(events.rowHasDetection(0, seed.marker), "Bước 6: fixture ở dòng đầu")
         assertTrue(events.bulkLabelVisible() && events.bulkActionsStayDisabled(), "Bước 7: thanh thao tác hàng loạt mờ")
         assertActivePage(7, 1)
-        assertTrue(events.paging("First page").disabled && events.paging("Previous").disabled &&
-            events.hasButton("Next") && events.hasButton("Last page"), "Bước 7: điều khiển phân trang")
+        assertTrue(listOf("First page", "Previous").map(events::paging).all { it.disabled && it.opacity < 1 } &&
+            events.hasButton("Next") && events.hasButton("Last page"), "Bước 7: nút đầu và trước mờ, có nút tiếp và cuối")
         val (bulk, pagination) = events.footerBoxes(RESOLVE_SELECTED, "First page")
         assertTrue(leftOf(bulk, pagination), "Bước 7: thao tác hàng loạt ở trái, phân trang ở phải")
         val list = firstPage(8)
@@ -147,7 +149,7 @@ class EventsListTest : EventsTestSupport() {
     @Test
     @Tag("TCEVT_003")
     @Tag("HappyCase")
-    @DisplayName("TCEVT_003 Đếm Critical và High, ẩn Low, đối chiếu các box theo giờ và camera")
+    @DisplayName("TCEVT_003 Xác minh cách đếm 4 box theo bộ lọc đang chọn: \"New Events\" gồm Critical, High, Medium còn New; box \"Critical\" đếm Critical và High mọi Status; \"Medium\" đếm mọi Status; event Low không hiện trong danh sách và không vào box; đổi bộ lọc thì box đổi theo.")
     fun TCEVT_003() {
         isolatedFeed(2)
         val camera = camera(2)
@@ -157,9 +159,9 @@ class EventsListTest : EventsTestSupport() {
         val (n, c, mediumCount) = metricNumbers(1)
         val rate = events.falsePositiveRate(false)
         val original = events.documentIdentity()
-        val seeds = SEVERITIES.map { publish(2, "box ${it.lowercase()}", camera, it) }
-        val visible = seeds.dropLast(1)
+        val visible = SEVERITIES.dropLast(1).map { publish(2, "box ${it.lowercase()}", camera, it) }
         val started = System.nanoTime()
+        val seeds = visible + publish(2, "box low", camera, LOW)
         awaitMetrics(3, started) { values ->
             values.take(3).map { it.filter(Char::isDigit).toIntOrNull() } == listOf(n + 3, c + 2, mediumCount + 1) &&
                 values.lastOrNull() == rate && visible.all { events.hasDetection(it.marker) }
@@ -172,11 +174,14 @@ class EventsListTest : EventsTestSupport() {
         }
         events.toggleFilters(FILTER)
         serverList(6) { events.selectFilter(ALL_TIME, LAST_HOUR) }
-        val captured = requiredValue(events.captureList(mapOf("camera" to camera.id), emptySet()) {
+        val filterAt = Instant.now()
+        val captured = requiredValue(events.captureList(mapOf("camera" to camera.id), emptySet(), requireSummary = true) {
             events.selectFilter(ALL_CAMERAS, camera.id)
         }, "Bước 6: thiếu GET danh sách theo camera")
-        val filters = captured.query.filterKeys { it in ACTIVE_FILTER_QUERY }.mapValues { it.value.single() }
-        assertTrue(filters.keys.any { it in TIME_KEYS }, "Bước 6: thiếu bộ lọc thời gian")
+        val filters = captured.query.filterKeys { it in ACTIVE_FILTER_QUERY }
+            .mapValues { (key, values) -> requiredValue(values.singleOrNull(), "Bước 6: tham số $key có đúng một giá trị") }
+        assertTrue(filters.keys.any { it in TIME_KEYS } && events.hasSelectedEquivalentFilter(LAST_HOUR) &&
+            events.hasSelectedFilter(camera.id), "Bước 6: chọn Last hour và camera, request có cả hai bộ lọc")
         val page = readList(6, captured.result)
         assertTrue(events.waitUntil { events.rows().map { it.id } == page.items.map(EventResponseSpec::id) },
             "Bước 6: bảng khớp danh sách đã lọc")
@@ -185,26 +190,37 @@ class EventsListTest : EventsTestSupport() {
         val now = Instant.now()
         assertTrue(rows.isNotEmpty() && rows.all {
             EventResponseSpec.camera(it) == camera.id && EventResponseSpec.severity(it) in SEVERITIES.dropLast(1) &&
-                EventResponseSpec.time(it)?.let { time -> time in now.minusSeconds(3600)..now } == true
+                EventResponseSpec.time(it)?.let { time -> time in filterAt.minusSeconds(3602)..now.plusSeconds(2) } == true
         }, "Bước 6: camera đã chọn trong một giờ, không có Low")
         val expected = listOf(rows.count { EventResponseSpec.status(it) == NEW },
             rows.count { EventResponseSpec.severity(it) in setOf(CRITICAL, HIGH) },
             rows.count { EventResponseSpec.severity(it) == MEDIUM })
         assertEquals(expected, metricNumbers(7), "Bước 7: box theo toàn bộ kết quả lọc")
+        val statuses = rows.map { requiredValue(EventResponseSpec.status(it), "Bước 7: trạng thái event trong kết quả") }
+        val closed = statuses.count { it == RESOLVED || it == FALSE_POSITIVE }
+        val expectedRate = if (closed == 0) "—" else String.format(
+            Locale.ROOT, "%.1f%%", 100.0 * statuses.count { it == FALSE_POSITIVE } / closed,
+        )
+        assertEquals(expectedRate, events.falsePositiveRate(false), "Bước 7: tỷ lệ báo động giả theo kết quả lọc")
+        val browserResponse = requiredValue(captured.summary, "Bước 7: GET summary từ UI có cùng điều kiện lọc")
+        assertEquals(200, browserResponse.status, "Bước 7: GET summary theo bộ lọc")
         val stats = summary(8, filters)
+        assertEquals(stats, EventResponseSpec.summary(browserResponse), "Bước 8: summary từ UI và GET đối chứng")
         assertEquals(expected, listOf(stats.newEvents, stats.criticalEvents, stats.warningEvents), "Bước 8: tổng API")
     }
 
     @Test
     @Tag("TCEVT_004")
     @Tag("EdgeCase")
-    @DisplayName("TCEVT_004 Xác minh \"False Positive Rate\" = số False Positive / (Resolved + False Positive), 1 chữ số thập phân, cập nhật khi đổi Status.")
+    @DisplayName("TCEVT_004 Xác minh \"False Positive Rate\" = số False Positive / (Resolved + False Positive), tính trên khoảng thời gian đang lọc, 1 chữ số thập phân, cập nhật khi đổi Status.")
     fun TCEVT_004() {
         isolatedFeed(1)
         val camera = camera(1)
         val seeds = (1..3).map { publish(1, "fp $it", camera, type = DISINFECTION) }
         openList(2)
         expectRows(2, *seeds.toTypedArray())
+        events.toggleFilters(FILTER)
+        assertTrue(events.hasSelectedEquivalentFilter(ALL_TIME), "Bước 2: giữ khoảng thời gian All time")
         assertTrue(seeds.all { events.status(it.marker) == NEW }, "Bước 2: ba fixture ở trạng thái New")
         val resolved = list(3, "status" to RESOLVED, "limit" to 1).total
         val falsePositive = list(3, "status" to FALSE_POSITIVE, "limit" to 1).total
@@ -252,7 +268,8 @@ class EventsListTest : EventsTestSupport() {
         compareTable(8, falsePositive)
         serverList(9, "status" to NEW) { events.selectFilter(ALL_STATUS, NEW) }
         confirmMatches(9, seeds, listOf(seeds.first(), seeds[2]))
-        assertTrue(events.rows().all { it.values[8] == NEW }, "Bước 9: bảng chỉ có New")
+        assertTrue(events.rows().all { it.values[8] == NEW && it.values[2] in SEVERITIES.dropLast(1) },
+            "Bước 9: bảng chỉ có New và không có dòng Low")
     }
 
     @Test
@@ -306,6 +323,7 @@ class EventsListTest : EventsTestSupport() {
             publish(1, "ket hop 3", b, CRITICAL), publish(1, "ket hop 4", b),
         )
         openList(2)
+        expectRows(2, *seeds.toTypedArray())
         events.toggleFilters(FILTER)
         assertTrue(events.hasSelectedFilter(ALL_TYPES), "Bước 2: hàng nâng cao mở")
         serverList(3, "eventType" to PPE) { events.selectFilter(ALL_TYPES, PPE) }
@@ -370,11 +388,11 @@ class EventsListTest : EventsTestSupport() {
         serverList(3, "zone" to zone) { events.selectFilter(ALL_ZONES, zone) }
         serverList(3, "camera" to camera.id) { events.selectFilter(ALL_CAMERAS, camera.id) }
         serverList(3) { events.selectFilter(ALL_TIME, LAST_WEEK) }
-        assertTrue(listOf(MEDIUM, NEW, PPE, zone, camera.id, LAST_WEEK).all(events::hasSelectedFilter),
+        assertTrue(listOf(MEDIUM, NEW, PPE, zone, camera.id, LAST_WEEK).all(events::hasSelectedEquivalentFilter),
             "Bước 3: đủ sáu bộ lọc")
         serverList(4, "offset" to "0", absent = ACTIVE_FILTER_QUERY) { events.resetFilters(RESET) }
         assertTrue(listOf(ALL_SEVERITY, ALL_STATUS, ALL_TYPES, ALL_ZONES, ALL_CAMERAS, ALL_TIME, MOST_RECENT)
-            .all(events::hasSelectedFilter), "Bước 5: tất cả điều kiện mặc định")
+            .all(events::hasSelectedEquivalentFilter), "Bước 5: tất cả điều kiện mặc định")
         assertActivePage(5, 1)
         val api = firstPage(6)
         assertEquals(50, api.items.size, "Bước 6: 50 phần tử trang 1")
@@ -431,6 +449,12 @@ class EventsListTest : EventsTestSupport() {
         seeds.reversed().forEachIndexed { i, seed ->
             assertTrue(events.rowHasDetection(i, seed.marker), "Bước 3: ba bản ghi mới theo đúng thứ tự")
         }
+        val recent = list(3, "limit" to 50, "offset" to 0, "sort" to "recent")
+        compareTable(3, recent)
+        val times = allServerItems(3, "sort" to "recent").map {
+            requiredValue(EventResponseSpec.time(it), "Bước 3: thời điểm phát hiện để kiểm Most recent")
+        }
+        assertEquals(times.sortedDescending(), times, "Bước 3: toàn bộ kết quả mới nhất đứng trước")
         serverList(4, "sort" to "severity", "offset" to "0") { events.selectFilter(MOST_RECENT, SORT_SEVERITY) }
         assertSeverityOrder(4, events.rowSeverities())
         assertSeverityOrder(4, allServerItems(4, "sort" to "severity").map { requiredValue(EventResponseSpec.severity(it), "Bước 4: item có severity") })
@@ -454,7 +478,9 @@ class EventsListTest : EventsTestSupport() {
         val critical = serverList(9, "severity" to CRITICAL, "offset" to "0") { events.selectFilter(ALL_SEVERITY, CRITICAL) }
         assertTrue(critical.items.isNotEmpty() && critical.items.all { EventResponseSpec.severity(it) == CRITICAL },
             "Bước 9: API chỉ trả event Critical")
-        assertEquals(EventsPage.Count(1, minOf(50, critical.total), critical.total), count(9), "Bước 9: đếm theo lọc")
+        val allCritical = allServerItems(9, "severity" to CRITICAL, "sort" to "camera")
+        assertTrue(allCritical.all { EventResponseSpec.severity(it) == CRITICAL }, "Bước 9: toàn kết quả chỉ có Critical")
+        assertEquals(EventsPage.Count(1, minOf(50, allCritical.size), allCritical.size), count(9), "Bước 9: đếm theo lọc")
     }
 
     @Test
@@ -476,6 +502,7 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(events.cameraHasIcon(first.marker) && events.rows().single { it.code == code }.values[5] == camera.id &&
             events.hasDetection(first.marker), "Bước 4: icon camera, mã camera và mô tả")
         assertEquals(TimeText.vietnamLines(first.time), events.timeLines(first.marker), "Bước 4: ngày và giờ Việt Nam đúng hai dòng")
+        assertTrue(events.timeUsesSecondaryStyle(first.marker), "Bước 4: giờ ở dòng dưới có kiểu chữ phụ")
         assertEquals(LONG_NOTE.lines().take(2), events.noteLines(first.marker), "Bước 5: hiển thị tối đa hai dòng ghi chú")
         assertEquals(listOf("—"), events.noteLines(second.marker), "Bước 5: ghi chú trống")
         val data = byId(6, seededId(first, 6))
@@ -528,6 +555,7 @@ class EventsListTest : EventsTestSupport() {
     }
 
     companion object {
+        private val COUNT_UNIT_EN = Regex("""\d[\d,. ]*\s+[A-Za-z]+(?:\s+[A-Za-z]+)*$""")
         private const val LAST_WEEK = "Last 7 days"
         private val TIME_KEYS = setOf("timeRange", "from", "startTime")
         private const val SUBTITLE_EN = "Review, assign, and manage AI-detected incidents"

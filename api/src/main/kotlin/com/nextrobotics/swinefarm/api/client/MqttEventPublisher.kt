@@ -4,6 +4,8 @@ import com.google.gson.Gson
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt5.Mqtt5BlockingClient
 import com.hivemq.client.mqtt.mqtt5.Mqtt5Client
+import com.hivemq.client.mqtt.mqtt5.message.publish.Mqtt5PublishResult
+import com.hivemq.client.mqtt.mqtt5.message.publish.puback.Mqtt5PubAckReasonCode
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.RunId
 import com.nextrobotics.swinefarm.data.model.EventPayload
@@ -39,12 +41,16 @@ class MqttEventPublisher(
     /** Gửi [payload]; true khi broker nhận (PUBACK), false khi lỗi kết nối hoặc gửi. */
     fun publish(payload: EventPayload): Boolean =
         runCatching {
-            connected().publishWith()
+            val result = connected().publishWith()
                 .topic(topic)
                 .qos(MqttQos.AT_LEAST_ONCE)
                 .retain(false)
                 .payload(gson.toJson(payload).toByteArray(Charsets.UTF_8))
                 .send()
+            check(result.error.isEmpty &&
+                (result as? Mqtt5PublishResult.Mqtt5Qos1Result)?.pubAck?.reasonCode == Mqtt5PubAckReasonCode.SUCCESS) {
+                "Broker không xác nhận delivery QoS 1"
+            }
             log.debug("MQTT {} ← {}", topic, payload.detectedObject)
         }.onFailure { log.warn("Không gửi được event MQTT: {}", it.javaClass.simpleName) }.isSuccess
 

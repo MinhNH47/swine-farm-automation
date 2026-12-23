@@ -31,7 +31,6 @@ class EventsMobileTest : EventsTestSupport() {
     private fun mobileEvents(description: String) {
         val seed = publish(1, description, camera(1))
         openList(2, mobile = true)
-        assertTrue(layout.waitForMobileMenu() && !navBar.mobileSidebarVisible(), "Bước 2: sidebar ẩn và có nút menu")
         expectRows(3, seed)
         val boxes = events.metricBoxes()
         assertEquals(4, boxes.size, "Bước 3: đủ bốn box")

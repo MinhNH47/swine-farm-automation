@@ -63,7 +63,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–025` | 25 | `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCDASH · Dashboard | `TCDASH_001–041` | 41 | `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
-| TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f` | Có |
+| TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f`. [Rà assertion và fixture 23/12](handoff/EVT_ASSERTIONS22.md) trên `fix/tcevt-assertions22`, từ `456a521`. Lượt code QA **3 / 5 / 0 / 26** theo kết quả chạy mới nhất và kiểm cục bộ 2 probe đạt | Có tại `c538d4f`, bản rà assertion ở nhánh riêng |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Có |

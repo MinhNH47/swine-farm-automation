@@ -233,6 +233,10 @@ Nhánh fix/lang21 bổ sung TCLANG_025 và kiểm tooltip TCLANG_016. Dry-run th
 ### TCEVT 22/12/2026 sau 14 giờ 18
 Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân tích AI và clip tối đa 15 giây. Đọc lại 34 ca, dry-run thu 34, chưa chạy QA. EVT22.md ghi fixture và giới hạn đối chiếu giờ trong hình 027.
 
+### TCEVT 23/12/2026 · fix/tcevt-assertions22
+
+Đối chiếu A193:I226 từng ca. Bổ sung DOM phân tích AI, giờ từ pixel video, fixture 179/181 ngày và đối chứng New, cùng helper MQTT dùng cho TCEVT và TCWALL. Hai probe QA chỉ đọc thấy PPE Critical thiếu giá trị độ tin cậy dạng số, summary dùng khóa critical và medium. Probe Chromium offline xác nhận đọc khối thông tin đúng và trích pixel không lẫn DOM overlay. Kết quả lượt chạy, các lệch Expected và điều kiện mở lại các ca Blocked nằm trong [bàn giao EVT](handoff/EVT_ASSERTIONS22.md).
+
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 
 22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.

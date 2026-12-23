@@ -7,6 +7,7 @@ import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import com.nextrobotics.swinefarm.pages.common.readMetricValue
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
@@ -75,7 +76,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         page.getByRole(AriaRole.COLUMNHEADER, Page.GetByRoleOptions().setName(heading).setExact(true)).isVisible
 
     fun filterOptions(label: String): List<String> {
-        val select = selectWithOption(label)
+        val select = selectWithOption(label, equivalent = true)
         select.click()
         return try {
             select.locator("option").allTextContents().map(String::trim)
@@ -84,8 +85,19 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
+    /** Khoanh đúng dropdown và thao tác theo ý nghĩa của nhãn. Các kiểm chữ vẫn đọc nhãn gốc. */
     fun selectFilter(placeholder: String, label: String) {
-        selectWithOption(placeholder).selectOption(SelectOption().setLabel(label))
+        val select = selectWithOption(placeholder, equivalent = true)
+        check(appears(select)) { "Không thấy dropdown có nhãn $placeholder" }
+        val option = select.locator("option").allTextContents().map(String::trim)
+            .singleOrNull { optionPattern(label).matcher(it).matches() }
+            ?: throw IllegalStateException("Không tìm thấy đúng một lựa chọn $label trong $placeholder")
+        select.selectOption(SelectOption().setLabel(option))
+    }
+
+    fun hasSelectedEquivalentFilter(label: String): Boolean {
+        val select = selectWithOption(label, equivalent = true)
+        return select.isVisible && optionPattern(label).matcher(select.locator("option:checked").innerText().trim()).matches()
     }
 
     fun toggleFilters(label: String) = filterButton(label).click()
@@ -169,10 +181,17 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun status(detection: String): String? = columnLines(rowForDetection(detection), STATUS).singleOrNull()
 
-    private fun selectWithOption(label: String): Locator =
-        page.locator("select:visible").filter(Locator.FilterOptions().setHas(
-            page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label).setExact(true).setIncludeHidden(true)),
-        )).first()
+    private fun selectWithOption(label: String, equivalent: Boolean = false): Locator {
+        val options = Page.GetByRoleOptions().setIncludeHidden(true)
+        if (equivalent) options.setName(optionPattern(label)) else options.setName(label).setExact(true)
+        return page.locator("select:visible")
+            .filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.OPTION, options))).first()
+    }
+
+    private fun optionPattern(label: String): Pattern = Pattern.compile(
+        "^" + label.split('-', '–').joinToString("[-–]") { TextMatch.escape(it) } + "$",
+        Pattern.CASE_INSENSITIVE,
+    )
 
     /** null means the list did not finish loading or pagination failed. */
     fun scanNewestRows(matches: (List<String>, Row) -> Boolean): Boolean? {
@@ -345,7 +364,11 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     data class Count(val from: Int, val to: Int, val total: Int)
     data class Metric(val label: String, val value: String, val icon: Boolean, val color: CssColor.Rgba)
     data class Row(val id: String, val code: String, val values: List<String>)
-    data class ListResponse(val query: Map<String, List<String>>, val result: com.nextrobotics.swinefarm.core.base.ApiResult)
+    data class ListResponse(
+        val query: Map<String, List<String>>,
+        val result: com.nextrobotics.swinefarm.core.base.ApiResult,
+        val summary: com.nextrobotics.swinefarm.core.base.ApiResult? = null,
+    )
 
     fun heading(vietnamese: Boolean = false): Boolean = appears(
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(
@@ -456,10 +479,17 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun movePointerOffFilters() = page.mouse().move(0.0, 0.0)
 
-    fun captureList(expected: Map<String, String>, absent: Set<String>, action: () -> Unit): ListResponse? {
+    fun captureList(
+        expected: Map<String, String>, absent: Set<String>, requireSummary: Boolean = false, action: () -> Unit,
+    ): ListResponse? {
         var response: com.microsoft.playwright.Response? = null
         val requested = mutableSetOf<com.microsoft.playwright.Request>()
+        val summaryRequests = mutableSetOf<com.microsoft.playwright.Request>()
+        val summaryResponses = mutableListOf<com.microsoft.playwright.Response>()
         val start = java.util.function.Consumer<com.microsoft.playwright.Request> { request ->
+            if (requireSummary && request.method() == "GET" && apiPath(request.url()) == "/api/events/summary") {
+                summaryRequests.add(request)
+            }
             if (request.method() == "GET" && apiPath(request.url()) == "/api/events") {
                 val query = listQuery(request.url())
                 if (expected.all { (key, value) -> query[key] == listOf(value) } && absent.none(query::containsKey)) {
@@ -469,6 +499,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         }
         val finished = java.util.function.Consumer<com.microsoft.playwright.Response> {
             if (it.request() in requested && response == null) response = it
+            if (it.request() in summaryRequests) summaryResponses.add(it)
         }
         page.onRequest(start)
         page.onResponse(finished)
@@ -476,8 +507,17 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             action()
             if (!waitUntil(5_000) { response != null }) return null
             val received = response ?: return null
-            return ListResponse(listQuery(received.url()),
-                com.nextrobotics.swinefarm.core.base.ApiResult(received.status(), received.text()))
+            val query = listQuery(received.url())
+            var summary: com.microsoft.playwright.Response? = null
+            if (requireSummary) {
+                val filters = query - LIST_CONTROLS
+                waitUntil(5_000) {
+                    summary = summaryResponses.firstOrNull { listQuery(it.url()) == filters }
+                    summary != null
+                }
+            }
+            return ListResponse(query, com.nextrobotics.swinefarm.core.base.ApiResult(received.status(), received.text()),
+                summary?.let { com.nextrobotics.swinefarm.core.base.ApiResult(it.status(), it.text()) })
         } finally {
             page.offRequest(start)
             page.offResponse(finished)
@@ -515,6 +555,23 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun bulkState(name: String): ButtonState = stateOf(bulkButton(name))
     fun bulkChange(name: String) = bulkButton(name).click()
+
+    fun timeUsesSecondaryStyle(marker: String): Boolean = column(rowForDetection(marker), TIME)?.evaluate(
+        """cell => {
+            const labels = [...cell.querySelectorAll('*')].filter(e => e.children.length === 0 && e.getClientRects().length);
+            const date = labels.find(e => /^\d{2}\/\d{2}\/\d{4}$/.test(e.innerText.trim()));
+            const time = labels.find(e => /^\d{2}:\d{2}:\d{2}$/.test(e.innerText.trim()));
+            if (!date || !time || time.getBoundingClientRect().top <= date.getBoundingClientRect().top) return false;
+            const dateStyle = getComputedStyle(date), timeStyle = getComputedStyle(time);
+            return parseFloat(timeStyle.fontSize) < parseFloat(dateStyle.fontSize) ||
+                (parseFloat(timeStyle.fontSize) <= parseFloat(dateStyle.fontSize) && timeStyle.color !== dateStyle.color);
+        }""",
+    ) == true
+
+    fun actionIconClasses(marker: String): List<String> =
+        column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button:visible svg, a:visible svg")
+            ?.evaluateAll("els => els.map(e => e.getAttribute('class') || '')")
+            .let { it as? List<*> }.orEmpty().map { it.toString() }
 
     fun rowActionNames(marker: String): List<String> =
         column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button,a")?.evaluateAll(
@@ -612,6 +669,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private val BULK_LABEL = Pattern.compile("^Bulk(?: actions?)?:?$", Pattern.CASE_INSENSITIVE)
         private val SELECTION_COUNTER = Pattern.compile("""·\s*(\d+)\s+(?:selected|đã chọn)""", Pattern.CASE_INSENSITIVE)
         private val PAGE_NUMBER = Pattern.compile("^\\d+$")
+        private val LIST_CONTROLS = setOf("limit", "offset", "sort", "sortBy", "sortOrder")
         private val LIST_QUERY = setOf("limit", "offset", "severity", "status", "eventType", "zone", "camera", "cameraId",
             "sort", "sortBy", "sortOrder", "from", "to", "startTime", "endTime", "timeRange")
 

@@ -142,8 +142,8 @@ class CameraWallAlertTest : CameraFlowSupport() {
         val critical = seed(ppe, PPE_EVENT, CRITICAL, "mqtt 3", 5)
         AutoCloseable { cleanSeeds(listOf(medium, high, critical)) }.use {
             publish(medium, 3)
-            awaitSeed(medium, 3)
             keepState(4) { state(initial, ppe, false) }
+            awaitSeed(medium, 4)
 
             val sent = publish(high, 5)
             publish(critical, 5)
@@ -243,8 +243,8 @@ class CameraWallAlertTest : CameraFlowSupport() {
             }, "Bước 6: phiên đếm ghi nhận heo và dịch vụ trả kết quả Low mới đúng camera/mã lô")
 
             publish(offline, 7)
-            awaitSeed(offline, 7)
             keepState(8) { state(initial, pig, false) && wall.tileBadge(pig.name, pig.zone) == LIVE }
+            awaitSeed(offline, 8)
             assertNoApiAlerts(9, targets)
             resetOwnedPig(activePath, pig, batch, resetLabel)
             assertTrue(activePig(activePath, pig, 10) == null, "Bước 10: phiên của lượt đã hủy")

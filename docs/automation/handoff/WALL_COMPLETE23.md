@@ -74,3 +74,5 @@ gradlew.bat :tests:test -PincludeTags=TCWALL
 | R7 | Có | Chờ ingest giới hạn cho từng payload đã gửi, xác nhận danh tính rồi mới dọn. Ghi cần dev xác minh nếu thiếu bằng chứng sau thời hạn. |
 | R8 | Có | 010 chấp nhận pipeline đếm đã gán trước Start. Phiên thực và bộ đếm được xác minh sau thao tác. |
 | R9 | Có | 011 kiểm riêng đúng tên và khu vực ở góc trái. 016/017 kiểm bề ngang mọi ô và box ở hai chiều. |
+| R5 bổ sung | Có | 014 từ chối mã thuộc cấu hình camera chung, camera chỉnh sửa TCCAM và camera PPE/Face/xe/đếm trước khi gửi yêu cầu thao tác vật lý. |
+| R10 | Có | 009 và 010 bắt đầu quan sát không Alert ngay sau khi publish, rồi đọc lại backend để xác nhận đã có event đúng fixture. |

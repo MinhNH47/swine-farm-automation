@@ -42,12 +42,14 @@ abstract class BaseApiClient(
     }
 
     protected fun patch(path: String, body: Any): ApiResult {
-        val options = RequestOptions.create().setHeader("Content-Type", "application/json").setData(gson.toJson(body))
+        val options = RequestOptions.create().setHeader("Content-Type", "application/json")
+            .setData(if (body is String) body else gson.toJson(body))
         return send("PATCH", path) { ctx -> ctx.patch(path, authorize(options)) }
     }
 
     protected fun put(path: String, body: Any): ApiResult {
-        val options = RequestOptions.create().setHeader("Content-Type", "application/json").setData(gson.toJson(body))
+        val options = RequestOptions.create().setHeader("Content-Type", "application/json")
+            .setData(if (body is String) body else gson.toJson(body))
         return send("PUT", path) { ctx -> ctx.put(path, authorize(options)) }
     }
 

@@ -12,7 +12,7 @@ import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near

@@ -7,7 +7,6 @@ import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.BaseTest
 import com.nextrobotics.swinefarm.core.base.BasePage
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
 import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant

@@ -82,11 +82,11 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-050] Chỉ kiểm tên trường JSON literal khi Expected nêu tên trường. Với kênh NVR ở TCCAM_005, đối chiếu giá trị đọc được với fixture và nhãn UI rồi ghi đường dẫn trường đã đọc. Kiểm cục bộ các tên trường kênh tương thích đạt ngày 08/12/2026. Web test còn chờ NVR đủ điều kiện.
 
-- [PB-059] Các luồng thêm và phân quyền có thao tác ghi dùng camera RTSP QA chưa đăng ký, mã riêng và origin khớp cấu hình QA. Dọn theo đúng mã/IP sau ca. Với sửa camera riêng, lưu trạng thái gốc để hoàn nguyên ngay khi luồng chính lỗi. Dùng cùng phiên UI cho API, tắt capture khi xử lý thông tin xác thực. Cổng thêm mới chỉ mở khi cả hai kiểm tra đạt. Phạm vi CAM_COMPLETE22, kiểm code và compile ngày 22/12/2026.
+- [PB-065] Các luồng thêm và phân quyền có thao tác ghi dùng camera RTSP QA chưa đăng ký, mã riêng và origin khớp cấu hình QA. Dọn theo đúng mã/IP sau ca. Với sửa camera riêng, lưu trạng thái gốc để hoàn nguyên ngay khi luồng chính lỗi. Dùng cùng phiên UI cho API, tắt capture khi xử lý thông tin xác thực. Cổng thêm mới chỉ mở khi cả hai kiểm tra đạt. Phạm vi CAM_COMPLETE22, kiểm code và compile ngày 22/12/2026.
 
-- [PB-060] Đăng ký hoàn nguyên trước lần ghi đầu, kể cả lưu giá trị trống để kiểm dữ liệu cũ. Chỉ xác nhận camera fixture đã mất qua danh sách API đúng schema và đủ phạm vi. So kết quả xác thực và luồng theo tên hai dòng tóm tắt riêng vì cùng trạng thái có thể dùng cùng nhãn. Xác minh restart bằng chỉ dấu vòng đời của chính service. Phạm vi review CAM_COMPLETE22 ngày 22/12/2026.
+- [PB-066] Đăng ký hoàn nguyên trước lần ghi đầu, kể cả lưu giá trị trống để kiểm dữ liệu cũ. Chỉ xác nhận camera fixture đã mất qua danh sách API đúng schema và đủ phạm vi. So kết quả xác thực và luồng theo tên hai dòng tóm tắt riêng vì cùng trạng thái có thể dùng cùng nhãn. Xác minh restart bằng chỉ dấu vòng đời của chính service. Phạm vi review CAM_COMPLETE22 ngày 22/12/2026.
 
-- [PB-061] Đọc các bước wizard theo thứ tự DOM của thanh bước. Đọc màu nét trên SVG tick và màu chữ trên nhãn theo từng Expected. Khi xác minh Camera Wall phục hồi, kiểm video đã giải mã với vị trí phát tăng, nhãn và chấm trạng thái của đúng camera trong cùng deadline. Phạm vi review CAM_COMPLETE22 ngày 23/12/2026.
+- [PB-067] Đọc các bước wizard theo thứ tự DOM của thanh bước. Đọc màu nét trên SVG tick và màu chữ trên nhãn theo từng Expected. Khi xác minh Camera Wall phục hồi, kiểm video đã giải mã với vị trí phát tăng, nhãn và chấm trạng thái của đúng camera trong cùng deadline. Phạm vi review CAM_COMPLETE22 ngày 23/12/2026.
 
 ## Điện thoại
 
@@ -164,3 +164,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-060] TC lỗi khi web mất kết nối giữa chừng thì báo lỗi kết nối qua `BaseTest` và `ServerCheck`. Test không tự bắt lỗi mạng. Phạm vi mọi class kế thừa `BaseTest`. TCINS dùng hai trại thì chỉ kiểm lại trại mở gần nhất, vì TCINS_011 cố ý ngắt TC1. Kiểm bằng máy chủ giả trong `ServerCheckTest` ngày 22/12/2026, chưa thử với web ngắt thật.
 
 - [PB-061] Kiểm kết nối bằng Java `HttpClient` tới địa chỉ `http` thì đặt HTTP/1.1. Mặc định HTTP/2 gửi kèm `Upgrade: h2c`, web test không trả lời nên bị báo nhầm là mất kết nối. Phạm vi `ServerCheck`. Đo trên web test ngày 22/12/2026.
+
+- [PB-062] TC đổi cấu hình dùng chung (thời gian, vùng, pipeline) thì đăng ký bước trả lại bằng `onTeardown` trước khi bấm Save hay Start, rồi đọc lại API để xác nhận. Pipeline đang khởi động vẫn trả "chưa chạy", nên bấm Start qua `issueStart` để teardown theo dõi hết thời gian khởi động. Khu vực đang chạy từ trước thì Blocked, không tắt hộ. Không có cách trả lại chính xác thì dừng ngay ở bước 1. Phạm vi TCVEH 006–010, 019, 023, 024, 051, 052. Viết ngày 22/12/2026, chưa chạy trên web.
+
+- [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.
+
+- [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Phạm vi TCVEH_003, 013–020, 028. Viết ngày 22/12/2026, chưa chạy trên web.

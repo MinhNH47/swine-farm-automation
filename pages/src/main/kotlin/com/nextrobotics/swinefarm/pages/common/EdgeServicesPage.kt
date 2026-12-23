@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.pages.common
 
-import com.microsoft.playwright.Download
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
@@ -8,8 +7,6 @@ import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
-import java.nio.file.Files
-import java.util.function.Consumer
 import java.util.regex.Pattern
 
 class EdgeServicesPage : BasePage() {
@@ -125,25 +122,14 @@ class EdgeServicesPage : BasePage() {
     }
 
     fun inspectLogDownload(inspect: (Int, Boolean, String) -> Unit) {
-        val downloads = mutableSetOf<Download>()
-        val listener = Consumer<Download> { downloads += it }
-        page.onDownload(listener)
-        try {
-            val download = try {
-                page.waitForDownload { downloadButton().click() }
-            } catch (_: PlaywrightException) {
-                error("Không nhận được tệp nhật ký")
-            }
-            downloads += download
-            val content = runCatching { Files.readString(download.path(), Charsets.UTF_8) }
-                .getOrElse { error("Không đọc được tệp nhật ký") }
-            waitUntil(700) { downloads.size > 1 }
-            inspect(downloads.size, download.suggestedFilename().endsWith(".log", ignoreCase = true), content)
-        } finally {
-            page.offDownload(listener)
-            val deleted = downloads.map { download -> runCatching { download.delete() }.isSuccess }
-            check(deleted.all { it }) { "Không xóa được một hoặc nhiều tệp nhật ký tạm" }
+        // Lỗi gốc của Playwright có thể kèm đường dẫn hoặc nội dung nên không đưa vào báo cáo (PB-051).
+        val files = try {
+            collectDownloads { downloadButton().click() }
+        } catch (_: PlaywrightException) {
+            error("Không đọc được tệp nhật ký")
         }
+        val file = files.firstOrNull() ?: error("Không nhận được tệp nhật ký")
+        inspect(files.size, file.name.endsWith(".log", ignoreCase = true), file.text())
     }
 
     fun dialogWarningColors(text: String): Triple<CssColor.Rgba, CssColor.Rgba, CssColor.Rgba> {

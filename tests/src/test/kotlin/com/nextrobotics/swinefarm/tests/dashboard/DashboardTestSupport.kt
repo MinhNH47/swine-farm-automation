@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
-import com.nextrobotics.swinefarm.tests.installation.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate

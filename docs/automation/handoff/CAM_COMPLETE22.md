@@ -4,6 +4,8 @@
 
 Đọc Review UI v2 các tab 02–07 theo mục Camera Management. Dòng 188 của tab 06 chốt SRS v0.1 ngày 22/12. Dòng 189–1000 còn trống ở phạm vi kiểm. SRS mới yêu cầu chỉ System Admin xóa, phát hiện mất kết nối tối đa 30 giây, kết nối lại tối đa 60 giây và chỉ thêm khi cả hai kiểm tra đạt. Ghi chú CAM-ADD ở tab 05 còn nội dung cũ về nút xác nhận. Áp dụng Steps và Expected live ở TCCAM_024, 026 và 027. CAM-EDIT-10 và các bước lưu trong TCCAM_030/031 vẫn giữ quy tắc của luồng sửa. [Review UI v2, dòng 188](https://docs.google.com/spreadsheets/d/1x6wKIhc7amTOrJJ3SVrFkrRNihgWTs6sYlvKcYGXW9s/edit#gid=763434593&range=A188)
 
+23/12/2026 · Bản sửa R11–R13 dựa trên commit code `cda57af0de4234697461ecaf5594b8a13ba18a77` và commit review lượt 2 `e134aefba5271e502710d4d0bf99ebd969d280f5`. Diff của lượt này tính từ commit review. [Review lượt 2](REVIEW_CAM_COMPLETE22.md)
+
 ## Testcase
 
 | Dòng | TC_ID | Scenario tag | Req ID | Code | Phạm vi | Fixture hoặc dữ liệu |
@@ -40,7 +42,7 @@
 | 286 | TCCAM_030 | E2ECase | CAM-EDIT-08/12 | Thêm | Giữ/đổi thông tin xác thực, API che, hoàn nguyên | Camera sửa riêng, cặp thông tin xác thực đúng để hoàn nguyên |
 | 287 | TCCAM_031 | E2ECase | CAM-EDIT-10/12 | Thêm | Hủy, lưu tên và AI, đồng bộ Camera Wall, hoàn nguyên | Camera sửa chưa Face Monitoring, Wall, các nhãn cột và kết quả tóm tắt |
 | 288 | TCCAM_032 | NegativeCase | CAM-EDIT-11 | Giữ sau đối chiếu | Tên trống và IP sai/trùng, đóng không lưu | Camera sửa, camera đối chứng trùng tên/IP và IPv4 sai |
-| 289 | TCCAM_033 | RecoveryCase | CAM-EDIT-15 | Thêm | IP trống Offline, IP gốc Online, ba trang và API | Camera sửa riêng và IPv4 trống QA, Wall/Dashboard và nhãn kết quả luồng |
+| 289 | TCCAM_033 | RecoveryCase | CAM-EDIT-15 | Thêm | IP trống Offline, IP gốc Online, ba trang và API, nhãn LIVE và phát hình sau lưu | Camera sửa riêng và IPv4 trống QA, Wall/Dashboard và nhãn luồng; cần dev xác nhận dữ liệu preview trước lưu |
 | 290 | TCCAM_034 | EdgeCase | CAM-LIST-14/16/18 | Sửa | Chưa gán Edge, không có nút pipeline, có trong tổng | Camera chưa Edge với một AI, nhãn chưa gán và không kết nối |
 | 291 | TCCAM_035 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang Android, cuộn bảng và hộp | Giả lập Android, fixture Online, thiết bị thật để đối chứng |
 | 292 | TCCAM_036 | HappyCase | CAM-LIST-28 | Sửa | Màn dọc/ngang iOS, cuộn bảng và hộp | Giả lập iOS, fixture Online, thiết bị thật để đối chứng |
@@ -83,12 +85,15 @@ Xác minh tĩnh từng hàm @Test, tag ID, scenario tag và tiền tố DisplayN
 | R8 | Sửa cột fixture cho từng mã 024–036. |
 | R9 | Chỉ kết luận đã dọn camera khi API trả 200, items hợp lệ, total đúng kích thước và mã duy nhất. Kiểm cùng phạm vi trước khi tạo mới. |
 | R10 | Dò cả textbox của trang. Dùng ConfirmDialogPage cho lớp phủ tối, giữa màn hình và viền Hủy. Bỏ helper wizard không có caller. |
+| R11 | TCCAM_033 bước 8 kiểm đúng nhãn LIVE, chấm trạng thái và hai vị trí phát tăng dần của video đã giải mã, cùng deadline 65 giây từ nút lưu IP gốc. Bước 6 kiểm khung đạt ngay trong wizard. Xem CameraLifecycleTest.kt:432 và :485. |
+| R12 | Đọc nhãn theo thứ tự DOM trong thanh bước. Kiểm riêng màu nét SVG tick và màu chữ nhãn. Ba cặp ô của 018 phải cùng hàng. Xem CameraWizardPage.kt:161, CameraWizardTest.kt:67 và :395. |
+| R13 | Dùng cùng locator wizard cho thao tác và chờ đóng. Nhận role dialog có bước Camera Info hoặc tiêu đề cấu hình. Dùng tiêu đề Add hiện có và SF_CAM_EN_EDIT_TITLE làm dự phòng cho hộp thiếu role. Xem CameraWizardPage.kt:33, :311 và :356. |
 
 ### Phạm vi còn kiểm một phần
 
-- **033 bước 6** kiểm khung Test Stream báo luồng truy cập được. Bước 8 kiểm ô Camera Wall về LIVE. Phần khẳng định có khung hình giải mã trước khi lưu IP gốc cần kiểm bằng dữ liệu và giao diện thật.
+- **033 bước 6** kiểm khung Test Stream báo luồng truy cập được ngay trong wizard. Testcases I289 nêu camera lên hình trước khi lưu IP gốc. Chưa có selector hoặc hợp đồng media của preview cho luồng thử này trong Page Object và ghi chú CAM-EDIT-15 đã đối chiếu. Cần dev cung cấp phần tử preview hoặc đối chứng thủ công hình trong chính wizard. Bước 8 kiểm luồng đã lưu ở Camera Wall sau khi lưu, khi đó nhãn phải đúng LIVE, chấm phải hiện và vị trí phát của video đã giải mã phải tăng trong hạn 65 giây.
 - **035–036** có thao tác cuộn trong khung và đổi viewport giả lập. Cử chỉ vuốt và xoay bằng máy Android/iOS thật cần kiểm trên thiết bị.
 
 ### Điều kiện chạy và trạng thái
 
-Cả 36 ca vẫn là **Chưa chạy**. Nhãn dev, cấu trúc DOM, phản hồi API, tài khoản dữ liệu QA và trạng thái phần cứng cần được xác nhận trước khi phân loại Pass/Fail/Blocked. Ca 010 cần hai service QA có thể điều khiển và trường chỉ dấu restart đã chốt. Ca tạo/xóa cần danh sách items/total đầy đủ để xác nhận sở hữu và dọn dữ liệu. Secret scan độc lập quét quy tắc code và file Git với 0 giá trị mật khẩu cấu hình trong worktree.
+Cả 36 ca vẫn là **Chưa chạy**. Có 36/36 mã theo bảng fixture, 0 fixture xác minh live trong lượt sửa và 3 ca có phạm vi code một phần (033, 035, 036). Nhãn dev, cấu trúc DOM, phản hồi API, tài khoản dữ liệu QA và trạng thái phần cứng cần được xác nhận trước khi phân loại Pass/Fail/Blocked. Ca 010 cần hai service QA có thể điều khiển và trường chỉ dấu restart đã chốt. Ca tạo/xóa cần danh sách items/total đầy đủ để xác nhận sở hữu và dọn dữ liệu. Secret scan độc lập quét quy tắc code và file Git với 0 giá trị mật khẩu cấu hình trong worktree.

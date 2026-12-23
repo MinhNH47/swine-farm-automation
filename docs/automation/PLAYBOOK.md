@@ -86,6 +86,8 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-060] Đăng ký hoàn nguyên trước lần ghi đầu, kể cả lưu giá trị trống để kiểm dữ liệu cũ. Chỉ xác nhận camera fixture đã mất qua danh sách API đúng schema và đủ phạm vi. So kết quả xác thực và luồng theo tên hai dòng tóm tắt riêng vì cùng trạng thái có thể dùng cùng nhãn. Xác minh restart bằng chỉ dấu vòng đời của chính service. Phạm vi review CAM_COMPLETE22 ngày 22/12/2026.
 
+- [PB-061] Đọc các bước wizard theo thứ tự DOM của thanh bước. Đọc màu nét trên SVG tick và màu chữ trên nhãn theo từng Expected. Khi xác minh Camera Wall phục hồi, kiểm video đã giải mã với vị trí phát tăng, nhãn và chấm trạng thái của đúng camera trong cùng deadline. Phạm vi review CAM_COMPLETE22 ngày 23/12/2026.
+
 ## Điện thoại
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026

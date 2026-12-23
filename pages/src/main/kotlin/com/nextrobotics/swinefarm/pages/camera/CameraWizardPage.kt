@@ -6,6 +6,7 @@ import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.utils.CssColor
@@ -29,7 +30,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
 
     fun open() = button(ADD).click()
 
-    fun isOpen(): Boolean = wizardTitle().isVisible
+    fun isOpen(): Boolean = wizard().isVisible
 
     fun fillBasics(fixture: CameraFixture) {
         fillBasics(Basics(fixture.name, fixture.id, fixture.zone, fixture.vendor))
@@ -68,11 +69,11 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     fun validationVisible(text: String): Boolean = wizard().getByText(text, Locator.GetByTextOptions().setExact(true)).isVisible
     fun idBorder() = colorOf(field(ID), "border-top-color")
     fun nameBorder() = colorOf(field(NAME), "border-top-color")
-    fun completedStepColor() = colorOf(wizard().locator("svg[class*='lucide-check']").first(), "color")
+    fun completedStepColor() = colorOf(stepBar().locator(STEP_TICK).first(), "stroke")
     fun footerButtons(): List<String> = wizard().locator("button:visible").allInnerTexts().map(String::trim).filter(String::isNotEmpty)
-    fun nextColor() = colorOf(button(NEXT), "background-color")
+    fun nextColor() = colorOf(footer(NEXT), "background-color")
     fun previous(label: String) = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).click()
-    fun cancel() = button(CANCEL).click()
+    fun cancel() = footer(CANCEL).click()
     fun ipValue(): String = field(IP).inputValue()
     fun portValue(): String = field(PORT).inputValue()
     fun enterIp(value: String) = field(IP).fill(value)
@@ -118,7 +119,11 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     }
 
     data class StepMark(
-        val title: String, val number: String, val completed: Boolean, val background: CssColor.Rgba, val color: CssColor.Rgba,
+        val title: String,
+        val number: String,
+        val background: CssColor.Rgba,
+        val color: CssColor.Rgba,
+        val tickColor: CssColor.Rgba?,
         val round: Boolean,
     )
 
@@ -153,17 +158,26 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     }
     fun idBackground() = colorOf(field(ID), "background-color")
     fun idColor() = colorOf(field(ID), "color")
-    fun stepMarks(): List<StepMark> = Step.entries.mapNotNull { step ->
-        val label = wizard().getByText(step.title, Locator.GetByTextOptions().setExact(true)).first()
-        if (!label.isVisible) return@mapNotNull null
-        val group = label.locator("xpath=..")
-        val badge = label.locator("xpath=preceding-sibling::*[1]")
-        if (!badge.isVisible) return@mapNotNull null
-        StepMark(step.title, badge.innerText().trim(), badge.locator("svg[class*='lucide-check']").isVisible,
-            colorOf(badge, "background-color"), colorOf(label, "color"),
-            group.evaluate("e => { const b = e.firstElementChild; return !!b && (b.classList.contains('rounded-full') || parseFloat(getComputedStyle(b).borderRadius) >= b.clientHeight / 2); }") == true)
+    fun stepMarks(): List<StepMark> = stepBar().getByText(STEP_LABELS)
+        .filter(Locator.FilterOptions().setVisible(true)).all().mapNotNull { label ->
+            val badge = label.locator("xpath=preceding-sibling::*[1]")
+            if (!badge.isVisible) return@mapNotNull null
+            val tick = badge.locator(STEP_TICK).takeIf { it.isVisible }
+            StepMark(
+                label.innerText().trim(), badge.innerText().trim(),
+                colorOf(badge, "background-color"), colorOf(label, "color"), tick?.let { colorOf(it, "stroke") },
+                badge.evaluate("b => parseFloat(getComputedStyle(b).borderRadius) >= b.clientHeight / 2") == true,
+            )
+        }
+
+    fun stepSeparators(): Int = stepBar().locator("svg.lucide-chevron-right:visible").count()
+
+    private fun stepBar(): Locator {
+        val panel = wizard()
+        val info = panel.getByText(Step.INFO.title, Locator.GetByTextOptions().setExact(true))
+        val group = info.locator("xpath=ancestor::*[.//*[normalize-space()='${Step.CONFIRM.title}']][1]")
+        return panel.locator("*").and(group).first()
     }
-    fun stepSeparators(): Int = wizard().locator("svg.lucide-chevron-right:visible").count()
     fun authType(label: String) = field(AUTH_TYPE).selectOption(SelectOption().setLabel(label))
     fun authTypes(): List<String> = field(AUTH_TYPE).locator("option").allTextContents().map(String::trim)
     fun credentialsVisible(): Pair<Boolean, Boolean> = field(USER).isVisible to field(PASSWORD).isVisible
@@ -294,9 +308,13 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         .filter(Locator.FilterOptions().setHas(page.getByText(label, Page.GetByTextOptions().setExact(true))))
         .or(wizard().locator("button[role=checkbox]").and(page.getByText(label, Page.GetByTextOptions().setExact(true))))
     private fun checkbox(card: Locator) = card.locator("input[type=checkbox]").or(card.and(wizard().locator("[role=checkbox]")))
-    private fun wizardTitle() = title().or(page.getByText(EDIT_TITLE))
+    private fun wizardTitle(): Locator {
+        val panel = wizard()
+        val heading = panel.getByRole(AriaRole.HEADING).first()
+        return if (heading.isVisible) heading else panel.locator("*").and(knownWizardTitle()).first()
+    }
 
-    fun next() = button(NEXT).click()
+    fun next() = footer(NEXT).click()
 
     fun hasAiStep(): Boolean = wizard().getByText(AI_STEP).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
@@ -319,7 +337,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     }
 
     fun deleteCreatedCamera(id: String) {
-        if (isOpen()) button(CANCEL).click()
+        if (isOpen()) cancel()
         row(id).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE)).click()
         val confirm = button(DELETE_CONFIRM)
         if (confirm.isVisible) confirm.click()
@@ -336,18 +354,25 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
             .locator("xpath=parent::*").locator("input, select, textarea")
 
     private fun wizard(): Locator {
-        val dialog = page.getByRole(AriaRole.DIALOG)
-        return if (dialog.isVisible) dialog else wizardTitle().locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
+        val knownTitle = knownWizardTitle()
+        val info = page.getByText(Step.INFO.title, Page.GetByTextOptions().setExact(true))
+        val dialog = page.getByRole(AriaRole.DIALOG).filter(Locator.FilterOptions().setHas(info.or(knownTitle)))
+        return if (dialog.isVisible) dialog else knownTitle.locator("xpath=ancestor::div[.//button[normalize-space()='Cancel']][1]")
     }
 
-    private fun title(): Locator = page.getByText(TITLE, Page.GetByTextOptions().setExact(true))
+    private fun knownWizardTitle(): Locator {
+        val addTitle = page.getByText(TITLE, Page.GetByTextOptions().setExact(true))
+        val editTitle = EnvConfig.optional("SF_CAM_EN_EDIT_TITLE") ?: return addTitle
+        return addTitle.or(page.getByText(editTitle, Page.GetByTextOptions().setExact(true)))
+    }
 
     private fun button(name: Pattern): Locator =
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name))
 
     companion object {
         private const val CAMERA_API = "/api/cameras"
-        private val EDIT_TITLE = Pattern.compile("^Edit Camera(?: Details)?$", Pattern.CASE_INSENSITIVE)
+        private val STEP_LABELS = Pattern.compile(Step.entries.joinToString("|", "^(?:", ")$") { TextMatch.escape(it.title) })
+        private const val STEP_TICK = "svg.lucide-check"
         private val CLOSE = Pattern.compile("^(Close|X)$", Pattern.CASE_INSENSITIVE)
         private val AUTH_TYPE = Pattern.compile("^Authentications? Type", Pattern.CASE_INSENSITIVE)
         private val CHECK_AUTH = Pattern.compile("^Test Authentications?$", Pattern.CASE_INSENSITIVE)

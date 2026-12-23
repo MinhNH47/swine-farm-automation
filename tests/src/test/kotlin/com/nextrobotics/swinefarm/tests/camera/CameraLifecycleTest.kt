@@ -448,27 +448,17 @@ class CameraLifecycleTest : CameraFlowSupport() {
         assertNotNull(initialOffline, "Bước 1: số Offline trước sửa")
         assertEquals(ONLINE, management.rowStatus(id)?.label, "Bước 1: camera Online trước đổi IP")
         val document = management.documentIdentity()
-        var recoveryWall: com.nextrobotics.swinefarm.pages.camera.CameraWallPage? = null
-        var recoveryDashboard: DashboardPage? = null
-        AutoCloseable {
+        var restoreStarted = 0L
+        val (wall, dashboard) = AutoCloseable {
             if (wizard.isOpen()) closeEditor(step = 6)
             openEdit(id, 6)
             next(wizard, Step.CONNECTION, 6)
             wizard.enterIp(originalIp)
             next(wizard, Step.AUTH, 6)
-            var restoreStarted = 0L
             AutoCloseable {
                 toConfirm(wizard, Step.AUTH, 7)
                 restoreStarted = saveEdit(wizard, 7)
             }.use { checkResult(wizard, false, streamOk, 6) }
-            assertTrue(observeWithin(management, restoreStarted, 65_000) {
-                management.rowStatus(id)?.label == ONLINE && values().getOrNull(1) == initialOnline &&
-                    (recoveryWall?.tileBadge(name, fixture.zone)?.contains("LIVE") ?: true) &&
-                    (recoveryDashboard?.let(::offlineOnDashboard) ?: initialOffline) == initialOffline
-            }, "Bước 8: quản lý, Wall và Dashboard về trạng thái ban đầu trong 65 giây")
-            val restored = byId(id, 8)
-            assertTrue(restored.ip == originalIp && restored.cameraStatus == "online" &&
-                document == management.documentIdentity(), "Bước 8: API và UI đã hoàn nguyên, không tải lại trang")
         }.use {
             openEdit(id, 2)
             next(wizard, Step.CONNECTION, 2)
@@ -478,16 +468,32 @@ class CameraLifecycleTest : CameraFlowSupport() {
             assertTrue(observeWithin(management, changed, 35_000) {
                 management.rowStatus(id)?.label == OFFLINE && values().getOrNull(1) == initialOnline - 1
             }, "Bước 3: Offline và số Online giảm trong 35 giây")
-            val wall = wallTab().also { recoveryWall = it }
-            val dashboard = dashboardTab().also { recoveryDashboard = it }
+            val offlineWall = wallTab()
+            val offlineDashboard = dashboardTab()
             assertAll(
-                { assertTrue(wall.waitUntil { wall.tileBadge(name, fixture.zone) == "OFFLINE" }, "Bước 4: ô Camera Wall Offline") },
-                { assertTrue(dashboard.waitUntil { offlineOnDashboard(dashboard) == initialOffline + 1 }, "Bước 4: Dashboard tăng Offline một camera") },
+                { assertTrue(offlineWall.waitUntil { offlineWall.tileBadge(name, fixture.zone) == WALL_OFFLINE },
+                    "Bước 4: ô Camera Wall Offline") },
+                { assertTrue(offlineDashboard.waitUntil { offlineOnDashboard(offlineDashboard) == initialOffline + 1 },
+                    "Bước 4: Dashboard tăng Offline một camera") },
             )
             val observed = byId(id, 5)
             assertTrue(observed.ip == unreachable && observed.cameraStatus == "offline" && document == management.documentIdentity(),
                 "Bước 5: API có IP thử và cameraStatus offline")
+            offlineWall to offlineDashboard
         }
+        var previousPosition: Double? = null
+        assertTrue(observeWithin(management, restoreStarted, 65_000) {
+            val liveBadge = wall.tileBadge(name, fixture.zone) == WALL_LIVE && wall.tileBadgeDotVisible(name, fixture.zone)
+            val position = if (liveBadge) wall.playbackPosition(name, fixture.zone) else null
+            val previous = previousPosition
+            previousPosition = position
+            position != null && previous != null && position > previous &&
+                management.rowStatus(id)?.label == ONLINE && values().getOrNull(1) == initialOnline &&
+                offlineOnDashboard(dashboard) == initialOffline
+        }, "Bước 8: Camera Wall có chấm LIVE và phát hình, Camera Management và Dashboard hồi phục trong 65 giây")
+        val restored = byId(id, 8)
+        assertTrue(restored.ip == originalIp && restored.cameraStatus == "online" &&
+            document == management.documentIdentity(), "Bước 8: API và UI đã hoàn nguyên, không tải lại trang")
     }
 
     private fun renameCamera(view: CameraManagementPage, editor: CameraWizardPage, id: String, name: String, step: Int) {
@@ -552,6 +558,8 @@ class CameraLifecycleTest : CameraFlowSupport() {
         const val RUNNING = "running"
         const val STOPPED = "stopped"
         const val RUNNING_LABEL = "Running"
+        const val WALL_OFFLINE = "OFFLINE"
+        const val WALL_LIVE = "LIVE"
         const val EMPTY = "—"
         val RESTART_MARKER_KEY = Regex("[A-Za-z][A-Za-z0-9_]*")
         val RUNNING_ACTIONS = setOf(PipelineAction.STOP, PipelineAction.RESTART)

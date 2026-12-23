@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.sameRow
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -62,7 +63,8 @@ class CameraWizardTest : CameraFlowSupport() {
                 assertEquals(listOf(0, 1, 2, 4), required, "Bước 4: chỉ tên, mã, khu vực và nhà cung cấp có dấu bắt buộc")
             },
             {
-                assertTrue(boxes.size == 8 && (0..4 step 2).all { leftOf(boxes[it], boxes[it + 1]) } &&
+                assertTrue(boxes.size == 8 &&
+                    (0..4 step 2).all { leftOf(boxes[it], boxes[it + 1]) && sameRow(boxes[it], boxes[it + 1]) } &&
                     (0..4 step 2).all { below(boxes[it + 2], boxes[it]) } && below(boxes[7], boxes[6]),
                     "Bước 4: ba hàng hai cột rồi hai hàng riêng")
                 val left = boxes[0]
@@ -395,7 +397,8 @@ class CameraWizardTest : CameraFlowSupport() {
         assertAll(
             { assertEquals(Step.entries.map { it.title }, marks.map { it.title }, "Bước $step: thứ tự năm bước") },
             { assertTrue(marks.withIndex().all { (i, mark) -> mark.round &&
-                if (i < active) mark.completed && mark.color.matches(PASS_GREEN) else mark.number == (i + 1).toString() },
+                if (i < active) mark.tickColor?.matches(PASS_GREEN) == true
+                else mark.tickColor == null && mark.number == (i + 1).toString() },
                 "Bước $step: số trong vòng tròn hoặc dấu tick xanh ở bước đã xong") },
             { assertEquals(4, view.stepSeparators(), "Bước $step: bốn dấu phân cách") },
         )

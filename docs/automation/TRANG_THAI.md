@@ -38,6 +38,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
 - TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
+- 23/12/2026 · `fix/tcwall-complete23` bổ sung TCWALL_008–010, 015 và rà đủ 13 ca cũ theo Testcases dòng 227–243. Cả 17 ca **Chưa chạy**. Thử nghiệm QA cần fixture phần cứng có Edge, phiên cô lập, endpoint bằng chứng PPE Low/Pig Counting và nhãn EN do dev xác nhận. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 

@@ -322,10 +322,13 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         wizard().getByText(id, Locator.GetByTextOptions().setExact(true)).isVisible &&
             wizard().getByText(name, Locator.GetByTextOptions().setExact(true)).isVisible
 
-    fun submit(): Boolean {
+    fun submit(actionLabel: String? = null): Boolean {
+        val action = Locator.GetByRoleOptions().apply {
+            if (actionLabel == null) setName(SAVE) else setName(actionLabel).setExact(true)
+        }
         val response = page.waitForResponse(
             { it.request().method() == "POST" && NetworkRecorder.pathOf(it.url()) == CAMERA_API },
-            { wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(SAVE)).click() },
+            { wizard().getByRole(AriaRole.BUTTON, action).click() },
         )
         return response.ok()
     }

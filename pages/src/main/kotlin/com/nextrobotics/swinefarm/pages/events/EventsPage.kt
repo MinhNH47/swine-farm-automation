@@ -275,6 +275,21 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun setFalsePositive(marker: String) = button(rowForDetection(marker), MARK_FALSE_POSITIVE).click()
 
+    fun changeStatusById(id: String, status: String): Boolean {
+        val row = dataRows().all().singleOrNull { eventId(it) == id } ?: return false
+        val action = when (status) {
+            RESOLVED -> RESOLVED
+            FALSE_POSITIVE -> MARK_FALSE_POSITIVE
+            else -> error("Unsupported event status")
+        }
+        button(row, action).click()
+        return true
+    }
+
+    fun hasEventId(id: String): Boolean = dataRows().all().count { eventId(it) == id } == 1
+
+    private fun eventId(row: Locator): String? = codeLink(row).getAttribute("href")?.substringAfterLast('/')
+
     fun waitForStatus(marker: String, status: String): Boolean =
         appears(rowForDetection(marker).getByRole(AriaRole.CELL, Locator.GetByRoleOptions().setName(status).setExact(true)))
 
@@ -425,7 +440,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun selectedIds(): Set<String> = dataRows().filter(Locator.FilterOptions().setHas(page.locator("input[type=checkbox]:checked")))
         .all().mapNotNull { codeLink(it).getAttribute("href")?.substringAfterLast('/') }.toSet()
 
-    fun rowId(marker: String): String? = codeLink(rowForDetection(marker)).getAttribute("href")?.substringAfterLast('/')
+    fun rowId(marker: String): String? = eventId(rowForDetection(marker))
 
     fun confirmOnlyFixturePage(markers: Set<String>): Boolean = rows().let { rows ->
         rows.size == markers.size && rows.map { it.values[6] }.toSet() == markers

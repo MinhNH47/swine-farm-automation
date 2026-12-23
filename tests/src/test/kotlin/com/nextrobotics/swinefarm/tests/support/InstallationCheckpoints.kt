@@ -28,21 +28,23 @@ internal class InstallationCheckpoints(root: Path, testId: String) {
         directory.fileSystem.newWatchService().use { watcher ->
             directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
             while (true) {
-                val confirmation = request.confirmed.takeIf(Files::isRegularFile)?.let {
-                    try {
-                        TimeText.parseInstant(Files.readString(it).trim())
-                    } catch (_: java.io.IOException) {
-                        null
-                    }
-                }
-                if (confirmation != null && !confirmation.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) &&
-                    !confirmation.isAfter(Instant.now())) return confirmation
+                confirmation(request)?.let { return it }
                 val remaining = deadline - System.nanoTime()
                 if (remaining <= 0) return null
                 val tick = watcher.poll(minOf(remaining, TimeUnit.SECONDS.toNanos(1)), TimeUnit.NANOSECONDS)
                 tick?.pollEvents()
                 tick?.reset()
             }
+        }
+    }
+
+    fun confirmation(request: Request): Instant? = request.confirmed.takeIf(Files::isRegularFile)?.let {
+        try {
+            TimeText.parseInstant(Files.readString(it).trim())?.takeUnless { time ->
+                time.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) || time.isAfter(Instant.now())
+            }
+        } catch (_: java.io.IOException) {
+            null
         }
     }
 }

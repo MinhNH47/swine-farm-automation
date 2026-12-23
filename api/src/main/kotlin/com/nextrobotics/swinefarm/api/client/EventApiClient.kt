@@ -28,4 +28,13 @@ class EventApiClient(token: String?, targetOrigin: String? = null) : BaseApiClie
 
     /** GET thống kê cho các box trên AI Events. */
     fun summary(filters: Map<String, Any> = emptyMap()): ApiResult = get("/api/events/summary", filters)
+
+    fun ppeEvidence(path: String, cameraId: String): ApiResult {
+        require(PPE_RESOURCE.matches(path)) { "Expected a PPE live-evidence API resource path" }
+        return get(path, mapOf("camera" to cameraId, "eventType" to "PPE", "limit" to 50))
+    }
+
+    private companion object {
+        val PPE_RESOURCE = Regex("/api/(?:ppe|ppe-compliance|events)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+")
+    }
 }

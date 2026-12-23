@@ -107,18 +107,25 @@ abstract class AppTest : BaseTest() {
         view: BasePage,
         apiMatches: (Boolean) -> Boolean,
         uiMatches: (Boolean) -> Boolean,
+        apiPollMs: Long = 0,
+        checkpointDetails: List<String> = emptyList(),
     ) {
         val checkpoints = InstallationCheckpoints(Path.of(requireConfig("SF_CAMERA_CHECKPOINTS")), testId)
         val document = view.documentIdentity()
         fun transition(online: Boolean) {
             val step = if (online) 5 else 2
-            val request = checkpoints.request(if (online) "camera-reconnected" else "camera-disconnected")
+            val request = checkpoints.request(if (online) "camera-reconnected" else "camera-disconnected", checkpointDetails)
             log.info("Bước {}: chờ xác nhận thao tác {}", step, request.label)
             val confirmed = checkpoints.await(request)
                 ?: Assumptions.abort<Instant>("Blocked: chưa có xác nhận thao tác bước $step")
             val deadline = confirmed.plusSeconds(if (online) 60 else 30)
             val budget = Duration.between(Instant.now(), deadline).toMillis()
-            assertTrue(budget > 0 && view.waitUntil(budget) { apiMatches(online) } && !Instant.now().isAfter(deadline),
+            var nextPoll = System.nanoTime()
+            assertTrue(budget > 0 && view.waitUntil(budget) {
+                if (System.nanoTime() < nextPoll) return@waitUntil false
+                nextPoll = System.nanoTime() + apiPollMs * 1_000_000
+                apiMatches(online)
+            } && !Instant.now().isAfter(deadline),
                 "Bước ${step + 1}: quá hạn đổi trạng thái camera trên API")
             val observedAt = System.nanoTime()
             assertTrue(view.waitUntil(5_000) { uiMatches(online) } && System.nanoTime() - observedAt <= 5_000_000_000L,

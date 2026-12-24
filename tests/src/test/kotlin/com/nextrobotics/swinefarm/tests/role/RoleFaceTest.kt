@@ -78,9 +78,9 @@ class RoleFaceTest : RolePermissionSupport() {
         }
 
         fun assertLocked(button: Button, step: Int) {
-            val state = verification.button(button)
-            assertNotNull(state, "Bước $step: nút ${button.name} hiện")
-            assertFalse(state.enabled, "Bước $step: nút ${button.name} không bấm được")
+            assertTrue(access.waitUntil { verification.button(button) != null }, "Bước $step: nút ${button.name} hiện")
+            assertStaysLocked(access, "Bước $step: nút ${button.name} không bấm được") { verification.button(button)?.enabled == true }
+            assertNotNull(verification.button(button), "Bước $step: nút ${button.name} vẫn hiện")
         }
     }
 
@@ -129,9 +129,9 @@ class RoleFaceTest : RolePermissionSupport() {
         face.dialog.click(Action.RESET)
         if (face.dialog.waitUntil(SETTLE) { face.shownZone(4) != shown }) blocked(4, "vùng đặt mặt của ${camera.code} phải đang ở mặc định trước khi chạy")
         if (original.corner.x + SHIFT > 100) blocked(4, "vùng mặc định không còn chỗ kéo sang phải $SHIFT%")
-        val drawing = face.dialog.drawing()
-        val frame = drawing?.frames?.singleOrNull() ?: blocked(4, "không đo được khung vùng trên ảnh")
-        val from = frame.center
+        val drawing = face.dialog.drawing() ?: blocked(4, "không đo được phần ảnh thực")
+        assertEquals(1, drawing.frames.size, "Bước 4: hộp có đúng một khung vùng")
+        val from = drawing.frames.single().center
         face.dialog.drag(from, Point(from.x + drawing.image.w * SHIFT / 100, from.y), touch = false) {}
         val moved = face.shownZone(4)
         assertZone(shown.copy(x = shown.x + SHIFT), moved, DRAG_TOLERANCE, "Bước 4: vùng dời sang phải khoảng $SHIFT%")

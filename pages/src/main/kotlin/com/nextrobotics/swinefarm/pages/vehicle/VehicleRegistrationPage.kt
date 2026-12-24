@@ -85,6 +85,9 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     fun pressSubmit() = submitButton().click()
 
+    /** Bấm vào nút đăng ký kể cả khi nút đang khóa. */
+    fun forceSubmit() = press(submitButton())
+
     fun clippedTexts(): List<String> = clippedTexts(content())
 
     // ── Ảnh biển số, khung lưu ý ──────────────────────────────────────────────

@@ -59,6 +59,9 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun openAction(vehicle: Vehicle, action: Action) = actionButton(vehicle, action).first().click()
 
+    /** Bấm vào icon kể cả khi icon đang khóa. */
+    fun forceAction(vehicle: Vehicle, action: Action) = press(actionButton(vehicle, action))
+
     /** Số nút trong ô thao tác. */
     fun actionCount(vehicle: Vehicle): Int = cell(vehicle, Column.ACTIONS).locator("button:visible, a:visible").count()
 

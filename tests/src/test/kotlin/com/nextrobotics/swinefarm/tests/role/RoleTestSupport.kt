@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.role
 
+import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
@@ -11,6 +12,7 @@ import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec.Group
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
@@ -49,6 +51,8 @@ abstract class RoleTestSupport : CameraActionSupport() {
     /** Trạng thái mà lệnh dừng, bật cuối cùng đang đưa service tới; null khi chưa có lệnh nào được nhận. */
     private var expectedState: String? = null
 
+    private var serviceKept = false
+
     @AfterEach
     fun disconnectBroker() = fixtures.close()
 
@@ -57,7 +61,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /**
      * Chạy lần lượt các phần không phụ thuộc nhau: phần lỗi không chặn phần sau, để phần API vẫn được kiểm khi giao diện chưa đạt.
-     * Mọi phần còn lại đều đạt thì TC mới kết thúc Blocked theo phần bị chặn đầu tiên.
+     * Mọi phần còn lại đều đạt thì TC mới kết thúc Blocked; phần bị chặn luôn được ghi log, kể cả khi TC Fail.
      */
     protected fun independently(vararg parts: () -> Unit) {
         val aborted = mutableListOf<TestAbortedException>()
@@ -66,11 +70,12 @@ abstract class RoleTestSupport : CameraActionSupport() {
                 try {
                     part()
                 } catch (e: TestAbortedException) {
+                    log.info("Phần chưa kiểm được: {}", e.message)
                     aborted += e
                 }
             }
         })
-        aborted.firstOrNull()?.let { throw it }
+        if (aborted.isNotEmpty()) throw TestAbortedException(aborted.mapNotNull { it.message }.distinct().joinToString(" | "))
     }
 
     /** Để trôi hết [limitMs] tính từ [started], đúng như bước "chờ N giây" của TC. */
@@ -197,15 +202,27 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     protected fun stopByApi(camera: ServiceCamera, token: String): ApiResult {
         val path = requireConfig("SF_CAM_STOP_SERVICE_PATH")
-        return CameraApiClient(token, qaOrigin()).use { it.stopService(path, camera.id, camera.target.service) }
-            .also { if (it.status != 403) expectedState = STOPPED }
+        return commandByApi(STOPPED) { CameraApiClient(token, qaOrigin()).use { it.stopService(path, camera.id, camera.target.service) } }
+    }
+
+    /** Ghi trạng thái đích trước khi gửi: request hết giờ ở client vẫn có thể được server xử lý. Chỉ 403 mới chắc là không đổi gì. */
+    private fun commandByApi(state: String, send: () -> ApiResult): ApiResult {
+        val previous = expectedState
+        expectedState = state
+        return send().also { if (it.status == 403) expectedState = previous }
     }
 
     /** Bật service bằng request do dev cung cấp; chưa có thì Blocked ở [step]. */
     protected fun startByApi(camera: ServiceCamera, token: String, step: Int): ApiResult {
-        val call = devCall("SF_TCROLE_API_START_SERVICE", step, mapOf("cameraId" to camera.id, "service" to camera.target.service))
-            ?: blocked(step, "cần request bật service")
-        return ConfiguredApiClient(token).use { it.send(call) }.also { if (it.status != 403) expectedState = RUNNING }
+        val call = confirmedCall("SF_TCROLE_API_START_SERVICE", step, mapOf("cameraId" to camera.id, "service" to camera.target.service), "cameraId", "service")
+        return commandByApi(RUNNING) { ConfiguredApiClient(token).use { it.send(call) } }
+    }
+
+    /** Request do dev cung cấp trong [key]; thiếu, hoặc không có chỗ điền [required], thì Blocked để không gửi nhầm đối tượng. */
+    protected fun confirmedCall(key: String, step: Int, values: Map<String, String>, vararg required: String): ApiCall {
+        val missing = EnvConfig.optional(key)?.let { template -> required.filter { "{$it}" !in template } }.orEmpty()
+        if (missing.isNotEmpty()) blocked(step, "$key cần có ${missing.joinToString { "{$it}" }}")
+        return devCall(key, step, values) ?: blocked(step, "cần request $key")
     }
 
     protected fun renameByApi(camera: ServiceCamera, name: String, token: String): ApiResult =
@@ -223,19 +240,38 @@ abstract class RoleTestSupport : CameraActionSupport() {
         }
     }
 
-    /** Nút dừng hiện nhưng khóa, service vẫn chạy cả trên giao diện lẫn API. */
-    protected fun assertStopLocked(view: CameraManagementPage, camera: ServiceCamera, step: Int) {
+    /** Nút dừng hiện, khóa suốt một nhịp chứ không chỉ lúc đang tải; bấm vào thì service vẫn chạy trên giao diện và API. */
+    protected fun assertStopLocked(view: CameraManagementPage, camera: ServiceCamera, step: Int, press: Boolean = true) {
         assertTrue(view.waitUntil(OPEN_LIMIT) { view.serviceHasStatus(camera.target, RUNNING_LABEL) }, "Bước $step: nhãn service là $RUNNING_LABEL")
+        assertStaysLocked(view, "Bước $step: nút dừng không bấm được") {
+            view.serviceHasStatus(camera.target, RUNNING_LABEL) && view.serviceActionEnabled(camera.target, RUNNING_LABEL, PipelineAction.STOP)
+        }
         assertTrue(PipelineAction.STOP in view.serviceActions(camera.target, RUNNING_LABEL), "Bước $step: nút dừng vẫn hiện")
-        assertFalse(view.serviceActionEnabled(camera.target, RUNNING_LABEL, PipelineAction.STOP), "Bước $step: nút dừng không bấm được")
-        assertEquals(RUNNING, serviceState(camera, step), "Bước $step: service vẫn chạy theo API")
+        if (press) {
+            forceStop(view, camera)
+            view.waitUntil(SETTLE) { !view.serviceHasStatus(camera.target, RUNNING_LABEL) }
+        }
+        assertAll(
+            { assertTrue(view.serviceHasStatus(camera.target, RUNNING_LABEL), "Bước $step: nhãn giữ $RUNNING_LABEL") },
+            { assertEquals(RUNNING, serviceState(camera, step), "Bước $step: service vẫn chạy theo API") },
+        )
     }
+
+    /** Bấm vào nút dừng dù nút đang khóa. Việc trả service được đăng ký trước phòng khi web vẫn nhận lệnh. */
+    protected fun forceStop(view: CameraManagementPage, camera: ServiceCamera) {
+        keepServiceRunning(camera)
+        expectedState = STOPPED
+        view.forceServiceAction(camera.target, RUNNING_LABEL, PipelineAction.STOP)
+    }
+
+    protected fun assertStaysLocked(view: BasePage, message: String, enabled: () -> Boolean) =
+        assertFalse(view.waitUntil(SETTLE, enabled), message)
 
     /** Nút thêm camera phải hiện (ẩn là Fail) và bấm vào không mở hộp. */
     protected fun assertAddLocked(view: CameraManagementPage, step: Int) {
         val wizard = view.onSameTab(::CameraWizardPage)
         assertTrue(view.addVisible(), "Bước $step: nút thêm camera hiện")
-        view.tryAdd()
+        view.forceAdd()
         assertFalse(view.waitUntil(SETTLE) { wizard.isOpen() || view.dialogOpen() }, "Bước $step: không mở hộp thêm camera")
     }
 
@@ -246,24 +282,43 @@ abstract class RoleTestSupport : CameraActionSupport() {
         assertEquals(camera.name, cameraName(camera, 0), "Trả lại: tên camera ${camera.id}")
     }
 
-    /** Bật lại service trên giao diện của System Admin khi test để nó dừng. */
+    /** Bật lại service trên giao diện của System Admin khi test để nó dừng. Gọi nhiều lần chỉ đăng ký một lần. */
     protected fun keepServiceRunning(camera: ServiceCamera) {
+        if (serviceKept) return
         // Bật lại trên giao diện cần nhãn này: thiếu thì dừng trước khi service bị tắt.
         requireConfig(STOPPED_LABEL_KEY)
+        serviceKept = true
         onTeardown("service ${camera.target.service} đang chạy") { restoreService(camera) }
     }
 
+    /** Chỉ dùng [restoreWindow]: trang của test có thể đã hỏng. Đọc trạng thái lỗi thì vẫn thử bật lại. */
     private fun restoreService(camera: ServiceCamera) {
-        expectedState?.let { state ->
-            restoreWindow.waitUntil(if (state == RUNNING) START_LIMIT else STOP_LIMIT) { serviceState(camera, 0) == state }
-        }
-        if (serviceState(camera, 0) != RUNNING) {
-            val view = restoreWindow.onSameTab(::CameraManagementPage)
-            openList(view, 0)
-            pressService(view, camera, PipelineAction.START, 0)
-        }
-        assertState(camera, RUNNING, 0)
+        var running = false
+        assertAll(
+            {
+                expectedState?.let { state ->
+                    restoreWindow.waitUntil(if (state == RUNNING) START_LIMIT else STOP_LIMIT) { readState(camera) == state }
+                }
+                running = readState(camera) == RUNNING
+            },
+            {
+                if (!running) {
+                    val view = restoreWindow.onSameTab(::CameraManagementPage)
+                    openList(view, 0)
+                    pressService(view, camera, PipelineAction.START, 0)
+                }
+            },
+            {
+                assertTrue(restoreWindow.waitUntil(START_LIMIT) { readState(camera) == RUNNING },
+                    "Trả lại: service ${camera.target.service} của ${camera.id} chưa chạy lại, cần bật bằng tay")
+            },
+        )
     }
+
+    /** Trạng thái service; null khi API chưa trả được danh sách. */
+    private fun readState(camera: ServiceCamera): String? =
+        CameraApiClient(tokenOf()).use { it.list() }.takeIf { it.status == 200 }
+            ?.let(CameraListSpec::completeManagementList)?.state(camera.id, camera.target.service)
 
     protected companion object {
         const val NEW = "New"

@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.Credentials
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
@@ -15,6 +14,8 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
+import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Action
+import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.EditField
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.Field
@@ -77,7 +78,8 @@ class RolePermissionTest : RolePermissionSupport() {
                         assertStopLocked(management, camera, 11)
                     },
                     {
-                        openEvents(events, 11, e1, e2)
+                        openEvents(events, 11)
+                        assertTrue(events.waitForRows(OPEN_LIMIT), "Bước 11: bảng có dòng event")
                         events.waitUntil(SETTLE) { events.shownActionNames() != setOf(VIEW_EVIDENCE) }
                         assertEquals(setOf(VIEW_EVIDENCE), events.shownActionNames(), "Bước 11: cột Actions chỉ có icon mắt ở mọi dòng")
                     },
@@ -225,21 +227,23 @@ class RolePermissionTest : RolePermissionSupport() {
                     {
                         openRegistration(operator.onSameTab(::NavBarPage), vehicle, form, 3)
                         fillVehicle(form, first, 3)
-                        val submit = form.submit()
-                        assertNotNull(submit, "Bước 3: nút Register Vehicle hiện")
-                        assertFalse(submit.enabled, "Bước 3: nút Register Vehicle không bấm được")
+                        assertNotNull(form.submit(), "Bước 3: nút Register Vehicle hiện")
+                        assertStaysLocked(form, "Bước 3: nút Register Vehicle không bấm được") { form.submit()?.enabled == true }
+                        // Nút đã khóa mới bấm thử; request ở bước 5 cũng dùng đúng biển này.
+                        form.forceSubmit()
+                        form.waitUntil(SETTLE) { VehicleWhitelistSpec.find(records.whitelist(3), first) != null }
                         assertNotCreated(3)
                     },
                     {
                         openVehicles(form, fleet, 4)
-                        val edit = fleet.action(records.find(fleet, registered, 4), RegisteredVehiclesPage.Action.EDIT)
-                        assertNotNull(edit, "Bước 4: icon bút hiện")
-                        assertFalse(edit.enabled, "Bước 4: icon bút không bấm được")
+                        val row = records.find(fleet, registered, 4)
+                        assertNotNull(fleet.action(row, Action.EDIT), "Bước 4: icon bút hiện")
+                        assertStaysLocked(fleet, "Bước 4: icon bút không bấm được") { fleet.action(row, Action.EDIT)?.enabled == true }
+                        fleet.forceAction(row, Action.EDIT)
+                        assertFalse(fleet.waitUntil(SETTLE) { EditField.entries.any(fleet::hasEditField) }, "Bước 4: không mở hộp Edit")
                     },
                     {
-                        val template = EnvConfig.optional(REGISTER_KEY)
-                        if (template != null && "{plate}" !in template) blocked(5, "$REGISTER_KEY cần có {plate} để gửi đúng biển của lượt chạy")
-                        val call = devCall(REGISTER_KEY, 5, vehicleValues(first)) ?: blocked(5, "cần request đăng ký xe")
+                        val call = confirmedCall("SF_TCROLE_API_REGISTER_VEHICLE", 5, vehicleValues(first), "plate")
                         assertAll(
                             { assertDenied(ConfiguredApiClient(token).use { it.send(call) }, 5, "Operator đăng ký xe $first") },
                             { assertNotCreated(5) },
@@ -380,6 +384,5 @@ class RolePermissionTest : RolePermissionSupport() {
         const val NOTE = "Note"
         const val TRUCK = "Truck"
         const val ACTIVE = "active"
-        const val REGISTER_KEY = "SF_TCROLE_API_REGISTER_VEHICLE"
     }
 }

@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.Entry
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.BATCH
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.CAMERA
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.COUNT
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.DIRECTION
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.INBOUND
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.OUTBOUND
@@ -67,6 +68,7 @@ class PigHistoryTest : PigSupport() {
             assertEquals(11, row.size, "Bước 1: Số ô")
             assertTrue(ID.matches(row[0]), "Bước 2: Mã phiên")
             assertTrue(history.style(i, 2, "fontFamily").contains("mono", true), "Bước 2: Camera đơn cách")
+            assertTrue(row[3] == INBOUND || row[3] == OUTBOUND, "Bước 2: Hướng không hợp lệ")
             directions.add(row[3])
             badge(i, 3, row[3], 2)
             for (col in 4..5) {
@@ -80,6 +82,7 @@ class PigHistoryTest : PigSupport() {
             assertTrue(history.style(i, 7, "fontWeight").toInt() >= 600, "Bước 4: AI Count đậm")
             val diff = number(row[7]) - number(row[6])
             signs.add(diff.compareTo(0))
+            assertTrue(COUNT.matches(row[8].removePrefix("+").removePrefix("-")), "Bước 4: Định dạng Diff")
             assertEquals(if (diff > 0) "+$diff" else "$diff", row[8].replace(",", ""), "Bước 4: Diff")
             assertColor(listOf("#E7000B", "#00A63E", "#FF6900")[diff.compareTo(0)+1], history.diffColor(i), "Bước 4: Màu")
             assertEquals(if (diff == 0L) MATCH else MISMATCH, row[9], "Bước 5: Trạng thái")
@@ -181,10 +184,11 @@ class PigHistoryTest : PigSupport() {
             row.take(10).mapIndexed { i, v -> if (i in 4..5 && v != "–") time(v).format(STAMP) else v }
         }
         assertTrue(export(2) == expected, "Bước 2: Nội dung và thứ tự file")
-        emptySnapshot(3, historyOnly = true)
-        openHistory()
-        assertTrue(history.waitUntil { history.totalRows() == 0 && history.records().isEmpty() }, "Bước 3: Bảng rỗng")
-        assertTrue(export(3).isEmpty(), "Bước 3: Chỉ header")
+        emptySnapshot(3, historyOnly = true) {
+            openHistory()
+            assertTrue(history.waitUntil { history.totalRows() == 0 && history.records().isEmpty() }, "Bước 3: Bảng rỗng")
+            assertTrue(export(3).isEmpty(), "Bước 3: Chỉ header")
+        }
     }
 
     @Test
@@ -209,7 +213,7 @@ class PigHistoryTest : PigSupport() {
 
     private fun checkDate() = assertEquals(today.format(DAY), ui.value(DATE), "Bước 1: Ngày Việt Nam")
 
-    private fun number(raw: String) = raw.replace(",", "").toLongOrNull()?.takeIf { it >= 0 }
+    private fun number(raw: String) = raw.takeIf(COUNT::matches)?.replace(",", "")?.toLongOrNull()?.takeIf { it >= 0 }
         ?: fail<Long>("Bước 4: Số không hợp lệ")
 
     private fun time(raw: String): LocalDateTime {

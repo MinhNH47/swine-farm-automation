@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.opentest4j.TestAbortedException
 
 class PigHistorySpecTest {
     private val fields = PigHistorySpec.Fields("saved", "expected", "camera", "batch")
@@ -55,6 +56,25 @@ class PigHistorySpecTest {
         fields.forEach { assertNull(region(json.replace(it, "absent"))) }
         assertNull(region(json.replace("[1,0]", "null")))
         assertNull(region(json.replace(":3", ":2.5")))
+    }
+
+    @Test
+    fun cleanupRetainsOriginalFailure() {
+        val error = AssertionError("initial")
+        val caught = assertThrows(AssertionError::class.java) {
+            withRecovery("restore", { throw TestAbortedException("late") }) { throw error }
+        }
+        assertSame(error, caught)
+        assertEquals("restore", caught.suppressed.single().message)
+    }
+
+    @Test
+    fun missingRestoreFailsEvenAfterAbort() {
+        val caught = assertThrows(AssertionError::class.java) {
+            withRecovery("restore", { throw TestAbortedException("late") }) { throw TestAbortedException("missing") }
+        }
+        assertEquals("restore", caught.message)
+        assertEquals("missing", caught.suppressed.single().message)
     }
 
     @Test

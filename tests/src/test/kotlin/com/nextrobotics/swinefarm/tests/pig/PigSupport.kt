@@ -32,6 +32,29 @@ import java.util.Locale
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
+import org.opentest4j.TestAbortedException
+
+/** Cleanup failure must not turn a failed test into an assumption abort. */
+internal fun withRecovery(message: String, restore: () -> Unit, exercise: () -> Unit) {
+    var original: Throwable? = null
+    try {
+        exercise()
+    } catch (failure: Throwable) {
+        original = failure
+        throw failure
+    } finally {
+        try {
+            restore()
+        } catch (problem: Throwable) {
+            val recovery = AssertionError(message, problem)
+            if (original == null || original is TestAbortedException) {
+                original?.let(recovery::addSuppressed)
+                throw recovery
+            }
+            original.addSuppressed(recovery)
+        }
+    }
+}
 
 @Tag("TCPIG")
 abstract class PigSupport : AppTest() {
@@ -58,14 +81,30 @@ abstract class PigSupport : AppTest() {
         return signals.await(request) ?: blocked(step, "Thiếu xác nhận $name")
     }
 
-    protected fun emptySnapshot(step: Int, historyOnly: Boolean) {
-        signal("empty-snapshot", step, listOf("Switch isolated QA dataset. Keep original sessions."))
-        ui.reload()
-        ready()
-        if (LocalDate.now(vietnam) != today) blocked(step, "Qua ngày khi chuyển dữ liệu")
-        val rows = sessions(step)
-        val populated = if (historyOnly) rows.isNotEmpty() else PigHistorySpec.totals(rows, today).first() != 0L
-        if (populated) blocked(step, "Dữ liệu QA chưa rỗng")
+    protected fun emptySnapshot(step: Int, historyOnly: Boolean, verify: () -> Unit) {
+        val original = sessions(step)
+        if (original.isEmpty()) blocked(step, "Chưa có dữ liệu gốc để xác nhận hoàn nguyên")
+        fun identities(rows: List<Entry>) = rows.associate { it.id to Triple(it.camera, it.batch, it.session.start) }
+        val baseline = identities(original)
+        fixture("CHECKPOINTS", step)
+        withRecovery("Bước $step: Cần kiểm tra và trả bộ dữ liệu QA gốc", restore = {
+            signal("restore-snapshot", step)
+            ui.reload()
+            ready()
+            val restored = sessions(step)
+            assertTrue(identities(restored) == baseline &&
+                restored.filter { it.session.saved }.toSet() == original.filter { it.session.saved }.toSet(),
+                "Bước $step: Danh sách phiên hoặc phiên đã lưu chưa khôi phục")
+        }) {
+            signal("empty-snapshot", step, listOf("Switch isolated QA dataset. Keep original sessions."))
+            ui.reload()
+            ready()
+            if (LocalDate.now(vietnam) != today) blocked(step, "Qua ngày khi chuyển dữ liệu")
+            val rows = sessions(step)
+            val populated = if (historyOnly) rows.isNotEmpty() else PigHistorySpec.totals(rows, today).first() != 0L
+            if (populated) blocked(step, "Dữ liệu QA chưa rỗng")
+            verify()
+        }
     }
 
     protected fun open(role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {

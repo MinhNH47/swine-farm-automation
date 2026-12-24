@@ -265,16 +265,16 @@ class PigSessionTest : PigSessionSupport() {
         val warning = fixture("OFFLINE_WARNING", 2)
         signal("staff-on-site", 2)
         val held = count()
-        try {
+        withRecovery("Bước 4: Chưa xác nhận camera Online, cần người tại trại kiểm tra ngay", restore = {
+            val reconnected = signal("reconnect", 4, listOf(a.camera))
+            timed(reconnected, 60, 4) { cameras(4).any { it.cameraId == a.camera } }
+        }) {
             val disconnected = signal("disconnect", 2, listOf(a.camera))
             timed(disconnected, 35, 2) { ui.visible(pause) && ui.visible(warning) }
             val remaining = Duration.between(Instant.now(), disconnected.plusSeconds(40)).toMillis()
             assertTrue(remaining > 0 && !ui.waitUntil(remaining) { count() != held || !ui.visible(pause) },
                 "Bước 2: Đếm thay đổi khi tạm dừng")
             event(a, 3, true, disconnected)
-        } finally {
-            val reconnected = signal("reconnect", 4, listOf(a.camera))
-            timed(reconnected, 60, 4) { cameras(4).any { it.cameraId == a.camera } }
         }
         ui.navigate(PATH)
         ready()

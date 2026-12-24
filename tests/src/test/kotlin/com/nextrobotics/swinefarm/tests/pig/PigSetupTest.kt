@@ -84,8 +84,9 @@ class PigSetupTest : PigSessionSupport() {
             rows.none { it.day == today && it.session.stop == null } ||
             rows.none { !it.session.saved && it.session.stop?.atZoneSameInstant(vietnam)?.toLocalDate() == today })
             blocked(3, "Cần phiên đã lưu hai chiều, phiên chạy và phiên dừng chưa lưu")
-        emptySnapshot(4, historyOnly = false)
-        assertEquals(listOf(0L, 0L, 0L), boxes(4), "Bước 4: Cả ba số bằng 0")
+        emptySnapshot(4, historyOnly = false) {
+            assertEquals(listOf(0L, 0L, 0L), boxes(4), "Bước 4: Cả ba số bằng 0")
+        }
     }
 
     @Test

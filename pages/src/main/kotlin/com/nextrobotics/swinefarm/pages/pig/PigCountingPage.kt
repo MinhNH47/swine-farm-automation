@@ -140,7 +140,7 @@ class PigCountingPage(tab: Page? = null) : BasePage(tab) {
     }
 
     companion object {
-        private val COUNT = Regex("""(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)""")
+        val COUNT = Regex("""(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)""")
         const val PIG_ICON = "svg.lucide-piggy-bank, svg[data-icon=pig], svg[aria-label=Pig]"
         const val PATH = "/applications/pig-counting"
         const val TITLE = "Pig Counting Application"

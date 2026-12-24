@@ -1,5 +1,7 @@
 # Review TCROLE_001–015
-Commit: 44a995d (so với 1ffaa52) · Ngày: 24/12/2026 · Kết luận: Cần sửa
+Commit: 853c513 (lượt 2) · Ngày: 24/12/2026 · Kết luận: Đạt, còn 3 lỗi mức Thấp (R12–R14)
+
+Lượt 1: 44a995d (so với 1ffaa52), Cần sửa. Các mục dưới đây tới hết "Việc tiếp theo cho ChatGPT" là nội dung lượt 1; kết quả mới ở mục [Lượt 2](#lượt-2).
 
 Phạm vi: 13 ca 001–003, 005–008, 010–015. TCROLE_004 và 009 chưa viết theo bàn giao. Đã đọc `Testcases!A349:I363` trên sheet live: mã, loại, bước và Expected của 13 ca khớp với code.
 
@@ -57,3 +59,42 @@ Chưa chạy ca nào trên web. Chạy thật sẽ đổi quyền của tài kho
 
 ## Việc tiếp theo cho ChatGPT
 Sửa theo thứ tự R1, R2, R4, R3, rồi R5–R11. Cập nhật bảng fixture trong `TCROLE_001_015.md` theo R4. Chạy lại compile, dry-run và `secretScan`, sau đó báo commit mới để review lại. Chưa chạy thật các ca đổi quyền trước khi R1, R2, R4 được sửa và người dùng duyệt lịch chạy.
+
+## Lượt 2
+Commit: 853c513 · Ngày: 24/12/2026 · Kết luận: **Đạt**, còn 3 lỗi mức Thấp
+
+Đọc `git diff e0964b9..853c513`, đối chiếu từng lỗi trên code và đọc lại Steps, Expected ở `Testcases!H349:I363`. Chưa chạy ca nào trên web, nên kết luận chỉ áp cho code; locator và thời gian phản hồi thật chưa được xác nhận.
+
+### Kết quả kiểm tra
+| Kiểm tra | Kết quả |
+|---|---|
+| `:tests:compileTestKotlin` | Đạt. Biên dịch lại `pages` và `tests` bằng `--rerun` cũng không có cảnh báo |
+| Dry-run `*tests.role*` | Đạt, đúng 13 ca |
+| Dry-run toàn project | Đạt, 430 ca, 13 ca TCROLE, không trùng mã |
+| `git diff --check 1ffaa52..853c513` | Đạt |
+| `:tests:secretScan` | Đạt |
+
+### Lỗi lượt 1
+| Mã | Trạng thái | Nhận xét |
+|---|---|---|
+| R1 | Đã sửa | Chờ, đọc và sửa quyền đều qua `restoreWindow`; phần chờ lỗi không còn chặn `resetOnScreen`. API trả khác 200 thì vẫn thử trả và nêu mốc cần trả. Riêng lỗi mạng còn R13 |
+| R2 | Đã sửa | `expectedState` được ghi trước khi gửi hoặc bấm, 403 mới trả về giá trị cũ. Áp cho cả lần bấm ở 012 |
+| R3 | Đã sửa | Nút được theo dõi 1,5 giây và phải còn hiện sau đó, nên nút vắng mặt không làm ca đạt. Lần chạy đầu cần xem 1,5 giây có đủ để trang FaceID nạp xong trạng thái pipeline không |
+| R4 | Đã sửa | `openPermissionGroups` gọi `qaOrigin()` trước mọi thao tác. Bảng fixture khớp khóa đang đọc, gồm `SF_CAM_EN_STOPPED` mới cần ở 007 |
+| R5 | Đã sửa | Bước 9 chỉ assert khi bước 6 đã thấy service chạy |
+| R6 | Chấp nhận mức sửa một phần | Operator chưa bấm dừng trước đó nên request dừng thật không nằm trong tập bị loại. Nếu có trùng path, nhãn ở bước 7 và API ở bước 9 vẫn kiểm được service. Request nền xuất hiện lần đầu sau khi bấm vẫn có thể gây Fail sai; xử lý khi có path thật từ lần chạy đầu |
+| R7 | Đã sửa | Bấm force sau khi xác nhận nút khóa. Việc trả service được đăng ký trước khi bấm. Ở 010, web nhận lệnh thì ca Fail, không tạo xe thứ hai và để lại một xe; bàn giao đã ghi. Thời gian quan sát sau khi bấm nút dừng còn R12 |
+| R8 | Đã sửa | Sai số khung thì Fail. Trường hợp vẽ bằng canvas còn R14 |
+| R9 | Đã sửa | Ghi log từng lý do Blocked và gộp khi kết thúc |
+| R10 | Đã sửa | Chỉ cần bảng có dòng, không đòi E1, E2 |
+| R11 | Đã sửa | `confirmedCall` Blocked khi thiếu placeholder, trước khi gửi |
+
+### Lỗi mới
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R12 | Thấp | Logic | `role/RoleTestSupport.kt:252` | Sau khi bấm force nút dừng, test chỉ quan sát 1,5 giây, trong khi service có tới 10 giây (`STOP_LIMIT`) để dừng. 012 đã chờ đủ 10 giây. | Nút chỉ khóa về hình thức và server vẫn nhận lệnh, service dừng sau 4 giây: 005 bước 11, 006 bước 8, 007 bước 6 đạt sai. Teardown bật lại service nên lỗi không lộ ra. | Chờ `STOP_LIMIT` thay cho `SETTLE` ở dòng này. |
+| R13 | Thấp | Luồng | `role/RolePermissionSupport.kt:112`; `role/RoleTestSupport.kt:319` | `readGroups` và `readState` chỉ trả null khi status khác 200. Lỗi mạng ném `IllegalStateException` từ `BaseApiClient`, làm vòng chờ dừng ngay. KDoc và bàn giao mô tả là đọc lỗi thì vẫn thử tiếp. | Một lượt đọc hết giờ trong lúc trả lại: teardown vẫn thử trả và vẫn báo Fail, nhưng thông báo có thể thiếu quyền hoặc service cần trả bằng tay. Nếu lệnh dừng còn đang xử lý, service có thể dừng sau khi teardown kết thúc. | Đổi `IllegalStateException` của lượt đọc thành null trong hai hàm này. |
+| R14 | Thấp | Logic | `role/RoleFaceTest.kt:133` | Không có khung trong DOM thì Fail, kể cả khi web vẽ bằng canvas. TCFPZ xem trường hợp canvas là Blocked (`fpz/PlacementSupport.kt:80`). Đề xuất R8 ở lượt 1 chưa nêu trường hợp này. | Hộp vẽ vùng bằng canvas: 008 bước 4 Fail sai. | Thêm điều kiện như TCFPZ: `frames` rỗng và `hasCanvas()` thì Blocked. |
+
+### Việc tiếp theo
+R12–R14 là sửa nhỏ, nên làm trước đợt chạy đổi quyền; không cần thêm lượt review đầy đủ. Khi chạy thật, bắt đầu bằng 013 (chỉ đọc). Các ca đổi quyền, đổi tên camera, dừng service và 010 (để lại xe không xóa được) chờ người dùng duyệt lịch và fixture.

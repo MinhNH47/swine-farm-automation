@@ -8,6 +8,10 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
     /** GET /api/cameras */
     fun list(limit: Int = 500): ApiResult = get("/api/cameras", mapOf("limit" to limit))
 
+    /** GET /api/cameras, lọc theo khu vực và service */
+    fun inZone(zone: String, service: String): ApiResult =
+        get("/api/cameras", mapOf("zone" to zone, "service" to service, "limit" to 200))
+
     fun restoreFixture(path: String, body: String): ApiResult = post(path, body)
 
     fun rename(cameraId: String, name: String): ApiResult =

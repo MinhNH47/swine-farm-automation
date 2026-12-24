@@ -8,6 +8,9 @@ class PigCountingApiClient(token: String?, targetOrigin: String? = null) : BaseA
     fun sessions(offset: Int): ApiResult = get("/api/pig-counting/sessions",
         if (offset == 0) mapOf("limit" to 200) else mapOf("limit" to 200, "offset" to offset))
 
+    /** `limit` đúng nguyên chuỗi [limit], để kiểm giá trị không phải số. */
+    fun sessionsWithLimit(limit: String): ApiResult = get("/api/pig-counting/sessions", mapOf("limit" to limit))
+
     fun cameras(offset: Int): ApiResult =
         get("/api/cameras", mapOf("limit" to 200, "service" to "counting", "offset" to offset))
 

@@ -80,6 +80,19 @@ class SecurityHelperOfflineTest {
         )
     }
 
+    @Test
+    fun recordsOutsideTheCleanListAreCountedById() {
+        fun rows(vararg bodies: String) = bodies.map { JsonParser.parseString(it).asJsonObject }
+        val clean = rows("""{"sessionId":"s1","aiCount":3}""", """{"sessionId":"s2","aiCount":0}""")
+        assertAll(
+            { assertEquals(0, RecordSets.countOutside(clean, rows("""{"sessionId":"s1","aiCount":9}"""))) },
+            { assertEquals(1, RecordSets.countOutside(clean, rows("""{"sessionId":"s1"}""", """{"sessionId":"s9"}"""))) },
+            { assertEquals(0, RecordSets.countOutside(clean, emptyList())) },
+            { assertEquals(1, RecordSets.countOutside(emptyList(), rows("""{"sessionId":"s1"}"""))) },
+            { assertEquals(1, RecordSets.countOutside(rows("""{"name":"a"}"""), rows("""{"name":"a"}""", """{"name":"b"}"""))) },
+        )
+    }
+
     private fun jwt(claims: String): String = listOf("""{"alg":"none"}""", claims, "chu-ky-gia").joinToString(".") {
         Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray())
     }

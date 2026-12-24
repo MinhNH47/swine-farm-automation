@@ -123,8 +123,11 @@ abstract class RoleTestSupport : CameraActionSupport() {
     }
 
     protected fun openEvents(view: EventsPage, step: Int, vararg seeds: Seed) {
+        val started = System.nanoTime()
         view.open()
-        assertTrue(view.waitForPath(EventsPage.PATH, OPEN_LIMIT) && view.heading(), "Bước $step: mở AI Events")
+        val opened = view.waitForPath(EventsPage.PATH, OPEN_LIMIT) && view.heading()
+        val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        assertTrue(opened && elapsed <= OPEN_LIMIT, "Bước $step: mở AI Events trong 10 giây")
         seeds.forEach { assertTrue(view.waitForEvent(it.marker, OPEN_LIMIT), "Bước $step: bảng có dòng ${it.marker}") }
     }
 
@@ -265,7 +268,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
         const val TEST_NAME = "TCROLE"
         const val STOP_LIMIT = 10_000L
         private const val START_LIMIT = 30_000L
-        private const val SETTLE = 1_500L
+        const val SETTLE = 1_500L
         private val STATUS_BUTTONS = setOf(RESOLVE, FALSE_POSITIVE)
 
         /** Quyền mặc định theo thứ tự [PermissionGroupSpec.KEYS]; null là giá trị TC không nêu. */

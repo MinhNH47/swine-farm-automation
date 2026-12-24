@@ -18,8 +18,6 @@ abstract class AccessLogPage(tab: Page?) : PanelPage(tab) {
         fun first(column: String): String = lines(column).firstOrNull().orEmpty()
     }
 
-    data class HeaderStyle(val background: CssColor.Rgba, val color: CssColor.Rgba)
-
     data class Evidence(
         val title: String, val lines: List<String>, val hasVideo: Boolean, val hasPlayButton: Boolean, val hasImage: Boolean,
         val mediaBackground: CssColor.Rgba?, val imageBorder: CssColor.Rgba?,

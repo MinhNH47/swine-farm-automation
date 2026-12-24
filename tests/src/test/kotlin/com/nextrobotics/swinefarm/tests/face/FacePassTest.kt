@@ -61,6 +61,7 @@ class FacePassTest : FacePassSupport() {
         } else {
             block("Bước 5 cần người A đứng trước camera (SF_TCFACE_PEOPLE_READY=true)")
         }
+        block("Bước 5 cần xem tay khi có người trước camera: khung vẽ bằng canvas hoặc có sẵn trong luồng hình không đọc được từ trang")
         finishWithBlockers()
     }
 

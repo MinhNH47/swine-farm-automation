@@ -29,6 +29,13 @@ data class Frame(val lines: List<String>, val paint: Paint, val hasIcon: Boolean
 /** Chip bước hướng dẫn. */
 data class Chip(val text: String, val paint: Paint)
 
+/** Số dòng đang hiện và tổng số dòng ghi ở chân bảng. */
+data class RowCount(val shown: Int, val total: Int)
+
+data class CellStyle(val color: CssColor.Rgba, val monospace: Boolean)
+
+data class HeaderStyle(val background: CssColor.Rgba, val color: CssColor.Rgba)
+
 /** Request web đã gửi, kèm tham số và mã trả về. */
 data class SentRequest(val query: Map<String, String>, val status: Int)
 
@@ -97,6 +104,15 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
         chip.takeIf { it.isVisible }?.let { Chip(it.innerText().trim(), paintOf(shape)) }
     }
 
+    /** Vị trí từng chip, để kiểm thứ tự trên trang. */
+    fun chipBoxes(texts: List<String>): List<BoundingBox?> = texts.map { shownBox(chip(it)) }
+
+    /** Số dấu "›" hoặc icon mũi tên nối các chip, đếm trong khối nhỏ nhất chứa cả chip đầu và chip cuối. */
+    fun chipSeparators(texts: List<String>): Int {
+        val row = chip(texts.first()).locator("xpath=ancestor::*[contains(., \"${texts.last()}\")][1]")
+        return row.getByText(exactly("›")).filter(visible()).count().let { if (it > 0) it else row.locator("svg.lucide-chevron-right:visible").count() }
+    }
+
     fun pressChip(text: String) = press(chip(text))
 
     protected fun chip(text: String): Locator =
@@ -119,6 +135,32 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
 
     /** Bấm bằng chuột kể cả khi nút đang khóa. */
     protected fun press(button: Locator) = button.first().click(Locator.ClickOptions().setForce(true))
+
+    // ── Bảng ──────────────────────────────────────────────────────────────────
+
+    /** Chân bảng dạng "… 50 of 1,234 …"; null khi chưa hiện. */
+    protected fun countIn(footer: Locator): RowCount? {
+        val text = footer.takeIf { it.isVisible }?.innerText() ?: return null
+        val (shown, total) = COUNT_NUMBERS.find(text)?.destructured ?: return null
+        return RowCount(shown.replace(",", "").toInt(), total.replace(",", "").toInt())
+    }
+
+    protected fun cellStyle(text: Locator): CellStyle? = text.takeIf { it.isVisible }?.let { CellStyle(colorOf(it, "color"), isMonospace(it)) }
+
+    protected fun isMonospace(text: Locator): Boolean = text.evaluate("e => /mono/i.test(getComputedStyle(e).fontFamily)") == true
+
+    /** Nhãn bo góc, viền 1 px. */
+    protected fun isOutlined(label: Locator): Boolean = label.evaluate(
+        "e => { const s = getComputedStyle(e); return parseFloat(s.borderTopWidth) === 1 && parseFloat(s.borderTopLeftRadius) > 0; }",
+    ) == true
+
+    protected fun hasSearchIcon(search: Locator): Boolean = search.locator("xpath=..").locator("svg.lucide-search").first().isVisible
+
+    /** [field] rộng hơn từng phần tử trong [others]; false khi thiếu phần tử. */
+    protected fun isWidest(field: Locator, vararg others: Locator): Boolean {
+        val width = shownBox(field)?.width ?: return false
+        return others.all { (shownBox(it)?.width ?: return false) < width }
+    }
 
     /** Dòng ngay sau [label] trong [scope]; null khi không có nhãn. */
     protected fun valueAfter(scope: Locator, label: String): String? {
@@ -191,6 +233,7 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
         ) as List<*>).map(Any?::toString)
 
     companion object {
+        private val COUNT_NUMBERS = Regex("""([\d,]+)\s+of\s+([\d,]+)""")
         private const val REQUEST_WINDOW = 1_000.0
         private val DISABLED_BACKGROUNDS = listOf("#8EC5FF", "#F3F4F6", "#D1D5DC")
         private val DISABLED_COLORS = listOf("#99A1AF", "#D1D5DC")

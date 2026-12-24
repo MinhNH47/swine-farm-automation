@@ -7,7 +7,9 @@ import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage
+import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.Paint
+import com.nextrobotics.swinefarm.pages.common.RowCount
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
@@ -15,9 +17,7 @@ import java.util.regex.Pattern
 /** Tab Access Log: thanh lọc, bảng lượt ra vào và hộp ảnh bằng chứng. */
 class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
-    data class Count(val shown: Int, val total: Int)
-    data class TextStyle(val color: CssColor.Rgba, val monospace: Boolean)
-    data class EvidenceBox(val centered: Boolean, val titleBold: Boolean, val path: String, val pathStyle: TextStyle, val iconColors: List<CssColor.Rgba>)
+    data class EvidenceBox(val centered: Boolean, val titleBold: Boolean, val path: String, val pathStyle: CellStyle, val iconColors: List<CssColor.Rgba>)
 
     override val evidenceColumn = EVIDENCE
 
@@ -29,17 +29,14 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
     fun searchPlaceholder(): String? = search().getAttribute("placeholder")
 
-    fun searchHasIcon(): Boolean = search().locator("xpath=..").locator("svg.lucide-search").first().isVisible
+    fun searchHasIcon(): Boolean = hasSearchIcon(search())
 
     fun searchText(): String = search().inputValue()
 
     fun search(text: String) = search().fill(text)
 
     /** Ô tìm rộng hơn tổng các bộ lọc và nút cùng hàng. */
-    fun searchIsWidest(): Boolean {
-        val width = shownBox(search())?.width ?: return false
-        return listOf(statusFilter(), exportButton()).all { (shownBox(it)?.width ?: return false) < width }
-    }
+    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter(), exportButton())
 
     fun funnelColor(): CssColor.Rgba? =
         content().locator("svg.lucide-funnel:visible, svg.lucide-filter:visible").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
@@ -79,20 +76,14 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
     fun timeHeaderHasIcon(): Boolean =
         table().getByRole(AriaRole.COLUMNHEADER).filter(having("svg[class*='lucide-clock']")).first().innerText().trim() == TIME
 
-    fun style(row: Row, column: String): TextStyle? = textStyle(cell(row, column).getByText(row.first(column), Locator.GetByTextOptions().setExact(true)).first())
+    fun style(row: Row, column: String): CellStyle? = cellStyle(cell(row, column).getByText(row.first(column), Locator.GetByTextOptions().setExact(true)).first())
 
     /** Độ dày viền và bo góc của nhãn trạng thái. */
-    fun statusLabelIsOutlined(row: Row): Boolean = cell(row, STATUS).getByText(exactly(row.first(STATUS))).first().evaluate(
-        "e => { const s = getComputedStyle(e); return parseFloat(s.borderTopWidth) === 1 && parseFloat(s.borderTopLeftRadius) > 0; }",
-    ) == true
+    fun statusLabelIsOutlined(row: Row): Boolean = isOutlined(cell(row, STATUS).getByText(exactly(row.first(STATUS))).first())
 
     fun hasBadgeCount(): Boolean = content().getByText(ROW_BADGE).filter(visible()).first().isVisible
 
-    fun count(): Count? {
-        val text = footer().takeIf { it.isVisible }?.innerText() ?: return null
-        val (shown, total) = COUNT_NUMBERS.find(text)?.destructured ?: return null
-        return Count(shown.replace(",", "").toInt(), total.replace(",", "").toInt())
-    }
+    fun count(): RowCount? = countIn(footer())
 
     fun footerColor(): CssColor.Rgba = colorOf(footer(), "color")
 
@@ -115,7 +106,7 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         ) == true
         return EvidenceBox(
             centered, (title.evaluate("e => Number(getComputedStyle(e).fontWeight)") as Number).toInt() >= 600,
-            path.innerText().trim(), TextStyle(colorOf(path, "color"), isMonospace(path)),
+            path.innerText().trim(), CellStyle(colorOf(path, "color"), isMonospace(path)),
             listOf("svg.lucide-download", "svg.lucide-x").map { colorOf(viewer().locator(it).first(), "color") },
         )
     }
@@ -125,11 +116,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
     ) == true
 
     // ── Locator ───────────────────────────────────────────────────────────────
-
-    private fun textStyle(text: Locator): TextStyle? =
-        text.takeIf { it.isVisible }?.let { TextStyle(colorOf(it, "color"), isMonospace(it)) }
-
-    private fun isMonospace(text: Locator): Boolean = text.evaluate("e => /mono/i.test(getComputedStyle(e).fontFamily)") == true
 
     /** Tab con nằm dưới thanh tab, khác tab chính có gạch dưới. */
     private fun subTabButtons(): Locator = content().locator("button:not(.border-b-2)").getByText(exactly("Access Log", "Watchlist"))
@@ -161,7 +147,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         const val PLACEHOLDER = "Search person, gate, camera…"
         private val VN_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         private val COUNT = Pattern.compile("^\\s*Showing\\s+[\\d,]+\\s+of\\s+[\\d,]+\\s+records\\s*$")
-        private val COUNT_NUMBERS = Regex("""([\d,]+)\s+of\s+([\d,]+)""")
         private val ROW_BADGE = Pattern.compile("^\\s*\\d[\\d,.]*\\s+(entries|entry|records|rows)\\s*$", Pattern.CASE_INSENSITIVE)
         private val FILE_PATH = Pattern.compile("^\\s*\\S+/\\S+\\.jpe?g\\s*$", Pattern.CASE_INSENSITIVE)
     }

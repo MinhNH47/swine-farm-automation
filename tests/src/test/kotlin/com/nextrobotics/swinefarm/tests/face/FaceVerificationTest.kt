@@ -146,13 +146,8 @@ class FaceVerificationTest : FaceTestSupport() {
         openModule()
         assertTrue(verification.waitForSetup(OPEN_LIMIT), "Bước 1: tab Face Verification đang mở")
         val chips = verification.chips(FaceVerificationPage.CHIPS)
-        val boxes = verification.chipBoxes(FaceVerificationPage.CHIPS)
-        assertAll(
-            { assertEquals(Panel.SETUP.en, verification.titleText(Panel.SETUP), "Bước 2: tiêu đề khối") },
-            { assertEquals(FaceVerificationPage.CHIPS, chips.map { it.text }, "Bước 2: 4 chip") },
-            { assertTrue(boxes.filterNotNull().zipWithNext().all { (a, b) -> b.y > a.y + a.height / 2 || b.x > a.x }, "Bước 2: chip đúng thứ tự") },
-            { assertEquals(FaceVerificationPage.CHIPS.size - 1, verification.chipSeparators(), "Bước 2: dấu › giữa các chip") },
-        )
+        assertEquals(Panel.SETUP.en, verification.titleText(Panel.SETUP), "Bước 2: tiêu đề khối")
+        assertChips(verification, FaceVerificationPage.CHIPS, 2)
         assertAll(chips.map { chip -> Executable { assertPaint(STEP_CHIP, chip.paint, "Bước 3: chip ${chip.text}") } })
         waitForQuietNetwork(face)
         val before = verification.setupLines()

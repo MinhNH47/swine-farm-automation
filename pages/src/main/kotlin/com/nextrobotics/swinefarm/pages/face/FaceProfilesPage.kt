@@ -4,10 +4,13 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.ControlState
 import com.nextrobotics.swinefarm.pages.common.FieldError
+import com.nextrobotics.swinefarm.pages.common.HeaderStyle
 import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.RegisteredListPage
+import com.nextrobotics.swinefarm.pages.common.RowCount
 import java.util.regex.Pattern
 
 /** Tab con Registered Profiles: thanh lọc, bảng hồ sơ, phân trang và hộp sửa. */
@@ -28,21 +31,12 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         fun text(column: Column): String = cells.getOrElse(column.ordinal) { "" }
     }
 
-    data class Count(val shown: Int, val total: Int)
-    data class HeaderStyle(val background: CssColor.Rgba, val color: CssColor.Rgba)
-    data class TextStyle(val color: CssColor.Rgba, val monospace: Boolean)
-
     // ── Thanh công cụ ─────────────────────────────────────────────────────────
 
-    fun waitForTable(timeoutMs: Number): Boolean = appears(table(), timeoutMs)
-
-    fun searchHasIcon(): Boolean = search().locator("xpath=..").locator("svg.lucide-search").first().isVisible
+    fun searchHasIcon(): Boolean = hasSearchIcon(search())
 
     /** Ô tìm rộng hơn dropdown và nút cùng hàng. */
-    fun searchIsWidest(): Boolean {
-        val width = shownBox(search())?.width ?: return false
-        return listOf(statusFilter(), exportButton()).all { (shownBox(it)?.width ?: return false) < width }
-    }
+    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter(), exportButton())
 
     fun exportHasDownloadIcon(): Boolean = exportButton().locator("svg.lucide-download").isVisible
 
@@ -71,14 +65,11 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
     fun statusPaint(profile: Profile): Paint? = paint(profile, Column.STATUS.ordinal)
 
     /** Nhãn trạng thái bo góc, viền 1 px. */
-    fun statusIsOutlined(profile: Profile): Boolean = cell(profile, Column.STATUS.ordinal)
-        .getByText(profile.text(Column.STATUS), Locator.GetByTextOptions().setExact(true)).last().evaluate(
-            "e => { const s = getComputedStyle(e); return parseFloat(s.borderTopWidth) === 1 && parseFloat(s.borderTopLeftRadius) > 0; }",
-        ) == true
+    fun statusIsOutlined(profile: Profile): Boolean = isOutlined(
+        cell(profile, Column.STATUS.ordinal).getByText(profile.text(Column.STATUS), Locator.GetByTextOptions().setExact(true)).last(),
+    )
 
-    fun style(profile: Profile, column: Column): TextStyle? = cell(profile, column.ordinal)
-        .getByText(Pattern.compile("\\S")).last().takeIf { it.isVisible }
-        ?.let { TextStyle(colorOf(it, "color"), it.evaluate("e => /mono/i.test(getComputedStyle(e).fontFamily)") == true) }
+    fun style(profile: Profile, column: Column): CellStyle? = cellStyle(cell(profile, column.ordinal).getByText(Pattern.compile("\\S")).last())
 
     fun editIcon(profile: Profile): ControlState? = stateOf(editButton(profile))
 
@@ -95,11 +86,7 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         named ?: if (appears(tooltip, TOOLTIP_WINDOW)) tooltip.innerText().trim() else ""
     }
 
-    fun count(): Count? {
-        val text = footer().takeIf { it.isVisible }?.innerText() ?: return null
-        val (shown, total) = COUNT_NUMBERS.find(text)?.destructured ?: return null
-        return Count(shown.replace(",", "").toInt(), total.replace(",", "").toInt())
-    }
+    fun count(): RowCount? = countIn(footer())
 
     fun footerColor(): CssColor.Rgba = colorOf(footer(), "color")
 
@@ -163,7 +150,6 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         const val EXPIRED = "Expired"
         private const val TOOLTIP_WINDOW = 1_000
         private val COUNT = Pattern.compile("Showing\\s+[\\d,]+\\s+of\\s+[\\d,]+\\s+profiles", Pattern.CASE_INSENSITIVE)
-        private val COUNT_NUMBERS = Regex("""([\d,]+)\s+of\s+([\d,]+)""")
         private val PAGE = Pattern.compile("^\\s*Page\\s+\\d+\\s+of\\s+\\d+\\s*$")
         private val PAGE_NUMBERS = Regex("""(\d+)\s+of\s+(\d+)""")
     }

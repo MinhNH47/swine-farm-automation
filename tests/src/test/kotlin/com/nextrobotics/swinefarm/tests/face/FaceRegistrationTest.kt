@@ -75,11 +75,15 @@ class FaceRegistrationTest : FaceRecordSupport() {
             { assertColor("#DBEAFE", advice.paint.border, "Bước 5: viền khung hướng dẫn") },
             { assertEquals(FaceCapturePage.ADVICE, advice.lines, "Bước 5: 4 dòng hướng dẫn") },
         )
-        val submit = registration.submit()
-        assertNotNull(submit, "Bước 6: có nút Register FaceID")
-        assertColor(PALE_TEXT, submit.paint.background, "Bước 6: nền Register FaceID")
-        assertFalse(submit.enabled, "Bước 6: Register FaceID không bấm được")
+        assertRegisterLocked(6)
         finishWithBlockers()
+    }
+
+    private fun assertRegisterLocked(step: Int) {
+        val submit = registration.submit()
+        assertNotNull(submit, "Bước $step: có nút Register FaceID")
+        assertColor(PALE_TEXT, submit.paint.background, "Bước $step: Register FaceID mờ")
+        assertFalse(submit.enabled, "Bước $step: Register FaceID không bấm được")
     }
 
     @Test
@@ -130,7 +134,7 @@ class FaceRegistrationTest : FaceRecordSupport() {
             { assertDevText("SF_TCFACE_EN_CAPTURE_ERROR", listOf(error.text), 2, "lỗi không có khuôn mặt hợp lệ") },
             { assertEquals(true, captureButton?.enabled, "Bước 3: Capture Face bấm được") },
             { assertColor(BLUE, captureButton?.paint?.background, "Bước 3: nền Capture Face") },
-            { assertFalse(registration.submit()?.enabled == true, "Bước 3: Register FaceID mờ") },
+            { assertRegisterLocked(3) },
         )
         captureFace(4)
         val done = capture.label()
@@ -155,7 +159,7 @@ class FaceRegistrationTest : FaceRecordSupport() {
         assertTrue(face.waitUntil { capture.button(FaceCapturePage.Button.CAPTURE) != null }, "Bước 6: nút về Capture Face")
         assertTrue(capture.waitForLiveVideo(OPEN_LIMIT), "Bước 6: khung về xem trực tiếp")
         assertFalse(capture.showsPhoto(), "Bước 6: ảnh bị bỏ")
-        assertFalse(registration.submit()?.enabled == true, "Bước 6: Register FaceID mờ lại")
+        assertRegisterLocked(6)
         finishWithBlockers()
     }
 
@@ -294,7 +298,8 @@ class FaceRegistrationTest : FaceRecordSupport() {
         openModule()
         openRegistration()
         val gate = firstGate(1)
-        val old = Entry(userId, "$FULL_NAME $code", DRIVER, gate, FROM, FAR_DATE)
+        // Testcases không nêu ngày hiệu lực nên cả 3 lần đều để trống.
+        val old = Entry(userId, "$FULL_NAME $code", DRIVER, gate)
         register(old, 1)
         val created = updatedAt(userId, 1)
 

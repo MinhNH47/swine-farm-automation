@@ -43,9 +43,9 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     // ── Tab con ───────────────────────────────────────────────────────────────
 
-    fun subTabs(): List<Pair<String, Paint>> = SubTab.entries.mapNotNull { tab ->
-        subTab(tab).takeIf { it.isVisible }?.let { it.innerText().trim() to paintOf(it) }
-    }
+    /** 3 tab con theo thứ tự trên trang. */
+    fun subTabs(): List<Pair<String, Paint>> =
+        content().button(exactly(*SubTab.entries.map { it.en }.toTypedArray())).all().map { it.innerText().trim() to paintOf(it) }
 
     fun openSubTab(tab: SubTab) = subTab(tab).click()
 

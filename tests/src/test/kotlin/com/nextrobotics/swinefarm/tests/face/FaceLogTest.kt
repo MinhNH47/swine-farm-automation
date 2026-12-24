@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
+import com.nextrobotics.swinefarm.pages.common.RowCount
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
@@ -89,7 +90,7 @@ class FaceLogTest : FaceTestSupport() {
         finishWithBlockers()
     }
 
-    private fun footer(step: Int): FaceLogPage.Count {
+    private fun footer(step: Int): RowCount {
         assertTrue(face.waitUntil { accessLog.count() != null }, "Bước $step: chân bảng ghi Showing … of … records")
         return accessLog.count() ?: blocked(step, "chân bảng vừa tải lại")
     }
@@ -347,7 +348,8 @@ class FaceLogTest : FaceTestSupport() {
         val people = found.column(FaceLogPage.PERSON, 4)
         assertAll(
             { assertEquals(footer(4).total, people.size, "Bước 4: số dòng dữ liệu bằng chân bảng") },
-            { assertSame(setOf(name), people.toSet(), "Bước 4: tên giữ đúng dấu") },
+            // Ô tìm khớp một phần nên có thể có thêm người khác mang tên dài hơn.
+            { assertSame(true, name in people && people.all { it.contains(name, ignoreCase = true) }, "Bước 4: tên giữ đúng dấu, mọi dòng khớp chữ đã tìm") },
         )
         searchLog("ZZZ$runId")
         assertEquals(0, accessLog.rows().size, "Bước 5: không có dòng nào khớp")
@@ -383,15 +385,13 @@ class FaceLogTest : FaceTestSupport() {
         openLog()
         reloadLog { accessLog.chooseDate(dayOf(kept)) }
         searchLog(camera.code)
-        val row = accessLog.rows().firstOrNull { it.text(FaceLogPage.TIME) == clockOf(kept) }
+        val row = findOnPages(clockOf(kept), 2)
         assertNotNull(row, "Bước 2: bảng có lượt L179")
         assertEquals(FaceLogPage.PHOTO, row.text(FaceLogPage.EVIDENCE), "Bước 2: lượt L179 có ảnh")
         assertTrue(accessLog.iconNames(row, FaceLogPage.EVIDENCE).any { it == "lucide-eye" }, "Bước 2: lượt L179 có icon mắt")
         reloadLog { accessLog.chooseDate(dayOf(expired)) }
-        assertAll(
-            { assertEquals(dayOf(expired), accessLog.date(), "Bước 3: lọc ngày của lượt L181") },
-            { assertTrue(accessLog.rows().none { it.text(FaceLogPage.TIME) == clockOf(expired) }, "Bước 3: bảng không có lượt L181") },
-        )
+        assertEquals(dayOf(expired), accessLog.date(), "Bước 3: lọc ngày của lượt L181")
+        assertTrue(findOnPages(clockOf(expired), 3) == null, "Bước 3: bảng không có lượt L181")
         assertStored(kept, camera, 4, stored = true)
         assertStored(expired, camera, 5, stored = false)
         photo("SF_TCFACE_PHOTO_P179", 6)?.let { result ->
@@ -404,6 +404,21 @@ class FaceLogTest : FaceTestSupport() {
             devTexts("SF_TCFACE_PHOTO_GONE_CODE", 7, "mã báo không còn file")?.let { (code) -> assertTrue(code in result.body, "Bước 7: response có mã $code") }
         }
         finishWithBlockers()
+    }
+
+    /** Dòng có giờ [clock], tìm lần lượt từng trang; null khi đã xem đủ số dòng ghi ở chân bảng. */
+    private fun findOnPages(clock: String, step: Int): Row? {
+        var seen = 0
+        while (true) {
+            val rows = accessLog.rows()
+            rows.firstOrNull { it.text(FaceLogPage.TIME) == clock }?.let { return it }
+            seen += rows.size
+            if (rows.isEmpty() || accessLog.pageButton(PageMove.NEXT)?.enabled != true) break
+            reloadLog { accessLog.turnPage(PageMove.NEXT) }
+        }
+        val total = accessLog.count()?.total ?: if (seen == 0) 0 else blocked(step, "chân bảng ghi tổng số dòng")
+        if (seen < total) blocked(step, "mới đọc được $seen/$total dòng của ngày, chưa đủ để kết luận")
+        return null
     }
 
     /** Thời điểm lượt do dev dựng, phải cách hôm nay đúng [days] ngày theo giờ Việt Nam. */
@@ -420,9 +435,12 @@ class FaceLogTest : FaceTestSupport() {
     private fun assertStored(time: Instant, camera: FaceCamera, step: Int, stored: Boolean) {
         val result = logOfDay(dayOf(time), step) ?: return
         val entries: List<Record<LogField>> = logEntries(result, step) ?: return
-        val total = ResponseSpec.total(result.json)
-        if (total != null && total > entries.size) blocked(step, "API trả ${entries.size}/$total lượt của ngày, chưa đủ để kết luận")
         val found = entries.any { it.text(LogField.CAMERA) == camera.code && it.time(LogField.TIME)?.let(::clockOf) == clockOf(time) }
+        val total = ResponseSpec.total(result.json)
+        // Không thấy lượt chỉ có nghĩa khi đã nhận đủ lượt của ngày.
+        if (!found && entries.isNotEmpty() && (total == null || total > entries.size)) {
+            return block("Bước $step cần API trả đủ lượt của ngày: nhận ${entries.size}, trường tổng ${total ?: "không có"}")
+        }
         assertEquals(stored, found, "Bước $step: API có lượt cách đây ${if (stored) 179 else 181} ngày")
     }
 
@@ -438,13 +456,16 @@ class FaceLogTest : FaceTestSupport() {
         requireDefaultOperator()
         openModule(Role.OPERATOR)
         openLog()
-        val withPhoto = accessLog.rows().firstOrNull { it.text(FaceLogPage.EVIDENCE) == FaceLogPage.PHOTO } ?: blocked(1, "cần lượt có ảnh ở trang đầu của hôm nay")
+        val withPhoto = accessLog.rows().firstOrNull { it.text(FaceLogPage.EVIDENCE) == FaceLogPage.PHOTO }
         val camera = accessLog.rows().firstOrNull { it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN }?.text(FaceLogPage.CAMERA)
-            ?: blocked(2, "cần lượt Unknown ở trang đầu của hôm nay")
-        searchLog(camera)
-        filterLog(FaceVerificationPage.UNKNOWN)
-        assertOnly(2, "Unknown của $camera") {
-            it.text(FaceLogPage.CAMERA) == camera && it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN
+        if (camera == null) {
+            block("Bước 2 cần lượt Unknown ở trang đầu của hôm nay")
+        } else {
+            searchLog(camera)
+            filterLog(FaceVerificationPage.UNKNOWN)
+            assertOnly(2, "Unknown của $camera") {
+                it.text(FaceLogPage.CAMERA) == camera && it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN
+            }
         }
         val export = accessLog.export()
         assertNotNull(export, "Bước 3: nút Export hiện")
@@ -452,6 +473,14 @@ class FaceLogTest : FaceTestSupport() {
             { assertTrue(export.dimmed && !export.enabled, "Bước 3: Export mờ, không bấm được") },
             { assertNoDownload(3) { accessLog.pressExport(NO_DOWNLOAD_WINDOW) } },
         )
+        assertTrue(rowsOf(api(Role.OPERATOR) { accessLog(LOG_LIMIT) }, 6, "API nhật ký bằng token Operator").isNotEmpty(), "Bước 6: API trả danh sách lượt")
+        devCall("SF_TCFACE_API_LOG_EXPORT", 7)?.let { assertForbidden(it, 7, "API xuất nhật ký") }
+        if (withPhoto == null) block("Bước 4, 5, 8 cần lượt có ảnh ở trang đầu của hôm nay") else assertPhotoLocked(withPhoto)
+        finishWithBlockers()
+    }
+
+    /** Operator mở được ảnh của lượt [withPhoto] nhưng không tải được, trên trang và qua API. */
+    private fun assertPhotoLocked(withPhoto: Row) {
         searchLog("")
         filterLog(FaceLogPage.ALL)
         val row = accessLog.rows().firstOrNull { it.cells == withPhoto.cells }
@@ -465,10 +494,7 @@ class FaceLogTest : FaceTestSupport() {
             { assertTrue(icon.dimmed && !icon.enabled, "Bước 5: icon tải mờ, không bấm được") },
             { assertNoDownload(5) { accessLog.pressEvidenceDownload(NO_DOWNLOAD_WINDOW) } },
         )
-        assertTrue(rowsOf(api(Role.OPERATOR) { accessLog(LOG_LIMIT) }, 6, "API nhật ký bằng token Operator").isNotEmpty(), "Bước 6: API trả danh sách lượt")
-        devCall("SF_TCFACE_API_LOG_EXPORT", 7)?.let { assertForbidden(it, 7, "API xuất nhật ký") }
         devCall("SF_TCFACE_API_EVIDENCE", 8, mapOf("path" to path))?.let { assertForbidden(it, 8, "API tải ảnh bằng chứng") }
-        finishWithBlockers()
     }
 
     private companion object {

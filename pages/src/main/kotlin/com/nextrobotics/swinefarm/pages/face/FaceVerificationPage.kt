@@ -53,12 +53,6 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
 
     fun panelBox(panel: Panel): BoundingBox? = shownBox(panel(panel))
 
-    /** Số dấu "›" hoặc icon mũi tên nối các chip. */
-    fun chipSeparators(): Int = setup().getByText(exactly("›")).filter(visible()).count()
-        .let { if (it > 0) it else setup().locator("svg.lucide-chevron-right:visible").count() }
-
-    fun chipBoxes(texts: List<String>): List<BoundingBox?> = texts.map { shownBox(chip(it)) }
-
     fun setupLines(): List<String> = setup().visibleLines()
 
     fun clippedSetupTexts(): List<String> = clippedTexts(setup())
@@ -129,8 +123,11 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
         )
     }
 
-    /** Số khung chữ nhật vẽ trên video, không tính hình bầu dục và các nhãn. */
-    fun faceBoxes(): Int = screen().locator("svg rect:visible, svg polygon:visible, [class*='bounding']:visible, [class*='bbox']:visible").count()
+    /**
+     * Số khung vẽ đè lên video bằng phần tử HTML hoặc SVG có nét, không tính hình bầu dục, nhãn chữ, nút và khung bao cả ô video.
+     * Khung vẽ bằng canvas hoặc có sẵn trong luồng hình không đọc được từ DOM.
+     */
+    fun faceBoxes(): Int = (area().evaluate(COUNT_DRAWN_BOXES, listOf(LIVE_LABEL)) as Number).toInt()
 
     // ── Nhận dạng gần đây ─────────────────────────────────────────────────────
 
@@ -196,6 +193,26 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
             "The pipeline recognises by itself", "See the result under Recent recognitions",
         )
         private val CLOCK = Pattern.compile("^\\s*\\d{2}:\\d{2}:\\d{2}\\s*$")
+        private const val COUNT_DRAWN_BOXES = """(area, labels) => {
+            const video = area.querySelector('video');
+            if (!video) return 0;
+            const frame = video.getBoundingClientRect();
+            const drawn = color => color !== 'none' && color !== 'transparent' && !/^rgba\(.*, 0\)$/.test(color);
+            return [...area.querySelectorAll('*')].filter(e => {
+                if (e === video || e.contains(video) || e.closest('button, svg.lucide')) return false;
+                const box = e.getBoundingClientRect(), css = getComputedStyle(e);
+                if (box.width < 8 || box.height < 8 || css.visibility === 'hidden' || css.display === 'none') return false;
+                const inside = box.left < frame.right && box.right > frame.left && box.top < frame.bottom && box.bottom > frame.top;
+                if (!inside || box.width >= frame.width * 0.95 && box.height >= frame.height * 0.95) return false;
+                const text = (e.innerText || '').trim();
+                if (text && (box.height < 32 || labels.includes(text))) return false;
+                if (e.ownerSVGElement) return /^(rect|polygon|polyline|path|line)$/.test(e.tagName) && drawn(css.stroke) && parseFloat(css.strokeWidth) > 0;
+                const radius = css.borderTopLeftRadius;
+                if (radius.endsWith('%') ? parseFloat(radius) >= 50 : parseFloat(radius) >= Math.min(box.width, box.height) / 2) return false;
+                const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(side => parseFloat(css['border' + side + 'Width']) > 0 && drawn(css['border' + side + 'Color']));
+                return sides.length >= 2 || css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0 && drawn(css.outlineColor);
+            }).length;
+        }"""
         private const val WATCH_PIPELINE = """(root, names) => {
             const watch = window.__sfFacePipeline = { active: true, moments: [], lines: new Set() };
             const find = name => [...root.querySelectorAll('button')].find(b => b.innerText.trim().toLowerCase() === name.toLowerCase());

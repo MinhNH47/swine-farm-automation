@@ -2,18 +2,20 @@ package com.nextrobotics.swinefarm.pages.vehicle
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
-import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.pages.common.ControlState
+import com.nextrobotics.swinefarm.pages.common.FieldError
+import com.nextrobotics.swinefarm.pages.common.Frame
+import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.visibleLines
-import java.net.URLDecoder
 import java.util.regex.Pattern
 
 /** Tab Vehicle Verification: thiết lập cổng, pipeline, xem trực tiếp, kết quả biển số, giám sát 3 bước, kết quả gần đây. */
-class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
+class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     enum class Panel(val en: String, val vi: String) {
         SETUP("Vehicle Gate Setup", "Thiết lập cổng xe"),
@@ -34,7 +36,6 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     }
 
     data class CameraRow(val lines: List<String>, val checked: Boolean, val canDraw: Boolean)
-    data class Frame(val lines: List<String>, val paint: Paint, val hasIcon: Boolean)
     data class DurationBlock(
         val lines: List<String>, val value: String, val paint: Paint, val iconColor: CssColor.Rgba,
         val editable: Boolean, val save: ControlState?, val useDefault: ControlState?, val error: FieldError?,
@@ -264,23 +265,8 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
         refreshButton().locator("svg").takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     /** Bấm làm mới rồi đọc response của request gửi ngay sau lần bấm; null khi web không gửi request nhật ký. */
-    fun refreshRecent(): Refresh? {
-        val request = try {
-            page.waitForRequest(
-                { NetworkRecorder.pathOf(it.url()) == LOG_PATH },
-                Page.WaitForRequestOptions().setTimeout(REFRESH_WINDOW),
-            ) { refreshButton().click() }
-        } catch (_: TimeoutError) {
-            return null
-        }
-        val response = request.response() ?: return null
-        val query = request.url().substringAfter('?', "").split('&')
-        return Refresh(
-            query.firstOrNull { it.startsWith("areaId=") }?.substringAfter('=')
-                ?.let { URLDecoder.decode(it, Charsets.UTF_8) },
-            response.status(),
-        )
-    }
+    fun refreshRecent(): Refresh? =
+        sentRequest(LOG_PATH) { refreshButton().click() }?.let { Refresh(it.query["areaId"], it.status) }
 
     // ── Locator ───────────────────────────────────────────────────────────────
 
@@ -295,8 +281,6 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
     private fun plate(): Locator = panel(Panel.PLATE)
 
     private fun recent(): Locator = panel(Panel.RECENT)
-
-    private fun frame(locator: Locator): Frame = Frame(locator.visibleLines(), paintOf(locator), locator.locator("svg").first().isVisible)
 
     private fun zoneSelect(): Locator = setup().locator("select:visible").first()
 
@@ -336,7 +320,6 @@ class VehicleGatePage(tab: Page? = null) : VehiclePanelPage(tab) {
         const val NO_RESULT_NOTE = "Nothing appears here until the disinfection service reports a vehicle at the selected gate. " +
             "A plate read is what the guard acts on, so this panel never fills itself in."
         const val CAMERAS_TITLE = "Cameras in this area"
-        private const val REFRESH_WINDOW = 1_000.0
         private const val LOG_PATH = "/api/vehicle-access/log"
         private val DRAW = exactly("Draw zone", "Vẽ vùng")
         private val SAVE = exactly("Save", "Lưu")

@@ -4,7 +4,6 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec.ManagementCamera
 import com.nextrobotics.swinefarm.core.base.ApiResult
-import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
 import java.net.URI
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 abstract class CameraFlowSupport : AppTest() {
     override val captureSessionArtifacts = false
@@ -45,11 +43,7 @@ abstract class CameraFlowSupport : AppTest() {
         assertTrue(view.waitUntil(10_000) { view.isCameraTableVisible() }, "Bước 1: bảng Quản lý camera đã mở")
     }
 
-    protected fun browserToken(login: LoginPage = admin): String {
-        val token = login.storedSessionToken()
-        assertNotNull(token, "Bước 1: thiếu cpf_token của phiên UI")
-        return token
-    }
+    protected fun browserToken(): String = browserToken(admin)
 
     protected fun cameraResult(step: Int, login: LoginPage = admin): ApiResult {
         val result = CameraApiClient(browserToken(login)).use { it.list() }
@@ -64,15 +58,6 @@ abstract class CameraFlowSupport : AppTest() {
         val record = records(step).singleOrNull { it.identity == id }
         assertNotNull(record, "Bước $step: API còn đúng một bản ghi camera fixture")
         return record
-    }
-
-    protected fun qaOrigin(): String {
-        val configured = requireConfig("SF_CAM_QA_ORIGIN").trimEnd('/')
-        val uri = runCatching { URI(configured) }.getOrNull()
-        needFixture(uri != null && uri.isAbsolute && uri.host != null && uri.rawUserInfo == null &&
-            uri.path.isEmpty() && uri.rawQuery == null && uri.rawFragment == null && configured == EnvConfig.baseUrl.trimEnd('/'),
-            "SF_CAM_QA_ORIGIN phải là origin QA đã xác nhận và trùng SF_URL")
-        return configured
     }
 
     protected fun needFixture(ready: Boolean, reason: String) {
@@ -212,12 +197,6 @@ abstract class CameraFlowSupport : AppTest() {
         editor.confirm()
         assertTrue(observeWithin(editor, started, timeoutMs) { !editor.isOpen() }, "Bước $step: hộp sửa đóng sau khi lưu")
         return started
-    }
-
-    protected fun observeWithin(view: BasePage, started: Long, limitMs: Long, condition: () -> Boolean): Boolean {
-        val deadline = started + TimeUnit.MILLISECONDS.toNanos(limitMs)
-        val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
-        return remaining > 0 && view.waitUntil(remaining) { condition() && System.nanoTime() <= deadline }
     }
 
     protected fun pipelineTarget(record: ManagementCamera, service: String, step: Int): PipelineTarget {

@@ -35,8 +35,7 @@ object VehicleLogSpec {
     fun entries(result: ApiResult): List<Entry> = ResponseSpec.items(result.json).map(::Entry)
 
     /** Tổng số lượt server đang lưu; null khi API không trả trường tổng. */
-    fun total(result: ApiResult): Int? =
-        listOf("total", "totalItems", "totalCount").firstNotNullOfOrNull { ResponseSpec.integerField(result.json, it) }
+    fun total(result: ApiResult): Int? = ResponseSpec.total(result.json)
 
     private val REGISTERED_KEYS = listOf("registered", "isRegistered")
 }

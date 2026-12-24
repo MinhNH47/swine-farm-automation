@@ -1,12 +1,14 @@
-package com.nextrobotics.swinefarm.pages.vehicle
+package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.core.utils.TextMatch
-import com.nextrobotics.swinefarm.pages.common.visibleLines
+import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Base64
@@ -20,8 +22,32 @@ data class ControlState(val text: String, val enabled: Boolean, val dimmed: Bool
 /** [native] là thông báo của trình duyệt trên ô đang được chọn, còn lại là chữ đỏ web vẽ dưới ô. */
 data class FieldError(val text: String, val native: Boolean)
 
-/** Phần chung của các khối trong trang Vehicle Access Control. Locator dựa trên nhãn của TC, chưa đối chiếu với DOM thật. */
-abstract class VehiclePanelPage(tab: Page?) : BasePage(tab) {
+/** Khung có chữ, màu và icon. */
+data class Frame(val lines: List<String>, val paint: Paint, val hasIcon: Boolean)
+
+/** Chip bước hướng dẫn. */
+data class Chip(val text: String, val paint: Paint)
+
+/** Request web đã gửi, kèm tham số và mã trả về. */
+data class SentRequest(val query: Map<String, String>, val status: Int)
+
+/** Phần chung của các khối trong trang kiểm soát ra/vào. Locator dựa trên nhãn của TC, chưa đối chiếu với DOM thật. */
+abstract class PanelPage(tab: Page?) : BasePage(tab) {
+
+    /** 4 nút chuyển trang, nhận theo icon hoặc chữ. */
+    enum class PageMove(internal val icon: String, internal val text: Pattern) {
+        FIRST("chevrons-left", exactly("First")),
+        PREVIOUS("chevron-left", exactly("Previous", "Prev")),
+        NEXT("chevron-right", exactly("Next")),
+        LAST("chevrons-right", exactly("Last")),
+    }
+
+    fun pageButton(move: PageMove): ControlState? = stateOf(pageMoveButton(move))
+
+    fun turnPage(move: PageMove) = pageMoveButton(move).first().click()
+
+    private fun pageMoveButton(move: PageMove): Locator = content().locator("button:visible")
+        .filter(having("svg.lucide-${move.icon}")).or(content().button(move.text))
 
     protected fun content(): Locator =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1)).first().locator("xpath=../../..")
@@ -59,6 +85,32 @@ abstract class VehiclePanelPage(tab: Page?) : BasePage(tab) {
         )
     }
 
+    protected fun frame(locator: Locator): Frame = Frame(locator.visibleLines(), paintOf(locator), locator.locator("svg").first().isVisible)
+
+    fun chips(texts: List<String>): List<Chip> = texts.mapNotNull { text ->
+        val chip = chip(text)
+        val shape = chip.locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")
+        chip.takeIf { it.isVisible }?.let { Chip(it.innerText().trim(), paintOf(shape)) }
+    }
+
+    protected fun chip(text: String): Locator =
+        content().locator("span:visible, div:visible, li:visible").getByText(text, Locator.GetByTextOptions().setExact(true)).first()
+
+    /** Chạy [action] rồi đọc response của request tới [path] gửi ngay sau đó; null khi web không gửi request này. */
+    protected fun sentRequest(path: String, action: () -> Unit): SentRequest? {
+        val request = try {
+            page.waitForRequest(
+                { NetworkRecorder.pathOf(it.url()) == path }, Page.WaitForRequestOptions().setTimeout(REQUEST_WINDOW), action,
+            )
+        } catch (_: TimeoutError) {
+            return null
+        }
+        val response = request.response() ?: return null
+        val query = request.url().substringAfter('?', "").split('&').filter { '=' in it }
+            .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
+        return SentRequest(query, response.status())
+    }
+
     /** Bấm bằng chuột kể cả khi nút đang khóa. */
     protected fun press(button: Locator) = button.first().click(Locator.ClickOptions().setForce(true))
 
@@ -68,6 +120,18 @@ abstract class VehiclePanelPage(tab: Page?) : BasePage(tab) {
         val index = lines.indexOfFirst { it.trimEnd(':', ' ').equals(label, ignoreCase = true) }
         return if (index < 0) null else lines.getOrNull(index + 1)
     }
+
+    /** Ô nhập có nhãn [label] trong [scope]. */
+    protected fun fieldControl(scope: Locator, label: Pattern): Locator = scope.locator("label:visible")
+        .filter(Locator.FilterOptions().setHasText(label)).first()
+        .locator("xpath=ancestor-or-self::*[.//input or .//select or .//textarea][1]").locator("input, select, textarea").first()
+
+    /** Chữ đang hiện trong ô; ô chọn trả tên lựa chọn. */
+    protected fun shownValue(control: Locator): String =
+        if (control.evaluate("e => e.tagName === 'SELECT'") == true) control.locator("option:checked").innerText().trim()
+        else control.inputValue()
+
+    protected fun optionTexts(control: Locator): List<String> = control.locator("option").allTextContents().map(String::trim)
 
     protected fun errorOf(control: Locator): FieldError? {
         val alone = control.locator("xpath=ancestor::*[count(.//input|.//select|.//textarea)=1][last()]")
@@ -121,6 +185,7 @@ abstract class VehiclePanelPage(tab: Page?) : BasePage(tab) {
         ) as List<*>).map(Any?::toString)
 
     companion object {
+        private const val REQUEST_WINDOW = 1_000.0
         private val DISABLED_BACKGROUNDS = listOf("#8EC5FF", "#F3F4F6", "#D1D5DC")
         private val DISABLED_COLORS = listOf("#99A1AF", "#D1D5DC")
 

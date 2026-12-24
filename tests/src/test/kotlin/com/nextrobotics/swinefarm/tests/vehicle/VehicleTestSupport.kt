@@ -1,10 +1,8 @@
 package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
-import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
@@ -12,10 +10,6 @@ import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import com.nextrobotics.swinefarm.pages.vehicle.Paint
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
@@ -28,23 +22,17 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
-import com.nextrobotics.swinefarm.tests.support.BlockerTest
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertAll
+import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.function.Executable
-import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Path
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
 
 /** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
-abstract class VehicleTestSupport : BlockerTest() {
+abstract class VehicleTestSupport : AccessTestSupport() {
+    override val startSecondsKey = "SF_TCVEH_START_SECONDS"
+    override val checkpointKey = "SF_TCVEH_CHECKPOINT_DIR"
+
     protected val vehicle = VehicleAccessPage()
     protected val gate = VehicleGatePage()
     protected val zoneDialog = VehicleZoneDialog()
@@ -52,10 +40,6 @@ abstract class VehicleTestSupport : BlockerTest() {
     protected val registration = VehicleRegistrationPage()
     protected val batch = VehicleBatchPage()
     protected val fleet = RegisteredVehiclesPage()
-    protected val dialog = ConfirmDialogPage()
-
-    @TempDir
-    protected lateinit var files: Path
 
     /** Bộ khu vực và camera; [drawn] là camera nào đã vẽ vùng, theo thứ tự khai báo. */
     protected enum class GateSet(val prefix: String, val drawn: List<Boolean>) {
@@ -69,30 +53,12 @@ abstract class VehicleTestSupport : BlockerTest() {
         val codes: List<String> = cameras.map { it.identity.orEmpty() }
     }
 
-    private class Restore(val name: String, val action: () -> Unit)
-
-    /** Tài khoản đang đăng nhập ở phiên chính. */
-    protected var sessionRole = Role.SYSTEM_ADMIN
-
-    private val restores = ArrayDeque<Restore>()
-
-    /** Lúc mọi lệnh bật đã gửi phải có kết quả, theo System.nanoTime; null khi test chưa gửi lệnh bật. */
-    private var startSettled: Long? = null
-
-    protected fun blocked(step: Int, reason: String): Nothing = abort("Blocked: Bước $step $reason")
+    override fun shows(text: String): Boolean = vehicle.shows(text)
 
     // ── Mở trang ──────────────────────────────────────────────────────────────
 
-    protected fun openModule(role: Role = Role.SYSTEM_ADMIN, step: Int = 1) {
-        loginAs(role)
-        sessionRole = role
-        vehicle.setViewport(1440, 900)
-        val start = System.nanoTime()
-        fun remainingMs() = (OPEN_LIMIT - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).coerceAtLeast(1)
-        navBar.clickMenu(VehicleAccessPage.TITLE_EN, settleMs = 1, timeoutMs = remainingMs())
-        assertTrue(vehicle.waitForPath(VehicleAccessPage.PATH, remainingMs()), "Bước $step: URL ${VehicleAccessPage.PATH} trong 10 giây")
-        assertTrue(vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, remainingMs()), "Bước $step: tiêu đề trang trong 10 giây")
-    }
+    protected fun openModule(role: Role = Role.SYSTEM_ADMIN, step: Int = 1) =
+        openModule(vehicle, VehicleAccessPage.PATH, VehicleAccessPage.TITLE_EN, role, step)
 
     protected fun openLog(step: Int = 1) {
         vehicle.openTab(Tab.LOG)
@@ -155,10 +121,6 @@ abstract class VehicleTestSupport : BlockerTest() {
         return saved
     }
 
-    /** Ngày của API (yyyy-MM-dd, dd/MM/yyyy hoặc mốc thời gian) có phải ngày [expected] giờ Việt Nam. */
-    protected fun isDate(text: String?, expected: LocalDate): Boolean = text != null &&
-        (text == expected.toString() || text == displayDate(expected) || TimeText.parseInstant(text)?.atZone(TimeText.VN_ZONE)?.toLocalDate() == expected)
-
     /** Tìm [plate] ở Registered Vehicles, bảng phải còn đúng một dòng. */
     protected fun findVehicle(plate: String, step: Int): RegisteredVehiclesPage.Vehicle {
         fleet.search(plate)
@@ -176,9 +138,6 @@ abstract class VehicleTestSupport : BlockerTest() {
 
     protected fun <T> api(role: Role = Role.SYSTEM_ADMIN, call: VehicleApiClient.() -> T): T =
         VehicleApiClient(tokenOf(role)).use(call)
-
-    protected fun assertOk(result: ApiResult, step: Int, what: String): ApiResult =
-        result.also { assertEquals(200, it.status, "Bước $step: $what trả 200") }
 
     protected fun whitelist(step: Int, role: Role = Role.SYSTEM_ADMIN): ApiResult {
         val result = assertOk(api(role) { whitelist() }, step, "API danh sách xe")
@@ -199,32 +158,6 @@ abstract class VehicleTestSupport : BlockerTest() {
         gate.codes.all { VehicleGateSpec.pipelineState(api { cameraState(it) }) == PipelineState.STOPPED }
 
     protected fun isRunning(camera: String, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
-
-    /** Request do dev cung cấp trong [key]; chưa có thì ghi blocker và trả null. */
-    protected fun devCall(key: String, step: Int, values: Map<String, String> = emptyMap()): ApiCall? {
-        val text = EnvConfig.optional(key)
-        if (text == null) {
-            block("Bước $step cần dev cung cấp request $key")
-            return null
-        }
-        return (ApiCall.parse(text) ?: blocked(step, "$key sai dạng \"METHOD /api/path [body]\"")).with(values)
-    }
-
-    /** Kỳ vọng 403 và response không phải tệp. */
-    protected fun assertForbidden(call: ApiCall, step: Int, what: String, role: Role = Role.OPERATOR) {
-        val result = api(role) { send(call) }
-        assertEquals(403, result.status, "Bước $step: $what trả 403")
-        assertTrue(result.body.isBlank() || result.json != null, "Bước $step: $what không trả nội dung tệp")
-    }
-
-    /** Request ghi dữ liệu phát sinh khi chạy [action] và trong 1 giây sau đó. */
-    protected fun writesDuring(action: () -> Unit): List<String> {
-        clearNetwork()
-        action()
-        fun writes() = startedRequests().filter { it.path.startsWith("/api/") && it.method != "GET" }.map { "${it.method} ${it.path}" }
-        vehicle.waitUntil(WRITE_WINDOW) { writes().isNotEmpty() }
-        return writes()
-    }
 
     // ── Fixture ───────────────────────────────────────────────────────────────
 
@@ -253,14 +186,6 @@ abstract class VehicleTestSupport : BlockerTest() {
         VehicleGateSpec.zones(assertOk(api { zones(camera) }, step, "API vùng của camera"))
             ?: blocked(step, "chưa nhận ra tọa độ vùng trong response vehicle-zones")
 
-    /** Quyền Operator phải ở giá trị mặc định; test không tự đổi quyền nhóm. */
-    protected fun requireDefaultOperator() {
-        credentialsOf(Role.OPERATOR)
-        val groups = PermissionGroupSpec.groups(UserApiClient(tokenOf()).use { it.permissionGroups() })
-        val operator = groups?.firstOrNull { it.name == "Operator" }?.permissions ?: blocked(1, "không đọc được quyền nhóm Operator")
-        if (OPERATOR_DEFAULTS.any { (index, value) -> operator[index] != value }) blocked(1, "quyền nhóm Operator khác mặc định")
-    }
-
     protected fun requireVehicle(plate: String): VehicleWhitelistSpec.Vehicle =
         VehicleWhitelistSpec.find(whitelist(1), plate) ?: blocked(1, "cần xe $plate đã đăng ký")
 
@@ -277,50 +202,9 @@ abstract class VehicleTestSupport : BlockerTest() {
         return vehicle.boxValues()
     }
 
-    // ── Chữ do dev cung cấp ───────────────────────────────────────────────────
-
-    /** Mọi chữ trong biến [key] hiện trên trang. */
-    protected fun assertDevShown(key: String, step: Int, what: String) =
-        assertEquals(emptyList<String>(), devMissing(key, step, what), "Bước $step: $what còn thiếu trên trang")
-
-    /** Chờ rồi trả các chữ của [key] chưa từng hiện; thông báo có thể tự tắt nên chỉ cần thấy một lần. */
-    protected fun devMissing(key: String, step: Int, what: String): List<String> {
-        val waiting = devTexts(key, step, what).orEmpty().toMutableList()
-        vehicle.waitUntil { waiting.removeAll(vehicle::shows); waiting.isEmpty() }
-        return waiting
-    }
-
-    protected fun devTexts(key: String, step: Int, what: String): List<String>? {
-        val texts = EnvConfig.optional(key)?.split('|')?.map(String::trim)
-        if (texts == null) block("Bước $step cần dev xác nhận $key ($what)")
-        return texts
-    }
-
-    protected fun assertPaint(expected: List<String>, actual: Paint?, what: String) {
-        assertNotNull(actual, "$what: không thấy nhãn")
-        assertAll(
-            listOf("nền" to actual.background, "chữ" to actual.color, "viền" to actual.border).zip(expected)
-                .map { (part, hex) -> Executable { assertColor(hex, part.second, "$what, ${part.first}") } },
-        )
-    }
-
     protected fun formatted(seconds: Int): String = "${seconds / 60}m %02ds".format(seconds % 60)
 
-    protected fun displayDate(date: LocalDate): String = DATE.format(date)
-
-    protected val today: LocalDate get() = LocalDate.now(TimeText.VN_ZONE)
-
     // ── Trả lại môi trường ────────────────────────────────────────────────────
-
-    /** Đăng ký việc trả lại trước khi test đổi dữ liệu; chạy ngược thứ tự kể cả khi test lỗi. */
-    protected fun onTeardown(name: String, action: () -> Unit) = restores.addFirst(Restore(name, action))
-
-    @AfterEach
-    fun restoreEnvironment() {
-        val steps = restores.map { Executable { log.info("Trả lại: {}", it.name); it.action() } }
-        restores.clear()
-        assertAll("Trả lại môi trường", steps)
-    }
 
     /** Mở lại trang bằng System Admin để thao tác trả lại không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     protected fun reopenGate(gate: Gate) {
@@ -373,24 +257,6 @@ abstract class VehicleTestSupport : BlockerTest() {
         }
     }
 
-    /** Mọi thao tác có thể bật pipeline phải đi qua đây để [keepStopped] biết phải theo dõi tới khi nào. */
-    protected fun <T> issueStart(action: () -> T): T {
-        val limit = startLimit()
-        try {
-            return action()
-        } finally {
-            startSettled = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limit)
-        }
-    }
-
-    /** Mili giây còn phải theo dõi sau lệnh bật cuối, tối thiểu 1 vì 0 là chờ không giới hạn. */
-    private fun startRemaining(): Long =
-        startSettled?.let { TimeUnit.NANOSECONDS.toMillis(it - System.nanoTime()) }?.coerceAtLeast(1) ?: 1
-
-    /** Thời gian khởi động pipeline tối đa do dev cung cấp, tính bằng mili giây. */
-    protected fun startLimit(): Long = requireConfig("SF_TCVEH_START_SECONDS").toLongOrNull()?.times(1_000)
-        ?: blocked(1, "SF_TCVEH_START_SECONDS cần là số giây")
-
     protected fun waitRunning(camera: String, running: Boolean, step: Int): Boolean =
         vehicle.waitUntil(startLimit()) { pipeline(camera, step) == if (running) PipelineState.RUNNING else PipelineState.STOPPED }
 
@@ -416,35 +282,16 @@ abstract class VehicleTestSupport : BlockerTest() {
         const val FLEET_PLATE = "51D-67890"
         const val DEFAULT_DISINFECTION = 180
         const val LOG_LIMIT = 200
-        const val DOWNLOAD_LIMIT = 30_000L
-        const val NO_DOWNLOAD_WINDOW = 3_000L
         const val SAVE_ZONES = "SF_TCVEH_API_SAVE_ZONES"
-        const val BLUE = NavBarPage.ACTIVE_BG
-        const val GRAY_TEXT = "#6A7282"
-        const val WHITE = "#FFFFFF"
-        const val DASH = "—"
 
         /** Cột DISINFECTION khi lượt không phun (gạch ngắn, khác [DASH]). */
         const val NO_SPRAY = "–"
         const val VENDOR = "An Phát"
         const val DRIVER = "Nguyễn Văn Trường"
-        val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
         private const val PLATE_NUMBERS = 10_000
         val INVALID_NUMBERS = listOf("0", "-5", "12.5", "abc", "@#", "")
-        val GREEN_TAG = listOf("#DCFCE7", "#016630", "#B9F8CF")
-        val RED_TAG = listOf("#FFE2E2", "#9F0712", "#FFC9C9")
-        val GRAY_TAG = listOf("#F3F4F6", "#1E2939", "#E5E7EB")
         val AMBER_TAG = listOf("#FEF3C6", "#973C00", "#FEE685")
-        val ORANGE_TAG = listOf("#FFEDD4", "#9F2D00", "#FFD6A7")
-        val DATE_TEXT = Regex("""\d{2}/\d{2}/\d{4}""")
-        val CLOCK_TEXT = Regex("""\d{2}:\d{2}:\d{2}""")
-        val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         const val FADED = 0.6
-        private const val WRITE_WINDOW = 1_000L
         private const val STOP_STABLE = 3_000L
-        private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-
-        /** Vị trí quyền trong `PermissionGroupSpec` → giá trị mặc định của Operator. */
-        private val OPERATOR_DEFAULTS = mapOf(0 to "false", 1 to "false", 3 to "false", 4 to "true")
     }
 }

@@ -80,6 +80,10 @@ abstract class FaceTestSupport : AccessTestSupport() {
         assertTrue(accessLog.waitForRows(OPEN_LIMIT), "Bước $step: bảng hiện các lượt")
     }
 
+    /** Tên, giờ, kết quả của các dòng đang hiện; cùng dạng với danh sách nhận dạng gần đây. */
+    protected fun logKeys(limit: Int = Int.MAX_VALUE, page: FaceLogPage = accessLog): List<List<String>> =
+        page.rows().take(limit).map { listOf(it.text(FaceLogPage.PERSON), it.text(FaceLogPage.TIME), it.text(FaceLogPage.STATUS)) }
+
     // ── API ───────────────────────────────────────────────────────────────────
 
     protected fun <T> api(role: Role = Role.SYSTEM_ADMIN, call: FaceApiClient.() -> T): T = FaceApiClient(tokenOf(role)).use(call)
@@ -214,10 +218,14 @@ abstract class FaceTestSupport : AccessTestSupport() {
 
     protected companion object {
         const val CAMERA_KEY = "SF_TCFACE_CAMERA_ID"
+        const val PERSON_A = "SF_TCFACE_PERSON_A"
         const val LOG_LIMIT = 100
         const val PLAIN_TEXT = "#4A5565"
         const val PALE_TEXT = "#99A1AF"
         val STEP_CHIP = listOf("#EFF6FF", "#1447E6", "#BEDBFF")
+        val RESULT_TAGS = mapOf(
+            FaceVerificationPage.APPROVED to GREEN_TAG, FaceVerificationPage.DENIED to RED_TAG, FaceVerificationPage.UNKNOWN to GRAY_TAG,
+        )
         private const val STOP_STABLE = 3_000L
     }
 }

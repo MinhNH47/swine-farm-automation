@@ -34,9 +34,12 @@ class InjectionTest : SecurityTestSupport() {
             { searchProfiles() },
             { searchUsers() },
             {
-                val result = CameraApiClient(tokenOf(), origin).use { it.inZone(PAYLOAD, "vehicle") }
-                val rows = assertHandled(3, "GET /api/cameras", result)
-                assertEquals(0, rows.size, "Bước 3: số camera trả về cho khu vực không tồn tại")
+                CameraApiClient(tokenOf(), origin).use { api ->
+                    val clean = cleanRows(3, CAMERAS) { api.ofService(SERVICE) }
+                    val rows = assertHandled(3, CAMERAS, api.ofService(SERVICE, PAYLOAD))
+                    assertEquals(0, rows.size, "Bước 3: số camera trả về cho khu vực không tồn tại")
+                    requireRows(3, CAMERAS, clean)
+                }
             },
             {
                 PigCountingApiClient(tokenOf(), origin).use { api ->
@@ -79,8 +82,14 @@ class InjectionTest : SecurityTestSupport() {
     /** Tìm rồi chờ bảng cập nhật; không request nào được trả lỗi máy chủ. */
     private fun searchFor(step: Int, view: BasePage, apiPrefix: String, snapshot: () -> Any?, search: () -> Unit) {
         settle(view, apiPrefix, snapshot, search)
-        val failed = apiCalls().filter { it.status >= 500 }.map { "${it.method} ${it.path}" }
-        assertEquals(emptyList<String>(), failed, "Bước $step: request trả lỗi máy chủ sau khi tìm")
+        assertTrue(allAnswered(apiPrefix), "Bước $step: request tìm kiếm chưa có response")
+        val calls = apiCalls().filter { it.path.startsWith(apiPrefix) }
+        val failed = calls.filter { it.status >= 500 || it.status in REFUSED }.map { "${it.method} ${it.path} ${it.status}" }
+        assertAll(
+            { assertEquals(emptyList<String>(), failed, "Bước $step: request bị lỗi máy chủ hoặc bị từ chối sau khi tìm") },
+            // Request cũ bị hủy khi gõ tiếp là bình thường, request cuối thì phải có response.
+            { assertTrue(calls.lastOrNull()?.status != ABORTED, "Bước $step: request tìm kiếm cuối cùng không hoàn tất") },
+        )
     }
 
     private fun assertOnlyMatches(step: Int, rows: List<List<String>>) =
@@ -99,18 +108,33 @@ class InjectionTest : SecurityTestSupport() {
 
     /** Lượt sạch chạy ngay trước lượt thử để dữ liệu mới phát sinh không làm lệch phép so. */
     private fun assertNotWider(step: Int, what: String, clean: () -> ApiResult, probe: () -> ApiResult) {
-        val before = clean()
-        assertEquals(200, before.status, "Bước $step: $what khi gọi sạch")
-        val expected = FaceSpec.rows(before)
-        assertNotNull(expected, "Bước $step: $what gọi sạch không có danh sách")
+        val expected = cleanRows(step, what, clean)
         val actual = assertHandled(step, what, probe())
         assertAll(
             { assertTrue(actual.size <= expected.size, "Bước $step: $what trả ${actual.size} bản ghi, gọi sạch ${expected.size}") },
             { assertEquals(0, RecordSets.countOutside(expected, actual), "Bước $step: số bản ghi ngoài kết quả gọi sạch") },
         )
+        requireRows(step, what, expected)
+    }
+
+    private fun cleanRows(step: Int, what: String, call: () -> ApiResult): List<JsonObject> {
+        val result = call()
+        assertEquals(200, result.status, "Bước $step: $what khi gọi sạch")
+        val rows = FaceSpec.rows(result)
+        assertNotNull(rows, "Bước $step: $what gọi sạch không có danh sách")
+        return rows
+    }
+
+    /** QA chưa có bản ghi nào thì chuỗi thử không có gì để làm lộ, phép so không chứng minh được gì. */
+    private fun requireRows(step: Int, what: String, rows: List<JsonObject>) {
+        if (rows.isEmpty()) blocked(step, "$what cần ít nhất 1 bản ghi trên QA")
     }
 
     private companion object {
         const val PAYLOAD = "' OR '1'='1"
+        const val CAMERAS = "GET /api/cameras"
+        const val SERVICE = "vehicle"
+        const val ABORTED = -1
+        val REFUSED = setOf(401, 403)
     }
 }

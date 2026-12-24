@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.security
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -67,16 +68,40 @@ class SecurityHelperOfflineTest {
     }
 
     @Test
-    fun batchSessionsMatchWholeValueAndKeepRunningState() {
+    fun markedSessionsMatchWholeValueAndKeepStopState() {
         val list = ApiResult(200, """{"items":[
             {"sessionId":"s1","batchId":"TCSEC1A","stopTime":null},
             {"sessionId":"s2","batchId":"TCSEC1A","stopTime":"2026-12-24T01:00:00Z"},
-            {"sessionId":"s3","batchId":"TCSEC1AB","stopTime":null}]}""")
-        val found = PigCountingSpec.batchSessions(list, "TCSEC1A")
+            {"batchId":"TCSEC1A"},
+            {"sessionId":"s4","batchId":"khac","stopTime":null},
+            {"sessionId":"s5","batchId":"TCSEC1AB","stopTime":null}]}""")
+        fun found(vararg marks: String) = PigCountingSpec.markedSessions(list, marks.toList())?.map { it.id to it.stopped }
         assertAll(
-            { assertEquals(listOf("s1" to true, "s2" to false), found?.map { it.id to it.running }) },
-            { assertEquals(0, PigCountingSpec.batchSessions(list, "KHAC")?.size) },
-            { assertNull(PigCountingSpec.batchSessions(ApiResult(200, """{"message":"x"}"""), "TCSEC1A")) },
+            { assertEquals(listOf("s1" to false, "s2" to true, null to null), found("TCSEC1A")) },
+            { assertEquals(listOf("s4" to false), found("TCSEC9Z", "s4")) },
+            { assertEquals(emptyList<Pair<String?, Boolean?>>(), found("TCSEC9Z")) },
+            { assertNull(PigCountingSpec.markedSessions(ApiResult(200, """{"message":"x"}"""), listOf("TCSEC1A"))) },
+        )
+    }
+
+    @Test
+    fun createdSessionIdIsReadFromRootOrData() {
+        assertAll(
+            { assertEquals("s1", PigCountingSpec.createdSessionId(ApiResult(201, """{"sessionId":"s1"}"""))) },
+            { assertEquals("s2", PigCountingSpec.createdSessionId(ApiResult(201, """{"data":{"sessionId":"s2"}}"""))) },
+            { assertNull(PigCountingSpec.createdSessionId(ApiResult(401, """{"detail":"x"}"""))) },
+            { assertNull(PigCountingSpec.createdSessionId(ApiResult(200, "ok"))) },
+        )
+    }
+
+    @Test
+    fun removePathMustNameExactlyOneAccount() {
+        assertAll(
+            { assertTrue(UserApiClient.isRemovePath("/api/users/{userId}")) },
+            { assertFalse(UserApiClient.isRemovePath("DELETE /api/users/{userId}")) },
+            { assertFalse(UserApiClient.isRemovePath("/api/users")) },
+            { assertFalse(UserApiClient.isRemovePath("/api/{userId}")) },
+            { assertFalse(UserApiClient.isRemovePath("/api/users/{userId}?all=true")) },
         )
     }
 

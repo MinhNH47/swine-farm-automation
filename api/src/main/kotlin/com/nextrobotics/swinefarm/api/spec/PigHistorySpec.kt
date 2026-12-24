@@ -30,6 +30,17 @@ object PigHistorySpec {
         }
     }
 
+    data class Region(val vertices: Int, val anchor: String, val frames: Int)
+
+    fun region(result: ApiResult, fields: List<String>): Region? {
+        if (fields.size != 3 || fields.distinct().size != 3 || fields.any(String::isBlank)) return null
+        val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val points = root.get(fields[0])?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        if (points.any { !it.isJsonObject && !it.isJsonArray }) return null
+        return Region(points.size(), root.text(fields[1]) ?: return null,
+            ResponseSpec.integerField(root, fields[2]) ?: return null)
+    }
+
     fun totals(entries: List<Entry>, day: LocalDate): List<Long> {
         val saved = entries.filter { it.session.saved && it.session.stop?.atZoneSameInstant(vietnam)?.toLocalDate() == day }
         return listOf(saved.size.toLong(), saved.sumOf { it.session.count.toLong() }, saved.count { it.diff != 0 }.toLong())

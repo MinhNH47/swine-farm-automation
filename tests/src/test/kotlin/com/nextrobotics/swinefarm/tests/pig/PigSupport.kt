@@ -21,6 +21,10 @@ import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.SECTION
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.TITLE
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.ZONE
 import com.nextrobotics.swinefarm.tests.support.*
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -45,6 +49,24 @@ abstract class PigSupport : AppTest() {
     protected fun blocked(step: Int, reason: String): Nothing = abort("Blocked: Bước $step: $reason")
     protected fun fixture(key: String, step: Int = 1) =
         EnvConfig.optional("SF_TCPIG_$key")?.takeIf(String::isNotBlank) ?: blocked(step, "Thiếu SF_TCPIG_$key")
+
+    private val signals by lazy { InstallationCheckpoints(Path.of(fixture("CHECKPOINTS")), testId) }
+
+    protected fun signal(name: String, step: Int, details: List<String> = emptyList()): Instant {
+        val request = signals.request(name, details)
+        log.info("Bước {}: Chờ xác nhận {}", step, request.label)
+        return signals.await(request) ?: blocked(step, "Thiếu xác nhận $name")
+    }
+
+    protected fun emptySnapshot(step: Int, historyOnly: Boolean) {
+        signal("empty-snapshot", step, listOf("Switch isolated QA dataset. Keep original sessions."))
+        ui.reload()
+        ready()
+        if (LocalDate.now(vietnam) != today) blocked(step, "Qua ngày khi chuyển dữ liệu")
+        val rows = sessions(step)
+        val populated = if (historyOnly) rows.isNotEmpty() else PigHistorySpec.totals(rows, today).first() != 0L
+        if (populated) blocked(step, "Dữ liệu QA chưa rỗng")
+    }
 
     protected fun open(role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
         if (fixture("QA_ORIGIN") != EnvConfig.baseUrl) blocked(1, "Sai origin QA")
@@ -130,16 +152,20 @@ abstract class PigSupport : AppTest() {
 
     protected fun selection() = listOf(ZONE, CAMERA, DIRECTION).map(ui::selected)
 
-    protected fun evidence(index: Int, entry: Entry, step: Int) {
+    protected fun evidence(index: Int, entry: Entry, step: Int, digest: String? = null) {
         history.openEvidence(index)
         assertTrue(ui.waitUntil { ui.dialogOpen() && ui.dialogFits() }, "Bước $step: Hộp trong màn hình")
         val path = "counting/${entry.camera}/${entry.id}.mp4"
         val start = entry.session.start.atZoneSameInstant(vietnam).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
         assertTrue(history.evidenceText().contains(path) && history.evidenceText().contains("${entry.camera} · $start"),
             "Bước $step: Đường dẫn, camera và giờ")
+        assertEquals(entry.id, history.videoHeading(), "Bước $step: Tiêu đề phiên")
+        assertTrue(history.videoControls(), "Bước $step: Icon tải và đóng")
+        assertColor("#111827", history.videoBackground(), "Bước $step: Nền video")
         history.play()
         val old = history.playback().toDouble()
         assertTrue(ui.waitUntil { history.playback().toDouble() > old }, "Bước $step: Video không tiến")
+        val sourceMatches = history.sourceMatches(path)
         val seconds = java.time.Duration.between(entry.session.start, entry.session.stop).toMillis() / 1000.0
         assertEquals(seconds, history.duration().toDouble(), 1.0, "Bước $step: Thời lượng")
         val downloads = history.downloadVideo(fixture("DOWNLOAD", step))
@@ -148,6 +174,12 @@ abstract class PigSupport : AppTest() {
         assertTrue(bytes.size > 12 && String(bytes, 4, 4) == "ftyp", "Bước $step: Tệp MP4")
         ui.press(fixture("CLOSE", step))
         assertTrue(ui.waitUntil { !ui.dialogOpen() }, "Bước $step: Đóng video")
+        if (digest != null) {
+            val actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+            assertTrue(actual.equals(digest, true), "Bước 5: File không khớp bản MP4 đối chứng")
+            if (sourceMatches == null) blocked(4, "Chờ ánh xạ nguồn phát blob với phiên")
+            assertTrue(sourceMatches == true, "Bước 4: Nguồn phát không khớp đường dẫn phiên")
+        }
     }
 
     companion object {

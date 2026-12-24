@@ -21,7 +21,6 @@ class PigHistoryTest : PigSupport() {
     @Test
     @Tag("TCPIG_017")
     @Tag("HappyCase")
-    @Tag("partial")
     @DisplayName("TCPIG_017 Bố cục và thứ tự lịch sử đếm")
     fun TCPIG_017() {
         open()
@@ -29,12 +28,15 @@ class PigHistoryTest : PigSupport() {
         openHistory()
         assertEquals(values, boxes(1), "Bước 1: Giữ tổng")
         assertTrue(ui.visible(TITLE), "Bước 1: Tiêu đề")
+        assertTrue(history.historyHeading() && history.headingClock(), "Bước 2: Tiêu đề và đồng hồ")
+        assertTrue(history.exportIcon() && !history.exportLocked(), "Bước 2: Nút xuất có icon tải")
         val (text, bg) = history.totalColors()
         assertColor("#4A5565", text, "Bước 2: Tổng")
         assertColor("#F3F4F6", bg, "Bước 2: Nền tổng")
         val (ink, fill) = history.exportColors()
         assertColor("#FFFFFF", ink, "Bước 2: Export")
         assertColor("#155DFC", fill, "Bước 2: Nền Export")
+        assertTrue(listOf(DATE, BATCH, CAMERA, DIRECTION, STATUS).all(ui::fieldVisible), "Bước 3: Năm bộ lọc")
         checkDate()
         assertEquals(COLUMNS, history.columns(), "Bước 4: 11 cột")
         history.headerColors().forEach { (fg, background) ->
@@ -42,17 +44,16 @@ class PigHistoryTest : PigSupport() {
             assertColor("#F9FAFB", background, "Bước 4: Nền")
         }
         val rows = history.records()
+        if (history.hasNext()) blocked(5, "Chưa kiểm thứ tự các trang sau")
         if (rows.size < 2) blocked(5, "Cần hai dòng")
         assertTrue(rows.map { time(it[4]) }.zipWithNext().all { (a,b) -> a >= b }, "Bước 5: Mới nhất trước")
         history.clickIdHeader()
         assertEquals(rows.map { it.first() }, history.records().map { it.first() }, "Bước 5: Không đổi thứ tự")
         assertEquals(sessions(6).count { it.day == today }, history.totalRows(), "Bước 6: Tổng")
-        blocked(2, "Còn nhận dạng icon đồng hồ, tải và nhãn bộ lọc")
     }
 
     @Test
     @Tag("TCPIG_018")
-    @Tag("partial")
     @Tag("HappyCase")
     @DisplayName("TCPIG_018 Định dạng dòng và chênh lệch có dấu")
     fun TCPIG_018() {
@@ -61,7 +62,7 @@ class PigHistoryTest : PigSupport() {
         val signs = mutableSetOf<Int>()
         val directions = mutableSetOf<String>()
         val rows = history.records()
-        if (rows.isEmpty()) blocked(1, "Thiếu dữ liệu")
+        if (rows.isEmpty() || history.hasNext()) blocked(1, "Cần đủ các mẫu trên một trang")
         rows.forEachIndexed { i, row ->
             assertEquals(11, row.size, "Bước 1: Số ô")
             assertTrue(ID.matches(row[0]), "Bước 2: Mã phiên")
@@ -82,11 +83,10 @@ class PigHistoryTest : PigSupport() {
             assertEquals(if (diff > 0) "+$diff" else "$diff", row[8].replace(",", ""), "Bước 4: Diff")
             assertColor(listOf("#E7000B", "#00A63E", "#FF6900")[diff.compareTo(0)+1], history.diffColor(i), "Bước 4: Màu")
             assertEquals(if (diff == 0L) MATCH else MISMATCH, row[9], "Bước 5: Trạng thái")
-            assertTrue(history.statusIcon(i), "Bước 5: Icon")
+            assertTrue(history.statusIcon(i, diff == 0L), "Bước 5: Icon")
             badge(i, 9, row[9], 5)
         }
         if (signs.size < 3 || directions.size < 2) blocked(4, "Cần đủ ba dấu và hai chiều")
-        blocked(5, "Chưa phân biệt hình tick tròn và X tròn")
     }
 
     @Test
@@ -131,49 +131,60 @@ class PigHistoryTest : PigSupport() {
     @Test
     @Tag("TCPIG_020")
     @Tag("HappyCase")
-    @Tag("partial")
     @DisplayName("TCPIG_020 Xem và tải bằng chứng theo phiên")
     fun TCPIG_020() {
         open()
         openHistory()
+        val id = fixture("SAVED_ID")
+        val digest = fixture("VIDEO_SHA256")
+        if (!digest.matches(Regex("[a-fA-F0-9]{64}"))) blocked(1, "Thiếu SHA-256 bản gốc")
         val entries = sessions(1)
         val rows = history.records()
         fun index(saved: Boolean) = rows.indexOfFirst { row ->
-            entries.any { it.id == row.first() && if (saved) it.session.saved else it.session.stop == null }
+            entries.any { it.id == row.first() && if (saved) it.id == id && it.session.saved else it.session.stop == null }
         }.takeIf { it >= 0 } ?: blocked(1, "Cần phiên đã lưu và đang chạy")
         val active = index(false)
         val saved = index(true)
         assertTrue(history.eyeLocked(active), "Bước 2: Khóa mắt phiên chạy")
         assertColor("#D1D5DC", history.eyeColor(active), "Bước 2: Mắt mờ")
         assertColor("#6A7282", history.eyeColor(saved), "Bước 2: Mắt")
-        assertTrue(rows[saved][10].contains("Pig"), "Bước 2: Chip")
-        evidence(saved, entries.single { it.id == rows[saved][0] }, 3)
-        blocked(2, "Thiếu kiểm icon, nền video và đối chứng nội dung video")
+        assertTrue(history.chipIcon(saved) && history.chipBorder(saved).isGray && rows[saved][10].contains("Pig"), "Bước 2: Chip")
+        history.tryEye(active)
+        assertFalse(ui.waitUntil(1000) { ui.dialogOpen() }, "Bước 2: Mắt mờ vẫn mở video")
+        evidence(saved, entries.single { it.id == id }, 3, digest)
     }
 
     @Test
     @Tag("TCPIG_021")
     @Tag("HappyCase")
-    @Tag("partial")
     @DisplayName("TCPIG_021 Xuất dữ liệu phiên và bảng rỗng")
     fun TCPIG_021() {
         open()
         openHistory()
         val rows = history.records()
-        if (history.totalRows() != rows.size) blocked(1, "Cần đọc hết trang UI")
-        val files = history.exportFiles()
-        assertEquals(1, files.size, "Bước 2: Một file")
-        val data = TableFile.rows(files.single()) ?: blocked(2, "Chờ định dạng file")
+        val total = history.totalRows() ?: fail<Int>("Bước 1: Thiếu tổng")
+        if (history.hasNext()) blocked(1, "Cần đọc hết trang UI")
+        assertEquals(total, rows.size, "Bước 1: Tổng phải khớp bảng")
+        if (rows.isEmpty()) blocked(1, "Cần phiên trước khi xuất")
         val names = fixture("EXPORT_COLUMNS", 2).split("|")
-        assertEquals(10, names.size, "Bước 2: Cấu hình 10 cột")
-        assertEquals(names, data.firstOrNull(), "Bước 2: Header")
-        val expected = rows.map { row -> row.take(10).mapIndexed { i, v ->
-            if (i in 4..5 && v != "–") time(v).format(STAMP) else v
-        } }
-        assertTrue(data.drop(1) == expected, "Bước 2: Nội dung và thứ tự file")
-        if (rows.isNotEmpty()) blocked(3, "Chạy lại với danh sách rỗng")
-        assertEquals(1, data.size, "Bước 3: Chỉ header")
-        blocked(2, "Cần lượt có dữ liệu")
+        if (names.size != 10 || names.distinct().size != 10 || names.any(String::isBlank))
+            blocked(2, "Cần 10 tên cột phân biệt theo thứ tự sheet")
+        fun export(step: Int): List<List<String>> {
+            val files = history.exportFiles()
+            assertEquals(1, files.size, "Bước $step: Một file")
+            val data = TableFile.rows(files.single()) ?: blocked(step, "Chờ định dạng file")
+            assertTrue(data.firstOrNull() == names, "Bước $step: Sai tên hoặc thứ tự cột")
+            return data.drop(1)
+        }
+        val expected = rows.map { row ->
+            assertEquals(11, row.size, "Bước 2: Cấu trúc dòng giao diện")
+            row.take(10).mapIndexed { i, v -> if (i in 4..5 && v != "–") time(v).format(STAMP) else v }
+        }
+        assertTrue(export(2) == expected, "Bước 2: Nội dung và thứ tự file")
+        emptySnapshot(3, historyOnly = true)
+        openHistory()
+        assertTrue(history.waitUntil { history.totalRows() == 0 && history.records().isEmpty() }, "Bước 3: Bảng rỗng")
+        assertTrue(export(3).isEmpty(), "Bước 3: Chỉ header")
     }
 
     @Test
@@ -188,9 +199,12 @@ class PigHistoryTest : PigSupport() {
         val row = history.records().indexOfFirst { it.first() == id }
         assertTrue(row >= 0, "Bước 1: Không thấy phiên QA")
         assertTrue(history.eyeLocked(row) && !ui.dialogOpen(), "Bước 2: Khóa bằng chứng")
+        history.tryEye(row)
+        assertFalse(ui.waitUntil(1000) { ui.dialogOpen() }, "Bước 2: Mở video ngoài quyền")
         assertTrue(history.exportLocked(), "Bước 3: Khóa Export")
+        assertEquals(0, history.tryExport(), "Bước 3: Tải file ngoài quyền")
         assertTrue(sessions(4, Role.OPERATOR).any { it.id == id && it.session.saved }, "Bước 4: Operator đọc phiên")
-        blocked(5, "Cần endpoint video, Export và thử bấm nút khóa")
+        blocked(5, "Cần endpoint video và Export")
     }
 
     private fun checkDate() = assertEquals(today.format(DAY), ui.value(DATE), "Bước 1: Ngày Việt Nam")

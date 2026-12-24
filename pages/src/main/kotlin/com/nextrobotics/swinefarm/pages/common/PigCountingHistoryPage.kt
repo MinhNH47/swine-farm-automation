@@ -65,8 +65,32 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     private fun eye(row: Int) = cell(row, 10).getByRole(AriaRole.BUTTON)
     private fun evidence() = page.getByRole(AriaRole.DIALOG)
     private fun video() = evidence().locator("video")
-    private fun total() = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(HISTORY))
-        .locator("..").locator("span").last()
+    private fun heading() = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(HISTORY))
+    private fun total() = heading().locator("..").locator("span").last()
+
+    fun historyHeading() = heading().isVisible && heading().innerText().trim() == HISTORY
+    fun headingClock() = heading().locator("..").locator("svg.lucide-clock, svg.lucide-history, svg.lucide-clock-3").first().isVisible
+    fun exportIcon() = exportButton().locator("svg.lucide-download").isVisible
+
+    private fun tapDisabled(target: Locator) {
+        target.scrollIntoViewIfNeeded()
+        val box = requireNotNull(boxOf(target))
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+
+    fun tryEye(row: Int) = tapDisabled(eye(row))
+    fun tryExport() = collectDownloads { tapDisabled(exportButton()) }.size
+    fun chipIcon(row: Int) = cell(row, 10).locator("svg.lucide-video").isVisible
+    fun chipBorder(row: Int) = colorOf(cell(row, 10).locator("svg.lucide-video").locator(".."), "border-top-color")
+    fun videoBackground() = effectiveBackground(video())
+    fun videoHeading() = evidence().getByRole(AriaRole.HEADING).innerText().trim()
+    fun videoControls() = evidence().locator("button:has(svg.lucide-download)").isVisible &&
+        evidence().locator("button:has(svg.lucide-x)").isVisible
+    fun sourceMatches(path: String) = video().evaluate("""(v,path) => {
+        if (!v.currentSrc || !/^https?:/.test(v.currentSrc)) return null
+        return decodeURIComponent(new URL(v.currentSrc).pathname).endsWith('/'+path)
+    }""", path) as Boolean?
+
 
     fun totalRows() = total().innerText().trim().replace(",", "").toIntOrNull()
     fun columns() = headers().allInnerTexts().map { it.trim().uppercase() }
@@ -80,7 +104,10 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     fun badgeColors(row: Int, col: Int) = listOf("background-color", "color", "border-top-color").map {
         colorOf(badge(row, col), it)
     }
-    fun statusIcon(row: Int) = badge(row, 9).locator("svg").isVisible
+    fun statusIcon(row: Int, matched: Boolean) = badge(row, 9).locator(
+        if (matched) "svg.lucide-circle-check, svg.lucide-circle-check-big, svg.lucide-check-circle"
+        else "svg.lucide-circle-x, svg.lucide-x-circle"
+    ).isVisible
     fun style(row: Int, col: Int, prop: String) = cell(row, col).evaluate("(e,p) => getComputedStyle(e)[p]", prop) as String
     fun diffColor(row: Int) = colorOf(cell(row, 8), "color")
     fun eyeLocked(row: Int) = eye(row).isVisible && eye(row).isDisabled
@@ -88,18 +115,21 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     fun openEvidence(row: Int) = eye(row).click()
     fun evidenceText() = evidence().innerText()
     fun play() {
-        video().evaluate("v => v.play()")
+        val play = evidence().locator("button:has(svg.lucide-play), button:has(svg.lucide-circle-play)").first()
+        if (play.isVisible) play.click() else video().click()
     }
     fun playback() = video().evaluate("v => v.currentTime") as Number
     fun duration() = video().evaluate("v => v.duration") as Number
     fun downloadVideo(name: String) = collectDownloads {
         evidence().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name).setExact(true)).click()
     }
-    fun scrollTable() = table().evaluate("""e => {
+    fun scrollTable() = EdgeDevicesPage.scrollHorizontally(table())
+
+    fun tableInViewport() = table().evaluate("""e => {
         for(let p=e.parentElement; p && p!==document.body; p=p.parentElement) {
-            if(/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth>p.clientWidth) {
-                p.scrollLeft=p.scrollWidth
-                return p.scrollLeft>0
+            if(/auto|scroll/.test(getComputedStyle(p).overflowX)) {
+                const r=p.getBoundingClientRect()
+                return r.left>=0 && r.right<=innerWidth && p.clientWidth>0
             }
         }
         return false

@@ -9,9 +9,7 @@ import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.RESET
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.RUNNING
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.START
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.STOP
-import com.nextrobotics.swinefarm.tests.support.*
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.SECTION
-import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -21,6 +19,7 @@ abstract class PigSessionSupport : PigSupport() {
         var id: String? = null
         var finished = false
         var submitted = false
+        var expected = 50
     }
 
     private var tab = 0
@@ -38,14 +37,6 @@ abstract class PigSessionSupport : PigSupport() {
     }
 
     private val attempts = mutableListOf<Attempt>()
-    private val signals by lazy { InstallationCheckpoints(Path.of(fixture("CHECKPOINTS")), testId) }
-
-    protected fun signal(name: String, step: Int, details: List<String> = emptyList()) {
-        val request = signals.request(name, details)
-        log.info("Bước {}: Chờ xác nhận {}", step, request.label)
-        if (signals.await(request) == null) blocked(step, "Thiếu xác nhận $name")
-    }
-
     protected fun guard(camera: String, code: String, step: Int, active: Attempt? = null): Attempt {
         fixture("RESET_CONFIRM", step)
         signal("reserve-${attempts.size}", step, listOf(camera, code))
@@ -74,6 +65,7 @@ abstract class PigSessionSupport : PigSupport() {
             prepare(code, expected.toString())
         }
         val a = guard(camera, code, step)
+        a.expected = expected
         assertTrue(ui.enabled(START), "Bước $step: Start")
         watch()
         ui.press(START)
@@ -90,15 +82,17 @@ abstract class PigSessionSupport : PigSupport() {
             owned(a, step).session.stop == null, "Bước $step: Đúng phiên và camera")
     }
 
-    protected fun confirmation(a: Attempt, step: Int, reset: Boolean) {
+    protected fun confirmation(a: Attempt, step: Int, reset: Boolean, inspect: Boolean = false) {
         running(a, step)
         val action = if (reset) RESET else STOP
         val name = fixture(if (reset) "RESET_CONFIRM" else "STOP_CONFIRM", step)
+        val count = if (inspect) ui.count() ?: fail<Int>("Bước $step: AI Count") else null
         ui.press(action)
         assertTrue(ui.waitUntil { ui.dialogOpen() && ui.dialogFits() }, "Bước $step: Hộp xác nhận")
         val text = ui.dialogText()
         assertTrue(text.contains(a.code) && text.contains(a.camera) && ui.confirmLabel() == name,
             "Bước $step: Lô, camera và thao tác")
+        if (count != null) inspectDialog(a, count, reset)
         assertFalse(ui.canConfirm(), "Bước $step: Khóa ban đầu")
         ui.typeCode(a.code + "X")
         assertFalse(ui.canConfirm(), "Bước $step: Sai mã")
@@ -107,9 +101,36 @@ abstract class PigSessionSupport : PigSupport() {
         assertColor(if (reset) "#E7000B" else "#155DFC", ui.confirmColor(), "Bước $step: Nền xác nhận")
     }
 
-    protected fun cancel(a: Attempt, step: Int) {
+    private fun inspectDialog(a: Attempt, count: Int, reset: Boolean) {
+        val prefix = if (reset) "RESET" else "STOP"
+        val warning = fixture("${prefix}_WARNING", 3).replace("{count}", count.toString())
+        assertEquals(fixture("${prefix}_TITLE", 3), ui.dialogTitle(), "Bước 3: Tiêu đề")
+        assertTrue(ui.dialogText().contains(warning), "Bước 3: Câu hậu quả")
+        val text = ui.summaryText(a.camera).replace(Regex("\\s+"), " ")
+        assertTrue(text.contains(a.code) && text.contains(a.camera), "Bước 3: Lô và camera trong khung")
+        val (icon, tile) = ui.dialogIconColors()
+        assertColor(if (reset) "#E7000B" else "#155DFC", icon, "Bước 3: Icon")
+        assertColor(if (reset) "#FEF2F2" else "#EFF6FF", tile, "Bước 3: Nền icon")
+        assertColor(if (reset) "#FEF2F2" else "#F9FAFB", ui.summaryColor(a.camera, "background-color"), "Bước 3: Nền")
+        assertColor(if (reset) "#FFC9C9" else "#E5E7EB", ui.summaryColor(a.camera, "border-top-color"), "Bước 3: Viền")
+        if (reset) {
+            assertTrue(ui.warningIcon(), "Bước 3: Tam giác")
+            assertColor("#C10007", ui.summaryColor(a.camera, "color"), "Bước 3: Chữ")
+            val numbers = text.replace(a.code, "").replace(a.camera, "")
+            assertTrue(Regex("""(?<![\d,])$count(?![\d,])""").containsMatchIn(numbers), "Bước 3: Số bị hủy")
+        } else {
+            assertTrue(ui.centered() && ui.dialogIconRound(), "Bước 2: Hộp giữa và icon tròn")
+            assertTrue(text.contains("${a.code} · ${a.camera}") &&
+                Regex("""(?<![\d,])$count\s*/\s*50(?!\d)""").containsMatchIn(text), "Bước 3: Phiên và số đếm")
+            val prompt = fixture("STOP_PROMPT", 3).replace("{batch}", a.code)
+            assertTrue(ui.dialogText().contains(prompt) && ui.boldCode(a.code), "Bước 3: Yêu cầu gõ mã")
+            assertTrue(ui.outlined(fixture("CANCEL", 3)), "Bước 3: Viền nút hủy")
+        }
+    }
+
+    protected fun cancel(a: Attempt, step: Int, inspect: Boolean = false) {
         val initial = selection()
-        confirmation(a, step, true)
+        confirmation(a, step, true, inspect)
         assertTrue(owned(a, step).session.stop == null, "Bước $step: Phiên còn chạy")
         a.submitted = true
         ui.accept()
@@ -130,8 +151,18 @@ abstract class PigSessionSupport : PigSupport() {
         assertFalse(ui.visible(LIVE), "Bước $step: Còn LIVE")
         assertColor("#DBEAFE", ui.textStyle(STOPPED, "background-color"), "Bước $step: Nền")
         assertColor("#1447E6", ui.textStyle(STOPPED, "color"), "Bước $step: Chữ")
-        val finalCount = ui.count()
+        val finalCount = ui.count() ?: fail<Int>("Bước $step: Thiếu AI Count khi dừng")
+        val status = if (finalCount == a.expected) "Matched" else "Discrepancy"
+        val opposite = if (finalCount == a.expected) "Discrepancy" else "Matched"
+        assertTrue(ui.waitUntil { ui.visible(status) && !ui.visible(opposite) }, "Bước $step: Trạng thái sau Stop")
         if (note) {
+            assertTrue(ui.enabled(START) && ui.locked(STOP), "Bước 3: Start mở và Stop khóa")
+            assertTrue(ui.visible(a.camera) && ui.dashed() && !ui.visible(fixture("AI_TAG", 3)),
+                "Bước 3: Giữ mã camera và ROI, bỏ tag AI")
+            if (finalCount != a.expected) {
+                assertColor("#FFE2E2", ui.textStyle(status, "background-color"), "Bước 4: Nền Discrepancy")
+                assertColor("#9F0712", ui.textStyle(status, "color"), "Bước 4: Chữ Discrepancy")
+            }
             val label = fixture("NOTE", step)
             ui.fill(label, "Ghi chu ${a.code}")
             assertEquals("Ghi chu ${a.code}", ui.value(label), "Bước 5: Ghi chú")

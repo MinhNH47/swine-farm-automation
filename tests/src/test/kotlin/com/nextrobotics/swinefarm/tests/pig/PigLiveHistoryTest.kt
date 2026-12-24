@@ -70,12 +70,13 @@ class PigLiveHistoryTest : PigSessionSupport() {
         prepare()
         val saved = save(start(4, prepared = true), 5)
         openHistory()
-        assertTrue(history.scrollTable() && !ui.hasHorizontalScroll(), "Bước 6: Chỉ cuộn bảng")
+        assertTrue(history.tableInViewport() && history.scrollTable() && !ui.hasHorizontalScroll(), "Bước 6: Chỉ cuộn bảng")
         val index = history.records().indexOfFirst { it.first() == saved.id }
         assertTrue(index >= 0, "Bước 7: Phiên đã lưu")
         evidence(index, saved, 7)
         ui.setViewport(844, 390)
-        assertTrue(ui.waitUntil { !ui.hasHorizontalScroll() && history.columns() == COLUMNS }, "Bước 9: Xoay ngang")
+        assertTrue(ui.waitUntil { !ui.hasHorizontalScroll() && history.tableInViewport() && history.columns() == COLUMNS &&
+            history.records().any { it.first() == saved.id } }, "Bước 9: Xoay ngang")
         blocked(9, "Cần kiểm vuốt và xoay thiết bị thật")
     }
 }

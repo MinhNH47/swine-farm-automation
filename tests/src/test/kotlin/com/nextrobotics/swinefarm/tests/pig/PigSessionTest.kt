@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.Entry
 import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.vietnam
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.BATCH
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.DIRECTION
@@ -22,6 +23,7 @@ import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.ZONE
 import com.nextrobotics.swinefarm.tests.support.*
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import java.time.Instant
+import java.time.Duration
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -31,47 +33,64 @@ class PigSessionTest : PigSessionSupport() {
     @Test
     @Tag("TCPIG_004")
     @Tag("NegativeCase")
-    @Tag("partial")
     @DisplayName("TCPIG_004 Dữ liệu sai và biên đếm bằng không")
     fun TCPIG_004() {
         open()
         select()
         val camera = fixture("CAMERA")
-        fun invalid(code: String, raw: String, field: String, step: Int) {
+        val errors = fixture("INVALID_MESSAGES").split("|")
+        if (errors.size != 6 || errors.any(String::isBlank)) blocked(2, "Cần 6 thông báo theo thứ tự dữ liệu")
+        fun invalid(code: String, raw: String, field: String, step: Int, message: String) {
             ui.fill(BATCH, code)
             ui.typeNumber(raw)
             val a = guard(camera, code, step)
-            val refused = raw == "abc" && ui.value(EXPECTED).isBlank()
-            if (ui.enabled(START)) ui.press(START)
-            assertTrue(refused || ui.waitUntil { ui.invalid(field) }, "Bước $step: Lỗi tại ô $field")
+            val refused = field == EXPECTED && raw.isNotEmpty() && ui.value(EXPECTED).isBlank()
+            clearNetwork()
+            if (ui.enabled(START)) ui.press(START) else {
+                assertTrue(ui.locked(START), "Bước $step: Không thấy Start")
+                ui.tryDisabled(START)
+            }
+            assertTrue(refused || ui.waitUntil { ui.fieldMessage(field, message) }, "Bước $step: Lỗi tại ô $field")
+            assertFalse(ui.waitUntil(1000) { startedRequests().any {
+                it.method == "POST" && it.path == "/api/pig-counting/sessions"
+            } }, "Bước $step: Có request Start khi dữ liệu sai")
             assertFalse(sessions(step).any { it.camera == camera && it.id !in a.before }, "Bước $step: Tạo phiên sai")
             a.finished = true
         }
-        invalid("", "50", BATCH, 2)
-        invalid("   ", "50", BATCH, 3)
-        listOf("", "-5", "2.5", "abc").forEach { invalid(batch, it, EXPECTED, 4) }
+        invalid("", "50", BATCH, 2, errors[0])
+        invalid("   ", "50", BATCH, 3, errors[1])
+        listOf("", "-5", "2.5", "abc").forEachIndexed { i, raw -> invalid(batch, raw, EXPECTED, 4, errors[i + 2]) }
         val a = start(5, expected = 0)
         assertTrue(ui.visible(fixture("ZERO_HINT", 5)), "Bước 5: Số dự kiến 0")
         cancel(a, 6)
-        blocked(2, "Chờ nội dung lỗi và theo dõi request tạo phiên bị chặn")
     }
 
     @Test
     @Tag("TCPIG_005")
     @Tag("E2ECase")
-    @Tag("partial")
     @DisplayName("TCPIG_005 Bắt đầu, đếm trực tiếp và khóa thông tin")
     fun TCPIG_005() {
         open()
         val before = boxes(1)
+        val tag = fixture("AI_TAG", 3)
+        val expectedHint = fixture("COUNT_HINT", 4)
         val a = start(2)
         assertEquals(0, ui.count(), "Bước 2: AI Count ban đầu")
         assertColor("#00A63E", ui.textStyle(RUNNING, "background-color"), "Bước 3: Trạng thái")
         assertColor("#FFFFFF", ui.textStyle(RUNNING, "color"), "Bước 3: Chữ")
         assertTrue(ui.visible(LIVE) && ui.visible(a.camera) && ui.visible("Pig Counting Camera"), "Bước 3: Khung LIVE")
+        assertTrue(ui.cardIcon("Pig Counting Camera", PigCountingPage.PIG_ICON) && ui.cameraInCorner(a.camera),
+            "Bước 3: Icon heo và mã camera góc dưới trái")
+        assertColor("#111827", ui.streamColor(), "Bước 3: Nền video")
+        assertColor("#22D3EE", ui.regionStroke(), "Bước 3: Màu vùng")
+        assertTrue(ui.dashed(), "Bước 3: Viền đứt")
+        assertTrue(ui.visible(tag), "Bước 3: Tag lớp AI")
+        val tagColor = ui.textStyle(tag, "background-color")
+        assertColor("#9810FA", tagColor, "Bước 3: Màu tag")
+        assertEquals(0.8, tagColor.a / 255.0 * ui.tagOpacity(tag), 0.005, "Bước 3: Độ mờ")
         val doc = ui.documentIdentity()
-        signal("play", 4)
-        assertTrue(ui.waitUntil(10_000) { count() > 0 } && doc == ui.documentIdentity(), "Bước 4: Tăng không F5")
+        timed(signal("play", 4), 10, 4) { count() > 0 }
+        assertTrue(doc == ui.documentIdentity() && ui.visible(expectedHint), "Bước 4: Tăng không F5 và dự kiến 50")
         assertTrue(listOf(ZONE, CAMERA, BATCH, EXPECTED, DIRECTION).all(ui::fieldLocked), "Bước 5: Khóa cấu hình")
         assertTrue(ui.locked(START) && ui.enabled(STOP) && ui.enabled(RESET) && !ui.visible(fixture("SAVE", 5)), "Bước 5: Nút")
         running(a, 6)
@@ -82,7 +101,6 @@ class PigSessionTest : PigSessionSupport() {
         assertEquals(before, boxes(7), "Bước 7: Tổng chưa tăng")
         ui.press(SECTION)
         cancel(a, 8)
-        blocked(3, "Chờ DOM lớp AI, viền vùng và dòng phụ")
     }
 
     @Test
@@ -115,7 +133,6 @@ class PigSessionTest : PigSessionSupport() {
     @Test
     @Tag("TCPIG_007")
     @Tag("NegativeCase")
-    @Tag("partial")
     @DisplayName("TCPIG_007 Chặn trùng camera và tách phiên cùng lô")
     fun TCPIG_007() {
         open()
@@ -129,7 +146,9 @@ class PigSessionTest : PigSessionSupport() {
         assertTrue(ui.enabled(START), "Bước 2: Phải thử Start")
         ui.press(START)
         assertTrue(ui.waitUntil { ui.visible(fixture("BUSY", 2)) }, "Bước 2: Thông báo camera bận")
-        assertEquals(1, sessions(2).count { it.camera == first.camera && it.session.stop == null }, "Bước 2: Số phiên")
+        val after = sessions(2).filter { it.camera == first.camera }
+        assertTrue(after.none { it.id !in duplicate.before } &&
+            after.singleOrNull { it.session.stop == null }?.id == first.id, "Bước 2: Có phiên mới hoặc mất phiên cũ")
         duplicate.finished = true
         activate(0)
         val one = save(first, 3)
@@ -141,21 +160,20 @@ class PigSessionTest : PigSessionSupport() {
         assertTrue(one.id != two.id && rows.count { it[1] == batch } == 2, "Bước 6: Hai dòng")
         listOf(one, two).forEach { saved ->
             assertTrue(saved.id.matches(Regex("CNT-[0-9]+")), "Bước 6: Mã phiên")
-            checkSaved(rows.single { it.first() == saved.id }, saved, 6)
+            val row = rows.single { it.first() == saved.id }
+            assertEquals(batch, row[1], "Bước 6: Cả hai phiên đúng mã lô")
+            checkSaved(row, saved, 6)
         }
-        blocked(3, "Cần kiểm nhãn trạng thái ngay sau mỗi lần Stop")
     }
 
     @Test
     @Tag("TCPIG_008")
     @Tag("HappyCase")
-    @Tag("partial")
     @DisplayName("TCPIG_008 Nhập mã và hủy hộp dừng")
     fun TCPIG_008() {
         open()
         val a = start()
-        confirmation(a, 2, false)
-        assertTrue(ui.dialogText().contains("/ 50"), "Bước 3: Số dự kiến")
+        confirmation(a, 2, false, inspect = true)
         ui.press(fixture("CANCEL", 6))
         assertTrue(ui.waitUntil { !ui.dialogOpen() }, "Bước 6: Đóng hộp")
         running(a, 6)
@@ -163,7 +181,6 @@ class PigSessionTest : PigSessionSupport() {
         signal("continue", 6)
         assertTrue(ui.waitUntil { count() > initial }, "Bước 6: Tiếp tục đếm")
         cancel(a, 7)
-        blocked(3, "Chờ nội dung hậu quả, số đếm trong hộp và style khung")
     }
 
     @Test
@@ -174,6 +191,8 @@ class PigSessionTest : PigSessionSupport() {
     fun TCPIG_009() {
         open()
         val before = boxes(1)
+        fixture("AI_TAG", 3)
+        fixture("NOTE", 5)
         val a = start()
         signal("play", 2)
         val saved = save(a, 2, note = true)
@@ -195,8 +214,9 @@ class PigSessionTest : PigSessionSupport() {
         open()
         val a = start()
         signal("play", 2)
-        cancel(a, 4)
+        cancel(a, 4, inspect = true)
         assertEquals(0, count(), "Bước 5: Đếm về 0")
+        assertFalse(ui.visible(RUNNING) || ui.visible(LIVE), "Bước 5: Khung chưa về trạng thái nghỉ")
         openHistory()
         val rows = history.records()
         if (rows.size != history.totalRows()) blocked(6, "Chưa đọc đủ History")
@@ -204,7 +224,7 @@ class PigSessionTest : PigSessionSupport() {
         event(a, 6, false)
         ui.press(SECTION)
         cancel(start(7), 8)
-        blocked(3, "Thiếu kiểm câu cảnh báo, màu khung và số bị hủy")
+        blocked(6, "Chưa có khóa nối UI event với phiên bị hủy")
     }
 
     @Test
@@ -234,7 +254,6 @@ class PigSessionTest : PigSessionSupport() {
     @Test
     @Tag("TCPIG_013")
     @Tag("RecoveryCase")
-    @Tag("partial")
     @DisplayName("TCPIG_013 Tạm dừng khi mất camera và tiếp tục thủ công")
     fun TCPIG_013() {
         open()
@@ -243,16 +262,19 @@ class PigSessionTest : PigSessionSupport() {
         val a = start()
         signal("play", 1)
         assertTrue(ui.waitUntil { count() > 0 }, "Bước 1: Chưa tăng")
-        val held = count()
+        val warning = fixture("OFFLINE_WARNING", 2)
         signal("staff-on-site", 2)
+        val held = count()
         try {
-            signal("disconnect", 2)
-            assertTrue(ui.waitUntil(35_000) { ui.visible(pause) }, "Bước 2: Không tạm dừng")
-            assertEquals(held, count(), "Bước 2: Giữ số")
-            event(a, 3, true)
+            val disconnected = signal("disconnect", 2, listOf(a.camera))
+            timed(disconnected, 35, 2) { ui.visible(pause) && ui.visible(warning) }
+            val remaining = Duration.between(Instant.now(), disconnected.plusSeconds(40)).toMillis()
+            assertTrue(remaining > 0 && !ui.waitUntil(remaining) { count() != held || !ui.visible(pause) },
+                "Bước 2: Đếm thay đổi khi tạm dừng")
+            event(a, 3, true, disconnected)
         } finally {
-            signal("reconnect", 4)
-            assertTrue(ui.waitUntil(60_000) { cameras(4).any { it.cameraId == a.camera } }, "Bước 4: Camera chưa Online")
+            val reconnected = signal("reconnect", 4, listOf(a.camera))
+            timed(reconnected, 60, 4) { cameras(4).any { it.cameraId == a.camera } }
         }
         ui.navigate(PATH)
         ready()
@@ -264,7 +286,14 @@ class PigSessionTest : PigSessionSupport() {
         val saved = save(a, 6)
         openHistory()
         checkSaved(history.records().first(), saved, 6)
-        blocked(3, "Còn đồng bộ thời điểm ngắt thực tế")
+    }
+
+    private fun timed(at: Instant, seconds: Long, step: Int, condition: () -> Boolean) {
+        val remaining = Duration.between(Instant.now(), at.plusSeconds(seconds)).toMillis()
+        if (remaining <= 0) blocked(step, "Xác nhận hiện trường đến muộn")
+        val deadline = System.nanoTime() + remaining * 1_000_000
+        assertTrue(ui.waitUntil(remaining) { condition() && System.nanoTime() <= deadline },
+            "Bước $step: Trạng thái không đạt trong $seconds giây")
     }
 
     @Test
@@ -278,8 +307,15 @@ class PigSessionTest : PigSessionSupport() {
         assertTrue(ui.visible(PigCountingHistoryPage.HISTORY), "Bước 1: Tab")
         select()
         prepare()
-        assertTrue(listOf(START, STOP, RESET, fixture("ROI")).all(ui::locked), "Bước 3: Khóa thao tác")
-        assertFalse(ui.dialogOpen(), "Bước 3: Không mở hộp")
+        val actions = listOf(START, STOP, RESET, fixture("ROI"))
+        assertTrue(actions.all(ui::locked), "Bước 3: Khóa thao tác")
+        val attempt = guard(fixture("CAMERA"), batch, 3)
+        for (action in actions) {
+            ui.tryDisabled(action)
+            assertFalse(ui.waitUntil(500) { ui.dialogOpen() || ui.visible(RUNNING) }, "Bước 3: Nút khóa có tác dụng")
+        }
+        assertFalse(sessions(3).any { it.id !in attempt.before && it.camera == fixture("CAMERA") }, "Bước 3: Tạo phiên ngoài quyền")
+        attempt.finished = true
         blocked(4, "Chờ body tạo, dừng và hoàn nguyên khi Operator ghi thành công")
     }
 
@@ -291,7 +327,7 @@ class PigSessionTest : PigSessionSupport() {
             row[9] == saved.status, "Bước $step: Dòng kết quả")
     }
 
-    private fun event(a: Attempt, step: Int, required: Boolean) {
+    private fun event(a: Attempt, step: Int, required: Boolean, since: Instant = a.issued) {
         val offline = step == 3
         val field = if (offline) null else fixture("EVENT_SESSION", step)
         val items = EventApiClient(tokenOf()).use { api ->
@@ -304,7 +340,7 @@ class PigSessionTest : PigSessionSupport() {
             val time = EventResponseSpec.time(e) ?: blocked(step, "Thiếu giờ event")
             val camera = EventResponseSpec.camera(e) ?: blocked(step, "Thiếu camera")
             val id = field?.let { EventResponseSpec.string(e, it) ?: blocked(step, "Thiếu ID liên kết") }
-            camera == a.camera && (offline || id == a.id) && time >= a.issued.minusSeconds(1) && time <= Instant.now()
+            camera == a.camera && (offline || id == a.id) && time >= since.minusSeconds(1) && time <= Instant.now()
         }
         if (required) assertTrue(matches.any {
             EventResponseSpec.severity(it) == "Medium" && EventResponseSpec.status(it) == "New"

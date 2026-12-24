@@ -47,6 +47,17 @@ class PigHistorySpecTest {
     }
 
     @Test
+    fun regionRequiresAllFields() {
+        val fields = listOf("points", "anchor", "frames")
+        val json = """{"points":[[0,0],[1,0],[1,1]],"anchor":"bottom","frames":3}"""
+        fun region(body: String) = PigHistorySpec.region(ApiResult(200, body), fields)
+        assertEquals(PigHistorySpec.Region(3, "bottom", 3), region(json))
+        fields.forEach { assertNull(region(json.replace(it, "absent"))) }
+        assertNull(region(json.replace("[1,0]", "null")))
+        assertNull(region(json.replace(":3", ":2.5")))
+    }
+
+    @Test
     fun exactTolerance() {
         assertTrue(PigHistorySpec.withinTolerance(49, 50))
         assertTrue(PigHistorySpec.withinTolerance(51, 50))

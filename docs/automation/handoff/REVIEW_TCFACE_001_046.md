@@ -1,5 +1,5 @@
 # Review TCFACE_001_046
-Lượt mới nhất: [lượt 2](#lượt-2), commit `d225382`, 24/12/2026, **Cần sửa**, chưa chạy trên web. Phần dưới đây là nội dung lượt 1.
+Lượt mới nhất: [lượt 3](#lượt-3), commit `84e26f6`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2).
 
 Commit: `ef9823c` (code `6e4b245`, gốc `456a521`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
 
@@ -171,3 +171,60 @@ Test ở `tests/face`, page ở `pages/face`, trừ khi ghi khác.
 ### Việc tiếp theo cho topic code
 
 Sửa R22, R23. R24, R25 sửa hoặc ghi lý do không sửa. Khi sửa hàm ở `BatchUploadPage` cần giữ hành vi của TCVEH. Chạy lại compile, dry-run, secretScan rồi gửi commit mới.
+
+## Lượt 3
+
+Commit: `84e26f6` (code `8c503ef`) · Ngày: 24/12/2026 · Kết luận: **Đạt** về code
+
+Đọc diff `d225382..84e26f6`, thử lại page object trên HTML giả. Không còn lỗi Cao hoặc Trung bình. Có 2 lỗi Thấp mới (R26, R27), cả hai chỉ có thể làm 033, 034–036, 045, 046 Fail sai, không gây đạt sai. Chưa chạy ca nào trên web, nên Đạt ở đây không phải Pass nghiệp vụ.
+
+### Kết quả chạy lượt 3
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `git diff --check` từ `456a521` và từ `d225382` đến `84e26f6` | Đạt, exit 0 |
+| `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Dry-run `*tests.face*` | Đạt, 46 ca |
+| Dry-run toàn project | Đạt, 402 ca |
+| `:tests:test --tests "*TableFileTest"` | 3/3 đạt |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| Đối chiếu TC_ID với cột A, đọc lại `A363:A410` | 46/46, dòng 364–409 không dịch |
+| Tên hàm, tag, DisplayName, cột C; file:dòng trong bàn giao | Khớp 46/46 |
+| Khóa `SF_TCFACE_*` | 63 khóa, code và `.env.example` khớp nhau |
+| Page object trên HTML giả, chạy Chromium | 14 cách dựng 2 ô file, 1 ô file trang xe, 9 kiểu khung trên video. File thử đã xóa |
+
+### Trạng thái các mã còn mở ở lượt 2
+
+R1–R17, R19–R21 đã đóng ở lượt 2, diff lần này không làm hỏng lại.
+
+| Mã | Trạng thái | Bằng chứng |
+|---|---|---|
+| R18 | Đã sửa | `holdsFile` dùng chung `fileName` với `waitForFile`. Bước 4, 5 của 033 khẳng định thấy file nên là đối chứng cho bước 2, 3, 6 |
+| R22 | Đã sửa | HTML giả có dòng "Accepts…", chưa chọn file: cả 2 tên file đều trả false. Tên file trong bảng xem trước hoặc nằm nhầm ô cũng trả false. Mọi nơi gọi (033, `attachBatch` của 034–036, 045, 046) đi qua hàm mới |
+| R23 | Đã sửa | Đã chọn file, vùng thả còn hiện: `fileFrame` đọc đúng nền #F0FDF4, viền #05DF72, chữ #008236 của ô file. `input[type=file]` nằm trong vùng thả không còn gây nhận nhầm |
+| R24 | Đã sửa | `findOnPages` dừng khi bảng không đổi sau khi bấm Next, thiếu dòng so với tổng thì Blocked. Có dòng mà chân bảng không ghi tổng thì Blocked. Bảng rỗng và tổng lớn hơn 0 thì Blocked |
+| R25 | Đã sửa phần `box-shadow` | HTML giả: `ring` thường, `ring` nhiều lớp của Tailwind, màu `oklch`, `inset` đều trả 1. Bóng đổ thường và ring trong suốt trả 0. Khung ghép từ thanh mảnh để xem tay, chấp nhận vì 009 luôn Blocked chờ xem tay |
+
+**Trang xe.** `BatchUploadPage.fileName` bản mặc định là đúng biểu thức cũ, `VehicleBatchPage` không ghi đè. Hành vi TCVEH giữ nguyên theo code, compile và dry-run.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R26 | Thấp | Logic | `pages/face/FaceBatchPage.kt:90` | 033 bước 2, 3 | Phần đuôi của biểu thức nhận mọi chữ sau dấu `(`, `-`, `·`, `\|` hoặc chữ số. Câu báo lỗi trong ô file mở đầu bằng tên file kèm dung lượng bị coi là file đã nhận, trái với mô tả của hàm. Chữ lỗi thật do dev cung cấp, chưa biết. | HTML giả, ô ZIP có câu "face_images_25MB.zip (25 MB) exceeds 20 MB": `holdsFile` trả true, bước 3 Fail sai. | Chỉ nhận đuôi là dung lượng, ví dụ `(25 MB)`, rồi hết dòng. |
+| R27 | Thấp | Luồng | `pages/face/FaceBatchPage.kt:94-95`; bàn giao, đoạn cuối | 033–036, 045, 046 | `fileSlot` dừng ở khối không có chữ "Accepts:". Ô file có dòng "Accepts:" riêng thì chỉ còn lại nhãn, không thấy tên file. Bàn giao mới ghi giả định về nhãn, chưa ghi giả định này. | HTML giả, mỗi ô có thêm "Accepts: .csv, .xlsx": `holdsFile` trả false dù đã nhận file. | Loại khối chứa cả dòng "Accepts: face_images.zip…", hoặc ghi thêm vào giả định. |
+
+### Điểm chờ Rin chốt
+
+Q1, Q2 như lượt 2, không chặn kết luận về code. Q1 vẫn chặn việc chạy 026–030, 035, 036.
+
+### Chưa kiểm được
+
+- Chưa có Pass, Fail trên web, chưa biết ca nào flaky.
+- Cấu trúc thật của 2 ô file. HTML giả đặt 2 nhãn và 2 ô làm anh em trong cùng lưới thì tên file không được tìm thấy, ca Fail sai. Bàn giao đã ghi giả định này. Lần chạy web đầu tiên nên bắt đầu bằng 033 để xác nhận locator, vì ca này không tạo hồ sơ.
+- `findOnPages` kiểm bằng đọc code, chưa thử trên bảng giả nhiều trang.
+- Tên trường API và request do dev cung cấp. TCVEH chưa chạy lại trên web sau khi tách phần dùng chung.
+
+### Việc tiếp theo cho topic code
+
+R26, R27 có thể sửa khi đã thấy DOM thật ở lần chạy 033 đầu tiên. Không cần thêm lượt review trước khi chạy trên web.

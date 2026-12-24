@@ -1,5 +1,5 @@
 # Review TCFACE_001_046
-Lượt mới nhất: [lượt 4](#lượt-4), commit `ccba369`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2), [lượt 3](#lượt-3).
+Lượt mới nhất: [lượt 5](#lượt-5), commit `39e61c0`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2), [lượt 3](#lượt-3), [lượt 4](#lượt-4).
 
 Commit: `ef9823c` (code `6e4b245`, gốc `456a521`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
 
@@ -284,3 +284,51 @@ Q1, Q2 như các lượt trước, không chặn kết luận về code. Q1 vẫ
 ### Việc tiếp theo cho topic code
 
 Nên sửa R28 trước khi chạy 045, 046, vì chỉ cần đổi tên file. R29 chỉnh theo DOM thật. R30 sửa ở lần cập nhật bàn giao kế tiếp.
+
+## Lượt 5
+
+Commit: `39e61c0` (code `518d4c6`) · Ngày: 24/12/2026 · Kết luận: **Đạt** về code
+
+Phạm vi: R28, R30 và phần ghi về R29, diff `ccba369..39e61c0`. R28 đã sửa, R30 sửa gần đủ. Có 2 lỗi Thấp mới, không chặn. Chưa chạy ca nào trên web.
+
+### Kết quả chạy lượt 5
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `git diff --check` từ `456a521` và từ `ccba369` đến `39e61c0` | Đạt, exit 0 |
+| `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Dry-run `*tests.face*` | Đạt, 46 ca |
+| Dry-run toàn project | Đạt, 402 ca |
+| `:tests:test --tests "*TableFileTest"` | 3/3 đạt |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| Tên hàm, tag, DisplayName, cột C (theo sheet đọc ở lượt 4); file:dòng trong bàn giao | Khớp 46/46 |
+| Page object trên HTML giả, chạy Chromium, màn 390×844 | 7 trường hợp cho tên file có mã chạy, 6 đúng, 1 lệch ở R31. File thử đã xóa |
+| `git merge-tree --write-tree`, chỉ tính kết quả gộp, không gộp thật | Xem R30, R32 |
+
+### Trạng thái R28–R30
+
+| Mã | Trạng thái | Bằng chứng |
+|---|---|---|
+| R28 | Đã sửa | 045, 046 chọn `users_<runId>.csv`, `runId` có dạng `yyyyMMddHHmmss` nên không trùng chữ in sẵn. HTML giả từng gây đạt sai ở lượt 4 (gợi ý hoặc vùng thả tách thẻ) nay trả false khi chưa chọn, trả true khi ô hiện tên file, có hoặc không kèm dung lượng. Bước 6 vẫn kiểm "chọn file được", bố cục xếp dọc và không cuộn ngang. `CSV_NAME` đã xóa, không còn nơi dùng |
+| R29 | Để lại có chủ đích, chấp nhận | Bàn giao đã ghi giả định về câu báo lỗi và chữ đi kèm tên file. Câu "Chỉ gây Fail sai" chưa đúng hết, xem R31 |
+| R30 | Đã sửa, còn thiếu một ý | Đúng TCFACE_031 bước 3. `tcfpz`, `tcfmon`, `tcrole` có `84e26f6`, chưa có `f8d86f2`, `518d4c6`. Gộp từng nhánh này với `integration/automation` (`166ed3a`) chỉ xung đột ở `PLAYBOOK.md`, `TONG_HOP_AUTOMATION.md`, code không xung đột. `tccompat` có `FaceBatchPage.kt` trùng từng byte với bản `84e26f6` và xung đột ở file này. Phần còn thiếu ở R32 |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R31 | Thấp | Logic | `tests/face/FaceMobileTest.kt:86-89`; `pages/face/FaceBatchPage.kt:90`; bàn giao, dòng R29 | 045, 046 bước 6 | Web từ chối file và báo lỗi ngay trong ô, tên file bọc thẻ riêng, thì bước 6 vẫn đạt. Vì vậy R29 không chỉ gây Fail sai. Cần đủ cả hai điều kiện nên giữ mức Thấp. 033 không bị vì bước 5 còn kiểm màu ô và nút Validate File. Lượt 4 cũng đã ghi thiếu ý này. | HTML giả, ô CSV có `<b>users_<mã chạy>.csv</b> is empty`: `waitForFile` trả true. | Sau `waitForFile`, kiểm thêm nền ô bằng `fileFrame` là #F0FDF4 như 033. Hoặc sửa câu trong bàn giao. |
+| R32 | Thấp | Luồng | Bàn giao `TCFACE_001_046.md:4` và đoạn "Khi tích hợp" | — | Dòng 4 ghi "Đã push tới `84e26f6`… Chưa merge", nhưng `integration/automation` đã gộp `ccba369` và đã push ở `166ed3a`. Phần `tccompat` thiếu xung đột ở `.env.example`. Nhánh này cũng dùng mã PB-069 cho nội dung khác PB-069 của `tcface`. | `git merge-base --is-ancestor ccba369 origin/integration/automation`; `git merge-tree --write-tree tccompat 39e61c0`. | Cập nhật dòng 4. Ghi thêm: `.env.example` giữ khóa của cả hai bên, đổi mã PB-069 của `tccompat`. |
+
+### Điểm chờ Rin chốt
+
+Q1, Q2 như các lượt trước, không chặn kết luận về code. Q1 vẫn chặn việc chạy 026–030, 035, 036.
+
+### Chưa kiểm được
+
+- Chưa có Pass, Fail trên web. DOM thật của 2 ô file, vùng thả và câu báo lỗi chưa biết.
+- Chưa compile bản gộp của các nhánh, chỉ xem xung đột văn bản.
+
+### Việc tiếp theo cho topic code
+
+R31, R32 sửa ở lần cập nhật kế tiếp, không cần giữ lại bản này. Bản trên `integration/automation` còn thiếu `518d4c6`, nên gộp trước khi chạy 045, 046.

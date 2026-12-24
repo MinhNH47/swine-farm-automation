@@ -73,7 +73,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
 | TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · review `REVIEW_TCFACE_001_046.md`. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Chưa |
 | TCFPZ · Face placement zone | `TCFPZ_001–012` | 12 | `tcfpz` nền 84e26f6 · [Bàn giao](handoff/TCFPZ_001_012.md) · 3 partial, 3/3 offline, dry-run 12/417, secretScan đạt, code `76d1262`, review `23c5f8c` Đạt offline. QA 24/12/2026 12:25 ICT · 0 Pass, 0 Fail, 12 Blocked. Camera FaceID riêng nhưng pipeline chung 9 camera, thiếu người thử và hợp đồng ghi | Chưa |
-| TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 18 partial, 3/3 offline, dry-run 25 mã trên 28 bài package, 445 toàn bộ. QA chưa chạy. Chờ review | Chưa |
+| TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 16 partial, 4/4 offline, dry-run 25 mã trên 29 bài package, 446 toàn bộ. QA chưa chạy. 62827c8 và review 0724516 Cần sửa. Đã xử lý R1–R4, chờ kiểm lại | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 

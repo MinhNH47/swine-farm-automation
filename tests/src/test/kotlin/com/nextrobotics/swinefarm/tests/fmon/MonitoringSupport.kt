@@ -74,14 +74,34 @@ abstract class MonitoringSupport : AccessTestSupport() {
         assertEquals(expected, values, "Bước $step: summary khớp UI")
     }
 
-    protected fun entries(step: Int, recent: Boolean = false): List<MonitoringSpec.Entry> {
-        val response = assertOk(api { logPage(if (recent) code else null) }, step, "access-log")
-        val rows = MonitoringSpec.entries(response, requireConfig("SF_TCFMON_LOG_FIELDS"))
-            ?: blocked(step, "cần schema lượt, service và ID duy nhất")
-        if (recent) {
-            assertTrue(rows.all { it.camera == code } && rows.size <= 5, "Bước $step: chỉ lượt của camera đã chọn")
-        } else if (ResponseSpec.total(response.json) != rows.size) blocked(step, "thiếu total hoặc cần hợp đồng phân trang log")
-        return rows
+    protected fun entries(step: Int, recent: Boolean = false, filters: Map<String, String> = emptyMap()): List<MonitoringSpec.Entry> {
+        val names = requireConfig("SF_TCFMON_LOG_FIELDS")
+        val all = mutableListOf<MonitoringSpec.Entry>()
+        val seen = mutableSetOf<String>()
+        var total: Int? = null
+        var query = filters
+        while (true) {
+            val response = assertOk(api { logPage(if (recent) code else null, query) }, step, "access-log")
+            if (MonitoringSpec.validService(response, names) == false) {
+                org.junit.jupiter.api.Assertions.fail<Unit>("Bước $step: trả lượt khác service Monitoring")
+            }
+            val rows = MonitoringSpec.entries(response, names)
+                ?: blocked(step, "cần schema lượt, service và ID duy nhất")
+            if (recent) {
+                assertTrue(rows.all { it.camera == code } && rows.size <= 5, "Bước $step: chỉ lượt của camera đã chọn")
+                return rows
+            }
+            val count = ResponseSpec.total(response.json) ?: blocked(step, "thiếu total")
+            if (total != null && count != total) blocked(step, "tổng thay đổi trong khi đọc")
+            total = count
+            if (rows.any { !seen.add(it.id) }) blocked(step, "các trang chồng ID")
+            all += rows
+            if (all.size == count) return all
+            if (rows.isEmpty() || all.size > count) blocked(step, "tổng không khớp dữ liệu")
+            val key = requireConfig("SF_TCFMON_OFFSET_PARAM")
+            if (key in filters || key in setOf("service", "limit", "cameraId")) blocked(step, "tên tham số offset xung đột")
+            query = filters + (key to all.size.toString())
+        }
     }
 
     protected fun MonitoringSpec.Entry.key() = listOf(person, CLOCK.format(at), type)

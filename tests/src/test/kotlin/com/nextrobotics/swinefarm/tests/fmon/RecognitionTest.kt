@@ -52,15 +52,19 @@ class RecognitionTest : MonitoringSupport() {
         val document = view.documentIdentity()
         val before = numbers(step)
         val badge = if (logTab) table.badge() ?: blocked(step, "thiếu badge") else null
-        val request = requestAction("pass-$step", listOf(instruction, "Ghi giờ vào vùng, xác nhận sau khi rời."))
-        var seen: Instant? = null
+        val observations = mutableListOf<Pair<Instant, List<List<String>>>>()
+        fun visibleKeys(): List<List<String>> = if (logTab) {
+            table.rows().take(5).map { it.key() + it.text("CAMERA") }
+        } else video.recent(types).map { it.key }
+        val initial = visibleKeys()
         val expected = names.map { it to types[if (it == UNKNOWN) 1 else 0] }
         fun sample() {
-            val keys = if (logTab) table.rows().take(names.size).map { it.key() } else video.recent(types).take(names.size).map { it.key }
-            if (keys.map { it.first() to it.last() }.sortedBy { it.first } == expected.sortedBy { it.first } &&
-                view.values().firstOrNull() == before.first() + names.size && (badge == null || table.badge() == badge + names.size)
-            ) seen = seen ?: Instant.now()
+            val keys = visibleKeys()
+            if (keys != initial && view.values().firstOrNull() == before.first() + names.size &&
+                (badge == null || table.badge() == badge + names.size)
+            ) observations += Instant.now() to keys
         }
+        val request = requestAction("pass-$step", listOf(instruction, "Ghi giờ vào vùng, xác nhận sau khi rời."))
         val limit = System.nanoTime() + Duration.ofMinutes(10).toNanos()
         var entered: Instant? = null
         while (entered == null && System.nanoTime() < limit) {
@@ -70,14 +74,19 @@ class RecognitionTest : MonitoringSupport() {
         val start = entered ?: blocked(step, "thiếu xác nhận người tại camera")
         val end = start.plusSeconds(5)
         val left = Duration.between(Instant.now(), end).toMillis()
-        if (left > 0) view.waitUntil(left) { sample(); seen != null }
-        assertTrue(seen?.let { it in start..end } == true, "Bước $step: lượt và số mới trong 5 giây từ lúc vào")
+        if (left > 0) view.waitUntil(left) {
+            sample()
+            Instant.now() >= end
+        }
         val current = entries(step, true)
         val added = arrivals(base, current)
         assertTrue(added.size == names.size && added.all { it.at in start.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)..end } &&
             added.map { it.person to it.type }.sortedBy { it.first } == expected.sortedBy { it.first }, "Bước $step: đúng người và số lượt mới")
-        val keys = if (logTab) table.rows().take(names.size).map { it.key() } else video.recent(types).take(names.size).map { it.key }
-        assertTrue(keys == added.map { it.key() } && view.documentIdentity() == document, "Bước $step: đầu danh sách khớp API, không tải lại")
+        val expectedKeys = added.map { if (logTab) it.key() + it.camera else it.key() }
+        val shifted = (expectedKeys + initial).take(5)
+        if (shifted == initial) blocked(step, "không phân biệt lượt cùng giây khi cửa sổ không đổi")
+        assertTrue(observedOnTime(observations, shifted, start), "Bước $step: dòng đúng giờ, camera và số mới trong 5 giây")
+        assertTrue(visibleKeys() == shifted && view.documentIdentity() == document, "Bước $step: thứ tự lượt, không tải lại")
         return added
     }
 
@@ -127,20 +136,24 @@ class RecognitionTest : MonitoringSupport() {
         zone.click(com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.CLOSE)
         assertTrue(numbers(1) == baseline && entries(1, true).map { it.id } == ids, "Bước 1: mốc ổn định")
         requireConfig(checkpointKey)
+        val initial = video.recent(types).map { it.key }
         for (step in 2..3) {
             val action = if (step == 2) "A qua nửa phải" else "A lướt nhanh qua mép vùng"
+            assertTrue(video.recent(types).map { it.key } == initial, "Bước $step: không có lượt ngoài mốc")
             val request = requestAction("outside-$step", listOf(action, "Xác nhận sau khi rời khung, ghi mốc vào."))
             val until = System.nanoTime() + Duration.ofMinutes(10).toNanos()
             var confirmed = false
-            val recent = video.recent(types).map { it.key }
             while (!confirmed && System.nanoTime() < until) {
-                assertTrue(video.recent(types).map { it.key } == recent && view.values() == baseline,
+                assertTrue(video.recent(types).map { it.key } == initial && view.values() == baseline,
                     "Bước $step: không thêm dòng hoặc tăng box")
                 confirmed = checkpoints().await(request, Duration.ofMillis(100)) != null
             }
             if (!confirmed) blocked(step, "thiếu xác nhận người tại camera")
+            assertTrue(!view.waitUntil(5000) { video.recent(types).map { it.key } != initial || view.values() != baseline },
+                "Bước $step: không thêm lượt sau khi người rời khung")
             assertTrue(entries(step, true).map { it.id } == ids, "Bước $step: không thêm lượt")
         }
+        assertTrue(video.recent(types).map { it.key } == initial && numbers(4) == baseline, "Bước 4: mốc chưa đổi")
         pass(4, "A đứng trong vùng 3 giây rồi ra", listOf(person))
         assertEquals(baseline.first() + 1, numbers(5).first(), "Bước 5: tổng tăng một")
         blocked(3, "thiếu nguồn đối chứng tâm mặt và số khung xử lý liên tiếp")
@@ -159,3 +172,6 @@ class RecognitionTest : MonitoringSupport() {
 }
 
 internal fun arrivals(before: List<Entry>, after: List<Entry>) = after.filter { row -> before.none { it.id == row.id } }
+
+internal fun observedOnTime(samples: List<Pair<Instant, List<List<String>>>>, expected: List<List<String>>, start: Instant) =
+    samples.any { (at, keys) -> at in start..start.plusSeconds(5) && keys == expected }

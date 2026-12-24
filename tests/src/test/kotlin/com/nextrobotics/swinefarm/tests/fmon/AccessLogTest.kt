@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.COLUMNS
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.tests.support.TableFile
 import java.time.LocalDate
+import com.nextrobotics.swinefarm.core.utils.TimeText
 
 class AccessLogTest : MonitoringSupport() {
     private fun logView(rows: Boolean = true) {
@@ -89,12 +90,35 @@ class AccessLogTest : MonitoringSupport() {
         finishWithBlockers()
     }
 
-    private fun change(day: LocalDate) {
+    private fun change(day: LocalDate, step: Int = 3) {
         clearNetwork()
         table.changeDate(displayDate(day))
         table.waitUntil(1500) { startedRequests().isNotEmpty() }
         waitForQuietNetwork(view)
-        assertEquals(day.toString(), table.day(), "Bước 3: ngày đã chọn")
+        assertEquals(day.toString(), table.day(), "Bước $step: ngày đã chọn")
+    }
+
+    private fun dayEntries(day: LocalDate, step: Int, camera: Boolean = false): List<MonitoringSpec.Entry> {
+        val key = requireConfig("SF_TCFMON_DATE_PARAM")
+        if (key in setOf("service", "limit", "cameraId")) blocked(step, "tham số ngày không hợp lệ")
+        val filters = mutableMapOf(key to day.toString())
+        if (camera) {
+            val name = requireConfig("SF_TCFMON_CAMERA_PARAM")
+            if (name in setOf("service", "limit", key)) blocked(step, "tham số camera không hợp lệ")
+            filters[name] = code
+        }
+        val rows = entries(step, filters = filters)
+        assertTrue(rows.all { it.at.atZone(TimeText.VN_ZONE).toLocalDate() == day && (!camera || it.camera == code) },
+            "Bước $step: API lọc đúng ngày và camera")
+        return rows
+    }
+
+    private fun compareVisible(expected: List<MonitoringSpec.Entry>, step: Int) {
+        assertTrue(table.waitUntil {
+            val visible = table.rows()
+            table.badge() == expected.size && visible.size <= expected.size && (visible.isNotEmpty() || expected.isEmpty()) &&
+                visible.zip(expected).all { (row, entry) -> row.key() == entry.key() && row.text("CAMERA") == entry.camera }
+        }, "Bước $step: badge theo toàn bộ lượt và từng dòng hiện đúng thứ tự")
     }
 
     @Test
@@ -104,18 +128,25 @@ class AccessLogTest : MonitoringSupport() {
         logView()
         assertEquals(today.toString(), table.day(), "Bước 2: hôm nay")
         assertEquals(numbers(2).first(), table.badge(), "Bước 2: badge")
-        if (table.rows().map { it.text("CAMERA") }.distinct().size < 2) blocked(2, "cần hai camera")
+        val current = dayEntries(today, 2)
+        if (current.map { it.camera }.distinct().size < 2) blocked(2, "cần hai camera")
+        compareVisible(current, 2)
+        val chosen = current.filter { it.camera == code }
+        if (chosen.none { it.type == types.last() }) blocked(3, "thiếu lượt người lạ tại camera hôm nay")
         filterCamera(3)
-        assertEquals(table.rows().size, table.badge(), "Bước 3: số dòng")
+        compareVisible(chosen, 3)
         val camera = table.selected(CAMERA)
         table.choose(TYPE, types.last())
         fun filtered() = table.rows().let { rows ->
             rows.isNotEmpty() && rows.all { it.text("TYPE") == types.last() && it.text("CAMERA") == code }
         }
         assertTrue(table.waitUntil { filtered() }, "Bước 4: chỉ người lạ tại camera")
-        change(today.minusDays(1))
-        assertTrue(table.selected(CAMERA) == camera && table.selected(TYPE) == types.last() && filtered(), "Bước 5: giữ hai lọc")
-        blocked(6, "cần tên tham số ngày, camera, Loại để đối chiếu từng lượt và badge")
+        compareVisible(chosen.filter { it.type == types.last() }, 4)
+        change(today.minusDays(1), 5)
+        assertTrue(table.selected(CAMERA) == camera && table.selected(TYPE) == types.last(), "Bước 5: giữ hai lọc")
+        val yesterday = dayEntries(today.minusDays(1), 6, camera = true).filter { it.type == types.last() }
+        if (yesterday.isEmpty()) blocked(6, "cần lượt người lạ cùng camera hôm qua để xác minh bộ lọc")
+        compareVisible(yesterday, 6)
     }
 
     @Test
@@ -163,10 +194,15 @@ class AccessLogTest : MonitoringSupport() {
         assertEquals(total, rows.size, "Bước 2: đủ số dòng")
         assertTrue(rows.all { it.size == COLUMNS.size && it.first().contains(displayDate(today)) &&
             TIME.matches(it.first().substringAfterLast(' ')) }, "Bước 2: ngày và giờ")
-        assertTrue(rows.any { it[1] == person } && person.any { it.code > 127 }, "Bước 2: giữ dấu tiếng Việt")
+        if (person.none { it.code > 127 }) blocked(2, "cần tên có dấu")
+        assertTrue(rows.any { it[1] == person }, "Bước 2: giữ dấu tiếng Việt")
         change(LocalDate.of(2026, 1, 1))
         assertTrue(table.badge() == 0 && exported(3).isEmpty(), "Bước 3: chỉ có header")
-        blocked(2, "chờ API phân trang để so từng lượt sau dòng 100")
+        val source = dayEntries(today, 2)
+        val expected = source.map { listOf(CLOCK.format(it.at), it.person, it.type, it.camera, it.result) }
+        val actual = rows.map { listOf(it[0].substringAfterLast(' '), it[1], it[2], it[3], it[5]) }
+        assertTrue(expected.groupingBy { it }.eachCount() == actual.groupingBy { it }.eachCount(),
+            "Bước 2: số lần từng lượt xuất hiện kể cả sau dòng 100")
     }
 
     @Test
@@ -176,7 +212,7 @@ class AccessLogTest : MonitoringSupport() {
         logView(false)
         requireConfig("SF_TCFMON_RETENTION_CONFIRMED").takeIf { it == "$today|$code" }
             ?: blocked(1, "cần biên bản đã có L179, L181, P179, P181 đúng camera trước khi chạy")
-        change(today.minusDays(179))
+        change(today.minusDays(179), 2)
         filterCamera(2)
         val time = requireConfig("SF_TCFMON_L179_TIME")
         val row = table.rows().singleOrNull { it.text("TIME") == time }
@@ -185,7 +221,9 @@ class AccessLogTest : MonitoringSupport() {
             table.waitForEvidenceContent() && table.closeEvidence(), "Bước 2: xem được P179")
         change(today.minusDays(181))
         assertTrue(table.badge() == 0 && table.rows().isEmpty(), "Bước 3: hết hạn 181 ngày")
-        blocked(4, "thiếu tham số ngày, API P179 và P181, mã hết hạn")
+        assertTrue(dayEntries(today.minusDays(179), 4).any { it.camera == code && CLOCK.format(it.at) == time }, "Bước 4: có L179")
+        assertTrue(dayEntries(today.minusDays(181), 5).none { it.camera == code }, "Bước 5: hết hạn L181")
+        blocked(6, "thiếu API P179 và P181, mã hết hạn")
     }
 
     @Test

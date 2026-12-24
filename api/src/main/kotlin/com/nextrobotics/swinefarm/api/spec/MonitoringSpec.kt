@@ -27,13 +27,27 @@ object MonitoringSpec {
 
     fun entries(response: ApiResult, names: String): List<Entry>? {
         val keys = fields(names, 7) ?: return null
-        val rows = FaceSpec.rows(response) ?: return null
+        val root = response.json ?: return null
+        val holder = data(response) ?: root
+        val array = when {
+            holder.isJsonArray -> holder.asJsonArray
+            holder.isJsonObject -> holder.asJsonObject.entrySet().singleOrNull { it.value.isJsonArray }?.value?.asJsonArray
+            else -> null
+        } ?: return null
         val seen = mutableSetOf<String>()
-        return rows.map { row ->
+        return array.map { element ->
+            val row = element.takeIf { it.isJsonObject }?.asJsonObject ?: return null
             val values = keys.map { row.get(it)?.takeIf { v -> v.isJsonPrimitive }?.asString?.takeIf(String::isNotBlank) ?: return null }
             if (values[0] != MonitoringClient.SERVICE || !seen.add(values[1])) return null
             Entry(values[1], TimeText.parseInstant(values[2]) ?: return null, values[3], values[4], values[5], values[6])
         }
+    }
+
+    fun validService(response: ApiResult, names: String): Boolean? {
+        val service = fields(names, 7)?.first() ?: return null
+        val rows = FaceSpec.rows(response) ?: return null
+        if (rows.any { it.get(service)?.isJsonPrimitive != true }) return null
+        return rows.all { it.get(service).asString == MonitoringClient.SERVICE }
     }
 
     fun counts(rows: List<Entry>, day: LocalDate): List<Int>? {

@@ -26,6 +26,17 @@ class ActiveZonePage : PanelPage(null) {
             if(s.position=='fixed' && /^rgba?\(0, 0, 0[,)]/.test(s.backgroundColor) && s.backgroundColor!='rgba(0, 0, 0, 0)')return true}
             return false}"""
     ) == true
+    fun edgesFollowVertices() = polygon().evaluate(
+        """e=>{
+            const dots = [...e.ownerSVGElement.querySelectorAll('circle')];
+            if (dots.length !== 4 || e.points.length !== 4) return false;
+            return dots.every((dot,i)=>{
+                const box=dot.getBoundingClientRect(), p=e.points.getItem(i).matrixTransform(e.getScreenCTM());
+                return Math.abs(box.x+box.width/2-p.x)<=2 && Math.abs(box.y+box.height/2-p.y)<=2;
+            });
+        }"""
+    ) == true
+
     fun click(text: String) = action(text).click()
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&

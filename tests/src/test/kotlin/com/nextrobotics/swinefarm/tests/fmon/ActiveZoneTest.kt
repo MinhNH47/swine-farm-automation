@@ -34,6 +34,8 @@ class ActiveZoneTest : MonitoringSupport() {
 
     private fun point(x: Double, y: Double) = zone.point(x, y) ?: blocked(1, "thiếu kích thước phần ảnh thực")
 
+    private fun saveLocked() = zone.state(SAVE)?.let { !it.enabled && it.dimmed } == true
+
     private fun draw(right: Boolean = false) {
         val x = if (right) .55 else .05
         zone.click(CLEAR)
@@ -76,21 +78,23 @@ class ActiveZoneTest : MonitoringSupport() {
         assertTrue(zone.count() == 0 && listOf(UNDO, CLEAR).all { zone.state(it)?.dimmed == true }, "Bước 1: xóa hết")
         zone.add(point(.1, .1))
         zone.add(point(.8, .1))
-        assertTrue(zone.count() == 2 && zone.state(SAVE)?.enabled == false, "Bước 2: chưa lưu được")
+        assertTrue(zone.count() == 2 && saveLocked(), "Bước 2: chưa lưu được")
         zone.add(point(.8, .8))
         zone.add(point(.1, .8))
         val original = zone.shape()
-        assertTrue(original != null && zone.count() == 4 && zone.state(SAVE)?.enabled == true, "Bước 3: cho lưu")
+        assertTrue(original != null && zone.count() == 4 && zone.edgesFollowVertices() && zone.state(SAVE)?.enabled == true, "Bước 3: cho lưu")
+        val fixed = (0..2).map(zone::center)
         val target = point(.25, .65)
         zone.photo.drag(zone.center(3), target, false) {}
         val moved = zone.center(3)
-        assertTrue(near(moved.x, target.x, 2.0) && near(moved.y, target.y, 2.0) && zone.shape() != original, "Bước 4: kéo đỉnh")
+        assertTrue(near(moved.x, target.x, 2.0) && near(moved.y, target.y, 2.0) && zone.shape() != original &&
+            zone.edgesFollowVertices() && fixed == (0..2).map(zone::center), "Bước 4: kéo đỉnh và hai cạnh kề")
         zone.remove(3, false)
-        assertEquals(3, zone.count(), "Bước 5: chuột phải")
+        assertTrue(zone.count() == 3 && (0..2).map(zone::center) == fixed, "Bước 5: chuột phải xóa đỉnh thứ tư")
         zone.remove(2, true)
-        assertTrue(zone.count() == 2 && zone.state(SAVE)?.enabled == false, "Bước 6: Alt-click")
+        assertTrue(zone.count() == 2 && (0..1).map(zone::center) == fixed.take(2) && saveLocked(), "Bước 6: Alt-click")
         zone.click(UNDO)
-        assertTrue(zone.count() == 1 && zone.state(SAVE)?.enabled == false, "Bước 7: Undo")
+        assertTrue(zone.count() == 1 && saveLocked(), "Bước 7: Undo")
         draw()
         val points = zone.shape()
         val image = zone.photo.frameSignature()

@@ -249,4 +249,4 @@ QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked �
 
 ## TCFMON · 24/12/2026
 
-Nhánh tcfmon nền 1ffaa52. [Bàn giao](handoff/TCFMON_001_025.md) 25 mã, 18 partial, 3 kiểm thử giả đạt, chưa QA. Chờ hợp đồng API, người thử và thiết bị thật. Không thay đổi pipeline hay vùng.
+Nhánh tcfmon nền 1ffaa52. [Bàn giao](handoff/TCFMON_001_025.md) 25 mã, 16 partial, 4 kiểm thử giả đạt, chưa QA. Chờ hợp đồng API, người thử và thiết bị thật. Không thay đổi pipeline hay vùng.

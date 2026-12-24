@@ -1,4 +1,6 @@
 # Review TCFACE_001_046
+Lượt mới nhất: [lượt 2](#lượt-2), commit `d225382`, 24/12/2026, **Cần sửa**, chưa chạy trên web. Phần dưới đây là nội dung lượt 1.
+
 Commit: `ef9823c` (code `6e4b245`, gốc `456a521`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
 
 Lượt 1. Đọc độc lập `A364:I409` tab Testcases, Review UI v2 (tab 02, 03, 05, 07) và toàn bộ diff. Chưa chạy ca nào trên web vì chưa có yêu cầu, nên lỗi dưới đây suy ra từ code, chưa tái hiện trên trình duyệt. Có 3 lỗi Cao, 5 lỗi Trung bình, 13 lỗi Thấp.
@@ -89,3 +91,83 @@ Lượt 1. Đọc độc lập `A364:I409` tab Testcases, Review UI v2 (tab 02, 
 ## Việc tiếp theo cho topic code
 
 Sửa R1–R3 (đạt sai), rồi R4–R8. R9–R21 sửa hoặc ghi lý do không sửa vào bảng "Đã xử lý review". Chạy lại compile, dry-run, secretScan rồi gửi commit mới. Chưa chạy 034, 035, 040 trên web trước khi sửa R3, R7. Chưa chạy 026–030, 035, 036 trước khi chốt Q1, vì mỗi lượt để lại hồ sơ không xóa được.
+
+## Lượt 2
+
+Commit: `d225382` (code `2dd2a97`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
+
+Đọc diff `ef9823c..d225382` và đọc lại các ca có thay đổi theo Testcases. 21 lỗi lượt 1 đã xử lý xong 20, R18 mới xong một phần. Còn 1 lỗi Cao (R22) và 1 lỗi Trung bình (R23), đều ở phần chọn file hàng loạt. Đoạn code của R22 có từ lượt 1 và lượt 1 đã bỏ sót. Chưa chạy ca nào trên web.
+
+### Kết quả chạy lượt 2
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `git diff --check` từ `456a521` và từ `ef9823c` đến `d225382` | Đạt, exit 0 |
+| `:tests:compileTestKotlin` | Đạt |
+| Dry-run `*tests.face*` | Đạt, 46 ca |
+| Dry-run toàn project | Đạt, 402 ca |
+| `:tests:test --tests "*TableFileTest"` | 3/3 đạt |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| Đối chiếu TC_ID với cột A, đọc lại `A363:A410` | 46/46, dòng 364–409 không dịch |
+| Tên hàm, tag, DisplayName, cột C | Khớp 46/46 |
+| file:dòng trong bàn giao | Đúng 46/46 |
+| Khóa `SF_TCFACE_*` | 63 khóa, code và `.env.example` khớp nhau |
+| Page object trên HTML giả, chạy Chromium | Kiểm `faceBoxes`, `waitForFile`, `holdsFile`, `fileFrame`, thứ tự chip, `columnsUnder`, `subTabs`. File thử đã xóa. HTML dựng theo chữ của Testcases, không phải DOM thật |
+
+### Trạng thái R1–R21
+
+| Mã | Trạng thái | Bằng chứng trên code |
+|---|---|---|
+| R1 | Đã sửa | `assertReport` lấy đủ 10 ô đã nộp và đòi một ô khác chứa đường dẫn ảnh hoặc userId, đúng FACE-BULK-11 |
+| R2 | Đã sửa | `faceBoxes` đếm được khung `div`, `div` có chữ, bo góc nhỏ và `svg rect`, không đếm hình bầu dục và nhãn. 009 luôn Blocked chờ xem tay. Kiểu khung còn sót ở R25 |
+| R3 | Đã sửa | 035 so toàn bộ JSON của hồ sơ trùng trước và sau Upload, kiểm dòng thiếu ảnh không được đăng ký |
+| R4 | Đã sửa | 041 so toàn bộ JSON sau mỗi lần Save bị từ chối |
+| R5 | Đã sửa | `findOnPages` đọc từng trang và so với tổng ở chân bảng, `assertStored` Blocked khi API trả thiếu lượt. Vòng lặp chưa có giới hạn, xem R24 |
+| R6 | Đã sửa | `assertChips` so vị trí và dấu "›" cho 004, 031. HTML giả đảo thứ tự chip cho tọa độ ngược |
+| R7 | Đã sửa | 034, 040 gọi `qaOrigin()`. 040 đăng ký trả lại trước khi gõ và so JSON sau Cancel |
+| R8 | Đã sửa | Thiếu ảnh khác nhau thì Blocked, 035 dùng ảnh 1–6, 036 dùng ảnh 7–8. Bàn giao có Q1 và số người, số ảnh cần có |
+| R9 | Đã sửa | `columnsUnder` trả cả tên lạ, HTML giả thêm cột `email` thì đọc được |
+| R10 | Đã sửa | `subTabs` đọc theo thứ tự trên trang |
+| R11 | Đã sửa | `assertRegisterLocked` đòi nút phải có, đúng nền mờ và khóa |
+| R12 | Đã sửa | Thiếu `LOG_FIELDS` mà bước 7 lệch thì Blocked |
+| R13 | Đã sửa | Mọi dòng khớp chữ đã tìm và có dòng đúng tên |
+| R14 | Đã sửa | Bàn giao ghi 019, 043 xem tay bằng Excel, partial |
+| R15 | Đã sửa | Thông báo chỉ in thư mục của request |
+| R16 | Đã sửa | 021 ghi Blocked từng phần, các bước 3, 6, 7 vẫn chạy |
+| R17 | Đã sửa | Hồ sơ gốc của 028 để trống ngày |
+| R18 | Sửa một phần | Thông báo lỗi có tên file không còn gây Fail sai. `holdsFile` chưa có chỗ nào chứng minh nó thấy được file đã nhận, xem R23 |
+| R19 | Đã sửa | Phần trùng nằm ở `PanelPage`, `waitForTable` đã xóa. Diff không đụng page và test của trang xe, `AccessLogPage` chỉ bỏ khai báo đã chuyển đi |
+| R20 | Đã sửa | Số liệu, `START_SECONDS`, `SF_CAM_QA_ORIGIN`, 8 lớp test đã đúng |
+| R21 | Đã sửa | Bỏ dòng 031, 032, thêm Q2 cho 008 |
+
+### Lỗi mới
+
+Test ở `tests/face`, page ở `pages/face`, trừ khi ghi khác.
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R22 | Cao | Logic | `FaceMobileTest.kt:87, 115`; `FaceBatchTest.kt:146, 149`; `pages/common/BatchUploadPage.kt:37` | 045, 046 bước 6; 033 bước 4, 5 | `waitForFile` tìm tên file trong cả trang. Vùng thả file luôn ghi "Accepts: face_images.zip, users_faceid.csv, users_faceid.xlsx" (Testcases 031 bước 3), trùng đúng tên file mà test chọn. Assertion "chọn được file" vì vậy đúng cả khi web không nhận file. | HTML giả có dòng "Accepts…", chưa chọn file: `waitForFile("users_faceid.csv")` trả true. Trên điện thoại web không nhận file, 045, 046 vẫn qua bước 6. | Chỉ tìm trong 2 ô file, như `holdsFile`. 045, 046 có thể dùng tên file khác, ví dụ kèm mã chạy. |
+| R23 | Trung bình | Logic | `pages/common/BatchUploadPage.kt:30-34`; `FaceBatchPage.kt:50-54`; `FaceBatchTest.kt:141, 144, 153-154, 159` | 033 bước 2, 3, 5, 6 | `fileFrame` và `fileFrameHasIcon` lấy phần tử đầu tiên có tên file, tức dòng "Accepts…" khi vùng thả còn hiện. Bước 5 so màu của vùng thả thay vì ô file nên Fail sai. `holdsFile` chỉ được dùng để khẳng định không có file, nên nếu tìm sai chỗ thì bước 2, 3, 6 vẫn đạt. Chưa chắc web thật có ẩn vùng thả sau khi chọn file không. | HTML giả đã nhận 2 file, ô nền #F0FDF4: `fileFrame` trả nền trong suốt, viền #D1D5DC của vùng thả. HTML giả đặt `input[type=file]` trong vùng thả, chưa chọn file: `holdsFile` trả true, bước 6 sẽ Fail sai. | Viết một locator cho ô file theo nhãn, không chứa vùng thả, dùng chung cho cả 4 hàm. Ở bước 5 thêm khẳng định `holdsFile` là true với cả 2 file. |
+| R24 | Thấp | Chạy | `FaceLogTest.kt:410-419` | 020 bước 2, 3 | `while (true)` chỉ dừng khi trang trống hoặc nút Next khóa. Project không đặt timeout cho ca. | Web không khóa Next ở trang cuối, hoặc bấm Next không chuyển trang: ca chạy mãi, chặn cả lượt chạy. | Dừng khi `seen` đạt tổng ở chân bảng, hoặc khi trang mới giống trang trước. |
+| R25 | Thấp | Logic | `FaceVerificationPage.kt:196-215` | 009 bước 5 | `faceBoxes` không đếm khung vẽ bằng `box-shadow` (class `ring-*` của Tailwind) và khung ghép từ các thanh `div` mảnh. Chưa gây đạt sai vì 009 luôn Blocked chờ xem tay. | HTML giả: hai kiểu khung này trả 0. | Đếm thêm `box-shadow`, hoặc ghi 2 kiểu này vào phần xem tay. |
+
+### Góp ý
+
+- 019, 043 kết thúc Pass dù bàn giao ghi partial. Khi báo kết quả cần nói rõ phần mở bằng Excel chưa kiểm.
+- 021 bước 6: hệ thống chưa có lượt nào thì báo Fail, nên là Blocked vì thiếu dữ liệu.
+- 020 bước 5: API trả danh sách trống nhưng trường tổng lớn hơn 0 thì `assertStored` vẫn kết luận không còn lượt.
+
+### Điểm chờ Rin chốt
+
+- **Q1** không chặn kết luận về code: code theo Testcases và bàn giao đã nêu điểm lệch. Q1 chặn việc chạy 026–030, 035, 036, vì hồ sơ tạo ra không xóa được.
+- **Q2** không chặn kết luận về code: 008 dùng số giây lấy từ cấu hình.
+
+### Chưa kiểm được
+
+- Chưa có Pass, Fail trên web, chưa biết ca nào flaky. Locator chưa đối chiếu DOM thật.
+- Trang xe chỉ kiểm bằng compile, dry-run và đọc diff. Chưa rà R22, R23 cho TCVEH dù `waitForFile`, `fileFrame` là hàm dùng chung.
+- Tên trường API và request do dev cung cấp.
+
+### Việc tiếp theo cho topic code
+
+Sửa R22, R23. R24, R25 sửa hoặc ghi lý do không sửa. Khi sửa hàm ở `BatchUploadPage` cần giữ hành vi của TCVEH. Chạy lại compile, dry-run, secretScan rồi gửi commit mới.

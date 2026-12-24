@@ -54,6 +54,39 @@ class PpeSpecOfflineTest {
     }
 
     @Test
+    fun uncheckedItemMustBeJsonNull() {
+        fun rules(boots: String) = PpeSpec.rules(ApiResult(200, """[{"n":"Set","a":"Blue","b":"Blue"$boots}]"""), "n|a|b|c")
+        assertEquals(mapOf(Item.SHIRT to "Blue", Item.TROUSERS to "Blue", Item.BOOTS to null), rules(""","c":null""")?.single()?.colours)
+        listOf("", ""","c":"""", ""","c":"null"""").forEach { assertNull(rules(it), it) }
+        assertEquals(emptyList<Any>(), PpeSpec.rules(ApiResult(200, "[]"), "n|a|b|c"))
+    }
+
+    @Test
+    fun renamedRulesKeepOtherSetsAndSource() {
+        val source = ApiResult(200, """[{"n":"One","a":null,"id":1},{"n":"Two","a":"Blue","id":2}]""")
+        assertEquals("""[{"n":"New","a":null,"id":1}, {"n":"Two","a":"Blue","id":2}]""", PpeSpec.renamedRules(source, "n|a|b|c", "New"))
+        assertEquals("""[{"n":"One","a":null,"id":1}, {"n":"Two","a":"Blue","id":2}]""", PpeSpec.rawRules(source))
+        assertNull(PpeSpec.renamedRules(ApiResult(200, "[]"), "n|a|b|c", "New"))
+    }
+
+    @Test
+    fun colourWithoutHueNeedsBothNulls() {
+        fun colours(from: String, to: String) = PpeSpec.colours(ApiResult(200, """[{"n":"Red","f":$from,"t":$to}]"""), "n|f|t")
+        assertEquals(PpeSpec.Colour("Red", 95 to 140), colours("95", "140")?.single())
+        assertEquals(PpeSpec.Colour("Red", null), colours("null", "null")?.single())
+        assertNull(colours("95", "null"))
+    }
+
+    @Test
+    fun workZoneReadsOnlyThePpePart() {
+        val body = """{"pig":{"p":[[0,0]],"a":"x","n":9},"ppe":{"p":[[0,0],[960,540],{"x":1920,"y":1080}],"a":"bottom","n":3}}"""
+        val zone = PpeSpec.workZone(ApiResult(200, body), "ppe.p|ppe.a|ppe.n", "1920|1080")
+        assertEquals(PpeSpec.WorkZone(listOf(0.0 to 0.0, 0.5 to 0.5, 1.0 to 1.0), "bottom", 3), zone)
+        assertNull(PpeSpec.workZone(ApiResult(200, body), "ppe.p|ppe.a|ppe.missing", "1920|1080"))
+        assertNull(PpeSpec.workZone(ApiResult(200, body), "ppe.p|ppe.a|ppe.n", "1|1"))
+    }
+
+    @Test
     fun readsEveryPageBeforeComparing() {
         val pages = mapOf(0 to """{"items":[${row(1)},${row(2)}],"total":3}""", 2 to """{"items":[${row(3)}],"total":3}""")
         fun read(source: Map<Int, String>) = readAllPages(

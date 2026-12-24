@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
+import com.nextrobotics.swinefarm.core.utils.CssColor
 
 /** Khối thiết lập có dropdown Zone, Camera và các nút điều khiển, nhận theo nhãn [setupTitle]. */
 abstract class CameraSetupPage(tab: Page?, private val setupTitle: String) : AccessModulePage(tab) {
@@ -29,6 +30,10 @@ abstract class CameraSetupPage(tab: Page?, private val setupTitle: String) : Acc
     /** Khung xanh báo pipeline đang chạy; null khi không có. */
     fun runningFrame(): Frame? =
         setup().locator("div[class*='bg-green-50']:visible").first().takeIf { it.isVisible }?.let(::frame)
+
+    /** Màu của dòng [text] trong khối thiết lập; null khi không hiện. */
+    fun lineColor(text: String): CssColor.Rgba? =
+        setup().getByText(exactly(text)).filter(visible()).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     protected fun setup(): Locator = panel(exactly(setupTitle))
 

@@ -7,6 +7,10 @@ import com.nextrobotics.swinefarm.pages.ppe.PpePage.Companion.CHIPS
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Companion.STOP
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Companion.ZONE
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Tool
+import com.nextrobotics.swinefarm.pages.ppe.PpeVideoPage
+import com.nextrobotics.swinefarm.pages.ppe.UniformColoursPage
+import com.nextrobotics.swinefarm.pages.ppe.UniformColoursPage.Colour
+import com.nextrobotics.swinefarm.pages.ppe.UniformColoursPage.SetRow
 import com.nextrobotics.swinefarm.tests.support.onMarkup
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +54,69 @@ class PpeMarkupOfflineTest {
         assertEquals(false, ppe.buttonState(STOP)?.enabled)
         assertNull(ppe.runningFrame())
     }
+
+    private fun result(clock: String, status: String, detail: String) =
+        """<div style="display:flex"><img src="data:," width="30" height="30"><div><p>$detail</p><span style="font-family:monospace">$clock</span></div><span>$status</span></div>"""
+
+    private fun live(rows: String) = body(
+        """<div class="rounded-lg"><div><svg class="lucide lucide-shield" width="9" height="9" style="color:#FF6900"></svg><span>Cam A</span><span>● LIVE</span></div>
+        <div class="rounded bg-gray-900" style="position:relative;width:600px;height:300px;background:#111827"><video style="width:600px;height:300px"></video>
+        <svg style="position:absolute;left:0;top:0" width="600" height="300"><polygon points="10,10 200,10 200,200" style="stroke:#22D3EE;stroke-dasharray:4 2"></polygon></svg>
+        <span style="position:absolute;left:4px;bottom:4px">C-1</span></div></div>
+        <div class="rounded-lg"><div style="display:flex"><svg class="lucide lucide-activity" width="9" height="9"></svg><h3>Recent PPE results</h3><button><svg width="9" height="9"></svg></button></div>
+        <div>$rows</div></div>""",
+    )
+
+    @Test
+    fun cameraPanelAndRecentRows() = onMarkup(
+        live(result("10:00:09", "Non-compliant", "Missing: Boots") + result("10:00:01", "Compliant", "Set one")),
+    ) { tab ->
+        val video = PpeVideoPage(tab)
+        val rows = video.recent(listOf("Compliant", "Non-compliant"))
+        assertEquals(
+            listOf(listOf("10:00:09", "Non-compliant", "Missing: Boots"), listOf("10:00:01", "Compliant", "Set one")),
+            rows.map { listOf(it.clock, it.status, it.detail) },
+        )
+        assertTrue(rows.all { it.photo && it.clockStyle?.monospace == true })
+        assertTrue(video.isLive() && video.cardShows("Cam A") && video.codeAtBottomLeft("C-1"))
+        assertEquals(true, video.shieldColor()?.matches("#FF6900"))
+        assertEquals(true, video.dashedRegion()?.matches("#22D3EE"))
+        assertTrue(video.refreshHasIcon() && video.refreshOnRight())
+    }
+
+    @Test
+    fun singleRecentRowKeepsItsPhoto() = onMarkup(live(result("10:00:09", "Compliant", "Set one"))) { tab ->
+        val row = PpeVideoPage(tab).recent(listOf("Compliant")).single()
+        assertEquals(listOf("Set one", "Compliant"), listOf(row.detail, row.status))
+        assertTrue(row.photo)
+    }
+
+    @Test
+    fun uniformColoursDialog() = onMarkup(
+        body("") + """<div class="fixed inset-0" role="dialog"><div><svg class="lucide lucide-shirt" width="9" height="9" style="color:#155DFC"></svg>
+        <h2>Uniform colours for this camera</h2><p>C-1</p><button><svg class="lucide lucide-x" width="9" height="9"></svg></button></div>
+        <div style="display:flex"><div><h3>Colour library</h3>
+        <div><i style="background:green;display:inline-block;width:9px;height:9px"></i><p>Green</p><p style="font-family:monospace">95–140°</p><p>2</p><button><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button></div>
+        <div><i style="background:gray;display:inline-block;width:9px;height:9px"></i><p>White</p><p style="font-family:monospace">no hue</p><button><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button></div>
+        <div class="border-dashed"><input><button>From a gamut</button><button>From a code</button><button>From a photo</button><button>Red</button><button>Blue</button><button disabled>Add colour</button></div></div>
+        <div><h3>Uniform sets</h3><table><tr><th>Set</th><th>Shirt</th><th>Trousers</th><th>Boots</th><th></th></tr>
+        <tr><td><input value="Set one"></td><td><select><option>Green</option></select></td><td><select><option>Green</option></select></td><td><select><option>— not checked —</option></select></td>
+        <td><button><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button></td></tr></table><button>Add a set</button></div></div>
+        <button>Close</button><button>Save</button></div>""",
+    ) { tab ->
+        val dialog = UniformColoursPage(tab)
+        assertTrue(dialog.isOpen() && dialog.shows("C-1") && dialog.hasCross() && dialog.hasDashedForm())
+        assertEquals(listOf(Colour("Green", "95–140°", 2), Colour("White", "no hue", null)), dialog.colours())
+        assertTrue(dialog.colourLooks().all { it.swatch && it.trash && it.range?.monospace == true })
+        assertEquals(listOf("Red", "Blue"), dialog.samples())
+        assertEquals(UniformColoursPage.HEADERS, dialog.setHeaders())
+        assertEquals(listOf(SetRow("Set one", listOf("Green", "Green", "— not checked —"), true)), dialog.sets())
+        assertEquals(true, dialog.colourTrash("White")?.enabled)
+        assertEquals(false, dialog.state(UniformColoursPage.ADD_COLOUR)?.enabled)
+    }
+
+    @Test
+    fun emptyRecentPanel() = onMarkup(live("")) { tab -> assertTrue(PpeVideoPage(tab).recent(listOf("Compliant")).isEmpty()) }
 
     @Test
     fun fourthBoxIsReported() = onMarkup(

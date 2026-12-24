@@ -109,12 +109,16 @@ abstract class PpeSupport : PipelineTestSupport() {
 
     // ── Fixture ───────────────────────────────────────────────────────────────
 
-    /** Camera Online khai báo ở [key], pipeline chưa chạy. */
-    protected fun stoppedCamera(step: Int = 1, key: String = "SF_TCPPE_CAMERA_ID"): Camera {
+    /** Camera gán PPE, Online, khai báo ở [key]. */
+    protected fun cameraOf(key: String): Camera {
         val code = requireConfig(key)
-        val found = onlineCameras(step).singleOrNull { it.identity == code } ?: blocked(step, "$key cần là camera gán PPE đang Online")
-        if (pipeline(code, step) != PipelineState.STOPPED) blocked(step, "pipeline PPE của $code cần đang tắt")
-        return Camera(code, found.name ?: blocked(step, "camera $code thiếu tên"), found.zone ?: blocked(step, "camera $code thiếu khu vực"))
+        val found = onlineCameras(1).singleOrNull { it.identity == code } ?: blocked(1, "$key cần là camera gán PPE đang Online")
+        return Camera(code, found.name ?: blocked(1, "camera $code thiếu tên"), found.zone ?: blocked(1, "camera $code thiếu khu vực"))
+    }
+
+    /** Camera chính của module, pipeline chưa chạy. */
+    protected fun stoppedCamera(): Camera = cameraOf("SF_TCPPE_CAMERA_ID").also {
+        if (pipeline(it.code, 1) != PipelineState.STOPPED) blocked(1, "pipeline PPE của ${it.code} cần đang tắt")
     }
 
     // ── Đối chiếu lượt với bảng ───────────────────────────────────────────────

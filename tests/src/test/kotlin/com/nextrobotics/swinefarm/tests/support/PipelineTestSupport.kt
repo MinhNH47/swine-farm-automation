@@ -2,11 +2,19 @@ package com.nextrobotics.swinefarm.tests.support
 
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.AccessModulePage
+import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
 /** Phần trả lại chung của các trang có nút bật, tắt pipeline. */
 abstract class PipelineTestSupport : AccessTestSupport() {
+    protected val layout = LayoutPage()
+
+    /** Số chưa đọc trên chuông; không có badge là 0. */
+    protected fun unreadBadge(step: Int): Int {
+        val text = layout.bellBadgeText() ?: return 0
+        return text.toIntOrNull() ?: blocked(step, "số chuông đang là $text, không đo được mức tăng 1")
+    }
 
     /** Mở lại trang bằng System Admin để thao tác trả lại không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     protected fun reopenAsAdmin(view: AccessModulePage, path: String, title: String) {

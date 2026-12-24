@@ -10,6 +10,12 @@ class PpeApiClient(token: String) : ConfiguredApiClient(token) {
 
     fun state(cameraId: String): ApiResult = get("/api/ai-services/ppe/camera-state", mapOf("cameraId" to cameraId))
 
+    fun colours(): ApiResult = get("/api/ppe/colors")
+
+    fun zone(cameraId: String): ApiResult = get("/api/cameras/${pathSegment(cameraId)}/roi")
+
+    fun rules(cameraId: String): ApiResult = get("/api/ppe/cameras/${pathSegment(cameraId)}/rules")
+
     /** Tối đa 5 lượt mới nhất của một camera. */
     fun recent(cameraId: String): ApiResult = get(LOG, mapOf("cameraId" to cameraId, "limit" to RECENT_SIZE))
 

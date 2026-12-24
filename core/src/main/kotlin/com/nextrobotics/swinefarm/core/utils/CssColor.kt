@@ -36,6 +36,9 @@ object CssColor {
         /** Xanh dương: sắc độ 190°–255°, bão hòa từ 40%, không trong suốt. */
         val isBlue: Boolean get() = a > 0 && saturation >= 0.4 && hue in 190.0..255.0
 
+        /** Xanh lá: sắc độ 80°–170°, bão hòa từ 40%, không trong suốt. */
+        val isGreen: Boolean get() = a > 0 && saturation >= 0.4 && hue in 80.0..170.0
+
         val isOrange: Boolean get() = a > 0 && saturation >= 0.4 && hue in 20.0..<45.0
 
         val isYellow: Boolean get() = a > 0 && saturation >= 0.4 && hue in 45.0..70.0

@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.api.spec.FaceRoiSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Drawing
@@ -37,7 +38,17 @@ abstract class PlacementSupport : FacePassSupport() {
 
     protected fun select(camera: FaceCamera, step: Int = 1, role: Role = Role.SYSTEM_ADMIN) {
         openModule(role, step)
+        selectVerification(camera, step)
+    }
+
+    protected fun selectVerification(camera: FaceCamera, step: Int) {
+        if (!verification.waitForSetup(1_500)) {
+            assertTrue(face.waitUntil { face.shows(Tab.VERIFICATION.en) }, "Bước $step: có tab Face Verification")
+            face.openTab(Tab.VERIFICATION)
+        }
         chooseCamera(camera, step)
+        // QA có thể lấy ảnh từ video vừa giải mã. Vẫn thử mở nếu không có live để kiểm nguồn preview.
+        verification.waitForLiveVideo(OPEN_LIMIT)
         assertTrue(face.waitUntil { verification.button(Button.PLACEMENT_ZONE) != null }, "Bước $step: có nút mở vùng")
     }
 

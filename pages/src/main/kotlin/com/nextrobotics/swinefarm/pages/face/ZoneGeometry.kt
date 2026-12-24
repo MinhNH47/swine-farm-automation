@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.pages.face
 
+import kotlin.math.max
 import kotlin.math.min
 
 /** CSS px cho ảnh và phần tử, % cho miền được lưu. */
@@ -15,8 +16,8 @@ data class Zone(val x: Double, val y: Double, val w: Double, val h: Double) {
         (x - image.x) * 100 / image.w, (y - image.y) * 100 / image.h, w * 100 / image.w, h * 100 / image.h,
     )
 
-    fun contained(width: Double, height: Double): Zone {
-        val scale = min(w / width, h / height)
+    fun fitted(width: Double, height: Double, cover: Boolean = false): Zone {
+        val scale = if (cover) max(w / width, h / height) else min(w / width, h / height)
         return Zone(center.x - width * scale / 2, center.y - height * scale / 2, width * scale, height * scale)
     }
 

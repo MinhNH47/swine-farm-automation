@@ -107,7 +107,7 @@ class PlacementSaveTest : PlacementSupport() {
             val stored = saved(camera, step)
             if (stored != original || running) {
                 reopenAsAdmin()
-                chooseCamera(camera, step)
+                selectVerification(camera, step)
                 if (stored != original) {
                     returnDraft(step, stored, original)
                     save(step)

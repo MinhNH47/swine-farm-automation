@@ -148,7 +148,7 @@ class PlacementDialogTest : PlacementSupport() {
         loginAs(waitForSidebar = false)
         assertTrue(LayoutPage().waitForMobileMenu(), "Bước 1: menu điện thoại")
         face.navigate(FaceAccessPage.PATH)
-        chooseCamera(camera)
+        selectVerification(camera, 1)
         val original = open(1, touch = true)
         assertTrue(zonePage.layoutFits(), "Bước 1: hộp, ảnh và đủ bốn nút trong màn dọc")
         assertTrue(zonePage.scrollFits(), "Bước 2: không tràn ngang")

@@ -13,7 +13,7 @@ import java.util.function.Consumer
 
 class FacePlacementZonePage : PanelPage(null) {
     enum class Action(val label: String, val icon: String? = null) {
-        NEW("New frame", ".lucide-refresh-cw, .lucide-refresh-ccw"),
+        NEW("New frame", ".lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-ccw"),
         RESET("Reset to default", ".lucide-rotate-ccw, .lucide-undo-2"),
         CLOSE("Close"), SAVE("Save zone", ".lucide-save"),
     }
@@ -32,7 +32,7 @@ class FacePlacementZonePage : PanelPage(null) {
     private fun action(a: Action) = dialog().button(exactly(a.label)).first()
     private fun photo() = dialog().locator("img:visible").first()
     private fun drawingArea() = photo().locator("xpath=..")
-    private fun frames() = drawingArea().locator("svg rect:visible, div[class*='cursor-move']:visible, div[style*='cursor: move']:visible")
+    private fun frames() = drawingArea().locator("svg rect:visible, div[class*='cursor-move']:visible, div[style*='cursor: move']:visible, div[style*='cursor: grabbing']:visible")
     private fun ovals() = drawingArea().locator("ellipse:visible, div[class*='border-dashed']:visible, div[style*='dashed']:visible")
     private fun grips() = drawingArea().locator("circle:visible, [style*='-resize']:visible, [class*='-resize']:visible")
     private fun Locator.bounds() = boundingBox()?.let { Zone(it.x, it.y, it.width, it.height) }
@@ -85,8 +85,8 @@ class FacePlacementZonePage : PanelPage(null) {
         val box = Zone(bounds.x + pad[0], bounds.y + pad[1], bounds.w - pad[0] - pad[2], bounds.h - pad[1] - pad[3])
         val (w, h) = (img.evaluate("e => [e.naturalWidth,e.naturalHeight]") as List<*>).map { (it as Number).toDouble() }
         if (w <= 0 || h <= 0 || box.w <= 0 || box.h <= 0) return null
-        return when (img.css("objectFit")) {
-            "contain" -> if (img.css("objectPosition") == "50% 50%") box.contained(w, h) else null
+        return when (val fit = img.css("objectFit")) {
+            "contain", "cover" -> if (img.css("objectPosition") == "50% 50%") box.fitted(w, h, fit == "cover") else null
             "fill" -> box
             else -> null
         }

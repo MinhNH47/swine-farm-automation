@@ -244,3 +244,5 @@ Nhánh tcfpz trên tcface 84e26f6. [12 ca](handoff/TCFPZ_001_012.md), 008, 009, 
 Code 3b1523d, review độc lập 477fccc Đạt offline. Đã xử lý R1–R4 của lượt 1. Chưa có bằng chứng hoàn nguyên trên QA.
 QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked ở bước 1. 001–006, 011–012 cần pipeline dừng. 007, 008, 010 chưa xác nhận camera QA riêng. 009 thiếu người thử. Chưa mở hộp, không ghi vùng hay đổi pipeline. Secret scan đạt.
 12:24 ICT · Camera FaceID được xác nhận riêng, pipeline chung 9 camera. Khảo sát kéo, vẽ, đóng khi đang chạy, GET giữ nguyên. Chưa chạy được nhóm cần pipeline dừng. Xem bàn giao TCFPZ.
+
+24/12/2026 12:25 ICT · TCFPZ code 76d1262, review 23c5f8c Đạt offline. Chạy lại 12 ca QA, 12 Blocked ở bước 1. Giữ nguyên pipeline chung 9 camera. 001–006 và 011–012 cần pipeline dừng. 007, 008, 010 dừng ở điều kiện pipeline riêng, chưa có hợp đồng ghi. 009 thiếu người thử, vùng hiện tại trải từ 30% đến 70% chiều ngang. Secret scan đạt.

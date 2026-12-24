@@ -1,0 +1,223 @@
+package com.nextrobotics.swinefarm.tests.face
+
+import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.api.client.FaceApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.FaceSpec
+import com.nextrobotics.swinefarm.api.spec.FaceSpec.LogField
+import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
+import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
+import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
+import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
+import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
+import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Select
+import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.assertNotNull
+
+/**
+ * Mở trang, đọc fixture qua API và trả lại pipeline cho các test FaceID Access Control.
+ * Trang có ảnh mặt, tên người nên không lưu ảnh, video, trace; thông báo lỗi không in dữ liệu của người thật.
+ */
+abstract class FaceTestSupport : AccessTestSupport() {
+    override val captureSessionArtifacts = false
+    override val startSecondsKey = "SF_TCFACE_START_SECONDS"
+    override val checkpointKey = "SF_TCFACE_CHECKPOINT_DIR"
+
+    protected val face = FaceAccessPage()
+    protected val verification = FaceVerificationPage()
+    protected val accessLog = FaceLogPage()
+
+    protected class FaceCamera(val code: String, name: String, val zone: String) {
+        /** Chữ của camera trong dropdown. */
+        val option = "$name ($code)"
+    }
+
+    override fun shows(text: String): Boolean = face.shows(text)
+
+    // ── Mở trang ──────────────────────────────────────────────────────────────
+
+    protected fun openModule(role: Role = Role.SYSTEM_ADMIN, step: Int = 1) =
+        openModule(face, FaceAccessPage.PATH, NavBarPage.FACEID_MENU_EN, role, step)
+
+    protected fun boxes(step: Int): Map<Box, Int?> {
+        assertTrue(face.waitForBoxes(OPEN_LIMIT), "Bước $step: 6 box có số")
+        return face.boxValues()
+    }
+
+    protected fun chooseCamera(camera: FaceCamera, step: Int = 1) {
+        assertTrue(verification.waitForSetup(OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
+        assertTrue(showCamera(camera), "Bước $step: chọn được khu vực và camera của fixture")
+    }
+
+    /** Web tự mở lại lựa chọn cũ và khóa dropdown khi pipeline đang chạy, nên chỉ chọn khi chưa đúng. */
+    private fun showCamera(camera: FaceCamera): Boolean {
+        fun shown() = verification.selected(Select.ZONE) == camera.zone && verification.selected(Select.CAMERA) == camera.option
+        if (isRunning(camera, 0) && face.waitUntil(OPEN_LIMIT, ::shown)) return true
+        if (verification.selected(Select.ZONE) != camera.zone) {
+            if (!face.waitUntil { verification.canChange(Select.ZONE) && camera.zone in verification.options(Select.ZONE) }) return false
+            verification.choose(Select.ZONE, camera.zone)
+        }
+        if (!face.waitUntil { camera.option in verification.options(Select.CAMERA) }) return false
+        verification.choose(Select.CAMERA, camera.option)
+        return face.waitUntil(condition = ::shown)
+    }
+
+    protected fun openLog(step: Int = 1) {
+        face.openTab(Tab.LOG)
+        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước $step: tab Access Log hiện bảng")
+        assertTrue(accessLog.waitForRows(OPEN_LIMIT), "Bước $step: bảng hiện các lượt")
+    }
+
+    // ── API ───────────────────────────────────────────────────────────────────
+
+    protected fun <T> api(role: Role = Role.SYSTEM_ADMIN, call: FaceApiClient.() -> T): T = FaceApiClient(tokenOf(role)).use(call)
+
+    protected fun rowsOf(result: ApiResult, step: Int, what: String): List<JsonObject> =
+        FaceSpec.rows(assertOk(result, step, what)) ?: blocked(step, "chưa nhận ra danh sách trong response $what")
+
+    /** Mọi camera đã gán FaceID; response thiếu camera so với tổng thì Blocked. */
+    protected fun faceCameras(step: Int): List<CameraListSpec.Camera> {
+        val result = api { cameras() }
+        val count = rowsOf(result, step, "API camera FaceID").size
+        val total = ResponseSpec.total(result.json)
+        if (total?.let { it != count } ?: (count >= FaceApiClient.CAMERA_PAGE)) blocked(step, "API camera FaceID chưa trả đủ camera trong một trang")
+        return CameraListSpec.cameras(result)
+    }
+
+    /** Đọc hết các trang hồ sơ, mọi trạng thái. */
+    protected fun profileRows(step: Int, role: Role = Role.SYSTEM_ADMIN): List<JsonObject> {
+        val all = mutableListOf<JsonObject>()
+        while (true) {
+            val result = api(role) { profiles(all.size) }
+            val rows = rowsOf(result, step, "API hồ sơ")
+            if (rows.any { it in all }) blocked(step, "API hồ sơ trả lại dòng đã đọc, chưa phân trang theo offset")
+            all += rows
+            val total = ResponseSpec.total(result.json)
+            val finished = rows.isEmpty() || if (total != null) all.size >= total else rows.size < FaceApiClient.PROFILE_PAGE
+            if (!finished) continue
+            if (total != null && all.size != total) blocked(step, "API hồ sơ trả ${all.size} dòng, trường tổng ghi $total")
+            return all
+        }
+    }
+
+    /** Tên trường nhật ký theo thứ tự [LogField]; null và ghi blocker khi dev chưa cung cấp. */
+    protected fun logNames(step: Int): Map<LogField, String>? = fieldNames("SF_TCFACE_LOG_FIELDS", LogField.entries, step, "tên trường của lượt trong API nhật ký")
+
+    protected fun profileNames(step: Int): Map<ProfileField, String>? =
+        fieldNames("SF_TCFACE_PROFILE_FIELDS", ProfileField.entries, step, "tên trường của hồ sơ trong API hồ sơ")
+
+    private fun <F : Enum<F>> fieldNames(key: String, fields: List<F>, step: Int, what: String): Map<F, String>? {
+        val names = devTexts(key, step, what) ?: return null
+        if (names.size != fields.size || names.any(String::isEmpty)) blocked(step, "$key cần ${fields.size} tên trường theo thứ tự $fields")
+        return fields.zip(names).toMap()
+    }
+
+    /** Các lượt của [result]; mã trả về và danh sách luôn được kiểm, null khi chưa có tên trường. */
+    protected fun logEntries(result: ApiResult, step: Int): List<Record<LogField>>? {
+        val rows = rowsOf(result, step, "API nhật ký")
+        val names = logNames(step) ?: return null
+        val entries = rows.map { Record(it, names) }
+        if (entries.any { it.time(LogField.TIME) == null }) blocked(step, "không đọc được thời điểm lượt theo SF_TCFACE_LOG_FIELDS")
+        return entries
+    }
+
+    protected fun isStatus(actual: String?, expected: String): Boolean = actual.equals(expected, ignoreCase = true)
+
+    /** So dữ liệu có thể là tên, số điện thoại hoặc đường dẫn ảnh của người thật: khi lệch không in giá trị. */
+    protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")
+
+    /** Chữ ghi ở cột người của lượt không nhận ra. */
+    protected fun unknownPerson(step: Int): String? =
+        devTexts("SF_TCFACE_EN_UNKNOWN_PERSON", step, "tên hiện cho lượt Unknown, Testcases ghi Unknown Face")?.single()
+
+    /** Nút [button] hiện nhưng mờ, không bấm được. */
+    protected fun assertNotUsable(button: Button, step: Int) {
+        val state = verification.button(button)
+        assertNotNull(state, "Bước $step: nút ${button.name} hiện")
+        assertTrue(!state.enabled && state.dimmed, "Bước $step: nút ${button.name} mờ, không bấm được")
+    }
+
+    // ── Camera, pipeline ──────────────────────────────────────────────────────
+
+    /** Camera fixture trong [key]: đã gán FaceID, Online; [running] null thì không xét trạng thái pipeline. */
+    protected fun faceCamera(running: Boolean? = false, key: String = CAMERA_KEY): FaceCamera {
+        val code = requireConfig(key)
+        val found = faceCameras(1).singleOrNull { it.identity == code } ?: blocked(1, "camera của $key cần được gán FaceID")
+        if (!isOnline(found)) blocked(1, "camera của $key chưa Online")
+        val camera = FaceCamera(code, found.name ?: blocked(1, "API không trả tên camera"), found.zone ?: blocked(1, "API không trả khu vực camera"))
+        if (running != null && isRunning(camera, 1) != running) {
+            blocked(1, "pipeline FaceID của $key cần ở trạng thái ${if (running) "đang chạy" else "chưa chạy"}")
+        }
+        return camera
+    }
+
+    protected fun isOnline(camera: CameraListSpec.Camera): Boolean = camera.status.equals("online", ignoreCase = true)
+
+    protected fun pipeline(camera: FaceCamera, step: Int, role: Role = Role.SYSTEM_ADMIN): PipelineState =
+        VehicleGateSpec.pipelineState(assertOk(api(role) { cameraState(camera.code) }, step, "API camera-state"))
+            ?: blocked(step, "chưa nhận ra trạng thái trong response camera-state")
+
+    protected fun isRunning(camera: FaceCamera, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
+
+    /** Chỉ bật, tắt pipeline trên camera QA dành riêng, ở đúng máy chủ QA. */
+    protected fun requireDedicatedPipeline() {
+        qaOrigin()
+        if (!EnvConfig.boolean("SF_TCFACE_PIPELINE_DEDICATED", false)) {
+            blocked(1, "cần xác nhận $CAMERA_KEY là camera QA dành riêng (SF_TCFACE_PIPELINE_DEDICATED=true)")
+        }
+        startLimit()
+    }
+
+    /**
+     * Đăng ký đưa pipeline về trạng thái đọc trước khi test đổi.
+     * Pipeline đang khởi động vẫn trả "chưa chạy", nên theo dõi tới hết thời gian khởi động của lệnh bật cuối.
+     */
+    protected fun keepPipeline(camera: FaceCamera, running: Boolean) = onTeardown("pipeline FaceID về ${if (running) "đang chạy" else "chưa chạy"}") {
+        val wanted = if (running) PipelineState.RUNNING else PipelineState.STOPPED
+        val action = if (running) Button.START else Button.STOP
+        fun differs() = VehicleGateSpec.pipelineState(api { cameraState(camera.code) }) != wanted
+        if (differs() || !running && face.waitUntil(startRemaining()) { differs() }) {
+            reopen(camera)
+            assertTrue(face.waitUntil(startLimit()) { !differs() || verification.button(action)?.enabled == true }, "Trả lại: nút ${action.name} bấm được")
+            if (differs()) { if (running) issueStart { verification.press(action) } else verification.press(action) }
+            assertTrue(face.waitUntil(startLimit()) { !differs() }, "Trả lại: pipeline về trạng thái đầu")
+            if (!running) assertFalse(face.waitUntil(startRemaining().coerceAtLeast(STOP_STABLE)) { differs() }, "Trả lại: pipeline tự chạy lại sau khi tắt")
+        }
+    }
+
+    /** Mở lại trang bằng System Admin, không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
+    private fun reopen(camera: FaceCamera) {
+        face.setViewport(1440, 900)
+        face.navigate(FaceAccessPage.PATH)
+        val signedOut = !face.waitForTitle(FaceAccessPage.TITLE_EN, OPEN_LIMIT)
+        if (signedOut || sessionRole != Role.SYSTEM_ADMIN) {
+            if (!signedOut) navBar.logout()
+            loginAs()
+            sessionRole = Role.SYSTEM_ADMIN
+            face.navigate(FaceAccessPage.PATH)
+        }
+        assertTrue(verification.waitForSetup(OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
+        assertTrue(showCamera(camera), "Trả lại: chọn lại camera của fixture")
+    }
+
+    protected companion object {
+        const val CAMERA_KEY = "SF_TCFACE_CAMERA_ID"
+        const val LOG_LIMIT = 100
+        const val PLAIN_TEXT = "#4A5565"
+        const val PALE_TEXT = "#99A1AF"
+        val STEP_CHIP = listOf("#EFF6FF", "#1447E6", "#BEDBFF")
+        private const val STOP_STABLE = 3_000L
+    }
+}

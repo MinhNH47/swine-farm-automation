@@ -236,3 +236,7 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 
 22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.
+
+## TCPIG · Pig Counting
+
+24/12/2026 · `tcpig` từ `7041940`, code `88b9af7`, sửa `913e021` sau review `95670c5`. [Review vòng 2](handoff/REVIEW_TCPIG_001_025.md#vòng-2--24122026--đạt-trong-phạm-vi-offline) `aada6d8` **Đạt trong phạm vi offline**. [Bàn giao](handoff/TCPIG_001_025.md) có 25/25 mã, 20 partial, 0 chưa viết. 006, 011, 012, 019, 022 đủ luồng chờ fixture. Kiểm offline 7/7, dry-run 29 nhóm pig (25 TCPIG), 5 DashboardPigTest, 385 toàn nhánh, compile và secretScan đạt. Chưa chạy QA, chưa tích hợp. Cần chốt Q02, Q12, Q14, Q17, Q40–42, Q54, Q58 và hợp đồng API.

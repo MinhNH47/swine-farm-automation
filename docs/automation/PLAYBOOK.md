@@ -172,3 +172,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.
 
 - [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Phạm vi TCVEH_003, 013–020, 028. Viết ngày 22/12/2026, chưa chạy trên web.
+
+## TCPIG · 24/12/2026
+
+- Ghi tab, camera, mã lô, mốc giờ và tập ID trước mỗi lần Start. Khi dọn, về đúng tab và đối chiếu ID mới duy nhất. Hủy theo thứ tự ngược. Dừng thao tác ghi và kiểm tra thủ công nếu không rõ kết quả. Không xóa lịch sử.
+- Chỉ nhận stopTime là JSON null cho phiên đang chạy theo hợp đồng. Trạng thái đã lưu cần trường riêng. Box tính ngày kết thúc ở Việt Nam, lịch sử lọc theo ngày bắt đầu. So AI Count với video độc lập, không làm tròn sai số.
+- Quan sát History trước khi thao tác ở tab khác. So cùng lúc ID, Stop Time, Diff, Count Status, tổng và số dòng trùng trong cùng document. API có thể chứa sự kiện Low bị ẩn trên UI. Chưa kiểm trên QA.

@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 24/12/2026 · `integration/automation` có **14 module, 398 TC_ID**, dry-run mặc định thu 396 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`ccba369`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 24/12/2026 · `integration/automation` có **14 module, 398 TC_ID**, dry-run mặc định thu 396 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Camera Management trên `fix/tccam-complete22` · 23/12/2026
 
@@ -71,7 +71,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
-| TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · code `f8d86f2` · review Đạt lượt 3 `2360928` cho `84e26f6`, lượt 4 cho phần sửa R26, R27 đang chờ kết luận (nhánh `review/tcface`). 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Có |
+| TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · code `7232c08` · [review](handoff/REVIEW_TCFACE_001_046.md) Đạt lượt 6 `fc42190` cho `c7db0a6`, còn R29, R33 mức Thấp xem lại ở lần chạy 033 đầu tiên. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 

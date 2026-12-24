@@ -26,7 +26,7 @@ class PpeWorkZoneTest : PpeConfigSupport() {
         open()
         select(camera, 1)
         openZone(camera, 1)
-        val texts = devTexts("SF_TCPPE_EN_WORK_ZONE", 2, "nhãn khung hình, câu giải thích số khung")?.map { it.replace("{camera}", camera.code) }
+        val texts = devParts("SF_TCPPE_EN_WORK_ZONE", 2, 2, "nhãn khung hình, câu giải thích số khung")?.map { it.replace("{camera}", camera.code) }
         assertTrue(zone.count() >= 3, "Bước 2: vùng có ít nhất 3 đỉnh")
         assertColor("#22D3EE", zone.stroke(), "Bước 2: viền vùng")
         zone.vertexColors().forEach { assertColor("#0EA5E9", it, "Bước 2: đỉnh") }
@@ -42,7 +42,7 @@ class PpeWorkZoneTest : PpeConfigSupport() {
 
         val saved = savedZone(camera, 6)
         val shown = shownPoints(6)
-        val anchors = devTexts("SF_TCPPE_ANCHOR_VALUES", 6, "giá trị điểm neo trong API")
+        val anchors = devParts("SF_TCPPE_ANCHOR_VALUES", 2, 6, "giá trị của đáy khung, tâm khung trong API")
         assertAll(
             { assertEquals(shown.size, saved.points.size, "Bước 6: số đỉnh") },
             { assertTrue(samePoints(shown, saved.points), "Bước 6: tọa độ các đỉnh") },
@@ -59,11 +59,10 @@ class PpeWorkZoneTest : PpeConfigSupport() {
     @DisplayName("TCPPE_011 Lưu vùng khi pipeline đang chạy: báo chỉ áp dụng sau khi khởi động lại, khởi động lại thì khung camera vẽ vùng mới")
     fun TCPPE_011() {
         val camera = dedicatedCamera()
-        requireConfig(SAVE_ZONE)
+        keepZone(camera)
         val original = savedZone(camera, 1)
         openAndStart(camera)
         val before = region(1)
-        keepZone(camera)
 
         openZone(camera, 2)
         val image = zone.photo.imageBox() ?: blocked(2, "không đo được khung hình")
@@ -79,15 +78,8 @@ class PpeWorkZoneTest : PpeConfigSupport() {
         assertTrue(!ppe.waitUntil(LIVE_LIMIT) { !samePoints(before, region(4)) }, "Bước 4: pipeline đang chạy vẫn vẽ vùng cũ")
         stop(camera, 5)
         start(camera, 5)
-        val shift = SHIFT / image.w
-        assertTrue(
-            ppe.waitUntil(OPEN_LIMIT) {
-                region(5).withIndex().all { (index, point) ->
-                    near(point.first - before[index].first, if (index == vertex) shift else 0.0, POINT_TOLERANCE)
-                }
-            },
-            "Bước 5: khung camera vẽ vùng mới",
-        )
+        val expected = before.mapIndexed { index, (x, y) -> (if (index == vertex) x + SHIFT / image.w else x) to y }
+        assertTrue(ppe.waitUntil(OPEN_LIMIT) { samePoints(expected, region(5)) }, "Bước 5: khung camera vẽ vùng mới, đủ đỉnh")
         openZone(camera, 6)
         move(vertex, start, 6)
         save(6, null)

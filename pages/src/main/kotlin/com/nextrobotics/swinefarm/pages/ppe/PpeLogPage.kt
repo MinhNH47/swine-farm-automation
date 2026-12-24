@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.pages.ppe
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
+import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.CompactLogPage
 
@@ -15,6 +16,10 @@ class PpeLogPage(tab: Page? = null) : CompactLogPage(tab) {
     override fun headers(): List<String> = super.headers().map(String::uppercase)
 
     fun titleShown(): Boolean = title().isVisible
+
+    /** Màu icon khiên ở đầu bảng; null khi không có khiên. */
+    fun shield(): CssColor.Rgba? =
+        title().locator("xpath=..").locator("svg[class*='lucide-shield']").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     /** Có ô nhập chữ tự do phía trên bảng; ô ngày không tính. */
     fun hasSearch(): Boolean = header().locator(SEARCH).first().isVisible

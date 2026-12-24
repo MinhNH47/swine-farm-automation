@@ -87,6 +87,15 @@ class PpeSpecOfflineTest {
     }
 
     @Test
+    fun restoredZoneKeepsNewestPigZone() {
+        fun zone(pig: Int, ppe: Int) = ApiResult(200, """{"data":{"pig":{"n":$pig},"ppe":{"p":[[$ppe,0]],"a":"b$ppe","n":$ppe},"at":$pig}}""")
+        val paths = "data.ppe.p|data.ppe.a|data.ppe.n"
+        assertEquals("""{"pig":{"n":9},"ppe":{"p":[[3,0]],"a":"b3","n":3},"at":9}""", PpeSpec.restoredZone(zone(9, 5), zone(1, 3), paths))
+        assertNull(PpeSpec.restoredZone(ApiResult(200, """{"data":{"pig":{}}}"""), zone(1, 3), paths))
+        assertNull(PpeSpec.restoredZone(zone(9, 5), ApiResult(200, "{}"), paths))
+    }
+
+    @Test
     fun readsEveryPageBeforeComparing() {
         val pages = mapOf(0 to """{"items":[${row(1)},${row(2)}],"total":3}""", 2 to """{"items":[${row(3)}],"total":3}""")
         fun read(source: Map<Int, String>) = readAllPages(

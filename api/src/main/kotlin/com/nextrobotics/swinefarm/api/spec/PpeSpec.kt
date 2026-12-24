@@ -109,8 +109,19 @@ object PpeSpec {
         return WorkZone(corners, anchor.asString, frames.rounded() ?: return null)
     }
 
-    /** Cấu hình vùng nguyên dạng JSON, để trả lại đúng vùng ban đầu. */
-    fun rawZone(result: ApiResult): String? = result.payload()?.toString()
+    /**
+     * Cấu hình vùng của [current] với riêng phần PPE lấy từ [original], [paths] như ở [workZone].
+     * Phần khác, ví dụ vùng đếm heo, giữ theo [current]; null khi một trong hai response thiếu phần PPE.
+     */
+    fun restoredZone(current: ApiResult, original: ApiResult, paths: String): String? {
+        val target = current.json?.deepCopy() ?: return null
+        fieldNames(paths, 3)?.forEach { path ->
+            val value = original.json?.at(path) ?: return null
+            val parent = if ('.' in path) target.at(path.substringBeforeLast('.')) else target
+            parent?.takeIf { it.isJsonObject }?.asJsonObject?.add(path.substringAfterLast('.'), value) ?: return null
+        } ?: return null
+        return ApiResult(current.status, target.toString()).payload()?.toString()
+    }
 
     /** Tổng lượt, vi phạm, camera hoạt động. */
     fun summary(result: ApiResult, names: String): List<Int>? = result.counts(names, 3)

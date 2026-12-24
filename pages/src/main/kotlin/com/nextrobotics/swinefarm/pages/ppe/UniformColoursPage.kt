@@ -58,16 +58,21 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
 
     fun colourLooks(): List<ColourLook> = colourRows().map { row ->
         ColourLook(
-            row.locator("[style*='background']:visible").first().isVisible, row.locator(TRASH).first().isVisible,
+            row.locator("[style*='background']:visible").first().isVisible, isSingle(row),
             cellStyle(row.getByText(RANGE.toPattern()).first()),
         )
     }
 
-    fun trashColour(name: String) = press(trashOf(name))
+    /** Bấm thùng rác của màu [name]; false và không bấm khi không xác định được đúng một nút, vì thư viện dùng chung. */
+    fun trashColour(name: String): Boolean = trashOf(name)?.let(::press) != null
 
-    fun colourTrash(name: String): ControlState? = stateOf(trashOf(name))
+    fun colourTrash(name: String): ControlState? = trashOf(name)?.let(::stateOf)
 
-    private fun trashOf(name: String): Locator = colourRow().filter(Locator.FilterOptions().setHas(page.getByText(exactly(name)))).locator(TRASH)
+    private fun trashOf(name: String): Locator? =
+        colourRow().filter(Locator.FilterOptions().setHas(page.getByText(exactly(name)))).all().singleOrNull(::isSingle)?.locator(TRASH)
+
+    /** Hàng có đúng 1 màu và 1 thùng rác. Màu thiếu nút thì khối nhỏ nhất có nút là cả danh sách, chứa nút của màu khác. */
+    private fun isSingle(row: Locator): Boolean = row.getByText(RANGE.toPattern()).count() == 1 && row.locator(TRASH).count() == 1
 
     private fun colourRows(): List<Locator> = colourRow().all()
 

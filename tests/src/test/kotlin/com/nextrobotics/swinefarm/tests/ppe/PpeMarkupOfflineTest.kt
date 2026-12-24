@@ -92,6 +92,29 @@ class PpeMarkupOfflineTest {
         assertTrue(row.photo)
     }
 
+    private fun colour(name: String, trash: Boolean) = """<div><p>$name</p><p>95–140°</p>""" +
+        (if (trash) """<button onclick="document.title='$name'"><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button>""" else "") + "</div>"
+
+    private fun colourDialog(rows: String) = body("") + """<div class="fixed inset-0" role="dialog"><h2>Uniform colours for this camera</h2>
+        <div style="display:flex"><div><h3>Colour library</h3>$rows</div><div><h3>Uniform sets</h3></div></div></div>"""
+
+    @Test
+    fun colourWithoutTrashNeverUsesAnotherRow() = onMarkup(colourDialog(colour("TC1", false) + colour("Shared", true))) { tab ->
+        val dialog = UniformColoursPage(tab)
+        assertFalse(dialog.trashColour("TC1"))
+        assertEquals("", tab.title())
+        assertNull(dialog.colourTrash("TC1"))
+        assertFalse(dialog.colourLooks().all { it.trash })
+        assertTrue(dialog.trashColour("Shared"))
+        assertEquals("Shared", tab.title())
+    }
+
+    @Test
+    fun repeatedColourNameIsNotTrashed() = onMarkup(colourDialog(colour("TC1", true) + colour("TC1", true))) { tab ->
+        assertFalse(UniformColoursPage(tab).trashColour("TC1"))
+        assertEquals("", tab.title())
+    }
+
     @Test
     fun uniformColoursDialog() = onMarkup(
         body("") + """<div class="fixed inset-0" role="dialog"><div><svg class="lucide lucide-shirt" width="9" height="9" style="color:#155DFC"></svg>
@@ -131,6 +154,7 @@ class PpeMarkupOfflineTest {
         assertEquals(listOf("24/12/2026", "10:00:09"), row.lines(PpeLogPage.TIME))
         assertEquals("Trousers, Boots", row.text(PpeLogPage.MISSING))
         assertEquals(1204, log.badge())
+        assertEquals(true, log.shield()?.matches("#FF6900"))
         assertEquals(true, log.lineStyle(row, PpeLogPage.TIME, "10:00:09")?.monospace)
         assertTrue(log.titleShown() && log.hasEye(row) && !log.lockedEye(row) && log.cellsAligned())
         assertFalse(log.hasSearch())

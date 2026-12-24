@@ -64,8 +64,8 @@ class PpeUniformColoursTest : PpeConfigSupport() {
     @DisplayName("TCPPE_013 Thêm màu từ gam mẫu vào thư viện, Add colour chỉ bấm được khi đủ tên và màu, xóa màu chưa dùng qua hộp xác nhận")
     fun TCPPE_013() {
         val camera = stoppedCamera()
-        val (question, confirm) = requireConfig("SF_TCPPE_EN_DELETE_COLOUR").split('|').map(String::trim).takeIf { it.size == 2 }
-            ?: blocked(1, "SF_TCPPE_EN_DELETE_COLOUR cần có câu hỏi và chữ nút xác nhận")
+        val (question, confirm) = requireConfig(DELETE_COLOUR).split('|').map(String::trim).takeIf { it.size == 2 }
+            ?: blocked(1, "$DELETE_COLOUR cần có câu hỏi và chữ nút xác nhận")
         val original = library(1)
         openDialog(camera)
         assertTrue(colours.hasDashedForm(), "Bước 2: khung nét đứt có ô tên màu")
@@ -111,7 +111,7 @@ class PpeUniformColoursTest : PpeConfigSupport() {
 
     /** Bấm thùng rác, xác nhận và chờ màu của lần chạy này biến mất. */
     private fun deleteCreated(question: String, confirm: String, step: Int) {
-        colours.trashColour(runName)
+        assertTrue(colours.trashColour(runName), "Bước $step: có đúng 1 thùng rác của màu $runName")
         assertTrue(colours.waitUntil { colours.asks(question) }, "Bước $step: hộp xác nhận xóa mở")
         colours.answer(question, confirm)
         assertTrue(colours.waitUntil(OPEN_LIMIT) { shownColour() == null }, "Bước ${step + 1}: màu $runName biến mất khỏi thư viện")
@@ -134,13 +134,14 @@ class PpeUniformColoursTest : PpeConfigSupport() {
         if ((shown.singleOrNull { it.name == used }?.sets ?: 0) < 1) blocked(1, "màu $used cần đang có bộ dùng")
         val sets = colours.sets()
 
-        colours.trashColour(used)
+        assertTrue(colours.trashColour(used), "Bước 2: có đúng 1 thùng rác của màu $used")
         val missing = devMissing("SF_TCPPE_EN_COLOUR_IN_USE", 2, "thông báo màu đang được dùng")
         assertEquals(emptyList<String>(), missing, "Bước 2: web báo màu đang được dùng")
-        assertAll(
-            { assertEquals(shown, colours.colours(), "Bước 2: màu vẫn còn trên trang") },
-            { assertEquals(original, library(2), "Bước 2: thư viện trên API không đổi") },
-        )
+        val question = devParts(DELETE_COLOUR, 2, 2, "câu hỏi và nút của hộp xác nhận xóa, để biết web có hỏi xóa màu đang dùng")?.first()
+        val changed = colours.waitUntil(LIVE_LIMIT) {
+            colours.colours() != shown || library(2) != original || question?.let(colours::asks) == true
+        }
+        assertFalse(changed, "Bước 2: web không hỏi xóa, màu vẫn còn trên trang và trong API suốt 5 giây")
         val index = sets.indexOfFirst { it.name == set }
         assertTrue(index >= 0, "Bước 3: bảng có dòng $set")
         colours.trashSet(index)
@@ -151,6 +152,7 @@ class PpeUniformColoursTest : PpeConfigSupport() {
         openColours(camera, 5)
         assertTrue(colours.waitUntil(OPEN_LIMIT) { colours.sets() == sets }, "Bước 5: dòng $set vẫn còn")
         closeColours(5)
+        assertEquals(original, library(5), "Bước 5: thư viện màu như lúc đầu")
         finishWithBlockers()
     }
 
@@ -159,7 +161,7 @@ class PpeUniformColoursTest : PpeConfigSupport() {
     @DisplayName("TCPPE_015 Bảng Uniform sets: thêm bộ có món để trống, Save lưu và gửi sang dịch vụ PPE, xóa bộ rồi Save")
     fun TCPPE_015() {
         val camera = stoppedCamera()
-        requireConfig(SAVE_RULES)
+        keepSets(camera)
         val original = savedSets(camera, 1)
         openDialog(camera)
         assertHelp(1, 2)
@@ -182,14 +184,13 @@ class PpeUniformColoursTest : PpeConfigSupport() {
         colours.chooseInLastSet(Item.BOOTS.ordinal, NOT_CHECKED)
         assertEquals(listOf(colour, colour, NOT_CHECKED), colours.sets().last().colours, "Bước 4: màu đã chọn")
 
-        keepSets(camera)
         colours.press(SAVE)
         assertSaved(5)
         assertTrue(colours.waitUntil(OPEN_LIMIT) { savedSets(camera, 6).size == original.size + 1 }, "Bước 6: API có thêm 1 bộ")
         val added = savedSets(camera, 6).singleOrNull { it.name == runName }
         assertNotNull(added, "Bước 6: API có bộ $runName")
         assertAll(
-            { assertTrue(added.colours[Item.SHIRT] != null && added.colours[Item.SHIRT] == added.colours[Item.TROUSERS], "Bước 6: áo và quần cùng màu đã chọn") },
+            { assertTrue(added.colours[Item.SHIRT] != null && added.colours[Item.SHIRT] == added.colours[Item.TROUSERS], "Bước 6: áo và quần có màu, giống nhau như đã chọn") },
             { assertNull(added.colours[Item.BOOTS], "Bước 6: BOOTS là null") },
             { assertEquals(original, savedSets(camera, 6).filter { it.name != runName }, "Bước 6: các bộ khác giữ nguyên") },
         )
@@ -207,7 +208,7 @@ class PpeUniformColoursTest : PpeConfigSupport() {
     }
 
     private fun assertHelp(index: Int, step: Int) {
-        val text = devTexts("SF_TCPPE_EN_COLOURS_HELP", step, "câu giải thích của 2 cột")?.getOrNull(index) ?: return
+        val text = devParts("SF_TCPPE_EN_COLOURS_HELP", 2, step, "câu giải thích của 2 cột")?.get(index) ?: return
         assertTrue(colours.shows(text), "Bước $step: câu giải thích")
     }
 

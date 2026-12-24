@@ -27,12 +27,12 @@ class PpePipelineTest : PpeLiveSupport() {
     fun TCPPE_005() {
         val camera = sampledCamera()
         openAndStart(camera)
-        val texts = devTexts("SF_TCPPE_EN_RUNNING", 2, "dòng chính, dòng batch, tag lớp vẽ AI")?.map { it.replace("{camera}", camera.code) }
+        val texts = devParts("SF_TCPPE_EN_RUNNING", 3, 2, "dòng chính, dòng batch, tag lớp vẽ AI")?.map { it.replace("{camera}", camera.code) }
         assertRunningPanel(texts, camera)
         assertCameraPanel(texts, camera)
         assertEquals(PipelineState.RUNNING, pipeline(camera.code, 4), "Bước 4: API ghi pipeline đang chạy")
 
-        val stopped = stop(camera, 5)
+        stop(camera, 5)
         assertAll(
             { assertTrue(ppe.shows(PpePage.STOPPED), "Bước 5: dòng báo pipeline đã dừng") },
             { assertTrue(ppe.canChoose(ZONE) && ppe.canChoose(CAMERA), "Bước 5: Zone và Camera mở khóa") },
@@ -40,7 +40,7 @@ class PpePipelineTest : PpeLiveSupport() {
         val before = recent(camera, 6)
         assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before, 7) }, "Bước 7: khối khớp API sau khi tắt")
         confirm(6, "after-stop", listOf(camera.code, "Phát video mẫu 30 giây khi pipeline đã tắt, ghi mốc lúc phát xong"))
-        assertFalse(ppe.waitUntil(LIVE_LIMIT) { recent(camera, 6).any { it.at > stopped } }, "Bước 6: không có lượt sau giờ bấm Stop Pipeline")
+        assertFalse(ppe.waitUntil(LIVE_LIMIT) { added(before, recent(camera, 6)).isNotEmpty() }, "Bước 6: không có lượt mới sau khi tắt pipeline")
         assertTrue(showsRecent(before, 7), "Bước 7: khối không có dòng mới")
         finishWithBlockers()
     }

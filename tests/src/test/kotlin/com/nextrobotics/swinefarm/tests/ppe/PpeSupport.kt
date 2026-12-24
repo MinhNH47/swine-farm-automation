@@ -43,6 +43,14 @@ abstract class PpeSupport : PipelineTestSupport() {
         )
     }
 
+    /** Các phần của [key]; thiếu hoặc thừa so với [count] thì ghi blocker thay vì so nhầm phần. */
+    protected fun devParts(key: String, count: Int, step: Int, what: String): List<String>? {
+        val parts = devTexts(key, step, what) ?: return null
+        if (parts.size == count && parts.none(String::isEmpty)) return parts
+        block("Bước $step $key cần đúng $count phần ($what)")
+        return null
+    }
+
     override fun shows(text: String): Boolean = ppe.shows(text)
 
     // ── Mở trang ──────────────────────────────────────────────────────────────

@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.ppe
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.spec.PpeSpec
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Tool
 import com.nextrobotics.swinefarm.pages.ppe.UniformColoursPage
@@ -40,29 +39,39 @@ abstract class PpeConfigSupport : PpeLiveSupport() {
 
     // ── Trả lại ───────────────────────────────────────────────────────────────
 
-    /** Đăng ký trả vùng của [camera] về đúng JSON ban đầu; gọi trước thao tác đầu tiên có thể ghi vùng. */
-    protected fun keepZone(camera: Camera) =
-        keep(SAVE_ZONE, "zone", "vùng của ${camera.code}", camera, PpeSpec.rawZone(zoneResponse(camera, 1))) { savedZone(camera, 1) }
+    /**
+     * Đăng ký trả vùng PPE của [camera] về ban đầu; gọi trước thao tác đầu tiên có thể ghi vùng.
+     * Lúc trả chỉ thay phần PPE trên cấu hình mới nhất, để không ghi đè vùng đếm heo người khác vừa sửa.
+     */
+    protected fun keepZone(camera: Camera) {
+        val original = zoneResponse(camera, 1)
+        val paths = requireConfig("SF_TCPPE_ZONE_FIELDS")
+        keep(SAVE_ZONE, "zone", "vùng của ${camera.code}", camera, { PpeSpec.restoredZone(zoneResponse(camera, 1), original, paths) }) { savedZone(camera, 1) }
+    }
 
-    protected fun keepSets(camera: Camera) =
-        keep(SAVE_RULES, "rules", "bộ đồng phục của ${camera.code}", camera, PpeSpec.rawRules(rulesResponse(camera, 1))) { savedSets(camera, 1) }
+    protected fun keepSets(camera: Camera) {
+        val original = PpeSpec.rawRules(rulesResponse(camera, 1))
+        keep(SAVE_RULES, "rules", "bộ đồng phục của ${camera.code}", camera, { original }) { savedSets(camera, 1) }
+    }
 
     /** Các bộ đang lưu với một tên khác, để request lưu của Operator có nội dung hợp lệ mà không xóa bộ nào. */
     protected fun renamedSets(camera: Camera, step: Int): String =
         PpeSpec.renamedRules(rulesResponse(camera, step), requireConfig("SF_TCPPE_RULE_FIELDS"), runName)
             ?: blocked(step, "${camera.code} cần có ít nhất 1 bộ đồng phục")
 
-    /** So theo dữ liệu đã đọc ở [read], trả lại bằng JSON gốc [raw] vì API có thể kèm trường thời gian. */
-    private fun keep(key: String, field: String, what: String, camera: Camera, raw: String?, read: () -> Any) {
-        val body = raw ?: blocked(1, "không đọc được $what trước test")
+    /**
+     * So theo dữ liệu đã đọc ở [read], trả lại bằng JSON của [body] vì API có thể kèm trường thời gian.
+     * Request lưu [key] phải có ngay từ đầu, vì web lưu nhầm lúc bấm Close cũng cần trả lại được.
+     */
+    private fun keep(key: String, field: String, what: String, camera: Camera, body: () -> String?, read: () -> Any) {
+        val call = ApiCall.parse(requireConfig(key)) ?: blocked(1, "$key sai dạng \"METHOD /api/path [body]\"")
+        if (body() == null) blocked(1, "không đọc được $what trước test")
         val original = read()
         onTeardown(what) {
             if (read() != original) {
-                val text = EnvConfig.optional(key)
-                assertNotNull(text, "Trả lại: $what đã đổi, thiếu $key để trả về")
-                val call = ApiCall.parse(text)?.with(mapOf("cameraId" to camera.code, field to body))
-                assertNotNull(call, "Trả lại: $key sai dạng")
-                val saved = api { send(call) }
+                val json = body()
+                assertNotNull(json, "Trả lại: không ghép được $what từ cấu hình hiện tại")
+                val saved = api { send(call.with(mapOf("cameraId" to camera.code, field to json))) }
                 assertTrue(saved.isSuccess, "Trả lại: lưu $what trả ${saved.status}")
                 assertEquals(original, read(), "Trả lại: $what khác ban đầu")
             }
@@ -95,6 +104,7 @@ abstract class PpeConfigSupport : PpeLiveSupport() {
     protected companion object {
         const val SAVE_ZONE = "SF_TCPPE_API_SAVE_ZONE"
         const val SAVE_RULES = "SF_TCPPE_API_SAVE_RULES"
+        const val DELETE_COLOUR = "SF_TCPPE_EN_DELETE_COLOUR"
         const val START_REQUEST = "SF_TCPPE_API_START"
     }
 }

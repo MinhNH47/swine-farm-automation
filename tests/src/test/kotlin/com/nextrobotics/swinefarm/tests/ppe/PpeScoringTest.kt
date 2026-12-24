@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.ppe
 
+import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.PpeSpec.Entry
@@ -11,7 +12,6 @@ import com.nextrobotics.swinefarm.pages.ppe.PpePage
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -73,18 +73,25 @@ class PpeScoringTest : PpeConfigSupport() {
     @DisplayName("TCPPE_009 Lượt Non-compliant sinh event High, lượt Compliant không lên AI Events; đứng 30 giây 1 vi phạm, vào lại tính lượt mới")
     fun TCPPE_009() {
         val camera = sampledCamera()
-        openAndStart(camera)
-        val known = eventIds(1)
+        open()
+        val known = latestEvents(1).map(EventResponseSpec::id).toSet()
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
+        if (!events.waitForRows()) blocked(1, "AI Events cần có dữ liệu để lấy mốc của box mức High")
+        val box = highBox() ?: blocked(1, "chưa đọc được box $HIGH_BOX của AI Events")
+        navBar.clickMenu(PpePage.TITLE)
+        select(camera, 1)
+        start(camera, 1)
         val unread = unreadBadge(1)
-        val passed = pass(camera, 2, "full-set", FULL_SET)
-        assertScored(passed, 2, Status.COMPLIANT, emptyList())
+        assertScored(pass(camera, 2, "full-set", FULL_SET), 2, Status.COMPLIANT, emptyList())
         val missed = pass(camera, 2, "no-boots", NO_BOOTS)
         assertScored(missed, 2, Status.NON_COMPLIANT, listOf(Item.BOOTS))
 
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
-        assertHighEvents(camera, known, missed, 3)
-        assertNull(passed.single().event, "Bước 3: lượt đủ bộ không gắn event")
-        assertTrue(ppe.waitUntil { unreadBadge(4) == unread + 1 }, "Bước 4: chuông tăng đúng 1")
+        val expected = assertHighEvents(camera, known, missed, 3)
+        val counted = events.waitUntil(OPEN_LIMIT) { unreadBadge(4) == unread + 1 && highBox() == box + 1 }
+        val others = latestEvents(4).filter { EventResponseSpec.id(it) !in known + expected && EventResponseSpec.severity(it) != LOW }
+        if (others.isNotEmpty()) block("Bước 4 chưa đo được chuông và box: nguồn khác vừa sinh ${others.size} event")
+        else assertTrue(counted, "Bước 4: chuông ${unreadBadge(4)} và box $HIGH_BOX ${highBox()} phải tăng đúng 1 từ $unread và $box")
 
         navBar.clickMenu(PpePage.TITLE)
         assertRunning(camera, 5)
@@ -99,28 +106,51 @@ class PpeScoringTest : PpeConfigSupport() {
         finishWithBlockers()
     }
 
-    private fun eventIds(step: Int): Set<String?> = ppeEvents(step).map(EventResponseSpec::id).toSet()
-
-    private fun ppeEvents(step: Int) =
+    private fun latestEvents(step: Int) =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list() }, step, "API events"))
 
-    /** Event mới từ [known] đúng bằng event của [entries], đều High; event camera khác thì Blocked vì chuông dùng chung. */
-    private fun assertHighEvents(camera: Camera, known: Set<String?>, entries: List<Entry>, step: Int) {
-        val expected = entries.map { it.event ?: blocked(step, "lượt Non-compliant chưa có mã event trong API nhật ký") }.toSet()
-        fun fresh() = ppeEvents(step).filter { EventResponseSpec.id(it) !in known }
+    private fun highBox(): Int? = events.metrics().singleOrNull { it.label == HIGH_BOX }?.value?.filter(Char::isDigit)?.toIntOrNull()
+
+    /**
+     * Event PPE mức High mới từ [known] đúng bằng event của [entries], AI Events không có event PPE nào khác.
+     * API có thể lưu event Low của lượt đủ bộ; dịch vụ AI khác cũng có thể sinh event, nên chỉ xét cùng camera và cùng loại.
+     */
+    private fun assertHighEvents(camera: Camera, known: Set<String?>, entries: List<Entry>, step: Int): Set<String> {
+        val expected = linkedEvents(camera, entries, step)
+        fun fresh() = latestEvents(step).filter { EventResponseSpec.id(it) !in known }
         assertTrue(ppe.waitUntil(OPEN_LIMIT) { fresh().map(EventResponseSpec::id).containsAll(expected) }, "Bước $step: API có event của mọi lượt thiếu ủng")
-        assertFalse(ppe.waitUntil(LIVE_LIMIT) { fresh().size > expected.size }, "Bước $step: không có thêm event trong 5 giây")
-        val found = fresh()
-        if (found.any { EventResponseSpec.camera(it) != camera.code }) blocked(step, "camera khác vừa sinh event, không tách được số chuông")
+        val types = fresh().filter { EventResponseSpec.id(it) in expected }.map(EventResponseSpec::type).toSet()
+        fun ofPpe(event: JsonObject) = EventResponseSpec.id(event) in expected ||
+            (EventResponseSpec.camera(event) == camera.code && EventResponseSpec.type(event) in types)
+        fun high() = fresh().filter { ofPpe(it) && EventResponseSpec.severity(it) == HIGH }.map(EventResponseSpec::id).toSet()
+        val extra = ppe.waitUntil(LIVE_LIMIT) { (high() - expected).isNotEmpty() }
         assertAll(
-            { assertEquals(expected, found.map(EventResponseSpec::id).toSet(), "Bước $step: mỗi lượt thiếu ủng đúng 1 event") },
-            { assertTrue(found.all { EventResponseSpec.severity(it) == "High" }, "Bước $step: event ở mức High") },
+            { assertFalse(extra, "Bước $step: không có thêm event PPE mức High trong 5 giây") },
+            { assertEquals(expected, high(), "Bước $step: mỗi lượt thiếu ủng đúng 1 event mức High") },
         )
         assertTrue(events.waitForRows() && events.waitUntil(OPEN_LIMIT) { events.rows().map { it.id }.containsAll(expected) }, "Bước $step: AI Events hiện các event")
         val rows = events.rows().filter { it.id !in known }
+        val others = fresh().filterNot(::ofPpe).map(EventResponseSpec::id)
         assertAll(
-            { assertEquals(expected, rows.map { it.id }.toSet(), "Bước $step: AI Events không có event của lượt đủ bộ") },
-            { assertTrue(rows.all { row -> row.values.any { "High" in it.lines() } }, "Bước $step: nhãn High trên bảng") },
+            { assertEquals(expected, rows.map { it.id }.filter { it !in others }.toSet(), "Bước $step: AI Events không có event của lượt đủ bộ") },
+            { assertTrue(rows.filter { it.id in expected }.all { row -> row.values.any { HIGH in it.lines() } }, "Bước $step: nhãn $HIGH trên bảng") },
         )
+        return expected
+    }
+
+    /** Mã event của [entries], đọc lại nhật ký vì event có thể gắn vào lượt chậm hơn lúc lượt hiện ra. */
+    private fun linkedEvents(camera: Camera, entries: List<Entry>, step: Int): Set<String> {
+        val ids = entries.map { it.id }.toSet()
+        fun linked() = recent(camera, step).filter { it.id in ids }.mapNotNull { it.event }
+        if (!ppe.waitUntil(OPEN_LIMIT) { linked().size == ids.size }) blocked(step, "lượt Non-compliant chưa có mã event trong API nhật ký")
+        return linked().toSet().also { assertEquals(ids.size, it.size, "Bước $step: mỗi lượt có event riêng") }
+    }
+
+    private companion object {
+        const val HIGH = "High"
+        const val LOW = "Low"
+
+        /** Box này đếm cả event Critical và High (TCEVT_003). */
+        const val HIGH_BOX = "Critical"
     }
 }

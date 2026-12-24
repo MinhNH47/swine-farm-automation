@@ -37,13 +37,14 @@ class PpeLogTest : PpeSupport() {
         val export = accessLog.export()
         assertAll(
             { assertTrue(accessLog.titleShown(), "Bước 2: tiêu đề ${CompactLogPage.LOG}") },
-            { assertColor("#FF6900", accessLog.icon(), "Bước 2: icon khiên") },
+            { assertColor("#FF6900", accessLog.shield(), "Bước 2: icon khiên") },
             { assertNotNull(accessLog.badge(), "Bước 2: có ô số tổng dòng") },
             { assertPaint(listOf("#F3F4F6", "#4A5565"), accessLog.badgePaint(), "Bước 2: ô tổng") },
             { assertPaint(listOf(WHITE, "#101828"), export?.paint, "Bước 2: Export") },
             { assertTrue(accessLog.outlined() && accessLog.exportHasDownloadIcon() && accessLog.exportOnRight(), "Bước 2: Export dạng viền, icon tải, bên phải") },
         )
         val headers = accessLog.headers()
+        assertEquals(emptyList<String>(), headers.filter { header -> OLD_COLUMNS.any { it in header } }, "Bước 3: cột cũ còn hiện")
         assertEquals(5, headers.size, "Bước 3: số cột")
         assertEquals(listOf(TIME, CAMERA, STATUS, MISSING), headers.dropLast(1), "Bước 3: thứ tự cột")
         assertDevText("SF_TCPPE_EN_EVIDENCE_COLUMN", headers.takeLast(1), 3, "tên cột bằng chứng, viết hoa")
@@ -83,6 +84,7 @@ class PpeLogTest : PpeSupport() {
         val two = rows.firstOrNull { it.text(MISSING) == "Trousers, Boots" } ?: blocked(1, "cần lượt thiếu quần và ủng ở trang đầu")
         val full = rows.firstOrNull { it.text(STATUS) == COMPLIANT } ?: blocked(1, "cần lượt Compliant ở trang đầu")
         rows.forEach(::assertTimeAndCamera)
+        assertCameraCodes(rows)
         assertPaint(RED_TAG, accessLog.paint(one, STATUS, NON_COMPLIANT), "Bước 3: nhãn $NON_COMPLIANT")
         assertPaint(GREEN_TAG, accessLog.paint(full, STATUS, COMPLIANT), "Bước 3: nhãn $COMPLIANT")
         assertUndetermined(rows)
@@ -107,12 +109,21 @@ class PpeLogTest : PpeSupport() {
         )
     }
 
+    /** Ô CAMERA phải là mã, không phải tên. Lượt của camera đã bỏ gán PPE không còn trong API nên không kết luận được. */
+    private fun assertCameraCodes(rows: List<Row>) {
+        val cameras = cameras(2)
+        val unknown = rows.map { it.text(CAMERA) }.distinct() - cameras.mapNotNull { it.identity }.toSet()
+        val names = cameras.mapNotNull { it.name }.filter(String::isNotBlank)
+        assertEquals(emptyList<String>(), unknown.filter { text -> names.any { it in text } }, "Bước 2: ô hiện tên thay cho mã camera")
+        if (unknown.isNotEmpty()) block("Bước 2 chưa đối chiếu được mã camera không còn gán PPE: $unknown")
+    }
+
     /** Lượt không đủ điều kiện quan sát chỉ kiểm khi trang đang có, theo chữ và màu dev cung cấp. */
     private fun assertUndetermined(rows: List<Row>) {
         val other = rows.firstOrNull { it.text(STATUS) !in setOf(COMPLIANT, NON_COMPLIANT) } ?: return
         val text = devTexts(UNDETERMINED_KEY, 3, "chữ trạng thái không xác định")?.first() ?: return
         assertEquals(text, other.text(STATUS), "Bước 3: trạng thái không xác định")
-        val colors = devTexts("SF_TCPPE_UNDETERMINED_COLORS", 3, "màu nhãn không xác định") ?: return
+        val colors = devParts("SF_TCPPE_UNDETERMINED_COLORS", 3, 3, "màu nhãn không xác định") ?: return
         assertPaint(colors, accessLog.paint(other, STATUS, text), "Bước 3: nhãn $text")
     }
 
@@ -249,6 +260,7 @@ class PpeLogTest : PpeSupport() {
 
     private companion object {
         const val EYE = "lucide-eye"
+        val OLD_COLUMNS = listOf("ACTION", "GATE", "PERSON", "OPERATOR", "CONFIDENCE")
         val EXPORT = listOf("Time", "Gate", "Camera", "PPE Status", "Missing Item", "False Positive")
         val DAY_CLOCK = Regex("""([01]\d|2[0-3]):[0-5]\d:[0-5]\d""")
     }

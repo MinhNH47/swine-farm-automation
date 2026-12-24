@@ -68,11 +68,13 @@ abstract class PpeLiveSupport : PpeSupport() {
         )
     }
 
-    /** Trả giờ bấm Stop Pipeline. */
-    protected fun stop(camera: Camera, step: Int): Instant {
+    /** Chỉ bấm Stop khi trang đang chọn đúng [camera], để không dừng pipeline của người khác. */
+    protected fun stop(camera: Camera, step: Int) {
         if (ppe.buttonState(STOP) == null) ppe.openTab(Tab.VERIFICATION)
-        assertTrue(ppe.waitUntil { ppe.buttonState(STOP)?.enabled == true }, "Bước $step: Stop Pipeline bấm được")
-        val pressed = Instant.now()
+        assertTrue(
+            ppe.waitUntil(OPEN_LIMIT) { selection() == listOf(camera.zone, camera.label) && ppe.buttonState(STOP)?.enabled == true },
+            "Bước $step: trang đang theo dõi ${camera.label}, Stop Pipeline bấm được",
+        )
         ppe.pressButton(STOP)
         assertTrue(ppe.waitUntil(startLimit()) { pipeline(camera.code, step) == PipelineState.STOPPED }, "Bước $step: API ghi pipeline đã tắt")
         assertTrue(ppe.waitUntil { ppe.buttonState(START)?.enabled == true }, "Bước $step: Start Pipeline bấm được")
@@ -81,7 +83,6 @@ abstract class PpeLiveSupport : PpeSupport() {
             { assertTrue(stop?.enabled == false && stop.dimmed, "Bước $step: Stop Pipeline mờ") },
             { assertNull(ppe.runningFrame(), "Bước $step: khung xanh ẩn") },
         )
-        return pressed
     }
 
     protected fun keepStopped(camera: Camera) = stopOnTeardown(

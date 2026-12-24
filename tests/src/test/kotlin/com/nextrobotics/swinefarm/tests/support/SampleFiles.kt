@@ -34,7 +34,6 @@ object SampleFiles {
 
     /** Sổ tính một trang, mọi ô là chữ. */
     fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path {
-        val file = directory.resolve(name)
         val sheet = rows.joinToString("") { row ->
             row.joinToString("", "<row>", "</row>") { "<c t=\"inlineStr\"><is><t>${escaped(it)}</t></is></c>" }
         }
@@ -45,10 +44,16 @@ object SampleFiles {
             "xl/_rels/workbook.xml.rels" to """<Relationships xmlns="$PACKAGE/relationships"><Relationship Id="r1" Type="$DOCUMENT/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
             "xl/worksheets/sheet1.xml" to """<worksheet xmlns="$MAIN"><sheetData>$sheet</sheetData></worksheet>""",
         )
+        return zip(directory, name, parts.mapValues { (_, xml) -> """<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray() })
+    }
+
+    /** Tệp nén có các [entries] theo đường dẫn → nội dung. */
+    fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path {
+        val file = directory.resolve(name)
         ZipOutputStream(Files.newOutputStream(file)).use { zip ->
-            parts.forEach { (path, xml) ->
+            entries.forEach { (path, bytes) ->
                 zip.putNextEntry(ZipEntry(path))
-                zip.write("""<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray())
+                zip.write(bytes)
                 zip.closeEntry()
             }
         }

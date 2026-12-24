@@ -184,6 +184,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
 
+    fun tapMobileMenu() = mobileMenu().tap()
+
     fun openMobileMenu() = mobileMenu().click()
 
     fun mobileSidebarVisible(): Boolean = nav().evaluateAll("""els => els.some(e => {

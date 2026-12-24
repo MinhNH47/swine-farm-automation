@@ -236,3 +236,4 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 
 22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.
+24/12/2026 · TCCOMPAT trên tccompat từ 7041940 có 8/8 mã, 6 kiểm offline đạt, dry-run thu 8, QA 0/26. Xem handoff/TCCOMPAT_001_008.md, chờ review và Q02/Q03.

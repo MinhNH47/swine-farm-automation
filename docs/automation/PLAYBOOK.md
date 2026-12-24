@@ -172,3 +172,4 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.
 
 - [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Phạm vi TCVEH_003, 013–020, 028. Viết ngày 22/12/2026, chưa chạy trên web.
+- [PB-069] TCCOMPAT chọn engine trước launch. Khi dùng binary riêng bỏ channel mặc định. Ghi build Windows từ máy, không suy từ UA, tách giả lập và máy thật. Không gộp tổ hợp chưa chạy vào Pass.

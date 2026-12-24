@@ -196,3 +196,7 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - Với TCFPZ, hộp bao không phân biệt ellipse và hình chữ nhật. Kiểm cả đường viền thực. Khi đối chiếu lượt, xét cả giờ phát sinh của API và thời điểm dòng hiện trên UI.
 - QA 24/12/2026 12:15 ICT · Kiểm tra camera-state trước khi xếp lịch TCFPZ. Cả 6 camera FaceID Online đều đang chạy. 001–007, 010–012 cần pipeline dừng, 008–009 cần đang chạy. Không đổi trạng thái camera dùng chung.
 - QA FaceID 24/12/2026 · Kiểm cameraActive, batchSize và danh sách cameras, đối chiếu khung xanh trước Stop. Camera riêng có thể thuộc pipeline chung. Hộp dùng object-fit cover, cursor thành grabbing khi đang kéo.
+
+- [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại đủ 6 quyền của 4 nhóm trên API. Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
+
+- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `RoleTestSupport`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.

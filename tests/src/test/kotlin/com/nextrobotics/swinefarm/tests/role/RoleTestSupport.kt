@@ -213,7 +213,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /** Bấm nút dừng hoặc bật service trên [view] và chờ nhãn, bộ nút đổi theo. */
     protected fun pressService(view: CameraManagementPage, camera: ServiceCamera, action: PipelineAction, step: Int) {
-        val stopped = requireConfig("SF_CAM_EN_STOPPED")
+        val stopped = requireConfig(STOPPED_LABEL_KEY)
         if (action == PipelineAction.STOP) {
             expectedState = STOPPED
             command(view, camera.target, action, STOP_LIMIT, RUNNING_LABEL, stopped, step)
@@ -247,7 +247,13 @@ abstract class RoleTestSupport : CameraActionSupport() {
     }
 
     /** Bật lại service trên giao diện của System Admin khi test để nó dừng. */
-    protected fun keepServiceRunning(camera: ServiceCamera) = onTeardown("service ${camera.target.service} đang chạy") {
+    protected fun keepServiceRunning(camera: ServiceCamera) {
+        // Bật lại trên giao diện cần nhãn này: thiếu thì dừng trước khi service bị tắt.
+        requireConfig(STOPPED_LABEL_KEY)
+        onTeardown("service ${camera.target.service} đang chạy") { restoreService(camera) }
+    }
+
+    private fun restoreService(camera: ServiceCamera) {
         expectedState?.let { state ->
             restoreWindow.waitUntil(if (state == RUNNING) START_LIMIT else STOP_LIMIT) { serviceState(camera, 0) == state }
         }
@@ -269,6 +275,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
         const val STOP_LIMIT = 10_000L
         private const val START_LIMIT = 30_000L
         const val SETTLE = 1_500L
+        private const val STOPPED_LABEL_KEY = "SF_CAM_EN_STOPPED"
         private val STATUS_BUTTONS = setOf(RESOLVE, FALSE_POSITIVE)
 
         /** Quyền mặc định theo thứ tự [PermissionGroupSpec.KEYS]; null là giá trị TC không nêu. */

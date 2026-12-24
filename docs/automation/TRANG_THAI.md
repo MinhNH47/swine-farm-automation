@@ -246,3 +246,6 @@ QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked �
 12:24 ICT · Camera FaceID được xác nhận riêng, pipeline chung 9 camera. Khảo sát kéo, vẽ, đóng khi đang chạy, GET giữ nguyên. Chưa chạy được nhóm cần pipeline dừng. Xem bàn giao TCFPZ.
 
 24/12/2026 12:25 ICT · TCFPZ code 76d1262, review 23c5f8c Đạt offline. Chạy lại 12 ca QA, 12 Blocked ở bước 1. Giữ nguyên pipeline chung 9 camera. 001–006 và 011–012 cần pipeline dừng. 007, 008, 010 dừng ở điều kiện pipeline riêng, chưa có hợp đồng ghi. 009 thiếu người thử, vùng hiện tại trải từ 30% đến 70% chiều ngang. Secret scan đạt.
+
+### TCROLE 24/12/2026
+Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), chưa viết 004 và 009 vì chờ Rin chốt, 014 và 015 partial vì cần thiết bị thật. Compile, dry-run 13 và 430 toàn dự án, secretScan đạt. Chưa chạy web. 005–008, 010, 011 đổi quyền cả nhóm nên báo Rin trước khi chạy và chạy riêng.

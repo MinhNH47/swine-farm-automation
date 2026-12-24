@@ -129,6 +129,7 @@ class SecurityHelperOfflineTest {
         handlers.getValue("onRequest").accept(old)
         recorder.clear()
         handlers.getValue("onRequest").accept(search)
+        assertEquals(1, recorder.pendingRequests().size, "clear() phải bỏ request cũ còn chờ")
         answer(old)
         assertEquals(1, recorder.pendingRequests().size)
         answer(search)

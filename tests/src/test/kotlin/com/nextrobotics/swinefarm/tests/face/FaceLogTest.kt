@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.face
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
-import com.nextrobotics.swinefarm.api.client.FaceApiClient
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.LogField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
@@ -204,18 +203,7 @@ class FaceLogTest : FaceTestSupport() {
 
     private fun filterLog(status: String) = reloadLog { accessLog.selectStatus(status) }
 
-    /** Chờ bảng tải xong sau thao tác tìm, lọc: request đã có response và chân bảng đứng yên. */
-    private fun reloadLog(action: () -> Unit) {
-        clearNetwork()
-        action()
-        navBar.waitUntil(RELOAD_WINDOW) { startedRequests().any { it.path == FaceApiClient.ACCESS_LOG } }
-        waitForQuietNetwork(face)
-        var previous: Any? = null
-        face.waitUntil {
-            val now = accessLog.count() to accessLog.rows().map(Row::cells)
-            (now == previous).also { previous = now }
-        }
-    }
+    private fun reloadLog(action: () -> Unit) = settle({ accessLog.count() to accessLog.rows().map(Row::cells) }, action)
 
     private fun assertOnly(step: Int, what: String, matches: (Row) -> Boolean) {
         val rows = accessLog.rows()
@@ -382,8 +370,6 @@ class FaceLogTest : FaceTestSupport() {
         return Exported(rows.first().map(::columnName), rows.drop(1))
     }
 
-    private fun columnName(text: String): String = text.trim().replace('_', ' ').uppercase()
-
     /** Chỉ đọc dữ liệu dev đã dựng và đã chạy tác vụ dọn; test không đổi giờ máy, không chạy tác vụ dọn. */
     @Test
     @Tag("TCFACE_020") @Tag("EdgeCase")
@@ -487,9 +473,6 @@ class FaceLogTest : FaceTestSupport() {
 
     private companion object {
         const val PAGE_ROWS = 50
-        const val RELOAD_WINDOW = 1_500L
-        const val NO_OPEN_WINDOW = 2_000L
-        const val HEADER_BACKGROUND = "#F9FAFB"
         val STATUSES = listOf(FaceLogPage.ALL, FaceVerificationPage.APPROVED, FaceVerificationPage.DENIED, FaceVerificationPage.UNKNOWN)
         val REMOVED_COLUMNS = setOf("ACTIONS", "ACTION", "FARM")
         val IMAGE_MARK = Regex("JFIF|Exif|PNG")

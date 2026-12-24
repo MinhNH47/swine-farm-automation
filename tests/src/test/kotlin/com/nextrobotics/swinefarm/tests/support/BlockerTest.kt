@@ -99,6 +99,7 @@ abstract class BlockerTest : AppTest() {
         const val EN = "EN"
         const val VI = "VI"
         const val OPEN_LIMIT = 10_000L
+        val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         private const val NETWORK_IDLE = 1_000L
         private const val NETWORK_WINDOW = 1_500L

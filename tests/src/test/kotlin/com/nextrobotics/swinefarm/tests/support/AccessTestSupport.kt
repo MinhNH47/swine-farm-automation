@@ -177,7 +177,6 @@ abstract class AccessTestSupport : BlockerTest() {
         const val GRAY_TEXT = "#6A7282"
         const val WHITE = "#FFFFFF"
         const val DASH = "—"
-        val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
         val GREEN_TAG = listOf("#DCFCE7", "#016630", "#B9F8CF")
         val RED_TAG = listOf("#FFE2E2", "#9F0712", "#FFC9C9")
         val GRAY_TAG = listOf("#F3F4F6", "#1E2939", "#E5E7EB")

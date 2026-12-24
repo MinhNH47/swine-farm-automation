@@ -78,3 +78,55 @@ Chạy lại các lệnh vòng 1 trên review/tcpig-r2. Diff, compile và secret
 ### Phân loại và việc tiếp theo
 
 006, 011, 012, 019, 022 đủ luồng để thử với fixture. 20 ca còn lại giữ partial theo bảng trên. Không có lỗi mới chặn bàn giao offline. Cần xác nhận schema, phân trang DOM, camera riêng, mẫu đối chứng, hợp đồng dev và lịch QA trước khi kết luận sản phẩm.
+
+## Vòng 3 · 24/12/2026 · Cần sửa
+
+Commit ea89f8f từ b732900 · review/tcpig-r3. Đọc lại A28, A498:A524 và A499:I523. 25 dòng live giữ nguyên. Không chạy QA, không chuyển dữ liệu hoặc tạo phiên.
+
+### Kết quả chạy
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCPIG_001–025 | dry-run 25 | — | — | Hàm, tag, cột C, DisplayName và Gradle khớp. Thiếu, dư, trùng, lọc đều 0. |
+| PigMarkupTest, PigHistorySpecTest, TableFileTest | 11 đạt | — | — | Có Chromium offline với HTML giả, parser ROI và trường hợp sai định dạng |
+| tests.pig, DashboardPigTest, toàn bộ | dry-run 33, 5, 389 | — | — | Diff, compile, secretScan đạt |
+
+### Lỗi
+
+| Mã | Mức | Loại | file:dòng | Mô tả và cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|
+| R8 | Cao | Luồng | PigSupport.kt:61 | 002 và 021 đổi bộ dữ liệu qua empty-snapshot và kết thúc ở bộ rỗng, kể cả khi assertion lỗi. | Đăng ký hoàn nguyên trước yêu cầu chuyển, xác nhận đã trả bộ gốc, đối chiếu API. |
+| R9 | Cao | Luồng | PigSessionTest.kt:276 | 013 khi bước 2 lỗi, thiếu xác nhận reconnect gây abort trong finally che lỗi ban đầu và không xác nhận đã nối lại. | Lưu lỗi cũ và báo Fail cần can thiệp khi không xác nhận được hoàn nguyên. |
+| R10 | Trung bình | Logic | PigHistoryTest.kt:89 | 018 nhận cả Matched làm chiều nếu màu tương ứng do bảng màu chung. Số 1,5 bị đổi thành 15. | Ràng buộc Inbound hoặc Outbound và xác thực định dạng số trước khi bỏ dấu phẩy. |
+
+### Phân loại TC lỗi
+
+- 13 ca bỏ partial. 002, 013, 018, 021 cần sửa như trên. 001, 003–005, 007, 008, 014, 017, 020 đã có kiểm bổ sung về bố cục, dữ liệu, lỗi tại ô, trạng thái, hộp, ROI, bộ lọc và đối chứng video. Cần xác minh locator và hợp đồng khi QA.
+- 009, 010, 015, 016, 023, 024, 025 giữ partial. Chưa có đầy đủ tóm tắt và liên kết sự kiện, lưu và phục hồi vùng, API 403 và bằng chứng thao tác trên thiết bị thật. Các ca còn lại giữ phân loại vòng 2.
+
+### Đề xuất thêm vào PLAYBOOK và việc tiếp theo
+
+Đưa cả thay đổi bộ dữ liệu do người hỗ trợ thực hiện vào luồng hoàn nguyên. Sửa R8–R10, chuyển hash kiểm lại trước khi chạy QA.
+
+## Vòng 4 · 24/12/2026 · Đạt trong phạm vi offline
+
+Commit ed27e65e5da7f05d1648543aa13e9e8fbdf92741 · review/tcpig-r4. Kiểm diff so với ea89f8f và b732900. Giữ lịch sử vòng 3 từ 420799a.
+
+### Kết quả chạy
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| TCPIG_001–025 | dry-run 25 | — | — | So cột A, C, tên hàm, tag, DisplayName và XML. Thiếu, dư, trùng, lọc đều 0. |
+| PigMarkupTest, PigHistorySpecTest, TableFileTest | 13 đạt | — | — | Hai kiểm thử mới cho tình huống lỗi hoàn nguyên |
+| tests.pig, DashboardPigTest, toàn bộ | dry-run 35, 5, 391 | — | — | Compile, diff --check và secretScan đạt |
+
+### Lỗi và phân loại
+
+- R8 đã xử lý. 002, 021 yêu cầu trả dữ liệu trong finally, so tập mã, camera, lô, thời điểm bắt đầu và toàn bộ bản ghi đã lưu. Chưa chứng minh thao tác thật của người hỗ trợ.
+- R9 đã xử lý. 013 mất xác nhận nối lại không biến lỗi thành Blocked. Giữ nguyên lỗi chính, gắn thêm lỗi hoàn nguyên. Trường hợp bị chặn và hoàn nguyên lỗi được đánh Fail.
+- R10 đã xử lý. 018 chỉ nhận Inbound hoặc Outbound, kiểm định dạng số trước khi bỏ dấu phẩy, đối chiếu dấu và trị số Diff.
+- 18 ca đủ luồng chờ fixture. 009, 010, 015, 016, 023–025 còn partial như vòng 3. Không chạy QA, không tạo phiên, không có dữ liệu cần hoàn nguyên.
+
+### Đề xuất thêm vào PLAYBOOK và việc tiếp theo
+
+Giữ quy tắc ưu tiên lỗi hoàn nguyên khi ca bị chặn. Kiểm các điều kiện trong TCPIG_CAN_TRA_LOI.md trước khi chạy trên QA.

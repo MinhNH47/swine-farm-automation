@@ -40,6 +40,8 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     data class BadgeStyle(val background: CssColor.Rgba, val text: CssColor.Rgba, val dot: CssColor.Rgba?)
     data class Row(val cameraId: String, val status: String, val alertText: String, val alertIcon: Boolean)
     data class ClockSample(val epochMs: Long, val text: String)
+    data class AlertStyle(val label: BoundingBox?, val state: BoundingBox?, val triangle: Boolean,
+                          val background: CssColor.Rgba?, val text: CssColor.Rgba?, val redBorder: Boolean)
 
     fun headingVisible(vi: Boolean = false): Boolean = heading(vi).isVisible
 
@@ -84,6 +86,17 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     fun gridStatusLabels(): List<String?> = wallTiles().all().map { stateBadge(it).textIfVisible() }
     fun gridFooters(): List<Footer> = wallTiles().all().map(::footer)
     fun gridText(): String = grid().innerText()
+
+    fun alertStyle(name: String, zone: String?, label: String = "Alert"): AlertStyle {
+        val tile = wallTile(name, zone)
+        val badge = surface(tile).getByText(label, Locator.GetByTextOptions().setExact(true))
+        val bounds = visibleBox(badge)
+        val edges = if (tile.isVisible) tile.evaluate(ALERT_EDGES) as List<*> else emptyList<Any>()
+        val redBorder = edges.filterIsInstance<String>().any { colorOf(tile, it).isRed }
+        val triangle = bounds != null && badge.locator(WARNING_ICON).or(badge.locator("..").locator(WARNING_ICON)).first().isVisible
+        return AlertStyle(bounds, visibleBox(stateBadge(tile)), triangle,
+            bounds?.let { effectiveBackground(badge) }, bounds?.let { colorOf(badge, FOREGROUND) }, redBorder)
+    }
 
     fun tileVisible(name: String, zone: String?): Boolean = wallTile(name, zone).isVisible
     fun tileBadge(name: String, zone: String?): String? = stateBadge(wallTile(name, zone)).textIfVisible()
@@ -142,6 +155,7 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     fun expandTile(name: String, zone: String?) = expandButton(wallTile(name, zone)).click()
     fun modalVisible(): Boolean = modal().isVisible
     fun modalText(): List<String> = modal().innerText().lines().map(String::trim).filter(String::isNotEmpty)
+    fun modalTopLeftText(): List<String> = (modal().evaluate(MODAL_TOP_LEFT) as List<*>).filterIsInstance<String>()
     fun modalBadgeDotVisible(label: String): Boolean {
         val badge = modal().locator("span.rounded-full").locator("..")
             .filter(Locator.FilterOptions().setHasText(exactPattern(label)))
@@ -150,14 +164,27 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     }
     private fun closeButton() = modal().locator("button:has(svg.lucide-x)")
     fun closeWithX() = closeButton().click()
-    fun clickOutside() = page.mouse().click(2.0, 2.0)
+    fun clickOutside(): Boolean {
+        val point = modal().evaluate("""e => {
+            const x = [2, innerWidth / 2, innerWidth - 3];
+            const y = [2, innerHeight / 2, innerHeight - 3];
+            return x.flatMap(left => y.map(top => [left, top]))
+                .find(([left, top]) => document.elementFromPoint(left, top) === e) ?? null;
+        }""") as? List<*> ?: return false
+        page.mouse().click((point[0] as Number).toDouble(), (point[1] as Number).toDouble())
+        return true
+    }
     fun modalPosition(): Double? = (modal().locator("video").first().takeIf { it.isVisible }
         ?.evaluate(PLAYBACK_POSITION) as? Number)?.toDouble()
 
     fun modalFits(): Boolean = modal().evaluate("""e => {
-        const r = e.getBoundingClientRect();
-        return r.top >= -1 && r.left >= -1 && r.right <= innerWidth + 1 &&
-            r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1;
+        const parts = [...e.children, ...e.querySelectorAll('video, button')]
+            .filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible');
+        if (!parts.length || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) return false;
+        return parts.every(n => {
+            const r = n.getBoundingClientRect();
+            return r.top >= -1 && r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        });
     }""") == true
 
     private fun modalLabel(text: String) = modal().getByText(text, Locator.GetByTextOptions().setExact(true)).first()
@@ -179,9 +206,24 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     fun openListCamera(id: String) = eye(id).click()
     fun hasEye(id: String): Boolean = eye(id).isVisible
     fun zoneLines(id: String): List<String> = cameraCells(id).nth(1).innerText().lines().map(String::trim)
+    fun zoneIsSecondary(id: String, name: String, zone: String): Boolean = cameraCells(id).nth(1).evaluate(
+        """(cell, args) => {
+            const nodes = [...cell.querySelectorAll('*')].filter(n => n.getClientRects().length);
+            const name = nodes.find(n => n.innerText?.trim() === args[0]);
+            const zone = nodes.find(n => n.innerText?.trim() === args[1]);
+            if (!name || !zone || name === zone) return false;
+            return zone.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1 &&
+                (parseFloat(getComputedStyle(zone).fontSize) < parseFloat(getComputedStyle(name).fontSize) ||
+                    getComputedStyle(zone).color !== getComputedStyle(name).color);
+        }""", listOf(name, zone),
+    ) == true
     fun statusDot(id: String) = colorOf(cameraCells(id).nth(2).locator(".rounded-full").first(), "background-color")
     fun fixedWidthId(id: String): Boolean = cameraCells(id).first().evaluate(
-        """e => [e, ...e.querySelectorAll('*')].some(t => /mono/i.test(getComputedStyle(t).fontFamily))""",
+        """(e, id) => {
+            const nodes = [e, ...e.querySelectorAll('*')].filter(t => t.innerText?.trim() === id);
+            const text = nodes.at(-1);
+            return text != null && /mono/i.test(getComputedStyle(text).fontFamily);
+        }""", id,
     ) == true
     fun headerColors() = table().getByRole(AriaRole.COLUMNHEADER).all().map { colorOf(it, "color") }
     fun tableScrollable(): Boolean = table().evaluate("""table => {
@@ -201,7 +243,7 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
         val cells = row.getByRole(AriaRole.CELL)
         val alert = cells.nth(3)
         Row(cells.nth(0).innerText().trim(), cells.nth(2).innerText().trim(), alert.innerText().trim(),
-            alert.locator("svg").first().isVisible)
+            alert.locator(WARNING_ICON).first().isVisible)
     }
 
     fun visibleUiText(): List<String> {
@@ -274,6 +316,33 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
             .locator(":scope > div")
 
     companion object {
+        private const val WARNING_ICON = "svg.lucide-triangle-alert, svg.lucide-alert-triangle, svg[data-lucide='triangle-alert']"
+        private const val MODAL_TOP_LEFT = """root => {
+            const video = root.querySelector('video');
+            if (!video) return [];
+            const frame = video.getBoundingClientRect();
+            const range = document.createRange();
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const text = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const value = node.data.trim();
+                if (!value || getComputedStyle(node.parentElement).visibility !== 'visible') continue;
+                range.selectNodeContents(node);
+                const bounds = range.getBoundingClientRect();
+                if (bounds.width && bounds.height && bounds.x + bounds.width / 2 < frame.x + frame.width / 2 &&
+                    bounds.y < frame.y + frame.height / 4) text.push(value);
+            }
+            return text;
+        }"""
+        private const val ALERT_EDGES = """e => {
+            const css = getComputedStyle(e);
+            const result = [];
+            if (css.borderTopStyle !== 'none' && parseFloat(css.borderTopWidth) > 0) result.push('border-top-color');
+            if (css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0) result.push('outline-color');
+            const ring = css.getPropertyValue('--tw-ring-shadow').trim();
+            if (css.boxShadow !== 'none' && ring && ring !== '0 0 #0000') result.push('--tw-ring-color');
+            return result;
+        }"""
         const val PATH = "/camera-wall"
         const val TITLE_EN = "Camera Wall"
         const val TITLE_VI = "Màn hình camera"

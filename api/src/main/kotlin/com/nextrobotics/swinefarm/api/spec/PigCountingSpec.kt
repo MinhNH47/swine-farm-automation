@@ -9,6 +9,35 @@ object PigCountingSpec {
         val start: OffsetDateTime, val stop: OffsetDateTime?, val saved: Boolean,
     )
 
+    data class ActiveSession(val cameraId: String, val batchCode: String, val aiCount: Int)
+    data class ActiveSessionState(val session: ActiveSession?)
+
+    fun activeSessionState(result: ApiResult): ActiveSessionState? {
+        val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val active = root.get("activeSession") ?: return null
+        if (active.isJsonNull) return ActiveSessionState(null)
+        val fields = active.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        return ActiveSessionState(ActiveSession(
+            fields.text("cameraId") ?: return null,
+            fields.text("batchCode") ?: return null,
+            ResponseSpec.integerField(fields, "aiCount") ?: return null,
+        ))
+    }
+
+    fun hasBatchInHistory(result: ApiResult, cameraId: String, batchCode: String): Boolean? {
+        val json = result.json ?: return null
+        val items = if (json.isJsonArray) {
+            if (json.asJsonArray.any { !it.isJsonObject }) return null
+            json.asJsonArray.map { it.asJsonObject }
+        } else {
+            val rows = ResponseSpec.rootItems(json) ?: return null
+            if (ResponseSpec.integerField(json, "total") != rows.size) return null
+            rows
+        }
+        val batches = items.map { row -> (row.text("cameraId") ?: return null) to (row.text("batchCode") ?: return null) }
+        return cameraId to batchCode in batches
+    }
+
     fun sessions(result: ApiResult, savedField: String): List<Session>? =
         ResponseSpec.items(result.json).map { item ->
             val start = item.text("startTime")?.let(::parseTime) ?: return null

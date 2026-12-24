@@ -2,6 +2,12 @@
 
 Cập nhật 24/12/2026 · `integration/automation` có **14 module, 398 TC_ID**, dry-run mặc định thu 396 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
+## Camera Wall trên `fix/tcwall-complete23` · 23/12/2026
+
+Đối chiếu Testcases live A227:I243 và Review UI v2 dòng 188. Có **17/17 mã**, gồm 4 ca thêm, 7 ca sửa trực tiếp hoặc qua helper và 6 ca giữ phép kiểm sau rà. Code `7aa896d`, review `5dad464` kết luận **Đạt ở mức code** sau R1–R10. Biên dịch Kotlin offline, kiểm diff, đối chiếu tĩnh tên hàm, tag và DisplayName, cùng secretScan đều đạt. Scan bao phủ quy tắc code và file Git với 0 giá trị mật khẩu cấu hình. Cả 17 ca **Chưa chạy**.
+
+008–010 cần fixture QA cô lập, các hợp đồng API bằng chứng và checkpoint theo ca. 014 dùng camera riêng với mốc 30/60/5 giây. 015 cần nguồn RTSP QA chưa đăng ký. 016–017 chạy qua cấu hình giả lập khi có lịch QA và cần đối chứng trên thiết bị thật. 001/013 chờ nhãn EN và xác nhận contract theo bàn giao. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md) · [Review WALL_COMPLETE23](handoff/REVIEW_WALL_COMPLETE23.md)
+
 ## Camera Management trên `fix/tccam-complete22` · 23/12/2026
 
 Đối chiếu Testcases `A257:I292` và Review UI v2, nhật ký dòng 188. Nhánh từ `c4d1143` có đủ **36/36 mã**, gồm 15 ca thêm, 11 ca sửa và 10 ca giữ sau đối chiếu. Code `e4f64ee`, review `a99629a` **Đạt ở mức code** sau R1–R13. Compile offline, kiểm diff, kiểm tĩnh tên hàm/tag/DisplayName và secretScan đạt. Cả 36 ca chưa chạy, chưa có phân loại Pass/Fail/Blocked từ QA.
@@ -65,7 +71,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCDASH · Dashboard | `TCDASH_001–041` | 41 | `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
 | TCEVT · AI Events | `TCEVT_001–034` | 34 | `82930b5` · review `c39f1d1` · tích hợp `c538d4f` | Có |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
-| TCWALL · Camera Wall | `TCWALL_001–007, 011–014, 016–017` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
+| TCWALL · Camera Wall | `TCWALL_001–017` | 17 | `fix/tcwall-complete23` · code `7aa896d` · [review](handoff/REVIEW_WALL_COMPLETE23.md) Đạt lượt 3 `5dad464`. Bản 13 ca trước đó `3990df2`, review `38fd92a` | Có |
 | TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Có |
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |

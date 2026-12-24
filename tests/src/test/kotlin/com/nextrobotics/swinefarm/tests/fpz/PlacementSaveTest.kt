@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.fpz
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
+import com.nextrobotics.swinefarm.api.spec.FaceRoiSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -59,7 +60,7 @@ class PlacementSaveTest : PlacementSupport() {
         live(camera, draft, 3)
         restart(camera, 4)
         running(camera, draft, 5)
-        confirm(5, "new-region", listOf("Đối chứng AI trên camera QA tại điểm chỉ thuộc vùng mới. Xác nhận khi nhận diện đúng vùng mới."))
+        confirm(5, "new-region", listOf("Đối chứng trên camera QA bằng hai điểm chỉ thuộc từng oval. Chỉ xác nhận nếu AI nhận ở điểm mới và bỏ qua điểm cũ."))
         restore()
     }
 
@@ -97,6 +98,7 @@ class PlacementSaveTest : PlacementSupport() {
 
     /** Hoàn nguyên qua UI trước, keepPipeline chạy sau cùng nếu nhánh khôi phục gặp lỗi. */
     private fun protect(camera: FaceCamera, original: Zone, running: Boolean, step: Int): () -> Unit {
+        if (original.w < 4 || original.h < 4) blocked(step, "vùng quá nhỏ để kéo trả an toàn")
         requireState(camera, running, step)
         assertEquals(original, saved(camera, step), "Bước $step: vùng chưa đổi trước lần ghi")
         keepPipeline(camera, running)
@@ -107,11 +109,7 @@ class PlacementSaveTest : PlacementSupport() {
                 reopenAsAdmin()
                 chooseCamera(camera, step)
                 if (stored != original) {
-                    val current = open(step)
-                    checkZone(stored, current, step)
-                    assertEquals(original.w to original.h, stored.w to stored.h, "Bước $step: kích thước trước khi kéo trả")
-                    val returned = move(step, current, original.x - stored.x, original.y - stored.y)
-                    checkZone(original, returned, step)
+                    returnDraft(step, stored, original)
                     save(step)
                 }
                 assertEquals(original, saved(camera, step), "Bước $step: GET xác nhận hoàn nguyên")
@@ -122,7 +120,7 @@ class PlacementSaveTest : PlacementSupport() {
             }
             requireState(camera, running, step)
             done = true
-            if (running) confirm(step, "original-region", listOf("Xác nhận AI dùng lại vùng gốc bằng đối chứng tại điểm phân biệt hai vùng."))
+            if (running) confirm(step, "original-region", listOf("Thử lại hai điểm sau hoàn nguyên. Chỉ xác nhận khi AI nhận ở điểm gốc và bỏ qua điểm chỉ thuộc vùng mới."))
         }
         onTeardown("vùng đặt mặt và trạng thái pipeline ban đầu") { if (!done) restore() }
         return ::restore
@@ -157,6 +155,12 @@ class PlacementSaveTest : PlacementSupport() {
             !COORDINATES.all { format.body?.contains("{$it}") == true }) blocked(6, "request lưu chưa đủ camera và bốn trường")
         val args = COORDINATES.zip(target.values.map { (it * unit / 100).toString() }).toMap()
         val call = format.with(args + ("cameraId" to camera.code))
+        val paths = fields ?: blocked(6, "thiếu đường dẫn trường vùng")
+        val sent = FaceRoiSpec.payload(call.body.orEmpty(), paths, unit)
+            ?: blocked(6, "cần mẫu JSON lưu cùng đường dẫn và đơn vị với GET")
+        if (sent.zip(target.values).any { (a, b) -> kotlin.math.abs(a - b) > 0.000001 }) {
+            blocked(6, "các trường của mẫu ghi không khớp vùng đích")
+        }
         protect(camera, original, false, 7)
         val response = ConfiguredApiClient(operator).use { it.send(call) }
         assertEquals(403, response.status, "Bước 6: từ chối lưu")

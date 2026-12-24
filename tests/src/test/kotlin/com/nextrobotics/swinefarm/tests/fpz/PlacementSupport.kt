@@ -91,6 +91,7 @@ abstract class PlacementSupport : FacePassSupport() {
         assertNotNull(label, "Bước $step: Position và Size có một số thập phân")
         assertTrue(region.x >= -0.1 && region.y >= -0.1 && region.corner.x <= 100.1 && region.corner.y <= 100.1 &&
             frame.w > 6 && frame.h > 6, "Bước $step: vùng trong ảnh")
+        assertTrue(zonePage.ovalOutline(), "Bước $step: ellipse hoặc bốn góc bo 50%, có viền nét đứt nhìn thấy")
         val oval = d.ovals.single()
         assertTrue(frame.values.zip(oval.values).all { (a, b) -> near(a, b, 1.5) }, "Bước $step: oval nội tiếp khung")
         assertTrue(frame.grips.all { grip ->
@@ -123,6 +124,26 @@ abstract class PlacementSupport : FacePassSupport() {
         if (dx == 0.0) assertEquals(old.x, next.x, "Bước $step: giữ trái")
         if (dy == 0.0) assertEquals(old.y, next.y, "Bước $step: giữ trên")
         return next
+    }
+
+    /** Thu gọn trước khi dịch để không đụng biên, sau đó kéo góc ra đúng kích thước gốc. */
+    protected fun returnDraft(step: Int, stored: Zone, original: Zone) {
+        checkZone(stored, open(step), step)
+        var current = stored
+        fun resize(w: Double, h: Double) {
+            if (current.w == w && current.h == h) return
+            val target = current.copy(w = w, h = h)
+            drag(step, geometry(step).frames.single().corner, w - current.w, h - current.h, target)
+            current = target
+        }
+        resize(minOf(stored.w, original.w), minOf(stored.h, original.h))
+        if (stored.x != original.x || stored.y != original.y) {
+            val target = current.copy(x = original.x, y = original.y)
+            drag(step, geometry(step).frames.single().center, original.x - stored.x, original.y - stored.y, target)
+            current = target
+        }
+        resize(original.w, original.h)
+        checkZone(original, measured(step), step)
     }
 
     protected fun grow(step: Int, old: Zone, touch: Boolean = false): Zone {

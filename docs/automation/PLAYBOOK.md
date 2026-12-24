@@ -193,3 +193,4 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 
 ### TCFPZ 24/12/2026
 - [PB-078] Với object-fit contain, loại viền, padding và dải trống trước khi quy đổi CSS px thành %. Đo lại sau khi đổi ảnh hoặc xoay. Kiểm số khi còn giữ chuột. ZoneGeometryTest đã kiểm ngoại tuyến hai chiều dải trống, làm tròn và đường dẫn JSON. Chưa chạy QA.
+- Với TCFPZ, hộp bao không phân biệt ellipse và hình chữ nhật. Kiểm cả đường viền thực. Khi đối chiếu lượt, xét cả giờ phát sinh của API và thời điểm dòng hiện trên UI.

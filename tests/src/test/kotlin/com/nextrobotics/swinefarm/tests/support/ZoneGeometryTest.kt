@@ -41,5 +41,10 @@ class ZoneGeometryTest {
         assertNull(FaceRoiSpec.percentages(result, fields.dropLast(1) + "missing", 1.0))
         assertNull(FaceRoiSpec.percentages(result, fields.dropLast(1) + "roi.x", 1.0))
         assertNull(FaceRoiSpec.percentages(result, fields, 10.0))
+        assertEquals(listOf(10.0, 20.0, 25.0, 50.0), FaceRoiSpec.payload(result.body, fields, 1.0))
+        assertNull(FaceRoiSpec.payload("invalid", fields, 1.0))
+        assertNull(FaceRoiSpec.payload(result.body.replace("0.25", "\"0.25\""), fields, 1.0))
+        assertNull(FaceRoiSpec.payload(result.body.replace("\"roi\"", "roi"), fields, 1.0))
+        assertNull(FaceRoiSpec.payload(result.body.replace("0.25", "0.99"), fields, 1.0))
     }
 }

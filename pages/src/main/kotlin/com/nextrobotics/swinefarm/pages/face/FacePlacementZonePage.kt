@@ -21,12 +21,12 @@ class FacePlacementZonePage : PanelPage(null) {
     data class Drawing(val image: Zone, val frames: List<Zone>, val ovals: List<Zone>, val handles: List<Point>, val label: String)
     data class Colors(
         val base: CssColor.Rgba, val line: CssColor.Rgba, val fill: CssColor.Rgba, val opacity: Double,
-        val dots: List<CssColor.Rgba>, val oval: CssColor.Rgba, val dashed: Boolean,
+        val dots: List<CssColor.Rgba>, val oval: CssColor.Rgba,
     )
 
     private fun dialog() = page.locator("div.fixed.inset-0:visible, [role=dialog]:visible")
         .filter(Locator.FilterOptions().setHasText(TITLE)).last()
-    private fun title() = dialog().getByText(exactly(TITLE)).first()
+    private fun title() = dialog().getByText(TITLE, Locator.GetByTextOptions().setExact(true)).first()
     private fun panelBox() = title().locator("xpath=ancestor::*[.//button and .//img][1]")
     private fun cross() = dialog().locator("button:has(svg.lucide-x):visible").first()
     private fun action(a: Action) = dialog().button(exactly(a.label)).first()
@@ -53,7 +53,7 @@ class FacePlacementZonePage : PanelPage(null) {
 
     fun center() = panelBox().bounds()?.center
     fun titleWeight() = title().css("fontWeight").toIntOrNull()
-    fun subtitle(code: String) = dialog().getByText(exactly(code)).first().bounds()
+    fun subtitle(code: String) = dialog().getByText(code, Locator.GetByTextOptions().setExact(true)).first().bounds()
     fun header() = title().bounds()
     fun rightCorner(): Boolean {
         val panel = panelBox().bounds() ?: return false
@@ -61,7 +61,14 @@ class FacePlacementZonePage : PanelPage(null) {
         return x.center.x in (panel.corner.x - 64)..panel.corner.x && x.center.y in panel.y..(panel.y + 64)
     }
 
-    fun helpColor(text: String) = dialog().getByText(exactly(text)).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
+    fun helpColor(text: String): CssColor.Rgba? {
+        val help = dialog().getByText(text, Locator.GetByTextOptions().setExact(true)).first()
+        val instruction = help.bounds() ?: return null
+        val image = imageBox() ?: return null
+        val numbers = dialog().getByText(Regex("^Position ").toPattern()).first().bounds() ?: return null
+        if (instruction.y < image.corner.y - 1 || numbers.y < instruction.corner.y - 1) return null
+        return colorOf(help, "color")
+    }
     fun saveColor() = colorOf(action(Action.SAVE), "background-color")
     fun outlined(a: Action) = action(a).css("borderTopWidth").removeSuffix("px").toDouble() > 0
     fun hasAction(a: Action) = action(a).isVisible && (a.icon == null || action(a).locator(a.icon).first().isVisible)
@@ -92,6 +99,13 @@ class FacePlacementZonePage : PanelPage(null) {
             grips().all().mapNotNull { it.bounds()?.center }, label)
     }
 
+    fun ovalOutline(): Boolean {
+        val oval = ovals().first()
+        if (oval.evaluate(OVAL) != true) return false
+        return if (oval.svg()) colorOf(oval, "stroke").a > 0
+        else SIDES.all { colorOf(oval, "border-$it-color").a > 0 }
+    }
+
     fun colors(): Colors {
         val rect = frames().first()
         val oval = ovals().first()
@@ -100,7 +114,7 @@ class FacePlacementZonePage : PanelPage(null) {
         val alpha = fill.a / 255.0 * rect.css("opacity").toDouble() * (if (rect.svg()) rect.css("fillOpacity").toDouble() else 1.0)
         return Colors(effectiveBackground(photo()), line(rect), fill, alpha,
             grips().all().map { colorOf(it, if (it.svg()) "fill" else "background-color") },
-            line(oval), if (oval.svg()) oval.css("strokeDasharray") != "none" else oval.css("borderTopStyle") == "dashed")
+            line(oval))
     }
 
     /** Chỉ nhận response của request phát sau thao tác, không lấy response cũ còn trên mạng. */
@@ -180,7 +194,23 @@ class FacePlacementZonePage : PanelPage(null) {
     private companion object {
         const val TITLE = "Face placement zone"
         const val PREVIEW = "/api/ai-services/faceid/preview"
-        val POLYGON = Regex("""(?im)undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
+        val POLYGON = Regex("""(?im)anchor point|consecutive frames|undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
+        val SIDES = listOf("top", "right", "bottom", "left")
+        const val OVAL = """e => {
+            const c=getComputedStyle(e);
+            for (let node=e; node; node=node.parentElement) {
+                if (+getComputedStyle(node).opacity === 0) return false;
+            }
+            if (e instanceof SVGEllipseElement) {
+                const dash=c.strokeDasharray.split(/[, ]+/).map(parseFloat);
+                return parseFloat(c.strokeWidth)>0 && +c.strokeOpacity>0 && c.stroke!=='none' &&
+                    dash[0]>0 && (dash.length===1 || dash[1]>0);
+            }
+            const corners=['TopLeft','TopRight','BottomLeft','BottomRight'];
+            const edges=['Top','Right','Bottom','Left'];
+            return corners.every(k=>c['border'+k+'Radius'].split(' ').every(v=>v==='50%')) &&
+                edges.every(k=>c['border'+k+'Style']==='dashed' && parseFloat(c['border'+k+'Width'])>0);
+        }"""
         const val INSIDE = """e => {
             const b=e.getBoundingClientRect();
             return b.width>0 && b.height>0 && b.left>=0 && b.top>=0 && b.right<=innerWidth && b.bottom<=innerHeight &&

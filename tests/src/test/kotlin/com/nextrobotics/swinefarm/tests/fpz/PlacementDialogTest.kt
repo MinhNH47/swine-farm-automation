@@ -40,7 +40,6 @@ class PlacementDialogTest : PlacementSupport() {
         assertTrue(near(colors.opacity, 0.15, 0.005), "Bước 3: độ mờ 0.15")
         assertTrue(colors.dots.size == 8 && colors.dots.all { it.matches("#00A6F4") }, "Bước 3: màu điểm kéo")
         assertColor("#FBBF24", colors.oval, "Bước 3: màu oval")
-        assertTrue(colors.dashed, "Bước 3: oval nét đứt")
         assertColor("#6A7282", zonePage.helpColor(HELP), "Bước 4: hướng dẫn")
         measured(4)
         for (a in Action.entries) {

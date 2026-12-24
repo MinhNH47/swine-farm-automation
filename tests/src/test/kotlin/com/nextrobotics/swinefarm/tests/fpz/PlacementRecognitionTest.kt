@@ -53,13 +53,13 @@ class PlacementRecognitionTest : PlacementSupport() {
         fun unchanged() = assertSame(baseline, keys(), "Bước 3: không có dòng mới ngoài vùng")
         val outside = requestAction("outside", listOf("Người A đã đồng ý thử, đứng nửa phải ngoài oval ít nhất 20 giây.",
             "Sau 20 giây ghi giờ bắt đầu đứng ngoài vào confirmed. Giữ vị trí tới tín hiệu inside."))
-        val end = Instant.now().plusSeconds(600)
+        val end = outside.issued.plusSeconds(600)
         var start: Instant? = null
         while (start == null && Instant.now() < end) {
             unchanged()
             start = checkpoints().await(outside, Duration.ofMillis(200))
         }
-        if (start == null || Instant.now() < start.plusSeconds(20)) blocked(2, "chưa xác nhận đủ 20 giây ngoài oval")
+        if (start == null || Instant.now() < start.plusSeconds(20) || Instant.now() < outside.issued.plusSeconds(20)) blocked(2, "chưa xác nhận đủ 20 giây ngoài oval")
         unchanged()
         assertSame(initial.keys, events(3).keys, "Bước 3: không thêm ID lượt ngoài vùng")
 
@@ -80,6 +80,10 @@ class PlacementRecognitionTest : PlacementSupport() {
         val event = (events(5) - initial.keys).values.singleOrNull()
         assertNotNull(event, "Bước 5: đúng một ID lượt mới")
         val time = event.time(LogField.TIME) ?: blocked(5, "không đọc được giờ lượt")
+        if (time.nano == 0 && time < entered && time.epochSecond == entered.epochSecond) {
+            blocked(5, "giờ server chỉ đến giây, không phân biệt được lượt trước và sau mốc vào trong cùng giây")
+        }
+        assertTrue(time in entered..deadline, "Bước 5: giờ lượt thuộc cửa sổ nhận diện")
         assertSame(listOf(person, TimeText.vietnamLines(time).last(), FaceVerificationPage.APPROVED), seen.key,
             "Bước 5: khớp người, giờ và Approved")
         assertTrue(event.text(LogField.PERSON) == person && isStatus(event.text(LogField.STATUS), FaceVerificationPage.APPROVED),

@@ -87,6 +87,7 @@ class FaceMobileTest : FaceRecordSupport() {
         batch.attach(SampleFiles.csv(files, csvName, listOf(FaceBatchPage.COLUMNS)))
         assertAll(
             { assertTrue(batch.waitForFile(csvName), "Bước 6: chọn được file") },
+            { assertPaint(FILE_ACCEPTED, batch.fileFrame(csvName), "Bước 6: ô $csvName") },
             { assertTrue(below(batch.templateBox(), batch.uploadBox()), "Bước 6: khối file mẫu nằm dưới khối tải lên") },
             { assertNoScroll(6) },
         )

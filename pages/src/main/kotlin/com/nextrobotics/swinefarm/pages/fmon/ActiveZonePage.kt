@@ -1,0 +1,69 @@
+package com.nextrobotics.swinefarm.pages.fmon
+
+import com.microsoft.playwright.Locator
+import com.microsoft.playwright.options.KeyboardModifier
+import com.microsoft.playwright.options.MouseButton
+import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
+import com.nextrobotics.swinefarm.pages.face.Point
+
+class ActiveZonePage : PanelPage(null) {
+    // Chỉ dùng phép đo ảnh và thao tác chuột độc lập với hình dạng vùng.
+    val photo = FacePlacementZonePage()
+    private fun modal() = page.locator("[role=dialog]:visible, div.fixed.inset-0:visible").last()
+    private fun action(text: String) = modal().button(exactly(text))
+    private fun vertices() = modal().locator("svg:not(.lucide) circle:visible")
+    private fun polygon() = modal().locator("polygon:visible").first()
+    fun count() = vertices().count()
+    fun shape() = polygon().takeIf { it.isVisible }?.getAttribute("points")
+    fun reload(path: String) = sentRequest(path) { click(NEW) }
+    fun centered() = modal().locator("img:visible").first().locator("xpath=ancestor::*[.//button][1]").evaluate(
+        """e=>{let b=e.getBoundingClientRect();return Math.abs(b.x+b.width/2-innerWidth/2)<8 &&
+        Math.abs(b.y+b.height/2-innerHeight/2)<8}"""
+    ) == true
+    fun darkOverlay() = modal().evaluate(
+        """e=>{for(let p=e;p;p=p.parentElement){let s=getComputedStyle(p);
+            if(s.position=='fixed' && /^rgba?\(0, 0, 0[,)]/.test(s.backgroundColor) && s.backgroundColor!='rgba(0, 0, 0, 0)')return true}
+            return false}"""
+    ) == true
+    fun edgesFollowVertices() = polygon().evaluate(
+        """e=>{
+            const dots = [...e.ownerSVGElement.querySelectorAll('circle')];
+            if (dots.length !== 4 || e.points.length !== 4) return false;
+            return dots.every((dot,i)=>{
+                const box=dot.getBoundingClientRect(), p=e.points.getItem(i).matrixTransform(e.getScreenCTM());
+                return Math.abs(box.x+box.width/2-p.x)<=2 && Math.abs(box.y+box.height/2-p.y)<=2;
+            });
+        }"""
+    ) == true
+
+    fun click(text: String) = action(text).click()
+    fun state(text: String) = stateOf(action(text))
+    fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
+        action(SAVE).locator("svg.lucide-save").isVisible
+    fun title(code: String) = modal().getByText(exactly("Active zone")).isVisible &&
+        modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
+    fun frames() = modal().locator("input[type=number]").inputValue()
+    fun anchor() = shownValue(modal().locator("select"))
+    fun stroke() = colorOf(polygon(), "stroke")
+    fun fill() = colorOf(polygon(), "fill")
+    fun opacity() = polygon().evaluate("e=>+getComputedStyle(e).fillOpacity") as Number
+    fun vertexColors() = vertices().all().map { colorOf(it, "fill") }
+    fun background() = effectiveBackground(modal().locator("img:visible").first())
+    fun point(x: Double, y: Double) = photo.imageBox()?.let { Point(it.x + it.w * x, it.y + it.h * y) }
+    fun add(point: Point) = page.mouse().click(point.x, point.y)
+    fun center(i: Int) = vertices().nth(i).boundingBox().let { Point(it.x + it.width / 2, it.y + it.height / 2) }
+    fun remove(i: Int, alt: Boolean) {
+        val options = Locator.ClickOptions()
+        if (alt) options.setModifiers(listOf(KeyboardModifier.ALT)) else options.setButton(MouseButton.RIGHT)
+        vertices().nth(i).click(options)
+    }
+
+    companion object {
+        const val CLEAR = "Clear zone"
+        const val SAVE = "Save zone"
+        const val UNDO = "Undo point"
+        const val NEW = "New frame"
+        const val CLOSE = "Close"
+    }
+}

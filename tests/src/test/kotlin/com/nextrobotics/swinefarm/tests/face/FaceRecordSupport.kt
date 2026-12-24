@@ -272,6 +272,8 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     )
 
     protected companion object {
+        /** Nền, chữ, viền của ô đã nhận file. */
+        val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
         const val EMPLOYEE = "Employee"
         const val READY = "Ready"
         /** Vị trí ô trong bảng xem trước: dòng, User ID, họ tên, vai trò, cổng, mô tả, file ảnh, xem trước, trạng thái, lỗi. */

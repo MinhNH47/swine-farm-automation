@@ -1,0 +1,85 @@
+# Review TCSEC_001_007
+Commit: b561b93 (nền 1486aaa, code 8590136 và b4bec3d) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
+
+Phạm vi: TCSEC_001, 002, 003, 005. Đã đọc `Testcases!A568:I574` trên sheet live và Review UI v2 tab 02, 03 (LOG-LOGIN, USER-LIST), 05, 06. R1–R6 cần xử lý trước khi chạy trên QA. R7–R10 có thể sửa cùng lượt.
+
+## Kết quả chạy
+Chưa chạy ca nào trên web và chưa gửi request nào tới QA. Kết luận dựa trên code, sheet, bài offline và dry-run.
+
+| Lệnh | Kết quả |
+|---|---|
+| `git diff --check 1486aaa b561b93` | Đạt |
+| `:tests:compileTestKotlin` | Đạt (lấy từ build cache) |
+| `SecurityHelperOfflineTest`, `SecretCaseMatchingTest` | 5/5 và 3/3 đạt |
+| Dry-run `*tests.security*` | 12 bài: 4 mã TCSEC, mỗi mã một lần, và 8 bài offline |
+| Dry-run toàn dự án | 507 bài, 479 mã, không trùng. TCROLE 13, TCFACE 46, TCUSER 15, TCLOG 30, TCPIG 25, khớp bàn giao |
+| `:tests:secretScan` | Đạt |
+
+| TC_ID | Lần 1 | Lần 2 | Lần 3 | Ghi chú |
+|---|---|---|---|---|
+| 001, 002, 003, 005 | Chưa chạy | Chưa chạy | Chưa chạy | Chỉ dry-run |
+
+## Lỗi
+Đường dẫn file test tính từ `tests/src/test/kotlin/com/nextrobotics/swinefarm/tests/`.
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R1 | Cao | Luồng | `security/TokenPermissionTest.kt:157-166`; `UserApiClient.kt:15-22` | Request tạo System Admin được gửi khi chưa chắc xóa được. `createAdmin` chỉ kiểm `SF_TCSEC_REMOVE_USER_PATH` có giá trị. Dạng đường dẫn tới lúc xóa mới được kiểm, và `require` ném `IllegalArgumentException` mà `readForRestore` không bắt. Việc API có trả mã tài khoản cũng không được kiểm trước ở bước 2. Trái PB-082. | (a) Điền `DELETE /api/users/{userId}` theo thói quen của 5 khóa còn lại. (b) `GET /api/users` không trả `id`, `userId` (tab 05 không liệt kê trường này): bước 1 Blocked nhưng bước 2 vẫn gửi. Web nhận nhầm thì tài khoản System Admin ở lại QA. Web trả 403 thì cấu hình sai không lộ ra. | Trước khi gửi, kiểm dạng đường dẫn và kiểm danh sách hiện tại có mã tài khoản. Thiếu một trong hai thì Blocked bước 2. |
+| R2 | Trung bình | Luồng | `security/TokenPermissionTest.kt:46-50, 119-130`; `PigCountingSpec.kt:44-47` | Dọn phiên chỉ dựa vào mã lô trong danh sách, bỏ qua mã phiên trong response của POST. Không thấy mã lô thì coi là sạch. Thấy dòng nhưng thiếu `sessionId` thì cả danh sách thành null và không phiên nào được hủy. `stopTime` khác kiểu chuỗi cũng bị coi là đang chạy, trái PLAYBOOK dòng 214. | (a) Web nhận token sửa, trả 2xx, lưu mã lô khác chuỗi đã gửi: bước 3 Fail, nhưng phần trả lại và bước 6 đều đạt trong khi phiên vẫn chạy. (b) Tab 05 ghi Session ID sinh lúc kết thúc phiên, nên phiên đang chạy có thể chưa có mã: báo lỗi nhưng không hủy được. | Nhận 2xx thì lấy mã phiên từ response để hủy. 2xx mà không tìm thấy phiên thì báo cần kiểm tay. Hỏi dev trường mã của phiên đang chạy. Chỉ coi `stopTime` là JSON null là đang chạy. |
+| R3 | Trung bình | Luồng | `security/TokenPermissionTest.kt:46, 123-130, 143-146, 148, 161-166` | Phần trả lại chỉ đọc một lần, không chờ. Request hết giờ ở client vẫn có thể được web xử lý sau lần đọc này. Web mất kết nối ngắn lúc dọn cũng không được thử lại. `RolePermissionSupport.restorePermissions` đã có vòng chờ cho tình huống này. | Request nâng quyền hết 10 giây ở client. Teardown đọc thấy Operator nên không gửi request trả quyền, sau đó web ghi xong và tài khoản thành System Admin. Tương tự với tạo tài khoản và tạo phiên. | Ghi lại request không có response. Khi đó teardown theo dõi trong một khoảng có hạn, thấy dữ liệu đổi thì trả lại rồi đọc lại. Lỗi đọc trong khoảng này thì thử tiếp. |
+| R4 | Trung bình | Logic | `security/TokenPermissionTest.kt:35, 79` | 002 kiểm `SF_OP_USER` thuộc nhóm Operator nhưng không kiểm `SF_FM_USER` thuộc Farm Manager. 001 không kiểm nhóm của `SF_OP_USER`. | `SF_FM_USER` là tài khoản Operator: 403 đến từ việc không có quyền thêm người dùng, bước 2 đạt sai và không kiểm được việc Farm Manager tạo System Admin. | Kiểm nhóm qua `accountOf` và `UserListSpec.roleKey` trước khi gửi, sai thì Blocked, như `RolePermissionTest.kt:350`. |
+| R5 | Trung bình | Logic | `security/InjectionTest.kt:80-84`; `support/BlockerTest.kt:144-160` | `settle` coi mạng yên khi đã 1 giây không có request mới, không chờ response. `searchFor` lại chỉ xét response đã về. | Tìm với chuỗi thử mất hơn 1 giây và bảng trống trong lúc tải: 0 dòng nên đạt, mã 500 về sau không được ghi nhận. Nếu bảng giữ dòng cũ thì ca Fail sai. | Trong `searchFor`, chờ số response (kể cả lỗi -1) của `apiPrefix` bằng số request đã phát, rồi mới đọc bảng và mã lỗi. Hết giờ thì Fail. |
+| R6 | Trung bình | Logic | `security/TokenPermissionTest.kt:40` | Token gốc không đọc được cả hai API thì ca Blocked, trong khi Expected bước 1 là 200. Đây là Blocked che Fail. | Web trả 401 hoặc 500 cho token Operator vừa đăng nhập: báo cáo ghi Blocked, không có Fail bước 1. | Vẫn assert bước 1 bằng 200 để ra Fail. Chỉ đánh dấu bước 2–6 là chưa kết luận được. Giữ 200 tới khi Q78 được chốt. |
+| R7 | Thấp | Logic | `security/InjectionTest.kt:37-39, 101-111` | Lượt gọi sạch trả danh sách rỗng thì bước 4, 5 vẫn đạt. Bước 3 không kiểm có camera nào gán `vehicle`. PB-083 ghi bảng rỗng không chứng minh được gì. | QA chưa có phiên đếm nào: bước 4 so 0 với 0 và đạt. | Danh sách sạch rỗng thì vẫn kiểm mã trả về, sau đó Blocked bước tương ứng. |
+| R8 | Thấp | Bảo mật | `support/AppTest.kt:92, 99`; `support/BlockerTest.kt:128`; `security/TokenPermissionTest.kt:75, 77, 84-85` | Đăng nhập lấy token, đọc nhóm quyền và danh sách tài khoản không truyền origin. Các request này theo redirect và theo cấu hình bỏ qua lỗi chứng chỉ. Request thử của TCSEC thì đã chặn redirect. | Web QA trả 307 sang máy khác cho `/api/auth/login`: body có mật khẩu được gửi theo. | Cho `tokenOf`, `userDirectory`, `permissionGroups` nhận origin tùy chọn, TCSEC truyền `qaOrigin()`. |
+| R9 | Thấp | Luồng | `docs/automation/handoff/TCSEC_007_ZAP.md:12, 15` | Hướng dẫn tắt AJAX Spider để tránh request ghi, nhưng chưa nhắc Spider thường cũng có tùy chọn gửi form POST, mặc định bật theo tài liệu ZAP. | Chạy Spider thường với cấu hình mặc định trên trang có form HTML. | Thêm bước tắt gửi form POST trong tùy chọn Spider và xác nhận trên bản ZAP sẽ dùng. |
+| R10 | Thấp | Luồng | `security/TokenPermissionTest.kt:19, 182` | Import `assertFalse` không dùng. Chuỗi "Edge Devices" viết lại dù đã có `EdgeDevicesPage.MENU_EN`. | Đọc file. | Xóa import, dùng hằng có sẵn. |
+
+## Đối chiếu với Testcases
+- Tên hàm, `@Tag`, tiền tố DisplayName của 4 ca khớp cột A. Tag `SecurityPermissionCase` khớp cột C.
+- 001: đủ 6 bước, đòi đúng 401. Token A giữ chữ ký, Token B giữ dấu chấm cuối, đúng cột G. Bước 1 giữ 200 theo I568.
+- 002: đủ 4 bước, đòi đúng 403. Bước 3 đọc bằng System Admin, bước 4 đăng nhập lại trên web và chờ sidebar tải xong.
+- 003: đủ 5 bước. `hasPasswordOrHash` ở bước 3 vẫn bắt chuỗi hex dài. TCLOG_025 dùng cùng phép kiểm và đã Pass trên web, nên chưa có căn cứ coi là Fail sai.
+- 005: đủ 5 bước, chỉ gửi GET và gõ vào ô tìm. Phần còn hở nêu ở R5, R7.
+- 004, 006 chờ `tcppe` gộp, 007 chờ Q66. Bàn giao ghi đúng là chưa viết, không có hàm rỗng.
+
+## Token, mật khẩu, địa chỉ
+- Không thấy token, mật khẩu trong log, thông báo assertion, DisplayName hay tài liệu của diff. Log Token A chỉ ghi cách sửa. `ApiCall.toString` không in body, `BaseApiClient` chỉ nêu method và path khi lỗi mạng.
+- Cả 4 ca tắt ảnh, video, trace qua `UserTestSupport.captureSessionArtifacts`.
+- 7 khóa mới trong `.env.example` để trống. Diff không thêm địa chỉ nội bộ.
+- Thiếu hoặc sai `SF_CAM_QA_ORIGIN` thì `serverUrl` là null nên không có request kiểm kết nối, sau đó `qaOrigin()` cho Blocked.
+
+## Hồi quy phần chuyển hàm
+Không thấy hồi quy trong code. Chưa kiểm bằng lượt chạy web.
+
+| Phần | Kết quả đối chiếu với 1486aaa |
+|---|---|
+| `independently`, `confirmedCall`, `readForRestore`, `permissionGroups` | Thân hàm giống hệt bản cũ ở `RoleTestSupport`. Bản riêng của `PermissionGroupsTest` (TCUSER) có cùng assertion và thông báo |
+| `requireDefaultPermissions`, `DefaultPermissions` | Cùng bảng quyền, cùng phép so, cùng thông báo Blocked. Nơi gọi: `RoleApiTest`, `RoleScreenTest`, `RolePermissionSupport`, `SecurityTestSupport` |
+| `settle` | Giữ thứ tự và thời hạn 1,5 giây. Lần chờ đầu chuyển từ `navBar` sang `view`, hai page cùng một tab ở TCFACE. Nơi gọi: `FaceLogTest`, `FaceProfilesTest`. Điểm hở ở R5 có sẵn từ bản cũ |
+| `LoginResponseSpec.hasPasswordOrHash` | Bằng phép kiểm cũ cộng khóa tên đúng `hash`. Ảnh hưởng TCLOG_003, TCLOG_025 và hai file `InstallationApplicationTest`, `InstallationHttpsTest`. Các ca này sẽ Fail nếu phản hồi có khóa `hash`. Cần để ý ở lượt web kế tiếp |
+| `ConfiguredApiClient`, `FaceApiClient` | Tham số origin mặc định null nên nơi gọi cũ giữ hành vi. `profiles(offset)` gửi cùng query |
+
+## Tài liệu bàn giao
+Số dòng của 4 ca, số khóa cấu hình, số bài dry-run và danh sách file khớp code. Review UI v2 tab 06 không có dòng mới sau 188. Sau khi sửa, cập nhật cột hoàn nguyên của 001, 002 theo R1–R3 và câu về Blocked ở mục "001 · bước 1" theo R6.
+
+## Phân loại TC lỗi
+| TC_ID | Topic code phân loại | Review xác nhận / phân loại lại | Lý do |
+|---|---|---|---|
+| — | — | — | Chưa chạy trên web nên chưa có ca lỗi |
+
+## Giới hạn của lượt review
+- Chưa chạy web, chưa gọi API, chưa quét ZAP. Chưa xác nhận được locator, thời gian tải bảng, schema thật của `/api/users` và `/api/pig-counting/sessions`.
+- Các kịch bản hỏng ở R1–R8 suy ra từ đọc code, chưa tái hiện bằng lượt chạy.
+- Mặc định của Spider ở R9 lấy theo tài liệu ZAP, chưa kiểm trên bản cài.
+
+## Cần chốt
+- Q78: bước 1 của 001 là 200 hay 403. Q65: khóa `cpf_user`. Q66: cách chạy ZAP. Q51: lịch chạy trên QA.
+- Hỏi dev: `GET /api/users` có trả mã tài khoản không, và phiên đếm đang chạy có `sessionId` không.
+
+## Đề xuất thêm vào PLAYBOOK
+- Kiểm đủ điều kiện dọn (dạng request, có mã bản ghi) trước khi gửi request có thể ghi, không đợi tới lúc dọn.
+- Kiểm "không có lỗi máy chủ" thì chờ mọi request đã phát có response rồi mới kết luận.
+
+## Việc tiếp theo cho agent code
+Sửa R1 trước, rồi R2–R6. R7–R10 làm cùng lượt nếu được. Thêm bài offline cho phần kiểm đường dẫn xóa và phần nhận diện phiên. Cập nhật bàn giao và gửi hash mới để review lượt 2.

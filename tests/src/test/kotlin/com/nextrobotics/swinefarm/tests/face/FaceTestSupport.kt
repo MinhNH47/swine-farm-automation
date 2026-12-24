@@ -201,8 +201,14 @@ abstract class FaceTestSupport : AccessTestSupport() {
         }
     }
 
-    /** Mở lại trang bằng System Admin, không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     private fun reopen(camera: FaceCamera) {
+        reopenAsAdmin()
+        assertTrue(verification.waitForSetup(OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
+        assertTrue(showCamera(camera), "Trả lại: chọn lại camera của fixture")
+    }
+
+    /** Mở lại trang bằng System Admin, không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
+    protected fun reopenAsAdmin() {
         face.setViewport(1440, 900)
         face.navigate(FaceAccessPage.PATH)
         val signedOut = !face.waitForTitle(FaceAccessPage.TITLE_EN, OPEN_LIMIT)
@@ -211,9 +217,14 @@ abstract class FaceTestSupport : AccessTestSupport() {
             loginAs()
             sessionRole = Role.SYSTEM_ADMIN
             face.navigate(FaceAccessPage.PATH)
+            assertTrue(face.waitForTitle(FaceAccessPage.TITLE_EN, OPEN_LIMIT), "Trả lại: mở lại trang bằng System Admin")
         }
-        assertTrue(verification.waitForSetup(OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
-        assertTrue(showCamera(camera), "Trả lại: chọn lại camera của fixture")
+    }
+
+    /** Ca cần người đứng trước camera, phối hợp qua tệp ready/confirmed. */
+    protected fun requirePeople() {
+        if (!EnvConfig.boolean("SF_TCFACE_PEOPLE_READY", false)) blocked(1, "cần người test đứng trước camera (SF_TCFACE_PEOPLE_READY=true)")
+        requireConfig(checkpointKey)
     }
 
     protected companion object {

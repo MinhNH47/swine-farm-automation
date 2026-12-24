@@ -7,14 +7,13 @@ import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.ControlState
 import com.nextrobotics.swinefarm.pages.common.Frame
-import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.SentRequest
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
 
 /** Tab Face Verification: chọn camera, pipeline, khung trực tiếp và nhận dạng gần đây. */
-class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
+class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
 
     enum class Panel(val en: String) {
         SETUP("VERIFICATION SETUP"),
@@ -40,9 +39,6 @@ class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
     }
 
     data class Live(val background: CssColor.Rgba, val label: Paint?, val labelAtTopLeft: Boolean, val codeAtBottomLeft: Boolean)
-
-    /** Vị trí hình bầu dục theo tỉ lệ khung video, từ 0 đến 1. */
-    data class Guide(val stroke: CssColor.Rgba, val x: Double, val y: Double, val width: Double, val height: Double)
 
     /** Trạng thái 2 nút pipeline ghi theo từng khung hình của trình duyệt. */
     data class Moment(val startEnabled: Boolean, val stopEnabled: Boolean, val loading: Boolean)
@@ -123,43 +119,15 @@ class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
 
     // ── Khung trực tiếp ───────────────────────────────────────────────────────
 
-    /** Video đã giải mã khung hình và thời gian phát tăng; chỉ có thẻ video hoặc ảnh tĩnh là chưa đủ. */
-    fun waitForLiveVideo(timeoutMs: Number): Boolean {
-        var first: Double? = null
-        return waitUntil(timeoutMs) {
-            val video = results().locator("video").first()
-            val position = if (video.isVisible) (video.evaluate(PLAYBACK_POSITION) as? Number)?.toDouble() else null
-            val start = first
-            when {
-                position == null -> false
-                start == null || position < start -> { first = position; false }
-                else -> position - start >= PLAYED_SECONDS
-            }
-        }
-    }
-
-    fun liveShowsCamera(code: String): Boolean = results().getByText(word(code)).filter(visible()).first().isVisible
-
     fun live(code: String): Live? {
-        val area = boxOf(screen()) ?: return null
-        val label = results().getByText(exactly(LIVE_LABEL)).first()
+        val frame = boxOf(screen()) ?: return null
+        val label = area().getByText(exactly(LIVE_LABEL)).first()
         val labelBox = boxOf(label)
         val codeBox = boxOf(screen().getByText(word(code)).last())
         return Live(
             effectiveBackground(screen()), if (label.isVisible) paintOf(label) else null,
-            labelBox != null && labelBox.x < area.x + area.width / 3 && labelBox.y < area.y + area.height / 3,
-            codeBox != null && codeBox.x < area.x + area.width / 3 && codeBox.y > area.y + area.height * 2 / 3,
-        )
-    }
-
-    fun guide(): Guide? {
-        val shape = screen().locator("ellipse:visible, [class*='rounded-[50%]']:visible, [class*='rounded-full'][class*='border']:visible").first()
-        val box = boxOf(shape) ?: return null
-        val area = boxOf(screen()) ?: return null
-        val isEllipse = shape.evaluate("e => e.tagName.toLowerCase() === 'ellipse'") == true
-        return Guide(
-            colorOf(shape, if (isEllipse) "stroke" else "border-top-color"),
-            (box.x - area.x) / area.width, (box.y - area.y) / area.height, box.width / area.width, box.height / area.height,
+            labelBox != null && labelBox.x < frame.x + frame.width / 3 && labelBox.y < frame.y + frame.height / 3,
+            codeBox != null && codeBox.x < frame.x + frame.width / 3 && codeBox.y > frame.y + frame.height * 2 / 3,
         )
     }
 
@@ -204,7 +172,7 @@ class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
 
     private fun setup(): Locator = panel(Panel.SETUP)
 
-    private fun results(): Locator = panel(Panel.RESULTS)
+    override fun area(): Locator = panel(Panel.RESULTS)
 
     private fun recent(): Locator = panel(Panel.RECENT)
 
@@ -213,9 +181,6 @@ class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
     private fun buttonLocator(button: Button): Locator = setup().button(button.text)
 
     private fun running(): Locator = setup().locator("div[class*='bg-green-50']:visible").first()
-
-    /** Khung nền tối chứa video, nhãn và hình bầu dục. */
-    private fun screen(): Locator = results().locator("[class*='bg-gray-900']:visible").first()
 
     private fun refreshButton(): Locator = title(Panel.RECENT).locator("xpath=ancestor::*[.//button][1]")
         .locator("button:has(svg[class*='lucide-refresh'], svg[class*='lucide-rotate'])").first()
@@ -232,11 +197,7 @@ class FaceVerificationPage(tab: Page? = null) : PanelPage(tab) {
             "Pick a camera, start the pipeline", "Place the face in the guide",
             "The pipeline recognises by itself", "See the result under Recent recognitions",
         )
-        private const val PLAYED_SECONDS = 0.3
         private val CLOCK = Pattern.compile("^\\s*\\d{2}:\\d{2}:\\d{2}\\s*$")
-        private const val PLAYBACK_POSITION = """video =>
-            video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && !video.paused && !video.error &&
-                video.getVideoPlaybackQuality().totalVideoFrames > 0 ? video.currentTime : null"""
         private const val WATCH_PIPELINE = """(root, names) => {
             const watch = window.__sfFacePipeline = { active: true, moments: [], lines: new Set() };
             const find = name => [...root.querySelectorAll('button')].find(b => b.innerText.trim().toLowerCase() === name.toLowerCase());

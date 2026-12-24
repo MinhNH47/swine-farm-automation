@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.tests.face
 
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,11 +29,6 @@ abstract class FacePassSupport : FaceTestSupport() {
 
     /** [entered] là lúc người bước vào, [key] là lượt mới duy nhất, giống nhau ở mọi màn hình. */
     protected class Arrival(val entered: Instant, val key: List<String>)
-
-    protected fun requirePeople() {
-        if (!EnvConfig.boolean("SF_TCFACE_PEOPLE_READY", false)) blocked(1, "cần người test đứng trước camera (SF_TCFACE_PEOPLE_READY=true)")
-        requireConfig(checkpointKey)
-    }
 
     /** Camera QA có pipeline đang chạy; test tự bật nếu cần và trả về trạng thái đầu. */
     protected fun runningCamera(): FaceCamera {

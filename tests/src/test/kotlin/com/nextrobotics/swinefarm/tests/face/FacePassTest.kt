@@ -41,7 +41,7 @@ class FacePassTest : FacePassSupport() {
         openModule()
         chooseCamera(camera)
         assertTrue(verification.waitForLiveVideo(OPEN_LIMIT), "Bước 1: khung video phát luồng trong 10 giây")
-        assertTrue(verification.liveShowsCamera(camera.code), "Bước 1: luồng của camera đã chọn")
+        assertTrue(verification.showsCamera(camera.code), "Bước 1: luồng của camera đã chọn")
         val live = verification.live(camera.code)
         assertNotNull(live, "Bước 2: có khung video")
         val label = live.label

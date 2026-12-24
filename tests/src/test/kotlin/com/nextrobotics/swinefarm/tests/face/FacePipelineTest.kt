@@ -153,7 +153,7 @@ class FacePipelineTest : FaceTestSupport() {
         boxes(1)
         chooseCamera(camera, 2)
         assertTrue(verification.waitForLiveVideo(OPEN_LIMIT), "Bước 2: khung trực tiếp phát video")
-        assertTrue(verification.liveShowsCamera(camera.code), "Bước 2: khung trực tiếp của camera đã chọn")
+        assertTrue(verification.showsCamera(camera.code), "Bước 2: khung trực tiếp của camera đã chọn")
         val refresh = verification.refresh(FaceApiClient.ACCESS_LOG)
         assertEquals(200, refresh?.status, "Bước 3: danh sách gần đây tải lại, không báo lỗi quyền")
         Button.entries.forEach { assertNotUsable(it, 4) }

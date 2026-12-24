@@ -203,7 +203,7 @@ class FaceVerificationTest : FaceTestSupport() {
         verification.choose(Select.CAMERA, camera.option)
         assertEquals(camera.option, verification.selected(Select.CAMERA), "Bước 5: ô Camera hiện camera đã chọn")
         assertTrue(verification.waitForLiveVideo(OPEN_LIMIT), "Bước 5: khung trực tiếp phát video")
-        assertTrue(verification.liveShowsCamera(camera.code), "Bước 5: khung trực tiếp ghi mã camera đã chọn")
+        assertTrue(verification.showsCamera(camera.code), "Bước 5: khung trực tiếp ghi mã camera đã chọn")
         val other = zones.firstOrNull { it != camera.zone } ?: blocked(6, "cần ít nhất 2 khu vực")
         verification.choose(Select.ZONE, other)
         assertTrue(face.waitUntil { verification.selected(Select.CAMERA) == FaceVerificationPage.NO_CAMERA }, "Bước 6: Camera về chưa chọn")

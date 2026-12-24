@@ -22,16 +22,10 @@ class FaceAccessPage(tab: Page? = null) : AccessModulePage(tab) {
         GATES("Active Gates", "#00A63E", "#F0FDF4"),
     }
 
-    data class TitleIcon(val color: CssColor.Rgba, val beforeTitle: Boolean)
-
     fun openTab(tab: Tab) = openTab(exactly(tab.en))
 
     /** Icon vân tay cạnh tiêu đề. */
-    fun titleIcon(): TitleIcon? {
-        val icon = heading().locator("xpath=..").locator("svg[class*='lucide-fingerprint']").first()
-        val position = shownBox(icon) ?: return null
-        return TitleIcon(colorOf(icon, "color"), position.x + position.width <= (shownBox(heading())?.x ?: 0.0) + 1)
-    }
+    fun titleIcon(): TitleIcon? = titleIcon("lucide-fingerprint")
 
     fun title(): String = heading().innerText().trim()
 

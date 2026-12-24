@@ -22,14 +22,13 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
-import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import com.nextrobotics.swinefarm.tests.support.PipelineTestSupport
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 
 /** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
-abstract class VehicleTestSupport : AccessTestSupport() {
+abstract class VehicleTestSupport : PipelineTestSupport() {
     override val startSecondsKey = "SF_TCVEH_START_SECONDS"
     override val checkpointKey = "SF_TCVEH_CHECKPOINT_DIR"
 
@@ -206,17 +205,8 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
     // ── Trả lại môi trường ────────────────────────────────────────────────────
 
-    /** Mở lại trang bằng System Admin để thao tác trả lại không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     protected fun reopenGate(gate: Gate) {
-        vehicle.setViewport(1440, 900)
-        vehicle.navigate(VehicleAccessPage.PATH)
-        val signedOut = !vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT)
-        if (signedOut || sessionRole != Role.SYSTEM_ADMIN) {
-            if (!signedOut) navBar.logout()
-            loginAs()
-            sessionRole = Role.SYSTEM_ADMIN
-            vehicle.navigate(VehicleAccessPage.PATH)
-        }
+        reopenAsAdmin(vehicle, VehicleAccessPage.PATH, VehicleAccessPage.TITLE_EN)
         assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Trả lại: mở lại khối thiết lập")
         assertTrue(showZone(gate), "Trả lại: danh sách camera của khu vực")
     }
@@ -241,21 +231,11 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         }
     }
 
-    /**
-     * Tắt pipeline do test bật. Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy.
-     * Pipeline đang khởi động vẫn trả "chưa chạy", nên theo dõi tới hết thời gian khởi động của lệnh bật cuối.
-     * Trạng thái lạ cũng phải bấm tắt, rồi mới báo lỗi nếu API vẫn chưa ghi đã dừng.
-     */
-    protected fun keepStopped(gate: Gate) = onTeardown("pipeline của khu vực dừng") {
-        fun active() = !allStopped(gate)
-        if (active() || vehicle.waitUntil(startRemaining()) { active() }) {
-            reopenGate(gate)
-            assertTrue(vehicle.waitUntil(startLimit()) { !active() || this.gate.stopZone()?.enabled == true }, "Trả lại: nút tắt pipeline bấm được")
-            if (active()) this.gate.pressStopZone()
-            assertTrue(vehicle.waitUntil(startLimit()) { !active() }, "Trả lại: pipeline dừng")
-            assertFalse(vehicle.waitUntil(startRemaining().coerceAtLeast(STOP_STABLE)) { active() }, "Trả lại: pipeline tự chạy lại sau khi tắt")
-        }
-    }
+    /** Chỉ gọi sau khi [gateOf] xác nhận khu vực chưa chạy. */
+    protected fun keepStopped(gate: Gate) = stopOnTeardown(
+        "pipeline của khu vực dừng", active = { !allStopped(gate) }, reopen = { reopenGate(gate) },
+        stopReady = { this.gate.stopZone()?.enabled == true }, pressStop = { this.gate.pressStopZone() },
+    )
 
     protected fun waitRunning(camera: String, running: Boolean, step: Int): Boolean =
         vehicle.waitUntil(startLimit()) { pipeline(camera, step) == if (running) PipelineState.RUNNING else PipelineState.STOPPED }
@@ -292,6 +272,5 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         val INVALID_NUMBERS = listOf("0", "-5", "12.5", "abc", "@#", "")
         val AMBER_TAG = listOf("#FEF3C6", "#973C00", "#FEE685")
         const val FADED = 0.6
-        private const val STOP_STABLE = 3_000L
     }
 }

@@ -10,25 +10,17 @@ import java.time.LocalDate
 object MonitoringSpec {
     class Entry(val id: String, val at: Instant, val camera: String, val person: String, val type: String, val result: String)
 
-    private fun fields(names: String, count: Int) =
-        names.split('|').takeIf { it.size == count && it.distinct().size == count && it.none(String::isBlank) }
+    private fun fields(names: String, count: Int) = fieldNames(names, count)?.takeIf { it.distinct().size == count }
 
-    private fun data(response: ApiResult) = response.json?.takeIf { it.isJsonObject }?.asJsonObject?.let {
-        it.objectAt("data") ?: it
-    }
-
-    fun summary(response: ApiResult, names: String): List<Int>? {
-        val obj = data(response) ?: return null
-        return fields(names, 4)?.map { obj.get(it)?.toString()?.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return null }
-    }
+    fun summary(response: ApiResult, names: String): List<Int>? = response.counts(names, 4)
 
     fun vertices(response: ApiResult, key: String): Int? =
-        data(response)?.get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.size()
+        response.payload()?.get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.size()
 
     fun entries(response: ApiResult, names: String): List<Entry>? {
         val keys = fields(names, 7) ?: return null
         val root = response.json ?: return null
-        val holder = data(response) ?: root
+        val holder = response.payload() ?: root
         val array = when {
             holder.isJsonArray -> holder.asJsonArray
             holder.isJsonObject -> holder.asJsonObject.entrySet().singleOrNull { it.value.isJsonArray }?.value?.asJsonArray

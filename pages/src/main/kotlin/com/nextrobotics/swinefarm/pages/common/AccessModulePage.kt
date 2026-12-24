@@ -16,6 +16,9 @@ abstract class AccessModulePage(tab: Page?) : PanelPage(tab) {
         val iconOnRight: Boolean, val iconOnTop: Boolean, val labelColor: CssColor.Rgba, val position: BoundingBox?,
     )
 
+    /** Icon cạnh tiêu đề trang. */
+    data class TitleIcon(val color: CssColor.Rgba, val beforeTitle: Boolean)
+
     fun waitForTitle(title: String, timeoutMs: Number): Boolean =
         appears(page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1).setName(title).setExact(true)), timeoutMs)
 
@@ -60,6 +63,18 @@ abstract class AccessModulePage(tab: Page?) : PanelPage(tab) {
 
     /** Nhãn của các ô nhập đang hiện. */
     fun fieldLabels(): List<String> = content().locator("label:visible").allInnerTexts().map { it.trim().trimEnd('*').trim() }
+
+    /** Nhãn của mọi box theo thứ tự trên trang; box không có nhãn trong [known] trả chuỗi rỗng. */
+    protected fun boxLabels(known: List<String>): List<String> = (boxLabel(known.first()).evaluate(
+        "e => Array.from(e.closest('[class*=rounded]').parentElement.children).filter(c => c.offsetWidth).map(c => c.innerText.trim())",
+    ) as List<*>).map { it.toString().lineSequence().firstOrNull { line -> line in known }.orEmpty() }
+
+    /** Icon có lớp bắt đầu bằng [name] trong khối tiêu đề; null khi không hiện. */
+    protected fun titleIcon(name: String): TitleIcon? {
+        val icon = heading().locator("xpath=..").locator("svg[class*='$name']").first()
+        val position = shownBox(icon) ?: return null
+        return TitleIcon(colorOf(icon, "color"), position.x + position.width <= (shownBox(heading())?.x ?: 0.0) + 1)
+    }
 
     protected fun heading(): Locator = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1)).first()
 

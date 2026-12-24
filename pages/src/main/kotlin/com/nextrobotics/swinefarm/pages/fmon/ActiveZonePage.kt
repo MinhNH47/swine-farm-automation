@@ -7,9 +7,10 @@ import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
 
-class ActiveZonePage : PanelPage(null) {
+/** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]: "Active zone" của Face Monitoring, "Work zone" của PPE. */
+class ActiveZonePage(private val name: String = "Active zone") : PanelPage(null) {
     // Chỉ dùng phép đo ảnh và thao tác chuột độc lập với hình dạng vùng.
-    val photo = FacePlacementZonePage()
+    val photo = FacePlacementZonePage(name)
     private fun modal() = page.locator("[role=dialog]:visible, div.fixed.inset-0:visible").last()
     private fun action(text: String) = modal().button(exactly(text))
     private fun vertices() = modal().locator("svg:not(.lucide) circle:visible")
@@ -41,7 +42,7 @@ class ActiveZonePage : PanelPage(null) {
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
         action(SAVE).locator("svg.lucide-save").isVisible
-    fun title(code: String) = modal().getByText(exactly("Active zone")).isVisible &&
+    fun title(code: String) = modal().getByText(exactly(name)).isVisible &&
         modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
     fun frames() = modal().locator("input[type=number]").inputValue()
     fun anchor() = shownValue(modal().locator("select"))

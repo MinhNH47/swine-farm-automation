@@ -46,7 +46,7 @@ abstract class AccessLogPage(tab: Page?) : PanelPage(tab) {
 
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
-    fun headers(): List<String> = headerCells().allInnerTexts().map(String::trim)
+    open fun headers(): List<String> = headerCells().allInnerTexts().map(String::trim)
 
     fun headerStyles(): List<HeaderStyle> = headerCells().all().map { HeaderStyle(effectiveBackground(it), colorOf(it, "color")) }
 

@@ -206,3 +206,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-082] Kiểm page object bằng `onMarkup` (trình duyệt ngắt mạng, HTML tự viết) để bắt lỗi XPath, đọc sai dòng, thiếu phần tử trước khi có web. Kết quả đạt chỉ chứng minh cách đọc đúng với HTML đó, không thay cho đối chiếu DOM thật.
 - [PB-083] Trả lại cấu hình bằng JSON gốc đã đọc trước test, nhưng quyết định "đã đổi hay chưa" bằng dữ liệu đã đọc theo trường. So cả JSON thì trường thời gian làm bước trả lại báo sai. Phạm vi TCPPE_010, 011, 014–016.
 - [PB-084] Thử request lưu bị cấm (403) bằng nội dung hợp lệ gần giống bản gốc, không gửi danh sách rỗng: nếu API lỡ nhận thì không mất cấu hình đang dùng mà vẫn thấy được thay đổi. Phạm vi TCPPE_016.
+- [PB-085] Trước khi xóa trên dữ liệu dùng chung, xác nhận đúng 1 hàng và 1 nút khớp, không khớp thì không bấm. Khối nhỏ nhất có nút có thể là cả danh sách khi hàng cần tìm thiếu nút. Phạm vi TCPPE_013, 014. Rút ra từ review ngày 25/12/2026.
+- [PB-086] Khóa cấu hình chứa nhiều phần thì kiểm số phần trước khi dùng (devParts). Dùng first, last hoặc getOrNull khi thiếu phần sẽ đạt nhầm hoặc bỏ qua im lặng. Phạm vi TCPPE_005, 010, 012, 015, 018. Rút ra từ review ngày 25/12/2026.
+- [PB-087] Expected ghi "không có X" thì kiểm riêng X, không để phụ thuộc chữ chờ dev. Phạm vi TCPPE_017. Rút ra từ review ngày 25/12/2026.
+- [PB-088] Response chứa cấu hình của nhiều dịch vụ (vùng PPE và vùng đếm heo trong /roi) thì lúc trả lại chỉ thay phần của mình trên bản đọc mới nhất. Phạm vi TCPPE_010, 011, 016. Rút ra từ review ngày 25/12/2026.

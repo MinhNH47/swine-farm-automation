@@ -254,5 +254,5 @@ Code 6d5f3f1, review vòng 2 06fbf05 Đạt offline. Dry-run nhóm 29 gồm 25 T
 
 ## TCPPE · 24/12/2026
 
-Nhánh tcppe nền 990741f (tcfmon). [Bàn giao](handoff/TCPPE_001_024.md) 24 mã: 23 đủ bước theo thiết kế, 020 partial vì cần hai môi trường. Kiểm offline 22/22, dry-run nhóm 42 và toàn dự án 488, secretScan đạt. Chưa chạy QA. Chờ dev cung cấp tên trường API, request lưu, bật pipeline, tải, xuất, camera riêng batch và video mẫu.
+Nhánh tcppe nền 990741f (tcfmon). [Bàn giao](handoff/TCPPE_001_024.md) 24 mã: 23 đủ bước theo thiết kế, 020 partial vì cần hai môi trường. Review vòng 1 e6dc9e6 Cần sửa, đã sửa R1–R13 tại cc6dca1, chờ review vòng 2. Kiểm offline 25/25, dry-run nhóm 45 và toàn dự án 491, secretScan đạt. Chưa chạy QA. Chờ dev cung cấp tên trường API, request lưu, bật pipeline, tải, xuất, camera riêng batch và video mẫu.
 Đã sửa FacePlacementZonePage để hộp Active zone của TCFMON và Work zone của PPE đo được ảnh.

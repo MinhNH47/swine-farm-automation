@@ -74,7 +74,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · review `REVIEW_TCFACE_001_046.md`. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Chưa |
 | TCFPZ · Face placement zone | `TCFPZ_001–012` | 12 | `tcfpz` nền 84e26f6 · [Bàn giao](handoff/TCFPZ_001_012.md) · 3 partial, 3/3 offline, dry-run 12/417, secretScan đạt, code `76d1262`, review `23c5f8c` Đạt offline. QA 24/12/2026 12:25 ICT · 0 Pass, 0 Fail, 12 Blocked. Camera FaceID riêng nhưng pipeline chung 9 camera, thiếu người thử và hợp đồng ghi | Chưa |
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 16 partial, 4/4 offline, dry-run 25 mã trên 29 bài package, 446 toàn bộ. QA chưa chạy. Code 6d5f3f1 đã sửa R1–R4, [review vòng 2](handoff/REVIEW_TCFMON_001_025.md) 06fbf05 Đạt offline, secretScan đạt | Chưa |
-| TCPPE · PPE Compliance | `TCPPE_001–024` | 24 | `tcppe` nền 990741f · [Bàn giao](handoff/TCPPE_001_024.md) · code `2e3684d`, 1 partial, 22/22 offline, dry-run 24 mã trên 42 bài package, 488 toàn bộ, secretScan đạt. QA chưa chạy. Chờ review | Chưa |
+| TCPPE · PPE Compliance | `TCPPE_001–024` | 24 | `tcppe` nền 990741f · [Bàn giao](handoff/TCPPE_001_024.md) · code `cc6dca1` đã sửa R1–R13 của [review vòng 1](handoff/REVIEW_TCPPE_001_024.md) `e6dc9e6`, 1 partial, 25/25 offline, dry-run 24 mã trên 45 bài package, 491 toàn bộ, secretScan đạt. QA chưa chạy. Chờ review vòng 2 | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 

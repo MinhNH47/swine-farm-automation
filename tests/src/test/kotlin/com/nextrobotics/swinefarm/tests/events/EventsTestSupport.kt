@@ -1,28 +1,27 @@
 package com.nextrobotics.swinefarm.tests.events
 
 import com.google.gson.JsonObject
-import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.MqttEventPublisher
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.api.spec.NavEventSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.EventFixtures
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
+import com.nextrobotics.swinefarm.tests.support.eventBlocked
+import com.nextrobotics.swinefarm.tests.support.eventConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
-import org.opentest4j.TestAbortedException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -33,14 +32,11 @@ abstract class EventsTestSupport : AppTest() {
     protected val detail = EventDetailPage()
     protected val layout = LayoutPage()
     override val captureSessionArtifacts = false
-    private var publisher: MqttEventPublisher? = null
-
-    protected data class CameraFixture(val id: String, val zone: String)
-    protected data class Seed(val marker: String, val camera: CameraFixture, val time: Instant)
+    private val fixtures = EventFixtures("TCEVT", events) { tokenOf() }
 
     @AfterEach
     fun disconnectEventsBroker() {
-        publisher?.close()
+        fixtures.close()
     }
 
     protected fun openList(step: Int, role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
@@ -55,7 +51,7 @@ abstract class EventsTestSupport : AppTest() {
     }
 
     protected fun config(step: Int, key: String, reason: String, default: String? = null): String =
-        EnvConfig.optional(key) ?: default ?: blocked(step, "$reason ($key)")
+        eventConfig(step, key, reason, default)
 
     protected fun <T : Any> requiredValue(value: T?, message: String): T {
         assertNotNull(value, message)
@@ -67,37 +63,18 @@ abstract class EventsTestSupport : AppTest() {
     }
 
     protected fun blocked(step: Int, reason: String): Nothing =
-        throw TestAbortedException("Blocked | Bước $step: $reason")
+        eventBlocked(step, reason)
 
     protected fun isolatedFeed(step: Int) = needs(
         step, EnvConfig.boolean("SF_TCEVT_ISOLATED_FEED", false),
         "Cần dev xác nhận đã dừng pipeline AI thật và dành nguồn event cho lượt này (SF_TCEVT_ISOLATED_FEED)",
     )
 
-    protected fun camera(step: Int, secondary: Boolean = false): CameraFixture {
-        checkRole(step, Role.SYSTEM_ADMIN)
-        val id = if (secondary) config(step, "SF_TCEVT_CAMERA_2_ID", "Cần camera thứ hai ở khu vực khác")
-            else config(step, "SF_CAMERA_ID", "Cần mã camera đã xác minh", "FaceID")
-        val list = CameraApiClient(tokenOf()).use { it.list() }
-        assertEquals(200, list.status, "Bước $step: GET danh sách camera")
-        val camera = CameraListSpec.cameras(list).singleOrNull { it.identity == id }
-            ?: blocked(step, "Cần camera fixture tồn tại duy nhất trong GET /api/cameras")
-        val zone = camera.zone?.takeIf(String::isNotBlank) ?: blocked(step, "Camera fixture phải có khu vực")
-        if (!secondary && id == "FaceID") needs(step, zone == "Office Area", "Camera FaceID phải thuộc Office Area")
-        return CameraFixture(id, zone)
-    }
+    protected fun camera(step: Int, secondary: Boolean = false): CameraFixture =
+        if (secondary) fixtures.camera(step, config(step, "SF_TCEVT_CAMERA_2_ID", "Cần camera thứ hai ở khu vực khác"))
+        else fixtures.camera(step)
 
-    protected fun broker(step: Int): MqttEventPublisher {
-        publisher?.let { return it }
-        config(step, "SF_MQTT_HOST", "Cần địa chỉ broker của môi trường test")
-        val mqtt = MqttEventPublisher.fromEnv()
-        if (!mqtt.probeConnection()) {
-            mqtt.close()
-            blocked(step, "MQTT CONNECT không thành công, cần broker đang nhận kết nối từ máy test")
-        }
-        publisher = mqtt
-        return mqtt
-    }
+    protected fun broker(step: Int): MqttEventPublisher = fixtures.broker(step)
 
     protected fun publish(
         step: Int,
@@ -107,24 +84,9 @@ abstract class EventsTestSupport : AppTest() {
         type: String = PPE,
         time: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS),
         note: String? = null,
-    ): Seed {
-        val marker = "TCEVT $description $runId"
-        val payload = EventPayload(type, severity, camera.id, camera.zone, marker, time.atZone(TimeText.VN_ZONE).toOffsetDateTime().toString(), note)
-        assertTrue(broker(step).publish(payload), "Bước $step: broker xác nhận MQTT publish")
-        return Seed(marker, camera, time)
-    }
+    ): Seed = fixtures.publish(step, description, camera, severity, type, time, note)
 
-    protected fun seededId(seed: Seed, step: Int, limit: Int = 50): String =
-        EventApiClient(tokenOf()).use { api ->
-            var id: String? = null
-            assertTrue(events.waitUntil(10_000) {
-                val result = api.list(limit)
-                id = NavEventSpec.find(result, seed.marker)?.id
-                    ?: EventResponseSpec.find(result, seed.marker)?.let(EventResponseSpec::id)
-                id != null
-            }, "Bước $step: event của lượt chạy xuất hiện trong API")
-            requiredValue(id, "Bước $step: mã event fixture")
-        }
+    protected fun seededId(seed: Seed, step: Int, limit: Int = 50): String = fixtures.seededId(seed, step, limit)
 
     protected fun expectRows(step: Int, vararg seeds: Seed) {
         seeds.forEach { assertTrue(events.waitForEvent(it.marker), "Bước $step: bảng có dòng ${it.marker}") }

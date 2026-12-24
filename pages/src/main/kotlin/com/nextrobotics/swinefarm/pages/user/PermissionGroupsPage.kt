@@ -112,7 +112,19 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     fun hasCloseButton(): Boolean = dialog().locator("button:has(svg.lucide-x)").isVisible
 
-    fun switches(): List<Switch> = dialog().getByRole(AriaRole.SWITCH).all().map {
+    fun dialogOpen(): Boolean = dialog().isVisible
+
+    /** Bấm công tắc có tên [name] như ở bảng quyền. */
+    fun toggle(name: String) {
+        val index = switches().withIndex().singleOrNull { it.value.name == name }?.index
+        checkNotNull(index) { "Hộp chỉnh sửa quyền không có đúng một công tắc \"$name\"" }
+        switchButtons().nth(index).click()
+    }
+
+    /** Bấm nút lưu, là nút cuối ở chân hộp. */
+    fun save() = footerButtons().last().click()
+
+    fun switches(): List<Switch> = switchButtons().all().map {
         Switch(
             it.locator("xpath=..").locator("p").first().innerText().trim(),
             it.getAttribute("aria-checked") == "true", effectiveBackground(it.locator("> span")),
@@ -128,7 +140,7 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     fun dialogNote(): String = dialogFooter().locator("p:has(svg.lucide-info)").innerText().trim()
 
-    fun dialogButtons(): List<String> = dialogFooter().getByRole(AriaRole.BUTTON).allInnerTexts().map(String::trim)
+    fun dialogButtons(): List<String> = footerButtons().allInnerTexts().map(String::trim)
 
     // ── Locator ───────────────────────────────────────────────────────────────
 
@@ -144,12 +156,18 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     private fun userManagement(): Locator = dialog().getByRole(AriaRole.RADIOGROUP)
 
+    private fun switchButtons(): Locator = dialog().getByRole(AriaRole.SWITCH)
+
     private fun dialogFooter(): Locator = dialog().locator("> div").last()
+
+    private fun footerButtons(): Locator = dialogFooter().getByRole(AriaRole.BUTTON)
 
     private fun iconOf(parent: Locator): Icon? = Icon.entries.firstOrNull { parent.locator(it.css).isVisible }
 
-    private companion object {
-        const val ALLOWED = "svg.lucide-circle-check-big"
-        const val DENIED = "svg.lucide-circle-x"
+    companion object {
+        /** Thứ tự thẻ nhóm và cột của bảng quyền. */
+        val GROUPS_EN = listOf("System Admin", "Farm Manager", "Pigpro", "Operator")
+        private const val ALLOWED = "svg.lucide-circle-check-big"
+        private const val DENIED = "svg.lucide-circle-x"
     }
 }

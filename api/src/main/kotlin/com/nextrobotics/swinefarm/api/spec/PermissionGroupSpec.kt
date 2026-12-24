@@ -18,5 +18,5 @@ object PermissionGroupSpec {
     const val USER_MANAGEMENT_NONE = "none"
     const val USER_MANAGEMENT_ADD = "add"
     const val USER_MANAGEMENT_ADD_DELETE = "addDelete"
-    private val KEYS = listOf("eventManage", "cameraManage", "userManagement", "roiManage", "registrationEdit", "registrationDelete")
+    val KEYS = listOf("eventManage", "cameraManage", "userManagement", "roiManage", "registrationEdit", "registrationDelete")
 }

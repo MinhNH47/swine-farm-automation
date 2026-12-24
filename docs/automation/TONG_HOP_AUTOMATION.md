@@ -74,6 +74,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · code `7232c08` · [review](handoff/REVIEW_TCFACE_001_046.md) Đạt lượt 6 `fc42190` cho `c7db0a6`, còn R29, R33 mức Thấp xem lại ở lần chạy 033 đầu tiên. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Có |
 | TCFPZ · Face placement zone | `TCFPZ_001–012` | 12 | `tcfpz` nền 84e26f6 · [Bàn giao](handoff/TCFPZ_001_012.md) · 3 partial, 3/3 offline, dry-run 12/417, secretScan đạt, code `76d1262`, review `23c5f8c` Đạt offline. QA 24/12/2026 12:25 ICT · 0 Pass, 0 Fail, 12 Blocked. Camera FaceID riêng nhưng pipeline chung 9 camera, thiếu người thử và hợp đồng ghi | Có |
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 16 partial, 4/4 offline, dry-run 25 mã trên 29 bài package, 446 toàn bộ. QA chưa chạy. Code 6d5f3f1 đã sửa R1–R4, [review vòng 2](handoff/REVIEW_TCFMON_001_025.md) 06fbf05 Đạt offline, secretScan đạt | Có |
+| TCROLE · Role-based Access Control | `TCROLE_001–003, 005–008, 010–015` | 13 | `tcrole` nền tcfpz 1ffaa52 · [Bàn giao](handoff/TCROLE_001_015.md) · chưa viết 004, 009 (chờ chốt), 014, 015 partial. Compile, dry-run 13/430, secretScan đạt, chưa chạy trên web · review [Đạt lượt 2](handoff/REVIEW_TCROLE_001_015.md) `429431f` tại `853c513`, R12–R14 sửa sau đó | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 

@@ -195,6 +195,19 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         if (button.isEnabled) button.click(Locator.ClickOptions().setTimeout(5_000.0))
     }
 
+    /** Bấm vào nút kể cả khi nút đang khóa, để kiểm web không nhận lệnh. */
+    fun forceServiceAction(target: PipelineTarget, label: String, action: PipelineAction) =
+        uniqueServiceButton(target, label, action).click(Locator.ClickOptions().setForce(true))
+
+    fun serviceActionEnabled(target: PipelineTarget, label: String, action: PipelineAction): Boolean =
+        uniqueServiceButton(target, label, action).isEnabled
+
+    /** Gỡ thuộc tính khóa của nút trên DOM, như sửa ở tab Elements của trình duyệt. */
+    fun unlockServiceAction(target: PipelineTarget, label: String, action: PipelineAction) {
+        uniqueServiceButton(target, label, action)
+            .evaluate("e => { e.removeAttribute('disabled'); e.removeAttribute('aria-disabled'); }")
+    }
+
     private fun uniqueServiceButton(target: PipelineTarget, label: String, action: PipelineAction): Locator {
         val row = checkNotNull(serviceRow(target, label)) { "Không xác định duy nhất hàng service mục tiêu" }
         val button = serviceButton(row, action)
@@ -227,6 +240,9 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun tryAdd() {
         if (addButton().isEnabled) openAdd()
     }
+
+    /** Bấm vào nút thêm kể cả khi nút đang khóa. */
+    fun forceAdd() = addButton().click(Locator.ClickOptions().setForce(true))
 
     fun tryEdit(id: String) {
         if (editByIdButton(id).isEnabled) openEditById(id)

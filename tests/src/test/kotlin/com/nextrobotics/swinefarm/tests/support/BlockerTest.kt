@@ -3,12 +3,15 @@ package com.nextrobotics.swinefarm.tests.support
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.function.Executable
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /** Kết thúc TC ở trạng thái Blocked tại [step]. */
@@ -86,12 +89,18 @@ abstract class BlockerTest : AppTest() {
         previous == null || TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - previous.observedAtNanos) >= NETWORK_IDLE
     }
 
+    protected fun displayDate(date: LocalDate): String = DATE.format(date)
+
+    protected val today: LocalDate get() = LocalDate.now(TimeText.VN_ZONE)
+
     private fun startedApiRequests() = startedRequests().filter { it.path.startsWith("/api/") }
 
     protected companion object {
         const val EN = "EN"
         const val VI = "VI"
         const val OPEN_LIMIT = 10_000L
+        val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
+        private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         private const val NETWORK_IDLE = 1_000L
         private const val NETWORK_WINDOW = 1_500L
     }

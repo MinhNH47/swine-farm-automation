@@ -251,3 +251,6 @@ QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked �
 
 Nhánh tcfmon nền 1ffaa52. [Bàn giao](handoff/TCFMON_001_025.md) 25 mã, 16 partial, 4 kiểm thử giả đạt, chưa QA. Chờ hợp đồng API, người thử và thiết bị thật. Không thay đổi pipeline hay vùng.
 Code 6d5f3f1, review vòng 2 06fbf05 Đạt offline. Dry-run nhóm 29 gồm 25 TC và 4 bài giả, toàn bộ 446. Chờ chốt cột F của 008, 012, 014, 019 và hạn lưu dòng log 022 theo §3.1.1.
+
+## TCROLE · 24/12/2026
+Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), chưa viết 004 và 009 vì chờ Rin chốt, 014 và 015 partial vì cần thiết bị thật. Compile, dry-run 13 và 430 toàn dự án, secretScan đạt. Review Đạt lượt 2 `429431f`. Chưa chạy web. 005–008, 010, 011 đổi quyền cả nhóm nên báo Rin trước khi chạy và chạy riêng.

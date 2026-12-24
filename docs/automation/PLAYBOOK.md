@@ -200,3 +200,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 ## TCFMON · 24/12/2026
 
 Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đây có tối đa 5 dòng. So ID trước và sau, giữ cả hai lượt cùng giây. Chỉ so tổng khi đủ dữ liệu và tính ngày Việt Nam. Không thử ghi trước khi có cách khôi phục bằng Admin sau đóng tab.
+
+## TCROLE · 24/12/2026
+
+- [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại đủ 6 quyền của 4 nhóm trên API. Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
+
+- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `RoleTestSupport`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.

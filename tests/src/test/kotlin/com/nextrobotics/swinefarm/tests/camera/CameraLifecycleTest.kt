@@ -496,15 +496,6 @@ class CameraLifecycleTest : CameraFlowSupport() {
             document == management.documentIdentity(), "Bước 8: API và UI đã hoàn nguyên, không tải lại trang")
     }
 
-    private fun renameCamera(view: CameraManagementPage, editor: CameraWizardPage, id: String, name: String, step: Int) {
-        openEdit(id, step, view, editor)
-        editor.changeName(name)
-        assertTrue(editor.basics().name == name, "Bước $step: ô tên nhận giá trị mới")
-        toConfirm(editor, Step.INFO, step)
-        val saved = saveEdit(editor, step)
-        assertTrue(observeWithin(view, saved, 5_000) { view.rowDetails(id)?.name == name }, "Bước $step: bảng hiện tên đã lưu")
-    }
-
     private fun assertNoDelete(view: CameraManagementPage, step: Int) {
         assertFalse(view.deleteVisibleInActions(), "Bước $step: quyền không có nút thùng rác")
     }
@@ -517,23 +508,8 @@ class CameraLifecycleTest : CameraFlowSupport() {
         return target
     }
 
-    private fun command(
-        view: CameraManagementPage, target: PipelineTarget, action: PipelineAction,
-        timeout: Long, before: String, after: String, step: Int,
-    ) {
-        val started = System.nanoTime()
-        view.actOnService(target, before, action)
-        val expected = if (action == PipelineAction.STOP) setOf(PipelineAction.START) else RUNNING_ACTIONS
-        assertTrue(observeWithin(view, started, timeout) {
-            view.serviceHasStatus(target, after) && view.serviceActions(target, after) == expected
-        }, "Bước $step: trạng thái và nút pipeline cập nhật trong thời hạn")
-    }
-
     private fun visiblePipelineRowsExcept(id: String): Map<String?, String> =
         management.visibleRowIds().zip(management.columnText(Column.PIPELINE)).filterNot { it.first == id }.toMap()
-
-    private fun List<ManagementCamera>.state(id: String, service: String): String? =
-        singleOrNull { it.identity == id }?.pipelines?.singleOrNull { it.service == service }?.state
 
     private fun List<ManagementCamera>.otherStates(excludedId: String, excludedService: String) =
         flatMap { camera -> camera.pipelines.orEmpty().map { (service, state) -> Triple(camera.identity, service, state) } }
@@ -555,13 +531,9 @@ class CameraLifecycleTest : CameraFlowSupport() {
         page.metrics(listOf(DashboardPage.LABELS[1])).single()?.trim()?.toIntOrNull()
 
     private companion object {
-        const val RUNNING = "running"
-        const val STOPPED = "stopped"
-        const val RUNNING_LABEL = "Running"
         const val WALL_OFFLINE = "OFFLINE"
         const val WALL_LIVE = "LIVE"
         const val EMPTY = "—"
         val RESTART_MARKER_KEY = Regex("[A-Za-z][A-Za-z0-9_]*")
-        val RUNNING_ACTIONS = setOf(PipelineAction.STOP, PipelineAction.RESTART)
     }
 }

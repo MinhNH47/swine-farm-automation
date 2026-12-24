@@ -83,7 +83,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     private class Chosen(val gate: String, val allow: String)
 
     private fun fillForm(plate: String, type: String): Chosen {
-        val gate = firstGate()
+        val gate = registration.firstGate() ?: blocked(2, "ô cổng không có lựa chọn nào")
         val allow = requireConfig("SF_TCVEH_EN_POLICIES").substringBefore('|').trim()
         registration.type(Field.PLATE, plate)
         registration.choose(Field.TYPE, type)
@@ -99,11 +99,6 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertEquals(expected, expected.mapValues { registration.value(it.key) }, "Bước 2: các ô nhận giá trị")
         return Chosen(gate, allow)
     }
-
-    /** Cổng đầu tiên, bỏ qua lựa chọn gợi ý (chuỗi rỗng hoặc dạng "Select …"). */
-    private fun firstGate(): String =
-        registration.options(Field.GATE).firstOrNull { it.isNotEmpty() && !it.startsWith("Select", ignoreCase = true) && it != DASH }
-            ?: blocked(2, "ô cổng không có lựa chọn nào")
 
     @Test
     @Tag("TCVEH_040") @Tag("NegativeCase")

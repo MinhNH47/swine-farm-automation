@@ -516,8 +516,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun bulkState(name: String): ButtonState = stateOf(bulkButton(name))
     fun bulkChange(name: String) = bulkButton(name).click()
 
-    fun rowActionNames(marker: String): List<String> =
-        column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button,a")?.evaluateAll(
+    fun rowActionNames(marker: String): List<String> = actionNamesIn(rowForDetection(marker))
+
+    /** Tên các nút, liên kết ở cột Actions của mọi dòng đang hiện. */
+    fun shownActionNames(): Set<String> = dataRows().all().flatMap(::actionNamesIn).toSet()
+
+    private fun actionNamesIn(row: Locator): List<String> =
+        column(row, setOf("ACTIONS"))?.locator("button,a")?.evaluateAll(
             "els => els.map(e => e.title || e.getAttribute('aria-label') || e.innerText.trim())",
         ).let { it as? List<*> }.orEmpty().map { it.toString() }
 

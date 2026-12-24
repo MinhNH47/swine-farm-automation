@@ -196,3 +196,7 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - Với TCFPZ, hộp bao không phân biệt ellipse và hình chữ nhật. Kiểm cả đường viền thực. Khi đối chiếu lượt, xét cả giờ phát sinh của API và thời điểm dòng hiện trên UI.
 - QA 24/12/2026 12:15 ICT · Kiểm tra camera-state trước khi xếp lịch TCFPZ. Cả 6 camera FaceID Online đều đang chạy. 001–007, 010–012 cần pipeline dừng, 008–009 cần đang chạy. Không đổi trạng thái camera dùng chung.
 - QA FaceID 24/12/2026 · Kiểm cameraActive, batchSize và danh sách cameras, đối chiếu khung xanh trước Stop. Camera riêng có thể thuộc pipeline chung. Hộp dùng object-fit cover, cursor thành grabbing khi đang kéo.
+
+## TCFMON · 24/12/2026
+
+Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đây có tối đa 5 dòng. So ID trước và sau, giữ cả hai lượt cùng giây. Chỉ so tổng khi đủ dữ liệu và tính ngày Việt Nam. Không thử ghi trước khi có cách khôi phục bằng Admin sau đóng tab.

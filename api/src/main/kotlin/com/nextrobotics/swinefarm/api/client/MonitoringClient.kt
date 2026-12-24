@@ -1,0 +1,18 @@
+package com.nextrobotics.swinefarm.api.client
+
+class MonitoringClient(token: String) : ConfiguredApiClient(token) {
+    fun summary() = get("/api/faceid/summary", mapOf("service" to SERVICE))
+    fun cameras() = get("/api/cameras", mapOf("limit" to 200, "service" to SERVICE, "offset" to 0))
+    fun state(id: String) = get("/api/ai-services/$SERVICE/camera-state", mapOf("cameraId" to id))
+    fun zone(id: String) = get("/api/cameras/$id/face-monitoring-zone")
+    fun logPage(camera: String? = null) = get(LOG, buildMap<String, Any> {
+        put("limit", if (camera == null) 100 else 5)
+        put("service", SERVICE)
+        camera?.let { put("cameraId", it) }
+    })
+
+    companion object {
+        const val SERVICE = "face-monitoring"
+        const val LOG = "/api/faceid/access-log"
+    }
+}

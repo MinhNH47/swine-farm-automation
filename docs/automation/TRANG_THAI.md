@@ -241,3 +241,4 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 
 ### TCFPZ 24/12/2026
 Nhánh tcfpz trên tcface 84e26f6. [12 ca](handoff/TCFPZ_001_012.md), 008, 009, 012 partial. Compile, 3 kiểm thử offline, dry-run 12 và 417 toàn dự án, secretScan đạt. Chưa chạy QA. Chờ dev xác nhận fixture, người đứng tại camera và thiết bị thật.
+Code 3b1523d, review độc lập 477fccc Đạt offline. Đã xử lý R1–R4 của lượt 1. Chưa có bằng chứng hoàn nguyên trên QA.

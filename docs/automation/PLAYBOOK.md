@@ -206,7 +206,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 
 - [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại đủ 6 quyền của 4 nhóm trên API. Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
 
-- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `RoleTestSupport`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.
+- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `BlockerTest`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi các lớp kế thừa `BlockerTest`. Viết ngày 24/12/2026.
 
 ## TCPIG · 24/12/2026
 
@@ -215,3 +215,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - Quan sát History trước khi thao tác ở tab khác. So cùng lúc ID, Stop Time, Diff, Count Status, tổng và số dòng trùng trong cùng document. API có thể chứa sự kiện Low bị ẩn trên UI. Chưa kiểm trên QA.
 - Khi đổi bộ dữ liệu QA bằng checkpoint, đặt yêu cầu khôi phục trong finally trước khi yêu cầu đổi. Dù lỗi giữa chừng vẫn chờ xác nhận restore-snapshot và so lại phiên. Nếu mất xác nhận nối lại camera, giữ lỗi bước trước và báo cần can thiệp. Không cho lỗi hoàn nguyên biến thành Blocked.
 - Chromium với HTML giả giúp kiểm tra cách đọc giao diện khi chưa có QA. Trong XPath, tìm SVG theo local-name() để không bỏ sót phần tử do namespace. Định dạng số phải hợp lệ trước khi bỏ dấu phân cách nghìn. Chạy riêng PigMarkupTest, PigHistorySpecTest và TableFileTest, không chạy toàn bộ tests.pig khi chỉ được kiểm offline.
+
+## TCSEC · 24/12/2026
+
+- [PB-081] Kiểm token bị sửa thì phải có bằng chứng token gốc còn dùng được trong cùng lượt, nếu không 401 có thể chỉ do phiên hết hạn. Giá trị nhóm quyền giả lấy từ token System Admin thật để đúng cách web ghi. Token bỏ chữ ký không được `ApiResult.maskSecrets` nhận ra nên không đưa vào log hay thông báo lỗi. Phạm vi TCSEC_001. Viết ngày 24/12/2026, chưa chạy trên web.
+- [PB-082] Ca kiểm "phải bị từ chối" vẫn cần dọn dữ liệu, vì web lỗi có thể nhận request. Đăng ký hoàn nguyên trước khi gửi, dọn ngay khi mã trả về khác mã từ chối, rồi đọc lại API. Thiếu request hủy hoặc trả lại thì Blocked, không gửi. Phạm vi TCSEC_001, 002. Viết ngày 24/12/2026.
+- [PB-083] Kiểm chuỗi chèn vào tham số thì gọi sạch ngay trước lượt thử và so tập mã bản ghi, không chỉ so tổng. Ô tìm phải có dữ liệu trước khi nhập, bảng rỗng từ đầu không chứng minh được gì. Phạm vi TCSEC_005. Viết ngày 24/12/2026.

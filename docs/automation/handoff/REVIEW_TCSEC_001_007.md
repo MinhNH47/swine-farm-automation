@@ -1,5 +1,5 @@
 # Review TCSEC_001_007
-Commit: b561b93 (nền 1486aaa, code 8590136 và b4bec3d) · Ngày: 24/12/2026 · Kết luận: **Cần sửa** (lượt 1). Kết quả mới nhất ở mục [Lượt 2](#lượt-2)
+Commit: b561b93 (nền 1486aaa, code 8590136 và b4bec3d) · Ngày: 24/12/2026 · Kết luận: **Cần sửa** (lượt 1). Kết quả mới nhất ở mục [Lượt 3](#lượt-3)
 
 Phạm vi: TCSEC_001, 002, 003, 005. Đã đọc `Testcases!A568:I574` trên sheet live và Review UI v2 tab 02, 03 (LOG-LOGIN, USER-LIST), 05, 06. R1–R6 cần xử lý trước khi chạy trên QA. R7–R10 có thể sửa cùng lượt.
 
@@ -142,3 +142,68 @@ Q78, Q65, Q66, Q51 giữ như lượt 1. Hỏi thêm dev: POST tạo phiên khi 
 
 ### Việc tiếp theo cho agent code
 Sửa R11 trước, rồi R12. R13, R14 làm cùng lượt nếu được. Gửi hash mới để review lượt 3.
+
+## Lượt 3
+Commit: 656bfc6 (tiếp theo 2495562) · Ngày: 25/12/2026 · Kết luận: **Đạt** phần code, chưa chạy trên web
+
+R5, R11, R12, R13, R14 đã xử lý đúng. Không thấy lỗi mức Cao hoặc Trung bình mới. R15, R16 mức Thấp, không chặn việc gộp nhánh. R15 nên xong trước khi điền `SF_TCSEC_API_START_SESSION`.
+
+### Kết quả kiểm
+Chưa chạy web, chưa gửi request tới QA, chưa quét ZAP.
+
+| Lệnh | Kết quả |
+|---|---|
+| `git diff --check 2495562 656bfc6` | Đạt |
+| `:tests:compileTestKotlin` | Đạt (lấy từ build cache) |
+| `SecurityHelperOfflineTest`, `SecretCaseMatchingTest` | 9/9 và 3/3 đạt |
+| Dry-run `*tests.security*` | 16 bài: 4 mã TCSEC, mỗi mã một lần, và 12 bài offline |
+| Dry-run toàn dự án | 511 bài, 479 mã, không trùng. Số ca từng nhóm giữ như lượt 2 |
+| `:tests:secretScan` | Đạt |
+
+Nhánh review sau khi gộp 656bfc6 chỉ khác commit này ở file REVIEW.
+
+### Trạng thái các mục còn mở
+| Mã | Kết luận | Căn cứ trong code |
+|---|---|---|
+| R5 | Đã sửa | Phần còn lại nằm ở R12 |
+| R11 | Đã sửa | `createdSessionId` và `markedSessions` đã xóa. `cancelSession` chỉ hủy dòng mang mã lô của lượt chạy, lấy mã từ đúng trường `sessionId` của dòng đó. Response 409 hoặc 2xx kèm mã phiên khác không dẫn tới lệnh hủy nào. Mã lô có sẵn trong danh sách trước khi gửi thì Blocked |
+| R12 | Đã sửa | `NetworkRecorder.pending` ghép theo chính đối tượng `Request`, nên response của request trước `clear()` không còn được tính. `settle` đòi bảng giữ nguyên 500 ms liên tục, có thay đổi thì tính lại từ đầu |
+| R13 | Đã sửa | Tạo tài khoản nhận 2xx mà không thấy email và chưa xóa được thì báo kiểm tay. Nâng quyền nhận 2xx hoặc chưa rõ kết quả, danh sách lại không đọc được, thì request trả quyền vẫn được gửi |
+| R14 | Đã sửa | Khoảng nghỉ tự đúng sau 1,5 giây nên không rơi vào nhánh kiểm kết nối, vòng dọn đi hết hạn và nêu câu "cần kiểm tay". Khi web đã mất kết nối, `BaseTest` vẫn đặt lỗi kết nối lên đầu, câu này nằm ở phần Suppressed của stack trace. Body 200 rỗng trả null, vòng dọn thử lại |
+
+### Lỗi mới
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R15 | Thấp | Cấu hình | `.env.example:577`; `handoff/TCSEC_001_007.md:47` | Điều kiện camera dành riêng cho test chỉ ghi trong bàn giao. Dòng hướng dẫn ở `.env.example`, nơi người chạy điền body, chỉ nói body hợp lệ có `{batch}`. Code không kiểm được điều này. | Người chạy điền body với camera đang dùng thật. Web bỏ qua chữ ký thì phiên của test được mở trên camera đó tới khi phần dọn hủy xong. | Thêm vào chú thích của `SF_TCSEC_API_START_SESSION`: camera trong body phải dành riêng cho test, không có phiên đang đếm. |
+| R16 | Thấp | Bài kiểm | `security/SecurityHelperOfflineTest.kt`, bài `responseOfAnOlderRequestDoesNotAnswerTheNewOne` | Bài này không phát hiện được nếu `NetworkRecorder.clear()` quên xóa `pending`. | Suy theo code: bỏ `pending.clear()` thì sau khi `old` có response vẫn còn 1 request chờ, sau `search` còn 0, hai assertion đều đạt. Trên web, request cũ bị treo sẽ làm `allAnswered` luôn false và 005 báo lỗi sai. | Thêm assertion `pendingRequests().size` bằng 1 ngay sau khi phát `search`, trước `answer(old)`. |
+
+### File dùng chung
+- **`NetworkRecorder`, mốc giờ media.** Bytecode sau biên dịch giữ đúng thứ tự: lấy khỏi map, kiểm loại `media`, rồi mới gọi `timing()` và gán mốc. Request không phải media không gọi `timing()`. `PlaybackVideoTest:262-279`, nơi duy nhất trong tests đọc `mediaStartedAtEpochMs`, nhận giá trị như trước. `apiCalls`, `startedRequests`, `documentRequests` không đổi, nên các module chỉ dùng những hàm này không bị ảnh hưởng.
+- **`BaseTest.pendingRequests`.** Chỉ đọc. Nơi gọi duy nhất là `BlockerTest.allAnswered`.
+- **`settle` ở TCFACE.** `FaceLogTest.reloadLog` và `FaceProfilesTest.reloadList` chờ thêm khoảng 0,5 giây mỗi lượt. Bảng không đứng yên thì chờ tối đa `SF_TIMEOUT_MS` rồi đi tiếp như trước.
+- **`FaceSpec.rows`.** Chỉ đổi khi body rỗng hoặc là một giá trị đơn: trước ném exception, giờ trả null. Các nơi gọi ở TCFACE, TCFMON, TCSEC và `PigCountingSpec` đều đã xử lý null thành Blocked, Fail hoặc chưa đọc được.
+- **`UserListSpec.directory`.** Trước đây body 200 rỗng thành danh sách rỗng, giờ là null. `AppTest.userDirectory`, `InstallationFarmTest`, `PasswordExposureTest` dừng ở assertion về schema. `LayoutUxUiTest` Fail ở bước 3 như trước.
+
+### Bài offline mới
+| Bài | Bắt được | Chưa bắt được |
+|---|---|---|
+| `cleanupKeepsWatchingLateWritesAndStopsAtTheLimit` | Dừng ngay khi vừa sạch, bỏ qua lần ghi muộn, báo sạch khi hết giờ. Số lượt đọc 1, 4, 6, 9 đúng khi tính tay | Việc `restoreUntilClean` truyền đúng 20 giây, 30 giây |
+| `attemptSeparatesRefusedAcceptedAndUncertain` | Phân loại sai 401, 403, 409, 2xx, 5xx và trường hợp chưa có response | Quyết định dọn dựa trên hai cờ này trong `cancelSession`, `removeCreated`, `restoreRole` |
+| `onlySessionsOfTheRunBatchAreFound` | Nhận nhầm phiên của mã lô khác, mã lô khớp một phần, body rỗng | Không có |
+| `responseOfAnOlderRequestDoesNotAnswerTheNewOne` | Đếm số lượng hoặc ghép theo path thay vì theo request | Quên xóa `pending` (R16), khoảng ổn định 500 ms của `settle` |
+
+### Đã kiểm, không thấy lỗi
+- `cleanWithin` không thể báo sạch trước khi hết thời gian theo dõi, và luôn đọc lại sau lượt sửa cuối trước khi báo sạch.
+- Lệnh xóa hoặc hủy đã có hiệu lực nhưng mất response thì phần dọn có thể báo kiểm tay dù dữ liệu đã sạch. Hướng sai này an toàn.
+- Số dòng, số bài và mô tả trong bàn giao khớp code. Không thấy token, mật khẩu hay địa chỉ nội bộ trong phần thêm mới.
+
+### Giới hạn
+- Kết luận dựa trên đọc code, bài offline và dry-run. Phần "Bắt được" và R16 là suy theo code, chưa sửa thử code để chạy lại.
+- Bảng vẽ chậm hơn 500 ms sau khi có response vẫn có thể bị đọc sớm. Cần xem ở lượt chạy web đầu tiên của 005.
+- 001, 002 chưa có request do dev xác nhận nên phần dọn chưa được chạy thật lần nào.
+
+### Cần chốt
+Q78, Q65, Q66, Q51 giữ như lượt 1. Các câu hỏi dev ở lượt 2 về mã trả khi camera đang đếm và camera dành riêng vẫn mở.
+
+### Việc tiếp theo cho agent code
+Sửa R15, R16 khi tiện, không cần thêm lượt review riêng. Cập nhật dòng TCSEC trong `TONG_HOP_AUTOMATION.md` theo kết luận này.

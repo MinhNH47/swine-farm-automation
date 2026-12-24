@@ -86,17 +86,20 @@ abstract class AppTest : BaseTest() {
         return MqttEventPublisher.fromEnv().use { it.publish(payload) }
     }
 
+    /** Origin cố định cho request đăng nhập và đọc tài khoản; khác null thì không theo redirect sang máy khác. */
+    protected open val apiOrigin: String? get() = null
+
     /** Bearer token của [role] qua `POST /api/auth/login`; lưu lại trong phạm vi 1 test. */
     protected fun tokenOf(role: Role = Role.SYSTEM_ADMIN): String =
         tokens.getOrPut(role) {
-            val token = AuthApiClient().use { it.token(credentialsOf(role)) }
+            val token = AuthApiClient(apiOrigin).use { it.token(credentialsOf(role)) }
             assertNotNull(token, "Không lấy được token cho ${role.name}")
             token
         }
 
     /** Danh sách tài khoản qua `GET /api/users` bằng [token] (mặc định token System Admin). */
     protected fun userDirectory(token: String = tokenOf()): UserListSpec.Directory {
-        val response = UserApiClient(token).use { it.list() }
+        val response = UserApiClient(token, apiOrigin).use { it.list() }
         assertEquals(200, response.status, "GET /api/users")
         val directory = UserListSpec.directory(response)
         assertNotNull(directory, "Chưa nhận diện được schema GET /api/users")

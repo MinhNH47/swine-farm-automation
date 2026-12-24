@@ -125,7 +125,7 @@ abstract class BlockerTest : AppTest() {
         }
 
     protected fun permissionGroups(step: Int): List<Group> {
-        val response = UserApiClient(tokenOf()).use { it.permissionGroups() }
+        val response = UserApiClient(tokenOf(), apiOrigin).use { it.permissionGroups() }
         assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
         val groups = PermissionGroupSpec.groups(response)
         assertNotNull(groups, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
@@ -140,18 +140,23 @@ abstract class BlockerTest : AppTest() {
         return groups
     }
 
-    /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: hết request tới [apiPrefix] và 2 lần đọc [snapshot] liên tiếp giống nhau. */
+    /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: mọi request tới [apiPrefix] đã có response và 2 lần đọc [snapshot] liên tiếp giống nhau. */
     protected fun settle(view: BasePage, apiPrefix: String, snapshot: () -> Any?, action: () -> Unit) {
         clearNetwork()
         action()
         view.waitUntil(RELOAD_WINDOW) { startedRequests().any { it.path.startsWith(apiPrefix) } }
         waitForQuietNetwork(view)
+        view.waitUntil { allAnswered(apiPrefix) }
         var previous: Any? = null
         view.waitUntil {
             val now = snapshot()
             (now == previous).also { previous = now }
         }
     }
+
+    /** Mọi request tới [apiPrefix] từ lần `clearNetwork` gần nhất đã có response hoặc đã báo lỗi. */
+    protected fun allAnswered(apiPrefix: String): Boolean =
+        apiCalls().count { it.path.startsWith(apiPrefix) } >= startedRequests().count { it.path.startsWith(apiPrefix) }
 
     /** Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho thao tác sắp kiểm. */
     protected fun waitForQuietNetwork(view: BasePage): Boolean = view.waitUntil {

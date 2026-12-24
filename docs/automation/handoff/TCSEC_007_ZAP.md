@@ -9,7 +9,7 @@
 
 ## Các bước với ZAP Desktop
 1. Chọn **Protected Mode**. Tạo context chỉ gồm origin QA, đưa vào scope.
-2. Loại khỏi context đường dẫn đăng xuất và đường dẫn tải file lớn. Tắt AJAX Spider, vì nó tự bấm nút nên có thể gửi request ghi.
+2. Loại khỏi context đường dẫn đăng xuất và đường dẫn tải file lớn. Tắt AJAX Spider, vì nó tự bấm nút nên có thể gửi request ghi. Trong tùy chọn của Spider thường, tắt gửi form và gửi form bằng POST (tài liệu ZAP ghi mặc định bật, xác nhận lại trên bản sẽ dùng).
 3. Mở trình duyệt từ ZAP (Manual Explore), tự đăng nhập. Không lưu mật khẩu vào file context.
 4. Mở lần lượt 12 mục trên sidebar, chờ trang tải xong. Không bấm nút thêm, sửa, xóa, dừng, chạy.
 5. Chạy Spider thường trên context, rồi chờ hàng đợi passive scan về 0.

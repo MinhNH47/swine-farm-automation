@@ -200,3 +200,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 ## TCFMON · 24/12/2026
 
 Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đây có tối đa 5 dòng. So ID trước và sau, giữ cả hai lượt cùng giây. Chỉ so tổng khi đủ dữ liệu và tính ngày Việt Nam. Không thử ghi trước khi có cách khôi phục bằng Admin sau đóng tab.
+
+### TCPPE 24/12/2026
+- [PB-081] Page object tìm hộp theo tiêu đề viết cứng thì không dùng lại được cho hộp khác: ActiveZonePage gọi FacePlacementZonePage nhưng hàm đó luôn tìm "Face placement zone", compile và dry-run đều không báo. Truyền tiêu đề qua tham số và kiểm bằng HTML tự viết của màn hình mới. Phạm vi TCFMON_009–014, TCPPE_010, 011. Chưa chạy trên web.
+- [PB-082] Kiểm page object bằng `onMarkup` (trình duyệt ngắt mạng, HTML tự viết) để bắt lỗi XPath, đọc sai dòng, thiếu phần tử trước khi có web. Kết quả đạt chỉ chứng minh cách đọc đúng với HTML đó, không thay cho đối chiếu DOM thật.
+- [PB-083] Trả lại cấu hình bằng JSON gốc đã đọc trước test, nhưng quyết định "đã đổi hay chưa" bằng dữ liệu đã đọc theo trường. So cả JSON thì trường thời gian làm bước trả lại báo sai. Phạm vi TCPPE_010, 011, 014–016.
+- [PB-084] Thử request lưu bị cấm (403) bằng nội dung hợp lệ gần giống bản gốc, không gửi danh sách rỗng: nếu API lỡ nhận thì không mất cấu hình đang dùng mà vẫn thấy được thay đổi. Phạm vi TCPPE_016.

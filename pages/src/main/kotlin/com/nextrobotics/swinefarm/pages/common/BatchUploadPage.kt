@@ -28,13 +28,13 @@ abstract class BatchUploadPage(tab: Page?) : PanelPage(tab) {
 
     /** Khung hiện tên file đã nhận; null khi trang không hiện [name]. */
     fun fileFrame(name: String): Paint? {
-        val shown = content().getByText(name).filter(visible()).first()
+        val shown = fileName(name)
         if (!shown.isVisible) return null
         val color = colorOf(shown, "color")
         return paintOf(shown.locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")).copy(color = color)
     }
 
-    fun waitForFile(name: String): Boolean = appears(content().getByText(name).filter(visible()).first())
+    fun waitForFile(name: String): Boolean = appears(fileName(name))
 
     /** Tên cột, dòng của bảng ví dụ. */
     fun exampleHeaders(): List<String> = exampleTable().getByRole(AriaRole.COLUMNHEADER).allInnerTexts().map(String::trim)
@@ -61,6 +61,9 @@ abstract class BatchUploadPage(tab: Page?) : PanelPage(tab) {
         previewTable().locator("tbody tr:visible").nth(row).getByText(exactly(text)).first().takeIf { it.isVisible }?.let(::paintOf)
 
     // ── Locator ───────────────────────────────────────────────────────────────
+
+    /** Tên file đã nhận. Trang nào ghi sẵn tên file mẫu ở vùng thả thì thu hẹp về ô file. */
+    protected open fun fileName(name: String): Locator = content().getByText(name).filter(visible()).first()
 
     private fun dropZone(): Locator = content().locator("[class*='border-dashed']:visible").first()
 

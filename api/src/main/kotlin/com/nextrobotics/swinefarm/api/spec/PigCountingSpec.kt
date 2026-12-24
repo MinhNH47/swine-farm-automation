@@ -41,15 +41,11 @@ object PigCountingSpec {
     /** [id] null khi API không trả `sessionId`. [stopped] false khi `stopTime` là JSON null, null khi không đọc được `stopTime`. */
     data class BatchSession(val id: String?, val stopped: Boolean?)
 
-    /** Các phiên có giá trị trùng một trong [marks] (mã lô, mã phiên), không phụ thuộc tên trường mã lô; null khi không có danh sách. */
-    fun markedSessions(result: ApiResult, marks: Collection<String>): List<BatchSession>? =
-        FaceSpec.rows(result)?.filter { row -> marks.any { ResponseSpec.hasValue(row, it) } }?.map { row ->
+    /** Các phiên mang mã lô [batchCode], không phụ thuộc tên trường mã lô; null khi không có danh sách. */
+    fun batchSessions(result: ApiResult, batchCode: String): List<BatchSession>? =
+        FaceSpec.rows(result)?.filter { ResponseSpec.hasValue(it, batchCode) }?.map { row ->
             BatchSession(row.text("sessionId"), stopped = if (row.get("stopTime")?.isJsonNull == true) false else row.text("stopTime")?.let { true })
         }
-
-    /** Mã phiên trong response của request tạo phiên; null khi không có `sessionId`. */
-    fun createdSessionId(result: ApiResult): String? =
-        result.json?.takeIf { it.isJsonObject }?.asJsonObject?.let { it.text("sessionId") ?: it.objectAt("data")?.text("sessionId") }
 
     fun sessions(result: ApiResult, savedField: String): List<Session>? =
         ResponseSpec.items(result.json).map { item ->

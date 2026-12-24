@@ -140,23 +140,28 @@ abstract class BlockerTest : AppTest() {
         return groups
     }
 
-    /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: mọi request tới [apiPrefix] đã có response và 2 lần đọc [snapshot] liên tiếp giống nhau. */
+    /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: mọi request tới [apiPrefix] đã có response và [snapshot] giữ nguyên [STABLE] ms. */
     protected fun settle(view: BasePage, apiPrefix: String, snapshot: () -> Any?, action: () -> Unit) {
         clearNetwork()
         action()
         view.waitUntil(RELOAD_WINDOW) { startedRequests().any { it.path.startsWith(apiPrefix) } }
         waitForQuietNetwork(view)
         view.waitUntil { allAnswered(apiPrefix) }
-        var previous: Any? = null
+        var previous = snapshot()
+        var since = System.nanoTime()
         view.waitUntil {
             val now = snapshot()
-            (now == previous).also { previous = now }
+            if (now != previous) {
+                previous = now
+                since = System.nanoTime()
+            }
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - since) >= STABLE
         }
     }
 
     /** Mọi request tới [apiPrefix] từ lần `clearNetwork` gần nhất đã có response hoặc đã báo lỗi. */
     protected fun allAnswered(apiPrefix: String): Boolean =
-        apiCalls().count { it.path.startsWith(apiPrefix) } >= startedRequests().count { it.path.startsWith(apiPrefix) }
+        pendingRequests().none { it.path.startsWith(apiPrefix) }
 
     /** Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho thao tác sắp kiểm. */
     protected fun waitForQuietNetwork(view: BasePage): Boolean = view.waitUntil {
@@ -179,5 +184,6 @@ abstract class BlockerTest : AppTest() {
         private const val NETWORK_IDLE = 1_000L
         private const val NETWORK_WINDOW = 1_500L
         private const val RELOAD_WINDOW = 1_500L
+        private const val STABLE = 500L
     }
 }

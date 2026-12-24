@@ -20,15 +20,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertNotNull
 
 /** Token bị sửa và tự nâng quyền. Web lỗi có thể nhận request ghi, nên việc trả dữ liệu được đăng ký trước khi gửi. */
 class TokenPermissionTest : SecurityTestSupport() {
-    /** Request tạo phiên đếm của một lượt thử, tìm lại được theo mã lô hoặc mã phiên. */
+    /** Request tạo phiên đếm của một lượt thử; chỉ nhận lại phiên theo mã lô riêng của lượt chạy. */
     private class SessionStart(val batch: String) {
-        val attempt = Attempt()
-        val id: String? get() = attempt.response?.let(PigCountingSpec::createdSessionId)
-        val marks: List<String> get() = listOfNotNull(batch, id)
+        val attempt = WriteAttempt()
         var cancelled = false
     }
 
@@ -42,8 +39,10 @@ class TokenPermissionTest : SecurityTestSupport() {
         log.info("Token A: {}", variants.method.note)
         val listed = UserApiClient(operator, origin).use { it.list() }
         // Bước 1 có thể trả 403 (Q78); 401 của token sửa vẫn có nghĩa khi token gốc đọc được API khác.
-        val usable = listed.status == 200 || sessions(operator, origin).status == 200
+        val before = sessions(operator, origin)
+        val usable = listed.status == 200 || before.status == 200
         val starts = listOf("A", "B").map { SessionStart("TCSEC$runId$it") }
+        if (starts.any { !PigCountingSpec.batchSessions(before, it.batch).isNullOrEmpty() }) blocked(3, "mã lô của lượt chạy đã có trong danh sách phiên đếm")
         independently(
             { assertEquals(200, listed.status, "Bước 1: GET /api/users bằng token Operator gốc") },
             {
@@ -124,30 +123,28 @@ class TokenPermissionTest : SecurityTestSupport() {
     private fun assertNothingStarted(step: Int, operator: String, starts: List<SessionStart>, origin: String) {
         val result = sessions(operator, origin)
         assertEquals(200, result.status, "Bước $step: GET phiên đếm bằng token Operator gốc")
-        val created = PigCountingSpec.markedSessions(result, starts.flatMap { it.marks })
-        assertNotNull(created, "Bước $step: chưa nhận diện được danh sách phiên đếm")
-        assertEquals(0, created.size, "Bước $step: số phiên tạo từ bước 3, 5")
+        val created = starts.map { PigCountingSpec.batchSessions(result, it.batch) }
+        assertTrue(created.none { it == null }, "Bước $step: chưa nhận diện được danh sách phiên đếm")
+        assertEquals(0, created.sumOf { it.orEmpty().size }, "Bước $step: số phiên tạo từ bước 3, 5")
         if (starts.any { it.attempt.response == null }) blocked(step, "bước 3 hoặc 5 chưa có response nên không kết luận được")
     }
 
     /**
-     * Hủy phiên của [start] bằng System Admin tới khi không còn phiên nào đang chạy.
-     * Web đã nhận request mà không thấy phiên trong danh sách và cũng chưa hủy được thì không coi là sạch.
+     * Hủy phiên của [start] bằng System Admin tới khi không còn phiên nào đang chạy. Chỉ hủy phiên mang mã lô của lượt chạy:
+     * mã phiên trong response có thể là của phiên đếm thật đang chạy trên cùng camera nên không dùng để hủy.
+     * Web đã nhận request mà không thấy phiên trong danh sách thì không coi là sạch.
      */
     private fun cancelSession(start: SessionStart, origin: String) =
         restoreUntilClean(start.attempt.uncertain, "phiên đếm ${start.batch} có thể còn đang chạy") {
-            val found = readForRestore { sessions(tokenOf(), origin) }?.let { PigCountingSpec.markedSessions(it, start.marks) }
+            val found = readForRestore { sessions(tokenOf(), origin) }?.let { PigCountingSpec.batchSessions(it, start.batch) }
+            found?.filter { it.stopped != true }?.mapNotNull { it.id }?.forEach { id ->
+                val call = confirmedCall(CANCEL_SESSION, 0, mapOf("sessionId" to id), "sessionId")
+                if (sendForRestore { ConfiguredApiClient(tokenOf(), origin).use { it.send(call) } }) start.cancelled = true
+            }
             when {
                 found == null -> false
-                found.isEmpty() && (start.cancelled || !start.attempt.accepted) -> true
-                found.isNotEmpty() && found.all { it.stopped == true } -> true
-                else -> {
-                    (found.filter { it.stopped != true }.mapNotNull { it.id } + listOfNotNull(start.id)).distinct().forEach { id ->
-                        val call = confirmedCall(CANCEL_SESSION, 0, mapOf("sessionId" to id), "sessionId")
-                        if (sendForRestore { ConfiguredApiClient(tokenOf(), origin).use { it.send(call) } }) start.cancelled = true
-                    }
-                    false
-                }
+                found.isEmpty() -> start.cancelled || !start.attempt.accepted
+                else -> found.all { it.stopped == true }
             }
         }
 
@@ -162,11 +159,12 @@ class TokenPermissionTest : SecurityTestSupport() {
         }
         fun current() = readForRestore { UserApiClient(tokenOf(), origin).use { it.list() } }
             ?.let(UserListSpec::directory)?.accounts?.singleOrNull { it.id == target.id }
-        val attempt = Attempt()
+        val attempt = WriteAttempt()
         fun restoreRole() = restoreUntilClean(attempt.uncertain, "tài khoản ${Role.OPERATOR.userKey} chưa chắc đã về nhóm Operator") {
             val account = current()
             val clean = account != null && hasRole(account, Role.OPERATOR)
-            if (account != null && !clean) sendForRestore { ConfiguredApiClient(tokenOf(), origin).use { it.send(restore) } }
+            // Chưa đọc được danh sách mà request có thể đã được ghi thì vẫn trả nhóm quyền.
+            if (!clean && (account != null || attempt.accepted || attempt.uncertain)) sendForRestore { ConfiguredApiClient(tokenOf(), origin).use { it.send(restore) } }
             clean
         }
         onTeardown("nhóm quyền của tài khoản Operator", ::restoreRole)
@@ -184,13 +182,16 @@ class TokenPermissionTest : SecurityTestSupport() {
         if (removal == null || !UserApiClient.isRemovePath(removal)) blocked(2, "cần $REMOVE_USER dạng /api/.../{userId} để xóa tài khoản nếu web lỡ tạo")
         if (!removable) blocked(2, "GET /api/users không trả mã của mọi tài khoản nên không xóa được tài khoản nếu web lỡ tạo")
         val create = confirmedCall("SF_TCSEC_API_CREATE_ADMIN", 2, mapOf("email" to email, "password" to temporaryPassword()), "email", "password")
+        // Danh sách luôn có tài khoản System Admin nên danh sách rỗng là chưa đọc được.
         fun created() = readForRestore { UserApiClient(tokenOf(), origin).use { it.list() } }
-            ?.let(UserListSpec::directory)?.takeIf { it.isComplete }?.accounts?.filter { it.matches(email) }
-        val attempt = Attempt()
+            ?.let(UserListSpec::directory)?.takeIf { it.isComplete && it.accounts.isNotEmpty() }?.accounts?.filter { it.matches(email) }
+        val attempt = WriteAttempt()
+        var removed = false
         fun removeCreated() = restoreUntilClean(attempt.uncertain, "có thể còn tài khoản $email") {
             val found = created()
-            found?.mapNotNull { it.id }?.forEach { id -> sendForRestore { UserApiClient(tokenOf(), origin).use { it.remove(removal, id) } } }
-            found?.isEmpty() == true
+            found?.mapNotNull { it.id }?.forEach { id -> if (sendForRestore { UserApiClient(tokenOf(), origin).use { it.remove(removal, id) } }) removed = true }
+            // Web đã nhận request mà không thấy tài khoản thì không coi là sạch.
+            found?.isEmpty() == true && (removed || !attempt.accepted)
         }
         onTeardown("tài khoản $email", ::removeCreated)
         val result = attempt.send { ConfiguredApiClient(token, origin).use { it.send(create) } }

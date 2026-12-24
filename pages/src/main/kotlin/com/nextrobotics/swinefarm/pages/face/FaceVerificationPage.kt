@@ -51,13 +51,13 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
 
     fun titleText(panel: Panel): String? = title(panel).takeIf { it.isVisible }?.innerText()?.trim()
 
-    fun panelBox(panel: Panel): BoundingBox? = boxOf(panel(panel))
+    fun panelBox(panel: Panel): BoundingBox? = shownBox(panel(panel))
 
     /** Số dấu "›" hoặc icon mũi tên nối các chip. */
     fun chipSeparators(): Int = setup().getByText(exactly("›")).filter(visible()).count()
         .let { if (it > 0) it else setup().locator("svg.lucide-chevron-right:visible").count() }
 
-    fun chipBoxes(texts: List<String>): List<BoundingBox?> = texts.map { boxOf(chip(it)) }
+    fun chipBoxes(texts: List<String>): List<BoundingBox?> = texts.map { shownBox(chip(it)) }
 
     fun setupLines(): List<String> = setup().visibleLines()
 
@@ -66,7 +66,7 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
     /** Nhãn của các ô nhập trong khối thiết lập. */
     fun setupFieldLabels(): List<String> = setup().locator("label:visible").allInnerTexts().map(String::trim)
 
-    fun selectBox(select: Select): BoundingBox? = boxOf(control(select))
+    fun selectBox(select: Select): BoundingBox? = shownBox(control(select))
 
     fun selected(select: Select): String = shownValue(control(select))
 
@@ -100,9 +100,9 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
         running().getByText(text).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     /** Khung xanh nằm dưới nút Face placement zone. */
-    fun runningFrameBox(): BoundingBox? = boxOf(running())
+    fun runningFrameBox(): BoundingBox? = shownBox(running())
 
-    fun buttonBox(button: Button): BoundingBox? = boxOf(buttonLocator(button).first())
+    fun buttonBox(button: Button): BoundingBox? = shownBox(buttonLocator(button).first())
 
     /** Ghi trạng thái 2 nút và chữ trong khối thiết lập ở mỗi khung hình, để thấy cả trạng thái chỉ thoáng qua. */
     fun startWatching() {
@@ -118,10 +118,10 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
     // ── Khung trực tiếp ───────────────────────────────────────────────────────
 
     fun live(code: String): Live? {
-        val frame = boxOf(screen()) ?: return null
+        val frame = shownBox(screen()) ?: return null
         val label = area().getByText(exactly(LIVE_LABEL)).first()
-        val labelBox = boxOf(label)
-        val codeBox = boxOf(screen().getByText(word(code)).last())
+        val labelBox = shownBox(label)
+        val codeBox = shownBox(screen().getByText(word(code)).last())
         return Live(
             effectiveBackground(screen()), if (label.isVisible) paintOf(label) else null,
             labelBox != null && labelBox.x < frame.x + frame.width / 3 && labelBox.y < frame.y + frame.height / 3,
@@ -155,9 +155,9 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
         refreshButton().locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     /** Nút làm mới nằm bên phải tiêu đề khối. */
-    fun refreshBox(): BoundingBox? = boxOf(refreshButton())
+    fun refreshBox(): BoundingBox? = shownBox(refreshButton())
 
-    fun titleBox(panel: Panel): BoundingBox? = boxOf(title(panel))
+    fun titleBox(panel: Panel): BoundingBox? = shownBox(title(panel))
 
     /** null khi web không gửi request nhật ký sau lần bấm. */
     fun refresh(logPath: String): SentRequest? = sentRequest(logPath) { refreshButton().click() }

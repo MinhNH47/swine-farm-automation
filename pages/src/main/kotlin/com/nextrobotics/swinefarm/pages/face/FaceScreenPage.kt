@@ -35,8 +35,8 @@ abstract class FaceScreenPage(tab: Page?) : PanelPage(tab) {
 
     fun guide(): Guide? {
         val shape = screen().locator("ellipse:visible, [class*='rounded-[50%]']:visible, [class*='rounded-full'][class*='border']:visible").first()
-        val box = boxOf(shape) ?: return null
-        val frame = boxOf(screen()) ?: return null
+        val box = shownBox(shape) ?: return null
+        val frame = shownBox(screen()) ?: return null
         val isEllipse = shape.evaluate("e => e.tagName.toLowerCase() === 'ellipse'") == true
         return Guide(
             colorOf(shape, if (isEllipse) "stroke" else "border-top-color"),

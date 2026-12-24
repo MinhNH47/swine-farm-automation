@@ -29,8 +29,8 @@ class FaceAccessPage(tab: Page? = null) : AccessModulePage(tab) {
     /** Icon vân tay cạnh tiêu đề. */
     fun titleIcon(): TitleIcon? {
         val icon = heading().locator("xpath=..").locator("svg[class*='lucide-fingerprint']").first()
-        val position = boxOf(icon) ?: return null
-        return TitleIcon(colorOf(icon, "color"), position.x + position.width <= (boxOf(heading())?.x ?: 0.0) + 1)
+        val position = shownBox(icon) ?: return null
+        return TitleIcon(colorOf(icon, "color"), position.x + position.width <= (shownBox(heading())?.x ?: 0.0) + 1)
     }
 
     fun title(): String = heading().innerText().trim()

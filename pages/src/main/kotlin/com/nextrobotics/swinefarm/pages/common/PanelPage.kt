@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
@@ -51,6 +52,9 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
 
     protected fun content(): Locator =
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setLevel(1)).first().locator("xpath=../../..")
+
+    /** Như [boxOf] nhưng trả null ngay khi phần tử chưa có trên trang, thay vì chờ hết hạn rồi báo lỗi. */
+    protected fun shownBox(locator: Locator): BoundingBox? = if (locator.isVisible) boxOf(locator) else null
 
     /** Thẻ bo góc gần nhất chứa [title]. */
     protected fun panel(title: Pattern): Locator =

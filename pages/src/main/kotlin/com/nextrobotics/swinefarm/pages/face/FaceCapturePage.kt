@@ -22,9 +22,9 @@ class FaceCapturePage(tab: Page? = null) : FaceScreenPage(tab) {
 
     /** Icon camera nằm bên phải tiêu đề khối. */
     fun hasCameraIcon(): Boolean = area().locator("svg[class*='lucide-camera'], svg[class*='lucide-video'], svg[class*='lucide-cctv']")
-        .all().any { icon -> (boxOf(icon)?.x ?: 0.0) > (boxOf(panelTitle())?.x ?: Double.MAX_VALUE) }
+        .all().any { icon -> (shownBox(icon)?.x ?: 0.0) > (shownBox(panelTitle())?.x ?: Double.MAX_VALUE) }
 
-    fun panelBox() = boxOf(area())
+    fun panelBox() = shownBox(area())
 
     fun button(button: Button): ControlState? = stateOf(buttonLocator(button))
 
@@ -42,8 +42,8 @@ class FaceCapturePage(tab: Page? = null) : FaceScreenPage(tab) {
     fun label(): Label? {
         val label = screen().locator("[class*='bg-red-']:visible, [class*='bg-green-']:visible")
             .filter(Locator.FilterOptions().setHasText(Pattern.compile("\\S{2,}"))).last()
-        val box = boxOf(label) ?: return null
-        val frame = boxOf(screen()) ?: return null
+        val box = shownBox(label) ?: return null
+        val frame = shownBox(screen()) ?: return null
         val middle = box.x + box.width / 2 - (frame.x + frame.width / 2)
         return Label(
             label.innerText().trim(), paintOf(label), middle in -5.0..5.0 && box.y > frame.y + frame.height / 2,

@@ -40,8 +40,8 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     /** Ô tìm rộng hơn dropdown và nút cùng hàng. */
     fun searchIsWidest(): Boolean {
-        val width = boxOf(search())?.width ?: return false
-        return listOf(statusFilter(), exportButton()).all { (boxOf(it)?.width ?: return false) < width }
+        val width = shownBox(search())?.width ?: return false
+        return listOf(statusFilter(), exportButton()).all { (shownBox(it)?.width ?: return false) < width }
     }
 
     fun exportHasDownloadIcon(): Boolean = exportButton().locator("svg.lucide-download").isVisible

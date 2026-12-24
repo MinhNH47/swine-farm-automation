@@ -49,9 +49,9 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
     fun fileFrameHasIcon(name: String): Boolean =
         content().getByText(name).filter(visible()).first().locator("xpath=ancestor::*[contains(@class,'border')][1]").locator("svg").first().isVisible
 
-    fun uploadBox() = boxOf(content().getByText(exactly(UPLOAD_TITLE)).first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]"))
+    fun uploadBox() = shownBox(content().getByText(exactly(UPLOAD_TITLE)).first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]"))
 
-    fun templateBox() = boxOf(content().getByText(exactly(TEMPLATE_TITLE)).first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]"))
+    fun templateBox() = shownBox(content().getByText(exactly(TEMPLATE_TITLE)).first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]"))
 
     // ── File mẫu ──────────────────────────────────────────────────────────────
 

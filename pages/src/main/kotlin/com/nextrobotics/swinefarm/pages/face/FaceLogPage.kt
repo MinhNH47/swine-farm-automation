@@ -37,8 +37,8 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
     /** Ô tìm rộng hơn tổng các bộ lọc và nút cùng hàng. */
     fun searchIsWidest(): Boolean {
-        val width = boxOf(search())?.width ?: return false
-        return listOf(statusFilter(), exportButton()).all { (boxOf(it)?.width ?: return false) < width }
+        val width = shownBox(search())?.width ?: return false
+        return listOf(statusFilter(), exportButton()).all { (shownBox(it)?.width ?: return false) < width }
     }
 
     fun funnelColor(): CssColor.Rgba? =
@@ -96,9 +96,9 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
     fun footerColor(): CssColor.Rgba = colorOf(footer(), "color")
 
-    fun footerBox(): BoundingBox? = boxOf(footer())
+    fun footerBox(): BoundingBox? = shownBox(footer())
 
-    fun tableBox(): BoundingBox? = boxOf(table())
+    fun tableBox(): BoundingBox? = shownBox(table())
 
     // ── Hộp ảnh bằng chứng ────────────────────────────────────────────────────
 

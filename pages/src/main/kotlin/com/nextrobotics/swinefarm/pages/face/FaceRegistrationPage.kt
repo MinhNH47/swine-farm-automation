@@ -58,9 +58,9 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     /** Nhãn các ô của form theo thứ tự trên trang. */
     fun labels(): List<String> = form().locator("label:visible").allInnerTexts().map(String::trim)
 
-    fun box(field: Field): BoundingBox? = boxOf(control(field))
+    fun box(field: Field): BoundingBox? = shownBox(control(field))
 
-    fun formBox(): BoundingBox? = boxOf(form())
+    fun formBox(): BoundingBox? = shownBox(form())
 
     fun placeholder(field: Field): String? = control(field).getAttribute("placeholder")
 
@@ -107,9 +107,9 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     /** Khung nền đỏ trong khối thông tin; null khi không có. */
     fun banner(): Frame? = bannerLocator().takeIf { it.isVisible }?.let(::frame)
 
-    fun bannerBox(): BoundingBox? = boxOf(bannerLocator())
+    fun bannerBox(): BoundingBox? = shownBox(bannerLocator())
 
-    fun titleBox(): BoundingBox? = boxOf(title())
+    fun titleBox(): BoundingBox? = shownBox(title())
 
     // ── Hộp hỏi ghi đè ────────────────────────────────────────────────────────
 

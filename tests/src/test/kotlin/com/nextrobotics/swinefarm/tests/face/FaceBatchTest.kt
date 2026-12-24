@@ -72,7 +72,9 @@ class FaceBatchTest : FaceRecordSupport() {
             { assertTrue(FaceBatchPage.REMOVED_COLUMNS.none { it in text }, "Bước 6: không có address, idNumber") },
             { assertTrue(batch.shows(FaceBatchPage.EXAMPLE_TITLE), "Bước 7: tiêu đề bảng dòng mẫu") },
         )
-        assertTemplate(listOf(batch.exampleHeaders()) + batch.exampleRows(), 7, "bảng dòng mẫu")
+        // Trang có thể viết hoa tiêu đề bằng CSS nên tên cột trên trang so không phân biệt hoa thường; tên trong file so đúng chữ.
+        assertTrue(sameColumns(batch.exampleHeaders()), "Bước 7: cột của bảng dòng mẫu, đang là ${batch.exampleHeaders()}")
+        assertTemplate(listOf(FaceBatchPage.COLUMNS) + batch.exampleRows(), 7, "bảng dòng mẫu")
         finishWithBlockers()
     }
 
@@ -82,6 +84,8 @@ class FaceBatchTest : FaceRecordSupport() {
         assertFalse(state.enabled, "Bước $step: nút ${action.name} không bấm được")
         assertTrue(state.dimmed, "Bước $step: nút ${action.name} mờ")
     }
+
+    private fun sameColumns(headers: List<String>): Boolean = headers.map(String::lowercase) == FaceBatchPage.COLUMNS.map(String::lowercase)
 
     /** 10 cột đúng thứ tự, 3 dòng mẫu, ngày dd/mm/yyyy. */
     private fun assertTemplate(rows: List<List<String>>, step: Int, what: String) {
@@ -105,7 +109,7 @@ class FaceBatchTest : FaceRecordSupport() {
         val csvRows = SampleFiles.parseCsv(csv.text())
         assertFalse('\uFFFD' in csv.text(), "Bước 3: file CSV mã UTF-8")
         assertTemplate(csvRows, 3, "file CSV")
-        assertEquals(batch.exampleHeaders(), csvRows.first(), "Bước 3: cột cùng thứ tự với bảng dòng mẫu")
+        assertTrue(sameColumns(batch.exampleHeaders()), "Bước 3: bảng dòng mẫu có cùng cột, cùng thứ tự với file")
         val excelRows = TableFile.rows(template(Template.EXCEL, 4))
         assertNotNull(excelRows, "Bước 5: đọc được file Excel")
         assertTemplate(excelRows, 5, "file Excel")

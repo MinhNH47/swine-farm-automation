@@ -80,19 +80,22 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     // ── Locator ───────────────────────────────────────────────────────────────
 
-    /** Chỉ tìm trong ô nhận đuôi của [name]; đuôi khác thì tìm cả 2 ô. Câu báo lỗi có nhắc tên file không tính. */
+    /** Chỉ tìm trong ô nhận đuôi của [name]; đuôi khác thì tìm cả 2 ô. Sau tên chỉ được có dung lượng, câu báo lỗi nhắc tên file không tính. */
     override fun fileName(name: String): Locator {
         val slots = when (name.substringAfterLast('.')) {
             "csv", "xlsx" -> fileSlot(TABLE_LABEL, ZIP_LABEL)
             "zip" -> fileSlot(ZIP_LABEL, TABLE_LABEL)
             else -> fileSlot(TABLE_LABEL, ZIP_LABEL).or(fileSlot(ZIP_LABEL, TABLE_LABEL))
         }
-        return slots.getByText(Pattern.compile("^\\s*${TextMatch.escape(name)}\\s*([(·•|\\d-].*)?$")).filter(visible()).first()
+        return slots.getByText(Pattern.compile("^\\s*${TextMatch.escape(name)}$FILE_SIZE\\s*$")).filter(visible()).first()
     }
 
-    /** Khối lớn nhất quanh nhãn [own] mà không chứa ô [other] và vùng thả, vì vùng thả ghi sẵn tên file mẫu. */
+    /**
+     * Khối lớn nhất quanh nhãn [own] mà không chứa ô [other] và vùng thả, vì vùng thả ghi sẵn tên file mẫu.
+     * Nhận vùng thả theo cả dòng, bỏ khoảng trắng, để ô có dòng "Accepts:" riêng không bị loại.
+     */
     private fun fileSlot(own: String, other: String): Locator = content().getByText(label(own)).filter(visible()).first()
-        .locator("xpath=ancestor-or-self::*[not(contains(., '$other')) and not(contains(., '$ACCEPTS'))][last()]")
+        .locator("xpath=ancestor-or-self::*[not(contains(., '$other')) and not(contains(translate(., ' \t\r\n\u00A0', ''), '$DROP_ZONE_FILES'))][last()]")
 
     private fun actionButton(action: Action): Locator = content().button(action.pattern).first()
 
@@ -111,7 +114,10 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         const val EXAMPLE_TITLE = "TEMPLATE EXAMPLE ROWS"
         private const val TABLE_LABEL = "CSV / Excel File"
         private const val ZIP_LABEL = "Face Images ZIP"
-        private const val ACCEPTS = "Accepts:"
+        private const val ACCEPTS = "Accepts: face_images.zip, users_faceid.csv, users_faceid.xlsx"
+        private val DROP_ZONE_FILES = ACCEPTS.replace(" ", "")
+        /** Dung lượng ghi sau tên file, ví dụ `(1.2 KB)`, `· 25 MB`. */
+        private const val FILE_SIZE = """(\s*[(·•|-]?\s*\d[\d.,]*\s*([KMGkmg]?i?[Bb]|[Bb]ytes)\s*\)?)?"""
         val FILE_LABELS = listOf(TABLE_LABEL, ZIP_LABEL)
         val TEXTS = listOf(
             UPLOAD_TITLE, "Upload multiple face images and user information to register FaceID profiles in bulk.",
@@ -119,7 +125,7 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         val NAMING_RULE = listOf(
             "File naming rule:", "Set imageFile to the image's path inside the ZIP (for example, face_images/EMP001.jpg).", "The User ID must be unique.",
         )
-        val DROP_ZONE = listOf("Drag & drop files here, or browse", "$ACCEPTS face_images.zip, users_faceid.csv, users_faceid.xlsx")
+        val DROP_ZONE = listOf("Drag & drop files here, or browse", ACCEPTS)
         val TEMPLATE_TEXTS = listOf(TEMPLATE_TITLE, "Download the template files to prepare your data correctly before uploading.")
         const val ZIP_NOTE = "Put all face images in one folder → compress the folder into a ZIP → upload the ZIP with your CSV/Excel file."
         val REQUIRED_COLUMNS = listOf("userId", "fullName", "roleType", "gate", "imageFile")

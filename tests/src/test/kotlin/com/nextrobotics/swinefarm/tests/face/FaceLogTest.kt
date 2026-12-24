@@ -409,11 +409,15 @@ class FaceLogTest : FaceTestSupport() {
     /** Dòng có giờ [clock], tìm lần lượt từng trang; null khi đã xem đủ số dòng ghi ở chân bảng. */
     private fun findOnPages(clock: String, step: Int): Row? {
         var seen = 0
+        var previous = emptyList<Row>()
         while (true) {
             val rows = accessLog.rows()
+            // Bấm Next mà bảng không đổi thì dừng, vì nút có thể không khóa ở trang cuối.
+            if (rows == previous) break
             rows.firstOrNull { it.text(FaceLogPage.TIME) == clock }?.let { return it }
             seen += rows.size
-            if (rows.isEmpty() || accessLog.pageButton(PageMove.NEXT)?.enabled != true) break
+            previous = rows
+            if (accessLog.pageButton(PageMove.NEXT)?.enabled != true) break
             reloadLog { accessLog.turnPage(PageMove.NEXT) }
         }
         val total = accessLog.count()?.total ?: if (seen == 0) 0 else blocked(step, "chân bảng ghi tổng số dòng")

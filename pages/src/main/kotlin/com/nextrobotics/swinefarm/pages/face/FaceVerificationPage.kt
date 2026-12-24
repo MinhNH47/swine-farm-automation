@@ -125,7 +125,7 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
 
     /**
      * Số khung vẽ đè lên video bằng phần tử HTML hoặc SVG có nét, không tính hình bầu dục, nhãn chữ, nút và khung bao cả ô video.
-     * Khung vẽ bằng canvas hoặc có sẵn trong luồng hình không đọc được từ DOM.
+     * Khung vẽ bằng canvas, ghép từ thanh mảnh hoặc có sẵn trong luồng hình thì không đếm được.
      */
     fun faceBoxes(): Int = (area().evaluate(COUNT_DRAWN_BOXES, listOf(LIVE_LABEL)) as Number).toInt()
 
@@ -198,6 +198,11 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
             if (!video) return 0;
             const frame = video.getBoundingClientRect();
             const drawn = color => color !== 'none' && color !== 'transparent' && !/^rgba\(.*, 0\)$/.test(color);
+            // Viền vẽ bằng box-shadow: không lệch, không nhòe, chỉ có độ nở.
+            const ringed = shadow => shadow.split(/,(?![^(]*\))/).some(part => {
+                const ring = part.match(/^(.*\)) 0px 0px 0px ([\d.]+)px/) || part.match(/^\s*(\S+) 0px 0px 0px ([\d.]+)px/);
+                return !!ring && drawn(ring[1].trim()) && parseFloat(ring[2]) > 0;
+            });
             return [...area.querySelectorAll('*')].filter(e => {
                 if (e === video || e.contains(video) || e.closest('button, svg.lucide')) return false;
                 const box = e.getBoundingClientRect(), css = getComputedStyle(e);
@@ -210,7 +215,7 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
                 const radius = css.borderTopLeftRadius;
                 if (radius.endsWith('%') ? parseFloat(radius) >= 50 : parseFloat(radius) >= Math.min(box.width, box.height) / 2) return false;
                 const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(side => parseFloat(css['border' + side + 'Width']) > 0 && drawn(css['border' + side + 'Color']));
-                return sides.length >= 2 || css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0 && drawn(css.outlineColor);
+                return sides.length >= 2 || ringed(css.boxShadow) || css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0 && drawn(css.outlineColor);
             }).length;
         }"""
         private const val WATCH_PIPELINE = """(root, names) => {

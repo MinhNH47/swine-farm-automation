@@ -13,6 +13,18 @@ object FaceRoiSpec {
     fun value(result: ApiResult, field: String): Double? =
         numbers(result).filterKeys { it.substringAfterLast('.') == field }.values.singleOrNull()
 
+    /** Đường dẫn chính xác từ gốc JSON, theo thứ tự x,y,w,h. Đơn vị do dev xác nhận. */
+    fun percentages(result: ApiResult, fields: List<String>, scale: Double): List<Double>? {
+        val paths = fields.map { "." + it.trim().removePrefix(".") }
+        if (paths.size != 4 || paths.distinct().size != 4 || scale !in setOf(1.0, 100.0)) return null
+        val numbers = numbers(result)
+        val v = paths.map { (numbers[it] ?: return null) * 100 / scale }
+        return v.takeIf {
+            v.all { it in 0.0..100.0 } && v[2] > 0 && v[3] > 0 &&
+                v[0] + v[2] <= 100.000001 && v[1] + v[3] <= 100.000001
+        }
+    }
+
     private fun MutableMap<String, Double>.collect(element: JsonElement?, path: String) {
         when {
             element == null -> return

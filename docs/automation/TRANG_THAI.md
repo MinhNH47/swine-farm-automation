@@ -238,3 +238,6 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 
 22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.
+
+### TCFPZ 24/12/2026
+Nhánh tcfpz trên tcface 84e26f6. [12 ca](handoff/TCFPZ_001_012.md), 008, 009, 012 partial. Compile, 3 kiểm thử offline, dry-run 12 và 417 toàn dự án, secretScan đạt. Chưa chạy QA. Chờ dev xác nhận fixture, người đứng tại camera và thiết bị thật.

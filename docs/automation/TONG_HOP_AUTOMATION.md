@@ -72,6 +72,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
 | TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · review `REVIEW_TCFACE_001_046.md`. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Chưa |
+| TCFPZ · Face placement zone | `TCFPZ_001–012` | 12 | `tcfpz` nền 84e26f6 · [Bàn giao](handoff/TCFPZ_001_012.md) · 3 partial, 3/3 offline, dry-run 12/417, secretScan đạt, chờ review, chưa chạy QA | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 

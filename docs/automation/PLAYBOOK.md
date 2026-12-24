@@ -172,3 +172,13 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.
 
 - [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Phạm vi TCVEH_003, 013–020, 028. Viết ngày 22/12/2026, chưa chạy trên web.
+
+- [PB-069] Hồ sơ FaceID đã đăng ký không xóa được. Ca chỉ đọc hoặc chỉ mở hộp sửa thì dùng hồ sơ test có sẵn, User ID bắt đầu bằng "TC", sai thì Blocked ngay bước 1. Ca phải tạo hồ sơ thì đặt mã theo thời điểm chạy, kiểm mã chưa có trên API trước khi lưu, ghi mã đã tạo vào log, không chạy lại tự động. Phạm vi TCFACE 026–030, 034–036, 038, 040–042, 044. Viết ngày 24/12/2026, chưa chạy trên web.
+
+- [PB-070] Ca cần người đứng trước camera thì đo 5 giây từ mốc trong tệp confirmed (lúc người vào hình bầu dục), và mở sẵn Access Log ở tab thứ hai để thấy lượt ở hai màn hình trong cùng một lần chờ. Không dùng event MQTT giả làm bằng chứng nhận diện. Phạm vi TCFACE 009, 011, 012. Viết ngày 24/12/2026, chưa chạy trên web.
+
+- [PB-071] Hàm đọc của page trả null ngay khi phần tử chưa có. `boundingBox` và `evaluate` của Playwright chờ hết hạn rồi báo timeout, che mất thông báo "Bước N". Dùng `PanelPage.shownBox`. Phạm vi `pages/face`. Phát hiện khi gọi page trên HTML giả ngày 24/12/2026.
+
+- [PB-072] `innerText` trả chữ đã đổi hoa thường theo CSS. So tên cột trên trang thì bỏ qua hoa thường, so tên cột trong file tải về thì đúng từng chữ. Phạm vi TCFACE_031, 032. Phát hiện trên HTML giả ngày 24/12/2026.
+
+- [PB-073] Ô ngày của trình duyệt trả giá trị ISO và hiện theo ngôn ngữ máy, nên không đọc được dd/mm/yyyy từ trang. Kiểm giá trị ngày bằng code, còn cách hiện thì ghi xem tay. Phạm vi TCFACE_025, 040. Viết ngày 24/12/2026, chưa chạy trên web.

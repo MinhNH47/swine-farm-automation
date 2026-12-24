@@ -264,8 +264,4 @@ class FaceVerificationTest : FaceTestSupport() {
         )
         assertFalse(isRunning(camera, 5), "Bước 5: API báo pipeline chưa chạy")
     }
-
-    private companion object {
-        val FARM = Regex("""\bfarm\b""", RegexOption.IGNORE_CASE)
-    }
 }

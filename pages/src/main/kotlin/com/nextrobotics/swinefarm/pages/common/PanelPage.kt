@@ -93,6 +93,8 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
         chip.takeIf { it.isVisible }?.let { Chip(it.innerText().trim(), paintOf(shape)) }
     }
 
+    fun pressChip(text: String) = press(chip(text))
+
     protected fun chip(text: String): Locator =
         content().locator("span:visible, div:visible, li:visible").getByText(text, Locator.GetByTextOptions().setExact(true)).first()
 

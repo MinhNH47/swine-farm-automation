@@ -59,8 +59,6 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
 
     fun chipBoxes(texts: List<String>): List<BoundingBox?> = texts.map { boxOf(chip(it)) }
 
-    fun pressChip(text: String) = press(chip(text))
-
     fun setupLines(): List<String> = setup().visibleLines()
 
     fun clippedSetupTexts(): List<String> = clippedTexts(setup())

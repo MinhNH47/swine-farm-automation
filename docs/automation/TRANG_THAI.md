@@ -238,3 +238,11 @@ Theo 06 dòng 188, cập nhật box, Low, nhãn lọc, quyền Operator, phân t
 22/12/2026 · [TCEDG](handoff/EDGE22.md) thêm 022–025, sửa nhãn và màu cảnh báo. Dry-run 25 mã, chờ QA cô lập và mô tả IMPACT.
 
 22/12/2026 · [Edge sau SRS](handoff/EDGE22.md) sửa TCEDG_010/018 theo tab 06 dòng 188. Đã bỏ EdgeServicesPage.downloadEnabled do ba nhóm ngoài System Admin không còn được vào Edge. Chưa chạy web.
+
+### TCFPZ 24/12/2026
+Nhánh tcfpz trên tcface 84e26f6. [12 ca](handoff/TCFPZ_001_012.md), 008, 009, 012 partial. Compile, 3 kiểm thử offline, dry-run 12 và 417 toàn dự án, secretScan đạt. Chưa chạy QA. Chờ dev xác nhận fixture, người đứng tại camera và thiết bị thật.
+Code 3b1523d, review độc lập 477fccc Đạt offline. Đã xử lý R1–R4 của lượt 1. Chưa có bằng chứng hoàn nguyên trên QA.
+QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked ở bước 1. 001–006, 011–012 cần pipeline dừng. 007, 008, 010 chưa xác nhận camera QA riêng. 009 thiếu người thử. Chưa mở hộp, không ghi vùng hay đổi pipeline. Secret scan đạt.
+12:24 ICT · Camera FaceID được xác nhận riêng, pipeline chung 9 camera. Khảo sát kéo, vẽ, đóng khi đang chạy, GET giữ nguyên. Chưa chạy được nhóm cần pipeline dừng. Xem bàn giao TCFPZ.
+
+24/12/2026 12:25 ICT · TCFPZ code 76d1262, review 23c5f8c Đạt offline. Chạy lại 12 ca QA, 12 Blocked ở bước 1. Giữ nguyên pipeline chung 9 camera. 001–006 và 011–012 cần pipeline dừng. 007, 008, 010 dừng ở điều kiện pipeline riêng, chưa có hợp đồng ghi. 009 thiếu người thử, vùng hiện tại trải từ 30% đến 70% chiều ngang. Secret scan đạt.

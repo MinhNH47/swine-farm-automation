@@ -190,3 +190,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-076] Trước khi kết luận trang không có một phần tử, liệt kê các cách web có thể vẽ nó. Cách nào không đọc được từ DOM (canvas, hình có sẵn trong luồng video) thì ghi xem tay. Bảng nhiều trang thì xem hết các trang, so với tổng ở chân bảng. Phạm vi TCFACE_009, 020. Rút ra từ review ngày 24/12/2026.
 
 - [PB-077] Trước khi tìm một chữ trong cả trang để kết luận thao tác thành công, xem trang có ghi sẵn chữ đó không (ví dụ "Accepts: users_faceid.csv"). Thu hẹp về đúng khối kết quả. Hàm dùng để khẳng định "không có" cần một bước khác trong ca chứng minh hàm đó thấy được khi có. Loại vùng ghi sẵn theo cả dòng chữ, không theo một từ như "Accepts:" vì ô khác có thể dùng lại từ đó. Sau tên file chỉ nhận dung lượng, vì câu báo lỗi cũng hay mở đầu bằng tên file. Phạm vi TCFACE_033–036, 045, 046. Rút ra từ review ngày 24/12/2026.
+
+### TCFPZ 24/12/2026
+- [PB-078] Với object-fit contain, loại viền, padding và dải trống trước khi quy đổi CSS px thành %. Đo lại sau khi đổi ảnh hoặc xoay. Kiểm số khi còn giữ chuột. ZoneGeometryTest đã kiểm ngoại tuyến hai chiều dải trống, làm tròn và đường dẫn JSON. Chưa chạy QA.
+- Với TCFPZ, hộp bao không phân biệt ellipse và hình chữ nhật. Kiểm cả đường viền thực. Khi đối chiếu lượt, xét cả giờ phát sinh của API và thời điểm dòng hiện trên UI.
+- QA 24/12/2026 12:15 ICT · Kiểm tra camera-state trước khi xếp lịch TCFPZ. Cả 6 camera FaceID Online đều đang chạy. 001–007, 010–012 cần pipeline dừng, 008–009 cần đang chạy. Không đổi trạng thái camera dùng chung.
+- QA FaceID 24/12/2026 · Kiểm cameraActive, batchSize và danh sách cameras, đối chiếu khung xanh trước Stop. Camera riêng có thể thuộc pipeline chung. Hộp dùng object-fit cover, cursor thành grabbing khi đang kéo.

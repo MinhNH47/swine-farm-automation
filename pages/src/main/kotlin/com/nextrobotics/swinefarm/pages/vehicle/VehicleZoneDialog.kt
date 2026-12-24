@@ -6,11 +6,14 @@ import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.MouseButton
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.ControlState
+import com.nextrobotics.swinefarm.pages.common.FieldError
+import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
 
 /** Hộp Draw zone. Tọa độ điểm tính theo phần trăm khung hình (0–100). Vị trí hộp, lớp phủ đọc bằng `ConfirmDialogPage`. */
-class VehicleZoneDialog(tab: Page? = null) : VehiclePanelPage(tab) {
+class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
     enum class Type { VEHICLE, ALGORITHM }
 

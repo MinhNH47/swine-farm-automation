@@ -5,10 +5,9 @@ import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage.Row
+import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -216,7 +215,7 @@ class VehicleLogTest : VehicleTestSupport() {
             assertAll(
                 { assertEquals(badge, rows.size - 1, "Bước 2: số dòng dữ liệu bằng badge") },
                 { assertTrue(rows.all { it.size == header.size }, "Bước 2: mọi dòng đủ số cột") },
-                { assertTrue(rows.drop(1).all { it[time].matches(FILE_TIME) }, "Bước 2: ngày giờ dd/mm/yyyy hh:mm:ss") },
+                { assertTrue(rows.drop(1).all { it[time].matches(UPDATED_TIME) }, "Bước 2: ngày giờ dd/mm/yyyy hh:mm:ss") },
                 { assertTrue(rows.drop(1).map { it[vendor] }.containsAll(vendors), "Bước 2: vendor giữ dấu tiếng Việt") },
             )
             block("Bước 3 cần chạy thêm ở môi trường nhật ký rỗng với SF_TCVEH_EMPTY_ENV=true")
@@ -273,20 +272,6 @@ class VehicleLogTest : VehicleTestSupport() {
         finishWithBlockers()
     }
 
-    private fun assertNoDownload(step: Int, press: () -> List<DownloadedFile>) {
-        clearNetwork()
-        val downloads = press()
-        val requests = startedRequests().filter { DOWNLOAD_REQUEST.containsMatchIn(it.path) }.map { it.path }
-        assertAll(
-            { assertEquals(0, downloads.size, "Bước $step: không có tệp tải về") },
-            { assertEquals(emptyList<String>(), requests, "Bước $step: không gửi request tải") },
-        )
-        assertEquals(VehicleAccessPage.PATH, vehicle.currentPath(), "Bước $step: trang giữ nguyên")
-    }
-
-    private fun isImage(bytes: ByteArray): Boolean = bytes.size > 4 &&
-        ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) || (bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()))
-
     private companion object {
         const val DETECTED = "Detected"
         const val NOT_APPLICABLE = "N/A"
@@ -296,10 +281,8 @@ class VehicleLogTest : VehicleTestSupport() {
         val COMPLIANCES = listOf("Passed", "Failed", "Not Performed")
         val DECISIONS = listOf("Approved", "Denied", "Need Review", "AI Error", DASH)
         val SPRAY_TIME = Regex("""(\d+m )?\d{1,2}s""")
-        val FILE_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         val EVIDENCE_SUBTITLE = Regex(""".+ · .*\d{2}:\d{2}""")
         val FILE_PATH = Regex("""\S*/\S+\.(jpe?g|png|mp4|webm)""", RegexOption.IGNORE_CASE)
-        val DOWNLOAD_REQUEST = Regex("export|download|evidence", RegexOption.IGNORE_CASE)
         val LOG_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
     }
 }

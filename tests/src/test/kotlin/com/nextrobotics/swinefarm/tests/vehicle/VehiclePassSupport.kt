@@ -20,13 +20,11 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage.Row
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
-import java.nio.file.Path
 import java.time.Instant
 import java.time.Duration as Elapsed
 
@@ -49,12 +47,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Điều phải hiện trong 5 giây sau mốc dev. [what] bắt đầu bằng "Bước N:"; [shown] phải còn sai trước khi phát lượt. */
     protected class Live(val what: String, val shown: () -> Boolean)
 
-    private var checkpoints: InstallationCheckpoints? = null
-
     /** Điều kiện chung của đợt 4, kiểm trước khi mở web. */
     protected fun requireDevReady() {
         if (!EnvConfig.boolean("SF_TCVEH_DEV_READY", false)) blocked(1, "cần dev sẵn sàng phát lượt xe (SF_TCVEH_DEV_READY=true)")
-        requireConfig(CHECKPOINTS)
+        requireConfig(checkpointKey)
     }
 
     /** Khu vực đủ 3 bước, pipeline đang chạy, camera khử trùng có Vùng phun thuốc. */
@@ -125,15 +121,6 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         val time = entries(area, pass, step).singleOrNull()?.time ?: return false
         val lines = gate.recentRows().firstOrNull()?.lines.orEmpty()
         return pass.plate in lines && lines.windowed(2).any { it == TimeText.vietnamLines(time) }
-    }
-
-    /** Chờ người thao tác xác nhận [label]; hết hạn thì Blocked. [requested] chạy ngay sau khi ghi tệp ready. */
-    protected fun confirm(step: Int, label: String, details: List<String>, requested: () -> Unit = {}): Instant {
-        val points = checkpoints ?: InstallationCheckpoints(Path.of(requireConfig(CHECKPOINTS)), testId).also { checkpoints = it }
-        val request = points.request(label, details)
-        log.info("Chờ dev: {} ({})", request.label, details)
-        requested()
-        return points.await(request) ?: blocked(step, "hết hạn chờ dev xác nhận $label")
     }
 
     // ── Nhật ký ───────────────────────────────────────────────────────────────
@@ -300,7 +287,6 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         const val EVENT_WINDOW = 10_000L
         const val LIVE_LIMIT = 5_000L
         private const val LATE_WINDOW = 1_000L
-        private const val CHECKPOINTS = "SF_TCVEH_CHECKPOINT_DIR"
         private const val DISINFECTION_CAMERA = 2
         private const val EVENT_LIMIT = 50
         private val CLOCK_SKEW: Elapsed = Elapsed.ofSeconds(10)

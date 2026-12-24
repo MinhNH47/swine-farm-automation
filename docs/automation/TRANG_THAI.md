@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+24/12/2026 · TCFACE_001–046 có code trên nhánh `tcface` (từ `456a521`), 7 ca partial (009, 019, 025, 040, 043, 045, 046). Compile, dry-run, đối chiếu ID và secretScan đạt. Đã sửa R26, R27 ở `f8d86f2` (cách tìm ô file trong tab Batch Upload). Chưa chạy ca nào trên web, chưa merge. Phần dùng chung của trang xe và trang FaceID chuyển sang `pages/common` và `AccessTestSupport`. Kết luận review ở `handoff/REVIEW_TCFACE_001_046.md`. Xem [bàn giao](handoff/TCFACE_001_046.md) về 63 khóa cấu hình, người trước camera và các điểm lệch chờ Rin chốt. Chưa chạy 026–030, 035, 036 trước khi chốt Q1 (một khuôn mặt có được nhiều hồ sơ không).
+
 23/12/2026 · Gộp `fix/tccam-complete22`, `tcveh` và `fix/tcins17` vào `integration/automation`, tổng 13 module, 352 TC_ID. `BaseApiClient.put` giữ một bản nhận cả chuỗi JSON và object, thêm `delete`. TCINS_007 giữ kiểm đủ 12 mục và mở từ URL gốc. Mã PB trùng đổi thành PB-065–067 (Camera) và PB-068 (TCINS). Compile, dry-run 350 ca mặc định và secretScan đạt, chưa chạy web.
 
 23/12/2026 · Camera Management có code 36/36 TC_ID trên fix/tccam-complete22, gồm 15 mã mới và 21 mã đã đối chiếu. Code `e4f64ee`, review `a99629a` Đạt ở mức code sau R1–R13. Compile, kiểm diff, đối chiếu ID và secretScan offline đạt. Cả 36 ca chưa chạy theo yêu cầu Rin. Còn đối chứng preview trước lưu của 033 và cử chỉ trên thiết bị thật ở 035–036. Xem [CAM_COMPLETE22](handoff/CAM_COMPLETE22.md).

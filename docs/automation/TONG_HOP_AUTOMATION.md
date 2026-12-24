@@ -71,6 +71,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–005, 007, 009–012, 019, 022–025` | 15 | [Bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Có |
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
+| TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · review `REVIEW_TCFACE_001_046.md`. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Chưa |
 
 ## Đối chiếu TC_ID với Testcases live
 

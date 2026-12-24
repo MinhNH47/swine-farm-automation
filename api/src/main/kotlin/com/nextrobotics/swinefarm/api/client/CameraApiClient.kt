@@ -22,6 +22,9 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
         return post(pathTemplate.replace("{cameraId}", pathSegment(cameraId)).replace("{service}", pathSegment(service)))
     }
 
+    /** GET /api/cameras/{id}/face-roi */
+    fun faceRoi(cameraId: String): ApiResult = get("/api/cameras/${pathSegment(cameraId)}/face-roi")
+
     fun recordings(cameraId: String, date: LocalDate): ApiResult =
         get("/api/cameras/${pathSegment(cameraId)}/recordings", mapOf("date" to date))
 }

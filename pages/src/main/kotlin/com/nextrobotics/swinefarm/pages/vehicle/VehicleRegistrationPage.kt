@@ -4,11 +4,15 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.ControlState
+import com.nextrobotics.swinefarm.pages.common.FieldError
+import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.nio.file.Path
 
 /** Tab Vehicle Registration: 3 tab con và form đăng ký thủ công. */
-class VehicleRegistrationPage(tab: Page? = null) : VehiclePanelPage(tab) {
+class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     enum class SubTab(val en: String, val vi: String) {
         MANUAL("Manual Registration", "Đăng ký thủ công"),
@@ -54,9 +58,7 @@ class VehicleRegistrationPage(tab: Page? = null) : VehiclePanelPage(tab) {
         control(field).locator("xpath=following::p[1]").takeIf { it.isVisible }?.innerText()?.trim().orEmpty()
 
     /** Chữ đang hiện trong ô; ô chọn trả tên lựa chọn. */
-    fun value(field: Field): String = control(field).let {
-        if (isSelect(it)) it.locator("option:checked").innerText().trim() else it.inputValue()
-    }
+    fun value(field: Field): String = shownValue(control(field))
 
     fun options(field: Field): List<String> = control(field).locator("option").allTextContents().map(String::trim)
 
@@ -114,8 +116,6 @@ class VehicleRegistrationPage(tab: Page? = null) : VehiclePanelPage(tab) {
 
     private fun control(field: Field): Locator =
         labelOf(field).locator("xpath=ancestor::*[.//input or .//select or .//textarea][1]").locator("input, select, textarea").first()
-
-    private fun isSelect(control: Locator): Boolean = control.evaluate("e => e.tagName === 'SELECT'") == true
 
     private fun submitButton(): Locator = content().button(exactly("Register Vehicle", "Đăng ký phương tiện"))
         .filter(having("svg")).last()

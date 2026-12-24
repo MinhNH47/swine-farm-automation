@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -100,6 +101,30 @@ abstract class AppTest : BaseTest() {
         val directory = UserListSpec.directory(response)
         assertNotNull(directory, "Chưa nhận diện được schema GET /api/users")
         return directory
+    }
+
+    protected fun qaOrigin(): String {
+        val configured = requireConfig("SF_CAM_QA_ORIGIN").trimEnd('/')
+        val uri = runCatching { java.net.URI(configured) }.getOrNull()
+        if (uri == null || uri.scheme !in setOf("http", "https") || uri.host == null || uri.rawUserInfo != null ||
+            uri.path.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null || configured != EnvConfig.baseUrl.trimEnd('/')) {
+            Assumptions.abort<Nothing>("Blocked: SF_CAM_QA_ORIGIN phải là origin QA đã xác nhận và trùng SF_URL")
+        }
+        return configured
+    }
+
+    /** Token `cpf_token` của phiên đang mở ở tab của [login]. */
+    protected fun browserToken(login: LoginPage): String {
+        val token = login.storedSessionToken()
+        assertNotNull(token, "Bước 1: thiếu cpf_token của phiên UI")
+        return token
+    }
+
+    /** Chờ [condition] trong [limitMs] tính từ [started] (System.nanoTime), không tính lại từ lúc gọi. */
+    protected fun observeWithin(view: BasePage, started: Long, limitMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = started + TimeUnit.MILLISECONDS.toNanos(limitMs)
+        val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+        return remaining > 0 && view.waitUntil(remaining) { condition() && System.nanoTime() <= deadline }
     }
 
     /** TCWALL_014 và TCCAM_015 dùng cùng mốc đo. Kỹ thuật viên thao tác dây mạng. */

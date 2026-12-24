@@ -18,6 +18,9 @@ object ResponseSpec {
         return primitive?.takeIf { it.isNumber }?.asString?.toIntOrNull()
     }
 
+    /** Tổng số dòng server đang lưu; null khi API không trả trường tổng. */
+    fun total(json: JsonElement?): Int? = listOf("total", "totalItems", "totalCount").firstNotNullOfOrNull { integerField(json, it) }
+
     private val LIST_KEYS = listOf("items", "data", "events", "results", "content", "rows", "users", "cameras")
 
     /** Danh sách object: body là mảng, hoặc mảng đầu tiên trong object (ưu tiên `items`, `data`…). */

@@ -182,3 +182,9 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 - [PB-072] `innerText` trả chữ đã đổi hoa thường theo CSS. So tên cột trên trang thì bỏ qua hoa thường, so tên cột trong file tải về thì đúng từng chữ. Phạm vi TCFACE_031, 032. Phát hiện trên HTML giả ngày 24/12/2026.
 
 - [PB-073] Ô ngày của trình duyệt trả giá trị ISO và hiện theo ngôn ngữ máy, nên không đọc được dd/mm/yyyy từ trang. Kiểm giá trị ngày bằng code, còn cách hiện thì ghi xem tay. Phạm vi TCFACE_025, 040. Viết ngày 24/12/2026, chưa chạy trên web.
+
+- [PB-074] Kiểm "không lưu", "không ghi đè" bằng cách so toàn bộ bản ghi trên API trước và sau. Đếm bản ghi hoặc xem một trường thì có thể đạt sai. Phạm vi TCFACE_034, 035, 040, 041. Rút ra từ review ngày 24/12/2026.
+
+- [PB-075] Hàm đọc tra theo danh sách kỳ vọng không thấy được thứ tự sai và phần tử thừa. Đọc theo DOM hoặc so vị trí trên trang. Phạm vi TCFACE_004, 022, 031. Rút ra từ review ngày 24/12/2026.
+
+- [PB-076] Trước khi kết luận trang không có một phần tử, liệt kê các cách web có thể vẽ nó. Cách nào không đọc được từ DOM (canvas, hình có sẵn trong luồng video) thì ghi xem tay. Bảng nhiều trang thì xem hết các trang, so với tổng ở chân bảng. Phạm vi TCFACE_009, 020. Rút ra từ review ngày 24/12/2026.

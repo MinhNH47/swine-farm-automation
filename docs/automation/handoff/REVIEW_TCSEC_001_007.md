@@ -1,5 +1,5 @@
 # Review TCSEC_001_007
-Commit: b561b93 (nền 1486aaa, code 8590136 và b4bec3d) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
+Commit: b561b93 (nền 1486aaa, code 8590136 và b4bec3d) · Ngày: 24/12/2026 · Kết luận: **Cần sửa** (lượt 1). Kết quả mới nhất ở mục [Lượt 2](#lượt-2)
 
 Phạm vi: TCSEC_001, 002, 003, 005. Đã đọc `Testcases!A568:I574` trên sheet live và Review UI v2 tab 02, 03 (LOG-LOGIN, USER-LIST), 05, 06. R1–R6 cần xử lý trước khi chạy trên QA. R7–R10 có thể sửa cùng lượt.
 
@@ -83,3 +83,62 @@ Số dòng của 4 ca, số khóa cấu hình, số bài dry-run và danh sách 
 
 ## Việc tiếp theo cho agent code
 Sửa R1 trước, rồi R2–R6. R7–R10 làm cùng lượt nếu được. Thêm bài offline cho phần kiểm đường dẫn xóa và phần nhận diện phiên. Cập nhật bàn giao và gửi hash mới để review lượt 2.
+
+## Lượt 2
+Commit: 2495562 (tiếp theo b561b93) · Ngày: 25/12/2026 · Kết luận: **Cần sửa**
+
+R1–R10 đã xử lý, riêng R5 còn một phần (R12). Bản sửa sinh ra R11 mức Cao: phần dọn của 001 có thể hủy phiên đếm không do test tạo. Cần sửa R11 và R12 trước khi chạy trên QA.
+
+### Kết quả kiểm
+Chưa chạy web, chưa gửi request tới QA, chưa quét ZAP.
+
+| Lệnh | Kết quả |
+|---|---|
+| `git diff --check b561b93 2495562` | Đạt |
+| `:tests:compileTestKotlin` | Đạt (lấy từ build cache) |
+| `SecurityHelperOfflineTest`, `SecretCaseMatchingTest` | 7/7 và 3/3 đạt |
+| Dry-run `*tests.security*` | 14 bài: 4 mã TCSEC, mỗi mã một lần, và 10 bài offline |
+| Dry-run toàn dự án | 509 bài, 479 mã, không trùng. Số ca từng nhóm giữ như lượt 1 |
+| `:tests:secretScan` | Đạt |
+
+Nhánh review sau khi gộp 2495562 chỉ khác commit này ở file REVIEW.
+
+### Trạng thái R1–R10
+| Mã | Kết luận | Căn cứ trong code |
+|---|---|---|
+| R1 | Đã sửa | `TokenPermissionTest.kt:183-185` kiểm dạng đường dẫn xóa và mã của mọi tài khoản trước khi gửi, thiếu thì Blocked |
+| R2 | Đã sửa, sinh R11 | 2xx mà không thấy phiên và chưa hủy được thì báo kiểm tay (dòng 142). Dòng thiếu `sessionId` không còn làm mất cả danh sách. `stopTime` chỉ là đang chạy khi JSON null |
+| R3 | Đã sửa, còn R13, R14 | Không có response hoặc 5xx thì theo dõi đủ 20 giây, lỗi đọc thì thử lại tới hết hạn |
+| R4 | Đã sửa | `requireWriteRun` kiểm nhóm của `SF_OP_USER` ở 001, thêm `SF_FM_USER` ở 002, sai thì Blocked |
+| R5 | Sửa một phần, xem R12 | Mã 5xx về muộn đã được ghi nhận. Bảng vẫn có thể bị đọc trước khi vẽ xong |
+| R6 | Đã sửa | Bước 1 luôn được assert 200, chỉ bước 2–6 thành chưa kết luận |
+| R7 | Đã sửa | Danh sách sạch rỗng thì Blocked, xét sau assertion nên không che Fail |
+| R8 | Đã sửa | `tokenOf`, `userDirectory`, `permissionGroups` dùng `apiOrigin`, TCSEC trả về `qaOrigin()` |
+| R9 | Đã sửa | Hướng dẫn có bước tắt gửi form của Spider |
+| R10 | Đã sửa | Import đã xóa, dùng `EdgeDevicesPage.MENU_EN` |
+
+### Lỗi mới
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R11 | Cao | Luồng | `security/TokenPermissionTest.kt:30-31, 120, 139-147`; `PigCountingSpec.kt:45-52` | Mã phiên lấy từ mọi response của POST, không xét mã trả về và không kiểm phiên đó có mang mã lô của test. Danh sách lại được lọc theo bất kỳ giá trị nào trùng mã phiên, không riêng trường `sessionId`. | (a) Web bỏ qua chữ ký, camera đang đếm thật. POST trả 409, hoặc 200, kèm `sessionId` của phiên đang chạy. `cancelSession` tìm thấy phiên đó và gửi lệnh hủy bằng token System Admin, dữ liệu đếm thật bị mất. (b) Mã phiên là chuỗi số như "12": dòng khác có số đếm 12 cũng khớp và bị hủy. | Chỉ lấy mã phiên khi response là 2xx. So mã phiên đúng trường `sessionId`. Đọc danh sách trước khi gửi, không hủy phiên đã có từ trước. Dòng tìm theo mã phiên mà mang mã lô khác thì không hủy, chỉ báo kiểm tay. Thêm bài offline cho các trường hợp này. |
+| R12 | Trung bình | Logic | `support/BlockerTest.kt:144-159`; `security/InjectionTest.kt:83-93` | Có response chưa có nghĩa bảng đã vẽ xong. Khi response về sau hơn 1 giây, hai lần đọc bảng diễn ra ngay sau đó, cách nhau rất ngắn. `allAnswered` chỉ so số lượng, nên response của request phát trước `clearNetwork` cũng được tính. | (a) Tìm kiếm mất 1,5 giây, bảng đang ở trạng thái tải: hai lần đọc đều 0 dòng, bước 1 hoặc 2 của 005 đạt dù bảng sau đó hiện mọi bản ghi. (b) Một request `/api/faceid/` cũ trả lời sau `clearNetwork`: số đếm đã đủ trong khi request tìm kiếm còn chờ. | Sau `allAnswered`, đòi bảng giữ nguyên một khoảng (ví dụ 500 ms). Ghép response với đúng request đã phát sau `clearNetwork`. |
+| R13 | Thấp | Luồng | `security/TokenPermissionTest.kt:166-171, 190-194` | 002 chưa xét trường hợp web trả 2xx như 001. | (a) Tạo tài khoản trả 2xx nhưng danh sách không thấy email: phần trả lại báo sạch. (b) Nâng quyền trả 2xx, sau đó `GET /api/users` lỗi suốt lúc dọn: request trả quyền không được gửi lần nào. Hai trường hợp đều đã Fail ở bước 1 hoặc 2. | 2xx mà không thấy tài khoản thì báo kiểm tay. Nâng quyền được nhận mà chưa đọc được danh sách thì vẫn gửi request trả quyền. |
+| R14 | Thấp | Luồng | `security/SecurityTestSupport.kt:40-47`; `security/TokenPermissionTest.kt:139` | Vòng dọn chỉ xử lý hết giờ. `waitUntil` hết giờ khi web mất kết nối sẽ ném lỗi kết nối trước khi tới câu "cần kiểm tay". Body 200 rỗng làm `FaceSpec.rows` ném exception ngoài `readForRestore`, vòng lặp dừng ngay. Giữa hai lượt không có khoảng nghỉ, nên lệnh hủy, xóa hoặc trả quyền bị từ chối sẽ được gửi lại liên tục trong 30 giây. | Tắt web lúc dọn: báo cáo ghi không kết nối được máy chủ, phần còn sót chỉ có trong log "Trả lại: …". | Giữ câu nêu dữ liệu cần kiểm tay khi mất kết nối. Đưa bước đọc JSON vào trong `readForRestore`. Giãn mỗi lượt khoảng 1–2 giây. |
+
+### Đã kiểm, không thấy lỗi
+- `restoreUntilClean` không báo sạch khi chưa đọc được dữ liệu. 401 và 403 thì chỉ đọc, không gửi request ghi.
+- Lệnh xóa tài khoản chỉ nhắm email `sec<mã chạy>@test.local`. Request trả quyền chỉ nhắm mã của `SF_OP_USER`.
+- `Attempt.uncertain` là true khi chưa có response hoặc 5xx, `accepted` chỉ đúng với 2xx. Với 5xx, ca dài thêm khoảng 40 giây mỗi request do theo dõi ở cả lúc kiểm và lúc teardown.
+- `apiOrigin` mặc định null, chỉ `SecurityTestSupport` ghi đè, nên module khác gửi request như trước.
+- `settle` ở TCFACE: request đã có response thì không đổi. Request không bao giờ trả lời thì mỗi lượt chờ thêm tối đa `SF_TIMEOUT_MS`, sau đó đi tiếp như bản cũ. Điểm hở R12 cũng áp cho `FaceLogTest`, `FaceProfilesTest`.
+- Bước 3 của 005 gọi thêm một GET không có `zone` để đối chứng, không ghi dữ liệu.
+- Không thấy token, mật khẩu hay địa chỉ nội bộ trong phần thêm mới. Số dòng, số bài và mô tả trong bàn giao khớp code, trừ câu "R5 đã sửa" cần cập nhật theo R12.
+
+### Giới hạn
+Các kịch bản R11–R14 suy ra từ đọc code và mã nguồn `waitForCondition` của Playwright 1.60, chưa tái hiện bằng lượt chạy. Phần dọn và `allAnswered` chưa có bài offline.
+
+### Cần chốt
+Q78, Q65, Q66, Q51 giữ như lượt 1. Hỏi thêm dev: POST tạo phiên khi camera đang đếm trả mã nào, có kèm `sessionId` của phiên đang chạy không, và camera dùng cho 001 có dành riêng không.
+
+### Việc tiếp theo cho agent code
+Sửa R11 trước, rồi R12. R13, R14 làm cùng lượt nếu được. Gửi hash mới để review lượt 3.

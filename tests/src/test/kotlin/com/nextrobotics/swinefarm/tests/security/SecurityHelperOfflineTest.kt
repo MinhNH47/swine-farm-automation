@@ -2,10 +2,14 @@ package com.nextrobotics.swinefarm.tests.security
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.microsoft.playwright.Page
+import com.microsoft.playwright.Request
+import com.microsoft.playwright.Response
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.LoginResponseSpec
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.tests.security.TokenVariants.Method
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -14,7 +18,9 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.lang.reflect.Proxy
 import java.util.Base64
+import java.util.function.Consumer
 
 /** Kiểm hàm hỗ trợ của TCSEC bằng giá trị giả, không mở web, không gọi API. */
 class SecurityHelperOfflineTest {
@@ -68,31 +74,76 @@ class SecurityHelperOfflineTest {
     }
 
     @Test
-    fun markedSessionsMatchWholeValueAndKeepStopState() {
+    fun onlySessionsOfTheRunBatchAreFound() {
         val list = ApiResult(200, """{"items":[
             {"sessionId":"s1","batchId":"TCSEC1A","stopTime":null},
             {"sessionId":"s2","batchId":"TCSEC1A","stopTime":"2026-12-24T01:00:00Z"},
             {"batchId":"TCSEC1A"},
-            {"sessionId":"s4","batchId":"khac","stopTime":null},
+            {"sessionId":"TCSEC1","batchId":"that","stopTime":null},
             {"sessionId":"s5","batchId":"TCSEC1AB","stopTime":null}]}""")
-        fun found(vararg marks: String) = PigCountingSpec.markedSessions(list, marks.toList())?.map { it.id to it.stopped }
+        fun found(batch: String) = PigCountingSpec.batchSessions(list, batch)?.map { it.id to it.stopped }
         assertAll(
             { assertEquals(listOf("s1" to false, "s2" to true, null to null), found("TCSEC1A")) },
-            { assertEquals(listOf("s4" to false), found("TCSEC9Z", "s4")) },
             { assertEquals(emptyList<Pair<String?, Boolean?>>(), found("TCSEC9Z")) },
-            { assertNull(PigCountingSpec.markedSessions(ApiResult(200, """{"message":"x"}"""), listOf("TCSEC1A"))) },
+            { assertNull(PigCountingSpec.batchSessions(ApiResult(200, """{"message":"x"}"""), "TCSEC1A")) },
+            { assertNull(PigCountingSpec.batchSessions(ApiResult(200, ""), "TCSEC1A")) },
         )
     }
 
     @Test
-    fun createdSessionIdIsReadFromRootOrData() {
+    fun attemptSeparatesRefusedAcceptedAndUncertain() {
+        fun state(status: Int?) = WriteAttempt().apply { if (status != null) send { ApiResult(status, "") } }.let { it.accepted to it.uncertain }
         assertAll(
-            { assertEquals("s1", PigCountingSpec.createdSessionId(ApiResult(201, """{"sessionId":"s1"}"""))) },
-            { assertEquals("s2", PigCountingSpec.createdSessionId(ApiResult(201, """{"data":{"sessionId":"s2"}}"""))) },
-            { assertNull(PigCountingSpec.createdSessionId(ApiResult(401, """{"detail":"x"}"""))) },
-            { assertNull(PigCountingSpec.createdSessionId(ApiResult(200, "ok"))) },
+            { assertEquals(false to true, state(null)) },
+            { assertEquals(true to false, state(201)) },
+            { listOf(401, 403, 409).forEach { assertEquals(false to false, state(it)) } },
+            { assertEquals(false to true, state(504)) },
         )
     }
+
+    @Test
+    fun cleanupKeepsWatchingLateWritesAndStopsAtTheLimit() {
+        /** Đồng hồ giả: mỗi lượt nghỉ trôi 10 ms. */
+        fun run(watch: Long, states: (Int) -> Boolean): Pair<Boolean, Int> {
+            var now = 0L
+            var reads = 0
+            return cleanWithin(watch, 50, { now }, { now += 10 }) { states(reads++) } to reads
+        }
+        assertAll(
+            { assertEquals(true to 1, run(0) { true }) },
+            { assertEquals(true to 4, run(30) { true }) },
+            // Đang sạch, web ghi muộn ở lượt 2, dọn xong ở lượt 5.
+            { assertEquals(true to 6, run(30) { it !in 2..4 }) },
+            { assertEquals(false to 9, run(30) { false }) },
+        )
+    }
+
+    @Test
+    fun responseOfAnOlderRequestDoesNotAnswerTheNewOne() {
+        val handlers = mutableMapOf<String, Consumer<Any>>()
+        val page = fake<Page> { name, arguments -> null.also { @Suppress("UNCHECKED_CAST") (arguments?.firstOrNull() as? Consumer<Any>)?.let { handlers[name] = it } } }
+        fun request() = fake<Request> { name, _ -> mapOf("method" to "GET", "url" to "/api/users", "resourceType" to "fetch")[name] }
+        fun answer(request: Request) = handlers.getValue("onResponse").accept(fake<Response> { name, _ -> mapOf("status" to 200, "url" to "/api/users", "request" to request)[name] })
+        val recorder = NetworkRecorder().also { it.attach(page) }
+        val (old, search) = request() to request()
+        handlers.getValue("onRequest").accept(old)
+        recorder.clear()
+        handlers.getValue("onRequest").accept(search)
+        answer(old)
+        assertEquals(1, recorder.pendingRequests().size)
+        answer(search)
+        assertEquals(0, recorder.pendingRequests().size)
+    }
+
+    /** Đối tượng giả của interface Playwright, so sánh theo chính nó. */
+    private inline fun <reified T : Any> fake(crossinline answer: (String, Array<Any?>?) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { self, method, arguments ->
+            when (method.name) {
+                "hashCode" -> System.identityHashCode(self)
+                "equals" -> self === arguments[0]
+                else -> answer(method.name, arguments)
+            }
+        } as T
 
     @Test
     fun removePathMustNameExactlyOneAccount() {

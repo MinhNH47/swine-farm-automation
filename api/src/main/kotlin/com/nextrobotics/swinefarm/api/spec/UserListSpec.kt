@@ -31,7 +31,7 @@ object UserListSpec {
 
     /** null khi không nhận diện được schema (body không phải JSON, bản ghi thiếu cả username lẫn email). */
     fun directory(result: ApiResult): Directory? {
-        val json = result.json ?: return null
+        val json = result.json?.takeIf { it.isJsonObject || it.isJsonArray } ?: return null
         val accounts = ResponseSpec.items(json).map { user ->
             val email = user.text("email")
             val identifiers = listOfNotNull(user.text("username"), email).toSet()

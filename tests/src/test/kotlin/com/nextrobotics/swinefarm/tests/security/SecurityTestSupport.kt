@@ -20,31 +20,23 @@ abstract class SecurityTestSupport : UserTestSupport() {
 
     override val apiOrigin: String get() = qaOrigin()
 
-    /** Một request phải bị từ chối nhưng web lỗi có thể nhận; [response] null khi chưa gửi xong hoặc mất kết nối. */
-    protected class Attempt {
-        var response: ApiResult? = null
-            private set
-
-        fun send(request: () -> ApiResult): ApiResult = request().also { response = it }
-
-        val accepted: Boolean get() = response?.isSuccess == true
-
-        /** Không có response hoặc lỗi 5xx: web vẫn có thể ghi xong sau đó. */
-        val uncertain: Boolean get() = response?.let { it.status >= 500 } ?: true
-    }
-
     /**
      * Gọi [clean] tới khi trả true. [clean] đọc lại dữ liệu, còn lệch thì sửa rồi trả false, chưa đọc được cũng trả false.
      * Khi [uncertain] thì theo dõi hết [LATE_WRITE] dù dữ liệu đang đúng.
      */
     protected fun restoreUntilClean(uncertain: Boolean, failure: String, clean: () -> Boolean) {
-        val watch = if (uncertain) LATE_WRITE else 0L
         val started = System.nanoTime()
-        val restored = navBar.waitUntil(watch + RESTORE_LIMIT) {
-            clean() && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) >= watch
-        }
+        val restored = cleanWithin(if (uncertain) LATE_WRITE else 0, RESTORE_LIMIT, { millisSince(started) }, ::restorePause, clean)
         assertTrue(restored, "Trả lại: $failure, cần kiểm tay")
     }
+
+    /** Điều kiện tự đúng khi đủ giờ: để `waitUntil` hết giờ thì mất kết nối sẽ ngắt vòng dọn trước câu báo kiểm tay. */
+    private fun restorePause() {
+        val started = System.nanoTime()
+        navBar.waitUntil(RESTORE_PAUSE * 5) { millisSince(started) >= RESTORE_PAUSE }
+    }
+
+    private fun millisSince(started: Long): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
 
     /** Gửi request trả dữ liệu; false khi bị từ chối hoặc mất kết nối, vòng [restoreUntilClean] sẽ thử lại. */
     protected fun sendForRestore(request: () -> ApiResult): Boolean =
@@ -71,5 +63,6 @@ abstract class SecurityTestSupport : UserTestSupport() {
     private companion object {
         const val LATE_WRITE = 20_000L
         const val RESTORE_LIMIT = 30_000L
+        const val RESTORE_PAUSE = 1_500L
     }
 }

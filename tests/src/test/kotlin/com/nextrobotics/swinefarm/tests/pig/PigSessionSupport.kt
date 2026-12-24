@@ -1,0 +1,163 @@
+package com.nextrobotics.swinefarm.tests.pig
+
+import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.Entry
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.BATCH
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.CAMERA
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.LIVE
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.PATH
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.RESET
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.RUNNING
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.START
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.STOP
+import com.nextrobotics.swinefarm.tests.support.*
+import java.nio.file.Path
+import java.time.Instant
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.*
+
+abstract class PigSessionSupport : PigSupport() {
+    protected class Attempt(val camera: String, val code: String, val before: Set<String>, val issued: Instant) {
+        var id: String? = null
+        var finished = false
+        var submitted = false
+        var started = 0L
+        var saving = 0L
+    }
+
+    private val attempts = mutableListOf<Attempt>()
+    private val signals by lazy { InstallationCheckpoints(Path.of(fixture("CHECKPOINTS")), testId) }
+
+    protected fun signal(name: String, step: Int, details: List<String> = emptyList()) {
+        val request = signals.request(name, details)
+        log.info("Bước {}: Chờ xác nhận {}", step, request.label)
+        if (signals.await(request) == null) blocked(step, "Thiếu xác nhận $name")
+    }
+
+    protected fun guard(camera: String, code: String, step: Int, active: Attempt? = null): Attempt {
+        fixture("RESET_CONFIRM", step)
+        signal("reserve-${attempts.size}", step, listOf(camera, code))
+        if (ui.origin() != fixture("QA_ORIGIN") || ui.currentPath() != PATH ||
+            !ui.selected(CAMERA).endsWith("($camera)") || cameras(step).none { it.cameraId == camera })
+            blocked(step, "Sai origin, camera hoặc dịch vụ")
+        val before = sessions(step)
+        val running = before.filter { it.camera == camera && it.session.stop == null }
+        if (if (active == null) running.isNotEmpty() else running.singleOrNull()?.id != active.id) blocked(step, "Đã có phiên trên camera")
+        return Attempt(camera, code, before.map { it.id }.toSet(), Instant.now()).also(attempts::add)
+    }
+
+    private fun owned(a: Attempt, step: Int): Entry {
+        val rows = sessions(step).filter { it.camera == a.camera && it.id !in a.before }
+        val row = rows.singleOrNull { it.batch == a.code && !it.session.start.toInstant().isBefore(a.issued.minusSeconds(1)) }
+            ?: fail<Entry>("Bước $step: Không xác định duy nhất phiên mới, kiểm tra thủ công")
+        if (a.id == null) a.id = row.id
+        assertTrue(a.id == row.id && rows.none { it.id != row.id && it.session.stop == null }, "Bước $step: Có phiên ngoài phạm vi")
+        return row
+    }
+
+    protected fun start(step: Int = 1, camera: String = fixture("CAMERA"), code: String = batch,
+                        expected: Int = 50, prepared: Boolean = false): Attempt {
+        if (!prepared) {
+            select(camera, step)
+            prepare(code, expected.toString())
+        }
+        val a = guard(camera, code, step)
+        assertTrue(ui.enabled(START), "Bước $step: Start")
+        a.started = System.nanoTime()
+        ui.press(START)
+        assertTrue(ui.waitUntil { ui.visible(RUNNING) }, "Bước $step: RUNNING")
+        val row = owned(a, step)
+        assertTrue(row.session.stop == null && !row.session.saved && row.session.direction == "in" &&
+            row.expected == expected, "Bước $step: Phiên API mới")
+        return a
+    }
+
+    protected fun running(a: Attempt, step: Int) {
+        assertTrue(ui.waitUntil(10_000) { ui.visible(RUNNING) && ui.value(BATCH) == a.code }, "Bước $step: Khôi phục phiên")
+        assertTrue(ui.origin() == fixture("QA_ORIGIN") && ui.selected(CAMERA).endsWith("(${a.camera})") &&
+            owned(a, step).session.stop == null, "Bước $step: Đúng phiên và camera")
+    }
+
+    protected fun confirmation(a: Attempt, step: Int, reset: Boolean) {
+        running(a, step)
+        val action = if (reset) RESET else STOP
+        val name = fixture(if (reset) "RESET_CONFIRM" else "STOP_CONFIRM", step)
+        ui.press(action)
+        assertTrue(ui.waitUntil { ui.dialogOpen() && ui.dialogFits() }, "Bước $step: Hộp xác nhận")
+        val text = ui.dialogText()
+        assertTrue(text.contains(a.code) && text.contains(a.camera) && ui.confirmLabel() == name,
+            "Bước $step: Lô, camera và thao tác")
+        assertFalse(ui.canConfirm(), "Bước $step: Khóa ban đầu")
+        ui.typeCode(a.code + "X")
+        assertFalse(ui.canConfirm(), "Bước $step: Sai mã")
+        ui.typeCode(a.code)
+        assertTrue(ui.canConfirm(), "Bước $step: Khớp mã")
+        assertColor(if (reset) "#E7000B" else "#155DFC", ui.confirmColor(), "Bước $step: Nền xác nhận")
+    }
+
+    protected fun cancel(a: Attempt, step: Int) {
+        val initial = selection()
+        confirmation(a, step, true)
+        assertTrue(owned(a, step).session.stop == null, "Bước $step: Phiên còn chạy")
+        a.submitted = true
+        ui.accept()
+        checkReset(initial, step)
+        val rows = sessions(step)
+        assertFalse(rows.any { it.id == a.id || it.camera == a.camera && it.session.stop == null },
+            "Bước $step: Phiên hủy còn trên API hoặc camera còn chạy")
+        a.finished = true
+    }
+
+    protected fun save(a: Attempt, step: Int, note: Boolean = false): Entry {
+        val saveName = fixture("SAVE", step)
+        confirmation(a, step, false)
+        assertTrue(owned(a, step).session.stop == null, "Bước $step: Phiên chưa dừng")
+        a.submitted = true
+        ui.accept()
+        assertTrue(ui.waitUntil { !ui.dialogOpen() && ui.visible(STOPPED) }, "Bước $step: STOPPED")
+        assertFalse(ui.visible(LIVE), "Bước $step: Còn LIVE")
+        assertColor("#DBEAFE", ui.textStyle(STOPPED, "background-color"), "Bước $step: Nền")
+        assertColor("#1447E6", ui.textStyle(STOPPED, "color"), "Bước $step: Chữ")
+        val finalCount = ui.count()
+        if (note) {
+            val label = fixture("NOTE", step)
+            ui.fill(label, "Ghi chu ${a.code}")
+            assertEquals("Ghi chu ${a.code}", ui.value(label), "Bước 5: Ghi chú")
+        }
+        assertTrue(ui.enabled(saveName), "Bước $step: Lưu kết quả")
+        a.saving = System.nanoTime()
+        ui.press(saveName)
+        var saved = owned(a, step)
+        assertTrue(ui.waitUntil {
+            if (!saved.session.saved) saved = owned(a, step)
+            saved.session.saved && saved.session.stop != null
+        }, "Bước $step: Phiên chưa lưu")
+        assertEquals(finalCount, saved.session.count, "Bước $step: AI Count khi dừng")
+        assertFalse(sessions(step).any { it.camera == a.camera && it.session.stop == null }, "Bước $step: Camera chưa rảnh")
+        a.finished = true
+        return saved
+    }
+
+    @AfterEach
+    fun restoreSessions() {
+        val failures = attempts.asReversed().filterNot { it.finished }.mapNotNull { a ->
+            runCatching {
+                val rows = sessions(1).filter { it.camera == a.camera && it.id !in a.before }
+                if (rows.none { it.id == a.id } && a.id != null && a.submitted && rows.none { it.session.stop == null }) return@runCatching
+                val entry = owned(a, 1)
+                if (entry.session.saved) error("Phiên đã lưu ngoài dự kiến, giữ lại để kiểm tra")
+                if (!a.submitted && ui.currentPath() == PATH && !ui.dialogOpen() && ui.visible(RUNNING) &&
+                    ui.value(BATCH) == a.code && ui.selected(CAMERA).endsWith("(${a.camera})")) {
+                    cancel(a, 1)
+                } else {
+                    signal("inspect-${attempts.indexOf(a)}", 1, listOf(a.camera, entry.id))
+                    assertFalse(sessions(1).any { it.id == a.id && !it.session.saved }, "Bước 1: Cần hoàn nguyên")
+                }
+            }.exceptionOrNull()
+        }
+        assertTrue(failures.isEmpty(), "Bước 1: Cần kiểm tra thủ công ${failures.size} phiên, không thử lại lệnh ghi")
+    }
+
+    companion object {
+        private const val STOPPED = "STOPPED"
+    }
+}

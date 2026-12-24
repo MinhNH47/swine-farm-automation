@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.pages.face
 import com.google.gson.JsonObject
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Mouse
+import com.microsoft.playwright.Page
 import com.microsoft.playwright.Request
 import com.microsoft.playwright.Response
 import com.nextrobotics.swinefarm.core.utils.CssColor
@@ -11,7 +12,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.function.Consumer
 
-class FacePlacementZonePage : PanelPage(null) {
+class FacePlacementZonePage(tab: Page? = null) : PanelPage(tab) {
     enum class Action(val label: String, val icon: String? = null) {
         NEW("New frame", ".lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-ccw"),
         RESET("Reset to default", ".lucide-rotate-ccw, .lucide-undo-2"),

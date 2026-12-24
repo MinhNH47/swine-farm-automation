@@ -1,14 +1,13 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
-import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
-import com.nextrobotics.swinefarm.api.spec.FaceRoiSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Zone
+import com.nextrobotics.swinefarm.tests.support.FaceZones
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -141,26 +140,13 @@ class PlacementSaveTest : PlacementSupport() {
         live(camera, original, 4)
         val operator = browserToken(loginPage)
         assertEquals(original, saved(camera, 5, operator), "Bước 5: cùng vùng với Admin")
-        val unit = scale ?: blocked(6, "thiếu đơn vị")
         val dx = when {
             original.corner.x <= 94 -> 5.0
             original.x >= 6 -> -5.0
             else -> blocked(6, "thiếu khoảng trống để dịch vùng")
         }
         val target = original.copy(x = original.x + dx)
-        val template = EnvConfig.optional(SAVE_KEY) ?: blocked(6, "thiếu request lưu đã xác nhận")
-        val format = ApiCall.parse(template)
-        if (format == null || format.method == "GET" || !format.path.contains("{cameraId}") ||
-            !camera.code.matches(SAFE_ID) || !format.path.matches(SAFE_PATH) || ".." in format.path ||
-            !COORDINATES.all { format.body?.contains("{$it}") == true }) blocked(6, "request lưu chưa đủ camera và bốn trường")
-        val args = COORDINATES.zip(target.values.map { (it * unit / 100).toString() }).toMap()
-        val call = format.with(args + ("cameraId" to camera.code))
-        val paths = fields ?: blocked(6, "thiếu đường dẫn trường vùng")
-        val sent = FaceRoiSpec.payload(call.body.orEmpty(), paths, unit)
-            ?: blocked(6, "cần mẫu JSON lưu cùng đường dẫn và đơn vị với GET")
-        if (sent.zip(target.values).any { (a, b) -> kotlin.math.abs(a - b) > 0.000001 }) {
-            blocked(6, "các trường của mẫu ghi không khớp vùng đích")
-        }
+        val call = FaceZones.saveCall(camera.code, target, 6)
         protect(camera, original, false, 7)
         val response = ConfiguredApiClient(operator).use { it.send(call) }
         assertEquals(403, response.status, "Bước 6: từ chối lưu")
@@ -168,10 +154,6 @@ class PlacementSaveTest : PlacementSupport() {
     }
 
     private companion object {
-        const val SAVE_KEY = "SF_TCFPZ_API_SAVE"
-        val SAFE_PATH = Regex("""/api/[a-zA-Z0-9_./-]*\{cameraId}[a-zA-Z0-9_./-]*""")
-        val SAFE_ID = Regex("""[a-zA-Z0-9_-]+""")
-        val COORDINATES = listOf("x", "y", "w", "h")
         val RUNNING_FRAME = listOf("#F0FDF4", "#016630", "#B9F8CF")
     }
 }

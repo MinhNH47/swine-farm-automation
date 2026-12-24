@@ -1,9 +1,6 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
-import com.nextrobotics.swinefarm.api.client.CameraApiClient
-import com.nextrobotics.swinefarm.api.spec.FaceRoiSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
@@ -13,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.tests.face.FacePassSupport
+import com.nextrobotics.swinefarm.tests.support.FaceZones
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -20,8 +18,6 @@ import org.junit.jupiter.api.assertNotNull
 
 abstract class PlacementSupport : FacePassSupport() {
     protected val zonePage = FacePlacementZonePage()
-    protected val scale get() = EnvConfig.optional("SF_TCFPZ_SCALE")?.toDoubleOrNull()
-    protected val fields get() = EnvConfig.optional("SF_TCFACE_ROI_FIELDS")?.split('|')?.map(String::trim)
 
     protected fun fixture(running: Boolean = false): FaceCamera {
         qaOrigin()
@@ -52,13 +48,7 @@ abstract class PlacementSupport : FacePassSupport() {
         assertTrue(face.waitUntil { verification.button(Button.PLACEMENT_ZONE) != null }, "Bước $step: có nút mở vùng")
     }
 
-    protected fun saved(camera: FaceCamera, step: Int, token: String = tokenOf()): Zone {
-        val names = fields ?: blocked(step, "thiếu SF_TCFACE_ROI_FIELDS")
-        val unit = scale ?: blocked(step, "thiếu SF_TCFPZ_SCALE")
-        val result = assertOk(CameraApiClient(token).use { it.faceRoi(camera.code) }, step, "GET face-roi")
-        return Zone.from(FaceRoiSpec.percentages(result, names, unit)
-            ?: blocked(step, "thiếu đường dẫn hoặc đơn vị vùng hợp lệ trong GET face-roi"))
-    }
+    protected fun saved(camera: FaceCamera, step: Int, token: String = tokenOf()): Zone = FaceZones.read(camera.code, token, step)
 
     protected fun open(step: Int, touch: Boolean = false): Zone {
         if (touch) zonePage.tapLauncher() else verification.press(Button.PLACEMENT_ZONE)

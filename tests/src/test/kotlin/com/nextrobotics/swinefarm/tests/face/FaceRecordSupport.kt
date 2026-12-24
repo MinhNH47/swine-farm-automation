@@ -139,6 +139,13 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     protected fun JsonObject.holds(value: String): Boolean =
         entrySet().any { (_, field) -> field.isJsonPrimitive && field.asString == value }
 
+    /** Toàn bộ hồ sơ [userId] trên API, để so trước và sau thao tác không được lưu. */
+    protected fun savedJson(userId: String, step: Int): JsonObject {
+        val row = profileRows(step).singleOrNull { it.holds(userId) }
+        assertNotNull(row, "Bước $step: API có đúng một hồ sơ $userId")
+        return row
+    }
+
     /** Dừng trước khi tạo nếu một mã trong [ids] đã có. */
     protected fun requireUnused(vararg ids: String) {
         val rows = profileRows(1)
@@ -222,25 +229,26 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         val fullName = "Nguyễn Văn Lô $userId"
         val imagePath = "face_images/$userId.${image?.fileName?.toString()?.substringAfterLast('.') ?: "jpg"}"
         val description = "Lô test $userId"
+
+        /** Các ô của dòng theo thứ tự cột của file mẫu. */
+        fun cells(): List<String> = listOf(
+            userId, fullName, role, gate, imagePath, description, DAY.format(LocalDate.now(TimeText.VN_ZONE)), DAY.format(FAR_DATE), DEPARTMENT, PHONE,
+        )
     }
 
-    /** Ảnh khuôn mặt bộ phận QA đã duyệt để test, đọc từ thư mục ngoài repo. */
-    protected fun approvedImages(prefix: String): List<Path> {
+    /** [count] ảnh khuôn mặt khác nhau bộ phận QA đã duyệt để test, đọc từ thư mục ngoài repo; thiếu ảnh thì Blocked. */
+    protected fun approvedImages(prefix: String, count: Int): List<Path> {
         val folder = Path.of(requireConfig("SF_TCFACE_IMAGE_DIR"))
         if (!Files.isDirectory(folder)) blocked(1, "SF_TCFACE_IMAGE_DIR không phải thư mục")
         val images = Files.list(folder).use { found -> found.filter { it.fileName.toString().matches(Regex("$prefix.*\\.(jpe?g|png)")) }.sorted().toList() }
-        return images.ifEmpty { blocked(1, "SF_TCFACE_IMAGE_DIR cần ảnh tên bắt đầu bằng $prefix") }
+        val distinct = images.distinctBy { Files.readAllBytes(it).contentHashCode() }
+        if (distinct.size < count) blocked(1, "SF_TCFACE_IMAGE_DIR cần $count ảnh khác nhau tên bắt đầu bằng $prefix, đang có ${distinct.size}")
+        return distinct.take(count)
     }
 
     /** Tạo CSV, ZIP của [rows] và chọn ở 2 ô file. Các dòng cùng mã dùng chung ảnh. */
     protected fun attachBatch(name: String, rows: List<BatchRow>, step: Int) {
-        val lines = rows.map { row ->
-            listOf(
-                row.userId, row.fullName, row.role, row.gate, row.imagePath, row.description,
-                displayDate(today), displayDate(FAR_DATE), DEPARTMENT, PHONE,
-            )
-        }
-        val csv = SampleFiles.csv(files, "users_$name.csv", listOf(FaceBatchPage.COLUMNS) + lines)
+        val csv = SampleFiles.csv(files, "users_$name.csv", listOf(FaceBatchPage.COLUMNS) + rows.map { it.cells() })
         val zip = SampleFiles.zip(files, "face_images_$name.zip", rows.mapNotNull { row -> row.image?.let { row.imagePath to Files.readAllBytes(it) } }.toMap())
         listOf(csv, zip).forEach { file ->
             batch.attach(file)

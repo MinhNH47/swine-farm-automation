@@ -33,7 +33,7 @@ class FaceBatchTest : FaceRecordSupport() {
         openModule()
         openRegistration(SubTab.BATCH)
         val chips = batch.chips(FaceBatchPage.CHIPS)
-        assertEquals(FaceBatchPage.CHIPS, chips.map { it.text }, "Bước 2: 6 chip")
+        assertChips(batch, FaceBatchPage.CHIPS, 2)
         assertAll(chips.map { chip -> Executable { assertPaint(STEP_CHIP, chip.paint, "Bước 2: chip ${chip.text}") } })
         waitForQuietNetwork(face)
         clearNetwork()
@@ -138,10 +138,10 @@ class FaceBatchTest : FaceRecordSupport() {
         openRegistration(SubTab.BATCH)
         batch.drop(pdf, "application/pdf")
         assertDevShown("SF_TCFACE_EN_WRONG_FORMAT", 2, "lỗi sai định dạng")
-        assertEquals(null, batch.fileFrame("users.pdf"), "Bước 2: không nhận users.pdf")
+        assertFalse(face.waitUntil(NO_OPEN_WINDOW) { batch.holdsFile("users.pdf") }, "Bước 2: không nhận users.pdf")
         batch.attach(large)
         assertDevShown("SF_TCFACE_EN_TOO_LARGE", 3, "lỗi quá dung lượng")
-        assertEquals(null, batch.fileFrame("face_images_25MB.zip"), "Bước 3: không nhận ZIP 25 MB")
+        assertFalse(face.waitUntil(NO_OPEN_WINDOW) { batch.holdsFile("face_images_25MB.zip") }, "Bước 3: không nhận ZIP 25 MB")
         batch.attach(csv)
         assertTrue(batch.waitForFile("users_faceid.csv"), "Bước 4: ô CSV hiện tên file")
         assertDisabled(Action.VALIDATE, 4)
@@ -156,7 +156,7 @@ class FaceBatchTest : FaceRecordSupport() {
         })
         assertTrue(face.waitUntil { batch.action(Action.VALIDATE)?.enabled == true }, "Bước 5: Validate File bấm được")
         batch.press(Action.CLEAR)
-        assertTrue(face.waitUntil { names.all { batch.fileFrame(it) == null } }, "Bước 6: 2 file không còn")
+        assertTrue(face.waitUntil { names.none(batch::holdsFile) }, "Bước 6: 2 file không còn")
         assertDisabled(Action.VALIDATE, 6)
         finishWithBlockers()
     }
@@ -165,8 +165,9 @@ class FaceBatchTest : FaceRecordSupport() {
     @Tag("TCFACE_034") @Tag("NegativeCase")
     @DisplayName("TCFACE_034 Kiểm tra file 6 dòng: 3 Ready, thiếu ảnh, trùng userId, trùng hồ sơ kèm giả mạo; chưa lưu")
     fun TCFACE_034() {
+        qaOrigin()
         val duplicate = fixtureProfile()
-        val before = profileRows(1).single { it.holds(duplicate) }
+        val before = savedJson(duplicate, 1)
         openModule()
         val rows = mixedRows(duplicate)
         openSubTab(SubTab.BATCH, 1)
@@ -219,13 +220,13 @@ class FaceBatchTest : FaceRecordSupport() {
 
     /** 6 dòng của TCFACE_034, 035: 1–3 hợp lệ, 4 thiếu ảnh, 5 lặp mã dòng 1, 6 trùng hồ sơ [duplicate] với ảnh chụp màn hình điện thoại. */
     private fun mixedRows(duplicate: String): List<BatchRow> {
-        val people = approvedImages("person")
-        val phone = approvedImages("phone").first()
+        val people = approvedImages("person", 3)
+        val phone = approvedImages("phone", 1).single()
         val valid = (1..4).map { "B$it$code" }
         requireUnused(*valid.toTypedArray())
         openRegistration()
         val gate = firstGate(1)
-        return valid.take(3).mapIndexed { index, id -> BatchRow(id, people[index % people.size], gate) } +
+        return valid.take(3).mapIndexed { index, id -> BatchRow(id, people[index], gate) } +
             BatchRow(valid.last(), null, gate) + BatchRow(valid.first(), people.first(), gate) + BatchRow(duplicate, phone, gate)
     }
 
@@ -235,6 +236,9 @@ class FaceBatchTest : FaceRecordSupport() {
     fun TCFACE_035() {
         qaOrigin()
         val duplicate = fixtureProfile()
+        val kept = savedJson(duplicate, 1)
+        // 6 hồ sơ dùng 6 người khác nhau, 3 người đầu ở lần nộp thứ nhất.
+        val people = approvedImages("person", 6).drop(3)
         requireUnused("B5$code", "B6$code")
         openModule()
         val before = boxes(1)[Box.REGISTERED] ?: blocked(1, "box Registered Users vừa tải lại")
@@ -249,13 +253,14 @@ class FaceBatchTest : FaceRecordSupport() {
         // Dòng lỗi phải còn hiện để người dùng sửa.
         val left = batch.previewRows().filter { it.cells[STATUS_CELL] != READY && it.cells[ERROR_CELL] != DASH }.map { it.cells[USER_CELL] }
         assertTrue(left.containsAll(rows.drop(3).map { it.userId }), "Bước 3: 3 dòng lỗi vẫn hiện lỗi")
-        assertEquals(1, profileRows(3).count { it.holds(duplicate) }, "Bước 3: dòng trùng không tạo thêm hồ sơ $duplicate")
+        val saved = profileRows(3)
+        assertSame(kept, saved.singleOrNull { it.holds(duplicate) }, "Bước 3: hồ sơ $duplicate không bị ghi đè, không có bản thứ hai")
+        assertEquals(0, saved.count { it.holds(rows[3].userId) }, "Bước 3: dòng thiếu ảnh không được đăng ký")
         assertReport(rows.drop(3), 4)
 
         batch.press(Action.CLEAR)
         assertTrue(face.waitUntil { !batch.hasPreview() }, "Bước 5: Clear Upload xóa kết quả kiểm tra")
-        val people = approvedImages("person")
-        val fixed = (4..6).map { BatchRow("B$it$code", people[it % people.size], valid.first().gate) }
+        val fixed = people.mapIndexed { index, image -> BatchRow("B${index + 4}$code", image, valid.first().gate) }
         attachBatch("fix_$code", fixed, 5)
         validate(5)
         assertEquals(fixed.map { it.userId }, readyIds(), "Bước 5: 3 dòng Ready")
@@ -280,9 +285,11 @@ class FaceBatchTest : FaceRecordSupport() {
         assertNotNull(file, "Bước $step: tải về đúng một báo cáo")
         val lines = (TableFile.rows(file) ?: blocked(step, "báo cáo lỗi không phải CSV hoặc XLSX")).drop(1)
         assertEquals(rejected.map { it.userId }, lines.map { line -> rejected.firstOrNull { it.userId in line }?.userId }, "Bước $step: báo cáo chỉ có dòng 4, 5, 6")
-        assertAll(rejected.zip(lines).map { (row, line) ->
-            val input = setOf(row.userId, row.fullName, row.role, row.gate, row.imagePath, row.description)
-            Executable { assertTrue(line.any { cell -> cell !in input && cell.length > MIN_REASON && !cell.matches(DATE_TEXT) }, "Bước $step: dòng ${row.userId} kèm nội dung lỗi") }
+        // Nội dung lỗi ghi kèm giá trị sai (FACE-BULK-11), nằm ở ô khác các ô chép lại từ file đã nộp.
+        val wrong = rejected.map { if (it.image == null) it.imagePath else it.userId }
+        assertAll(rejected.indices.map { index ->
+            val input = rejected[index].cells().toSet()
+            Executable { assertTrue(lines[index].any { cell -> cell !in input && wrong[index] in cell }, "Bước $step: báo cáo dòng ${index + 4} kèm nội dung lỗi có ${wrong[index]}") }
         })
     }
 
@@ -300,7 +307,8 @@ class FaceBatchTest : FaceRecordSupport() {
     fun TCFACE_036() {
         qaOrigin()
         requireDefaultOperator()
-        val people = approvedImages("person")
+        // Không dùng lại 6 người của TCFACE_035.
+        val people = approvedImages("person", 8).drop(6)
         val ids = listOf("BO1$code", "BO2$code")
         requireUnused(*ids.toTypedArray())
         openModule(Role.OPERATOR)
@@ -309,7 +317,7 @@ class FaceBatchTest : FaceRecordSupport() {
         openSubTab(SubTab.BATCH, 1)
         assertEquals(emptyList<Action>(), Action.entries.filter { batch.action(it) == null }, "Bước 1: nút còn thiếu so với System Admin")
         template(Template.CSV, 2)
-        val rows = ids.mapIndexed { index, id -> BatchRow(id, people[index % people.size], gate) }
+        val rows = ids.mapIndexed { index, id -> BatchRow(id, people[index], gate) }
         attachBatch("op_$code", rows, 3)
         validate(3)
         assertEquals(ids, readyIds(), "Bước 3: 2 dòng Ready")
@@ -324,7 +332,6 @@ class FaceBatchTest : FaceRecordSupport() {
     private companion object {
         const val LARGE_ZIP = 25 * 1024 * 1024
         const val PALE = 200
-        const val MIN_REASON = 3
         val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
     }
 }

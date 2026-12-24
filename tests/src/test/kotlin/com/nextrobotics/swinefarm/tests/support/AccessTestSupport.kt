@@ -144,10 +144,10 @@ abstract class AccessTestSupport : BlockerTest() {
         val path = navBar.currentPath()
         clearNetwork()
         val downloads = press()
-        val requests = startedRequests().filter { DOWNLOAD_REQUEST.containsMatchIn(it.path) }.map { it.path }
+        val requests = startedRequests().filter { DOWNLOAD_REQUEST.containsMatchIn(it.path) }.map { it.path.substringBeforeLast('/') }
         assertAll(
             { assertEquals(0, downloads.size, "Bước $step: không có tệp tải về") },
-            { assertEquals(emptyList<String>(), requests, "Bước $step: không gửi request tải") },
+            { assertEquals(emptyList<String>(), requests, "Bước $step: không gửi request tải (không in tên file)") },
         )
         assertEquals(path, navBar.currentPath(), "Bước $step: trang giữ nguyên")
     }

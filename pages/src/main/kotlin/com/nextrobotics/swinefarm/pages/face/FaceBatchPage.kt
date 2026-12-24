@@ -46,6 +46,10 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     fun fieldLabels(): List<String> = content().getByText(label(*FILE_LABELS.toTypedArray())).filter(visible()).allInnerTexts().map(String::trim)
 
+    /** [name] có trong một trong 2 ô file; thông báo lỗi có nhắc tên file thì không tính. */
+    fun holdsFile(name: String): Boolean = content().getByText(label(*FILE_LABELS.toTypedArray())).filter(visible())
+        .locator("xpath=ancestor::*[.//input[@type='file']][1]").getByText(name).filter(visible()).count() > 0
+
     fun fileFrameHasIcon(name: String): Boolean =
         content().getByText(name).filter(visible()).first().locator("xpath=ancestor::*[contains(@class,'border')][1]").locator("svg").first().isVisible
 
@@ -60,12 +64,12 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
     fun downloadTemplate(template: Template, timeoutMs: Number): List<DownloadedFile> =
         collectDownloads(timeoutMs) { templateCard(template).click() }
 
-    /** Tên cột ghi dưới tiêu đề nhóm [title]. */
+    /** Mọi tên cột ghi dưới tiêu đề nhóm [title], kể cả tên lạ. */
     fun columnsUnder(title: String): List<String> {
         val lines = content().visibleLines()
         return lines.drop(lines.indexOfFirst { it.equals(title, ignoreCase = true) } + 1)
             .takeWhile { line -> SECTION_TITLES.none { it.equals(line, ignoreCase = true) } }
-            .flatMap { it.split(Regex("""[^\w]+""")) }.filter { it in COLUMNS || it in REMOVED_COLUMNS }
+            .dropWhile { !it.matches(COLUMN_LIST) }.takeWhile { it.matches(COLUMN_LIST) }.flatMap { it.split(Regex("""\W+""")) }
     }
 
     // ── Kết quả kiểm tra ──────────────────────────────────────────────────────
@@ -106,6 +110,8 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         val COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
         val REMOVED_COLUMNS = listOf("address", "idNumber")
         val EXAMPLE_IDS = listOf("EMP001", "DRV002", "VST003")
+        /** Dòng chỉ gồm tên cột, một tên hoặc nhiều tên cách nhau bằng dấu phẩy, khoảng trắng. */
+        private val COLUMN_LIST = Regex("""[A-Za-z]\w*([,·|\s]+[A-Za-z]\w*)*""")
         private val SECTION_TITLES = listOf(REQUIRED_TITLE, OPTIONAL_TITLE, EXAMPLE_TITLE, UPLOAD_TITLE, TEMPLATE_TITLE)
     }
 }

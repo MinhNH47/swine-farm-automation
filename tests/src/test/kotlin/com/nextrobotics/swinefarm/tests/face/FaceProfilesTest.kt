@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
+import com.nextrobotics.swinefarm.pages.common.RowCount
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
@@ -98,7 +99,7 @@ class FaceProfilesTest : FaceRecordSupport() {
         }
     })
 
-    private fun footer(step: Int): FaceProfilesPage.Count {
+    private fun footer(step: Int): RowCount {
         assertTrue(face.waitUntil { profiles.count() != null }, "Bước $step: chân bảng ghi Showing … of … profiles")
         return profiles.count() ?: blocked(step, "chân bảng vừa tải lại")
     }
@@ -193,6 +194,7 @@ class FaceProfilesTest : FaceRecordSupport() {
     @Tag("TCFACE_040") @Tag("HappyCase")
     @DisplayName("TCFACE_040 Hộp sửa đủ ô đúng giá trị, User ID khóa, giữ ảnh hiện tại, Save mờ; Cancel, X không đổi hồ sơ")
     fun TCFACE_040() {
+        qaOrigin()
         val userId = fixtureProfile()
         openModule()
         openRegistration(SubTab.PROFILES)
@@ -211,10 +213,13 @@ class FaceProfilesTest : FaceRecordSupport() {
         if (photo != null) assertEquals(photo.first(), profiles.photoChoice(), "Bước 5: mặc định giữ ảnh hiện tại")
         assertFalse(capture.isShown(), "Bước 5: không hiện khung camera")
         assertSaveDisabled(5)
+        val saved = savedJson(userId, 6)
+        keepProfile(userId, mapOf(EditField.FULL_NAME to profiles.editValue(EditField.FULL_NAME)))
         profiles.typeEdit(EditField.FULL_NAME, "Tạm $code")
         dialog.cancel()
         assertTrue(face.waitUntil { !dialog.isOpen() }, "Bước 6: Cancel đóng hộp")
         assertEquals(row.cells, findProfile(userId, 6).cells, "Bước 6: dòng $userId không đổi")
+        assertSame(saved, savedJson(userId, 6), "Bước 6: hồ sơ trên API không đổi")
         openEdit(findProfile(userId, 7), 7)
         profiles.closeEdit()
         assertTrue(face.waitUntil { !dialog.isOpen() }, "Bước 7: X đóng hộp")
@@ -270,11 +275,12 @@ class FaceProfilesTest : FaceRecordSupport() {
         }
         openEdit(row, 1)
         keepProfile(userId, listOf(EditField.FULL_NAME, EditField.VALID_FROM, EditField.VALID_TO).associateWith(profiles::editValue))
+        val original = savedJson(userId, 1)
         fun assertRefused(field: EditField, step: Int) {
             profiles.saveEdit()
             assertTrue(face.waitUntil { profiles.editError(field) != null }, "Bước $step: ô ${field.name} báo lỗi tại ô")
             assertTrue(dialog.isOpen(), "Bước $step: hộp còn mở")
-            assertTrue(profileRows(step).single { it.holds(userId) }.holds(name), "Bước $step: không lưu")
+            assertSame(original, savedJson(userId, step), "Bước $step: không lưu, hồ sơ giữ nguyên mọi trường")
         }
         profiles.typeEdit(EditField.FULL_NAME, "")
         assertRefused(EditField.FULL_NAME, 2)
@@ -310,8 +316,6 @@ class FaceProfilesTest : FaceRecordSupport() {
         }
         finishWithBlockers()
     }
-
-    private fun savedJson(userId: String, step: Int) = profileRows(step).single { it.holds(userId) }
 
     /** Dùng hồ sơ đã qua ngày hết hạn thật theo giờ Việt Nam, không đổi giờ máy. */
     @Test

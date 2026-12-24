@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
+import java.time.LocalDate
 
 /** Bật, tắt pipeline trên camera QA dành riêng, danh sách nhận dạng gần đây và quyền Operator. */
 @Tag("TCFACE")
@@ -113,7 +114,7 @@ class FacePipelineTest : FaceTestSupport() {
             )
         })
         (RESULT_TAGS.keys - rows.map { it.badge }.toSet()).forEach { block("Bước 4 cần 5 lượt gần nhất có cả lượt $it để kiểm màu nhãn") }
-        assertRecentMatchesApi(rows, camera, 5)
+        val recentDays = assertRecentMatchesApi(rows, camera, 5)
         val refresh = verification.refresh(FaceApiClient.ACCESS_LOG)
         assertNotNull(refresh, "Bước 6: có request GET ${FaceApiClient.ACCESS_LOG}")
         assertAll(
@@ -121,14 +122,18 @@ class FacePipelineTest : FaceTestSupport() {
             { assertEquals(200, refresh.status, "Bước 6: request trả 200") },
             { assertTrue(face.waitUntil { verification.recentRows().map { it.key } == rows.map { it.key } }, "Bước 6: danh sách không đổi khi không có lượt mới") },
         )
+        if (recentDays != null && recentDays != setOf(today)) blocked(7, "5 lượt gần nhất cần trong hôm nay vì Access Log mặc định lọc hôm nay")
         openLog(7)
         accessLog.search(camera.code)
-        assertTrue(face.waitUntil { logKeys(RECENT_ROWS) == rows.map { it.key } }, "Bước 7: 5 dòng đầu Access Log trùng danh sách gần đây (tên, giờ, kết quả)")
+        val matched = face.waitUntil { logKeys(RECENT_ROWS) == rows.map { it.key } }
+        if (!matched && recentDays == null) blocked(7, "cần SF_TCFACE_LOG_FIELDS để biết 5 lượt gần nhất có trong hôm nay")
+        assertTrue(matched, "Bước 7: 5 dòng đầu Access Log trùng danh sách gần đây (tên, giờ, kết quả)")
         finishWithBlockers()
     }
 
-    private fun assertRecentMatchesApi(rows: List<FaceVerificationPage.Recent>, camera: FaceCamera, step: Int) {
-        val entries = logEntries(api { accessLog(RECENT_ROWS, camera.code) }, step) ?: return
+    /** Trả về các ngày của 5 lượt; null khi chưa có tên trường để biết ngày. */
+    private fun assertRecentMatchesApi(rows: List<FaceVerificationPage.Recent>, camera: FaceCamera, step: Int): Set<LocalDate?>? {
+        val entries = logEntries(api { accessLog(RECENT_ROWS, camera.code) }, step) ?: return null
         val times = entries.map { it.time(LogField.TIME) }
         assertAll(
             { assertEquals(times.sortedByDescending { it }, times, "Bước $step: API trả lượt mới nhất trước") },
@@ -139,7 +144,7 @@ class FacePipelineTest : FaceTestSupport() {
         // Tên của lượt Unknown trên trang là chữ cố định, API có thể để trống.
         val known = rows.zip(entries).filter { (row, _) -> row.badge != FaceVerificationPage.UNKNOWN }
         assertSame(known.map { (_, entry) -> entry.text(LogField.PERSON) }, known.map { (row, _) -> row.name }, "Bước $step: tên người của các dòng có hồ sơ")
-        if (entries.any { it.day(LogField.TIME) != today }) blocked(7, "5 lượt gần nhất cần trong hôm nay vì Access Log mặc định lọc hôm nay")
+        return entries.map { it.day(LogField.TIME) }.toSet()
     }
 
     @Test

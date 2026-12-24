@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
@@ -22,6 +23,9 @@ import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Select
 import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import com.nextrobotics.swinefarm.tests.support.near
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
@@ -161,6 +165,16 @@ abstract class FaceTestSupport : AccessTestSupport() {
     /** Chữ ghi ở cột người của lượt không nhận ra. */
     protected fun unknownPerson(step: Int): String? =
         devTexts("SF_TCFACE_EN_UNKNOWN_PERSON", step, "tên hiện cho lượt Unknown, Testcases ghi Unknown Face")?.single()
+
+    /** Các chip hướng dẫn đủ chữ, đúng thứ tự trên trang, có dấu "›" ở giữa. */
+    protected fun assertChips(page: PanelPage, texts: List<String>, step: Int) {
+        val boxes = page.chipBoxes(texts)
+        assertAll(
+            { assertEquals(texts, page.chips(texts).map { it.text }, "Bước $step: ${texts.size} chip") },
+            { assertTrue(boxes.filterNotNull().zipWithNext().all { (a, b) -> b.y > a.y + a.height / 2 || near(b.y, a.y, a.height / 2) && b.x > a.x }, "Bước $step: chip đúng thứ tự") },
+            { assertEquals(texts.size - 1, page.chipSeparators(texts), "Bước $step: dấu › giữa các chip") },
+        )
+    }
 
     /** Nút [button] hiện nhưng mờ, không bấm được. */
     protected fun assertNotUsable(button: Button, step: Int) {

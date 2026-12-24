@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-24/12/2026 · TCFACE_001–046 có code trên nhánh `tcface` (từ `456a521`), 4 ca partial (025, 040, 045, 046). Compile, dry-run, đối chiếu ID và secretScan đạt. Chưa chạy ca nào trên web, chưa merge, chưa push. Phần dùng chung của trang xe và trang FaceID chuyển sang `pages/common` và `AccessTestSupport`. Kết luận review ở `handoff/REVIEW_TCFACE_001_046.md`. Xem [bàn giao](handoff/TCFACE_001_046.md) về 63 khóa cấu hình, người trước camera và các điểm lệch chờ Rin chốt.
+24/12/2026 · TCFACE_001–046 có code trên nhánh `tcface` (từ `456a521`), 7 ca partial (009, 019, 025, 040, 043, 045, 046). Compile, dry-run, đối chiếu ID và secretScan đạt. Chưa chạy ca nào trên web, chưa merge, chưa push. Phần dùng chung của trang xe và trang FaceID chuyển sang `pages/common` và `AccessTestSupport`. Kết luận review ở `handoff/REVIEW_TCFACE_001_046.md`. Xem [bàn giao](handoff/TCFACE_001_046.md) về 63 khóa cấu hình, người trước camera và các điểm lệch chờ Rin chốt. Chưa chạy 026–030, 035, 036 trước khi chốt Q1 (một khuôn mặt có được nhiều hồ sơ không).
 
 23/12/2026 · Gộp `fix/tccam-complete22`, `tcveh` và `fix/tcins17` vào `integration/automation`, tổng 13 module, 352 TC_ID. `BaseApiClient.put` giữ một bản nhận cả chuỗi JSON và object, thêm `delete`. TCINS_007 giữ kiểm đủ 12 mục và mở từ URL gốc. Mã PB trùng đổi thành PB-065–067 (Camera) và PB-068 (TCINS). Compile, dry-run 350 ca mặc định và secretScan đạt, chưa chạy web.
 

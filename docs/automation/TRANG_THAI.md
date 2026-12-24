@@ -254,3 +254,9 @@ Code 6d5f3f1, review vòng 2 06fbf05 Đạt offline. Dry-run nhóm 29 gồm 25 T
 
 ## TCROLE · 24/12/2026
 Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), chưa viết 004 và 009 vì chờ Rin chốt, 014 và 015 partial vì cần thiết bị thật. Compile, dry-run 13 và 430 toàn dự án, secretScan đạt. Review Đạt lượt 2 `429431f`. Chưa chạy web. 005–008, 010, 011 đổi quyền cả nhóm nên báo Rin trước khi chạy và chạy riêng.
+
+## TCPIG · Pig Counting
+
+24/12/2026 · `tcpig` từ `7041940`, code `88b9af7`, sửa `913e021` sau review `95670c5`. [Review vòng 2](handoff/REVIEW_TCPIG_001_025.md#vòng-2--24122026--đạt-trong-phạm-vi-offline) `aada6d8` **Đạt trong phạm vi offline**. [Bàn giao](handoff/TCPIG_001_025.md) có 25/25 mã, 20 partial, 0 chưa viết. 006, 011, 012, 019, 022 đủ luồng chờ fixture. Kiểm offline 7/7, dry-run 29 nhóm pig (25 TCPIG), 5 DashboardPigTest, 385 toàn nhánh, compile và secretScan đạt. Chưa chạy QA, chưa tích hợp. Cần chốt Q02, Q12, Q14, Q17, Q40–42, Q54, Q58 và hợp đồng API.
+
+24/12/2026 · `tcpig` · Rà 20 ca partial từ `b732900`, code `ea89f8f` và `ed27e65`, review `420799a` rồi `6e3ed24` **Đạt trong phạm vi offline** sau R8–R10. Đã bổ sung 13 ca, tổng 18/25 có đủ luồng chờ fixture. 7 partial gồm 009, 010, 015, 016, 023, 024 và 025. Không thiếu mã. Compile, diff, 13/13 bài offline và secretScan đạt. Dry-run nhóm pig 35 bài gồm 25 TCPIG, DashboardPigTest 5, toàn nhánh 391. Chưa chạy QA, chưa tích hợp. [Phiếu trả lời](handoff/TCPIG_CAN_TRA_LOI.md) · [Bàn giao](handoff/TCPIG_001_025.md) · [Review](handoff/REVIEW_TCPIG_001_025.md).

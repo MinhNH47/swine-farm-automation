@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 24/12/2026 · `integration/automation` có **14 module, 398 TC_ID**, dry-run mặc định thu 396 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
+Cập nhật 24/12/2026 · `integration/automation` có **18 module, 477 TC_ID**, dry-run mặc định thu 475 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`), `tcfpz` (`1ffaa52`), `tcfmon` (`990741f`), `tcrole` (`3eb1b51`), `tcpig` (`4934fd8`) và `fix/tcwall-complete23` (`711c061`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
 ## Camera Wall trên `fix/tcwall-complete23` · 23/12/2026
 

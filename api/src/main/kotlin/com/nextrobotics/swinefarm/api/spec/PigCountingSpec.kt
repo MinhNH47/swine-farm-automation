@@ -38,6 +38,14 @@ object PigCountingSpec {
         return cameraId to batchCode in batches
     }
 
+    data class BatchSession(val id: String, val running: Boolean)
+
+    /** Các phiên mang mã lô [batchCode], không phụ thuộc tên trường mã lô; null khi không có danh sách hoặc phiên thiếu `sessionId`. */
+    fun batchSessions(result: ApiResult, batchCode: String): List<BatchSession>? =
+        FaceSpec.rows(result)?.filter { ResponseSpec.hasValue(it, batchCode) }?.map { row ->
+            BatchSession(row.text("sessionId") ?: return null, running = row.text("stopTime") == null)
+        }
+
     fun sessions(result: ApiResult, savedField: String): List<Session>? =
         ResponseSpec.items(result.json).map { item ->
             val start = item.text("startTime")?.let(::parseTime) ?: return null

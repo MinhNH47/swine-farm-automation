@@ -16,6 +16,7 @@ object UserListSpec {
         val status: String? = null,
         val lastLogin: String? = null,
         val reportsLastLogin: Boolean = false,
+        val id: String? = null,
     ) {
         fun matches(username: String): Boolean = identifiers.any { it.equals(username, ignoreCase = true) }
     }
@@ -37,10 +38,13 @@ object UserListSpec {
             if (identifiers.isEmpty()) return null
             val fullName = listOf("fullName", "full_name", "name", "displayName").firstNotNullOfOrNull { user.text(it) }
             val role = user.text("roleName") ?: user.text("role") ?: user.objectAt("role")?.text("name")
-            Account(identifiers, fullName, role, email, user.text("status"), user.text(LAST_LOGIN), user.has(LAST_LOGIN))
+            Account(identifiers, fullName, role, email, user.text("status"), user.text(LAST_LOGIN), user.has(LAST_LOGIN), idOf(user))
         }
         return Directory(accounts, includesAllRows(json, accounts.size))
     }
+
+    private fun idOf(user: JsonObject): String? =
+        listOf("id", "userId").firstNotNullOfOrNull { key -> user.get(key)?.takeIf { it.isJsonPrimitive }?.asString }
 
     /** Chuẩn hóa tên nhóm quyền để so UI với API: "Farm Manager", "farm_manager" → "farmmanager". */
     fun roleKey(role: String?): String? = role?.lowercase()?.filter { it.isLetterOrDigit() }

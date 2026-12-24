@@ -1,5 +1,5 @@
 # Review TCFACE_001_046
-Lượt mới nhất: [lượt 3](#lượt-3), commit `84e26f6`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2).
+Lượt mới nhất: [lượt 4](#lượt-4), commit `ccba369`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2), [lượt 3](#lượt-3).
 
 Commit: `ef9823c` (code `6e4b245`, gốc `456a521`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
 
@@ -228,3 +228,59 @@ Q1, Q2 như lượt 2, không chặn kết luận về code. Q1 vẫn chặn vi�
 ### Việc tiếp theo cho topic code
 
 R26, R27 có thể sửa khi đã thấy DOM thật ở lần chạy 033 đầu tiên. Không cần thêm lượt review trước khi chạy trên web.
+
+## Lượt 4
+
+Commit: `ccba369` (code `f8d86f2`) · Ngày: 24/12/2026 · Kết luận: **Đạt** về code
+
+Phạm vi: R26, R27, diff `84e26f6..ccba369` và mọi nơi gọi `fileName`. Hai mã đã sửa đúng tình huống nêu ở lượt 3. Có 3 lỗi Thấp mới. R28 có thể gây đạt sai ở 045, 046 bước 6, nhưng chỉ khi web ghi sẵn tên file mẫu trong thẻ riêng ở cạnh ô file. Lý do giữ mức Thấp ghi ở dưới bảng. Chưa chạy ca nào trên web.
+
+### Kết quả chạy lượt 4
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `git diff --check` từ `456a521` và từ `84e26f6` đến `ccba369` | Đạt, exit 0 |
+| `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Dry-run `*tests.face*` | Đạt, 46 ca |
+| Dry-run toàn project | Đạt, 402 ca |
+| `:tests:test --tests "*TableFileTest"` | 3/3 đạt |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| TC_ID, cột C đọc lại từ sheet `A363:C410`; tên hàm, tag, DisplayName; file:dòng trong bàn giao | Khớp 46/46 |
+| Steps, Expected của 031–036, 045, 046 đọc lại từ sheet | Khớp kịch bản đang code |
+| Page object trên HTML giả, chạy Chromium | 142 phép so, 119 đúng như mong đợi, 23 lệch. Các phép lệch nằm ở R28, R29. Bộ này tự dựng, khác bộ 96 phép so ghi trong bàn giao; bộ đó không commit nên chưa kiểm lại được. File thử đã xóa |
+
+### Trạng thái R26, R27
+
+| Mã | Trạng thái | Bằng chứng |
+|---|---|---|
+| R26 | Đã sửa | Nhận tên file đứng một mình hoặc kèm `(1.2 KB)`, `· 12 KB`, `\| 12 KB`, `- 12 KB`, `(1,234 bytes)`, `(1.2 MiB)`. Không nhận 13 cách ghi câu lỗi liền chữ, gồm "(25 MB) exceeds 20 MB", "(25 MB > 20 MB)", "- 25 MB. Max 20 MB", có `<br>` hoặc `span` ở phần sau. Tên file nằm riêng trong thẻ thì còn sót, xem R29 |
+| R27 | Đã sửa | Ô file có dòng "Accepts: .csv, .xlsx" riêng: đã chọn thì thấy, đúng màu và icon, chưa chọn thì không thấy. Vùng thả đúng chữ như Testcases, kể cả tách thẻ, xuống dòng, dùng `&nbsp;`, đặt trước, sau, giữa 2 ô hoặc chung khối với một ô: không bị tính là đã nhận |
+
+**Trang xe.** Diff không đụng `BatchUploadPage`, `VehicleBatchPage` và thư mục `tests`. Bản mặc định vẫn tìm cả trang, hành vi TCVEH không đổi.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R28 | Thấp | Logic | `pages/face/FaceBatchPage.kt:97-98`; `tests/face/FaceMobileTest.kt:87, 115` | 045, 046 bước 6; 033 bước 4, 6 | Vùng thả nay nhận theo đúng cả dòng chữ. Web ghi khác thứ tự hoặc dấu, tách tên file thành thẻ riêng và đặt vùng thả chung khối với đúng một ô thì tên ghi sẵn bị tính là file đã nhận. Dòng gợi ý trong ô có tên file ở thẻ riêng cũng vậy. Bản `84e26f6` không gặp vì loại mọi khối có "Accepts:". | HTML giả, chưa chọn file: ô CSV có `Accepts: <code>users_faceid.csv</code>`, `holdsFile("users_faceid.csv")` trả true. | 045, 046 dùng tên file có mã chạy, như `attachBatch`. Cách này hết đạt sai dù web dựng thế nào. |
+| R29 | Thấp | Logic | `pages/face/FaceBatchPage.kt:90, 120` | 033 bước 2, 3; 033–036, 045, 046 | Câu lỗi trong ô file bọc tên file bằng thẻ riêng vẫn bị coi là đã nhận, gây Fail sai. Dung lượng ghi kiểu `– 12 KB`, `[12 KB]`, `/ 12 KB`, `(12 KB, 1 row)`, `12 KB / 20 MB` trong cùng thẻ thì không thấy file, cũng Fail sai. Bàn giao chưa ghi trường hợp câu lỗi. | HTML giả, ô ZIP có `<b>face_images_25MB.zip</b> exceeds 20 MB`: `holdsFile` trả true. | Đợi DOM thật ở lần chạy 033 đầu tiên rồi chỉnh. Ghi thêm vào phần giả định. |
+| R30 | Thấp | Luồng | Bàn giao `TCFACE_001_046.md:220, 223` | — | Dòng "Accepts:" thuộc TCFACE_031 bước 3, bàn giao ghi TCFACE_032. Phần tích hợp ghi "chỉ cần gộp `tcface` vào", nhưng gộp vào `tcfpz` hay `tcfmon` đều xung đột ở `PLAYBOOK.md`, mục PB-077. `tcrole` cũng đã chứa `84e26f6`, chưa có `f8d86f2` mà không được nhắc. | `git merge-tree --write-tree tcfpz ccba369`, tương tự với `tcfmon`, `tcrole`. | Sửa mã TC. Ghi: giữ PB-077 bản mới của `tcface` và giữ các mục PB từ 078 của nhánh kia. Thêm `tcrole`. |
+
+**Vì sao R28 ở mức Thấp.** Cấu trúc gây lỗi khác chữ vùng thả mà Testcases 031 mô tả, hoặc cần một dòng gợi ý mà Testcases không nêu. Nếu web có tên file ghi sẵn cạnh ô thì 033 bước 6 sẽ Fail, vì sau Clear Upload tên file vẫn còn. 034–036 dùng tên file có mã chạy nên không bị. Vì vậy chưa nhận Pass của 045, 046 bước 6 trước khi 033 qua bước 6 trên cùng bản web, trừ khi đã sửa R28.
+
+### Bàn giao
+
+Đúng: hash `f8d86f2`, `2360928`; `origin/tcface` đang ở `84e26f6`; `tcfpz`, `tcfmon` tách từ `84e26f6`, chưa có `f8d86f2` và không sửa `FaceBatchPage.kt`. Phần cần sửa nằm ở R30.
+
+### Điểm chờ Rin chốt
+
+Q1, Q2 như các lượt trước, không chặn kết luận về code. Q1 vẫn chặn việc chạy 026–030, 035, 036.
+
+### Chưa kiểm được
+
+- Chưa có Pass, Fail trên web, chưa biết ca nào flaky. Cấu trúc thật của 2 ô file, vùng thả và chữ báo lỗi chưa biết.
+- TCVEH chưa chạy lại trên web sau khi tách phần dùng chung.
+
+### Việc tiếp theo cho topic code
+
+Nên sửa R28 trước khi chạy 045, 046, vì chỉ cần đổi tên file. R29 chỉnh theo DOM thật. R30 sửa ở lần cập nhật bàn giao kế tiếp.

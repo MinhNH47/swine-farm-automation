@@ -20,6 +20,7 @@ import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.START
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.STOP
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.ZONE
 import com.nextrobotics.swinefarm.tests.support.*
+import com.nextrobotics.swinefarm.pages.events.EventsPage
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -94,20 +95,20 @@ class PigSessionTest : PigSessionSupport() {
         val other = fixture("CAMERA2")
         if (other == fixture("CAMERA")) blocked(1, "Cần hai camera")
         val first = start()
-        val base = count()
+        assertEquals(0, count(), "Bước 1: Camera thứ nhất về 0")
         secondTab()
         val second = start(2, other, "TCQ$stamp")
-        val reverse = count()
-        switchToTab(0)
+        assertEquals(0, count(), "Bước 2: Camera thứ hai về 0")
+        activate(0)
         running(first, 2)
         signal("both-videos-finished", 3, listOf(first.camera, second.camera))
-        val actual = count() - base
+        val actual = count()
         assertTrue(PigHistorySpec.withinTolerance(actual, sample), "Bước 4: Sai số quá 2%")
-        switchToTab(1)
+        activate(1)
         running(second, 4)
-        assertEquals(reverse, count(), "Bước 4: Ngược chiều")
+        assertEquals(0, count(), "Bước 4: Ngược chiều")
         cancel(second, 5)
-        switchToTab(0)
+        activate(0)
         cancel(first, 5)
     }
 
@@ -130,7 +131,7 @@ class PigSessionTest : PigSessionSupport() {
         assertTrue(ui.waitUntil { ui.visible(fixture("BUSY", 2)) }, "Bước 2: Thông báo camera bận")
         assertEquals(1, sessions(2).count { it.camera == first.camera && it.session.stop == null }, "Bước 2: Số phiên")
         duplicate.finished = true
-        switchToTab(0)
+        activate(0)
         val one = save(first, 3)
         val two = save(start(4), 5)
         openHistory()
@@ -253,6 +254,8 @@ class PigSessionTest : PigSessionSupport() {
             signal("reconnect", 4)
             assertTrue(ui.waitUntil(60_000) { cameras(4).any { it.cameraId == a.camera } }, "Bước 4: Camera chưa Online")
         }
+        ui.navigate(PATH)
+        ready()
         assertTrue(ui.visible(pause) && ui.enabled(resume) && count() == held, "Bước 4: Chờ tiếp tục")
         ui.press(resume)
         running(a, 5)
@@ -261,7 +264,7 @@ class PigSessionTest : PigSessionSupport() {
         val saved = save(a, 6)
         openHistory()
         checkSaved(history.records().first(), saved, 6)
-        blocked(3, "Còn kiểm danh sách AI Events và đồng bộ thời điểm ngắt thực tế")
+        blocked(3, "Còn đồng bộ thời điểm ngắt thực tế")
     }
 
     @Test
@@ -280,12 +283,6 @@ class PigSessionTest : PigSessionSupport() {
         blocked(4, "Chờ body tạo, dừng và hoàn nguyên khi Operator ghi thành công")
     }
 
-    private fun secondTab() {
-        openNewTab()
-        ui.navigate(PATH)
-        ready()
-    }
-
     private fun count() = ui.count() ?: fail<Int>("Bước 1: AI Count phải là số nguyên")
 
     private fun checkSaved(row: List<String>, saved: Entry, step: Int) {
@@ -297,11 +294,11 @@ class PigSessionTest : PigSessionSupport() {
     private fun event(a: Attempt, step: Int, required: Boolean) {
         val offline = step == 3
         val field = if (offline) null else fixture("EVENT_SESSION", step)
-        val response = EventApiClient(tokenOf()).use { it.list(200) }
-        assertEquals(200, response.status, "Bước $step: API sự kiện")
-        val list = EventResponseSpec.list(response) ?: blocked(step, "Thiếu schema sự kiện")
-        if (list.offset != 0 || list.items.size != list.total) blocked(step, "Cần đọc thêm trang event")
-        val matches = list.items.filter { e ->
+        val items = EventApiClient(tokenOf()).use { api ->
+            pages(step, { offset -> api.list(mapOf("limit" to 200, "offset" to offset)) },
+                { EventResponseSpec.list(it)?.items }, EventResponseSpec::id)
+        }
+        val matches = items.filter { e ->
             val type = EventResponseSpec.type(e) ?: blocked(step, "Thiếu loại event")
             if (type != (if (offline) "Camera Offline" else MENU)) return@filter false
             val time = EventResponseSpec.time(e) ?: blocked(step, "Thiếu giờ event")
@@ -312,6 +309,17 @@ class PigSessionTest : PigSessionSupport() {
         if (required) assertTrue(matches.any {
             EventResponseSpec.severity(it) == "Medium" && EventResponseSpec.status(it) == "New"
         }, "Bước $step: Thiếu Medium New")
-        else assertTrue(matches.isEmpty(), "Bước $step: Có sự kiện ngoài dự kiến")
+        if (step == 6) {
+            assertTrue(matches.isEmpty(), "Bước 6: Có sự kiện phiên hủy")
+            return
+        }
+        val codes = matches.map { EventResponseSpec.code(it) ?: blocked(step, "Thiếu mã sự kiện") }
+        if (codes.isEmpty()) blocked(step, "Cần khóa liên kết trực tiếp trên UI khi API không cung cấp mã")
+        val events = EventsPage().open()
+        if (!events.heading() || !events.chooseAllTime()) blocked(step, "Chưa mở được toàn bộ lịch sử")
+        val found = events.scanNewestRows { _, row ->
+            row.code in codes && (!required || row.values.containsAll(listOf("Medium", "New")))
+        } ?: blocked(step, "Thiếu trang sự kiện")
+        assertEquals(required, found, "Bước $step: Hiển thị trên AI Events")
     }
 }

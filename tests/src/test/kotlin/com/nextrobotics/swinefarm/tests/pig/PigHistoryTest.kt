@@ -101,22 +101,26 @@ class PigHistoryTest : PigSupport() {
         val current = rows.filter { it.day == today }
         val previous = rows.filter { it.day == today.minusDays(1) }
         if (previous.none { it.session.saved } || current.isEmpty()) blocked(3, "Thiếu phiên hai ngày")
+        val first = fixture("CAMERA")
+        val second = fixture("CAMERA2")
+        val lot1 = fixture("LOT")
+        val other = current.filter { it.camera == second }
+        if (first == second || current.none { it.session.saved && it.camera == first && it.batch == lot1 &&
+                it.session.direction == "in" && it.diff == 0 } || other.isEmpty() ||
+            other.map { it.batch }.distinct().size != 1 || other.any {
+                !it.session.saved || it.session.direction != "out" || it.diff == 0 || it.batch == lot1
+            }) blocked(1, "Cần hai lô riêng Inbound Matched và Outbound Discrepancy")
         verifyRows(current, 2)
         ui.fill(DATE, today.minusDays(1).format(DAY))
         verifyRows(previous, 3)
         ui.fill(DATE, today.format(DAY))
-        val lot = fixture("LOT", 4)
-        ui.fill(BATCH, lot)
-        verifyRows(current.filter { it.batch == lot }, 4)
+        ui.fill(BATCH, lot1)
+        verifyRows(current.filter { it.batch == lot1 }, 4)
         ui.fill(BATCH, "")
-        val camera = fixture("CAMERA2", 5)
-        val byCamera = current.filter { it.camera == camera }
         ui.choose(CAMERA, fixture("FILTER_CAMERA", 5))
-        verifyRows(byCamera, 5)
+        verifyRows(other, 5)
         ui.choose(DIRECTION, OUTBOUND)
-        val outgoing = byCamera.filter { it.session.direction == "out" }
-        verifyRows(outgoing, 6)
-        if (outgoing.any { it.session.saved && it.diff == 0 }) blocked(7, "Fixture có Matched")
+        verifyRows(other, 6)
         ui.choose(STATUS, MATCH)
         verifyRows(emptyList(), 7)
         ui.press(fixture("CLEAR", 8))
@@ -207,6 +211,8 @@ class PigHistoryTest : PigSupport() {
     private fun verifyRows(entries: List<Entry>, step: Int) {
         if (step in 4..6 && entries.isEmpty()) blocked(step, "Thiếu mẫu cho bộ lọc")
         val ids = entries.map { it.id }.sorted()
+        assertTrue(history.waitUntil { history.totalRows() == ids.size }, "Bước $step: Tổng sai")
+        if (history.records().size < ids.size && history.hasNext()) blocked(step, "Chưa đọc trang tiếp theo")
         assertTrue(history.waitUntil {
             history.totalRows() == ids.size && history.records().map { it.first() }.sorted() == ids
         }, "Bước $step: Tổng hoặc tập mã phiên sai")

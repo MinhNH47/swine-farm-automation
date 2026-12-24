@@ -37,6 +37,9 @@ class PigHistorySpecTest {
     fun missingDataIsNotZero() {
         for (field in listOf("saved", "aiCount", "expected", "sessionId", "direction", "startTime", "stopTime", "camera", "batch"))
             assertNull(parse(sample.replace(field, "missing")))
+        val stopped = sample.replace("true", "false")
+        for (bad in listOf("0", "{}", "\"\"", "false"))
+            assertNull(parse(stopped.replace("\"2026-12-23T17:00:00Z\"", bad)))
         assertNull(parse(sample, sample))
         assertNull(parse(sample.replace("true", "1")))
         assertNull(PigHistorySpec.entries(ApiResult(200, "{}"), fields))

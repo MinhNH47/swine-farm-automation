@@ -5,7 +5,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
 
-class PigCountingHistoryPage : BasePage() {
+class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     data class Session(val id: String, val direction: String, val aiCount: Int)
 
     fun openHistory() {
@@ -23,6 +23,37 @@ class PigCountingHistoryPage : BasePage() {
             Session(fields[id], fields[direction].lowercase(), aiCount)
         }
     }
+
+    fun hasNext() = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions()
+        .setName(java.util.regex.Pattern.compile("(?i)^next( page)?$"))).first().let { it.isVisible && it.isEnabled }
+
+    /** Snapshot on changes only. The observer lives in the History document until the next measurement. */
+    fun watchUpdates() {
+        val counter = total().elementHandle()
+        table().evaluate("""(table,counter) => {
+            window.pigObserver?.disconnect()
+            const data = window.pigChanges = []
+            const t0 = performance.now()
+            const sample = () => {
+                const first = table.tBodies[0]?.rows[0]
+                const cells = Array.from(first?.cells || [], c=>c.innerText.trim())
+                if(cells.length !== 11) return
+                const copies = Array.from(table.tBodies[0].rows).filter(r=>r.cells[0]?.innerText.trim()===cells[0]).length
+                const state = [cells[0],cells[5],cells[8],cells[9],counter.innerText.trim().replaceAll(',',''),String(copies)]
+                if (data.length===0 || JSON.stringify(data.at(-1).state)!==JSON.stringify(state))
+                    data.push({elapsed:performance.now()-t0,state})
+            }
+            window.pigObserver = new MutationObserver(sample)
+            window.pigObserver.observe(document.body,{childList:true,subtree:true,characterData:true})
+            sample()
+        }""", counter)
+    }
+
+    fun observedWithinFiveSeconds(state: List<String>) = page.evaluate("""s =>
+        window.pigChanges?.some(c=>c.elapsed<=5000 && JSON.stringify(c.state)===JSON.stringify(s)) === true
+    """, state) as Boolean
+
+    fun isVisible() = table().isVisible
 
     fun waitForTable(): Boolean = appears(table())
 

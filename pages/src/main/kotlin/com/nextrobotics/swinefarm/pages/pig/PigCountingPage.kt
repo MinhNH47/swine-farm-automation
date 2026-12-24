@@ -49,7 +49,7 @@ class PigCountingPage : BasePage() {
     fun selected(name: String) = field(name).locator("option:checked").innerText().trim()
     fun value(name: String) = field(name).inputValue()
     fun count() = parent(label("AI Count")).getByText(Pattern.compile("^[0-9,]+$")).first()
-        .innerText().replace(",", "").toIntOrNull()
+        .innerText().trim().takeIf { COUNT.matches(it) }?.replace(",", "")?.toIntOrNull()
     fun dialogOpen() = dialog().isVisible
     fun dialogText() = dialog().innerText()
     fun typeCode(code: String) = dialog().getByRole(AriaRole.TEXTBOX).fill(code)
@@ -76,6 +76,7 @@ class PigCountingPage : BasePage() {
     }
 
     companion object {
+        private val COUNT = Regex("""(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)""")
         const val PATH = "/applications/pig-counting"
         const val TITLE = "Pig Counting Application"
         const val SECTION = "Counting Section"

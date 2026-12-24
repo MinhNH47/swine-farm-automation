@@ -10,18 +10,31 @@ import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.RUNNING
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.START
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.STOP
 import com.nextrobotics.swinefarm.tests.support.*
+import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.SECTION
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 
 abstract class PigSessionSupport : PigSupport() {
-    protected class Attempt(val camera: String, val code: String, val before: Set<String>, val issued: Instant) {
+    protected class Attempt(val camera: String, val code: String, val before: Set<String>, val tab: Int, val issued: Instant) {
         var id: String? = null
         var finished = false
         var submitted = false
-        var started = 0L
-        var saving = 0L
+    }
+
+    private var tab = 0
+
+    protected fun secondTab() {
+        openNewTab()
+        tab = 1
+        ui.navigate(PATH)
+        ready()
+    }
+
+    protected fun activate(index: Int) {
+        switchToTab(index)
+        tab = index
     }
 
     private val attempts = mutableListOf<Attempt>()
@@ -42,7 +55,7 @@ abstract class PigSessionSupport : PigSupport() {
         val before = sessions(step)
         val running = before.filter { it.camera == camera && it.session.stop == null }
         if (if (active == null) running.isNotEmpty() else running.singleOrNull()?.id != active.id) blocked(step, "Đã có phiên trên camera")
-        return Attempt(camera, code, before.map { it.id }.toSet(), Instant.now()).also(attempts::add)
+        return Attempt(camera, code, before.map { it.id }.toSet(), tab, Instant.now()).also(attempts::add)
     }
 
     private fun owned(a: Attempt, step: Int): Entry {
@@ -55,14 +68,14 @@ abstract class PigSessionSupport : PigSupport() {
     }
 
     protected fun start(step: Int = 1, camera: String = fixture("CAMERA"), code: String = batch,
-                        expected: Int = 50, prepared: Boolean = false): Attempt {
+                        expected: Int = 50, prepared: Boolean = false, watch: () -> Unit = {}): Attempt {
         if (!prepared) {
             select(camera, step)
             prepare(code, expected.toString())
         }
         val a = guard(camera, code, step)
         assertTrue(ui.enabled(START), "Bước $step: Start")
-        a.started = System.nanoTime()
+        watch()
         ui.press(START)
         assertTrue(ui.waitUntil { ui.visible(RUNNING) }, "Bước $step: RUNNING")
         val row = owned(a, step)
@@ -107,7 +120,7 @@ abstract class PigSessionSupport : PigSupport() {
         a.finished = true
     }
 
-    protected fun save(a: Attempt, step: Int, note: Boolean = false): Entry {
+    protected fun save(a: Attempt, step: Int, note: Boolean = false, watch: () -> Unit = {}): Entry {
         val saveName = fixture("SAVE", step)
         confirmation(a, step, false)
         assertTrue(owned(a, step).session.stop == null, "Bước $step: Phiên chưa dừng")
@@ -124,7 +137,7 @@ abstract class PigSessionSupport : PigSupport() {
             assertEquals("Ghi chu ${a.code}", ui.value(label), "Bước 5: Ghi chú")
         }
         assertTrue(ui.enabled(saveName), "Bước $step: Lưu kết quả")
-        a.saving = System.nanoTime()
+        watch()
         ui.press(saveName)
         var saved = owned(a, step)
         assertTrue(ui.waitUntil {
@@ -145,12 +158,17 @@ abstract class PigSessionSupport : PigSupport() {
                 if (rows.none { it.id == a.id } && a.id != null && a.submitted && rows.none { it.session.stop == null }) return@runCatching
                 val entry = owned(a, 1)
                 if (entry.session.saved) error("Phiên đã lưu ngoài dự kiến, giữ lại để kiểm tra")
+                activate(a.tab)
+                if (!a.submitted && ui.currentPath() == PATH && history.isVisible()) {
+                    ui.press(SECTION)
+                    ui.waitUntil { ui.visible(RUNNING) }
+                }
                 if (!a.submitted && ui.currentPath() == PATH && !ui.dialogOpen() && ui.visible(RUNNING) &&
                     ui.value(BATCH) == a.code && ui.selected(CAMERA).endsWith("(${a.camera})")) {
                     cancel(a, 1)
                 } else {
                     signal("inspect-${attempts.indexOf(a)}", 1, listOf(a.camera, entry.id))
-                    assertFalse(sessions(1).any { it.id == a.id && !it.session.saved }, "Bước 1: Cần hoàn nguyên")
+                    assertFalse(sessions(1).any { it.id == a.id || it.camera == a.camera && it.session.stop == null }, "Bước 1: Cần hoàn nguyên")
                 }
             }.exceptionOrNull()
         }

@@ -31,6 +31,9 @@ import org.junit.jupiter.api.Tag
 
 @Tag("TCPIG")
 abstract class PigSupport : AppTest() {
+    override val serverUrl: String?
+        get() = EnvConfig.baseUrl.takeIf { it == EnvConfig.optional("SF_TCPIG_QA_ORIGIN") }
+
     override val captureSessionArtifacts = false
     override val captureVisualArtifacts = false
     protected val ui = PigCountingPage()
@@ -67,7 +70,7 @@ abstract class PigSupport : AppTest() {
         value
     }
 
-    private fun <T> pages(step: Int, fetch: (Int) -> ApiResult, parse: (ApiResult) -> List<T>?, key: (T) -> String?): List<T> {
+    protected fun <T> pages(step: Int, fetch: (Int) -> ApiResult, parse: (ApiResult) -> List<T>?, key: (T) -> String?): List<T> {
         val rows = linkedMapOf<String, T>()
         var total: Int? = null
         do {

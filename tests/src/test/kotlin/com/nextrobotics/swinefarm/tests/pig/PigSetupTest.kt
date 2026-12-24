@@ -118,9 +118,16 @@ class PigSetupTest : PigSupport() {
     @DisplayName("TCPIG_011 Đặt lại trước khi bắt đầu phiên")
     fun TCPIG_011() {
         open()
-        select()
+        val camera = fixture("CAMERA")
+        fun idle(step: Int) {
+            if (sessions(step).any { it.camera == camera && it.session.stop == null } || ui.visible("RUNNING"))
+                blocked(step, "Camera cần rảnh trước Reset")
+        }
+        select(camera)
+        idle(1)
         prepare()
         val original = selection()
+        idle(2)
         ui.press(RESET)
         checkReset(original, 2)
     }

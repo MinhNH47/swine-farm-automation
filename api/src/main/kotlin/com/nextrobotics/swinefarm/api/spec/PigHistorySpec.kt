@@ -22,7 +22,7 @@ object PigHistorySpec {
         val sessions = PigCountingSpec.sessions(result, fields.saved) ?: return null
         if (sessions.size != items.size || sessions.distinctBy { it.id }.size != items.size) return null
         return items.zip(sessions).map { (item, s) ->
-            if (!item.has("stopTime") || s.saved && s.stop == null || s.stop?.isBefore(s.start) == true ||
+            if ((s.stop == null && item.get("stopTime")?.isJsonNull != true) || s.saved && s.stop == null || s.stop?.isBefore(s.start) == true ||
                 s.count < 0 || s.direction !in setOf("in", "out") || s.id.isBlank()) return null
             Entry(s, ResponseSpec.integerField(item, fields.expected)?.takeIf { it >= 0 } ?: return null,
                 item.text(fields.camera)?.takeIf(String::isNotBlank) ?: return null,

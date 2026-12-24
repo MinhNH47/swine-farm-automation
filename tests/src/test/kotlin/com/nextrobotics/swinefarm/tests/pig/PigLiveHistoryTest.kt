@@ -1,10 +1,10 @@
 package com.nextrobotics.swinefarm.tests.pig
 
-import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.Entry
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.BOXES
-import com.nextrobotics.swinefarm.pages.pig.PigCountingPage.Companion.PATH
+import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
 import com.nextrobotics.swinefarm.tests.support.*
-import java.util.concurrent.TimeUnit
+import java.time.format.DateTimeFormatter
+import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.vietnam
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -17,35 +17,30 @@ class PigLiveHistoryTest : PigSessionSupport() {
     @DisplayName("TCPIG_022 Cập nhật lịch sử ở tab khác trong năm giây")
     fun TCPIG_022() {
         open()
-        openNewTab()
-        ui.navigate(PATH)
-        ready()
+        secondTab()
         openHistory()
-        val total = history.totalRows() ?: fail<Int>("Bước 1: Thiếu tổng")
-        val doc = history.documentIdentity()
-        switchToTab(0)
-        val a = start(2)
-        switchToTab(1)
-        observe(a.started, doc, total, a, null, 3)
-        switchToTab(0)
-        val saved = save(a, 4)
-        switchToTab(1)
-        observe(a.saving, doc, total, a, saved, 4)
-    }
-
-    private fun observe(from: Long, doc: Double, total: Int, a: Attempt, saved: Entry?, step: Int) {
-        val deadline = from + TimeUnit.SECONDS.toNanos(5)
-        val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
-        if (remaining <= 0) blocked(step, "Hết thời gian khi kiểm API, chưa đo được giao diện")
-        assertTrue(history.waitUntil(remaining) {
-            val rows = history.records()
-            val row = rows.firstOrNull()
-            row != null && row.first() == a.id && rows.count { it.first() == a.id } == 1 &&
-                history.totalRows() == total + 1 && history.documentIdentity() == doc &&
-                (if (saved == null) row[5] == "–" else row[5] != "–" && row[8].toIntOrNull() == saved.diff &&
-                    row[9] == saved.status) && System.nanoTime() <= deadline
-        }, "Bước $step: Dòng, tổng hoặc document thay đổi sai trong 5 giây")
-        if (history.records().size != total + 1) blocked(step, "Chưa kiểm dòng trùng ngoài trang hiện tại")
+        val monitor = history.onSameTab(::PigCountingHistoryPage)
+        val total = monitor.totalRows() ?: fail<Int>("Bước 1: Thiếu tổng")
+        val doc = monitor.documentIdentity()
+        activate(0)
+        val a = start(2, watch = monitor::watchUpdates)
+        fun observe(step: Int, stop: String, diff: String, status: String) {
+            val expected = listOf(requireNotNull(a.id), stop, diff, status, (total + 1).toString(), "1")
+            assertTrue(monitor.waitUntil(5_000) { monitor.observedWithinFiveSeconds(expected) },
+                "Bước $step: Thiếu cập nhật đúng trong 5 giây")
+            assertEquals(doc, monitor.documentIdentity(), "Bước $step: Không tải lại History")
+            val rows = monitor.records()
+            if (rows.size != total + 1 && monitor.hasNext()) blocked(step, "Cần đọc trang tiếp")
+            assertEquals(total + 1, monitor.totalRows(), "Bước $step: Tổng sau cập nhật")
+            assertEquals(total + 1, rows.size, "Bước $step: Tổng dòng")
+            assertTrue(rows.first().let { listOf(it[0], it[5], it[8], it[9]) } == expected.take(4), "Bước $step: Dòng đầu sau cập nhật")
+            assertEquals(1, rows.count { it.first() == a.id }, "Bước $step: Phiên không trùng")
+        }
+        observe(3, "–", "—", "—")
+        val saved = save(a, 4, watch = monitor::watchUpdates)
+        val stop = requireNotNull(saved.session.stop).atZoneSameInstant(vietnam)
+            .format(DateTimeFormatter.ofPattern("dd/MM/uuuu\nHH:mm:ss"))
+        observe(4, stop, if (saved.diff > 0) "+${saved.diff}" else saved.diff.toString(), saved.status)
     }
 
     @Test

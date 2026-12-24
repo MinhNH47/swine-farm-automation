@@ -249,7 +249,8 @@ abstract class RoleTestSupport : CameraActionSupport() {
         assertTrue(PipelineAction.STOP in view.serviceActions(camera.target, RUNNING_LABEL), "Bước $step: nút dừng vẫn hiện")
         if (press) {
             forceStop(view, camera)
-            view.waitUntil(SETTLE) { !view.serviceHasStatus(camera.target, RUNNING_LABEL) }
+            // Service có thể cần gần hết STOP_LIMIT mới dừng: chờ ngắn hơn thì lệnh lọt qua vẫn báo đạt.
+            view.waitUntil(STOP_LIMIT) { !view.serviceHasStatus(camera.target, RUNNING_LABEL) }
         }
         assertAll(
             { assertTrue(view.serviceHasStatus(camera.target, RUNNING_LABEL), "Bước $step: nhãn giữ $RUNNING_LABEL") },
@@ -317,8 +318,17 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /** Trạng thái service; null khi API chưa trả được danh sách. */
     private fun readState(camera: ServiceCamera): String? =
-        CameraApiClient(tokenOf()).use { it.list() }.takeIf { it.status == 200 }
+        readForRestore { CameraApiClient(tokenOf()).use { it.list() } }
             ?.let(CameraListSpec::completeManagementList)?.state(camera.id, camera.target.service)
+
+    /** Đọc API khi trả dữ liệu: khác 200 hoặc mất kết nối là "chưa đọc được", để vòng chờ và bước báo ô còn lệch vẫn chạy tiếp. */
+    protected fun readForRestore(read: () -> ApiResult): ApiResult? =
+        try {
+            read().takeIf { it.status == 200 }
+        } catch (e: IllegalStateException) {
+            log.warn("Trả lại: chưa đọc được API: {}", e.message)
+            null
+        }
 
     protected companion object {
         const val NEW = "New"

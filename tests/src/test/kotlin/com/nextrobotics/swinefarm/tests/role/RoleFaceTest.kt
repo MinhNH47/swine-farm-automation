@@ -130,6 +130,7 @@ class RoleFaceTest : RolePermissionSupport() {
         if (face.dialog.waitUntil(SETTLE) { face.shownZone(4) != shown }) blocked(4, "vùng đặt mặt của ${camera.code} phải đang ở mặc định trước khi chạy")
         if (original.corner.x + SHIFT > 100) blocked(4, "vùng mặc định không còn chỗ kéo sang phải $SHIFT%")
         val drawing = face.dialog.drawing() ?: blocked(4, "không đo được phần ảnh thực")
+        if (drawing.frames.isEmpty() && face.dialog.hasCanvas()) blocked(4, "cần đối chứng hình học canvas")
         assertEquals(1, drawing.frames.size, "Bước 4: hộp có đúng một khung vùng")
         val from = drawing.frames.single().center
         face.dialog.drag(from, Point(from.x + drawing.image.w * SHIFT / 100, from.y), touch = false) {}

@@ -110,7 +110,7 @@ abstract class RolePermissionSupport : RoleTestSupport() {
 
     /** Quyền hiện tại; null khi API chưa trả được, để phần trả quyền còn thử tiếp. */
     private fun readGroups(): List<Group>? =
-        UserApiClient(tokenOf()).use { it.permissionGroups() }.takeIf { it.status == 200 }?.let(PermissionGroupSpec::groups)
+        readForRestore { UserApiClient(tokenOf()).use { it.permissionGroups() } }?.let(PermissionGroupSpec::groups)
 
     /**
      * Trả từng công tắc bằng phiên System Admin riêng rồi đọc lại API. Không sửa quyền nào ngoài các ô đang lệch.

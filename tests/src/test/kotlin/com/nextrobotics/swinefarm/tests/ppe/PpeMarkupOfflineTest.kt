@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.ppe
 
+import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage
 import com.nextrobotics.swinefarm.pages.ppe.PpePage
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Box
 import com.nextrobotics.swinefarm.pages.ppe.PpePage.Companion.CAMERA
@@ -113,6 +114,43 @@ class PpeMarkupOfflineTest {
         assertEquals(listOf(SetRow("Set one", listOf("Green", "Green", "— not checked —"), true)), dialog.sets())
         assertEquals(true, dialog.colourTrash("White")?.enabled)
         assertEquals(false, dialog.state(UniformColoursPage.ADD_COLOUR)?.enabled)
+    }
+
+    private fun log(lastCell: String, viewer: String = "") = body(
+        """<div class="rounded-lg"><div style="display:flex"><svg class="lucide lucide-shield" width="9" height="9" style="color:#FF6900"></svg><h3>Access Log</h3><span>1,204</span><button><svg class="lucide lucide-download" width="9" height="9"></svg>Export</button></div>
+        <select><option>All</option></select><input type="date">
+        <table><thead><tr><th>Time</th><th>Camera</th><th>PPE Status</th><th>Missing Item</th><th>Evidence</th></tr></thead>
+        <tbody><tr><td><p>24/12/2026</p><p style="font-family:monospace">10:00:09</p></td><td>C-1</td><td><span class="border">Non-compliant</span></td><td>Trousers, Boots</td>$lastCell</tr></tbody></table></div>""",
+    ) + viewer
+
+    @Test
+    fun accessLogTable() = onMarkup(log("""<td><button><svg class="lucide lucide-eye" width="9" height="9"></svg></button></td>""")) { tab ->
+        val log = PpeLogPage(tab)
+        val row = log.rows().single()
+        assertEquals(listOf("TIME", "CAMERA", "PPE STATUS", "MISSING ITEM", "EVIDENCE"), log.headers())
+        assertEquals(listOf("24/12/2026", "10:00:09"), row.lines(PpeLogPage.TIME))
+        assertEquals("Trousers, Boots", row.text(PpeLogPage.MISSING))
+        assertEquals(1204, log.badge())
+        assertEquals(true, log.lineStyle(row, PpeLogPage.TIME, "10:00:09")?.monospace)
+        assertTrue(log.titleShown() && log.hasEye(row) && !log.lockedEye(row) && log.cellsAligned())
+        assertFalse(log.hasSearch())
+    }
+
+    @Test
+    fun shiftedCellsAreReported() = onMarkup(log("""<td></td><td>x</td>""")) { tab -> assertFalse(PpeLogPage(tab).cellsAligned()) }
+
+    @Test
+    fun evidenceDialog() = onMarkup(
+        log(
+            "<td></td>",
+            """<div role="dialog" style="position:fixed;top:0;left:0;width:600px"><div style="display:flex;justify-content:space-between"><h2>Non-compliant</h2>
+            <div><button><svg class="lucide lucide-download" width="9" height="9"></svg></button><button><svg class="lucide lucide-x" width="9" height="9"></svg></button></div></div>
+            <p>C-1 · 10:00:09</p><p style="font-family:monospace">ppe/C-1/2026-12-24/100009_worker-1.jpg</p></div>""",
+        ),
+    ) { tab ->
+        val log = PpeLogPage(tab)
+        assertTrue(log.evidenceControlsOnRight() && log.viewerVisible() && log.fits())
+        assertEquals(true, log.evidenceLineStyle("ppe/C-1/2026-12-24/100009_worker-1.jpg")?.monospace)
     }
 
     @Test

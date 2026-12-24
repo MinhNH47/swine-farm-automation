@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.PpeSpec
 import com.nextrobotics.swinefarm.api.spec.PpeSpec.Status
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
-import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage

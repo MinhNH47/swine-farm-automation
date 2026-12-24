@@ -53,6 +53,12 @@ class PpeVideoPage(tab: Page? = null) : LivePanelPage(tab, RECENT) {
         return (shownBox(refreshButton())?.x ?: 0.0) >= title.x + title.width
     }
 
+    /** Khối nằm trọn trong màn hình sau khi cuộn tới. */
+    fun recentFits(): Boolean = recentPanel().evaluate(
+        """e => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect();
+            return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; }""",
+    ) == true
+
     /** Các lượt theo thứ tự trên trang; nhãn trạng thái là một trong [statuses]. */
     fun recent(statuses: List<String>): List<Recent> = recentPanel().getByText(CLOCK).filter(visible()).all().map { time ->
         val row = time.locator(ROW)

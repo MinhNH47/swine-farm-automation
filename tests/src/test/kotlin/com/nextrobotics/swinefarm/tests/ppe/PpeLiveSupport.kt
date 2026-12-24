@@ -119,8 +119,11 @@ abstract class PpeLiveSupport : PpeSupport() {
     /**
      * Nhờ dev phát [scenario] rồi kiểm đúng [count] lượt mới vào đầu khối trong 5 giây tính từ mốc người rời vùng.
      * [count] = 0: không có lượt mới suốt lúc phát và 5 giây sau đó. Trả các lượt mới, mới nhất trước.
+     * [alsoShown] là điều kiện khác phải đúng trong cùng 5 giây đó, ví dụ ở tab trình duyệt thứ hai.
      */
-    protected fun pass(camera: Camera, step: Int, label: String, scenario: String, count: Int = 1): List<Entry> {
+    protected fun pass(
+        camera: Camera, step: Int, label: String, scenario: String, count: Int = 1, alsoShown: (List<Entry>) -> Boolean = { true },
+    ): List<Entry> {
         val before = recent(camera, step)
         assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before, step) }, "Bước $step: khối khớp API trước khi phát")
         val document = ppe.documentIdentity()
@@ -134,12 +137,12 @@ abstract class PpeLiveSupport : PpeSupport() {
         var latest = before
         val shown = ppe.waitUntil(if (left > 0) left else LATE_WINDOW) {
             latest = recent(camera, step)
-            added(before, latest).size == count && showsRecent(latest, step)
+            added(before, latest).let { it.size == count && showsRecent(latest, step) && alsoShown(it) }
         }
         val late = Instant.now().isAfter(deadline)
         assertAll(
             { assertEquals(count, added(before, latest).size, "Bước $step: số lượt mới") },
-            { assertTrue(shown, "Bước $step: lượt mới ở đầu khối trong 5 giây") },
+            { assertTrue(shown, "Bước $step: lượt mới hiện đủ trên trang trong 5 giây") },
             { assertEquals(document, ppe.documentIdentity(), "Bước $step: trang không tải lại") },
         )
         if (late) block("Bước $step chưa đo được mức 5 giây: tệp confirmed đến muộn hoặc đọc trang quá 5 giây sau mốc dev")

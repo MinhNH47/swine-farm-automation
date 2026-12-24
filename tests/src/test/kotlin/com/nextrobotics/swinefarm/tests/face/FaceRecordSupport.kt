@@ -3,7 +3,6 @@ package com.nextrobotics.swinefarm.tests.face
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab

@@ -25,8 +25,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.function.Executable
-import java.time.Instant
 
 /** Khung trực tiếp và kết quả nhận diện với người thật trước camera. */
 @Tag("TCFACE")

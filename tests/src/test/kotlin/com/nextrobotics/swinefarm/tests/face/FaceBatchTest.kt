@@ -332,6 +332,5 @@ class FaceBatchTest : FaceRecordSupport() {
     private companion object {
         const val LARGE_ZIP = 25 * 1024 * 1024
         const val PALE = 200
-        val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
     }
 }

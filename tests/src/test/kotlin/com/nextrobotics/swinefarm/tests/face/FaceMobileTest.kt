@@ -82,9 +82,12 @@ class FaceMobileTest : FaceRecordSupport() {
 
         openSubTab(SubTab.BATCH, 6)
         // Chỉ chọn file, không bấm Validate hay Upload nên không tạo hồ sơ.
-        batch.attach(SampleFiles.csv(files, CSV_NAME, listOf(FaceBatchPage.COLUMNS)))
+        // Tên có mã chạy để không trùng tên file mẫu ghi sẵn trên trang.
+        val csvName = "users_$runId.csv"
+        batch.attach(SampleFiles.csv(files, csvName, listOf(FaceBatchPage.COLUMNS)))
         assertAll(
-            { assertTrue(batch.waitForFile(CSV_NAME), "Bước 6: chọn được file") },
+            { assertTrue(batch.waitForFile(csvName), "Bước 6: chọn được file") },
+            { assertPaint(FILE_ACCEPTED, batch.fileFrame(csvName), "Bước 6: ô $csvName") },
             { assertTrue(below(batch.templateBox(), batch.uploadBox()), "Bước 6: khối file mẫu nằm dưới khối tải lên") },
             { assertNoScroll(6) },
         )
@@ -112,6 +115,5 @@ class FaceMobileTest : FaceRecordSupport() {
         const val PORTRAIT_WIDTH = 390
         const val LANDSCAPE_WIDTH = 844
         const val SAMPLE_NAME = "TC Mobile"
-        const val CSV_NAME = "users_faceid.csv"
     }
 }

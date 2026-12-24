@@ -1,5 +1,5 @@
 # Review TCFACE_001_046
-Lượt mới nhất: [lượt 5](#lượt-5), commit `39e61c0`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2), [lượt 3](#lượt-3), [lượt 4](#lượt-4).
+Lượt mới nhất: [lượt 6](#lượt-6), commit `c7db0a6`, 24/12/2026, **Đạt** về code, chưa chạy trên web. Phần dưới đây là nội dung lượt 1, tiếp theo là [lượt 2](#lượt-2), [lượt 3](#lượt-3), [lượt 4](#lượt-4), [lượt 5](#lượt-5).
 
 Commit: `ef9823c` (code `6e4b245`, gốc `456a521`) · Ngày: 24/12/2026 · Kết luận: **Cần sửa**
 
@@ -332,3 +332,47 @@ Q1, Q2 như các lượt trước, không chặn kết luận về code. Q1 vẫ
 ### Việc tiếp theo cho topic code
 
 R31, R32 sửa ở lần cập nhật kế tiếp, không cần giữ lại bản này. Bản trên `integration/automation` còn thiếu `518d4c6`, nên gộp trước khi chạy 045, 046.
+
+## Lượt 6
+
+Commit: `c7db0a6` (code `7232c08`) · Ngày: 24/12/2026 · Kết luận: **Đạt** về code
+
+Phạm vi: R31, R32, diff `39e61c0..c7db0a6`. Cả hai đã sửa. Có 1 lỗi Thấp mới về thời điểm đọc màu, chưa chắc xảy ra trên web thật. Chưa chạy ca nào trên web.
+
+### Kết quả chạy lượt 6
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `git diff --check` từ `456a521` và từ `39e61c0` đến `c7db0a6` | Đạt, exit 0 |
+| `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Dry-run `*tests.face*` | Đạt, 46 ca |
+| Dry-run toàn project | Đạt, 402 ca |
+| `:tests:test --tests "*TableFileTest"` | 3/3 đạt |
+| `:tests:secretScan` | Đạt, 4 khóa mật khẩu, không thấy rò rỉ |
+| file:dòng trong bàn giao | Đúng 46/46. Diff không đổi tên hàm, tag, DisplayName |
+| `assertPaint`, `FILE_ACCEPTED` thật trên HTML giả, chạy Chromium, màn 390×844 | 7/7 trường hợp đúng như mong đợi, thêm 1 trường hợp đổi màu có hiệu ứng ở R33. File thử đã xóa |
+
+### Trạng thái R31, R32
+
+| Mã | Trạng thái | Bằng chứng |
+|---|---|---|
+| R31 | Đã sửa | Câu lỗi bọc tên file bằng thẻ riêng, nằm dưới ô, trong ô xám hoặc trong khung đỏ: bước 6 Fail. Ô đã nhận file, có hoặc không kèm dung lượng: đạt. Tên file hiện ở ô chưa đổi sang màu đã nhận: Fail. `FILE_ACCEPTED` chuyển lên `FaceRecordSupport`, cùng 3 giá trị theo Testcases 033 bước 5, chỉ còn một bản. Thân hàm 033 không đổi. Câu "Chỉ gây Fail sai" ở dòng R29 của bàn giao nay đúng |
+| R32 | Đã sửa | Dòng đầu bàn giao khớp git: `origin/integration/automation` ở `166ed3a`, chứa `ccba369`, chưa chứa `518d4c6`; `origin/tcface` ở `84e26f6`. `tccompat` xung đột ở `FaceBatchPage.kt`, `.env.example`, `PLAYBOOK.md` và trùng mã PB-069, đúng như bàn giao ghi |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | TC | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|---|
+| R33 | Thấp | Chạy | `tests/face/FaceMobileTest.kt:90`; `tests/face/FaceBatchTest.kt:153` | 045, 046 bước 6; 033 bước 5 | Màu ô được đọc một lần ngay khi tên file hiện. Nếu web đổi màu có hiệu ứng thì đọc trúng màu giữa chừng và Fail sai, lúc được lúc không. Chưa chắc web có hiệu ứng này nên để mức Thấp. Ở 033 cách đọc này có từ trước. | HTML giả, ô có `transition: all .15s`: đọc ngay thì Fail, sau 400 ms thì đạt. | Chờ nền ô thành #F0FDF4 bằng `face.waitUntil` rồi mới gọi `assertPaint`. |
+
+### Điểm chờ Rin chốt
+
+Q1, Q2 như các lượt trước, không chặn kết luận về code. Q1 vẫn chặn việc chạy 026–030, 035, 036.
+
+### Chưa kiểm được
+
+Chưa có Pass, Fail trên web. DOM thật của 2 ô file và câu báo lỗi chưa biết. Chưa compile bản gộp của các nhánh.
+
+### Việc tiếp theo cho topic code
+
+R33 không chặn. Có thể sửa luôn, hoặc xem lại nếu 033, 045, 046 Fail ở màu ô file trong lần chạy web đầu tiên. `integration/automation` cần gộp thêm `518d4c6`, `7232c08` trước khi chạy 045, 046.

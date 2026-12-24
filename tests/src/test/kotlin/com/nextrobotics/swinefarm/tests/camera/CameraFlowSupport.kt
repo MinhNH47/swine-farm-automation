@@ -7,23 +7,21 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
-import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.CameraFixture
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.Step
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.CameraActionSupport
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
 import java.net.URI
 import java.util.UUID
 
-abstract class CameraFlowSupport : AppTest() {
+abstract class CameraFlowSupport : CameraActionSupport() {
     override val captureSessionArtifacts = false
 
     protected lateinit var management: CameraManagementPage
@@ -36,11 +34,6 @@ abstract class CameraFlowSupport : AppTest() {
         management = navBar.onSameTab(::CameraManagementPage)
         wizard = management.onSameTab(::CameraWizardPage)
         openList(management)
-    }
-
-    protected fun openList(view: CameraManagementPage) {
-        view.navigate(CameraManagementPage.PATH)
-        assertTrue(view.waitUntil(10_000) { view.isCameraTableVisible() }, "Bước 1: bảng Quản lý camera đã mở")
     }
 
     protected fun browserToken(): String = browserToken(admin)
@@ -93,19 +86,6 @@ abstract class CameraFlowSupport : AppTest() {
         view.selectProtocol(RTSP)
         view.fillConnection(fixture)
         next(view, Step.AUTH, 1)
-    }
-
-    protected fun assertStep(view: CameraWizardPage, step: Step, number: Int) {
-        assertTrue(view.waitUntil { view.at(step) }, "Bước $number: mở " + step.title)
-    }
-
-    protected fun next(view: CameraWizardPage, step: Step, number: Int) {
-        view.next()
-        assertStep(view, step, number)
-    }
-
-    protected fun toConfirm(view: CameraWizardPage, current: Step, number: Int) {
-        Step.entries.drop(current.ordinal + 1).forEach { next(view, it, number) }
     }
 
     protected fun enterBasic(view: CameraWizardPage, fixture: CameraFixture) {
@@ -186,27 +166,7 @@ abstract class CameraFlowSupport : AppTest() {
         return ip
     }
 
-    protected fun openEdit(id: String, step: Int, view: CameraManagementPage = management, editor: CameraWizardPage = wizard) {
-        view.openEditById(id)
-        assertStep(editor, Step.INFO, step)
-    }
-
-    protected fun saveEdit(editor: CameraWizardPage, step: Int, timeoutMs: Long = 5_000): Long {
-        assertTrue(editor.submitEnabled(), "Bước $step: nút Lưu thay đổi khả dụng")
-        val started = System.nanoTime()
-        editor.confirm()
-        assertTrue(observeWithin(editor, started, timeoutMs) { !editor.isOpen() }, "Bước $step: hộp sửa đóng sau khi lưu")
-        return started
-    }
-
-    protected fun pipelineTarget(record: ManagementCamera, service: String, step: Int): PipelineTarget {
-        val names = record.pipelines?.map { it.service }
-        assertNotNull(names, "Bước $step: API cần danh sách service của riêng camera")
-        assertTrue(service in names && names.size == names.toSet().size, "Bước $step: service phải có và duy nhất trên camera")
-        val id = record.identity
-        assertNotNull(id, "Bước $step: mã camera mục tiêu")
-        return PipelineTarget(id, service, names.toSet())
-    }
+    protected fun openEdit(id: String, step: Int) = openEdit(id, step, management, wizard)
 
     protected fun confirmCheckLabels(): List<String> {
         val labels = requireConfig("SF_CAM_EN_CONFIRM_CHECK_LABELS").split('|').map(String::trim)
@@ -218,10 +178,7 @@ abstract class CameraFlowSupport : AppTest() {
     protected fun checkSummaryStates(editor: CameraWizardPage, labels: List<String>, states: List<String>): Boolean =
         states.size == 2 && labels.zip(states).all { (label, state) -> editor.summaryCheckHasState(label, state) }
 
-    protected fun closeEditor(view: CameraWizardPage = wizard, step: Int) {
-        view.close()
-        assertFalse(view.isOpen(), "Bước $step: hộp camera đóng")
-    }
+    protected fun closeEditor(step: Int) = closeEditor(wizard, step)
 
     protected fun wallTab(): CameraWallPage =
         CameraWallPage(openNewTab()).also { it.navigate(CameraWallPage.PATH) }
@@ -244,7 +201,6 @@ abstract class CameraFlowSupport : AppTest() {
 
     protected companion object {
         const val BASIC_AUTH = "Basic Auth"
-        const val ONLINE = "Online"
         const val OFFLINE = "Offline"
         const val RTSP = "RTSP"
         const val RTSP_PORT = "554"

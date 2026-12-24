@@ -22,7 +22,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /** Phần chung của test các trang kiểm soát ra/vào: request, quyền Operator, chữ do dev cung cấp, tệp tải về, lệnh bật pipeline. */
@@ -132,10 +131,6 @@ abstract class AccessTestSupport : BlockerTest() {
 
     // ── Ngày, tệp tải về ──────────────────────────────────────────────────────
 
-    protected fun displayDate(date: LocalDate): String = DATE.format(date)
-
-    protected val today: LocalDate get() = LocalDate.now(TimeText.VN_ZONE)
-
     /** Ngày của API (yyyy-MM-dd, dd/MM/yyyy hoặc mốc thời gian) có phải ngày [expected] giờ Việt Nam. */
     protected fun isDate(text: String?, expected: LocalDate): Boolean = text != null &&
         (text == expected.toString() || text == displayDate(expected) || TimeText.parseInstant(text)?.atZone(TimeText.VN_ZONE)?.toLocalDate() == expected)
@@ -191,7 +186,6 @@ abstract class AccessTestSupport : BlockerTest() {
         val CLOCK_TEXT = Regex("""\d{2}:\d{2}:\d{2}""")
         val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         private const val WRITE_WINDOW = 1_000L
-        private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         private val DOWNLOAD_REQUEST = Regex("export|download|evidence", RegexOption.IGNORE_CASE)
 
         /** Vị trí quyền trong `PermissionGroupSpec` → giá trị mặc định của Operator. */

@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag

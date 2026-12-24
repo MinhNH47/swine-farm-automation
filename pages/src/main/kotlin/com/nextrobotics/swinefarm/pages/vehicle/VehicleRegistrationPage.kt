@@ -62,6 +62,10 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     fun options(field: Field): List<String> = control(field).locator("option").allTextContents().map(String::trim)
 
+    /** Cổng đầu tiên, bỏ qua lựa chọn gợi ý (chuỗi rỗng, gạch ngang hoặc dạng "Select …"); null khi không có cổng. */
+    fun firstGate(): String? =
+        options(Field.GATE).firstOrNull { it.isNotEmpty() && !it.startsWith("Select", ignoreCase = true) && it != "—" }
+
     fun choose(field: Field, label: String) {
         control(field).selectOption(SelectOption().setLabel(label))
     }

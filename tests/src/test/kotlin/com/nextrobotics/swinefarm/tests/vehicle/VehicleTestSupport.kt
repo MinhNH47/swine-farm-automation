@@ -23,6 +23,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
 import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import com.nextrobotics.swinefarm.tests.support.VehicleFixtures
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -40,6 +41,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected val registration = VehicleRegistrationPage()
     protected val batch = VehicleBatchPage()
     protected val fleet = RegisteredVehiclesPage()
+    private val records = VehicleFixtures(vehicle, log, ::tokenOf)
 
     /** Bộ khu vực và camera; [drawn] là camera nào đã vẽ vùng, theo thứ tự khai báo. */
     protected enum class GateSet(val prefix: String, val drawn: List<Boolean>) {
@@ -93,41 +95,12 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     /** Bỏ tick mọi camera rồi chỉ tick [codes]. */
     protected fun tickOnly(gate: Gate, vararg codes: String) = gate.codes.forEach { this.gate.setCamera(it, it in codes) }
 
-    /**
-     * Biển mới theo 4 số cuối của mã chạy, là phút và giây nên có thể trùng lượt chạy trước: trùng thì lấy số kế tiếp.
-     * Các [prefixes] dùng chung một đuôi số.
-     */
-    protected fun newPlates(vararg prefixes: String): List<String> {
-        val used = whitelist(1)
-        val first = runId.takeLast(4).toInt()
-        return (0 until PLATE_NUMBERS).asSequence()
-            .map { "%04d".format((first + it) % PLATE_NUMBERS) }
-            .map { suffix -> prefixes.map { it + suffix } }
-            .firstOrNull { plates -> plates.none { VehicleWhitelistSpec.find(used, it) != null } }
-            ?: blocked(1, "không còn biển số trống cho ${prefixes.joinToString()}")
-    }
+    protected fun newPlates(vararg prefixes: String): List<String> = records.newPlates(*prefixes)
 
-    /** Bấm đăng ký rồi chờ xe có trên server. Xe không xóa được nên biển số đã tạo ghi vào log để bàn giao. */
-    protected fun registerVehicles(plates: List<String>, step: Int, role: Role = Role.SYSTEM_ADMIN, press: () -> Unit): List<VehicleWhitelistSpec.Vehicle> {
-        press()
-        var saved = emptyList<VehicleWhitelistSpec.Vehicle>()
-        vehicle.waitUntil(OPEN_LIMIT) {
-            val result = whitelist(step, role)
-            saved = plates.mapNotNull { VehicleWhitelistSpec.find(result, it) }
-            saved.size == plates.size
-        }
-        log.info("Xe đã đăng ký: {}", saved.map { it.plate })
-        assertEquals(plates, saved.map { it.plate }, "Bước $step: xe được lưu")
-        return saved
-    }
+    protected fun registerVehicles(plates: List<String>, step: Int, role: Role = Role.SYSTEM_ADMIN, press: () -> Unit): List<VehicleWhitelistSpec.Vehicle> =
+        records.register(plates, step, role, press)
 
-    /** Tìm [plate] ở Registered Vehicles, bảng phải còn đúng một dòng. */
-    protected fun findVehicle(plate: String, step: Int): RegisteredVehiclesPage.Vehicle {
-        fleet.search(plate)
-        fun plates() = fleet.rows().map { it.text(RegisteredVehiclesPage.Column.PLATE) }
-        assertTrue(vehicle.waitUntil { plates() == listOf(plate) }, "Bước $step: tìm $plate còn đúng 1 dòng")
-        return fleet.rows().single()
-    }
+    protected fun findVehicle(plate: String, step: Int): RegisteredVehiclesPage.Vehicle = records.find(fleet, plate, step)
 
     protected fun openEdit(row: RegisteredVehiclesPage.Vehicle, step: Int) {
         fleet.openAction(row, RegisteredVehiclesPage.Action.EDIT)
@@ -139,11 +112,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun <T> api(role: Role = Role.SYSTEM_ADMIN, call: VehicleApiClient.() -> T): T =
         VehicleApiClient(tokenOf(role)).use(call)
 
-    protected fun whitelist(step: Int, role: Role = Role.SYSTEM_ADMIN): ApiResult {
-        val result = assertOk(api(role) { whitelist() }, step, "API danh sách xe")
-        if (!VehicleWhitelistSpec.isComplete(result)) blocked(step, "API danh sách xe có phân trang, chưa đọc đủ xe")
-        return result
-    }
+    protected fun whitelist(step: Int, role: Role = Role.SYSTEM_ADMIN): ApiResult = records.whitelist(step, role)
 
     protected fun disinfectionSeconds(gate: Gate, step: Int, role: Role = Role.SYSTEM_ADMIN): Int =
         VehicleGateSpec.disinfectionSeconds(assertOk(api(role) { disinfection(gate.areaId) }, step, "API thời gian khử trùng"))
@@ -286,9 +255,8 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
         /** Cột DISINFECTION khi lượt không phun (gạch ngắn, khác [DASH]). */
         const val NO_SPRAY = "–"
-        const val VENDOR = "An Phát"
+        const val VENDOR = VehicleFixtures.VENDOR
         const val DRIVER = "Nguyễn Văn Trường"
-        private const val PLATE_NUMBERS = 10_000
         val INVALID_NUMBERS = listOf("0", "-5", "12.5", "abc", "@#", "")
         val AMBER_TAG = listOf("#FEF3C6", "#973C00", "#FEE685")
         const val FADED = 0.6

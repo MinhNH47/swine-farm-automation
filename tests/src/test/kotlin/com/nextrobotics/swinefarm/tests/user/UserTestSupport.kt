@@ -118,7 +118,7 @@ abstract class UserTestSupport : BlockerTest() {
         const val DISABLED_GRAY = "#D1D5DC"
         const val SYSTEM_ADMIN = "System Admin"
         const val PIGPRO = "Pigpro"
-        val GROUPS_EN = listOf(SYSTEM_ADMIN, "Farm Manager", PIGPRO, "Operator")
+        val GROUPS_EN = PermissionGroupsPage.GROUPS_EN
         val GROUPS_VI = listOf(SYSTEM_ADMIN, "Quản lý trại", PIGPRO, "Nhân viên vận hành")
         private const val DIALOG_WINDOW = 1_000L
     }

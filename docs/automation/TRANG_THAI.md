@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-25/12/2026 · TCLANG đối chiếu với sheet hiện tại trên `fix/tclang-tc25`, code `7f71036`, còn 21 ca. Xóa 4 ca mobile 021–024 cũ, đổi mã 025 → 021, sửa 003, 004, 005, 007, 008, 013, 019, 020. Đã gộp `fix/admin-token`. Compile, dry-run 21 mã và secretScan (0 khóa) đạt. Chưa review, chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCLANG_TC25.md).
+25/12/2026 · TCLANG đối chiếu với sheet hiện tại trên `fix/tclang-tc25`, code `7f71036`, `d7089fc`, còn 21 ca. Xóa 4 ca mobile 021–024 cũ, đổi mã 025 → 021, sửa 003, 004, 005, 007, 008, 013, 019, 020. Đã gộp `fix/admin-token`. Đã theo 001, 013, 016 sửa trên sheet lúc 16:49. Compile, dry-run 21 mã và secretScan đạt. Chưa review, chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCLANG_TC25.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 

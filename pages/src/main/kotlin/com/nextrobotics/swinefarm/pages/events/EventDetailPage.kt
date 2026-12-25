@@ -202,6 +202,18 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun analysisValue(label: String): String? = page.getByText(label, Page.GetByTextOptions().setExact(true))
         .filter(Locator.FilterOptions().setVisible(true)).first().locator("xpath=following-sibling::*[1]").visibleText()
 
+    fun confidenceVisible(): Boolean = page.getByText(CONFIDENCE)
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    /** Nút hoặc liên kết tải clip ở trang chi tiết; không tính menu có sẵn của trình phát trong trình duyệt. */
+    fun downloadControlVisible(): Boolean =
+        page.locator("a[download]").or(page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DOWNLOAD)))
+            .or(page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DOWNLOAD)))
+            .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun evidenceShows(text: String): Boolean = evidence().getByText(text, Locator.GetByTextOptions().setExact(true))
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
     fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
         .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
@@ -261,6 +273,8 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         private val EVIDENCE_RESOURCES = setOf("media", "fetch", "xhr", "other")
         private val DURATION = Pattern.compile("Duration|Thời lượng", Pattern.CASE_INSENSITIVE)
         private val TECHNICAL_ERROR = Pattern.compile("TypeError|ReferenceError|Internal Server Error|stack trace", Pattern.CASE_INSENSITIVE)
+        private val CONFIDENCE = Pattern.compile("confidence|độ tin cậy", Pattern.CASE_INSENSITIVE)
+        private val DOWNLOAD = Pattern.compile("download|tải clip|tải video|tải xuống|tải về", Pattern.CASE_INSENSITIVE)
         private val MISSING_EVENT = Pattern.compile("Event not found|Không tìm thấy sự kiện", Pattern.CASE_INSENSITIVE)
         private val EMPTY_NOTE = Pattern.compile("No notes?(?: yet| added)?|Chưa có ghi chú", Pattern.CASE_INSENSITIVE)
 

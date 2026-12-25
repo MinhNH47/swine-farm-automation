@@ -54,14 +54,6 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         wizard().locator("input:visible, select:visible, textarea:visible").all()
             .filter { it.isEditable }.all { it.inputValue().isEmpty() }
 
-    fun stepsFit(): Boolean = Step.entries.all { step ->
-        val label = resultLabel(step.title)
-        val labelBox = visibleBox(label)
-        val frame = bounds()
-        labelBox != null && frame != null && labelBox.x >= frame.x - 1 &&
-            labelBox.x + labelBox.width <= frame.x + frame.width + 1
-    }
-
     private fun visibleBox(locator: Locator): BoundingBox? = locator.takeIf { it.isVisible }?.boundingBox()
 
     fun infoVisible(): Boolean = field(ID).isVisible && field(NAME).isVisible

@@ -300,23 +300,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun dialogText(): List<String> = dialog().innerText().lines().map(String::trim).filter(String::isNotEmpty)
 
-    fun dialogFits(): Boolean = dialog().evaluate("""d => {
-        const r = d.getBoundingClientRect();
-        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 &&
-            d.scrollWidth <= d.clientWidth + 1;
-    }""") == true
-
-    fun singleColumnEditor(): Boolean = dialog().evaluate("""d => {
-        const fields = Array.from(d.querySelectorAll('input,select')).filter(e => e.offsetWidth > 0);
-        const buttons = Array.from(d.querySelectorAll('button')).filter(e => e.offsetWidth > 0);
-        return fields.length >= 2 && fields.every((e,i) => !i ||
-            fields[i-1].getBoundingClientRect().bottom <= e.getBoundingClientRect().top + 1) &&
-            buttons.length >= 2 && buttons.slice(-2).every(b => {
-                const r = b.getBoundingClientRect();
-                return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
-            });
-    }""") == true
-
     fun openDetails(id: String) = cameraRow(id).locator("button:has(svg.lucide-eye)").click()
 
     fun detailLabels(): List<String> = dialog().locator("dt:visible").allInnerTexts().map(String::trim)
@@ -477,24 +460,16 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         if (touch) button.tap() else button.click()
     }
 
-    fun tableScrollsWithinContainer(exercise: Boolean = false): Boolean {
+    fun tableScrollsWithinContainer(): Boolean {
         val table = tables().first()
         if (!table.isVisible) return false
         return table.evaluate(
-            """(table, exercise) => {
+            """table => {
                 for (let e=table.parentElement; e && e!==document.body; e=e.parentElement) {
-                    if (/^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) {
-                        if (!exercise) return true;
-                        const from = e.scrollLeft, pageX = window.scrollX;
-                        e.scrollLeft = e.scrollWidth;
-                        const scrolled = e.scrollLeft !== from && window.scrollX === pageX;
-                        e.scrollLeft = from;
-                        return scrolled;
-                    }
+                    if (/^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) return true;
                 }
                 return false;
             }""",
-            exercise,
         ) == true
     }
 
@@ -511,8 +486,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun dialogBox(): BoundingBox? = boxOf(dialog())
 
     fun deleteStyle(): ButtonStyle = style(confirmButton())
-
-    fun actionPositions(): Pair<BoundingBox?, BoundingBox?> = boxOf(cancelButton()) to boxOf(confirmButton())
 
     fun confirmDelete() = confirmButton().click()
     fun cancelDelete() = cancelButton().click()

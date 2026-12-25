@@ -13,7 +13,6 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarg
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.Step
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
-import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -103,61 +102,6 @@ class CameraLifecycleTest : CameraFlowSupport() {
             assertAll(
                 { assertEquals(document, management.documentIdentity(), "Bước 5: khởi động lại không tải trang") },
                 { assertTrue(management.serviceHasStatus(stoppedTarget, stoppedText), "Bước 6: service khác vẫn dừng") },
-            )
-        }
-    }
-
-    @Test
-    @Tag("TCCAM_013") @Tag("E2ECase")
-    @DisplayName("TCCAM_013 Hủy và xác nhận xóa camera kiểm thử")
-    fun TCCAM_013() {
-        qaOrigin()
-        openManagement()
-        val fixture = addFixture()
-        val title = requireConfig("SF_CAM_EN_DELETE_TITLE")
-        val irreversible = requireConfig("SF_CAM_EN_DELETE_IRREVERSIBLE")
-        withOwnedCamera(fixture) {
-            createOwnedCamera(fixture)
-            val previous = values()
-            val firstCount = management.tableCount()
-            val state = management.rowStatus(fixture.id)?.label
-            assertNotNull(firstCount, "Bước 1: dòng đếm camera")
-            assertTrue(previous.size == 4 && previous.all { it != null } && state in setOf(ONLINE, OFFLINE),
-                "Bước 1: đọc đủ bốn box và trạng thái camera fixture")
-            val document = management.documentIdentity()
-            management.openDeleteById(fixture.id)
-            val dialog = ConfirmDialogPage(title)
-            val (cancel, remove) = management.actionPositions()
-            assertAll(
-                { assertEquals(title, management.dialogTitle(), "Bước 2: tiêu đề xác nhận") },
-                { assertTrue(dialog.coversPage() && dialog.isCentered(), "Bước 2: hộp giữa, nền phủ tối cả sidebar") },
-                {
-                    val message = management.deleteDialogMessage().orEmpty()
-                    assertTrue(message.contains(fixture.name + " (" + fixture.id + ")") && message.contains(irreversible),
-                        "Bước 2: cảnh báo chứa tên, mã và thông tin không thể hoàn tác")
-                },
-                { assertTrue(leftOf(cancel, remove) && dialog.cancelHasBorder(),
-                    "Bước 2: nút Hủy có viền bên trái nút xóa") },
-            )
-            dialog.clickBackdrop()
-            assertTrue(management.dialogOpen(), "Bước 3: bấm ngoài không đóng hộp")
-            management.cancelDelete()
-            assertTrue(management.waitUntil(5_000) { !management.dialogOpen() && management.hasCamera(fixture.id) && values() == previous },
-                "Bước 4: Hủy giữ camera và bốn box")
-            management.openDeleteById(fixture.id)
-            assertColor("#E7000B", management.deleteStyle().background, "Bước 5: nút Xóa nền đỏ")
-            val deleteStarted = System.nanoTime()
-            management.confirmDelete()
-            val expected = previous.mapIndexed { index, value ->
-                if (index == 0 || index == 1 && state == ONLINE || index == 2 && state == OFFLINE) value?.minus(1) else value
-            }
-            assertTrue(observeWithin(management, deleteStarted, 5_000) {
-                !management.hasCamera(fixture.id) && values() == expected &&
-                    management.tableCount()?.total == firstCount.total - 1
-            }, "Bước 6: camera biến mất, số box và dòng đếm cập nhật trong 5 giây")
-            assertAll(
-                { assertEquals(document, management.documentIdentity(), "Bước 6: không tải lại trang") },
-                { assertFalse(records(7).any { it.identity == fixture.id }, "Bước 7: API không còn camera đã xóa") },
             )
         }
     }

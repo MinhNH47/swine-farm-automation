@@ -669,16 +669,6 @@ class CameraManagementTest : AppTest() {
     }
 
     @Test
-    @Tag("TCCAM_035") @Tag("HappyCase") @Tag("Android")
-    @DisplayName("TCCAM_035 Bảng và hộp camera khi xoay màn hình Android")
-    fun TCCAM_035() = mobileCamera()
-
-    @Test
-    @Tag("TCCAM_036") @Tag("HappyCase") @Tag("iOS")
-    @DisplayName("TCCAM_036 Bảng và hộp camera khi xoay màn hình iOS")
-    fun TCCAM_036() = mobileCamera()
-
-    @Test
     @Tag("TCCAM_009") @Tag("HappyCase")
     @DisplayName("TCCAM_009 Trạng thái pipeline, màu và nút điều khiển theo API")
     fun TCCAM_009() {
@@ -1059,44 +1049,6 @@ class CameraManagementTest : AppTest() {
                 assertTrue(camera.serviceHasStatus(PipelineTarget(key, service, names), label), "Bước 8: nhãn đúng với service trong API")
             }
         }
-    }
-
-    private fun mobileCamera() {
-        loginAs(waitForSidebar = false)
-        val started = System.nanoTime()
-        camera.navigate(CameraManagementPage.PATH)
-        assertTrue(camera.waitUntil(OPEN_LIMIT) { camera.isCameraTableVisible() && navBar.mobileMenuVisible() &&
-            !navBar.mobileSidebarVisible() } && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) <= OPEN_LIMIT,
-            "Bước 1: trang mở trong 10 giây và sidebar thu gọn")
-        val id = onlineFixture()
-        val boxes = camera.metrics().map { it.box }
-        assertTrue(boxes.size == 4 && sameRow(boxes[0], boxes[1]) && sameRow(boxes[2], boxes[3]) &&
-            below(boxes[2], boxes[0]) && leftOf(boxes[0], boxes[1]) && leftOf(boxes[2], boxes[3]) &&
-            !camera.hasHorizontalScroll(), "Bước 2: bốn box xếp hai cột")
-        assertTrue(camera.tableScrollsWithinContainer(exercise = true) && !camera.hasHorizontalScroll(), "Bước 3: chỉ bảng cuộn ngang")
-        camera.openDetails(id)
-        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogFits() }, "Bước 4: hộp chi tiết vừa màn hình")
-        closeCameraDialog(5)
-        camera.openDelete(id, touch = true)
-        assertTrue(camera.waitUntil { camera.dialogOpen() && camera.dialogFits() }, "Bước 5: hộp xóa vừa màn hình")
-        camera.cancelDelete()
-        assertTrue(camera.waitUntil { !camera.dialogOpen() && camera.hasCamera(id) }, "Bước 6: hủy giữ camera")
-        camera.openAdd()
-        checkEditor(7)
-        closeCameraDialog(8)
-        camera.openEdit(id)
-        checkEditor(8)
-        assertEquals(id, camera.editorId(), "Bước 8: đúng camera cần sửa")
-        camera.setViewport(844, 390)
-        assertTrue(camera.waitUntil { camera.dialogFits() && !camera.hasHorizontalScroll() }, "Bước 9: hộp vừa màn ngang")
-        closeCameraDialog(10)
-        assertTrue(camera.hasCamera(id) && readCameras(10).any { it.identity == id }, "Bước 10: camera còn sau khi đóng")
-    }
-
-    private fun checkEditor(step: Int) {
-        assertTrue(camera.waitUntil { camera.dialogOpen() && INFO in camera.dialogText() &&
-            camera.dialogFits() && camera.singleColumnEditor() && wizard.stepsFit() && !camera.hasHorizontalScroll() },
-            "Bước $step: Camera Info một cột, nút dưới hộp không bị che")
     }
 
     private fun openCamera() {

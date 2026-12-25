@@ -1,7 +1,7 @@
 # TCLANG_TC25 — Đối chiếu TCLANG với sheet ngày 25/12
 Ngày: 25/12/2026 · Đọc sheet lúc: 16:45, đọc lại sau lượt sửa sheet 16:49 và khi sửa theo review lượt 1 · Dòng sheet: 121–141 (TCLANG_NNN ở dòng NNN + 120)
 
-Nhánh `fix/tclang-tc25` từ `integration/automation` `1486aaa`. Code `7f71036`, `d7089fc` và `13e9d49` (sửa theo review lượt 1). Đã gộp `fix/admin-token` (`3df209b`) ở `cf6979e`.
+Nhánh `fix/tclang-tc25` từ `integration/automation` `1486aaa`. Code `7f71036`, `d7089fc`, `13e9d49` (sửa theo review lượt 1) và `992e25d` (sửa theo review lượt 2). Đã gộp `fix/admin-token` (`3df209b`) ở `cf6979e`.
 
 ## Testcase
 
@@ -21,7 +21,7 @@ TCLANG_001–021, 21 ca. Đọc A121:I141 của tab Testcases, đối chiếu E�
 | 017 | Sửa | Bước 1 kiểm status 200 và trường `total` trước. Chỉ Blocked khi `total` dưới 1.000 |
 | 013 | Sửa | Bảng có 3 dòng Critical, High, Medium và không có dòng Low. Code cũ đòi có dòng Low. Dropdown ở bước 3 và 5 chỉ có 4 lựa chọn, có "Low" hoặc "Thấp" là Fail. Vẫn gửi event Low và kiểm dòng này không hiện ở bước 2, 6, 9 |
 | 016 | Sửa | Bước 1 chờ box False Positive Rate khớp API rồi mới lấy mốc. Bước 6 Fail khi thiếu trường `falsePositiveRate`. Bước 4 giữ "7 ngày" như sheet |
-| 019, 020 | Sửa | Duyệt tab ở cả 12 trang, trước chỉ 5 trang ứng dụng. Chờ API trả đủ mới rà chữ và cuộn ngang, rà cả "undefined" trong ô bảng. Trang chưa tải xong hoặc thiếu tab thì ca Blocked. Vẫn `partial` vì chữ còn sót và chữ tràn kiểm bằng mắt |
+| 019, 020 | Sửa | Duyệt tab ở cả 12 trang, trước chỉ 5 trang ứng dụng. Chờ API trả đủ mới rà chữ và cuộn ngang, rà cả "undefined" trong ô bảng. Dải tab của Thiết bị Edge khác tên trên sheet, hoặc tiêu đề của tab Tổng quan, Tài nguyên còn ở ngôn ngữ kia thì Fail. Trang chưa tải xong, không thấy dải tab hoặc không mở được tab thì Blocked. Vẫn `partial` vì chữ còn sót và chữ tràn kiểm bằng mắt |
 | 021 | Đổi mã | Từ 025. Bước 3 bỏ họ tên ra trước khi tìm "Farm Manager" |
 | 021–024 cũ | Xóa | Sheet đã bỏ ca mobile. Xóa `LanguageMobileTest.kt` |
 
@@ -31,7 +31,9 @@ Tổng: sửa 11, đổi mã 1, giữ 9, xóa 4.
 
 - `tests/lang/LanguageSessionTest.kt`: 002, 003, 004, 005, 007, 008, 021, câu thông báo của 001.
 - `tests/lang/LanguageContentTest.kt`: 013, 016, 017, 019, 020.
-- `tests/lang/LanguageMarkupTest.kt`: mới, 6 bài offline trên trang tự dựng, không có TC_ID.
+- `tests/lang/LanguageMarkupTest.kt`: mới, 10 bài offline trên trang tự dựng, không có TC_ID.
+- `tests/lang/EdgeTabInspection.kt`: mới, duyệt 3 tab của Thiết bị Edge cho 019, 020.
+- `EdgeDevicesPage`: tab Tài nguyên nhận tiêu đề "Disks" hoặc "Ổ đĩa", thêm `titleInOtherLanguage`, nhận tab trình duyệt truyền vào như `NavBarPage`. TCEDG chạy ở EN giữ kết quả cũ, TCNAV không gọi `waitForTab`.
 - `CssColor`: `recordedBluePair` trả `PairWatch` thay cho true/false. `isBlue` giữ nguyên.
 - `NetworkRecorder`: thêm `isApiQuietSince`. `BaseTest`: thêm `waitForApiQuiet`.
 - `tests/lang/LanguageTest.kt`: bỏ tham số `touch` của `openBell`, chuyển `ALL_STATUS_EN` lên lớp chung.
@@ -58,15 +60,15 @@ gradlew.bat :tests:test --tests "*tests.lang.*"
 
 ## Kết quả topic code chạy
 
-Chưa chạy ca nào trên web, chưa gửi request tới máy chủ. Các kiểm dưới đây chạy trên code của `13e9d49`, trừ dòng HTML giả trước `7f71036`.
+Chưa chạy ca nào trên web, chưa gửi request tới máy chủ. Các kiểm dưới đây chạy trên code của `992e25d`, trừ dòng HTML giả trước `7f71036`.
 
 | Kiểm | Kết quả |
 |---|---|
 | :tests:compileTestKotlin | Đạt |
-| Test offline LanguageMarkupTest, TableFileTest, ZoneGeometryTest, MonitoringOfflineTest, PigHistorySpecTest, PigMarkupTest, SecretCaseMatchingTest | 29 bài đạt, trong đó LanguageMarkupTest 6 bài |
+| Test offline LanguageMarkupTest, TableFileTest, ZoneGeometryTest, MonitoringOfflineTest, PigHistorySpecTest, PigMarkupTest, SecretCaseMatchingTest | 33 bài đạt, trong đó LanguageMarkupTest 10 bài |
 | HTML giả, Chromium offline, trước commit `7f71036`, file tạm đã xóa | 3 bài đạt: 20 lần bấm cho hai lượt và phát hiện được lúc hai nút cùng xanh, bộ lọc đang chọn, duyệt tab |
 | :tests:test --test-dry-run --tests "*tests.lang.*" | 21 mã, thiếu 0, dư 0, trùng 0. Tên hàm, tag mã, tiền tố DisplayName, tag loại ca khớp cột A, C |
-| :tests:test --test-dry-run | 500 bài, 471 ca có TC_ID, trùng 0. Thêm 6 bài offline so với lượt trước |
+| :tests:test --test-dry-run | 504 bài, 471 ca có TC_ID, trùng 0. Thêm 4 bài offline so với lượt trước |
 | git diff --check | Đạt |
 | :tests:secretScan | Đạt, 4 khóa. Biến ENV_FILE trỏ tới file cấu hình của project chính, chỉ Gradle đọc |
 
@@ -88,6 +90,7 @@ TCLANG_001 bước 3: chưa so 4 box còn lại của Dashboard là ô phiên đ
 TCLANG_019, 020 cần kiểm tay thêm:
 
 - Tab con bên trong FaceID và Kiểm soát xe chưa được duyệt.
+- Tên 2 tab của Quản lý người dùng. Code mở và rà nội dung hai tab nhưng chưa so tên tab với sheet.
 - Mã khóa dịch nằm trong ô bảng. Code chỉ dò "undefined" ở ô bảng vì dữ liệu người dùng nhập có thể giống mã khóa.
 
 TCLANG_002: chưa xem trên web tiêu đề "Event <mã>" ở chế độ VI. TCLANG_003 bước 4, 9: nếu trang gọi lại /api khi có event mới thì request đó bị tính là do bấm nút, nên chạy lúc ít event. TCLANG_013, 014 để lại event New trên camera fixture, xếp lịch riêng với TCWALL.
@@ -104,6 +107,7 @@ TCLANG_002: chưa xem trên web tiêu đề "Event <mã>" ở chế độ VI. TC
 - 003 bước 3, 8: nút tính là đang chọn khi nền xanh và alpha từ 200 trên 255. Cách này dựa vào nút không chọn có nền trong suốt như web hiện tại. Nếu web đổi sang nền xám đục thì phải xem lại ngưỡng.
 - 019, 020: trang coi là tải xong khi không còn request /api chờ response và đã yên 1 giây, tối đa 10 giây. Trang gọi /api liên tục dưới 1 giây một lần sẽ thành Blocked.
 - 013 bước 2: theo dõi thêm 3 giây sau khi thấy đủ 3 dòng rồi mới kết luận dòng Low không hiện.
+- 019, 020: chữ "Ổ đĩa" lấy từ Review UI v2, EDG-RESOURCE-01 và 05. Nếu web thêm tab "Lịch sử thao tác" (EDG-OVERVIEW-02) thì hai ca Fail cho tới khi sheet ghi thêm tab này, vì TCEDG_001 đang yêu cầu đúng 3 tab.
 - 019, 020: trang chính không có tab thì không báo lỗi, trang ứng dụng không có tab thì báo.
 
 ## Đã xử lý review (điền ở các vòng sau)
@@ -114,9 +118,11 @@ TCLANG_002: chưa xem trên web tiêu đề "Event <mã>" ở chế độ VI. TC
 | R2 | Sửa | `13e9d49`. Chỉ tính cùng xanh khi cả hai nền xanh có alpha từ 200. Sheet đã chốt ở I123 bước 3, 8 |
 | R3 | Sửa | `13e9d49`. Nút dựng lại thì theo nút mới. Mất nút, trang tải lại, quá 120 giây hoặc chưa thấy đủ EN và VI được chọn thì Fail |
 | R4 | Sửa | `13e9d49`. Chờ /api yên 1 giây ở từng trang, từng tab và lượt duyệt thứ hai. Quá 10 giây thì ghi là chưa rà |
-| R5 | Sửa | `13e9d49`. Thiết bị Edge cần 3 tab, Quản lý người dùng cần 2 tab theo sheet. Thiếu thì Blocked bước 2 kèm tên trang. Tab con FaceID, Kiểm soát xe chuyển sang kiểm tay |
+| R5 | Sửa | `13e9d49`. Thiết bị Edge cần 3 tab, Quản lý người dùng cần 2 tab theo sheet. Thiếu thì Blocked bước 2 kèm tên trang, riêng tên tab Edge xem R12. Tab con FaceID, Kiểm soát xe chuyển sang kiểm tay |
 | R6 | Sửa | `13e9d49`. Status khác 200 hoặc thiếu `falsePositiveRate`, `total` thì Fail |
 | R7 | Sửa | `13e9d49`. Dò "undefined" trong ô bảng, mã khóa dịch trong ô bảng để kiểm tay |
 | R8 | Sửa | `13e9d49`. Xóa `touch`, `allowWrapping` sau khi tìm nơi gọi ở 6 nhánh |
 | R9 | Sửa | `13e9d49`. Trang, 12 mục sidebar và nhãn nhóm chờ chung 1,5 giây |
 | R10 | Sửa | `13e9d49`. Chờ box khớp API rồi mới lấy mốc, hỏi API tối đa 1 lần mỗi giây |
+| R11 | Sửa | `992e25d`. Tab Tài nguyên mở được khi thẻ ghi "Disks" hoặc "Ổ đĩa". Web ở VI còn "Disks", hoặc EN còn "Ổ đĩa", thì vẫn Fail. Áp dụng như vậy cho tiêu đề khối dịch vụ không chạy ở Tổng quan. Tab Dịch vụ nhận biết bằng dòng trong bảng, không phụ thuộc ngôn ngữ |
+| R12 | Sửa | `992e25d`. Dải tab Edge đã hiện mà tên khác sheet thì Fail kèm tên đang hiện, tab sai ngôn ngữ vẫn được mở để rà. Chỉ Blocked khi không thấy dải tab hoặc không mở được |

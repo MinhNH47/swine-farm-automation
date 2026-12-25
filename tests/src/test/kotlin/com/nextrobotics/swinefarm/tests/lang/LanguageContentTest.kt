@@ -407,8 +407,6 @@ class LanguageContentTest : LanguageTest() {
         val cameraMenu = if (vi) CameraManagementPage.TITLE_VI else NavBarPage.CAMERA_MANAGEMENT_EN
         val userMenu = if (vi) NavBarPage.USER_MANAGEMENT_VI else NavBarPage.USER_MANAGEMENT_EN
         val edgeMenu = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
-        // Số tab theo sheet: Thiết bị Edge 3, Quản lý người dùng 2.
-        val requiredTabs = mapOf(edgeMenu to EdgeDevicesPage.Tab.entries.size, userMenu to USER_TABS)
         val findings = mutableListOf<String>()
         val unchecked = mutableListOf<String>()
         fun settle(step: Int, place: String) {
@@ -435,10 +433,15 @@ class LanguageContentTest : LanguageTest() {
                     settle(step, "$label / $tab")
                     inspectText(step, "$label / $tab")
                 }
-                val tabCount = if (label == edgeMenu) inspectEdgeTabs(vi, inspectTab) else layout.inspectApplicationTabs(inspectTab)
-                val required = requiredTabs[label] ?: 0
-                if (application && tabCount == 0) findings += "Bước 3 $label không thấy tab ứng dụng"
-                if (tabCount < required) unchecked += "Bước $step $label mới rà $tabCount/$required tab"
+                if (label == edgeMenu) {
+                    val report = inspectEdgeTabs(EdgeDevicesPage(), vi, TIMEOUT, inspectTab)
+                    findings += report.findings.map { "Bước $step $label $it" }
+                    unchecked += report.unchecked.map { "Bước $step $label $it" }
+                } else {
+                    val tabCount = layout.inspectApplicationTabs(inspectTab)
+                    if (application && tabCount == 0) findings += "Bước 3 $label không thấy tab ứng dụng"
+                    if (label == userMenu && tabCount < USER_TABS) unchecked += "Bước $step $label mới rà $tabCount/$USER_TABS tab"
+                }
             }
         }
         val filter = if (vi) FILTER_VI else FILTER_EN
@@ -487,18 +490,6 @@ class LanguageContentTest : LanguageTest() {
             { if (englishNames != null) assertEquals(NavBarPage.MENU_EN, englishNames, "Bước 7: sidebar trở lại đủ 12 mục EN") },
         )
         if (unchecked.isNotEmpty()) blocked(2, "Chưa rà đủ trang: ${unchecked.joinToString("; ")}")
-    }
-
-    /** Thiết bị Edge có dải tab riêng, mở từng tab theo tên trên sheet. Trả số tab đã mở được và đã rà. */
-    private fun inspectEdgeTabs(vi: Boolean, inspect: (String) -> Unit): Int {
-        val edge = EdgeDevicesPage()
-        val shown = edge.tabLabels()
-        return EdgeDevicesPage.Tab.entries.count { tab ->
-            val label = if (vi) tab.vi else tab.en
-            if (label !in shown) return@count false
-            edge.select(tab)
-            edge.waitForTab(tab, TIMEOUT).also { opened -> if (opened) inspect(label) }
-        }
     }
 
     private fun verifyLoginBrand(step: Int, vi: Boolean) {

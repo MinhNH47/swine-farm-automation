@@ -1,6 +1,6 @@
 # Review TCLOG_TC25
 
-Commit: `85200222706272032a1115be42d743854ba2d8af` (tài liệu `3b0b3b3`), nền `1486aaa` · Ngày: 25/12/2026 · Kết luận: **Cần sửa** (phạm vi offline)
+Commit: `85200222706272032a1115be42d743854ba2d8af` (tài liệu `3b0b3b3`), nền `1486aaa` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (phạm vi offline) · Lượt 2 trên `a1ca661`: **Đạt** (phạm vi offline), xem cuối file
 
 Không có lỗi mức Cao. Còn 3 lỗi mức Trung bình và 1 lỗi mức Thấp. R1, R2 có từ trước commit này, nêu ở đây vì mốc so là sheet hiện tại.
 
@@ -82,3 +82,66 @@ Ba câu hỏi trong bàn giao hợp lý, giữ nguyên để gửi người ph�
 1. Sửa R1, R2, R3 trong `LoginSessionTest.kt`, `LoginResponseSpec.kt`. Thêm bài offline cho R2.
 2. Xử lý R4 hoặc ghi lý do vào bàn giao.
 3. Gửi hash mới để review lượt 2, sau đó mới xếp lịch chạy web.
+
+# Lượt 2 · `a1ca661` · 25/12/2026
+
+Commit code: `a1ca661`, tài liệu `4385764`, gồm hàm token chung `3df209b`. Nền lượt 1 `8520022`. **Kết luận: Đạt (phạm vi offline).** R1–R4 đã xử lý, không thấy lỗi mới.
+
+Nguồn: đọc lại trực tiếp `Testcases!A42:I75`, so từng dòng với bản đã đọc ở lượt 1. Đúng 10 ca đổi: 004, 006, 007, 008, 010, 017, 018, 019, 022, 031. 24 ca còn lại giống bản trước ở cột A–I. Khớp mục 7 của `HOI_DAP_DA_CHOT.md`.
+
+## Kết quả chạy
+
+Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+| Lệnh hoặc phạm vi | Kết quả |
+|---|---|
+| `:tests:compileTestKotlin` | Đạt, kết quả biên dịch lấy từ build cache |
+| 7 lớp offline, gồm `LoginResponseOfflineTest` | 25/25 đạt |
+| Dry-run `-PincludeTags=TCLOG` | 25 mã, không trùng |
+| Dry-run `-PincludeTags=TCLOG,manual` | 30 mã TCLOG, thêm 018, 019, 032, 033, 034. Thiếu đúng 027–030 |
+| Dry-run toàn dự án | 495 bài, 470 TC_ID, không trùng |
+| `git diff --check 1486aaa 4385764` | Không có lỗi |
+| `:tests:secretScan` | Đạt với 4 khóa mật khẩu |
+
+30 ca vẫn khớp tên hàm, tag và DisplayName với sheet.
+
+## Lỗi của lượt 1
+
+| Mã | Kết quả | Bằng chứng |
+|---|---|---|
+| R1 | Đã sửa | Mọi lần đăng nhập trong `LoginSessionTest`, trên giao diện và API, đều kiểm 429 trước khi kết luận từ chối hoặc đăng nhập được. `submitAndWaitForFreshRejection` không tính 429 là lần từ chối mới và chờ xong phản hồi đang gửi |
+| R2 | Đã sửa | `hasInternalError` kiểm body gốc và từng chuỗi JSON đã giải mã. Bài offline đạt. Thử thêm 5 mẫu phải bắt (Node, .NET, Java, SQL, Python) và 5 mẫu không được bắt (hai lỗi kiểm dữ liệu, chuỗi script trả lại, trang HTML 400, thông báo giới hạn tần suất) bằng bản chép biểu thức sang JavaScript, kết quả đúng cả 10 |
+| R3 | Đã sửa | Phản hồi 5xx, câu báo sai mật khẩu, đã vào web hoặc còn nút "Sign In" sau 10 giây đều Fail ở bước 1 |
+| R4 | Đã sửa | 032, 033, 034 có `manual`, giữ `partial` |
+
+## Các điểm được yêu cầu soi kỹ
+
+- `independently`: nội dung hàm giữ nguyên khi chuyển sang `BlockerTest`. `RoleTestSupport` kế thừa `BlockerTest` qua `CameraActionSupport` nên các ca TCROLE gọi đúng hàm cũ. Không lớp nào khác khai báo trùng tên.
+- Blocked vì 429: phần lỗi khác trong `independently` vẫn làm ca Fail, phần bị chặn được ghi log. Ở ca chạy tuần tự, các bước sau 429 chưa được kiểm và ca báo Blocked, không báo Pass.
+- 004, 031: Farm Manager ở mọi bước, 031 bước 4 kiểm nhóm quyền "Farm Manager".
+- 006, 007, 008: gọi đăng nhập 3, 5 và 3 lần, mỗi ca dưới 10 lần. 010 đúng số bước, chú thích cấu hình có điều kiện đã đổi mật khẩu khởi tạo.
+- Token của phiên trình duyệt, xác nhận theo Steps và Expected:
+  - 017 bước 8–9 chép `cpf_token` sau khi mở lại trình duyệt để chứng minh phiên đó còn hiệu lực.
+  - 018 bước 2, 6, 7 so T1, T2 và gọi API bằng T2 của cùng tab.
+  - 019 bước 5, 10 dùng token chép ở tab A trước và sau hạn.
+  - 022 bước 1, 2, 6 kiểm token của phiên vừa đăng xuất bị thu hồi. Token lấy riêng qua API là phiên khác, sau đăng xuất vẫn có thể trả 200 và làm ca Fail sai.
+  - Vì vậy không dùng hàm token chung cho các bước này là đúng. Phần đọc danh sách tài khoản của 017 đã dùng `loginSystemAdmin`.
+- `3df209b`: `loginSystemAdmin` hiện gọi đúng `login`, `systemAdminToken` đọc token như `token`. `tokenOf` chỉ tách nhánh theo vai trò, vẫn lưu trong phạm vi một test. `DashboardEventsTest` và `InstallationTest.apiLogin` đều dùng tài khoản System Admin. Request và điều kiện đạt giữ nguyên, chỉ đổi câu thông báo của `apiLogin`.
+- 032 chuyển sang `manual`: hợp lý. Cột F ghi bước 1–6 làm tay, automation chỉ kiểm bước 7, nên lượt mặc định báo Pass dễ bị hiểu là đủ ca. Đổi lại, kiểm `autocomplete` chỉ chạy khi nêu tag `manual`.
+- Bảo mật, code chết, quy ước: không thấy mật khẩu hay token trong log và thông báo. Không có tên người, mã yêu cầu, số câu hỏi trong phần code thêm. `isSubmitVisible` khôi phục có nơi dùng. Không có hàm thừa.
+
+## Lưu ý khi chạy web, không tính lỗi
+
+- Chạy cả nhóm TCLOG liền nhau có thể vượt 10 lần đăng nhập mỗi phút, khi đó nhiều ca Blocked. Cần chia nhóm nhỏ như bàn giao ghi.
+- Ca chạy riêng, cách lượt trước hơn 1 phút mà vẫn gặp 429 thì không coi là lỗi môi trường. Kiểm xem web có khóa tài khoản khi nhập sai nhiều lần hay không, vì TC và đáp án đã chốt là không khóa. Dễ thấy nhất ở 009 với 6 lần sai liên tiếp.
+
+## Chưa kiểm được
+
+- Hành vi thật của 30 ca trên web test, gồm locator, thời gian chờ, màu, phản hồi API và cách web hiển thị khi gặp 429.
+- Web có khóa tài khoản khi nhập sai nhiều lần hay không. Bàn giao ghi chưa có thông tin.
+- 018, 019 cần dev xác nhận thời hạn phiên. 025 bước 6 cần đích HTTPS. 033 bước 3–6, 034 bước 1–7 chờ màn đổi mật khẩu.
+- Bài thử 401, 429 trên trang giả nêu trong bàn giao không có trong repo nên chưa chạy lại.
+
+## Việc tiếp theo
+
+Có thể tích hợp phần TCLOG. Khi có lượt chạy web, chạy theo nhóm nhỏ và ghi kết quả vào lượt review sau.

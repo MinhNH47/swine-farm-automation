@@ -50,6 +50,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     /** true khi form đăng nhập đang hiển thị (không chờ). */
     fun isFormVisible(): Boolean = passwordInput().isVisible
 
+    /** true khi nút "Sign In" / "Đăng nhập" đang hiển thị (không chờ). */
+    fun isSubmitVisible(): Boolean = submitButton().isVisible
+
     fun waitOnLoginPage(): Boolean = waitForPath(PATH) && waitForForm()
 
     fun credentialsFitViewport(): Boolean =
@@ -97,6 +100,20 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun loginResponse(action: () -> Unit): ApiResult {
         val response = waitForLoginResponse(action)
         return ApiResult(response.status(), response.text())
+    }
+
+    /** Mã HTTP của các response `POST /api/auth/login` nhận được trong lúc chạy [action]; rỗng khi web không gửi. */
+    fun loginStatuses(action: () -> Unit): List<Int> {
+        val statuses = mutableListOf<Int>()
+        val listener = Consumer<Response> { if (isLoginPost(it.request())) statuses += it.status() }
+        val tab = page
+        tab.onResponse(listener)
+        try {
+            action()
+            return statuses
+        } finally {
+            tab.offResponse(listener)
+        }
     }
 
     private fun waitForLoginResponse(action: () -> Unit): Response = page.waitForResponse(Predicate<Response> {
@@ -350,14 +367,14 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             if (isLoginPost(request)) submitted += request
         }
         val responseListener = Consumer<Response> { response ->
-            if (submitted.remove(response.request()) && response.status() in 400..499) responseRejected = true
+            if (submitted.remove(response.request()) && response.status() in 400..499 && response.status() != TOO_MANY_REQUESTS) responseRejected = true
         }
         page.onRequest(requestListener)
         page.onResponse(responseListener)
         try {
             submitByClick()
             return waitUntil {
-                feedbackVisible(text) && (responseRejected || observer.evaluate("state => state.updated") == true)
+                feedbackVisible(text) && submitted.isEmpty() && (responseRejected || observer.evaluate("state => state.updated") == true)
             }
         } finally {
             page.offResponse(responseListener)
@@ -611,6 +628,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         private val PROTECTED_UI_WATCHERS = WeakHashMap<Page, ProtectedUiWatcher>()
         const val PATH = "/login"
         const val LOGIN_API = "/api/auth/login"
+        const val TOO_MANY_REQUESTS = 429
         private const val BACKGROUND_INSET = 4
         private const val HTTPS_SCHEME = "https"
         private val CONSOLE_LOGIN_BODY =

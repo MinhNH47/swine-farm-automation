@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.function.Executable
+import org.opentest4j.TestAbortedException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -51,6 +52,25 @@ abstract class BlockerTest : AppTest() {
     /** Gọi cuối TC, sau khi mọi phần kiểm được đã đạt. */
     protected fun finishWithBlockers() {
         if (blockers.isNotEmpty()) abort<Nothing>("Blocked: " + blockers.joinToString(" | "))
+    }
+
+    /**
+     * Chạy lần lượt các phần không phụ thuộc nhau: phần lỗi không chặn phần sau, để phần API vẫn được kiểm khi giao diện chưa đạt.
+     * Mọi phần còn lại đều đạt thì TC mới kết thúc Blocked; phần bị chặn luôn được ghi log, kể cả khi TC Fail.
+     */
+    protected fun independently(vararg parts: () -> Unit) {
+        val aborted = mutableListOf<TestAbortedException>()
+        assertAll(parts.map { part ->
+            Executable {
+                try {
+                    part()
+                } catch (e: TestAbortedException) {
+                    log.info("Phần chưa kiểm được: {}", e.message)
+                    aborted += e
+                }
+            }
+        })
+        if (aborted.isNotEmpty()) throw TestAbortedException(aborted.mapNotNull { it.message }.distinct().joinToString(" | "))
     }
 
     /** [changed] chờ chữ của trang đổi theo ngôn ngữ mới. */

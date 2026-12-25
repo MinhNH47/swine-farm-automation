@@ -32,8 +32,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.function.Executable
-import org.opentest4j.TestAbortedException
 import java.util.concurrent.TimeUnit
 
 /** Fixture, thao tác API và phần hoàn nguyên chung của các test phân quyền. */
@@ -58,25 +56,6 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /** Cửa sổ thứ hai (context riêng) đã đăng nhập bằng [role]. */
     protected fun window(role: Role): LoginPage = LoginPage(newSecondSession(role)).also { it.setViewport(1440, 900) }
-
-    /**
-     * Chạy lần lượt các phần không phụ thuộc nhau: phần lỗi không chặn phần sau, để phần API vẫn được kiểm khi giao diện chưa đạt.
-     * Mọi phần còn lại đều đạt thì TC mới kết thúc Blocked; phần bị chặn luôn được ghi log, kể cả khi TC Fail.
-     */
-    protected fun independently(vararg parts: () -> Unit) {
-        val aborted = mutableListOf<TestAbortedException>()
-        assertAll(parts.map { part ->
-            Executable {
-                try {
-                    part()
-                } catch (e: TestAbortedException) {
-                    log.info("Phần chưa kiểm được: {}", e.message)
-                    aborted += e
-                }
-            }
-        })
-        if (aborted.isNotEmpty()) throw TestAbortedException(aborted.mapNotNull { it.message }.distinct().joinToString(" | "))
-    }
 
     /** Để trôi hết [limitMs] tính từ [started], đúng như bước "chờ N giây" của TC. */
     protected fun waitOut(view: BasePage, started: Long, limitMs: Long) {

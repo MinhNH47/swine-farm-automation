@@ -136,8 +136,8 @@ abstract class InstallationTest : AppTest() {
     }
 
     protected fun apiLogin(s: FarmSession, step: Int): ApiResult =
-        AuthApiClient(s.origin.toString()).use { it.login(s.credentials) }.also {
-            assertEquals(200, it.status, "Bước $step: POST /api/auth/login")
+        AuthApiClient(s.origin.toString()).use { it.loginSystemAdmin(s.credentials) }.also {
+            assertEquals(200, it.status, "Bước $step: đăng nhập System Admin qua API")
         }
 
     protected fun responseToken(response: ApiResult, step: Int): String {

@@ -1,7 +1,9 @@
 package com.nextrobotics.swinefarm.tests.uxui
 
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
+import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
@@ -78,7 +80,10 @@ class PaletteUxUiTest : EventUxUiSupport() {
             { assertColor(WHITE, add.icon, "Icon nút thêm camera") },
         )
 
-        if (total == 0) blockedAt(4, "cần ít nhất một camera để xem cột Actions")
+        if (total == 0) {
+            assertCameraTotal(4, total)
+            blockedAt(4, "cần ít nhất một camera để xem cột Actions")
+        }
         assertTrue(loaded, "Bước 4: số dòng camera chưa khớp box Total Cameras")
         val pages = (total - 1) / CameraManagementPage.PAGE_SIZE + 1
         val nextPage = EnvConfig.optional(NEXT_PAGE_KEY)
@@ -91,17 +96,21 @@ class PaletteUxUiTest : EventUxUiSupport() {
         }
 
         checkRestartDialog()
-        val response = CameraApiClient(tokenOf()).use { it.list() }
-        assertAll("Bước 7",
-            { assertEquals(200, response.status, "GET /api/cameras") },
-            { assertEquals(total, ResponseSpec.integerField(response.json, "total") ?: ResponseSpec.items(response.json).size,
-                "Tổng camera bằng box Total Cameras") },
-        )
+        assertCameraTotal(7, total)
 
         openEvents(8)
         assertTrue(events.waitForRows() && events.noSelection(), "Bước 8: có dòng được chọn hoặc bảng chưa tải")
         assertTrue(events.bulkActionsStayDisabled(), "Bước 9: nút tác vụ phải bất hoạt, opacity 0.4 và không đổi khi hover/click")
         if (pages > 1 && nextPage == null) blockedAt(4, "cần $NEXT_PAGE_KEY để xem cột Actions ở các trang camera sau trang đầu")
+    }
+
+    private fun assertCameraTotal(step: Int, shown: Int) {
+        val response = CameraApiClient(tokenOf()).use { it.list() }
+        assertAll("Bước $step",
+            { assertEquals(200, response.status, "GET /api/cameras") },
+            { assertEquals(shown, ResponseSpec.integerField(response.json, "total") ?: ResponseSpec.items(response.json).size,
+                "Tổng camera bằng box Total Cameras") },
+        )
     }
 
     /** Bước 5–6: mở hộp Restart của một dịch vụ đang chạy rồi hủy, không gõ tên container. */
@@ -113,8 +122,8 @@ class PaletteUxUiTest : EventUxUiSupport() {
         assertTrue(layout.waitForPath(EdgeDevicesPage.PATH), "Bước 5: chưa mở Edge Devices")
         edge.select(EdgeDevicesPage.Tab.SERVICES)
         assertTrue(edge.waitForTab(EdgeDevicesPage.Tab.SERVICES), "Bước 5: chưa mở tab Services")
-        val service = services.groups().flatten().firstOrNull { it.status == RUNNING }?.identity?.firstOrNull()
-            ?: blockedAt(5, "cần ít nhất một dịch vụ đang chạy")
+        val rows = services.groups().flatten()
+        val service = rows.firstOrNull { it.status == RUNNING }?.identity?.firstOrNull() ?: blockedWithoutRunningService(rows.size)
         services.openRestartConfirmation(service)
         assertTrue(dialog.waitForOpen(), "Bước 5: thiếu hộp xác nhận")
         assertAll("Bước 5",
@@ -130,6 +139,22 @@ class PaletteUxUiTest : EventUxUiSupport() {
             { assertTrue(dialog.waitUntil { !dialog.isOpen() }, "Hộp xác nhận chưa đóng") },
             { assertEquals(RUNNING, services.rowData(service).status, "Trạng thái của $service") },
         )
+    }
+
+    /** Bảng không có dòng Running: Fail khi API có dịch vụ mà bảng thiếu hoặc ghi sai trạng thái, còn lại mới Blocked. */
+    private fun blockedWithoutRunningService(shownRows: Int): Nothing {
+        val response = EdgeSystemApiClient(tokenOf()).use { it.services() }
+        assertEquals(200, response.status, "Bước 5: GET " + EdgeSystemApiClient.SERVICES)
+        val directory = EdgeSystemSpec.services(response)
+        assertNotNull(directory, "Bước 5: API trả đúng cấu trúc danh sách dịch vụ")
+        assertEquals(directory.size, shownRows, "Bước 5: số dịch vụ trong bảng khớp API")
+        val keys = listOf("SF_EDGE_RESTART_COUNT_FIELD", "SF_EDGE_STATUS_FIELD", "SF_EDGE_RUNNING_VALUE")
+        val (countField, statusField, running) = keys.map { key ->
+            EnvConfig.optional(key) ?: blockedAt(5, "bảng không có dịch vụ $RUNNING, cần $key để đối chiếu trạng thái với API")
+        }
+        val active = directory.map { it.id }.filter { EdgeSystemSpec.runtime(response, it, countField, statusField)?.status == running }
+        assertEquals(emptyList<String>(), active, "Bước 5: API có dịch vụ đang chạy nhưng bảng không có dòng $RUNNING")
+        blockedAt(5, "cần ít nhất một dịch vụ đang chạy")
     }
 
     @Test

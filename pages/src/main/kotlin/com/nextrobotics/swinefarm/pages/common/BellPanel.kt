@@ -31,10 +31,6 @@ class BellPanel(tab: Page? = null) : BasePage(tab) {
 
     fun isOpen(): Boolean = panel().isVisible
 
-    /** true khi có hộp thoại đang hiện ngoài hộp chuông. */
-    fun otherDialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG)
-        .filter(Locator.FilterOptions().setHasNot(page.getByText(LayoutPage.BELL_NAME)).setVisible(true)).count() > 0
-
     fun box(): BoundingBox? = boxOf(panel())
 
     fun iconBox(): BoundingBox? = boxOf(icon())

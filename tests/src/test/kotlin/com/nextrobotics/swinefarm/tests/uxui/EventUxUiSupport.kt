@@ -11,7 +11,9 @@ import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.assertAll
@@ -48,12 +50,8 @@ abstract class EventUxUiSupport : AppTest() {
         )
     }
 
-    protected fun assertBadge(step: Int, expected: String? = null): String {
-        val selector = { layout.bellBadgeText()?.takeIf { it.first().isDigit() && it.trimEnd('+').replace(",", "").toIntOrNull()?.let { n -> n > 0 } == true } }
-        assertTrue(layout.waitUntil(LIVE_MS) { selector()?.let { expected == null || it == expected } == true },
-            "Bước $step: badge chuông chưa hiện số mong đợi")
-        val text = selector()
-        assertNotNull(text, "Bước $step: thiếu số trên badge")
+    protected fun assertBadge(step: Int, expected: Int) {
+        assertTrue(layout.waitUntil(LIVE_MS) { unreadDisplay() == expected }, "Bước $step: chuông chưa hiện số $expected")
         val badge = bell.badge()
         assertNotNull(badge, "Bước $step: thiếu badge")
         assertAll("Bước $step",
@@ -61,7 +59,24 @@ abstract class EventUxUiSupport : AppTest() {
             { assertColor(BellPanel.BADGE_COLOR, badge.color, "Chữ badge") },
             { assertTrue(badge.rounded && badge.textFits, "Badge bo tròn và chứa trọn số") },
         )
-        return text
+    }
+
+    /**
+     * Số trên chuông trước khi publish. Chờ tối đa [LIVE_MS] tới khi bằng count của API, vì ngay sau khi mở trang
+     * chuông trống có thể chỉ là web chưa tải xong số.
+     */
+    protected fun unreadBeforePublish(step: Int, api: EventApiClient): Int {
+        assertTrue(layout.waitForBell(), "Bước $step: không thấy chuông")
+        val response = api.unreadCount()
+        assertEquals(200, response.status, "Bước $step: GET /api/events/unread-count")
+        val count = EventResponseSpec.count(response)
+        layout.waitUntil(LIVE_MS) { unreadDisplay() == count }
+        if (layout.bellBadgeText()?.endsWith('+') == true) {
+            blockedAt(step, "cần số chưa đọc đủ nhỏ để chuông không rút gọn bằng dấu +")
+        }
+        val shown = unreadDisplay()
+        assertNotNull(shown, "Bước $step: không đọc được số chưa đọc trên chuông")
+        return shown
     }
 
     protected fun unreadDisplay(): Int? {
@@ -78,10 +93,18 @@ abstract class EventUxUiSupport : AppTest() {
             (panelOpen == null || panelOpen == bell.isOpen()) }, "Bước $step: còn badge hoặc trạng thái hộp chuông sai")
     }
 
+    /** Theo dõi hết [WATCH_MS] để bắt cả ô số hiện muộn, khi web tải xong số chưa đọc. */
+    protected fun assertStaysWithoutBadge(step: Int, otherBadge: () -> Boolean = { false }) {
+        assertTrue(layout.waitForBell(), "Bước $step: không thấy chuông")
+        assertFalse(layout.waitUntil(WATCH_MS) { !layout.isBellVisible() || bell.hasBadge() || otherBadge() },
+            "Bước $step: chuông mất hoặc xuất hiện ô số trong 10 giây")
+    }
+
     protected fun resetUnread(api: EventApiClient) {
         api.markRead().let { assertTrue(it.isSuccess, "Bước 1: POST /api/events/mark-read trả HTTP " + it.status) }
         layout.reload()
         assertNoBadge(2, panelOpen = false)
+        assertStaysWithoutBadge(2)
     }
 
     protected fun openEvents(step: Int, vararg fixtures: EventPayload) {
@@ -140,6 +163,7 @@ abstract class EventUxUiSupport : AppTest() {
         const val CRITICAL = "Critical"
         const val LOW = "Low"
         const val LIVE_MS = 5_000
+        const val WATCH_MS = 10_000
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")

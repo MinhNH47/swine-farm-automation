@@ -93,7 +93,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
-- [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: TCLANG_021–024 · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: ca mobile dùng drawer (TCLANG_021–024 cũ đã bỏ khỏi sheet ngày 25/12/2026) · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Màu và bố cục
 

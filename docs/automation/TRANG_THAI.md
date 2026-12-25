@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+25/12/2026 · TCLANG đối chiếu với sheet hiện tại trên `fix/tclang-tc25`, code `7f71036`, còn 21 ca. Xóa 4 ca mobile 021–024 cũ, đổi mã 025 → 021, sửa 003, 004, 005, 007, 008, 013, 019, 020. Đã gộp `fix/admin-token`. Compile, dry-run 21 mã và secretScan (0 khóa) đạt. Chưa review, chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCLANG_TC25.md).
+
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 
 24/12/2026 · TCFACE_001–046 có code trên nhánh `tcface` (từ `456a521`), 7 ca partial (009, 019, 025, 040, 043, 045, 046). Compile, dry-run, đối chiếu ID và secretScan đạt. Đã sửa R26, R27 ở `f8d86f2` (cách tìm ô file trong tab Batch Upload), R28 ở `518d4c6`, R31 ở `7232c08` (045, 046). Đã gộp vào `integration/automation`, tổng 14 module, 398 TC_ID, dry-run bản gộp đạt. Chưa chạy ca nào trên web. Phần dùng chung của trang xe và trang FaceID chuyển sang `pages/common` và `AccessTestSupport`. Kết luận review ở `handoff/REVIEW_TCFACE_001_046.md`: Đạt lượt 6 `fc42190`, còn R29, R33 mức Thấp. Xem [bàn giao](handoff/TCFACE_001_046.md) về 63 khóa cấu hình, người trước camera và các điểm lệch chờ Rin chốt. Chưa chạy 026–030, 035, 036 trước khi chốt Q1 (một khuôn mặt có được nhiều hồ sơ không).
@@ -186,6 +188,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `NavBarPage.menuItemHasBadge`, `ResponseSpec.containsText`, `findByValue`, `count`, `findToken` (xóa 02/12/2026) | TCUXUI chuông (`count`) | Token: `LoginResponseSpec.tokenField` |
 | `BrowserConfig.contextOptions(timezoneId, storageState)`, `DriverManager.Session.primaryContext` (xóa 02/12/2026) | TCNAV_011 (múi giờ), TC giữ phiên khi mở context mới | |
 | `SurveyTest.surveyFarmManagerRecord` (xóa 02/12/2026) | — | Chẩn đoán dữ liệu TCUXUI_010, in bản ghi user ra console |
+| `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

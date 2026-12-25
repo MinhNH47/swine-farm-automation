@@ -9,7 +9,15 @@ object LoginResponseSpec {
     private val TOKEN_NAMES = setOf("token", "accessToken", "access_token", "jwt", "idToken")
     private val TOKEN_KEY = Regex("^(?:token|access_?token|refresh_?token|id_?token|jwt)$", RegexOption.IGNORE_CASE)
     private val JWT = Regex("""^eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$""")
-    private val INTERNAL_ERROR = Regex("""(?i)traceback|stack trace|sqlstate|syntax error at or near|(?m)^\s+at\s+[\w.$]+\(""")
+    /** Từ khóa viết hoa đủ để nhận câu SQL; viết thường thì cần thêm cấu trúc câu để không bắt nhầm lời thông báo. */
+    private val INTERNAL_ERROR = listOf(
+        """(?i)traceback|stack ?trace|sqlstate|sql syntax|syntax error at or near|\[SQL:""",
+        """\bSELECT\b[\s\S]{1,500}?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\b[\s\S]{1,200}?\bSET\b|\bDELETE\s+FROM\b""",
+        """(?i)\bselect\b[\s\S]{1,500}?\bfrom\b[\s\S]{1,200}?\bwhere\b[\s\S]{1,100}?=""",
+        """(?i)\binsert\s+into\s+\S+\s*\(|\bupdate\s+\S+\s+set\s+\S+\s*=|\bdelete\s+from\s+\S+\s+where\b""",
+        """\bFile\s+"[^"\n]+",\s+line\s+\d+""",
+        """(?m)^[ \t]*at[ \t]+(?:.*\.\w+:\d+|[\w.$]+\()""",
+    ).map(::Regex)
     private val PASSWORD_KEY = Regex("^(?:password|(?:password|passwd|pwd)[_-]?hash|hashed[_-]?password)$", RegexOption.IGNORE_CASE)
     private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[$][156y][$]|^pbkdf2[_$:.-]|^scrypt[_$:.-]|^[a-f0-9]{32,}$""", RegexOption.IGNORE_CASE)
 
@@ -39,7 +47,10 @@ object LoginResponseSpec {
     /** Trường `detail` (chuỗi) ở gốc phản hồi. */
     fun detail(result: ApiResult): String? = result.json?.takeIf { it.isJsonObject }?.asJsonObject?.text("detail")
 
-    fun hasInternalError(result: ApiResult): Boolean = INTERNAL_ERROR.containsMatchIn(result.body)
+    /** Phản hồi có câu lệnh SQL hoặc stack trace, kiểm cả body gốc và từng chuỗi JSON đã giải mã. */
+    fun hasInternalError(result: ApiResult): Boolean = INTERNAL_ERROR.any {
+        it.containsMatchIn(result.body) || ResponseSpec.hasStringMatching(result.json, it)
+    }
 
     private fun tokenField(node: JsonElement?, path: String): TokenField? = when {
         node == null -> null

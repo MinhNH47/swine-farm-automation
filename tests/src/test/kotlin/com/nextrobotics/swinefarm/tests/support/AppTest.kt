@@ -86,10 +86,13 @@ abstract class AppTest : BaseTest() {
         return MqttEventPublisher.fromEnv().use { it.publish(payload) }
     }
 
-    /** Bearer token của [role] qua `POST /api/auth/login`; lưu lại trong phạm vi 1 test. */
+    /** Bearer token của [role] qua API đăng nhập; lưu lại trong phạm vi 1 test. */
     protected fun tokenOf(role: Role = Role.SYSTEM_ADMIN): String =
         tokens.getOrPut(role) {
-            val token = AuthApiClient().use { it.token(credentialsOf(role)) }
+            val credentials = credentialsOf(role)
+            val token = AuthApiClient().use {
+                if (role == Role.SYSTEM_ADMIN) it.systemAdminToken(credentials) else it.token(credentials)
+            }
             assertNotNull(token, "Không lấy được token cho ${role.name}")
             token
         }

@@ -1,7 +1,7 @@
 # TCUXUI_TC25 — Đối chiếu TCUXUI với sheet ngày 25/12
 Ngày: 25/12/2026 · Mốc TC: 16:30, đọc lại cả A76:I105 lúc 16:40 · Dòng sheet: 76–105 (TCUXUI_NNN ở dòng NNN + 75)
 
-Nhánh `fix/tcuxui-tc25` từ `integration/automation` `1486aaa`. Code `82a3070`, sửa sau review và theo mốc 16:30 ở `fa228cf`. Nhánh đã có hàm đăng nhập API chung của System Admin (`3df209b`).
+Nhánh `fix/tcuxui-tc25` từ `integration/automation` `1486aaa`. Code `82a3070`, sửa sau review và theo mốc 16:30 ở `fa228cf`, sửa R10–R12 của review lượt 2 (Đạt) ở `6d54107`. Nhánh đã có hàm đăng nhập API chung của System Admin (`3df209b`).
 
 ## Testcase
 
@@ -68,7 +68,8 @@ Mọi nơi lấy token System Admin trong `tests/uxui` đều gọi `tokenOf()`,
 - `LayoutPage`: xóa `metricsFit`, `addUserDisabled`, `tryAddUser`.
 - `CameraManagementPage`: thêm `actionIcons`, xóa `firstCamera`, `cancelStyle`.
 - `ConfirmDialogPage`: thêm `cancelStyle`, `actionOpacity`. `actionLooksDisabled` dùng lại `actionOpacity`.
-- `.env.example`: chú thích `SF_TCROLE_EN_NO_ACCESS` nêu thêm TCUXUI_025.
+- `EdgeSystemSpec`: thêm `status`, `runtime` giữ nguyên hành vi.
+- `.env.example`: chú thích `SF_TCROLE_EN_NO_ACCESS` nêu thêm TCUXUI_025, thêm ba khóa `SF_EDGE_*` để trống.
 
 Giữ lại vì module khác còn gọi: `DeviceProfile`, `DriverManager`, `BaseTest` (không sửa), `setViewport`, `hasHorizontalScroll`, `openNewTab`, `switchToTab`, `NavBarPage.mobileMenuVisible`, `mobileSidebarVisible`, `mobileSidebarOverlaysContent`, `LayoutPage.openMobileMenu`, `mobileMenuVisible`, `addUserVisible`, `LoginPage.credentialsFitViewport`, `CameraManagementPage.deleteStyle`, `actionPositions`.
 
@@ -80,14 +81,15 @@ Giữ lại vì module khác còn gọi: `DeviceProfile`, `DriverManager`, `Base
 
 gradlew.bat :tests:test --tests "*tests.uxui.*"
 
-## Kết quả topic code chạy (`fa228cf`)
+## Kết quả topic code chạy (`6d54107`)
 
 Chưa chạy ca nào trên web, chưa gửi request tới máy chủ.
 
 | Kiểm | Kết quả |
 |---|---|
 | :tests:compileTestKotlin | Đạt |
-| Test offline TableFileTest, ZoneGeometryTest | 3 + 3 đạt |
+| Test offline TableFileTest, ZoneGeometryTest | 3 + 3 đạt. Có một lượt 3 bài TableFileTest Fail, chạy lại 4 lượt đều đạt trên cùng code. Chưa giữ được log của lượt lỗi, các bài này ghi vào thư mục tạm của Windows |
+| Bài tạm cho R10–R12, đã xóa | Đạt: cuộn trang dài ra sau 1,5 giây và trang không cuộn được, các dạng số có dấu "+", đọc trạng thái dịch vụ khi sai tên trường |
 | HTML giả, Chromium offline, file tạm đã xóa (chạy ở `82a3070`, không chạy lại) | 3 bài đạt: `menuItemHasFill`, `menuItemBadgeText`, `hasBadge`, `actionIcons`. Chưa kiểm `cancelStyle`, `actionOpacity` của ConfirmDialogPage |
 | :tests:test --test-dry-run --tests "*tests.uxui.*" | 30 mã, thiếu 0, dư 0, trùng 0. Tên hàm, tag mã, tiền tố DisplayName, tag loại ca khớp cột A, C |
 | :tests:test --test-dry-run | 492 bài, 469 ca có TC_ID, trùng 0 |
@@ -99,10 +101,10 @@ Chưa chạy ca nào trên web, chưa gửi request tới máy chủ.
 | TC_ID | Cần | Khi thiếu |
 |---|---|---|
 | 013–017, 023, 024 | `SF_AI_PIPELINE_PAUSED=true` sau khi dev tạm dừng pipeline, `SF_MQTT_HOST`, `SF_CAMERA_ID` | Skip trước bước 1 |
-| 013, 023, 024 | Số chưa đọc đủ nhỏ để chuông không rút gọn bằng dấu "+" | Blocked ở bước đọc số ban đầu |
+| 013, 023 | Số chưa đọc đủ nhỏ để chuông không rút gọn bằng dấu "+" | Chạy hết phần kiểm được rồi Blocked ở bước 5 (013) hoặc bước 6 (023) |
 | 025 | `SF_TCROLE_EN_NO_ACCESS` | Chạy đủ 10 bước rồi Blocked ở bước 9, nêu cả bước 2, 5, 8 chưa kết luận |
 | 027 | Ít nhất 1 camera, 1 dịch vụ đang chạy. `SF_CAM_NEXT_PAGE_EN` khi danh sách camera có hơn 1 trang | Blocked ở bước 4 hoặc 5, sau khi đối chiếu API |
-| 027 | `SF_EDGE_RESTART_COUNT_FIELD`, `SF_EDGE_STATUS_FIELD`, `SF_EDGE_RUNNING_VALUE` (khóa sẵn có của TCEDG) | Chỉ cần khi bảng Services không có dòng Running. Thiếu thì Blocked ở bước 5 và nêu khóa |
+| 027 | `SF_EDGE_STATUS_FIELD`, `SF_EDGE_RUNNING_VALUE` (dùng chung với TCEDG, TCNAV) | Chỉ cần khi bảng Services không có dòng Running. Thiếu hoặc sai tên trường thì Blocked ở bước 5 và nêu khóa |
 | 030 | 19 giá trị của bảng typography v2 trong `typography-v2.properties` | Skip trước khi đăng nhập |
 
 ## Câu hỏi cần chốt
@@ -114,9 +116,10 @@ Chưa chạy ca nào trên web, chưa gửi request tới máy chủ.
 
 ## Muốn reviewer soi kỹ
 
-- `unreadBeforePublish`: lấy count của API làm mốc web đã tải xong số chưa đọc. Quá 5 giây chưa bằng nhau thì dùng số đang hiện.
+- `unreadBeforePublish`: lấy count của API làm mốc web đã tải xong số chưa đọc. Quá 5 giây chưa khớp thì dùng số đang hiện.
+- `UnreadBadge.afterOneMore`: mức rút gọn chưa biết nên số n được phép thành "n+" hoặc "(n + 1)+". Khi có dấu "+", count của API phải tăng đúng 1.
 - `assertStaysWithoutBadge` sau F5 theo dõi 10 giây. 019 không có Pre-condition tạm dừng pipeline nên event thật đến trong lúc này làm ca Fail.
-- 002 bước 3 Fail nếu Dashboard không đủ dài để cuộn ở 1440×900.
+- 002 bước 3 chờ các khối Dashboard rồi thử cuộn tới hết thời gian chờ mặc định. Trang vẫn không cuộn được ở 1440×900 thì Fail.
 - 014 bước 10: event Low được tìm trong trang đầu của bảng sau khi đã thấy 3 event còn lại.
 - 027 bước 4: nhận nút xem và cấu hình theo class icon `lucide-eye`, `lucide-settings*`.
 - 027 bước 5: opacity 0.4 của nút Restart lấy từ Data input, Expected chỉ ghi không bấm được.
@@ -128,9 +131,12 @@ Chưa chạy ca nào trên web, chưa gửi request tới máy chủ.
 | R1 | Sửa, `fa228cf` | 013, 024 đọc số bằng `unreadBeforePublish` rồi chờ đúng số đó + 1. 024 đọc chuông và ô cạnh AI Events trong cùng điều kiện chờ. 013 bước 5 so API với cùng số này |
 | R2 | Sửa, `fa228cf` | Trong repo không có bằng chứng web gọi request nào để tải số chưa đọc sau F5, nên không dựa vào request của trang. 019 bước 6, 024 bước 4 và `resetUnread` theo dõi chuông 10 giây, 024 theo dõi cả ô cạnh AI Events. 023 bước 4 chờ số trên chuông bằng count của API |
 | R3 | Sửa, `fa228cf` | `assertStaysWithoutBadge` dùng `hasBadge`, ô đỏ hiện "0" là Fail |
-| R4 | Sửa, `fa228cf` | 009 gọi GET unread-count khi chuông không có số, count khác 0 thì Fail, bằng 0 mới Skip. 027 bước 4 so tổng camera với API trước khi Blocked. Bước 5 so số dịch vụ với GET /api/system/services, trạng thái đọc theo ba khóa sẵn có của TCEDG |
+| R4 | Sửa, `fa228cf` | 009 gọi GET unread-count khi chuông không có số, count khác 0 thì Fail, bằng 0 mới Skip. 027 bước 4 so tổng camera với API trước khi Blocked. Bước 5 so số dịch vụ với GET /api/system/services, trạng thái đọc theo khóa dùng chung với TCEDG, xem R12 |
 | R5 | Sửa, `fa228cf` | Câu trong `SF_TCROLE_EN_NO_ACCESS` được dò trên từng trang ở bước 2, 5, 8 và ở bước 9. Khóa trống thì chạy hết rồi Blocked, nêu đủ bước 2, 5, 8, 9 |
 | R6 | Sửa, `fa228cf` | 020 và 023 bước 8 giãn 1,1 giây giữa hai lần publish. Thứ tự mới nhất ở trên giữ nguyên |
 | R7 | Không áp dụng | TC mới của 018 bỏ phần box New Events, code đã gỡ phần này |
 | R8 | Sửa, `fa228cf` | 014 bước 10 kiểm mức từng dòng. 019 bước 9 kiểm vị trí hộp dưới chuông. 002 bước 3 đòi cuộn được hơn 0 px |
 | R9 | Sửa, `fa228cf` | Chú thích ghi màu số Active Cameras chốt riêng, không có trong Data input |
+| R10 | Sửa, `6d54107` | 002 bước 3 chờ `DashboardPage.panelBoxes` hiện đủ, rồi cuộn trong `waitUntil` tới khi lớn hơn 0 px. Hết giờ vẫn 0 px thì Fail |
+| R11 | Sửa, `6d54107` | 024 không còn Blocked vì dấu "+": hai ô phải cùng chuỗi, và count của API tăng đúng 1. 013, 023 chấp nhận số vừa chạm mức rút gọn, kiểm API tăng 1, chạy hết các bước còn lại rồi mới Blocked. Số đứng yên không có dấu "+", hai ô khác nhau hoặc API không tăng đều Fail |
+| R12 | Sửa, `6d54107` | Thêm ba khóa vào `.env.example`. 027 đọc riêng trạng thái qua `EdgeSystemSpec.status`, không cần trường số lần khởi động lại. Không đọc được trường trạng thái thì Blocked nêu `SF_EDGE_STATUS_FIELD`. Không dịch vụ nào khớp giá trị đang chạy thì lý do Blocked liệt kê trạng thái API trả và nêu `SF_EDGE_RUNNING_VALUE` |

@@ -1,5 +1,7 @@
 # Review TCUXUI_TC25
-Commit: 82a3070 (tài liệu 404d956, nền 1486aaa) · Ngày: 25/12/2026 · Kết luận: Cần sửa (phạm vi offline, chưa chạy web)
+Commit: fa228cf (tài liệu 6108caf) · Ngày: 25/12/2026 · Kết luận: Đạt ở lượt 2, còn 3 lỗi Thấp (phạm vi offline, chưa chạy web)
+
+Lượt 1: 82a3070 (tài liệu 404d956, nền 1486aaa), Cần sửa. Nội dung lượt 1 giữ nguyên ở dưới, kết luận hiện tại xem mục "Lượt 2".
 
 Đọc độc lập Testcases A76:I105 trên sheet live trước 14:42, đối chiếu đủ 30 ca với code trước khi mở bản bàn giao. Sheet ở I91 đã là count 0, khớp code 016.
 
@@ -69,3 +71,84 @@ Chưa có ca chạy web nên chưa có TC lỗi để phân loại.
 ## Việc tiếp theo cho topic code
 
 Sửa R1 → R6 theo thứ tự, R7–R9 làm cùng lượt. Chạy lại compile, dry-run TCUXUI, secretScan rồi gửi commit mới. Chưa chạy 013–024 trên web trước khi có R1–R4.
+
+## Lượt 2
+
+Commit: fa228cf (tài liệu 6108caf, có hàm token chung 3df209b) · Kết luận: Đạt, phạm vi offline
+
+Đọc lại A76:I105 trên sheet live theo mốc 16:30, so từng ô F–I với bản đã đọc ở lượt 1, rồi đối chiếu code trước khi mở bàn giao. Có 16 TC đổi: 007, 013–025, 027, 028. Tên hàm, tag và loại ca của 30 mã vẫn khớp cột A, C.
+
+### Kết quả chạy lượt 2
+
+| Kiểm | Kết quả | Ghi chú |
+|---|---|---|
+| :tests:testClasses | Đạt | Phần compile lấy từ build cache |
+| Dry-run tag TCUXUI | 30 bài, 30 mã duy nhất | JUnit dryRun, không thực thi hàm test |
+| Dry-run toàn dự án | 492 bài, 469 bài có TC_ID, trùng 0 | Khớp bàn giao |
+| TableFileTest, ZoneGeometryTest, MonitoringOfflineTest, PigHistorySpecTest | 17/17 đạt | Không bài nào chạy qua code TCUXUI |
+| git diff --check 1486aaa 6108caf | Đạt | |
+| :tests:secretScan | Đạt, 4 khóa | Đặt ENV_FILE trỏ tới cấu hình của project chính, chỉ Gradle đọc |
+
+Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Lỗi lượt 1
+
+| Mã | Kết quả | Kiểm |
+|---|---|---|
+| R1 | Đã sửa | 013, 024 đọc số trước khi publish rồi chờ đúng số đó cộng 1. 024 đọc cả hai ô trong cùng điều kiện chờ. Còn trường hợp biên ở R11 |
+| R2 | Đã sửa | 019 bước 6, 024 bước 4 và `resetUnread` theo dõi 10 giây sau F5. 023 bước 4 chờ chuông bằng count của API |
+| R3 | Đã sửa | `assertStaysWithoutBadge` dùng `hasBadge`, ô đỏ "0" là Fail |
+| R4 | Đã sửa | 009 và 027 đối chiếu API trước khi Skip hoặc Blocked. Còn R12 ở phần trạng thái dịch vụ |
+| R5 | Đã sửa | Câu trong `SF_TCROLE_EN_NO_ACCESS` được dò ở mọi trang của bước 2, 5, 8. Khóa trống thì Blocked nêu đủ các bước này |
+| R6 | Đã sửa | Giãn 1,1 giây nên `ts` cắt tới giây luôn khác nhau |
+| R7 | Không còn áp dụng | I93 bước 5 đã bỏ box New Events, code đã gỡ |
+| R8 | Đã sửa | Đủ ba phần. Phần 002 cần thêm bước chờ, xem R10 |
+| R9 | Đã sửa | Chú thích ghi màu chốt riêng |
+
+### 16 TC đổi
+
+- 018 khớp H93, I93. Bước 4 so mã trên địa chỉ với mã của dòng event ở bước 2, kiểm Status New và hộp đóng. Bước 5 bấm AI Events, chờ đúng path /events, F5 rồi đọc lại Status. Bước 6, 7 giữ nguyên.
+- 007 gửi Medium, khớp G82.
+- 013–017, 019–024, 027, 028 chỉ đổi cách lấy token ở Pre-condition. Nội dung còn lại không đổi so với lượt 1.
+- 025 chỉ đổi phần chuẩn bị tài khoản. Tài khoản lấy từ cấu hình nên không cần đổi code.
+- Mọi nơi lấy token trong uxui đi qua `tokenOf()`. System Admin dùng `systemAdminToken`, Farm Manager và Operator dùng `token`, đúng F92. Hiện hai đường cùng gọi POST /api/auth/login nên hành vi chưa đổi.
+
+### Bốn điểm topic code nêu
+
+| Điểm | Kết luận |
+|---|---|
+| 020 giữ thứ tự mới nhất ở trên | Giữ được. I95 bước 2 không ghi thứ tự, nhưng I94 bước 4 và 11 quy định mới nhất ở trên cho cùng hộp và API. `ts` đã khác nhau nên chỉ Fail khi web xếp sai quy tắc này |
+| 013, 023, 024 Blocked khi chuông có dấu "+" | 013, 023 đúng, vì phải so số N và N + 1. 024 không cần Blocked, xem R11 |
+| 019 theo dõi 10 giây, không yêu cầu tạm dừng pipeline | Event thật tới trong 10 giây này làm ca Fail, nhưng không thêm loại Fail mới. Bước 7 và 9 đòi 3 dòng trên cùng là event của ca, nên event đó cũng làm Fail ở đó. Rủi ro có sẵn trong TC và áp cho cả 018, 020. Nên chạy các ca này khi pipeline đã tạm dừng |
+| 002 bước 3 đòi cuộn hơn 0 px | Đúng I77 bước 3 "chỉ vùng nội dung cuộn". Cần chờ nội dung tải xong trước khi cuộn, xem R10 |
+
+### Lỗi còn lại
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R10 | Thấp | Logic | Layout:124, 139, 144 | 002 chỉ chờ tiêu đề Dashboard rồi cuộn một lần. Phép kiểm `scrolled > 0` mới thêm có thể Fail sai khi các khối chưa tải xong. Chưa có bằng chứng xảy ra trên web nên xếp Thấp, gặp khi chạy thật thì tính là flaky | Tiêu đề hiện trước, các khối chưa vẽ, nội dung ngắn hơn 900 px, cuộn được 0 px | Chờ các khối Dashboard hiện, như TCDASH_001 chờ `panelBoxes`, hoặc cuộn trong `waitUntil` tới khi lớn hơn 0 |
+| R11 | Thấp | Logic | EventSupport:64–80; Bell:42, 417, 441–444 | Xử lý dấu "+" chưa đúng ở hai chỗ. 024 bị Blocked dù I99 bước 2 chỉ cần hai ô cùng một số từ 1 trở lên. Khi số trước publish nằm ngay ở mức rút gọn, 013, 023, 024 Fail sai vì chuông chuyển sang dạng có "+" | 024: tài khoản có hơn 99 event chưa đọc, chuông "99+", ca dừng ở bước 1. Biên: chuông đang 99, publish xong chuông "99+", ca chờ 100 rồi Fail. Số 99 là ví dụ, mức rút gọn thật chưa có trong TC | 024: khi có "+", so chuỗi của hai ô với nhau và so count của API tăng 1. 013, 023: nếu sau publish chuông có "+" thì Blocked với cùng lý do như trước publish |
+| R12 | Thấp | Luồng, Logic | Palette:151–157; .env.example:229–238 | Ba khóa `SF_EDGE_RESTART_COUNT_FIELD`, `SF_EDGE_STATUS_FIELD`, `SF_EDGE_RUNNING_VALUE` không có trong `.env.example`. `EdgeSystemSpec.runtime` trả null khi một trong các trường không đọc được, code coi dịch vụ đó là không chạy | Điền sai tên trường số lần khởi động lại. Mọi dịch vụ đọc ra null, ca báo "cần ít nhất một dịch vụ đang chạy" dù API có dịch vụ đang chạy | Thêm ba khóa, để trống giá trị, vào mục Edge Devices của `.env.example`. Khi `runtime` trả null thì Blocked nêu tên khóa cần kiểm lại |
+
+Về câu hỏi có cần thêm ba khóa: có. Khóa có từ TCEDG và TCNAV nhưng chỉ được ghi trong bàn giao, nay thêm module thứ ba dùng. Giá trị để trống không ảnh hưởng ca nào.
+
+### Phần dùng chung
+
+- `resetUnread` chỉ được 014–017 gọi. Mỗi ca chạy lâu thêm 10 giây, cả bốn ca đều yêu cầu tạm dừng pipeline nên không thêm nguy cơ Fail do event thật.
+- `assertNoBadge`, `assertBadge`, `assertStaysWithoutBadge` của `EventUxUiSupport` chỉ dùng trong uxui. `DashboardEventsTest` có hàm `assertBadge` riêng.
+- `BellPanel.otherDialogVisible` đã xóa, không còn nơi gọi. Không có hàm nào trong các page liên quan bị bỏ không sau bản sửa.
+- `tokenOf`, `InstallationTest.apiLogin`, `DashboardEventsTest` chuyển sang hàm chung, request gửi đi không đổi.
+- Diff không có mật khẩu, token, URL, IP, `Thread.sleep`, `println` hoặc `!!`.
+
+### Phân loại TC lỗi lượt 2
+
+Chưa có ca chạy web nên chưa có TC lỗi để phân loại.
+
+### Chờ chốt
+
+- Mâu thuẫn 018 và 019, severity "Warning" ở 007 đã xử lý trên sheet, bỏ khỏi danh sách chờ.
+- 025 còn chờ câu báo không có quyền. 030 còn chờ 19 giá trị typography.
+
+### Việc tiếp theo cho topic code
+
+R10 nên sửa trước khi chạy 002 trên web. R11, R12 sửa cùng lượt. Ba lỗi này không chặn gộp nhánh. Khi chạy web, xác minh thêm thời điểm web tải số chưa đọc sau F5, mức rút gọn "+" và class icon ở cột Actions.

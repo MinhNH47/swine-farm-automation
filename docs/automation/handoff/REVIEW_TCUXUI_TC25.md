@@ -1,7 +1,7 @@
 # Review TCUXUI_TC25
-Commit: fa228cf (tài liệu 6108caf) · Ngày: 25/12/2026 · Kết luận: Đạt ở lượt 2, còn 3 lỗi Thấp (phạm vi offline, chưa chạy web)
+Commit: 6d54107 (tài liệu fa64091) · Ngày: 25/12/2026 · Kết luận: Đạt ở lượt 3, không còn lỗi mở (phạm vi offline, chưa chạy web)
 
-Lượt 1: 82a3070 (tài liệu 404d956, nền 1486aaa), Cần sửa. Nội dung lượt 1 giữ nguyên ở dưới, kết luận hiện tại xem mục "Lượt 2".
+Lượt 1: 82a3070 (tài liệu 404d956, nền 1486aaa), Cần sửa. Lượt 2: fa228cf (tài liệu 6108caf), Đạt, 3 lỗi Thấp. Nội dung hai lượt này giữ nguyên ở dưới, kết luận hiện tại xem mục "Lượt 3".
 
 Đọc độc lập Testcases A76:I105 trên sheet live trước 14:42, đối chiếu đủ 30 ca với code trước khi mở bản bàn giao. Sheet ở I91 đã là count 0, khớp code 016.
 
@@ -152,3 +152,85 @@ Chưa có ca chạy web nên chưa có TC lỗi để phân loại.
 ### Việc tiếp theo cho topic code
 
 R10 nên sửa trước khi chạy 002 trên web. R11, R12 sửa cùng lượt. Ba lỗi này không chặn gộp nhánh. Khi chạy web, xác minh thêm thời điểm web tải số chưa đọc sau F5, mức rút gọn "+" và class icon ở cột Actions.
+
+## Lượt 3
+
+Commit: 6d54107 (tài liệu fa64091) · Kết luận: Đạt, phạm vi offline · Chỉ kiểm phần đổi từ 6108caf tới fa64091
+
+Sheet live A76:I105 đọc lại, cả 30 ca không đổi so với lượt 2.
+
+### Kết quả chạy lượt 3
+
+| Kiểm | Kết quả | Ghi chú |
+|---|---|---|
+| :tests:testClasses | Đạt | |
+| Dry-run toàn dự án | 492 bài, 469 bài có TC_ID, trùng 0 | |
+| Dry-run tag TCUXUI | 30 bài, 30 mã duy nhất | |
+| TableFileTest, ZoneGeometryTest, MonitoringOfflineTest, PigHistorySpecTest | 17/17 đạt | |
+| TableFileTest với --rerun | 5 lượt, mỗi lượt 3/3 đạt | Log ghi task thực thi thật, không lấy từ cache |
+| git diff --check 1486aaa fa64091 | Đạt | |
+| :tests:secretScan | Đạt, 4 khóa | ENV_FILE trỏ tới cấu hình của project chính, chỉ Gradle đọc |
+
+Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Lỗi lượt 2
+
+| Mã | Kết quả | Kiểm |
+|---|---|---|
+| R10 | Đã sửa | 002 chờ đủ các khối Dashboard rồi cuộn trong `waitUntil`. Trace TCUXUI_002 ngày 02/12 cho thấy vùng nội dung cuộn được 201 px ở 1440×900, và chính vùng này được chọn để cuộn. Hết giờ vẫn 0 px thì Fail |
+| R11 | Đã sửa | Xem bảng thử bên dưới |
+| R12 | Đã sửa | 027 chỉ đọc trường trạng thái. API có dịch vụ đang chạy mà bảng không có dòng Running thì Fail. Không đọc được trạng thái thì Blocked nêu `SF_EDGE_STATUS_FIELD`. Không khớp giá trị đang chạy thì Blocked liệt kê trạng thái API trả và nêu `SF_EDGE_RUNNING_VALUE` |
+
+### Thử chuỗi số của R11
+
+Chép lại điều kiện của `UnreadBadge` và thứ tự kiểm trong 013, 023, 024 ra script riêng rồi cho chạy từng chuỗi. Đây là kiểm logic, chưa phải chạy trên web. "Pass" ở 024 là qua bước 2, các bước sau vẫn kiểm tiếp.
+
+| Chuông trước → sau | API trước → sau | 013 | 023 | 024 |
+|---|---|---|---|---|
+| 98 → 99 | 98 → 99 | Pass | Pass | Pass |
+| 99 → 99+ | 99 → 100 | Blocked | Blocked | Pass |
+| 99+ → 99+ | 150 → 151 | Blocked | Blocked | Pass |
+| 98 đứng yên | 98 → 99 | Fail | Fail | Fail |
+| 99+ → 99+, API không tăng | 150 → 150 | Fail | Fail | Fail |
+| 99+ → 99+, API tăng 2 | 150 → 152 | Fail | Fail | Fail |
+| 5 → 7 | 5 → 7 | Fail | Fail | Fail |
+| 98 → 99, API không tăng | 98 → 98 | Fail | Pass | Pass |
+| 98 → 99, ô cạnh AI Events 98 | 98 → 99 | Pass | Pass | Fail |
+| 99 → 99+, ô cạnh AI Events 99 | 99 → 100 | Blocked | Blocked | Fail |
+| 5 → 6, thiếu ô cạnh AI Events | 5 → 6 | Pass | Pass | Fail |
+| 99+ → 99+, API chỉ có 50 | 50 → 51 | Fail | Fail | Fail |
+
+- Dòng "98 → 99, API không tăng": 023 và 024 Pass đúng phạm vi TC, vì hai TC này không so số trên chuông với unread-count sau publish. 013 bước 5 bắt lỗi này.
+- 013 và 023 Blocked sau khi các bước còn lại đã kiểm xong, nên lỗi ở bước sau vẫn là Fail.
+- Giới hạn còn lại: TC chưa ghi mức rút gọn, nên chuông đổi từ 5 sang "5+" vẫn được nhận nếu API tăng đúng 1. Khi có mức chính thức thì siết `afterOneMore`. Không tính là lỗi code.
+
+### Phần dùng chung
+
+- `EdgeSystemSpec.runtime` giữ nguyên điều kiện chọn dòng theo `id` và ba điều kiện trả null. Các nơi gọi ở TCEDG, TCNAV không đổi. Hàm mới `status` chỉ được 027 gọi.
+- `.env.example` có ba khóa `SF_EDGE_*` để trống. Chú thích chỉ có tên endpoint và mã TC, không có thông tin nhạy cảm.
+- `unreadDisplay` đã bỏ, không còn nơi gọi.
+
+### TableFileTest Fail một lượt
+
+Đã tìm được nguyên nhân, không phải lỗi của bài test hay của code TCUXUI. Kết quả Allure trong worktree của topic code còn giữ lượt lỗi lúc 16:54:53:
+
+- Cả 3 bài báo "Failed to create default temp directory", gốc là `NoSuchFileException`. Đường dẫn thư mục tạm lúc đó là `…\tests\uxui\TmpMarkupTest.kt\junit-…`, tức thư mục tạm của JVM đang trỏ vào đường dẫn một file Kotlin tạm.
+- Bài tạm `lateScroll` chạy cùng lượt cũng lỗi "Failed to create driver" với cùng đường dẫn. ZoneGeometryTest không dùng thư mục tạm nên vẫn đạt.
+- Lý do khả dĩ nhất là lệnh shell của lượt đó dùng tên biến `TMP` hoặc `TEMP` để giữ đường dẫn file. Trên Windows, JVM lấy thư mục tạm từ hai biến này. Phần này suy từ đường dẫn, không có lệnh gốc để đối chiếu.
+
+Đọc bài test: mỗi bài có `@TempDir` riêng, không dùng dữ liệu tĩnh thay đổi được, không phụ thuộc thứ tự. Project không bật chạy song song. Không cần sửa code.
+
+Bàn giao ghi "chạy lại 4 lượt đều đạt". Ba log còn giữ của topic code đều là `FROM-CACHE`, không thực thi bài test. Allure chỉ có một lượt chạy lại thật lúc 16:55. Năm lượt `--rerun` ở trên bù phần này.
+
+### Lỗi còn lại
+
+Không có.
+
+### Đề xuất thêm vào PLAYBOOK
+
+- Không đặt tên biến shell là `TMP`, `TEMP` hoặc `TMPDIR` khi gọi Gradle. JVM lấy thư mục tạm từ đó, mọi bài dùng `@TempDir` và Playwright sẽ lỗi hàng loạt.
+- Muốn xác nhận bài test hết lỗi thất thường thì chạy với `--rerun` và xem dòng `Task :tests:test`. `FROM-CACHE` hoặc `UP-TO-DATE` không phải một lượt chạy.
+
+### Việc tiếp theo
+
+Có thể gộp nhánh. Khi gộp, bàn giao có thể thay ghi chú TableFileTest bằng nguyên nhân ở trên. 025 còn chờ câu báo không có quyền, 030 còn chờ 19 giá trị typography. Cần chạy web cho các ca đủ fixture.

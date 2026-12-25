@@ -54,11 +54,10 @@ class LanguageContentTest : LanguageTest() {
     @Tag("HappyCase")
     @DisplayName("TCLANG_013 Dịch mức độ, trạng thái và bộ lọc trên AI Events, không hiện event Low")
     fun TCLANG_013() {
-        val fixtures = SEVERITIES_EN.map { seed(1, "TCLANG muc $it", it) }
+        val shown = SEVERITIES_EN.map { seed(1, "TCLANG muc $it", it) }
+        val low = seed(1, "TCLANG muc $LOW", LOW)
         loginAs()
-        fixtures.forEach { publish(1, it) }
-        val (hidden, shown) = fixtures.partition { it.severity == LOW }
-        val low = hidden.single()
+        (shown + low).forEach { publish(1, it) }
         events.open()
         shown.forEach { awaitFixture(2, it) }
         // Low gửi sau cùng nên theo dõi thêm trước khi kết luận dòng này không hiện.
@@ -72,7 +71,7 @@ class LanguageContentTest : LanguageTest() {
             labels
         }
         assertEquals(listOf(ALL_SEVERITY_EN) + SEVERITIES_EN, events.filterOptions(ALL_SEVERITY_EN),
-            "Bước 3: dropdown có đầy đủ lựa chọn EN")
+            "Bước 3: dropdown chỉ có 4 lựa chọn EN, không có Low")
         navBar.switchLanguage(VI)
         eventsIn(4, vi = true)
         shown.forEachIndexed { index, fixture ->
@@ -86,12 +85,12 @@ class LanguageContentTest : LanguageTest() {
             )
         }
         val severities = listOf(ALL_SEVERITY_VI) + SEVERITIES_VI
-        assertEquals(severities, events.filterOptions(ALL_SEVERITY_VI), "Bước 5: dropdown chỉ có đúng lựa chọn VI")
+        assertEquals(severities, events.filterOptions(ALL_SEVERITY_VI), "Bước 5: dropdown chỉ có 4 lựa chọn VI, không có Thấp")
         val critical = SEVERITIES_VI.first()
         events.selectFilter(ALL_SEVERITY_VI, critical)
         assertTrue(events.waitUntil(TIMEOUT) {
             events.hasDetection(shown.first().detectedObject) &&
-                fixtures.drop(1).none { events.hasDetection(it.detectedObject) } &&
+                (shown.drop(1) + low).none { events.hasDetection(it.detectedObject) } &&
                 events.rowSeverities().let { it.isNotEmpty() && it.all { label -> label == critical } }
         }, "Bước 6: bảng chỉ có Nghiêm trọng, gồm seed Critical và loại các seed còn lại")
 
@@ -241,7 +240,6 @@ class LanguageContentTest : LanguageTest() {
 
         navBar.clickMenu(NavBarPage.MENU_VI.first())
         dashboardIn(4, vi = true)
-        // Bộ lọc chỉ có 7 ngày, 30 ngày, 6 tháng. Khoảng 7 ngày chia mốc theo ngày.
         dashboard.selectPeriod(WEEK_VI)
         assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.selectedPeriod() == WEEK_VI },
             "Bước 4: chọn khoảng 7 ngày")
@@ -529,8 +527,8 @@ class LanguageContentTest : LanguageTest() {
         private val PLACEHOLDERS_VI = listOf("Nhập tên đăng nhập", "Nhập mật khẩu")
         private const val LOW = "Low"
         private const val LOW_WATCH = 3_000L
-        private val SEVERITIES_EN = listOf("Critical", "High", "Medium", LOW)
-        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Trung bình", "Thấp")
+        private val SEVERITIES_EN = listOf("Critical", "High", "Medium")
+        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Trung bình")
         private val STATUSES_VI = setOf(ALL_STATUS_VI, NEW_VI, "Đã giải quyết", "Báo động giả")
         private val DAY = Regex("""(0[1-9]|[12]\d|3[01])/(0[1-9]|1[0-2])/\d{4}""")
         private val CLOCK = Regex("""([01]\d|2[0-3]):[0-5]\d:[0-5]\d""")

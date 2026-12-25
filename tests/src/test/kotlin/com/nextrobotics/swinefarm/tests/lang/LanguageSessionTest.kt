@@ -52,7 +52,7 @@ class LanguageSessionTest : LanguageTest() {
         assertFalse(layout.contentDisappeared(), "Bước 2: tiêu đề Dashboard không biến mất trong lúc đổi ngôn ngữ")
         assertEquals(document, layout.documentIdentity(), "Bước 2: không tải lại hoặc thay document")
         dashboardIn(3, vi = true)
-        assertEquals(numbers, dashboard.metricValues(DASH_METRICS_VI), "Bước 3: giá trị 4 box giữ nguyên")
+        assertEquals(numbers, dashboard.metricValues(DASH_METRICS_VI), "Bước 3: số trong 4 box camera, event và heo giữ nguyên")
         assertNoLanguageCalls(4)
         assertEquals("vi", loginPage.languageStorage(), "Bước 5: cpf_lang là vi")
         openBell(6, vi = true)

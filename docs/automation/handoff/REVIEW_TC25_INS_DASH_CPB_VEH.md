@@ -1,6 +1,6 @@
 # Review TC25_INS_DASH_CPB_VEH
 
-Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (R1, R2) · Kết luận lượt 2: **Đạt ở mức code, riêng TCVEH_017 chờ lượt 3**, xem cuối file
+Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (R1, R2) · Kết luận lượt 2: **Đạt ở mức code, riêng TCVEH_017 chờ lượt 3** · Kết luận lượt 3: **Đạt ở mức code**, xem cuối file
 
 Phạm vi: TCINS_008, 010, 011, TCDASH_026, TCCPB_010, TCVEH_017, 020. Đọc live Testcases A–I, cột A khớp dòng 36, 38, 39, 167, 247, 450, 453. Đọc thêm cột G của các ca dùng chung lời nhắn `WASHED`, và TCEVT_001, 003 để biết cách đếm 4 box.
 
@@ -139,3 +139,52 @@ Bảng gán camera, 30/38, TCINS_011, TCDASH_026, TCCPB_010, lời nhắn `WASHE
 ## Việc tiếp theo
 
 TCVEH_017 chờ commit mới và review lượt 3 trước khi tích hợp nhóm. R6, R7 sửa khi thuận tiện. TCVEH_018 cần đưa vào danh sách sửa của module xe. Sau khi có môi trường, chạy 8 ca trên web rồi mới kết luận Pass.
+
+# Lượt 3
+
+Commit: code `6b95724`, tài liệu `2214c2a` · So với `9e1f33b` · Ngày: 25/12/2026 · Kết luận: **Đạt ở mức code**
+
+Đọc lại live A–I: TCVEH_002 dòng 435, TCVEH_017 dòng 450, TCVEH_018 dòng 451, TCVEH_029 dòng 462. Cột A khớp. Kết luận chỉ gồm 7 ca của nhóm, bước 4 của TCVEH_002 và bước 5 của TCVEH_018.
+
+## Kết quả chạy
+
+Không chạy trên web. Tất cả các ca **Chưa chạy**.
+
+| Kiểm | Kết quả |
+|---|---|
+| Biên dịch lại `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Bài offline: AlarmReportTest 8, EventBoardTest 8, InstallationFixturesTest 4, ZoneGeometryTest 3, MonitoringOfflineTest 4, TableFileTest 3, PigHistorySpecTest 7, SecretCaseMatchingTest 3 | 40/40 đạt |
+| Dry-run 7 TC và TCVEH_002, 015, 018 | Đủ 10, mỗi mã một lần |
+| Dry-run toàn dự án | 518 bài, 475 TC_ID, không trùng |
+| Tập TC_ID trong code so với `3df209b` | Giống hệt, 477 mã |
+| `git diff --check 3df209b..2214c2a` | Đạt |
+| `:tests:secretScan`, 4 khóa | Đạt |
+
+## Các mục của lượt này
+
+| Mục | Kết quả | Bằng chứng (đọc code và bài offline) |
+|---|---|---|
+| R3, TCVEH_017 bước 5 | Đã sửa | Dùng `scopeOf` như TCVEH_020, đúng F450 mới. Event của lượt 1 được xét xong trước khi nhờ dev phát lượt 2, nên event Critical của lượt 2 không làm lượt 1 Fail. Event ngoài khu vực, không ghi camera hoặc có giờ trước lượt: ghi blocker, ca chạy tiếp lượt 2 rồi kết thúc Blocked |
+| Gỡ `SF_TCVEH_EVENT_TYPES` | Đã sửa | Không còn trong code, `.env.example` và tài liệu, trừ phần lịch sử của file review này. Không còn hàm hay tham số thừa |
+| Hồi quy TCVEH_020 | Không đổi kết quả | Bước 3, 4 vẫn xét event của lượt trước rồi mới Blocked vì event khác. Bước 7 vẫn loại event của lượt 2 trước khi xét phần còn lại |
+| R6, TCINS_008 | Đã sửa | Có dấu, không dấu, chữ hoa, NFC, NFD, dấu cách hay gạch nối đều nhận là không bật. Tệp sai dạng được cảnh báo ngay, mỗi nội dung một lần. Log chỉ ghi nhãn mốc, không ghi nội dung tệp. Tệp trống thì chờ, không cảnh báo |
+| R7, TCINS_010 | Đã sửa | Thiếu một hoặc cả hai tên vẫn kiểm hết hai trại: số AI service, không trùng, có đủ các tên đã biết. Sai thì Fail trước. Blocked chỉ ở cuối ca và nêu đúng khóa thiếu, nên tên chưa biết không thể ra Đạt |
+| TCVEH_018 bước 5 | Đúng TC | "Denied Entries" tăng đúng 1. "Unknown Plates" được so với số ở bước 1, sau khi lượt đã có trong API và Recent results |
+| TCVEH_002 bước 4 | Đúng TC | Đếm lượt hôm nay có biển "Unknown", không phân biệt hoa thường. Không còn đếm biển chưa đăng ký. API có lượt trống biển số thì ghi blocker, ca không ra Đạt |
+
+## Còn lại, mức Thấp, không chặn
+
+| Mã | Loại | file:dòng | Mô tả | Đề xuất |
+|---|---|---|---|---|
+| R8 | Thông báo, lỗi mới | `EventBoard.kt` `otherEventNote` | Event khác thiếu camera hoặc giờ thì lý do Blocked ghi "camera null lúc null". Kết luận Blocked vẫn đúng | Ghi "không rõ camera", "không rõ giờ" |
+
+TCVEH_002 dựa vào chữ "Unknown" của TC. Nếu API trả chữ khác cho lượt không đọc được biển thì bước 4 Fail sai, hoặc không phát hiện được khi box cũng đang là 0. Cần đối chiếu giá trị này với response thật trước khi kết luận lần chạy đầu.
+
+## Đã biết, để lượt làm module TCVEH, không tính lỗi lượt này
+
+- TCVEH_029: code vẫn là kịch bản Export nhật ký đã bỏ. TC live là lượt xe biển mờ, Operator nhập lý do và biển số ở chi tiết event. Không dùng kết quả chạy của hàm này cho TCVEH_029 trước khi viết lại.
+- TCVEH_018 bước 3: code còn đòi nhãn "Not Whitelisted", TC chỉ có "Not Scheduled". Web đúng TC sẽ bị Fail sai ở bước này, nên chưa kết luận Đạt cho cả ca TCVEH_018.
+
+## Việc tiếp theo
+
+Nhóm có thể tích hợp ở mức code. Không có điểm mới cần người phụ trách QA chốt. Khi có môi trường, chạy các ca trên web rồi mới kết luận Pass.

@@ -51,6 +51,8 @@ Compile và diff đạt. 7/7 kiểm offline CompatibilityConfigTest, TableFileTe
 Kiểm chọn engine, chặn sai máy, các locator PPE, tiêu đề và bố cục, điều kiện thiếu fixture và dữ liệu nhạy cảm. Chưa xác nhận DOM hoặc codec trên web.
 
 ## Đã xử lý review
+Vòng 2 ngày 25/12/2026 · Code a6f65e5, review d827e95 trên review/tccompat-r2 Đạt ở mức code và kiểm offline. Hai worktree đều đạt compile, 7/7 kiểm offline, dry-run 8 và 368, secretScan. QA 0/14. Khi chạy thật cần đối chứng thao tác kéo thanh thời gian, font tiếng Việt và vị trí các trường trên PDF. Phép so lớp chữ và hai vùng chữ ký chưa xác minh đầy đủ cách hiển thị.
+
 Vòng 1 tại 61f3931, review a501f10 Cần sửa.
 
 | Mã | Xử lý vòng 2 |

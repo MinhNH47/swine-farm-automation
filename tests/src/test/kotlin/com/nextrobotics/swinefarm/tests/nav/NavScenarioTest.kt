@@ -4,7 +4,6 @@ import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.data.model.EventPayload
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -12,12 +11,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
-import java.util.concurrent.TimeUnit.NANOSECONDS
 
 @Tag("TCNAV")
 abstract class NavScenarioTest : AppTest() {
     override val captureSessionArtifacts = false
-    protected val layout = LayoutPage()
     protected val events = EventsPage()
 
     protected fun fixture(
@@ -56,14 +53,6 @@ abstract class NavScenarioTest : AppTest() {
         val token = loginPage.localStorageItem(TOKEN_KEY)?.takeIf(String::isNotBlank)
         assertNotNull(token, "Phiên System Admin có token")
         return token
-    }
-
-    protected fun requireVisibleRoute(step: Int, path: String, title: String, action: () -> Unit) {
-        val start = System.nanoTime()
-        action()
-        val left = ROUTE_TIMEOUT_MS - NANOSECONDS.toMillis(System.nanoTime() - start)
-        assertTrue(left > 0 && layout.waitUntil(left) { layout.currentPath() == path && layout.isHeadingVisible(title) },
-            "Bước $step: trang mở đúng đường dẫn và tiêu đề trong tối đa 10 giây")
     }
 
     companion object {

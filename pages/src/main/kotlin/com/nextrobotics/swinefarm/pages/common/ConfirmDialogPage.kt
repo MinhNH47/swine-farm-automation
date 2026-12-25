@@ -23,8 +23,6 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
 
     fun actionBackground(action: String): CssColor.Rgba = colorOf(actionButton(action), "background-color")
 
-    fun actionColor(action: String): CssColor.Rgba = colorOf(actionButton(action), "color")
-
     fun cancelStyle(): OutlineStyle = cancelButton().let {
         OutlineStyle(colorOf(it, "background-color"), colorOf(it, "color"), colorOf(it, "border-top-color"))
     }

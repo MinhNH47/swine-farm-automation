@@ -145,10 +145,6 @@ object CameraListSpec {
                 (it.text("cameraIp") ?: it.text("ipAddress") ?: it.text("ip")) == ip
         }
 
-    /** Kiểm riêng contract khi Expected yêu cầu tên trường literal cameraId. */
-    fun containsCameraIdField(result: ApiResult, cameraId: String): Boolean =
-        ResponseSpec.items(result.json).any { it.identifier("cameraId") == cameraId }
-
     private fun JsonObject.identifier(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString
 

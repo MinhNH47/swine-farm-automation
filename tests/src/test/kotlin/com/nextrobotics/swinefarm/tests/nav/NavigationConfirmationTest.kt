@@ -2,11 +2,10 @@ package com.nextrobotics.swinefarm.tests.nav
 
 import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
 import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
-import com.nextrobotics.swinefarm.api.client.CameraApiClient
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.NavEventSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.UiLanguage
-import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
@@ -22,60 +21,80 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Tag("Windows")
 class NavigationConfirmationTest : NavScenarioTest() {
-    private val cameras = CameraManagementPage()
-    private val deleteDialog = ConfirmDialogPage(CameraManagementPage.DELETE_TITLE)
-
     @Test
     @Tag("TCNAV_012")
     @Tag("HappyCase")
     @UiLanguage("vi")
-    @DisplayName("TCNAV_012 Hộp xác nhận xóa camera và thao tác Hủy")
+    @DisplayName("TCNAV_012 Hộp xác nhận khởi động lại dịch vụ AI phủ cả trang, bấm Huỷ thì dịch vụ giữ nguyên")
     fun TCNAV_012() {
-        val cameraId = requireConfig(TEST_CAMERA_ID)
-        val cameraName = requireConfig(TEST_CAMERA_NAME)
-        openCameraManagement()
-        val total = readTotalWithFixture(cameraId)
+        val service = requireConfig(AI_SERVICE)
+        val container = requireConfig(AI_CONTAINER)
+        val restart = EdgeServicesPage.RESTART
+        val question = "$restart $service?"
+        val dialog = ConfirmDialogPage()
+        val edge = EdgeServicesPage()
+        loginAs()
+        navBar.clickMenu(EdgeServicesPage.MENU_VI)
+        edge.openServices()
+        assertTrue(edge.waitUntil(ROUTE_TIMEOUT_MS) { edge.hasRunningService(service) }, "Bước 1: dịch vụ được chỉ định đang chạy")
+        assumeTrue(edge.rowData(service).identity.getOrNull(1)?.substringBefore(" · ") == container,
+            "Blocked: $AI_SERVICE và $AI_CONTAINER phải thuộc cùng một dòng")
+        val initial = listedService(readServices(1), container, 1)
+        assumeTrue(initial.group == EdgeSystemSpec.ServiceGroup.AI, "Blocked: $AI_CONTAINER phải là container của dịch vụ AI")
+        val uptime = edge.rowData(service).uptime
+        assertEquals(2, uptime.size, "Bước 1: cột thời gian chạy có dòng thời điểm bắt đầu")
+        val shownStart = uptime.last()
 
-        cameras.openDelete(cameraId)
+        clearNetwork()
+        edge.openRestartConfirmation(service)
         try {
-            assertTrue(deleteDialog.waitForOpen(), "Bước 2: hộp xác nhận mở")
+            assertTrue(dialog.waitForOpen(), "Bước 2: hộp xác nhận mở")
             assertAll(
-                { assertTrue(deleteDialog.isCentered(), "Bước 2: hộp ở giữa màn hình") },
-                { assertTrue(deleteDialog.coversPage(), "Bước 2: lớp phủ tối che cả sidebar và header") },
-                { assertTrue(cameras.hasCamera(cameraId), "Bước 2: camera vẫn ở bảng sau hộp") },
-            )
-            assertDeleteText(3, cameraId, cameraName)
-            assertAll(
-                { assertTrue(deleteDialog.cancelHasBorder(), "Bước 3: nút Hủy có viền") },
-                { assertTrue(leftOf(deleteDialog.cancelBox(), deleteDialog.actionBox(ConfirmDialogPage.DELETE)),
-                    "Bước 3: Hủy nằm bên trái Xóa") },
+                { assertTrue(dialog.isCentered(), "Bước 2: hộp ở giữa màn hình") },
+                { assertTrue(dialog.coversPage(), "Bước 2: cả trang, kể cả sidebar và header, bị phủ tối") },
+                { assertServiceUntouched(2, edge, service, shownStart) },
             )
 
+            val content = dialog.content()
             assertAll(
-                { assertColor(DELETE_BACKGROUND, deleteDialog.actionBackground(ConfirmDialogPage.DELETE), "Bước 4: nền nút Xóa") },
-                { assertColor(DELETE_TEXT, deleteDialog.actionColor(ConfirmDialogPage.DELETE), "Bước 4: chữ nút Xóa") },
+                { assertTrue(question in content, "Bước 3: tiêu đề là câu hỏi khởi động lại đúng dịch vụ") },
+                { assertTrue(content.any { isConsequence(it, container, setOf(question, service, restart, CANCEL)) },
+                    "Bước 3: có câu nêu hậu quả") },
+                { assertTrue(edge.confirmationInputVisible() && content.any { container in it }, "Bước 3: có ô gõ tên container") },
+                { assertTrue(content.any { CANCEL in it }, "Bước 3: nút hủy ghi $CANCEL") },
+                { assertTrue(dialog.cancelHasBorder(), "Bước 3: nút $CANCEL có viền") },
+                { assertTrue(leftOf(dialog.cancelBox(), dialog.actionBox(restart)), "Bước 3: $CANCEL nằm bên trái $restart") },
             )
 
-            val beforeOutside = deleteDialog.content()
-            deleteDialog.clickBackdrop()
+            dialog.clickBackdrop()
+            assertFalse(dialog.waitUntil(CLOSE_WATCH_MS) { !dialog.isOpen() }, "Bước 4: bấm vùng phủ tối không đóng hộp")
             assertAll(
-                { assertTrue(deleteDialog.isOpen(), "Bước 5: bấm ngoài không đóng hộp") },
-                { assertEquals(beforeOutside, deleteDialog.content(), "Bước 5: nội dung hộp không đổi") },
-                { assertTrue(cameras.hasCamera(cameraId), "Bước 5: camera vẫn còn") },
+                { assertEquals(content, dialog.content(), "Bước 4: nội dung hộp không đổi") },
+                { assertServiceUntouched(4, edge, service, shownStart) },
             )
         } finally {
-            if (deleteDialog.isOpen()) deleteDialog.cancel()
+            if (dialog.isOpen()) dialog.cancel()
         }
+        assertTrue(dialog.waitUntil(ROUTE_TIMEOUT_MS) { !dialog.isOpen() }, "Bước 5: $CANCEL đóng hộp")
+        assertServiceUntouched(5, edge, service, shownStart)
+        assertTrue(startedRequests().none { it.method == "POST" && it.path.startsWith(EdgeSystemApiClient.SERVICES) },
+            "Bước 5: web không gửi lệnh nào tới dịch vụ")
+
+        val response = readServices(6)
+        val current = listedService(response, container, 6)
+        val startedAt = TimeText.parseInstant(current.startedAt)
+        assertNotNull(startedAt, "Bước 6: API có thời điểm bắt đầu của container")
         assertAll(
-            { assertTrue(deleteDialog.waitUntil(ROUTE_TIMEOUT_MS) { !deleteDialog.isOpen() }, "Bước 6: Hủy đóng hộp") },
-            { assertTrue(cameras.hasCamera(cameraId), "Bước 6: dòng camera test vẫn còn") },
-            { assertEquals(total, cameras.total(), "Bước 6: Tổng camera giữ nguyên") },
+            { assertEquals(initial.startedAt, current.startedAt, "Bước 6: thời điểm bắt đầu trong API không đổi") },
+            { assertEquals(shownStart, "từ ${START_TEXT.format(startedAt)}", "Bước 6: thời điểm bắt đầu trong API bằng S0") },
         )
-        assertCameraInApi(7, cameraId, requireCameraIdField = true)
+        assertEquals(requireConfig(RUNNING_VALUE), EdgeSystemSpec.status(response, container, requireConfig(STATUS_FIELD)),
+            "Bước 6: container đang chạy")
     }
 
     @Test
@@ -205,53 +224,34 @@ class NavigationConfirmationTest : NavScenarioTest() {
     }
 
     private fun containerState(container: String, step: Int): EdgeSystemSpec.Runtime {
-        val response = EdgeSystemApiClient(browserToken()).use { it.services() }
-        assertEquals(200, response.status, "Bước $step: danh sách container")
+        val response = readServices(step)
         val state = EdgeSystemSpec.runtime(response, container, requireConfig("SF_EDGE_RESTART_COUNT_FIELD"),
-            requireConfig("SF_EDGE_STATUS_FIELD"))
+            requireConfig(STATUS_FIELD))
         assertNotNull(state, "Bước $step: API có container, trạng thái, StartedAt và RestartCount")
-        assertEquals(requireConfig("SF_EDGE_RUNNING_VALUE"), state.status, "Bước $step: container đang chạy")
+        assertEquals(requireConfig(RUNNING_VALUE), state.status, "Bước $step: container đang chạy")
         return state
     }
 
-    private fun openCameraManagement() {
-        loginAs()
-        requireVisibleRoute(1, CameraManagementPage.PATH, CameraManagementPage.TITLE_VI) {
-            navBar.clickMenu(CameraManagementPage.TITLE_VI)
-        }
+    private fun readServices(step: Int): ApiResult {
+        val response = EdgeSystemApiClient(browserToken()).use { it.services() }
+        assertEquals(200, response.status, "Bước $step: danh sách container")
+        return response
     }
 
-    private fun readTotalWithFixture(cameraId: String): Int {
-        var loadedTotal: Int? = null
-        assertTrue(cameras.waitUntil(ROUTE_TIMEOUT_MS) {
-            loadedTotal = cameras.total()?.takeIf { it > 0 && cameras.hasCamera(cameraId) }
-            loadedTotal != null
-        }, "Bước 1: Tổng camera đã tải và bảng có camera test")
-        val observed = loadedTotal
-        assertNotNull(observed, "Bước 1: ghi số Tổng camera của danh sách đã tải")
-        return observed
+    private fun listedService(response: ApiResult, container: String, step: Int): EdgeSystemSpec.Service {
+        val service = EdgeSystemSpec.services(response)?.singleOrNull { it.id == container }
+        assertNotNull(service, "Bước $step: API có container được chỉ định")
+        return service
     }
 
-    private fun assertDeleteText(step: Int, cameraId: String, cameraName: String) {
-        val content = deleteDialog.content()
-        assertAll(
-            { assertTrue(content.contains(CameraManagementPage.DELETE_TITLE), "Bước $step: tiêu đề hộp xác nhận đúng") },
-            { assertTrue(content.contains("Camera $cameraName ($cameraId) sẽ bị xoá. Không thể hoàn tác."),
-                "Bước $step: câu hậu quả nêu đúng tên, mã camera và không thể hoàn tác") },
-        )
-    }
+    private fun assertServiceUntouched(step: Int, edge: EdgeServicesPage, service: String, start: String) = assertAll(
+        { assertTrue(edge.hasRunningService(service), "Bước $step: dịch vụ vẫn Đang chạy") },
+        { assertEquals(start, edge.rowData(service).uptime.last(), "Bước $step: thời điểm bắt đầu vẫn là S0") },
+    )
 
-    private fun assertCameraInApi(step: Int, cameraId: String, requireCameraIdField: Boolean = false) {
-        val result = CameraApiClient(browserToken()).use { it.list() }
-        assertAll(
-            { assertEquals(200, result.status, "Bước $step: GET /api/cameras?limit=500 trả HTTP 200") },
-            { assertTrue(CameraListSpec.containsCamera(result, cameraId), "Bước $step: API vẫn có mã camera đã chọn") },
-        )
-        if (requireCameraIdField) {
-            assertTrue(CameraListSpec.containsCameraIdField(result, cameraId),
-                "Bước $step: contract API có trường cameraId bằng mã camera test")
-        }
-    }
+    /** Câu nêu hậu quả: không phải tiêu đề, nút, câu hướng dẫn gõ tên container hay dòng báo chưa khớp. */
+    private fun isConsequence(line: String, container: String, labels: Set<String>): Boolean =
+        ' ' in line && line !in labels && line != MISMATCH && container !in line && !line.startsWith(TYPE_PROMPT)
 
     private fun assertMismatch(step: Int, dialog: ConfirmDialogPage) {
         assertAll(
@@ -262,12 +262,16 @@ class NavigationConfirmationTest : NavScenarioTest() {
     }
 
     companion object {
-        private const val TEST_CAMERA_ID = "SF_TEST_CAMERA_ID"
-        private const val TEST_CAMERA_NAME = "SF_TEST_CAMERA_NAME"
+        private const val AI_SERVICE = "SF_TCNAV_AI_SERVICE"
+        private const val AI_CONTAINER = "SF_TCNAV_AI_CONTAINER"
         private const val TEST_SERVICE = "SF_TEST_EDGE_SERVICE_NAME"
         private const val TEST_CONTAINER = "SF_TEST_EDGE_CONTAINER_NAME"
-        private const val DELETE_BACKGROUND = "#E7000B"
-        private const val DELETE_TEXT = "#FFFFFF"
+        private const val STATUS_FIELD = "SF_EDGE_STATUS_FIELD"
+        private const val RUNNING_VALUE = "SF_EDGE_RUNNING_VALUE"
+        private const val CANCEL = "Huỷ"
+        private const val TYPE_PROMPT = "Để xác nhận"
+        private const val CLOSE_WATCH_MS = 1_000L
+        private val START_TEXT = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(TimeText.VN_ZONE)
         private const val STATUS_TIMEOUT_MS = 3_000L
         private val IMPACT_GROUPS = setOf("HẠ TẦNG", "ỨNG DỤNG")
         private const val IMPACT = "TÁC ĐỘNG"

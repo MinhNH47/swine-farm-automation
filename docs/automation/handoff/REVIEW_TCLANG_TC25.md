@@ -84,3 +84,66 @@ Chưa có ca chạy web nên chưa có TC lỗi để phân loại. Kết quả 
 ## Việc tiếp theo cho agent code
 
 Sửa R1–R6 trước, R7–R10 sửa cùng lượt hoặc ghi lý do. Cập nhật 001 và 013 theo I121, I133. Ghi hash mới vào bàn giao để review lượt 2.
+
+# Lượt 2
+Commit: d7089fc, 13e9d49 (tài liệu 0f6ab91, nền lượt 1 là 54a1d0f) · Ngày: 25/12/2026 · Kết luận: Cần sửa (phạm vi offline, chưa chạy web)
+
+R1–R10 đã sửa. Còn 1 lỗi mức Trung bình (R11) và 1 lỗi mức Thấp (R12), cả hai nằm ở phần duyệt tab Thiết bị Edge mới thêm khi sửa R5.
+
+Đọc lại A121:I141 trên sheet live và so từng ô với bản đọc ở lượt 1. Đúng 5 ô đổi: I121 (001), I123 (003), I133 (013), E136 và H136 (016). Câu hỏi về chuyển màu ở lượt 1 đã được chốt ở I123: chỉ tính khi cả hai nút cùng xanh đậm.
+
+## Kết quả chạy lượt 2
+
+| Kiểm | Kết quả | Ghi chú |
+|---|---|---|
+| :tests:compileTestKotlin --rerun --no-build-cache | Đạt | Không có cảnh báo |
+| Bài offline | 33/33 đạt | 4 bài core, 29 bài tests, trong đó LanguageMarkupTest 6 bài |
+| LanguageMarkupTest chạy lặp với --rerun | 11/11 lượt đạt | 7 lượt bình thường, 4 lượt có tải CPU do review tạo thêm |
+| Dry-run tag TCLANG | 21 bài, 21 mã duy nhất | Thiếu 0, dư 0, trùng 0 so với cột A |
+| Dry-run toàn dự án | 500 bài, 471 ca có TC_ID, 471 mã duy nhất | Khớp bàn giao |
+| git diff --check 1486aaa..0f6ab91 | Đạt | |
+| :tests:secretScan | Đạt, đối chiếu 4 khóa mật khẩu | |
+| Đoạn thử riêng trên bản clone tạm | Tái hiện được R11 | Trang tự dựng, không gọi web test, không commit |
+
+## Lỗi đã sửa
+
+| Mã | Kết quả | Bằng chứng |
+|---|---|---|
+| R1 | Đã sửa | 002 ghép `/events` với id, bước 1–3 so cùng `currentPath()` |
+| R2 | Đã sửa | Bấm nhanh với chuyển màu 150 ms: 100/100 lượt không báo nhầm. Hai nút cùng xanh đậm 100 ms: 150/150 lượt đều bắt được |
+| R3 | Đã sửa | Nút dựng lại thì theo nút mới. Mất nút, tải lại trang hoặc quá 120 giây thì `complete` là false và ca Fail kèm lý do |
+| R4 | Đã sửa | Chờ API yên 1 giây ở từng trang, từng tab và lượt duyệt thứ hai |
+| R5 | Đã sửa phần báo thiếu tab | Cách mở tab Edge sinh R11, R12 |
+| R6 | Đã sửa | 016, 017 kiểm status 200 và trường bằng assertion. Chỉ Blocked khi `total` dưới 1.000 |
+| R7 | Đã sửa | Dò "undefined" trong ô bảng. Mã khóa dịch trong ô bảng đã ghi vào phần kiểm tay |
+| R8 | Đã sửa | Không còn nơi truyền `touch` cho chuông, nút ngôn ngữ hoặc `allowWrapping`. Các nhánh khác chỉ còn ở bản cũ của `LanguageTest`, `LanguageMobileTest` |
+| R9 | Đã sửa | 007 bước 6 chờ trang và sidebar chung 1,5 giây |
+| R10 | Đã sửa | 016 chờ box khớp API rồi mới lấy mốc |
+
+## Lỗi còn lại
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa | Nguồn |
+|---|---|---|---|---|---|---|---|
+| R11 | Trung bình | Logic | `LanguageContentTest.kt:493–502`; `EdgeDevicesPage.kt:387` | 019 không thể Pass. `waitForTab(RESOURCES)` chờ thẻ có tiêu đề "Disks", nhưng ở chế độ VI thẻ này là "Ổ đĩa" (Review UI v2, EDG-RESOURCE-01 và 05) | Web dịch đúng: tab Tài nguyên mở được nhưng code chờ hết 10 giây, không rà tab này rồi báo Blocked "mới rà 2/3 tab". Trang tự dựng cho kết quả EN mở được, VI không mở được. Nếu web còn sót chữ "Disks" thì code lại coi là mở được | Cho điều kiện tab Tài nguyên nhận cả "Disks" và "Ổ đĩa" như `STOPPED` ở cùng file. Thêm bài offline cho cả hai ngôn ngữ | Mới, do dùng `waitForTab` ở chế độ VI |
+| R12 | Thấp | Logic | `LanguageContentTest.kt:495–499, 441, 489` | Tab Edge sai ngôn ngữ thành Blocked thay vì Fail | Ở chế độ VI, web hiện đủ 3 tab nhưng một tab vẫn ghi "Services". Tab bị bỏ qua, ca báo Blocked, trong khi I139 bước 2 không cho còn chữ tiếng Anh | Dải tab đã hiện mà tên khác danh sách trên sheet thì ghi vào `findings`. Chỉ Blocked khi không tìm thấy dải tab | Mới |
+
+## Điểm được yêu cầu kiểm kỹ
+
+- SSE không giữ 019, 020 ở trạng thái chờ. Trace cũ (TCUXUI_009, 010, 012, 026, 034) cho thấy `/api/stream/notifications` và `/api/stream/events` có response 200 trong khoảng 0,25 giây, nên bộ ghi coi là xong.
+- Request định kỳ đã biết cách nhau 5 giây trở lên: Kiểm soát xe 5 giây, Edge 10 giây, tab Tài nguyên 15 giây theo Review UI v2. Khoảng yên 1 giây vẫn đạt được. Chưa có trace hoặc nhịp gọi thật của Camera Wall và Giám sát khuôn mặt, cần xem khi chạy web.
+- Blocked không che lỗi đã tìm thấy: `assertAll` kiểm `findings` và Console trước, `blocked` gọi sau cùng.
+- Nền của nút không chọn: web hiện dùng nền trong suốt (PB-009 ghi alpha 45 giữa lúc chuyển màu) nên ngưỡng 200 đúng. Màu xám đục đứng yên không bị tính là xanh. Nếu web đổi sang nền xám đục có chuyển màu, màu pha giữa xám và xanh sẽ làm 003 Fail sai, đã tái hiện trên trang tự dựng. Bàn giao đã nêu giới hạn này, chưa cần sửa.
+- 001: 4 box camera, event, heo giữ nguyên số. Hai box thời gian đổi "." thành "," chưa kiểm vì chưa có nhãn EN. Bàn giao đã ghi ở phần chưa kiểm.
+- 003, 013, 016 khớp sheet mới. 013 vẫn gửi event Low và kiểm dòng này không hiện ở bước 2, 6, 9.
+- `NetworkRecorder` chỉ thêm phần theo dõi request đang chờ, không đổi dữ liệu các module khác đang đọc. `PairWatch` chỉ TCLANG_003 dùng. `menuItemsClipped` giữ nguyên nhánh mặc định mà TCUXUI gọi.
+- LanguageMarkupTest bắt được lỗi thật: các bài có cả trường hợp đúng và sai. Test chỉ dùng Chromium và máy chủ loopback, không đọc cấu hình, không gọi web test.
+- Phần thêm mới không có mật khẩu, token, URL, địa chỉ IP, tên người hoặc mã yêu cầu. Không thấy code chết mới.
+
+## Còn chờ
+
+- Dev cấp nhãn EN của 4 box mới ở Dashboard (001), 6 tên loại sự kiện VI (014), đơn vị EN ở dòng đếm (017).
+- Các mục "Chưa kiểm được" của lượt 1 vẫn cần xem khi chạy web.
+
+## Việc tiếp theo cho agent code
+
+Sửa R11, R12 trong cùng một commit rồi báo hash. Lượt 3 chỉ kiểm phần tab Edge và chạy lại các lệnh offline.

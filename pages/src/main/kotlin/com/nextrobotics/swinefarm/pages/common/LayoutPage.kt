@@ -295,26 +295,9 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
     fun metricNumber(label: String): Int? = metricCard(label)
         ?.getByRole(AriaRole.HEADING)?.first()?.textContent()?.trim()?.replace(",", "")?.toIntOrNull()
 
-    fun metricsFit(): Boolean = content().evaluate("""c => {
-        const headings = [...c.querySelectorAll('h2')].filter(e => /^\d/.test(e.innerText.trim()));
-        const boxes = headings.map(e => e.closest('div.border') || e.parentElement);
-        return boxes.length > 0 && boxes.every((e, i) => {
-            const r = e.getBoundingClientRect();
-            return r.left >= -1 && r.right <= innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1 &&
-                boxes.slice(i + 1).every(other => {
-                    const b = other.getBoundingClientRect();
-                    return r.right <= b.left + 1 || b.right <= r.left + 1 || r.bottom <= b.top + 1 || b.bottom <= r.top + 1;
-                });
-        });
-    }""") == true
-
     fun showsAccessDenied(): Boolean = ACCESS_DENIED.matcher(page.locator("body").innerText()).find()
 
     fun addUserVisible(): Boolean = addUser().isVisible
-
-    fun addUserDisabled(): Boolean = addUser().isDisabled
-
-    fun tryAddUser() = addUser().evaluate("e => e.click()")
 
     fun dialogVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
 

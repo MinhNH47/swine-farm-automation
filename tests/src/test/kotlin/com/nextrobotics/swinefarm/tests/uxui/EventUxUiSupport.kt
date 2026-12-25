@@ -74,7 +74,7 @@ abstract class EventUxUiSupport : AppTest() {
     }
 
     protected fun assertNoBadge(step: Int, panelOpen: Boolean? = null) {
-        assertTrue(layout.waitUntil(LIVE_MS) { layout.isBellVisible() && unreadDisplay() == 0 &&
+        assertTrue(layout.waitUntil(LIVE_MS) { layout.isBellVisible() && !bell.hasBadge() &&
             (panelOpen == null || panelOpen == bell.isOpen()) }, "Bước $step: còn badge hoặc trạng thái hộp chuông sai")
     }
 

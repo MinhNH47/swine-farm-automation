@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
+import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.near
 import com.nextrobotics.swinefarm.tests.support.sameBox
@@ -27,6 +28,8 @@ import java.util.concurrent.TimeUnit
 @Tag("TCUXUI")
 @Tag("Windows")
 class BellUxUiTest : EventUxUiSupport() {
+    private val detail = EventDetailPage()
+
     @Test
     @Tag("TCUXUI_013") @Tag("HappyCase")
     @DisplayName("TCUXUI_013 Màu chuông, vị trí badge và số chưa đọc khớp API")
@@ -53,7 +56,7 @@ class BellUxUiTest : EventUxUiSupport() {
 
     @Test
     @Tag("TCUXUI_014") @Tag("HappyCase")
-    @DisplayName("TCUXUI_014 Chuông chỉ đếm Critical, High, Medium và về 0 khi mở")
+    @DisplayName("TCUXUI_014 Chuông chỉ đếm Critical, High, Medium, về 0 khi mở và bảng không có event Low")
     fun TCUXUI_014() {
         requireIsolatedFeed()
         loginAs()
@@ -66,9 +69,9 @@ class BellUxUiTest : EventUxUiSupport() {
             counted.forEachIndexed { i, event -> publish(i + 5, event) }
             assertBadge(8, "3")
             assertCount(9, 3, api.unreadCount())
-            val all = listOf(low) + counted
-            openEvents(10, *all.toTypedArray())
-            all.forEach { assertEquals(NEW, events.fields(it.detectedObject).status, "Bước 10: status " + it.detectedObject) }
+            openEvents(10, *counted.toTypedArray())
+            counted.forEach { assertEquals(NEW, events.fields(it.detectedObject).status, "Bước 10: status " + it.detectedObject) }
+            assertFalse(events.waitForEvent(low.detectedObject, 2_000), "Bước 10: bảng không được có event Low")
         }
     }
 
@@ -102,7 +105,7 @@ class BellUxUiTest : EventUxUiSupport() {
 
     @Test
     @Tag("TCUXUI_016") @Tag("EdgeCase")
-    @DisplayName("TCUXUI_016 Ranh giới 7 ngày theo giờ Việt Nam")
+    @DisplayName("TCUXUI_016 Ranh giới 7 ngày theo giờ Việt Nam, mở chuông thì số chưa đọc về 0")
     fun TCUXUI_016() {
         requireIsolatedFeed()
         loginAs()
@@ -117,6 +120,7 @@ class BellUxUiTest : EventUxUiSupport() {
             publish(5, included)
             assertBadge(6, "1")
             bell.toggle()
+            assertNoBadge(7, panelOpen = true)
             assertPanelContains(7, included.detectedObject)
             assertAll("Bước 7",
                 { assertEquals(DATE.format(day.minusDays(6)), bell.rows().single { it.title == included.detectedObject }.date) },
@@ -129,7 +133,8 @@ class BellUxUiTest : EventUxUiSupport() {
                 { assertFalse(recent.any { ResponseSpec.hasValue(it, excluded.detectedObject) }, "Không có event B") },
                 { assertTrue(recent.all { EventResponseSpec.time(it)?.isBefore(cutoff) == false }, "Không có event trước mốc 7 ngày") },
             )
-            assertCount(9, 1, api.unreadCount())
+            // Bước 7 đã mở chuông nên số chưa đọc về 0; bước 6 là bằng chứng chỉ event A được tính
+            assertCount(9, 0, api.unreadCount())
         }
     }
 
@@ -203,7 +208,7 @@ class BellUxUiTest : EventUxUiSupport() {
 
     @Test
     @Tag("TCUXUI_019") @Tag("HappyCase")
-    @DisplayName("TCUXUI_019 Thứ tự event và thao tác mở, đóng hộp chuông")
+    @DisplayName("TCUXUI_019 Thứ tự event, bấm dòng mở chi tiết và thao tác mở, đóng hộp chuông")
     fun TCUXUI_019() {
         loginAs()
         val fixtures = listOf(MEDIUM, HIGH, CRITICAL).mapIndexed { i, severity ->
@@ -213,6 +218,8 @@ class BellUxUiTest : EventUxUiSupport() {
         val (oldest, _, newest) = fixtures
         val ordered = fixtures.reversed().toTypedArray()
         openEvents(2, *ordered)
+        val newestId = events.rowId(newest.detectedObject)
+        assertNotNull(newestId, "Bước 2: thiếu mã của event " + newest.detectedObject)
         events.setResolved(oldest.detectedObject)
         assertTrue(events.waitForStatus(oldest.detectedObject, RESOLVED), "Bước 3: event đầu chưa thành Resolved")
         bell.toggle()
@@ -227,8 +234,16 @@ class BellUxUiTest : EventUxUiSupport() {
                 near(panel.x + panel.width, trigger.x + trigger.width, 24.0), "Hộp ngay dưới chuông và nằm trong viewport") },
             { assertEquals(RESOLVED, bell.rows()[2].subtitle.substringAfterLast(" · "), "Event Resolved vẫn có trong hộp") },
         )
-        clickRowWithoutNavigation(5, newest.detectedObject)
+        bell.clickRow(newest.detectedObject)
+        assertTrue(detail.waitUntil(LIVE_MS) { detail.idFromPath() == newestId && detail.details() != null },
+            "Bước 5: chưa mở chi tiết của đúng event vừa bấm")
+        assertAll("Bước 5",
+            { assertEquals(CRITICAL to NEW, detail.details()?.let { it.severity to it.status }, "Mức và trạng thái") },
+            { assertTrue(bell.waitUntil(LIVE_MS) { !bell.isOpen() }, "Hộp danh sách còn mở") },
+        )
+        openEvents(6)
         layout.reload()
+        assertTrue(layout.waitForPath(EventsPage.PATH) && layout.waitForTitle(), "Bước 6: chưa mở lại AI Events sau F5")
         assertNoBadge(6, panelOpen = false)
         bell.toggle()
         assertPanelRows(7, *ordered)
@@ -425,24 +440,44 @@ class BellUxUiTest : EventUxUiSupport() {
 
     @Test
     @Tag("TCUXUI_024") @Tag("EdgeCase")
-    @DisplayName("TCUXUI_024 Badge biến mất khi số chưa đọc về 0")
+    @DisplayName("TCUXUI_024 Ô số ở chuông và cạnh AI Events cùng hiện một số, cùng ẩn khi số chưa đọc về 0")
     fun TCUXUI_024() {
         requireIsolatedFeed()
         loginAs()
         publish(1, fixture("ve 0"))
-        assertBadge(2)
+        assertSidebarBadge(2, assertBadge(2))
         bell.toggle()
         assertNoBadge(3, panelOpen = true)
+        assertNoSidebarBadge(3)
         layout.reload()
         assertNoBadge(4, panelOpen = false)
+        assertNoSidebarBadge(4)
         assertColor(BellPanel.ICON_COLOR, bell.iconColor(), "Bước 4: icon xám")
         navBar.clickMenu(DASHBOARD_MENU)
         assertTrue(layout.waitForPath("/"), "Bước 5: chưa mở Dashboard")
         assertNoBadge(5)
+        assertNoSidebarBadge(5)
         navBar.clickMenu(CAMERA_MENU)
         assertTrue(layout.waitForPath(CameraManagementPage.PATH), "Bước 6: chưa mở Camera Management")
         assertNoBadge(6)
+        assertNoSidebarBadge(6)
         assertCount(7, 0, EventApiClient(tokenOf()).use { it.unreadCount() })
+    }
+
+    private fun assertSidebarBadge(step: Int, expected: String) {
+        assertTrue(navBar.waitUntil(LIVE_MS) { navBar.menuItemBadgeText(EVENTS_MENU) == expected },
+            "Bước $step: ô số cạnh AI Events phải là $expected như trên chuông")
+        val colors = navBar.menuItemBadgeColors(EVENTS_MENU, expected)
+        assertAll("Bước $step",
+            { assertColor(BellPanel.BADGE_BACKGROUND, colors?.second, "Nền ô số cạnh AI Events") },
+            { assertColor(BellPanel.BADGE_COLOR, colors?.first, "Chữ ô số cạnh AI Events") },
+        )
+    }
+
+    /** Không còn số (kể cả "0") và không còn ô đỏ rỗng cạnh mục AI Events. */
+    private fun assertNoSidebarBadge(step: Int) {
+        assertTrue(navBar.waitUntil(LIVE_MS) { navBar.menuItemBadgeText(EVENTS_MENU) == null &&
+            !navBar.menuItemHasFill(EVENTS_MENU, BellPanel.BADGE_BACKGROUND) }, "Bước $step: còn ô số cạnh mục AI Events")
     }
 
     private fun assertStaysWithoutBadge(step: Int) {
@@ -457,8 +492,10 @@ class BellUxUiTest : EventUxUiSupport() {
 
     private fun clickRowWithoutNavigation(step: Int, marker: String) {
         bell.clickRow(marker)
+        layout.waitUntil(2_000) { layout.currentPath() != EventsPage.PATH || bell.otherDialogVisible() }
         assertAll("Bước $step",
             { assertEquals(EventsPage.PATH, layout.currentPath(), "Không điều hướng tới chi tiết") },
+            { assertFalse(bell.otherDialogVisible(), "Không mở hộp khác") },
             { assertTrue(bell.isOpen() && bell.rows().any { it.title == marker }, "Dòng vẫn trong hộp") },
         )
     }

@@ -55,7 +55,7 @@ internal enum class TypographySpec(val step: Int) {
                 }
                 values
             }
-            assumeTrue(missing.isEmpty()) { "Thiếu chuẩn GEN-14 trong $RESOURCE: ${missing.joinToString()}" }
+            assumeTrue(missing.isEmpty()) { "Thiếu chuẩn typography trong $RESOURCE: ${missing.joinToString()}" }
             return fields.mapValues { (token, values) ->
                 val (family, size, weight, color) = values
                 require(size.toDouble().let { it.isFinite() && it > 0 } && weight.toDouble() in 1.0..1000.0) {

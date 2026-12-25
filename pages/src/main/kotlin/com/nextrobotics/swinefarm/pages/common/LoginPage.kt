@@ -50,6 +50,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     /** true khi form đăng nhập đang hiển thị (không chờ). */
     fun isFormVisible(): Boolean = passwordInput().isVisible
 
+    /** true khi nút "Sign In" / "Đăng nhập" đang hiển thị (không chờ). */
+    fun isSubmitVisible(): Boolean = submitButton().isVisible
+
     fun waitOnLoginPage(): Boolean = waitForPath(PATH) && waitForForm()
 
     fun credentialsFitViewport(): Boolean =
@@ -97,6 +100,20 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     fun loginResponse(action: () -> Unit): ApiResult {
         val response = waitForLoginResponse(action)
         return ApiResult(response.status(), response.text())
+    }
+
+    /** Mã HTTP của các response `POST /api/auth/login` nhận được trong lúc chạy [action]; rỗng khi web không gửi. */
+    fun loginStatuses(action: () -> Unit): List<Int> {
+        val statuses = mutableListOf<Int>()
+        val listener = Consumer<Response> { if (isLoginPost(it.request())) statuses += it.status() }
+        val tab = page
+        tab.onResponse(listener)
+        try {
+            action()
+            return statuses
+        } finally {
+            tab.offResponse(listener)
+        }
     }
 
     private fun waitForLoginResponse(action: () -> Unit): Response = page.waitForResponse(Predicate<Response> {
@@ -350,14 +367,14 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             if (isLoginPost(request)) submitted += request
         }
         val responseListener = Consumer<Response> { response ->
-            if (submitted.remove(response.request()) && response.status() in 400..499) responseRejected = true
+            if (submitted.remove(response.request()) && response.status() in 400..499 && response.status() != TOO_MANY_REQUESTS) responseRejected = true
         }
         page.onRequest(requestListener)
         page.onResponse(responseListener)
         try {
             submitByClick()
             return waitUntil {
-                feedbackVisible(text) && (responseRejected || observer.evaluate("state => state.updated") == true)
+                feedbackVisible(text) && submitted.isEmpty() && (responseRejected || observer.evaluate("state => state.updated") == true)
             }
         } finally {
             page.offResponse(responseListener)
@@ -433,50 +450,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun autocompleteValues(): List<String?> = credentialInputs().map { it.getAttribute("autocomplete") }
 
-    fun isHorizontallyCentered(): Boolean {
-        val box = cardBox() ?: return false
-        val width = page.evaluate("() => innerWidth") as Number
-        return abs(box.x + box.width / 2 - width.toDouble() / 2) <= 2
-    }
-
-    fun focusUsername(withTouch: Boolean) {
-        val username = usernameInput()
-        if (withTouch) username.tap() else username.focus()
-    }
-
-    fun blurUsername() = usernameInput().blur()
-
-    fun isUsernameFocused(): Boolean = usernameInput().evaluate("e => document.activeElement === e") == true
-
-    fun visualViewportScale(): Double =
-        (page.evaluate("() => window.visualViewport?.scale ?? 1") as Number).toDouble()
-
-    fun usernameFitsVisualViewport(): Boolean = usernameInput().evaluate(
-        """e => {
-            const box = e.getBoundingClientRect();
-            const viewport = window.visualViewport;
-            const left = viewport?.offsetLeft ?? 0;
-            const top = viewport?.offsetTop ?? 0;
-            const right = left + (viewport?.width ?? innerWidth);
-            const bottom = top + (viewport?.height ?? innerHeight);
-            return box.width > 0 && box.height > 0 &&
-                box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom;
-        }""",
-    ) == true
-
     fun logoVisible(): Boolean = logo().isVisible
-
-    fun errorFitsCard(text: String): Boolean {
-        val card = cardBox() ?: return false
-        val error = exactText(text)
-        val box = boxOf(error) ?: return false
-        return box.x >= card.x && box.x + box.width <= card.x + card.width && error.evaluate(TEXT_FITS) == true
-    }
-
-    fun scrollToFooter(copyright: String, tagline: String): Boolean {
-        exactText(tagline).scrollIntoViewIfNeeded()
-        return footerFitsBelowCard(copyright, tagline)
-    }
 
     fun observeDialogs(action: () -> Unit): Int {
         var dialogs = 0
@@ -654,6 +628,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         private val PROTECTED_UI_WATCHERS = WeakHashMap<Page, ProtectedUiWatcher>()
         const val PATH = "/login"
         const val LOGIN_API = "/api/auth/login"
+        const val TOO_MANY_REQUESTS = 429
         private const val BACKGROUND_INSET = 4
         private const val HTTPS_SCHEME = "https"
         private val CONSOLE_LOGIN_BODY =

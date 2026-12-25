@@ -8,7 +8,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Quy ước khi chạy lại ngày 21/12/2026
 
 - [PB-042] Dùng ADMIN_MENU_COUNT cùng danh sách tên chính xác cho System Admin. Giữ 7 mục chính và 5 ứng dụng. Không suy ra tổng kỳ vọng từ số phần tử trên DOM.
-- TCLOG_008 lấy mã từ SF_INVALID_LOGIN_STATUS do dev xác nhận, không gửi thêm mật khẩu sai để đối chứng. Chạy riêng TCLOG_006–008, đặt lại bộ đếm trước từng ca theo F45:F47, bảo đảm tối đa 10 lần đăng nhập mỗi phút.
+- TCLOG_008 lấy mã từ SF_INVALID_LOGIN_STATUS do dev xác nhận, không gửi thêm mật khẩu sai để đối chứng. Chạy riêng TCLOG_006–008, bảo đảm tối đa 10 lần đăng nhập mỗi phút.
 - TCNAV_015 cần dịch vụ thuộc Hạ tầng hoặc Ứng dụng có mục TÁC ĐỘNG. Đối chiếu tên và container cùng dòng trước khi mở hộp. Hủy cả hai lần, không restart.
 
 ## Locator
@@ -206,7 +206,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 
 - [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại đủ 6 quyền của 4 nhóm trên API. Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
 
-- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `RoleTestSupport`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.
+- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `BlockerTest`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.
+- [PB-089] Mã 429 của `POST /api/auth/login` nghĩa là máy chủ chưa xét tài khoản. Loại 429 trước khi kiểm "bị từ chối 4xx" hoặc "đăng nhập được", kết thúc Blocked đúng bước và đặt trong `independently` để lỗi ở phần khác vẫn Fail. Phạm vi TCLOG. Kiểm trên trang giả ngày 25/12/2026, chưa gặp trên web.
+- [PB-090] Tìm câu SQL hoặc stack trace trong phản hồi JSON thì kiểm cả chuỗi đã giải mã, vì xuống dòng và dấu nháy trong body gốc đã bị escape. Mẫu phải bắt và không được bắt nằm ở `LoginResponseOfflineTest`. Phạm vi TCLOG_026. Viết ngày 25/12/2026.
 
 ## TCPIG · 24/12/2026
 

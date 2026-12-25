@@ -17,10 +17,10 @@ object LoginNegativeData {
     )
     val INVALID_DOTS = listOf("abc..def@example.com", ".abcdef@example.com", "abcdef.@example.com", "abc_def@example.com")
     const val VALID_SINGLE_DOT = "abc.def1@example.com"
-    /** Dấu câu và thẻ HTML trơ dùng để kiểm giá trị hiển thị dưới dạng chữ. */
+    /** Chuỗi 1–3 của TCLOG_026: ô nhập phải nhận như chữ thường. */
     val UNUSUAL_LOGIN_INPUTS = listOf(
-        "QA sample with ' and \" punctuation",
-        "<qa-sample>plain text</qa-sample>",
+        "' OR '1'='1' --",
+        "<script>alert(1)</script>",
         "a".repeat(300),
     )
 }

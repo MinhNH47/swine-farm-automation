@@ -1,0 +1,71 @@
+# Review TCUXUI_TC25
+Commit: 82a3070 (tài liệu 404d956, nền 1486aaa) · Ngày: 25/12/2026 · Kết luận: Cần sửa (phạm vi offline, chưa chạy web)
+
+Đọc độc lập Testcases A76:I105 trên sheet live trước 14:42, đối chiếu đủ 30 ca với code trước khi mở bản bàn giao. Sheet ở I91 đã là count 0, khớp code 016.
+
+## Kết quả chạy
+
+| Kiểm | Kết quả | Ghi chú |
+|---|---|---|
+| :tests:testClasses | Đạt | Phần compile lấy từ build cache |
+| Dry-run tag TCUXUI | 30 bài, 30 mã duy nhất | JUnit dryRun, không thực thi hàm test |
+| Dry-run toàn dự án | 492 bài, 469 bài có TC_ID, 469 mã duy nhất | Khớp số trong bàn giao |
+| Đối chiếu 30 mã với cột A, C | 30/30 khớp | Tên hàm, tag mã, tiền tố DisplayName, tag loại ca. Thiếu 0, dư 0, trùng 0 |
+| TableFileTest, ZoneGeometryTest, MonitoringOfflineTest, PigHistorySpecTest | 17/17 đạt | Không bài nào chạy qua code TCUXUI, chỉ xác nhận bản build |
+| git diff --check 1486aaa 404d956 | Đạt | |
+| :tests:secretScan | Đạt với 0 khóa | Worktree review không có `.env`, nên chỉ kiểm quy tắc code và file git. Chưa đối chiếu giá trị mật khẩu |
+
+Chưa chạy ca TCUXUI nào trên web. Cột Lần 1–3 của mẫu chưa có dữ liệu.
+
+## Lỗi
+
+Đường dẫn rút gọn: `Bell`, `Palette`, `Layout`, `EventSupport` là `BellUxUiTest.kt`, `PaletteUxUiTest.kt`, `LayoutUxUiTest.kt`, `EventUxUiSupport.kt` trong `tests/src/test/kotlin/com/nextrobotics/swinefarm/tests/uxui`.
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+|---|---|---|---|---|---|---|
+| R1 | Trung bình | Logic | Bell:40, 54, 448 | 013 và 024 bước 2 nhận bất kỳ số lớn hơn 0 trên chuông. Hai ca không đặt số chưa đọc về 0 nên có thể đọc số cũ, trước khi event vừa gửi tới | Tài khoản đang có 5 event chưa đọc. Broker xác nhận publish, chuông chưa kịp đổi, `assertBadge(2)` trả "5". 013 bước 5 so 5 với API trả 6. 024 chờ ô cạnh AI Events bằng "5" trong khi ô này có thể đã sang 6. 013 Fail, 024 Fail nếu ô cạnh AI Events đã đổi trước lần đọc đầu, dù web đúng | Đọc số trước khi publish rồi chờ chuông bằng số đó cộng 1. Ở 024, đọc lại cả hai ô trong cùng một điều kiện chờ tới khi bằng nhau |
+| R2 | Trung bình | Logic | Bell:245–247, 415–424, 452–454; EventSupport:76 | Sau F5, code đọc chuông ngay, chưa chờ web tải số chưa đọc. `assertNoBadge` đạt ở lần đọc đầu tiên vì lúc đó chuông chưa có số | 019 bước 6: F5 xong số cũ hiện lại sau vài trăm ms, ca đã qua bước 6 và lần bấm chuông ở bước 7 xóa số đó, kết quả Pass sai. 024 bước 4 có cùng khoảng hở. 023 bước 4: đang có N chưa đọc nhưng đọc thành 0, bước 6 chờ 1 trong khi chuông hiện N + 1, kết quả Fail sai | Sau F5, chờ web nhận xong số chưa đọc (phản hồi request của trang) rồi mới đọc. Nếu không xác định được request, theo dõi chuông trong một khoảng cố định như `assertStaysWithoutBadge` |
+| R3 | Trung bình | Logic | Bell:483–485 | `assertStaysWithoutBadge` dùng `unreadDisplay() != 0` nên chấp nhận ô đỏ hiện số "0". Bản này đã sửa `assertNoBadge` để bắt số "0" nhưng bỏ sót hàm này | 014, 016 bước 4: chuông hiện ô đỏ "0" suốt 10 giây, ca vẫn qua bước. Expected là không có ô tròn đỏ. 024 bước 3 bắt được lỗi này, 014 và 016 thì không | Đổi điều kiện thành `!layout.isBellVisible() \|\| bell.hasBadge()` |
+| R4 | Trung bình | Logic | Layout:542–545; Palette:81, 116–117 | Kết luận Skip hoặc Blocked chỉ dựa vào giao diện, có thể che lỗi thật | 009: API có 5 event chưa đọc, chuông không hiện số, ca Skip với lý do tài khoản chưa có event. 027: box Total Cameras hiện 0 trong khi API trả nhiều camera, ca Blocked ở bước 4 và không chạy tới bước 7 là bước bắt lỗi này. Tab Services hiện sai nhãn trạng thái thì Blocked ở bước 5 | 009 gọi GET unread-count: count lớn hơn 0 mà chuông không có số thì Fail, count bằng 0 mới Skip. 027 kiểm tổng camera từ API trước khi Blocked ở bước 4. Bước 5 đối chiếu dịch vụ đang chạy qua API |
+| R5 | Trung bình | Logic | Layout:802, 819–829 | Bước 2, 5, 8 của 025 nhận trang báo không có quyền bằng bốn cụm tiếng Anh đoán sẵn. Câu thật chưa có, và khi đã có `SF_TCROLE_EN_NO_ACCESS` thì code chỉ dùng ở bước 9 | Pigpro mở Edge Devices, web giữ tiêu đề trang và báo bằng câu khác bốn cụm đó. Bước 5 vẫn đạt. Khi khóa trống, Blocked chỉ nêu bước 9 | Truyền câu đã cấu hình vào phần kiểm từng trang ở bước 2, 5, 8. Khi khóa trống, lý do Blocked nêu cả các bước này |
+| R6 | Trung bình | Logic | Bell:277–286, 303 | 020 gửi 3 event liền nhau, `ts` cắt tới giây, rồi đòi đúng thứ tự Critical, High, Medium. I95 bước 2 chỉ yêu cầu 3 event ở 3 dòng trên cùng | Ba lần publish rơi vào cùng một giây, `ts` bằng nhau. Nếu web hoặc API không xếp tiếp theo thứ tự nhận thì ca Fail dù đúng Expected. Chưa xác minh cách xếp khi trùng `ts` | So tập 3 tiêu đề của 3 dòng đầu, rồi ghép từng dòng theo tiêu đề. Hoặc gửi cách nhau trên 1 giây. 023 bước 8 cũng nên giữ khoảng cách này vì TC đòi thứ tự |
+| R7 | Thấp | Logic | Bell:186, 197–201 | 018 đọc box New Events ngay khi dòng event hiện, không chờ số tải xong (PB-047) | Box còn giá trị giữ chỗ 0 ở bước 2 thì phép so ở bước 5 luôn đúng. Box chưa tải lại sau F5 thì bước 5 Fail sai | Bước 2 chờ số từ 1 trở lên. Bước 5 chờ số từ `before` trở lên |
+| R8 | Thấp | Logic | Bell:73, 254; Layout:139–147 | Ba Expected chưa kiểm đủ | 014 bước 10 kiểm Status nhưng không kiểm mức của 3 dòng. 019 bước 9 không kiểm hộp ở ngay dưới chuông. 002 bước 3 vẫn đạt khi cuộn được 0 px | Thêm `fields(...).severity` ở 014, dùng lại phép kiểm vị trí của bước 4 ở 019, đòi `scrolled` lớn hơn 0 ở 002 |
+| R9 | Thấp | Luồng | typography-v2.properties:4 | Chú thích ghi màu số Active Cameras theo bảng typography, nhưng bảng chưa có và TCUXUI_036.md ghi màu này do người dùng chốt. I105 bước 7 không nêu màu | Người điền bảng sẽ tưởng `#00A63E` đã được đối chiếu với bảng | Ghi "chốt riêng, không có trong Data input", không nêu tên người |
+
+R1 (013), R2 (023), R4 (009), R6, R7 và phần 002, 019 bước 9 của R8 có từ trước bản này. Phạm vi review là cả 30 ca theo sheet hiện tại nên vẫn ghi.
+
+## Phần đã kiểm, không có lỗi
+
+- Đổi mã 033 → 029, 036 → 030 đủ ở tag, tên hàm, DisplayName, properties, `TypographySpec`, PLAYBOOK, RESULT_MAPPING. Bàn giao và review cũ giữ mã cũ vì là lịch sử. Còn `requirements/CAN_RIN_CHOT.md:141` ghi "036", đầu mối quản lý file này cập nhật.
+- 016 khớp I91: bước 6 giữ số 1 trước khi mở chuông, bước 9 count 0.
+- 018 bước 4 theo dõi 2 giây. Thời gian này đủ cho chuyển trang phía client, web chuyển trang chậm hơn thì F5 ở bước 5 mở lại trang chi tiết, không thấy dòng event nên ca vẫn Fail.
+- 025 dùng 12 mục cho Farm Manager, Pigpro và 11 mục cho Operator, so lại menu sau khi mở các trang nên bắt được mục hiện muộn.
+- 027 chỉ mở hộp Restart rồi bấm Cancel. Không có lệnh điền ô hay bấm Restart. Khi assertion ở bước 5 lỗi, ca dừng với hộp còn mở và không gửi lệnh khởi động lại.
+- 028 đúng tên event, mã màu và trạng thái theo G103, I103.
+- Các hàm đã xóa ở `LayoutPage`, `NavBarPage`, `CameraManagementPage`, `BellPanel` không còn nơi gọi. `actionLooksDisabled` giữ nguyên điều kiện opacity nhỏ hơn 1 nên TCEDG, TCNAV không đổi hành vi. `assertNoBadge` chỉ dùng trong package uxui.
+- Diff không có mật khẩu, token, URL, địa chỉ IP, tên người hoặc mã yêu cầu trong code. Không có hàm mới bị bỏ không.
+
+## Phân loại TC lỗi
+
+Chưa có ca chạy web nên chưa có TC lỗi để phân loại.
+
+## Chờ người dùng chốt, không tính lỗi code
+
+- TCUXUI_018 bước 4 và TCUXUI_019 bước 5 mâu thuẫn về việc bấm dòng trong hộp chuông. Code giữ đúng từng TC, nên một trong hai ca sẽ Fail tới khi sheet được sửa.
+- G82 của TCUXUI_007 ghi severity "Warning". Code gửi Medium, chỉ gửi khi bảng chưa có event.
+- TCUXUI_025 bước 9 chờ câu báo không có quyền. TCUXUI_030 chờ 19 giá trị typography.
+
+## Chưa kiểm được
+
+- Hành vi trên web: thời điểm web tải số chưa đọc sau F5, cách xếp event trùng `ts`, class icon ở cột Actions, nhãn "Running", vị trí hộp Restart.
+- `ConfirmDialogPage.cancelStyle` và `actionOpacity` mới đọc code, chưa chạy trên HTML giả hay web.
+
+## Đề xuất thêm vào PLAYBOOK
+
+- Với phép kiểm "không có" sau F5, chờ dữ liệu của phần đó tải xong hoặc theo dõi đủ một khoảng thời gian. Lần đọc đầu tiên luôn đạt khi phần tử chưa kịp hiện.
+- Trước khi kết luận thiếu dữ liệu (Skip, Blocked), đối chiếu với API để không che lỗi hiển thị.
+
+## Việc tiếp theo cho topic code
+
+Sửa R1 → R6 theo thứ tự, R7–R9 làm cùng lượt. Chạy lại compile, dry-run TCUXUI, secretScan rồi gửi commit mới. Chưa chạy 013–024 trên web trước khi có R1–R4.

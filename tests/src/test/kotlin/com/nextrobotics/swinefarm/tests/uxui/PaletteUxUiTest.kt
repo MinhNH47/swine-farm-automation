@@ -148,13 +148,15 @@ class PaletteUxUiTest : EventUxUiSupport() {
         val directory = EdgeSystemSpec.services(response)
         assertNotNull(directory, "Bước 5: API trả đúng cấu trúc danh sách dịch vụ")
         assertEquals(directory.size, shownRows, "Bước 5: số dịch vụ trong bảng khớp API")
-        val keys = listOf("SF_EDGE_RESTART_COUNT_FIELD", "SF_EDGE_STATUS_FIELD", "SF_EDGE_RUNNING_VALUE")
-        val (countField, statusField, running) = keys.map { key ->
+        val (statusField, running) = listOf(EDGE_STATUS_KEY, EDGE_RUNNING_KEY).map { key ->
             EnvConfig.optional(key) ?: blockedAt(5, "bảng không có dịch vụ $RUNNING, cần $key để đối chiếu trạng thái với API")
         }
-        val active = directory.map { it.id }.filter { EdgeSystemSpec.runtime(response, it, countField, statusField)?.status == running }
-        assertEquals(emptyList<String>(), active, "Bước 5: API có dịch vụ đang chạy nhưng bảng không có dòng $RUNNING")
-        blockedAt(5, "cần ít nhất một dịch vụ đang chạy")
+        val statuses = directory.associate { it.id to EdgeSystemSpec.status(response, it.id, statusField) }
+        assertEquals(emptySet<String>(), statuses.filterValues { it == running }.keys,
+            "Bước 5: API có dịch vụ đang chạy nhưng bảng không có dòng $RUNNING")
+        val unread = statuses.filterValues { it == null }.keys
+        if (unread.isNotEmpty()) blockedAt(5, "không đọc được trạng thái của $unread trong API, kiểm lại tên trường ở $EDGE_STATUS_KEY")
+        blockedAt(5, "cần ít nhất một dịch vụ đang chạy. API trả ${statuses.values.toSet()}, nếu có giá trị nghĩa là đang chạy thì kiểm lại $EDGE_RUNNING_KEY")
     }
 
     @Test
@@ -226,6 +228,8 @@ class PaletteUxUiTest : EventUxUiSupport() {
         private const val RESTART = "Restart"
         private const val VIEW_ICON = "lucide-eye"
         private const val SETTINGS_ICON = "lucide-settings"
+        private const val EDGE_STATUS_KEY = "SF_EDGE_STATUS_FIELD"
+        private const val EDGE_RUNNING_KEY = "SF_EDGE_RUNNING_VALUE"
         private const val NEXT_PAGE_KEY = "SF_CAM_NEXT_PAGE_EN"
     }
 }

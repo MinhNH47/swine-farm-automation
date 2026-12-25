@@ -11,7 +11,6 @@ import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
-import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -23,6 +22,27 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+/** Số chưa đọc trước khi publish: [count] của API, [shown] là chữ trên chuông đã bỏ dấu phẩy. */
+data class UnreadBadge(val count: Int, val shown: String) {
+    /**
+     * Các chữ đúng trên chuông sau khi có thêm một event. Chưa biết mức rút gọn nên suy từ [shown]:
+     * số n có thể thành n + 1, hoặc thành "n+", "(n + 1)+" khi vừa chạm mức. Giữ nguyên n là lỗi.
+     */
+    fun afterOneMore(): Set<String> {
+        if (isAbbreviated(shown)) return setOf(shown)
+        val number = shown.toInt()
+        return setOf("${number + 1}", "$number+", "${number + 1}+") - "0+"
+    }
+
+    companion object {
+        fun isAbbreviated(text: String): Boolean = text.endsWith('+')
+
+        /** true khi [shown] là cách hiện của [count], kể cả dạng rút gọn "n+" với n không lớn hơn [count]. */
+        fun fits(shown: String?, count: Int): Boolean = shown == count.toString() ||
+            shown != null && isAbbreviated(shown) && (shown.trimEnd('+').toIntOrNull() ?: Int.MAX_VALUE) <= count
+    }
+}
 
 abstract class EventUxUiSupport : AppTest() {
     protected val layout = LayoutPage()
@@ -50,8 +70,10 @@ abstract class EventUxUiSupport : AppTest() {
         )
     }
 
-    protected fun assertBadge(step: Int, expected: Int) {
-        assertTrue(layout.waitUntil(LIVE_MS) { unreadDisplay() == expected }, "Bước $step: chuông chưa hiện số $expected")
+    protected fun assertBadge(step: Int, expected: Int) = assertBadge(step, setOf(expected.toString()))
+
+    protected fun assertBadge(step: Int, expected: Set<String>) {
+        assertTrue(layout.waitUntil(LIVE_MS) { shownUnread() in expected }, "Bước $step: chuông chưa hiện số trong $expected")
         val badge = bell.badge()
         assertNotNull(badge, "Bước $step: thiếu badge")
         assertAll("Bước $step",
@@ -62,31 +84,37 @@ abstract class EventUxUiSupport : AppTest() {
     }
 
     /**
-     * Số trên chuông trước khi publish. Chờ tối đa [LIVE_MS] tới khi bằng count của API, vì ngay sau khi mở trang
+     * Số trên chuông trước khi publish. Chờ tối đa [LIVE_MS] tới khi khớp count của API, vì ngay sau khi mở trang
      * chuông trống có thể chỉ là web chưa tải xong số.
      */
-    protected fun unreadBeforePublish(step: Int, api: EventApiClient): Int {
+    protected fun unreadBeforePublish(step: Int, api: EventApiClient): UnreadBadge {
         assertTrue(layout.waitForBell(), "Bước $step: không thấy chuông")
         val response = api.unreadCount()
         assertEquals(200, response.status, "Bước $step: GET /api/events/unread-count")
         val count = EventResponseSpec.count(response)
-        layout.waitUntil(LIVE_MS) { unreadDisplay() == count }
-        if (layout.bellBadgeText()?.endsWith('+') == true) {
-            blockedAt(step, "cần số chưa đọc đủ nhỏ để chuông không rút gọn bằng dấu +")
-        }
-        val shown = unreadDisplay()
+        assertNotNull(count, "Bước $step: API thiếu count")
+        layout.waitUntil(LIVE_MS) { UnreadBadge.fits(shownUnread(), count) }
+        val shown = shownUnread()
         assertNotNull(shown, "Bước $step: không đọc được số chưa đọc trên chuông")
-        return shown
+        return UnreadBadge(count, shown)
     }
 
-    protected fun unreadDisplay(): Int? {
-        val text = layout.bellBadgeText()
-        return when {
-            text == null && !bell.hasBadge() -> 0
-            text == null -> null
-            else -> text.replace(",", "").toIntOrNull()
-        }
+    /**
+     * Sau khi publish một event: true khi chuông đang rút gọn bằng dấu "+". Chữ rút gọn không cho biết số đã tăng,
+     * nên lúc đó đòi count của API tăng đúng 1 và chữ trên chuông khớp count.
+     */
+    protected fun abbreviatedAfterOneMore(step: Int, before: UnreadBadge, api: EventApiClient): Boolean {
+        val shown = shownUnread()
+        if (shown == null || !UnreadBadge.isAbbreviated(shown)) return false
+        val expected = before.count + 1
+        assertTrue(layout.waitUntil(LIVE_MS) { EventResponseSpec.count(api.unreadCount()) == expected },
+            "Bước $step: API unread-count chưa tăng từ ${before.count} lên $expected")
+        assertTrue(UnreadBadge.fits(shown, expected), "Bước $step: chuông hiện $shown không khớp $expected của API")
+        return true
     }
+
+    /** Chữ số trên chuông đã bỏ dấu phẩy; "0" khi không có ô số, null khi có ô nhưng không đọc được số. */
+    protected fun shownUnread(): String? = layout.bellBadgeText()?.replace(",", "") ?: if (bell.hasBadge()) null else "0"
 
     protected fun assertNoBadge(step: Int, panelOpen: Boolean? = null) {
         assertTrue(layout.waitUntil(LIVE_MS) { layout.isBellVisible() && !bell.hasBadge() &&
@@ -162,6 +190,7 @@ abstract class EventUxUiSupport : AppTest() {
         const val HIGH = "High"
         const val CRITICAL = "Critical"
         const val LOW = "Low"
+        const val ABBREVIATED = "cần số chưa đọc đủ nhỏ để chuông không rút gọn bằng dấu +"
         const val LIVE_MS = 5_000
         const val WATCH_MS = 10_000
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")

@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.blockedAt
 import com.nextrobotics.swinefarm.tests.support.near
 import com.nextrobotics.swinefarm.tests.support.sameBox
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,9 +38,10 @@ class BellUxUiTest : EventUxUiSupport() {
         requireIsolatedFeed()
         loginAs()
         EventApiClient(tokenOf()).use { api ->
-            val expected = unreadBeforePublish(1, api) + 1
+            val before = unreadBeforePublish(1, api)
             publish(1, fixture("chuong"))
-            assertBadge(2, expected)
+            assertBadge(2, before.afterOneMore())
+            val abbreviated = abbreviatedAfterOneMore(2, before, api)
             val header = layout.headerBox()
             val button = layout.bellBox()
             val icon = bell.iconBox()
@@ -51,7 +53,8 @@ class BellUxUiTest : EventUxUiSupport() {
                     badge.y + badge.height / 2 <= icon.y + icon.height / 2, "Badge ở góc trên bên phải icon") },
             )
             assertColor(BellPanel.ICON_COLOR, bell.iconColor(), "Bước 3: màu icon chuông")
-            assertCount(5, expected, api.unreadCount())
+            if (abbreviated) blockedAt(5, ABBREVIATED)
+            assertCount(5, before.shown.toInt() + 1, api.unreadCount())
         }
     }
 
@@ -411,10 +414,11 @@ class BellUxUiTest : EventUxUiSupport() {
             assertTrue(layout.waitUntil(LIVE_MS) {
                 apiCalls().any { it.method == "GET" && it.path == BellPanel.STREAM_PATH && it.type == "eventsource" && it.status == 200 }
             }, "Bước 3: thiếu kết nối SSE thành công")
-            val initial = unreadBeforePublish(4, api)
+            val before = unreadBeforePublish(4, api)
             clearNetwork()
             val first = fixture("realtime 1")
-            publishAndObserve(5, 6, first) { unreadDisplay() == initial + 1 }
+            publishAndObserve(5, 6, first) { shownUnread() in before.afterOneMore() }
+            val abbreviated = abbreviatedAfterOneMore(6, before, api)
             bell.toggle()
             assertPanelRows(7, first)
             waitBetweenEvents(8, DISTINCT_TS_MS)
@@ -428,6 +432,7 @@ class BellUxUiTest : EventUxUiSupport() {
             )
             assertEquals(listOf(second.detectedObject, first.detectedObject), recent(10, api).take(2).map(EventResponseSpec::title),
                 "Bước 10: thứ tự event API")
+            if (abbreviated) blockedAt(6, ABBREVIATED)
         }
     }
 
@@ -438,10 +443,11 @@ class BellUxUiTest : EventUxUiSupport() {
         requireIsolatedFeed()
         loginAs()
         EventApiClient(tokenOf()).use { api ->
-            val expected = unreadBeforePublish(1, api) + 1
+            val before = unreadBeforePublish(1, api)
             publish(1, fixture("ve 0"))
-            assertSameBadges(2, expected)
-            assertBadge(2, expected)
+            assertSameBadges(2, before.afterOneMore())
+            assertBadge(2, before.afterOneMore())
+            abbreviatedAfterOneMore(2, before, api)
             bell.toggle()
             assertNoBadge(3, panelOpen = true)
             assertNoSidebarBadge(3)
@@ -463,10 +469,10 @@ class BellUxUiTest : EventUxUiSupport() {
     }
 
     /** Đọc hai ô trong cùng một lần chờ để không so số cũ của ô này với số mới của ô kia. */
-    private fun assertSameBadges(step: Int, expected: Int) {
+    private fun assertSameBadges(step: Int, expected: Set<String>) {
         assertTrue(navBar.waitUntil(LIVE_MS) {
-            unreadDisplay() == expected && navBar.menuItemBadgeText(EVENTS_MENU) == layout.bellBadgeText()
-        }, "Bước $step: chuông và ô số cạnh AI Events phải cùng hiện $expected")
+            shownUnread() in expected && navBar.menuItemBadgeText(EVENTS_MENU) == layout.bellBadgeText()
+        }, "Bước $step: chuông và ô số cạnh AI Events phải cùng hiện một số trong $expected")
         val colors = navBar.menuItemBadgeText(EVENTS_MENU)?.let { navBar.menuItemBadgeColors(EVENTS_MENU, it) }
         assertAll("Bước $step",
             { assertColor(BellPanel.BADGE_BACKGROUND, colors?.second, "Nền ô số cạnh AI Events") },

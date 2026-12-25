@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.common.BellPanel
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -136,7 +137,11 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 3
         val headerBefore = layout.headerBox()
-        val scrolled = layout.scrollContentToBottom()
+        // Tiêu đề hiện trước các khối; cuộn khi trang chưa đủ dài sẽ được 0 px
+        val dashboard = DashboardPage()
+        dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }
+        var scrolled = 0.0
+        layout.waitUntil { scrolled = layout.scrollContentToBottom(); scrolled > 0 }
         val sidebarAfter = navBar.sidebarBox()
         val headerAfter = layout.headerBox()
         assertAll(

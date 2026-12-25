@@ -39,9 +39,9 @@ abstract class EventsTestSupport : AppTest() {
         fixtures.close()
     }
 
-    protected fun openList(step: Int, role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
+    protected fun openList(step: Int, role: Role = Role.SYSTEM_ADMIN) {
         checkRole(step, role)
-        loginAs(role, waitForSidebar = !mobile)
+        loginAs(role)
         events.open()
         assertTrue(events.waitForPath(EventsPage.PATH, 10_000) && events.heading(), "Bước $step: mở danh sách AI Events")
     }

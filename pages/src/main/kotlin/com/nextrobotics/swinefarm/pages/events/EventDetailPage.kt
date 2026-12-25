@@ -237,44 +237,6 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun contentFitsViewport(): Boolean = page.evaluate(
-        """() => {
-            const source = document.querySelector('.aspect-video');
-            if (!source) return false;
-            const containers = [source, ...[...document.querySelectorAll('h3')].map(e => e.parentElement)];
-            const rects = containers.map(e => e.getBoundingClientRect());
-            if (rects.some(r => r.width <= 0 || r.left < -1 || r.right > innerWidth + 1)) return false;
-            return containers.every(box => [...box.querySelectorAll('p, h3, span, button')].every(e => {
-                const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
-                return !r.width || (r.left >= b.left - 1 && r.right <= b.right + 1);
-            }));
-        }""",
-    ) == true
-
-    fun textDoesNotOverlap(): Boolean = page.evaluate(
-        """() => {
-            const panels = [...document.querySelectorAll('h3')].map(heading => heading.parentElement);
-            if (panels.length < 3) return false;
-            const rectangles = [];
-            for (const panel of new Set(panels)) {
-                const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
-                while (walker.nextNode()) {
-                    const node = walker.currentNode;
-                    if (!node.textContent.trim() || getComputedStyle(node.parentElement).visibility === 'hidden') continue;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    for (const rect of range.getClientRects()) {
-                        if (rect.width > 0 && rect.height > 0) rectangles.push(rect);
-                    }
-                }
-            }
-            return rectangles.length > 0 && rectangles.every((a, index) =>
-                rectangles.slice(index + 1).every(b =>
-                    Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 2 ||
-                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 2));
-        }""",
-    ) == true
-
     private fun Locator.visibleText(): String? = if (isVisible) innerText().trim() else null
 
     private fun evidence(): Locator = page.locator(".aspect-video").first()

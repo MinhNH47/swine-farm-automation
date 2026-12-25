@@ -101,20 +101,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun summaryValues(): List<String> = summaryHeadings().allInnerTexts().map(String::trim)
 
-    fun summaryLabelsFit(): Boolean = summaryHeadings().evaluateAll(
-        """headings => headings.length === 4 && headings.every(value => {
-            const box = value.closest('[class*=rounded]') || value.parentElement;
-            const label = [...box.querySelectorAll('p,span')].find(e => e !== value && !e.children.length && /[A-Za-zÀ-ỹ]/.test(e.innerText));
-            if (!label) return false;
-            const b = box.getBoundingClientRect(), v = value.getBoundingClientRect();
-            const range = document.createRange(); range.selectNodeContents(label);
-            const rects = [...range.getClientRects()].filter(r => r.width && r.height);
-            return rects.length > 0 && rects.every(r => r.left >= b.left - 1 && r.right <= b.right + 1 &&
-                r.top >= b.top - 1 && r.bottom <= b.bottom + 1 &&
-                (r.bottom <= v.top + 1 || r.top >= v.bottom - 1 || r.right <= v.left + 1 || r.left >= v.right - 1));
-        })""",
-    ) == true
-
     private fun summaryHeadings(): Locator = page.getByRole(AriaRole.HEADING)
         .filter(Locator.FilterOptions().setHasText(SUMMARY_VALUE)).filter(Locator.FilterOptions().setVisible(true))
 
@@ -612,8 +598,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         }""",
     ) == true
 
-    fun tapResolved(marker: String) = button(rowForDetection(marker), RESOLVED).tap()
-    fun tapEventCode(marker: String) = codeLink(rowForDetection(marker)).tap()
 
     private fun table(): Locator = page.getByRole(AriaRole.TABLE).first()
 

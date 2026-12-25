@@ -50,10 +50,6 @@ class EventBellPage(private val tab: Page? = null) : BasePage(tab) {
     fun hasDetection(detection: String): Boolean =
         panel().getByText(detection, Locator.GetByTextOptions().setExact(true)).first().isVisible
 
-    fun fitsHorizontally(): Boolean = panel().isVisible && panel().evaluate(
-        "e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }",
-    ) == true
-
     fun isOpen(): Boolean = panel().isVisible
 
     fun eventTime(detection: String): RenderedEventTime? =

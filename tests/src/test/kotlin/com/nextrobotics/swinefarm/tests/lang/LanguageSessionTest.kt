@@ -111,38 +111,43 @@ class LanguageSessionTest : LanguageTest() {
     @Test
     @Tag("TCLANG_003")
     @Tag("EdgeCase")
-    @DisplayName("TCLANG_003 Chuyển EN và VI liên tiếp trên AI Events")
+    @DisplayName("TCLANG_003 Bấm nhanh EN và VI hai lượt, giao diện và giá trị lưu theo lần bấm cuối")
     fun TCLANG_003() {
         loginAs()
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
         eventsIn(1, vi = false)
         assertTrue(events.waitForRows(), "Bước 1: bảng đã tải trước khi ghi Network")
         val initialConsoleIssues = consoleIssueCount()
-        clearNetwork()
         val document = layout.documentIdentity()
 
-        // 20 lần xen kẽ và kết thúc VI yêu cầu lần đầu là EN.
-        navBar.observeSimultaneousLanguageSelection()
-        repeat(20) { navBar.clickLanguage(if (it % 2 == 0) EN else VI) }
-        eventsIn(2, vi = true)
-        assertEquals(NavBarPage.MENU_VI, navBar.menuNames(), "Bước 2: 12 tên ở sidebar đều sang VI")
-        assertTrue(events.hasSelectedFilter(ALL_SEVERITY_VI) && events.hasSelectedFilter(ALL_STATUS_VI) &&
-            !events.hasSelectedFilter(ALL_SEVERITY_EN), "Bước 2: bộ lọc ở VI và mất nhãn EN")
-        assertEquals(document, layout.documentIdentity(), "Bước 2: giữ document sau 20 lượt bấm")
+        toggleRapidly(first = EN, last = VI)
+        eventsScreenIn(2, vi = true)
+        assertEquals(document, layout.documentIdentity(), "Bước 2: trang không tải lại sau 20 lần bấm")
         switchColors(3, vi = true)
-        assertFalse(navBar.sawSimultaneousLanguageSelection(), "Bước 3: không ghi nhận cả hai nút cùng nền xanh")
+        assertFalse(navBar.sawSimultaneousLanguageSelection(), "Bước 3: không có lúc nào cả hai nút cùng nền xanh")
         assertNoLanguageCalls(4)
         assertEquals("vi", loginPage.languageStorage(), "Bước 5: cpf_lang là vi")
-
         events.reload()
-        eventsIn(6, vi = true)
-        val afterReloadIssues = consoleIssueCount()
-        switchToEnglish(7)
-        eventsIn(7, vi = false)
-        assertTrue(events.hasSelectedFilter(ALL_SEVERITY_EN), "Bước 7: bộ lọc trở lại EN")
+        eventsScreenIn(6, vi = true)
+        assertTrue(events.waitForRows(), "Bước 6: bảng đã tải lại")
+        val firstRoundIssues = consoleIssueCount()
+
+        val reloaded = layout.documentIdentity()
+        toggleRapidly(first = VI, last = EN)
+        eventsScreenIn(7, vi = false)
+        assertEquals(reloaded, layout.documentIdentity(), "Bước 7: trang không tải lại sau 20 lần bấm")
+        switchColors(8, vi = false)
+        assertFalse(navBar.sawSimultaneousLanguageSelection(), "Bước 8: không có lúc nào cả hai nút cùng nền xanh")
+        assertNoLanguageCalls(9)
+        assertEquals("en", loginPage.languageStorage(), "Bước 9: cpf_lang là en")
+        events.reload()
+        eventsScreenIn(10, vi = false)
+        assertTrue(events.waitForRows(), "Bước 10: bảng đã tải lại")
+        val secondRoundIssues = consoleIssueCount()
         assertAll(
-            { assertEquals(0, initialConsoleIssues, "Bước 1: Console không lỗi đỏ tại mốc bắt đầu") },
-            { assertEquals(0, afterReloadIssues, "Bước 6: Console không lỗi sau chuyển ngôn ngữ và F5") },
+            { assertEquals(0, initialConsoleIssues, "Bước 1: Console chưa có lỗi đỏ") },
+            { assertEquals(0, firstRoundIssues, "Bước 6: Console không có lỗi đỏ ở lượt 1 và sau F5") },
+            { assertEquals(0, secondRoundIssues, "Bước 10: Console không có lỗi đỏ ở lượt 2 và sau F5") },
         )
     }
 
@@ -166,11 +171,12 @@ class LanguageSessionTest : LanguageTest() {
         loginIn(2, vi = true)
         assertTrue(loginPage.loginAndWait(credentials), "Bước 3: đăng nhập Operator trên cùng hồ sơ")
         assertTrue(navBar.waitForSidebar(), "Bước 3: sidebar đã tải")
-        selected(3, vi = true)
+        sidebarIn(3, vi = true)
         assertAll(
             { assertTrue(navBar.waitUntil(TIMEOUT) { navBar.accountCard().fullName == operatorName },
                 "Bước 3: thẻ có họ tên của tài khoản Operator") },
             { assertEquals(OPERATOR_VI, navBar.accountCard().role, "Bước 3: thẻ có tên nhóm quyền ở VI") },
+            { assertFalse(sidebarShowsRole(OPERATOR_EN, operatorName), "Bước 3: không hiện tên nhóm quyền tiếng Anh") },
         )
         assertEquals("vi", loginPage.languageStorage(), "Bước 4: cpf_lang còn vi")
 
@@ -184,7 +190,7 @@ class LanguageSessionTest : LanguageTest() {
         sidebarIn(6, vi = false, on = secondSidebar)
         assertDefaultStorage(7, secondLogin)
         navBar.switchLanguage(EN)
-        selected(8, vi = false)
+        sidebarIn(8, vi = false)
         sidebarIn(8, vi = false, on = secondSidebar)
         assertDefaultStorage(8, secondLogin)
     }
@@ -215,7 +221,9 @@ class LanguageSessionTest : LanguageTest() {
 
         openNewTab()
         layout.navigate(NavBarPage.KNOWN_PATHS.getValue(NavBarPage.WALL_MENU_EN))
-        assertTrue(layout.waitUntil(TIMEOUT) { layout.isHeadingVisible(NavBarPage.WALL_MENU_VI) }, "Bước 5: tab mới mở Camera Wall ở VI")
+        assertTrue(layout.waitUntil(TIMEOUT) {
+            layout.currentPath() == NavBarPage.KNOWN_PATHS[NavBarPage.WALL_MENU_EN] && layout.isHeadingVisible(NavBarPage.WALL_MENU_VI)
+        }, "Bước 5: tab mới mở thẳng Camera Wall ở VI")
         sidebarIn(5, vi = true)
 
         restartChromiumProfile()
@@ -228,6 +236,7 @@ class LanguageSessionTest : LanguageTest() {
         dashboardIn(7, vi = false)
         layout.reload()
         dashboardIn(8, vi = false)
+        sidebarIn(8, vi = false)
         assertEquals("en", loginPage.languageStorage(), "Bước 9: cpf_lang là en")
     }
 
@@ -299,7 +308,7 @@ class LanguageSessionTest : LanguageTest() {
         events.reload()
         eventsIn(3, vi = true)
         assertTrue(events.hasSelectedFilter(ALL_SEVERITY_VI), "Bước 3: bộ lọc vẫn VI sau F5")
-        selected(3, vi = true)
+        sidebarIn(3, vi = true)
         navBar.clickMenu(NavBarPage.MENU_VI.first())
         dashboardIn(4, vi = true)
         switchToEnglish(5)
@@ -307,7 +316,7 @@ class LanguageSessionTest : LanguageTest() {
         switchToTab(0)
         assertTrue(layout.waitUntil(CROSS_TAB_TIMEOUT) { layout.contentHasText(DASH_EN) }, "Bước 6: tab A tự trở lại EN")
         assertEquals(tabA, layout.documentIdentity(), "Bước 6: tab A không reload")
-        selected(6, vi = false)
+        sidebarIn(6, vi = false)
         assertEquals("en", loginPage.languageStorage(), "Bước 7: hai tab chia sẻ cpf_lang = en")
     }
 
@@ -338,6 +347,7 @@ class LanguageSessionTest : LanguageTest() {
             val title = if (menu == NavBarPage.EVENTS_MENU_EN) EVENTS_EN else menu
             assertTrue(app.waitUntil(TIMEOUT) { app.isHeadingVisible(title) }, "Bước 6: $menu mở ở EN")
             assertEquals(NavBarPage.KNOWN_PATHS[menu], app.currentPath(), "Bước 6: đúng đường dẫn $menu")
+            sidebarIn(6, vi = false, on = nav)
             assertDefaultStorage(6, login)
         }
     }
@@ -418,6 +428,30 @@ class LanguageSessionTest : LanguageTest() {
         loginIn(7, vi = false)
     }
 
+    /** Bấm xen kẽ 20 lần. Network và Console chỉ còn phần phát sinh từ lần bấm đầu. */
+    private fun toggleRapidly(first: String, last: String) {
+        clearNetwork()
+        navBar.observeSimultaneousLanguageSelection()
+        repeat(RAPID_CLICKS) { navBar.clickLanguage(if (it % 2 == 0) first else last) }
+    }
+
+    private fun eventsScreenIn(step: Int, vi: Boolean) {
+        eventsIn(step, vi)
+        sidebarIn(step, vi)
+        val labels = if (vi) NavBarPage.MENU_VI else NavBarPage.MENU_EN
+        assertTrue(navBar.waitUntil(TIMEOUT) { navBar.menuNames() == labels }, "Bước $step: đủ 12 mục sidebar cùng một ngôn ngữ")
+        val filters = listOf(ALL_SEVERITY_VI to ALL_SEVERITY_EN, ALL_STATUS_VI to ALL_STATUS_EN)
+        assertTrue(events.waitUntil(TIMEOUT) {
+            filters.all { (viLabel, enLabel) ->
+                events.hasSelectedFilter(if (vi) viLabel else enLabel) && !events.hasSelectedFilter(if (vi) enLabel else viLabel)
+            }
+        }, "Bước $step: hai bộ lọc cùng một ngôn ngữ")
+    }
+
+    /** Bỏ họ tên trước khi tìm, vì tên tài khoản test có thể chứa tên nhóm quyền. */
+    private fun sidebarShowsRole(role: String, fullName: String): Boolean =
+        navBar.sidebarText().replace(fullName, "").contains(role)
+
     private fun verifyDetail(step: Int, detail: EventDetailPage, path: String, code: String) {
         assertTrue(detail.waitUntil(TIMEOUT) { detail.isInformationVisible(vietnamese = true) && detail.isEventHeadingVisible(code) },
             "Bước $step: trang chi tiết đúng event và có khối Thông tin sự kiện")
@@ -457,11 +491,11 @@ class LanguageSessionTest : LanguageTest() {
     }
 
     @Test
-    @Tag("TCLANG_025")
+    @Tag("TCLANG_021")
     @Tag("HappyCase")
     @UiLanguage("en")
-    @DisplayName("TCLANG_025 Chuyển tên nhóm quyền Farm Manager và Pigpro giữa tiếng Anh và tiếng Việt")
-    fun TCLANG_025() {
+    @DisplayName("TCLANG_021 Chuyển tên nhóm quyền Farm Manager và Pigpro giữa tiếng Anh và tiếng Việt")
+    fun TCLANG_021() {
         val manager = credentialsOf(Role.FARM_MANAGER)
         val pigpro = credentialsOf(Role.PIGPRO)
         loginPage.open()
@@ -501,7 +535,7 @@ class LanguageSessionTest : LanguageTest() {
 
         val managerName = openCard(1, Role.FARM_MANAGER, MANAGER_EN)
         verifyVietnamese(2, managerName, MANAGER_VI)
-        assertFalse(navBar.sidebarText().contains(MANAGER_EN), "Bước 3: không còn nhãn nhóm quyền tiếng Anh")
+        assertFalse(sidebarShowsRole(MANAGER_EN, managerName), "Bước 3: không còn nhãn nhóm quyền tiếng Anh")
         val directory = userDirectory(browserToken(4))
         fun verifyRole(username: String, label: String): String {
             val account = directory.find(username)
@@ -524,9 +558,11 @@ class LanguageSessionTest : LanguageTest() {
         private const val MANAGER_VI = "Quản lý trại"
         private const val PIGPRO_LABEL = "Pigpro"
         private const val OPERATOR_ROLE_KEY = "operator"
+        private const val OPERATOR_EN = "Operator"
         private const val OPERATOR_VI = "Nhân viên vận hành"
         private const val VI_LOCALE = "vi-VN"
         private const val INVALID_LOCALE = "fr"
+        private const val RAPID_CLICKS = 20
         private const val CROSS_TAB_TIMEOUT = 1_500L
         private val FETCH_TYPES = setOf("fetch", "xhr")
         private val DETAIL_PATH = Regex("""/events/[^/]+""")

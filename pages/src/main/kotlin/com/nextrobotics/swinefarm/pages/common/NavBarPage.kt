@@ -63,20 +63,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             "el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > 1 && b.left < innerWidth; }",
         ) == true
 
-    fun tapLanguage(code: String) = languageButton(code).tap()
-
-    fun tapLogout() = logoutButton().tap()
-
-    fun scrollToAccountCard() = accountCardBlock().scrollIntoViewIfNeeded()
-
-    fun isAccountCardInViewport(): Boolean = accountCardBlock().evaluate(
-        """e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1 &&
-                r.top >= -1 && r.bottom <= innerHeight + 1;
-        }""",
-    ) == true
-
     fun menuIconShapes(): List<String> = menuLinks().evaluateAll(
         """links => links.map(link => link.querySelector('svg')?.innerHTML || link.querySelector('img')?.getAttribute('src') || '')""",
     ).let { (it as List<*>).filterIsInstance<String>() }

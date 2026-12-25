@@ -87,8 +87,6 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         if (touch) bell().tap() else bell().click()
     }
 
-    fun isMobileMenuVisible(): Boolean = mobileMenu().isVisible
-
     fun bellBox(): BoundingBox? = boxOf(bell())
 
     fun isBellVisible(): Boolean = bell().isVisible
@@ -256,22 +254,8 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun visibleControlTextFits(): Boolean = content().locator("button:visible, [role=tab]:visible, h1:visible, h2:visible, h3:visible")
-        .evaluateAll(CONTROL_TEXT_FITS) == true
-
     fun viewportMatches(width: Int, height: Int): Boolean =
         page.evaluate("([w,h]) => innerWidth === w && innerHeight === h", listOf(width, height)) == true
-
-    fun visibleHeadingFits(label: String): Boolean {
-        val heading = content().getByRole(AriaRole.HEADING, Locator.GetByRoleOptions().setName(label).setExact(true))
-        if (!heading.isVisible) return false
-        heading.scrollIntoViewIfNeeded()
-        return heading.evaluate(HEADING_ON_SCREEN) == true
-    }
-
-    fun filterAndActionLayoutFits(): Boolean =
-        content().locator("button:visible, select:visible, [role=tab]:visible")
-            .evaluateAll(ACTION_LAYOUT_FITS) == true
 
     fun dataRowCount(): Int = content().getByRole(AriaRole.ROW)
         .filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL))).count()
@@ -417,36 +401,6 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         const val HEADER_BG = "#FFFFFF"
         const val HEADER_BORDER = "#E5E7EB"
         private val EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
-        private const val HEADING_ON_SCREEN = """e => {
-            const range = document.createRange(); range.selectNodeContents(e);
-            const rects = [...range.getClientRects()].filter(r => r.width && r.height);
-            return rects.length > 0 && rects.every(r => r.left >= -1 && r.right <= innerWidth + 1 &&
-                r.top >= -1 && r.bottom <= innerHeight + 1);
-        }"""
-        private const val ACTION_LAYOUT_FITS = """elements => {
-            const controls = elements.filter(e => !e.closest('table'));
-            const box = e => e.getBoundingClientRect();
-            const overlap = (a,b) => Math.min(a.right,b.right) - Math.max(a.left,b.left) > 1 &&
-                Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 1;
-            return controls.every((e,i) => {
-                const r = box(e);
-                if (r.width <= 0 || r.height <= 0 || r.left < -1 || r.right > innerWidth + 1) return false;
-                if (e.tagName === 'SELECT' && e.selectedOptions.length > 0) {
-                    const chosen = e.selectedOptions[0].label;
-                    const canvas = document.createElement('canvas').getContext('2d');
-                    const css = getComputedStyle(e);
-                    canvas.font = css.font;
-                    if (canvas.measureText(chosen).width > e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 8) return false;
-                }
-                return controls.slice(i+1).every(other => e.contains(other) || other.contains(e) || !overlap(r, box(other)));
-            });
-        }"""
-        private const val CONTROL_TEXT_FITS = """elements => elements.every(e => {
-            const box = e.getBoundingClientRect();
-            const r = document.createRange(); r.selectNodeContents(e);
-            return [...r.getClientRects()].filter(t => t.width > 0 && t.height > 0).every(t =>
-                t.left >= box.left - 1 && t.right <= box.right + 1 && t.top >= box.top - 1 && t.bottom <= box.bottom + 1);
-        })"""
         private val UNDEFINED = Regex("""\bundefined\b""")
         private val TRANSLATION_KEY = Regex("""[a-z][a-zA-Z0-9_]*\.[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*""")
         private val NOT_FOUND = Pattern.compile("\\b404\\b|page not found|không tìm thấy trang", Pattern.CASE_INSENSITIVE)

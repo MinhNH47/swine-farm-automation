@@ -141,6 +141,7 @@ class LayoutUxUiTest : AppTest() {
         val headerAfter = layout.headerBox()
         assertAll(
             "Bước 3",
+            { assertTrue(scrolled > 0) { "Vùng nội dung không cuộn được" } },
             { assertTrue(sameBox(sidebar, sidebarAfter)) { "Sidebar dịch chuyển khi cuộn $scrolled px: $sidebar → $sidebarAfter" } },
             { assertTrue(sameBox(headerBefore, headerAfter)) { "Header dịch chuyển khi cuộn $scrolled px: $headerBefore → $headerAfter" } },
             { assertFalse(layout.hasHorizontalOverflow()) { "Có thanh cuộn ngang" } },
@@ -542,6 +543,14 @@ class LayoutUxUiTest : AppTest() {
         // Bước 1
         val atDashboard = navBar.waitForPath("/")
         val hasUnread = layout.waitUntil(10_000) { (layout.bellBadgeText()?.firstOrNull() ?: '0') in '1'..'9' }
+        if (!hasUnread) {
+            val response = EventApiClient(tokenOf()).use { it.unreadCount() }
+            assertAll(
+                "Bước 1",
+                { assertEquals(200, response.status, "GET /api/events/unread-count") },
+                { assertEquals(0, EventResponseSpec.count(response), "API còn event chưa đọc nhưng chuông không hiện số") },
+            )
+        }
         assumeTrue(hasUnread) { "Bỏ qua: tài khoản System Admin chưa có AI Event chưa đọc (Pre-condition)" }
         assertTrue(atDashboard) { "Bước 1: Dashboard chưa mở; path: ${navBar.currentPath()}" }
 
@@ -778,6 +787,7 @@ class LayoutUxUiTest : AppTest() {
     fun TCUXUI_025() {
         val roles = listOf(Role.FARM_MANAGER to "Farm Manager", Role.PIGPRO to "Pigpro", Role.OPERATOR to "Operator")
         val accounts = roles.map { credentialsOf(it.first) }
+        val notice = EnvConfig.optional(NO_ACCESS_KEY)
         loginPage.openFresh()
         assertTrue(loginPage.initialStorageWasClear(), "Pre-condition: đã có khóa token hoặc ngôn ngữ")
         roles.zip(accounts).forEachIndexed { index, (role, credentials) ->
@@ -799,7 +809,7 @@ class LayoutUxUiTest : AppTest() {
             val problems = menu.flatMap { name ->
                 val visit = openFromSidebar(name, shellIssues)
                 listOfNotNull(visit.problem?.let { "$name: $it" },
-                    if (layout.showsAccessDenied()) "$name: báo không có quyền" else null)
+                    if (layout.showsAccessDenied() || notice != null && layout.contentHasText(notice)) "$name: báo không có quyền" else null)
             }
             assertAll("Bước " + (step + 1),
                 { assertTrue(problems.isEmpty(), problems.joinToString()) },
@@ -816,7 +826,6 @@ class LayoutUxUiTest : AppTest() {
         layout.navigate(UserManagementPage.PATH)
         assertTrue(navBar.waitForSidebar(10_000), "Bước 9: web chưa tải xong sau khi mở /users")
         assertFalse(users.waitUntil(5_000) { users.showsUserData() }, "Bước 9: còn bảng tài khoản hoặc nút Add User")
-        val notice = EnvConfig.optional(NO_ACCESS_KEY)
         if (notice != null) assertTrue(layout.waitUntil { layout.contentHasText(notice) }, "Bước 9: thiếu câu báo không có quyền")
 
         val response = EventApiClient(tokenOf(Role.OPERATOR)).use { it.unreadCount() }
@@ -824,7 +833,8 @@ class LayoutUxUiTest : AppTest() {
             { assertEquals(200, response.status, "GET /api/events/unread-count") },
             { assertTrue((EventResponseSpec.count(response) ?: -1) >= 0, "Body có count hợp lệ") },
         )
-        if (notice == null) blockedAt(9, "cần dev xác nhận $NO_ACCESS_KEY (cách báo không có quyền)")
+        if (notice == null) blockedAt(9, "cần dev xác nhận $NO_ACCESS_KEY (cách báo không có quyền). " +
+            "Bước 2, 5, 8 cũng chưa kết luận được phần không trang nào báo không có quyền")
     }
 
     @Test

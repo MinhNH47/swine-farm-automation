@@ -308,10 +308,10 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_041")
+    @Tag("TCDASH_037")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_041 Dòng đếm Live khi có đúng một event")
-    fun TCDASH_041() {
+    @DisplayName("TCDASH_037 Dòng đếm Live khi có đúng một event")
+    fun TCDASH_037() {
         gated(1, "SF_DASH_EMPTY_EVENTS", "Dev dựng môi trường riêng chưa có event, có ít nhất một camera rồi đặt lịch reset bước 7")
         mqtt(2, isolated = true)
         openDashboard()
@@ -343,7 +343,7 @@ class DashboardEventsTest : DashboardTestSupport() {
         } finally {
             val reset = awaitEmptyEventFixture(token, seed.detectedObject, sawSeed)
             if (!reset && assertionsCompleted) blocked(7, "Chưa xác nhận dev đã reset fixture về 0 event")
-            if (!reset) log.warn("TCDASH_041 bước 7: Dev cần tiếp tục reset fixture về 0 event")
+            if (!reset) log.warn("TCDASH_037 bước 7: Dev cần tiếp tục reset fixture về 0 event")
         }
     }
 
@@ -355,7 +355,7 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     private fun awaitEmptyEventFixture(initialToken: String, detection: String, seedAlreadySeen: Boolean): Boolean {
-        log.info("TCDASH_041 bước 7: Dev có thể reset fixture rỗng event")
+        log.info("TCDASH_037 bước 7: Dev có thể reset fixture rỗng event")
         var sawSeed = seedAlreadySeen
         var token = initialToken
         var nextPoll = 0L

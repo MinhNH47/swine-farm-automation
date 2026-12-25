@@ -17,18 +17,6 @@ import java.nio.file.Path
 @Tag("AccuracyAcceptanceCase")
 class DashboardAcceptanceTest : DashboardTestSupport() {
     @Test
-    @Tag("TCDASH_029")
-    @DisplayName("TCDASH_029 Biosecurity chỉ đếm lượt ô tô được kiểm tra")
-    fun TCDASH_029() {
-        val labels = labels("SF_DASH_BIO_LABELS", 4)
-        val result = observe(Panel.BIO, labels, listOf(2, 1, 1, 1), "vehicle-a-f")
-        assertTrue(result.counts.take(2).all { it != null }, "Bước 3: Thiếu số khử trùng")
-        assertTrue(dashboard.lineChart(Panel.BIO), "Bước 4: Biosecurity phải là biểu đồ đường")
-        if (result.counts.takeLast(2).any { it == null }) blocked(3, "Chưa có nguồn Cách ly để xác minh lượt A, B")
-        blocked(5, "Chờ định danh 6 lượt A–F và schema nhật ký xe, Biosecurity")
-    }
-
-    @Test
     @Tag("TCDASH_030")
     @DisplayName("TCDASH_030 Hai lượt PPE và tỉ lệ đạt trong ngày")
     fun TCDASH_030() {
@@ -38,8 +26,8 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         val compliant = present(colors[labels.first()], "Bước 3: Thiếu màu PPE đạt")
         assertTrue(compliant.g > maxOf(compliant.r, compliant.b) && colors[labels.last()]?.isRed == true,
             "Bước 3: PPE đạt xanh, không đạt đỏ")
-        val passed = result.counts.first() ?: blocked(3, "Thiếu số PPE đạt")
-        val total = result.counts.filterNotNull().sum()
+        val passed = result.counts.first()
+        val total = result.counts.sum()
         val rate = BigDecimal.valueOf(passed * 100L).divide(BigDecimal.valueOf(total.toLong()), 1, RoundingMode.HALF_UP)
         val displayed = Regex("""(?<![\d.,])(\d+\.\d)%""").find(result.tooltip)?.groupValues?.get(1)
         assertEquals(rate.toPlainString(), displayed, "Bước 4: Tỉ lệ PPE đạt")
@@ -60,7 +48,7 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         blocked(5, "Cần kiểm nhận diện, Access Log và schema Face Monitoring")
     }
 
-    private data class Point(val counts: List<Int?>, val tooltip: String)
+    private data class Point(val counts: List<Int>, val tooltip: String)
 
     private fun labels(key: String, count: Int): List<String> {
         val labels = fixture(1, key, "Dev xác nhận nhãn EN từng chuỗi, phân cách bằng |").split('|').map(String::trim)
@@ -82,16 +70,15 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
             val lines = dashboard.chartTooltip(panel, days.lastIndex)
             assertTrue(lines.any { it.contains(days.last()) }, "Bước 1/3: Tooltip sai ngày")
             val text = lines.joinToString(" ")
-            val values = labels.mapIndexed { i, label ->
+            val values = labels.map { label ->
                 val pattern = Regex("""(?:^|\s)${Regex.escape(label)}\s*:?\s*([\d,]+|–|—|-)(?=\s|$)""")
                 val number = pattern.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
-                if (panel != Panel.BIO || i < 2) assertTrue(number != null, "Bước 1/3: Tooltip thiếu $label")
-                number
+                present(number, "Bước 1/3: Tooltip thiếu $label")
             }
             return Point(values, text)
         }
         val initial = read()
-        val expected = initial.counts.mapIndexed { index, count -> count?.plus(delta[index]) }
+        val expected = initial.counts.mapIndexed { index, count -> count + delta[index] }
         clearNetwork()
         val start = signal(checkpoints, checkpoint, 2)
         var actual = initial

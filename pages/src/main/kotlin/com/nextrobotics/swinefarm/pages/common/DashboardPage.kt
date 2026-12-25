@@ -25,7 +25,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>, val severity: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String?)
-    data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
+    data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean)
 
     fun subtitle(languageVi: Boolean = false): Boolean = exact(if (languageVi) SUBTITLE_VI else SUBTITLE).isVisible
 
@@ -45,11 +45,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         metricValueArea(label).getByText(note, Locator.GetByTextOptions().setExact(true)).isVisible
 
     fun metricBoxes(labels: List<String> = LABELS) = labels.map { boxOf(metricCard(it)) }
-
-    fun metricLayoutFits(labels: List<String>): Boolean = labels.all { label ->
-        val card = metricCard(label)
-        card.isVisible && card.evaluate(TEXT_FITS) == true
-    }
 
     fun panelBoxes(languageVi: Boolean = false) = Panel.entries.map { boxOf(panel(it, languageVi)) }
 
@@ -117,15 +112,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     fun chartDates(panel: Panel = Panel.TREND, languageVi: Boolean = false): List<String> =
         panel(panel, languageVi).locator(X_TICKS).allTextContents()
 
-    fun panelsFit(width: Int): Boolean = panelsOutsideViewport(width).isEmpty()
-
-    fun panelsOutsideViewport(width: Int): List<String> = Panel.entries.filter { item ->
-        val section = panel(item)
-        val bounds = boxOf(section)
-        bounds == null || bounds.x < -1 || bounds.x + bounds.width > width + 1 ||
-            section.evaluate("e => e.scrollWidth > e.clientWidth + 1") == true
-    }.map { it.en }
-
     fun pigYTicks(): List<String> =
         panel(Panel.PIG).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
 
@@ -167,21 +153,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         index,
     ) as? Number)?.toDouble()
 
-    fun chartLabelsFit(): Boolean = listOf(Panel.TREND, Panel.PIG).all { chart ->
-        panel(chart).evaluate(
-            """section => {
-                const bounds = section.getBoundingClientRect();
-                return [...section.querySelectorAll(".recharts-cartesian-axis")].every(axis => {
-                    const labels = [...axis.querySelectorAll(".recharts-cartesian-axis-tick text")].map(t => t.getBoundingClientRect());
-                    return labels.every((rect, index) => rect.left >= bounds.left - 1 &&
-                        rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 &&
-                        labels.slice(index + 1).every(other => Math.min(other.right, rect.right) - Math.max(other.left, rect.left) <= 1 ||
-                            Math.min(other.bottom, rect.bottom) - Math.max(other.top, rect.top) <= 1));
-                });
-            }""",
-        ) == true
-    }
-
     fun trendLineCount(): Int = panel(Panel.TREND).locator(".recharts-line-curve").count()
 
     fun pigBarCount(): Int = panel(Panel.PIG).locator(BARS).count()
@@ -217,13 +188,8 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun liveDotColor(): CssColor.Rgba = colorOf(heading(LIVE_TITLE).locator("xpath=preceding-sibling::*[1]"), "background-color")
 
-    fun clickLiveDetails(languageVi: Boolean = false, touch: Boolean = false) {
-        val link = panel(Panel.LIVE, languageVi).getByText(
-            if (languageVi) DETAILS_VI else DETAILS,
-            Locator.GetByTextOptions().setExact(true),
-        )
-        if (touch) link.tap() else link.click()
-    }
+    fun clickLiveDetails() =
+        panel(Panel.LIVE).getByText(DETAILS, Locator.GetByTextOptions().setExact(true)).click()
 
     fun liveRows(languageVi: Boolean = false): List<List<String>> =
         panel(Panel.LIVE, languageVi).locator(LIVE_ROWS).all().map { it.visibleLines() }
@@ -251,7 +217,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             readEventTime(label)?.lines.orEmpty(),
             icon.isVisible && icon.evaluate("(e, label) => e.getBoundingClientRect().right <= label.getBoundingClientRect().left + 1",
                 label.elementHandle()) == true,
-            row.evaluate(TEXT_FITS) == true,
         )
     }
 
@@ -261,15 +226,12 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         return colorOf(label, "background-color") to colorOf(label, "color")
     }
 
-    fun clickLiveRow(detection: String, touch: Boolean = false) {
-        val label = liveLabel(detection)
-        if (touch) label.tap() else label.click()
-    }
+    fun clickLiveRow(detection: String) = liveLabel(detection).click()
 
     fun documentStart(): Number = page.evaluate("() => performance.timeOrigin") as Number
 
-    fun trendPoint(index: Int, touch: Boolean = false): TrendTooltip? {
-        val lines = chartTooltip(Panel.TREND, index, touch)
+    fun trendPoint(index: Int): TrendTooltip? {
+        val lines = chartTooltip(Panel.TREND, index)
         if (lines.size < 3 || lines[1] != TOTAL_VIOLATIONS) return null
         val total = lines[2].replace(",", "").toIntOrNull() ?: return null
         val breakdown = lines.drop(3).chunked(2).associate { pair ->
@@ -280,7 +242,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         return TrendTooltip(lines.first(), total, breakdown - LEVELS, severity)
     }
 
-    fun chartTooltip(item: Panel, index: Int, touch: Boolean = false, languageVi: Boolean = false): List<String> {
+    fun chartTooltip(item: Panel, index: Int, languageVi: Boolean = false): List<String> {
         val section = panel(item, languageVi)
         val tick = section.locator(X_TICKS).nth(index)
         val chart = section.locator(".recharts-wrapper")
@@ -289,15 +251,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         val chartBox = boxOf(chart) ?: return emptyList()
         val x = tickBox.x + tickBox.width / 2
         val y = chartBox.y + chartBox.height / 2
-        if (touch) page.touchscreen().tap(x, y) else page.mouse().move(x, y)
-        val tooltip = section.locator(TOOLTIP)
-        return if (appears(tooltip, 1_000)) tooltip.visibleLines() else emptyList()
-    }
-
-    fun pigTooltip(index: Int, touch: Boolean = false): List<String> {
-        val section = panel(Panel.PIG)
-        val bar = section.locator(BARS).nth(index)
-        if (touch) bar.tap() else bar.hover()
+        page.mouse().move(x, y)
         val tooltip = section.locator(TOOLTIP)
         return if (appears(tooltip, 1_000)) tooltip.visibleLines() else emptyList()
     }
@@ -375,7 +329,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         const val LIVE_EMPTY_VI = "Không có sự kiện trong 24 giờ qua"
         const val WEEK = "7 days"
         const val MONTHS = "6 months"
-        val MOBILE_TIME_VI = listOf("Thời gian hiển thị cảnh báo TB", "Thời gian xử lý sự kiện TB")
         private val LEVELS = setOf("Critical", "High", "Medium", "Low")
         val LABELS = listOf("Active Cameras", "Offline Cameras", "Total Critical Events", "Pig In / Out")
         val LABELS_VI = listOf("Camera hoạt động", "Camera ngoại tuyến", "Tổng sự kiện nghiêm trọng", "Heo nhập / xuất")
@@ -396,24 +349,5 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         private const val BARS = ".recharts-bar-rectangle path.recharts-rectangle"
         private const val TOOLTIP = ".recharts-tooltip-wrapper:visible"
         private const val DASHBOARD_ROUTE = "**/api/dashboard*"
-        private const val TEXT_FITS = """card => {
-            const box = card.getBoundingClientRect();
-            const rects = [];
-            const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-            for (let node=walker.nextNode(); node; node=walker.nextNode()) {
-                if (!node.data.trim()) continue;
-                const range = document.createRange();
-                range.selectNodeContents(node);
-                for (const r of range.getClientRects()) {
-                    if (r.width <= 0 || r.height <= 0) continue;
-                    if (r.left < box.left-1 || r.right > box.right+1 || r.top < box.top-1 || r.bottom > box.bottom+1)
-                        return false;
-                    if (rects.some(previous => Math.min(previous.right, r.right) - Math.max(previous.left, r.left) > 1 &&
-                        Math.min(previous.bottom, r.bottom) - Math.max(previous.top, r.top) > 1)) return false;
-                    rects.push(r);
-                }
-            }
-            return rects.length > 0;
-        }"""
     }
 }

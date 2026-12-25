@@ -35,8 +35,8 @@ abstract class DashboardTestSupport : AppTest() {
 
     protected fun monthLabels(end: LocalDate) = (5L downTo 0L).map { end.minusMonths(it).format(MONTH) }
 
-    protected fun openDashboard(role: Role = Role.SYSTEM_ADMIN, mobile: Boolean = false) {
-        loginAs(role, waitForSidebar = !mobile)
+    protected fun openDashboard(role: Role = Role.SYSTEM_ADMIN) {
+        loginAs(role)
         assertTrue(dashboard.waitForPath(DashboardPage.PATH), "Bước 1: Đăng nhập phải mở Dashboard")
         assertTrue(layout.waitForTitle(), "Bước 1: Dashboard chưa có tiêu đề")
     }

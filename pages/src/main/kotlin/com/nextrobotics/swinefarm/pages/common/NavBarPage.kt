@@ -92,15 +92,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         menuItem(name).tap()
     }
 
-    /** Đo phần navigation trong viewport vì sidebar mobile không có nút thu gọn. */
-    fun isMobileSidebarVisible(): Boolean = navigationAreas().evaluateAll(
-        """els => els.some(e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && r.right > 1 && r.left < innerWidth &&
-                r.bottom > 0 && r.top < innerHeight;
-        })""",
-    ) == true
-
     /** Sau logout ở tab khác, điều hướng về Login có thể xảy ra trong lúc bấm menu. */
     fun clickMenuIfSignedIn(name: String) {
         if (currentPath() == LoginPage.PATH) return

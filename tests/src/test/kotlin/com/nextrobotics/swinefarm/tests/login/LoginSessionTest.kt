@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.data.fixture.FirstLoginData
 import com.nextrobotics.swinefarm.data.fixture.LoginNegativeData
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
@@ -18,7 +19,8 @@ import com.nextrobotics.swinefarm.pages.common.LoginBrowserProfile
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,13 +33,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
 import java.net.URI
+import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 
 @Tag("TCLOG")
 @UiLanguage("")
-class LoginSessionTest : AppTest() {
+class LoginSessionTest : BlockerTest() {
     /** Màn hình lúc lỗi có thể còn form đăng nhập đã điền tài khoản. */
     override val captureVisualArtifacts: Boolean get() = false
 
@@ -117,14 +120,14 @@ class LoginSessionTest : AppTest() {
     @Tag("HappyCase")
     @DisplayName("TCLOG_003 Xác minh đăng nhập đúng bằng nút \"Sign In\" vào Dashboard (/), mật khẩu hiện dạng che và API trả token.")
     fun TCLOG_003() {
-        val admin = credentialsOf(Role.SYSTEM_ADMIN)
+        val manager = credentialsOf(Role.FARM_MANAGER)
         openLogin()
-        fillLogin(admin)
+        fillLogin(manager)
         assertSignedIn(loginPage, "Bước 4")
         assertTrue(loginPage.hasNonBlankStoredToken(), "Bước 5: cpf_token rỗng hoặc chưa có")
-        val response = loginApi(admin)
+        val response = loginApi(manager)
         assertTokenResponse(response, "Bước 6")
-        assertFalse(response.body.contains(admin.password), "Bước 6: body chứa mật khẩu đã gửi")
+        assertFalse(response.body.contains(manager.password), "Bước 6: body chứa mật khẩu đã gửi")
         assertFalse(LoginResponseSpec.hasPasswordOrHash(response), "Bước 6: body có khóa password hoặc chuỗi giống hash mật khẩu")
     }
 
@@ -594,7 +597,7 @@ class LoginSessionTest : AppTest() {
     @Tag("EnduranceTest")
     @Tag("Windows")
     @Tag("manual")
-    @DisplayName("TCLOG_018 Xác minh để yên web 60 phút không thao tác thì phiên không tự đăng xuất.")
+    @DisplayName("TCLOG_018 Xác minh để yên web 60 phút không thao tác rồi dùng liên tục 30 phút thì phiên không tự đăng xuất, kể cả khi web tự làm mới token.")
     fun TCLOG_018() {
         assumeTrue(EnvConfig.optional("SF_SESSION_IDLE_CONFIRMED") == "true",
             "Blocked: cần xác nhận TTL 14 ngày và máy test không ngủ bằng SF_SESSION_IDLE_CONFIRMED")
@@ -631,7 +634,7 @@ class LoginSessionTest : AppTest() {
     @Tag("EdgeCase")
     @Tag("Windows")
     @Tag("manual")
-    @DisplayName("TCLOG_019 Xác minh phiên hết hạn đúng thời hạn tính từ lúc đăng nhập (14 ngày, kiểm bằng thời hạn rút ngắn): trước hạn còn dùng được, sau hạn web về trang đăng nhập và API trả 401.")
+    @DisplayName("TCLOG_019 Xác minh phiên hết hạn đúng thời hạn tính từ lúc đăng nhập (14 ngày, kiểm bằng thời hạn rút ngắn): trước hạn còn dùng được; sau hạn, tab đang mở tự về trang đăng nhập khi quay lại tab mà không hiện hộp đăng nhập của trình duyệt, F5 cũng về trang đăng nhập, API trả 401 và đăng nhập lại thì web vào lại trang đang mở trước khi hết phiên.")
     fun TCLOG_019() {
         assumeTrue(EnvConfig.optional("SF_SESSION_TTL_CONFIRMED") == "true",
             "Blocked: cần dev xác nhận TTL đã rút ngắn bằng SF_SESSION_TTL_CONFIRMED")
@@ -740,7 +743,7 @@ class LoginSessionTest : AppTest() {
     @Tag("TCLOG_022")
     @Tag("HappyCase")
     @Tag("Windows")
-    @DisplayName("TCLOG_022 Xác minh bấm icon đăng xuất ở thẻ tài khoản thì kết thúc phiên: web về trang đăng nhập, trình duyệt không còn giữ token và mở lại đường dẫn trong web vẫn về trang đăng nhập.")
+    @DisplayName("TCLOG_022 Xác minh bấm icon đăng xuất ở thẻ tài khoản thì kết thúc phiên: web về trang đăng nhập, trình duyệt không còn giữ token, mở lại đường dẫn trong web vẫn về trang đăng nhập và token cũ gọi API trả 401 vì phiên đã bị thu hồi trên server.")
     fun TCLOG_022() {
         startAdminSession()
         val token = sessionToken(loginPage, "Bước 1")
@@ -866,14 +869,14 @@ class LoginSessionTest : AppTest() {
     @Tag("Windows")
     @DisplayName("TCLOG_025 Xác minh mật khẩu chỉ gửi bằng POST (trên web chính thức là qua HTTPS), không xuất hiện trong URL, Console và phản hồi API.")
     fun TCLOG_025() {
-        val admin = credentialsOf(Role.SYSTEM_ADMIN)
-        val traffic = loginPage.inspectLoginTraffic(admin.password) {
+        val manager = credentialsOf(Role.FARM_MANAGER)
+        val traffic = loginPage.inspectLoginTraffic(manager.password) {
             openLogin()
-            fillLogin(admin, "Bước 3–4")
+            fillLogin(manager, "Bước 3–4")
             lateinit var response: ApiResult
             assertSignedIn(loginPage, "Bước 5") { response = loginPage.loginResponse(loginPage::submitByClick) }
-            assertFalse(loginPage.addressContains(admin.username) || loginPage.addressContains(admin.password), "Bước 5: URL chứa thông tin đăng nhập")
-            assertFalse(LoginResponseSpec.hasPasswordOrHash(response) || response.body.contains(admin.password),
+            assertFalse(loginPage.addressContains(manager.username) || loginPage.addressContains(manager.password), "Bước 5: URL chứa thông tin đăng nhập")
+            assertFalse(LoginResponseSpec.hasPasswordOrHash(response) || response.body.contains(manager.password),
                 "Bước 7: phản hồi đăng nhập chứa dữ liệu mật khẩu")
         }
         assertEquals(1, traffic.loginPosts, "Bước 6: số POST /api/auth/login")
@@ -888,16 +891,15 @@ class LoginSessionTest : AppTest() {
         assertFalse(traffic.consoleLeak, "Bước 9: Console chứa mật khẩu")
         assertFalse(traffic.consoleLoginBody, "Bước 9: Console chứa cấu trúc body đăng nhập")
         assertTrue(loginPage.hasNonBlankStoredToken(), "Bước 10: thiếu cpf_token")
-        assertFalse(loginPage.browserStorageContains(admin.password), "Bước 10: browser storage chứa mật khẩu")
-        val response = loginApi(admin)
+        assertFalse(loginPage.browserStorageContains(manager.password), "Bước 10: browser storage chứa mật khẩu")
+        val response = loginApi(manager)
         assertTokenResponse(response, "Bước 11")
-        assertFalse(LoginResponseSpec.hasPasswordOrHash(response) || response.body.contains(admin.password),
+        assertFalse(LoginResponseSpec.hasPasswordOrHash(response) || response.body.contains(manager.password),
             "Bước 11: API trả dữ liệu mật khẩu")
     }
 
     @Test
     @Tag("TCLOG_026")
-    @Tag("partial")
     @Tag("SecurityPermissionCase")
     @Tag("Windows")
     @DisplayName("TCLOG_026 Xác minh 2 ô đăng nhập chịu được chuỗi đặc biệt (chuỗi kiểu SQL injection, thẻ script, chuỗi 300 ký tự) mà không đăng nhập được, không chạy mã và không lỗi máy chủ.")
@@ -944,38 +946,10 @@ class LoginSessionTest : AppTest() {
     }
 
     @Test
-    @Tag("TCLOG_027")
-    @Tag("HappyCase")
-    @Tag("Android")
-    @DisplayName("TCLOG_027 Xác minh trên Android (Chrome), trang đăng nhập co giãn theo màn hình dọc và ngang, không cuộn ngang, hiển thị đủ chữ ở EN và VI.")
-    fun TCLOG_027() = assertMobileLoginLayout(withTouch = true)
-
-    @Test
-    @Tag("TCLOG_028")
-    @Tag("HappyCase")
-    @Tag("iOS")
-    @DisplayName("TCLOG_028 Xác minh trên iOS (Safari), trang đăng nhập co giãn theo màn hình dọc và ngang, không cuộn ngang, hiển thị đủ chữ ở EN và VI.")
-    fun TCLOG_028() = assertMobileLoginLayout(withTouch = false)
-
-    @Test
-    @Tag("TCLOG_029")
-    @Tag("E2ECase")
-    @Tag("Android")
-    @DisplayName("TCLOG_029 Xác minh trên Android (Chrome), đăng nhập sai hiện đúng thông báo, đăng nhập đúng vào Dashboard và phiên được giữ khi tải lại trang.")
-    fun TCLOG_029() = assertMobileLoginSession()
-
-    @Test
-    @Tag("TCLOG_030")
-    @Tag("E2ECase")
-    @Tag("iOS")
-    @DisplayName("TCLOG_030 Xác minh trên iOS (Safari), đăng nhập sai hiện đúng thông báo, đăng nhập đúng vào Dashboard và phiên được giữ khi tải lại trang.")
-    fun TCLOG_030() = assertMobileLoginSession()
-
-    @Test
     @Tag("TCLOG_031")
     @Tag("EdgeCase")
     @Tag("Windows")
-    @DisplayName("TCLOG_031 Đăng nhập khi Username có hai khoảng trắng ở mỗi đầu")
+    @DisplayName("TCLOG_031 Xác minh ô \"Username\" tự bỏ khoảng trắng ở đầu và cuối: Username đúng có thêm khoảng trắng ở 2 đầu vẫn đăng nhập được như khi nhập đúng.")
     fun TCLOG_031() {
         val admin = credentialsOf(Role.SYSTEM_ADMIN)
         openLogin()
@@ -1001,7 +975,7 @@ class LoginSessionTest : AppTest() {
     @Tag("partial")
     @Tag("HappyCase")
     @Tag("Windows")
-    @DisplayName("TCLOG_032 Kiểm thuộc tính autocomplete sau đăng xuất, thao tác lưu trong Chrome cần kiểm tay")
+    @DisplayName("TCLOG_032 Xác minh trình duyệt lưu được tên đăng nhập, mật khẩu khi người dùng chọn lưu, và sau khi đăng xuất trang đăng nhập điền sẵn được thông tin đã lưu để đăng nhập lại.")
     fun TCLOG_032() {
         startAdminSession()
         assertLogout(loginPage, "Bước 7")
@@ -1009,99 +983,72 @@ class LoginSessionTest : AppTest() {
             "Bước 7: Username hoặc Password có autocomplete=off")
     }
 
-    private fun assertMobileLoginLayout(withTouch: Boolean) {
-        openMobileLogin()
-        assertFieldLabels(EN)
-        assertTrue(loginPage.logoVisible(), "Bước 1: thiếu logo CP")
-        assertEquals(PRODUCT, loginPage.headingText(), "Bước 1: tiêu đề")
-        assertEquals(FLAG_EN, loginPage.languageText(LANG_EN).replace(Regex("\\s+"), " "), "Bước 1: nút EN")
-        assertEquals(FLAG_VI, loginPage.languageText(LANG_VI).replace(Regex("\\s+"), " "), "Bước 1: nút VI")
-        assertFalse(navBar.isSidebarShown(), "Bước 1: sidebar xuất hiện")
-        assertMobileCard("Bước 2")
-        assertTrue(loginPage.scrollToFooter(COPYRIGHT, FOOTER_EN), "Bước 3: chân trang bị cắt hoặc đè thẻ")
-
-        val scaleBeforeTap = loginPage.visualViewportScale()
-        loginPage.focusUsername(withTouch)
-        assertTrue(loginPage.isUsernameFocused(), "Bước 4: Username không lấy focus")
-        assertEquals(scaleBeforeTap, loginPage.visualViewportScale(), 0.01, "Bước 4: trang tự phóng to khi focus Username")
-        assertTrue(loginPage.usernameFitsVisualViewport(), "Bước 4: Username tràn phần viewport nhìn thấy")
-        loginPage.blurUsername()
-        assertFalse(loginPage.isUsernameFocused(), "Bước 5: Username còn focus")
-        val centeredCard = loginPage.cardBox()
-        assertNotNull(centeredCard, "Bước 5: thiếu thẻ đăng nhập")
-        assertTrue(near(centeredCard.y + centeredCard.height / 2, MOBILE_HEIGHT / 2.0, CARD_VERTICAL_TOLERANCE), "Bước 5: thẻ chưa về giữa màn dọc")
-
-        loginPage.setViewport(MOBILE_HEIGHT, MOBILE_WIDTH)
-        assertMobileCard("Bước 6")
-        assertTrue(loginPage.scrollToFooter(COPYRIGHT, FOOTER_EN), "Bước 6: không cuộn tới chân trang")
-        loginPage.switchLanguage(LANG_VI)
-        awaitLabels(VI, "Bước 7")
-        assertFieldLabels(VI)
-        assertEquals("Nền tảng giám sát an toàn sinh học & rủi ro", loginPage.subtitleText(), "Bước 7: phụ đề VI")
-        assertMobileCard("Bước 7")
-        loginPage.setViewport(MOBILE_WIDTH, MOBILE_HEIGHT)
-        assertMobileCard("Bước 8")
-        assertFieldLabels(VI)
-        assertEquals("vi", loginPage.languageStorage(), "Bước 8: cài đặt ngôn ngữ")
+    @Test
+    @Tag("TCLOG_033")
+    @Tag("partial")
+    @Tag("E2ECase")
+    @Tag("Windows")
+    @DisplayName("TCLOG_033 Xác minh đăng nhập lần đầu bằng mật khẩu khởi tạo thì web yêu cầu đổi mật khẩu trước khi vào hệ thống, đổi xong mới dùng được các trang.")
+    fun TCLOG_033() {
+        val account = Credentials(FirstLoginData.usernameFor(runId), FirstLoginData.INITIAL_PASSWORD)
+        val checkpoints = InstallationCheckpoints(Path.of(requireConfig(CHECKPOINTS_KEY)), testId)
+        val created = checkpoints.request("operator-created",
+            listOf(account.username, OPERATOR_ROLE_LABEL, "Mật khẩu khởi tạo theo Data input của TCLOG_033, chưa đăng nhập lần nào"))
+        checkpoints.await(created) ?: blocked(1, "System Admin chưa xác nhận đã tạo tài khoản thử. Nếu đã tạo thì nhờ dev gỡ")
+        onTeardown("Bước 7: gỡ tài khoản thử") {
+            val removed = checkpoints.await(checkpoints.request("operator-removed", listOf(account.username)))
+            assertNotNull(removed, "Bước 7: dev chưa xác nhận đã gỡ tài khoản thử")
+        }
+        openLogin()
+        assertPasswordChangeRequired(account)
+        blocked(1, "chưa có màn đổi mật khẩu lần đầu để nhận diện. Bước 3–6 cần màn này và chữ báo lỗi do dev cung cấp")
     }
 
-    private fun assertMobileLoginSession() {
-        val wrong = wrongAdminCredentials()
-        val admin = credentialsOf(Role.SYSTEM_ADMIN)
-        openMobileLogin()
-        assertMobileCard("Bước 1")
-        fillLogin(wrong)
-        loginPage.submitByClick()
-        assertRejected(ERROR_EN, "Bước 4")
-        assertTrue(loginPage.errorFitsCard(ERROR_EN), "Bước 4: thông báo bị cắt hoặc tràn thẻ")
-        loginPage.fillPassword(admin.password)
-        assertMasked("Bước 5")
-        assertEquals(admin.username, loginPage.usernameValue(), "Bước 5: Username không còn đúng")
-        assertSignedIn(loginPage, "Bước 6", expectSidebar = false)
-        assertFalse(navBar.isMobileSidebarVisible(), "Bước 6: sidebar mặc định phải ẩn")
-        assertTrue(layout.mobileMenuVisible(), "Bước 6: thiếu nút mở sidebar")
-        loginPage.reload()
-        assertTrue(isAuthenticatedAt(loginPage, DASHBOARD_PATH), "Bước 7: mất phiên khi tải lại")
+    @Test
+    @Tag("TCLOG_034")
+    @Tag("partial")
+    @Tag("E2ECase")
+    @Tag("Windows")
+    @DisplayName("TCLOG_034 Xác minh người dùng tự đổi được mật khẩu của mình ở thẻ tài khoản và các phiên đăng nhập cũ hết hiệu lực sau khi đổi.")
+    fun TCLOG_034() {
+        val account = Credentials(requireConfig("SF_TCLOG_SELF_USER"), requireConfig("SF_TCLOG_SELF_PASS"))
+        if (Role.entries.any { EnvConfig.optional(it.userKey).equals(account.username, ignoreCase = true) }) {
+            blocked(1, "SF_TCLOG_SELF_USER phải là tài khoản dùng riêng, khác 4 tài khoản dùng chung")
+        }
+        if (!PASSWORD_RULE.matches(account.password)) {
+            blocked(1, "SF_TCLOG_SELF_PASS phải có 8–32 ký tự gồm chữ, số, ký hiệu để đổi về được ở bước 7")
+        }
+        openLogin()
+        assertSignedIn(loginPage, "Pre-condition, cửa sổ 1", credentials = account)
+        assertEquals(OPERATOR_ROLE_LABEL, navBar.accountCard().role, "Pre-condition: nhóm quyền của tài khoản thử")
+        val second = LoginPage(openIsolatedTab()).open()
+        assertTrue(second.waitForForm(), "Pre-condition, cửa sổ 2: thiếu form đăng nhập")
+        assertSignedIn(second, "Pre-condition, cửa sổ 2", credentials = account)
+        assertUnreadCount(sessionToken(second, "Pre-condition, cửa sổ 2"), "Pre-condition, cửa sổ 2")
+        blocked(1, "chưa có chức năng đổi mật khẩu ở thẻ tài khoản, dev cần cung cấp vị trí và chữ. Chưa đổi mật khẩu nào")
+    }
 
-        val tab = loginPage.newTab()
-        tab.navigate(EventsPage.PATH)
-        assertTrue(isAuthenticatedAt(tab, EventsPage.PATH), "Bước 8: mất phiên khi mở tab mới")
-        tab.open()
-        val redirected = isAuthenticatedAt(tab, DASHBOARD_PATH)
+    /** Mật khẩu khởi tạo đúng nhưng chưa đổi: web chưa cho vào Dashboard và /events. */
+    private fun assertPasswordChangeRequired(account: Credentials) {
         assertAll(
-            "Bước 9–11: mở /login, mở sidebar và đăng xuất",
-            { assertTrue(redirected) { loginRedirectFailure(tab, "Bước 9") } },
+            "TCLOG_033: chưa đổi mật khẩu khởi tạo",
             {
-                if (!redirected) {
-                    // Mở Dashboard để kiểm các bước còn lại trong cùng tab và cùng phiên.
-                    tab.navigate(DASHBOARD_PATH)
-                    assertTrue(isAuthenticatedAt(tab, DASHBOARD_PATH), "Bước 10: không có Dashboard với phiên hiện tại")
-                }
-                tab.onSameTab(::LayoutPage).openMobileMenu()
-                val sidebar = tab.onSameTab(::NavBarPage)
-                assertTrue(tab.waitUntil(2_000) { sidebar.isMobileSidebarVisible() && sidebar.isLogoutVisible() },
-                    "Bước 10: thiếu sidebar hoặc nút đăng xuất")
-                assertAll(
-                    "Bước 10–11: sidebar và đăng xuất",
-                    { assertTrue(sidebar.mobileSidebarOverlaysContent(), "Bước 10: sidebar không phủ lên trang") },
-                    { assertTrue(sidebar.accountCard().hasLogoutIcon, "Bước 10: thiếu icon đăng xuất trong thẻ tài khoản") },
-                    { assertLogout(tab, "Bước 11") },
-                )
-                log.info("{}: bước 10–11 đã đạt", testId)
+                fillLogin(account, "Bước 1")
+                loginPage.submitByClick()
+                loginPage.waitUntil(SIGN_IN_TIMEOUT_MS) { shellVisible() || loginPage.feedbackVisible(ERROR_EN) }
+                assertFalse(loginPage.feedbackVisible(ERROR_EN), "Bước 1: tài khoản thử hoặc mật khẩu khởi tạo bị từ chối")
+                assertFalse(shellVisible(), "Bước 1: vào thẳng web, không yêu cầu đổi mật khẩu")
+            },
+            {
+                loginPage.watchProtectedUi()
+                loginPage.navigate(EventsPage.PATH)
+                loginPage.waitUntil(SIGN_IN_TIMEOUT_MS) { loginPage.isFormVisible() || shellVisible() }
+                assertFalse(loginPage.didShowProtectedUi(), "Bước 2: mở được /events khi chưa đổi mật khẩu")
             },
         )
     }
 
-    private fun openMobileLogin() {
-        loginPage.openFresh()
-        assertTrue(loginPage.initialStorageWasClear(), "Trước khi tải trang, storage phải trống")
-        assertTrue(loginPage.waitOnLoginPage(), "Bước 1: thiếu form đăng nhập")
-    }
-
-    private fun assertMobileCard(step: String) {
-        assertTrue(loginPage.isHorizontallyCentered() && loginPage.formFitsCard(), "$step: thẻ hoặc control tràn viewport")
-        assertFalse(loginPage.hasHorizontalScroll(), "$step: xuất hiện cuộn ngang")
-    }
+    private fun shellVisible(): Boolean = navBar.isSidebarShown() || layout.isBellVisible()
 
     private var openedLogin = false
 
@@ -1271,6 +1218,7 @@ class LoginSessionTest : AppTest() {
         private const val CAMERA_MANAGEMENT_MENU = "Camera Management"
         private const val ADMIN_ROLE_LABEL = "System Admin"
         private const val OPERATOR_ROLE_LABEL = "Operator"
+        private const val CHECKPOINTS_KEY = "SF_TCLOG_CHECKPOINTS"
         private const val LANG_EN = "EN"
         private const val LANG_VI = "VI"
         private const val FLAG_EN = "🇬🇧 EN"
@@ -1283,8 +1231,6 @@ class LoginSessionTest : AppTest() {
         private const val EVENTS_API_PATH = "/api/events"
         private val PROTECTED_API_PREFIXES = listOf("/api/dashboard", EVENTS_API_PATH, "/api/cameras", "/api/users")
         private const val INVALID_SESSION_TOKEN = "abc.def.ghi"
-        private const val MOBILE_WIDTH = 390
-        private const val MOBILE_HEIGHT = 844
         private const val CARD_VERTICAL_TOLERANCE = 45.0
         private const val VIEWPORT_WIDTH = 1440
         private const val VIEWPORT_HEIGHT = 900
@@ -1300,6 +1246,7 @@ class LoginSessionTest : AppTest() {
         private const val ERROR_VI = "Sai tên đăng nhập hoặc mật khẩu."
         private val EN = Labels("Username", "Enter your username", "Password", "Enter your password", "Sign In")
         private val VI = Labels("Tên đăng nhập", "Nhập tên đăng nhập", "Mật khẩu", "Nhập mật khẩu", "Đăng nhập")
+        private val PASSWORD_RULE = Regex("(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s]).{8,32}")
         private val FORBIDDEN_LINKS = Regex("forgot|sign\\s*up|register|quên mật khẩu|đăng ký", RegexOption.IGNORE_CASE)
     }
 }

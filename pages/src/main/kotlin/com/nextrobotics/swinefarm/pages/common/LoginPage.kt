@@ -433,50 +433,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun autocompleteValues(): List<String?> = credentialInputs().map { it.getAttribute("autocomplete") }
 
-    fun isHorizontallyCentered(): Boolean {
-        val box = cardBox() ?: return false
-        val width = page.evaluate("() => innerWidth") as Number
-        return abs(box.x + box.width / 2 - width.toDouble() / 2) <= 2
-    }
-
-    fun focusUsername(withTouch: Boolean) {
-        val username = usernameInput()
-        if (withTouch) username.tap() else username.focus()
-    }
-
-    fun blurUsername() = usernameInput().blur()
-
-    fun isUsernameFocused(): Boolean = usernameInput().evaluate("e => document.activeElement === e") == true
-
-    fun visualViewportScale(): Double =
-        (page.evaluate("() => window.visualViewport?.scale ?? 1") as Number).toDouble()
-
-    fun usernameFitsVisualViewport(): Boolean = usernameInput().evaluate(
-        """e => {
-            const box = e.getBoundingClientRect();
-            const viewport = window.visualViewport;
-            const left = viewport?.offsetLeft ?? 0;
-            const top = viewport?.offsetTop ?? 0;
-            const right = left + (viewport?.width ?? innerWidth);
-            const bottom = top + (viewport?.height ?? innerHeight);
-            return box.width > 0 && box.height > 0 &&
-                box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom;
-        }""",
-    ) == true
-
     fun logoVisible(): Boolean = logo().isVisible
-
-    fun errorFitsCard(text: String): Boolean {
-        val card = cardBox() ?: return false
-        val error = exactText(text)
-        val box = boxOf(error) ?: return false
-        return box.x >= card.x && box.x + box.width <= card.x + card.width && error.evaluate(TEXT_FITS) == true
-    }
-
-    fun scrollToFooter(copyright: String, tagline: String): Boolean {
-        exactText(tagline).scrollIntoViewIfNeeded()
-        return footerFitsBelowCard(copyright, tagline)
-    }
 
     fun observeDialogs(action: () -> Unit): Int {
         var dialogs = 0

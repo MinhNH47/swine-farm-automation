@@ -12,52 +12,74 @@ import java.time.format.DateTimeFormatter
 internal object InstallationFixtures {
     data class Camera(
         val cpCode: String, val webId: String, val name: String, val zone: String, val ip: String,
-        val models: Set<String>, val hardwareDown: Boolean,
+        val hardwareDown: Boolean,
     )
+
+    /** [label] là tên hiện trên web theo Testcases; tên của rửa xe và cách ly do dev cung cấp. */
+    enum class Service(val label: String?) {
+        LPR("LPR"), WASH(null), ISOLATION(null), DISINFECTION("Disinfection Time Analysis"), PIG("Pig Counting"),
+        FACE("Face Recognition"), MONITORING("Face Monitoring"), PPE("PPE / Uniform Detection"),
+    }
 
     data class Inventory(val edge: String, val cameras: List<Camera>)
 
-    fun readInventory(path: Path, farm: String, count: Int): Inventory {
+    fun readInventory(path: Path, farm: String): Inventory {
         val json = runCatching { JsonParser.parseString(Files.readString(path)).asJsonObject }.getOrNull()
             ?: error("Inventory $farm cần là JSON đúng schema")
         val rows = json.getAsJsonArray("cameras") ?: error("Inventory $farm thiếu cameras")
         val cameras = rows.map { entry ->
             val row = entry.asJsonObject
-            val models = row.getAsJsonArray("aiModels") ?: error("Inventory $farm thiếu aiModels")
             val broken = row.getAsJsonPrimitive("hardwareDown")
             require(broken?.isBoolean == true) { "Inventory $farm cần hardwareDown do IT xác nhận" }
-            val assignments = models.map { model ->
-                require(model.isJsonPrimitive && model.asJsonPrimitive.isString && model.asString.isNotBlank()) {
-                    "Inventory $farm có nhãn AI không hợp lệ"
-                }
-                model.asString
-            }
-            require(assignments.toSet().size == assignments.size) { "Inventory $farm trùng gán AI" }
             Camera(row.string("cpCode"), row.string("webId"), row.string("name"), row.string("zone"),
-                row.string("ip"), assignments.toSet(), broken.asBoolean)
+                row.string("ip"), broken.asBoolean)
         }
-        require(json.string("farm") == farm && cameras.size == count && cameras.map { it.webId }.toSet().size == count &&
-            cameras.map { it.cpCode }.toSet().size == count && cameras.map { it.name to it.zone }.toSet().size == count) {
-            "Inventory $farm sai trại, số lượng hoặc trùng định danh"
-        }
-        val dedicated = assignments(farm)
-        require(dedicated.all { (code, services) -> cameras.singleOrNull { it.cpCode == code }?.models == services }) {
-            "Inventory $farm lệch bảng gán CI/FA/CA trong Testcases"
+        val codes = assignments(farm).keys
+        require(json.string("farm") == farm && cameras.size == codes.size && cameras.map { it.cpCode }.toSet() == codes &&
+            cameras.map { it.webId }.toSet().size == codes.size && cameras.map { it.name to it.zone }.toSet().size == codes.size) {
+            "Inventory $farm sai trại, thiếu hoặc dư mã camera CP, hoặc trùng định danh (cần ${codes.size} camera)"
         }
         return Inventory(json.string("edgeDevice"), cameras)
     }
 
-    private fun assignments(farm: String): Map<String, Set<String>> {
-        val lpr = setOf("LPR", "Disinfection Time Analysis")
-        val pig = setOf("Pig Counting")
-        val ppe = setOf("PPE / Uniform Detection")
-        val shared = mapOf("CI01" to lpr, "CI02" to lpr, "FA01" to setOf("Face Recognition"))
-        return shared + if (farm == "TC1") {
-            mapOf("CI03" to pig, "CI04" to pig, "CI05" to lpr, "CI06" to lpr, "CA05" to ppe, "CA19" to ppe)
-        } else {
-            mapOf("CI03" to lpr, "CI04" to lpr, "CI05" to pig, "CI06" to pig, "CA07" to ppe, "CA08" to ppe)
+    /** Bảng gán AI service của trại theo mã camera CP, ghi bằng tên hiện trên web; null là tên dev chưa cung cấp. */
+    fun services(farm: String, wash: String?, isolation: String?): Map<String, List<String?>> =
+        assignments(farm).mapValues { (_, services) ->
+            services.map { it.label ?: if (it == Service.WASH) wash else isolation }
         }
+
+    /** [actual] có đúng các AI service trong [expected]. Tên chưa biết thì chỉ kiểm được số lượng. */
+    fun sameServices(expected: List<String?>, actual: List<String>): Boolean =
+        actual.size == expected.size && actual.distinct().size == actual.size && actual.containsAll(expected.filterNotNull())
+
+    fun assignments(farm: String): Map<String, Set<Service>> = if (farm == "TC1") {
+        assign(
+            listOf("CA21", "CI01", "CI06") to setOf(Service.LPR, Service.WASH),
+            listOf("CA01") to setOf(Service.LPR, Service.WASH, Service.ISOLATION, Service.MONITORING),
+            listOf("CI02", "CI05") to setOf(Service.DISINFECTION),
+            listOf("CI07") to setOf(Service.ISOLATION),
+            listOf("CI03", "CI04") to setOf(Service.PIG),
+            listOf("FA01") to setOf(Service.FACE),
+            analog(2..3, 8..8, 10..13) to setOf(Service.MONITORING, Service.PPE),
+            analog(4..7, 9..9, 14..20, 22..22) to setOf(Service.PPE),
+        )
+    } else {
+        assign(
+            listOf("CA01", "CI04", "CI02") to setOf(Service.LPR, Service.WASH),
+            listOf("CA02") to setOf(Service.LPR, Service.WASH, Service.ISOLATION, Service.MONITORING),
+            listOf("CI03", "CI01") to setOf(Service.DISINFECTION),
+            listOf("CI07") to setOf(Service.ISOLATION),
+            listOf("CI05", "CI06") to setOf(Service.PIG),
+            listOf("FA01") to setOf(Service.FACE),
+            analog(3..4, 18..26) to setOf(Service.MONITORING, Service.PPE),
+            analog(5..17, 27..30) to setOf(Service.PPE),
+        )
     }
+
+    private fun assign(vararg groups: Pair<List<String>, Set<Service>>): Map<String, Set<Service>> =
+        groups.flatMap { (codes, services) -> codes.map { it to services } }.toMap()
+
+    private fun analog(vararg numbers: IntRange): List<String> = numbers.flatMap { it }.map { "CA%02d".format(it) }
 
     private fun JsonObject.string(field: String): String {
         val value = get(field)

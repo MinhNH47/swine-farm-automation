@@ -223,3 +223,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-091] Phép kiểm "không có" ngay sau F5 đạt ở lần đọc đầu, vì phần tử chưa kịp hiện. Chờ dữ liệu của phần đó tải xong hoặc theo dõi đủ một khoảng cố định (`EventUxUiSupport.assertStaysWithoutBadge`). Phạm vi TCUXUI_014–017, 019, 024. Rút từ review code, chưa chạy trên web.
 
 - [PB-092] Trước khi kết luận thiếu dữ liệu (Skip, Blocked), đối chiếu API. API có dữ liệu mà giao diện không hiện thì Fail. Phạm vi TCUXUI_009, 027, dùng được cho mọi module. Rút từ review code, chưa chạy trên web.
+
+## AI Events khi đo box · 25/12/2026
+
+- [PB-093] Kiểm "box không tăng vì lượt này" thì không so số trước và sau, vì event của camera khác vẫn đến. Đọc danh sách event, box và tổng Resolved, False Positive khi các số đứng yên 5 giây, trước và sau lượt. Box tăng nhiều hơn số event khác vừa đến là Fail. Khi Pre-condition bảo đảm không có event khác, event ở camera hoặc Zone của khu vực từ lúc phát là của lượt, Fail dù không ghi biển số. Event ngoài khu vực hoặc box chưa cộng đủ là Blocked. TC thiếu Pre-condition đó thì đề xuất thêm trên sheet, không suy đoán event là của lượt nào. API có thể trả event Low dù web không hiện, nên lọc Low trước khi kết luận. Phạm vi TCVEH_017, 020, dùng `EventBoard`, `PassScope`. Đã kiểm offline, chưa chạy trên web.
+
+- [PB-096] Xác nhận của người quan sát phải ghi kết quả (có, không) riêng với giờ, từng thiết bị một dòng. Chỉ nhận một mốc giờ thì lần quan sát không đạt có thể ra Đạt. Nhận từ khóa có dấu lẫn không dấu, tệp sai dạng thì cảnh báo ngay để người ghi sửa. Phạm vi TCINS_008, dùng `AlarmReport`. Đã kiểm offline ngày 25/12/2026.

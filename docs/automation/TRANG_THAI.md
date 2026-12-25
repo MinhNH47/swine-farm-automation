@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+25/12/2026 · `fix/tclog-tc25` từ `1486aaa`, code `8520022`. Đối chiếu 34 TC TCLOG với sheet hiện tại: 30 ca có code, sửa 003, 025, 026, cập nhật DisplayName 5 ca, thêm 033, 034 (`partial`). Xóa code mobile cũ của 027–030, bốn mã này nay là ca MFA và chờ BA, dev. Compile, 23 bài offline, dry-run 496 bài (473 TC_ID) và secretScan đạt. Chưa chạy web, chưa review, chưa tích hợp. Xem [TCLOG_TC25](handoff/TCLOG_TC25.md).
+
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 
 24/12/2026 · TCFACE_001–046 có code trên nhánh `tcface` (từ `456a521`), 7 ca partial (009, 019, 025, 040, 043, 045, 046). Compile, dry-run, đối chiếu ID và secretScan đạt. Đã sửa R26, R27 ở `f8d86f2` (cách tìm ô file trong tab Batch Upload), R28 ở `518d4c6`, R31 ở `7232c08` (045, 046). Đã gộp vào `integration/automation`, tổng 14 module, 398 TC_ID, dry-run bản gộp đạt. Chưa chạy ca nào trên web. Phần dùng chung của trang xe và trang FaceID chuyển sang `pages/common` và `AccessTestSupport`. Kết luận review ở `handoff/REVIEW_TCFACE_001_046.md`: Đạt lượt 6 `fc42190`, còn R29, R33 mức Thấp. Xem [bàn giao](handoff/TCFACE_001_046.md) về 63 khóa cấu hình, người trước camera và các điểm lệch chờ Rin chốt. Chưa chạy 026–030, 035, 036 trước khi chốt Q1 (một khuôn mặt có được nhiều hồ sơ không).
@@ -180,6 +182,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `pages/camera/CameraManagementPage`, `api/client/CameraApiClient` | TCUXUI_027, TCNAV_012 | Viết lại page: bản cũ dùng `header`/`main` |
 | `EventsPage.dataRowCount`, `firstRowEventCode`, `EventDetailPage.back` | TCNAV_003 | |
 | `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | |
+| `LoginPage.isHorizontallyCentered`, `focusUsername`, `blurUsername`, `isUsernameFocused`, `visualViewportScale`, `usernameFitsVisualViewport`, `errorFitsCard`, `scrollToFooter`, `LayoutPage.openMobileMenu`, `mobileMenuVisible`, `NavBarPage.isMobileSidebarVisible` (xóa 25/12/2026) | TC đăng nhập trên điện thoại | Chỉ TCLOG_027–030 cũ dùng |
 | `AppTest.assertMenuActive`, `ScreenshotUtils.captureViewport/captureElement`, `DomProbe.numberNear`, `LayoutPage.isHeaderVisible`, `CssColor.isTransparent` | — | |
 | `BaseTest.visitedPaths`, ghi điều hướng trong `NetworkRecorder` (xóa 02/12/2026) | TCNAV_001 (kiểm không đi qua `/login`) | Đã khôi phục dưới dạng path, hỗ trợ bộ ghi riêng theo tab |
 | `NetworkRecorder.Entry.url` (xóa 02/12/2026) | — | Chỉ giữ path để không giữ query string có token |
@@ -199,7 +202,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 5. `reports/allure-results` cộng dồn qua các lần chạy; xóa trước khi chạy nếu chỉ muốn report của 1 lần.
 6. TC khóa tài khoản rồi đăng nhập lại: dùng tài khoản tạm (PB-016); `UserApiClient` mới có `list()`, cần thêm tạo / khóa / xóa user khi automate module đó.
 7. Skill swine-farm-automation (đồng bộ từ claude.ai) còn ghi `tests/src/test/resources/{junit-platform.properties,allure.properties}` (đã không còn), chưa có lệnh `allureReport` và việc che mật khẩu trong trace: cập nhật skill trên claude.ai.
-8. Chờ Rin chốt phạm vi nghiệm thu R2 của TCLOG_026. Bước 2–5 và Request 1–2 nguyên văn sheet chưa được tự động hóa, TC vẫn có tag `partial`.
+8. R2 của TCLOG_026: `8520022` đã nhập và gửi nguyên văn hai chuỗi của sheet, bỏ tag `partial`. Chờ review và lượt chạy web.
 9. `git push` đẩy tới 2 repo cùng lúc (`origin` có 2 push URL).
 10. Requirement TCUXUI_009, 010, 012 đã đổi trên Testcases ngày 01/12/2026 (xem `requirements/CHANGELOG.md`): code `LayoutUxUiTest` của 3 TC này và kết quả ở mục 4 theo bản cũ; cần viết lại 3 hàm theo `requirements/TCUXUI_N1.md` rồi chạy lại (TCUXUI_012 bản mới 8 bước, có bước bấm nút Reload của trình duyệt; TCUXUI_009 thêm kiểm 2 ô số nền #FB2C36, chữ #FFFFFF). Testcases và Review UI v2 (Google Sheet) sửa trực tiếp theo `AGENTS.md`; lịch sử ở `requirements/CHANGELOG.md`.
 

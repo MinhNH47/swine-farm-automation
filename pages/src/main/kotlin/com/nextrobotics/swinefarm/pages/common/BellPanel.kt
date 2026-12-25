@@ -64,8 +64,6 @@ class BellPanel(tab: Page? = null) : BasePage(tab) {
 
     fun footerColor(): CssColor.Rgba = colorOf(footer(), "color")
 
-    fun footerVisible(): Boolean = footer().isVisible
-
     fun openAllEvents() = footer().click()
 
     fun panelText(): String = panel().innerText()

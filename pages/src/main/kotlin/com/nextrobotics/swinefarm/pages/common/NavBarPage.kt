@@ -160,22 +160,7 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         }""") == true
     }
 
-    fun missingMobileSidebarControls(): List<String> {
-        val sidebar = mobileSidebar() ?: return listOf("sidebar")
-        return buildList {
-            if (!sidebar.getByRole(AriaRole.IMG).first().isVisible) add("logo")
-            if (!sidebar.getByText(PRODUCT_NAME, Locator.GetByTextOptions().setExact(true)).isVisible) add(PRODUCT_NAME)
-            for (code in listOf("EN", "VI")) {
-                if (!sidebar.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(TextMatch.endsWithWord(code))).isVisible) add(code)
-            }
-            val label = groupLabel()
-            if (!label.visible || label.renderedText != GROUP_EN) add(GROUP_EN)
-        }
-    }
-
     fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
-
-    fun openMobileMenu() = mobileMenu().click()
 
     fun mobileSidebarVisible(): Boolean = nav().evaluateAll("""els => els.some(e => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
@@ -188,19 +173,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         return sidebar.evaluate("""e => {
             const r = e.getBoundingClientRect();
             return Math.abs(r.left) <= 1 && r.right > 1 && r.width < innerWidth;
-        }""") == true
-    }
-
-    fun selectMobileMenu(name: String) = menuItem(name).click()
-
-    fun scrollToMobileAccount(): Boolean {
-        val button = logoutButton()
-        if (!button.isVisible) return false
-        button.scrollIntoViewIfNeeded()
-        return button.evaluate("""e => {
-            const r = e.getBoundingClientRect();
-            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
-                e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
         }""") == true
     }
 
@@ -250,6 +222,10 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         val badge = menuItem(name).getByText(text, Locator.GetByTextOptions().setExact(true)).first()
         return if (badge.isVisible) colorOf(badge, "color") to effectiveBackground(badge) else null
     }
+
+    /** true khi trong mục [name] còn phần tử hiển thị có nền [hex], kể cả ô không có chữ. */
+    fun menuItemHasFill(name: String, hex: String): Boolean =
+        menuItem(name).locator("*").all().any { it.isVisible && colorOf(it, "background-color").matches(hex) }
 
     /** Tên các mục có chữ bị cắt, xuống dòng hoặc tràn khỏi sidebar. */
     fun menuItemsClipped(allowWrapping: Boolean = false): List<String> {

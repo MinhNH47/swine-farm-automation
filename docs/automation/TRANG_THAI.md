@@ -1,6 +1,7 @@
 # Tình trạng project automation Swine Farm
 
 25/12/2026 · `fix/tclog-tc25` từ `1486aaa`, code `a1ca661`. 30/34 TC TCLOG có code theo sheet mốc 16:30 ngày 25/12: sửa 003, 004, 025, 026, 031, cập nhật DisplayName 5 ca, thêm 033, 034 (`partial`, `manual`). 027–030 nay là ca MFA, đã xóa code mobile cũ, chờ BA và dev. Đã xử lý R1–R4 của review lượt 1. Compile, 25 bài offline, dry-run 495 bài (470 TC_ID) và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. Xem [TCLOG_TC25](handoff/TCLOG_TC25.md).
+25/12/2026 · TCUXUI đối chiếu với sheet hiện tại trên `fix/tcuxui-tc25`, code `82a3070`, `fa228cf` và `6d54107`, còn 30 ca. Đổi mã 033 → 029, 036 → 030, xóa 6 ca mobile. Đã sửa R1–R6, R8, R9 của review đầu (Cần sửa) và viết lại 018 theo mốc TC 16:30. R7 không còn áp dụng. Review lượt 2 Đạt, đã sửa thêm R10–R12 mức Thấp. Compile, dry-run 30 mã và secretScan đạt. Chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCUXUI_TC25.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 
@@ -189,6 +190,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `NavBarPage.menuItemHasBadge`, `ResponseSpec.containsText`, `findByValue`, `count`, `findToken` (xóa 02/12/2026) | TCUXUI chuông (`count`) | Token: `LoginResponseSpec.tokenField` |
 | `BrowserConfig.contextOptions(timezoneId, storageState)`, `DriverManager.Session.primaryContext` (xóa 02/12/2026) | TCNAV_011 (múi giờ), TC giữ phiên khi mở context mới | |
 | `SurveyTest.surveyFarmManagerRecord` (xóa 02/12/2026) | — | Chẩn đoán dữ liệu TCUXUI_010, in bản ghi user ra console |
+| `MobileUxUiTest`, `NavBarPage.missingMobileSidebarControls`, `openMobileMenu`, `selectMobileMenu`, `scrollToMobileAccount`, `LayoutPage.metricsFit`, `addUserDisabled`, `tryAddUser`, `BellPanel.footerVisible`, `CameraManagementPage.firstCamera`, `cancelStyle` (xóa 25/12/2026) | — | Sheet bỏ 6 ca mobile của TCUXUI và hộp xóa camera ở TCUXUI_027. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

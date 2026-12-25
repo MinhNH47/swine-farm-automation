@@ -283,6 +283,10 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun actions(id: String): List<Control> =
         cell(cameraRow(id), Column.ACTIONS).locator("button:visible").all().map(::control)
 
+    /** Icon các nút ở cột Actions, theo từng dòng của trang đang mở; null khi nút không có icon. */
+    fun actionIcons(): List<List<String?>> =
+        tableRows().all().map { row -> cell(row, Column.ACTIONS).locator("button:visible").all().map(::iconName) }
+
     fun openEdit(id: String) = editButton(id).click()
 
     private fun editButton(id: String) = cell(cameraRow(id), Column.ACTIONS)
@@ -409,12 +413,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(Pattern.compile("^(Add|Add Camera)$", Pattern.CASE_INSENSITIVE)))
             .or(page.locator("button:has(svg.lucide-plus)").and(page.getByRole(AriaRole.BUTTON)))
 
-    fun firstCamera(): String? {
-        val row = page.getByRole(AriaRole.ROW).filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL))).first()
-        if (!appears(row)) return null
-        return row.getByRole(AriaRole.CELL).allInnerTexts().firstOrNull { it.isNotBlank() }?.trim()
-    }
-
     fun cameraIdentity(name: String, zone: String): List<String> {
         val row = cameraRow(name).filter(Locator.FilterOptions().setHas(
             page.getByText(zone, Page.GetByTextOptions().setExact(true)),
@@ -513,8 +511,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun dialogBox(): BoundingBox? = boxOf(dialog())
 
     fun deleteStyle(): ButtonStyle = style(confirmButton())
-
-    fun cancelStyle(): ButtonStyle = style(cancelButton())
 
     fun actionPositions(): Pair<BoundingBox?, BoundingBox?> = boxOf(cancelButton()) to boxOf(confirmButton())
 

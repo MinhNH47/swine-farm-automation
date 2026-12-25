@@ -20,9 +20,9 @@ class TypographyUxUiTest : AppTest() {
     private val typography = TypographyPage()
 
     @Test
-    @Tag("TCUXUI_036") @Tag("HappyCase")
-    @DisplayName("TCUXUI_036 Kiểm font, cỡ chữ ±1 px, độ đậm, màu và dấu tiếng Việt trên Dashboard và AI Events")
-    fun TCUXUI_036() {
+    @Tag("TCUXUI_030") @Tag("HappyCase")
+    @DisplayName("TCUXUI_030 Kiểm font, cỡ chữ ±1 px, độ đậm, màu và dấu tiếng Việt trên Dashboard và AI Events")
+    fun TCUXUI_030() {
         val expected = TypographySpec.load()
         fun verify(token: TypographySpec, style: TextStyle) {
             expected.getValue(token).verify(token.step, style)

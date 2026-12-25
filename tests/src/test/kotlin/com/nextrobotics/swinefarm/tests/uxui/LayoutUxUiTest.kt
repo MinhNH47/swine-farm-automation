@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.pages.common.BellPanel
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -21,8 +22,10 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_VI
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.USER_MANAGEMENT_EN
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
 import com.nextrobotics.swinefarm.tests.support.below
+import com.nextrobotics.swinefarm.tests.support.blockedAt
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
 import com.nextrobotics.swinefarm.tests.support.sameBox
@@ -40,7 +43,7 @@ import org.junit.jupiter.api.assertNotNull
 import kotlin.math.abs
 import kotlin.time.TimeSource
 
-/** Module Layout UX / UI: sidebar, header, chuông, màu, bố cục trên điện thoại. */
+/** Module Layout UX / UI: sidebar, header, chuông, màu. */
 @Tag("TCUXUI")
 class LayoutUxUiTest : AppTest() {
 
@@ -134,11 +137,16 @@ class LayoutUxUiTest : AppTest() {
 
         // Bước 3
         val headerBefore = layout.headerBox()
-        val scrolled = layout.scrollContentToBottom()
+        // Tiêu đề hiện trước các khối; cuộn khi trang chưa đủ dài sẽ được 0 px
+        val dashboard = DashboardPage()
+        dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }
+        var scrolled = 0.0
+        layout.waitUntil { scrolled = layout.scrollContentToBottom(); scrolled > 0 }
         val sidebarAfter = navBar.sidebarBox()
         val headerAfter = layout.headerBox()
         assertAll(
             "Bước 3",
+            { assertTrue(scrolled > 0) { "Vùng nội dung không cuộn được" } },
             { assertTrue(sameBox(sidebar, sidebarAfter)) { "Sidebar dịch chuyển khi cuộn $scrolled px: $sidebar → $sidebarAfter" } },
             { assertTrue(sameBox(headerBefore, headerAfter)) { "Header dịch chuyển khi cuộn $scrolled px: $headerBefore → $headerAfter" } },
             { assertFalse(layout.hasHorizontalOverflow()) { "Có thanh cuộn ngang" } },
@@ -540,6 +548,14 @@ class LayoutUxUiTest : AppTest() {
         // Bước 1
         val atDashboard = navBar.waitForPath("/")
         val hasUnread = layout.waitUntil(10_000) { (layout.bellBadgeText()?.firstOrNull() ?: '0') in '1'..'9' }
+        if (!hasUnread) {
+            val response = EventApiClient(tokenOf()).use { it.unreadCount() }
+            assertAll(
+                "Bước 1",
+                { assertEquals(200, response.status, "GET /api/events/unread-count") },
+                { assertEquals(0, EventResponseSpec.count(response), "API còn event chưa đọc nhưng chuông không hiện số") },
+            )
+        }
         assumeTrue(hasUnread) { "Bỏ qua: tài khoản System Admin chưa có AI Event chưa đọc (Pre-condition)" }
         assertTrue(atDashboard) { "Bước 1: Dashboard chưa mở; path: ${navBar.currentPath()}" }
 
@@ -772,60 +788,64 @@ class LayoutUxUiTest : AppTest() {
     @Test
     @Tag("TCUXUI_025") @Tag("SecurityPermissionCase") @Tag("Windows")
     @UiLanguage("")
-    @DisplayName("TCUXUI_025 Farm Manager, Pigpro, Operator có đủ mục sidebar và mở được các trang")
+    @DisplayName("TCUXUI_025 Farm Manager, Pigpro thấy đủ 12 mục, Operator thấy 11 mục và mở được mọi trang trong menu")
     fun TCUXUI_025() {
         val roles = listOf(Role.FARM_MANAGER to "Farm Manager", Role.PIGPRO to "Pigpro", Role.OPERATOR to "Operator")
         val accounts = roles.map { credentialsOf(it.first) }
+        val notice = EnvConfig.optional(NO_ACCESS_KEY)
         loginPage.openFresh()
         assertTrue(loginPage.initialStorageWasClear(), "Pre-condition: đã có khóa token hoặc ngôn ngữ")
         roles.zip(accounts).forEachIndexed { index, (role, credentials) ->
             val step = index * 3 + 1
             val roleLabel = role.second
+            val menu = if (role.first == Role.OPERATOR) MENU_EN - USER_MANAGEMENT_EN else MENU_EN
             assertTrue(loginPage.loginAndWait(credentials) && layout.waitForPath("/") && layout.waitForBell() && !loginPage.isFormVisible(),
                 "Bước $step: chưa đăng nhập thành công bằng $roleLabel")
             assertTrue(navBar.waitForSidebar(), "Bước $step: thiếu sidebar cho $roleLabel")
-            navBar.waitUntil(10_000) { USER_MANAGEMENT_EN in navBar.menuNames() }
+            navBar.waitUntil(10_000) { navBar.menuNames() == menu }
             assertAll("Bước $step",
                 { assertEquals(roleLabel, navBar.accountCard().role, "Nhóm quyền") },
-                { assertEquals(MENU_EN, navBar.menuNames(), "Danh sách menu") },
-                { assertTrue(MENU_EN.all(navBar::menuIsAvailable), "Có mục menu bị ẩn, mờ hoặc bất hoạt") },
+                { assertEquals(menu, navBar.menuNames(), "Danh sách menu") },
+                { assertTrue(menu.all(navBar::menuIsAvailable), "Có mục menu bị ẩn, mờ hoặc bất hoạt") },
                 { assertTrue(navBar.isLogoutVisible() && navBar.accountCardBox() != null, "Thiếu thẻ tài khoản và nút đăng xuất") },
             )
 
             val shellIssues = mutableListOf<String>()
-            val problems = MENU_EN.flatMap { name ->
+            val problems = menu.flatMap { name ->
                 val visit = openFromSidebar(name, shellIssues)
                 listOfNotNull(visit.problem?.let { "$name: $it" },
-                    if (layout.showsAccessDenied()) "$name: báo không có quyền" else null)
+                    if (layout.showsAccessDenied() || notice != null && layout.contentHasText(notice)) "$name: báo không có quyền" else null)
             }
             assertAll("Bước " + (step + 1),
                 { assertTrue(problems.isEmpty(), problems.joinToString()) },
                 { assertTrue(shellIssues.isEmpty(), shellIssues.joinToString()) },
+                // Quyền tải xong sau khi sidebar hiện, nên so lại để không bỏ sót mục xuất hiện muộn
+                { assertEquals(menu, navBar.menuNames(), "Danh sách menu sau khi mở các trang") },
             )
             if (role.first != Role.OPERATOR) {
                 navBar.logout()
                 assertTrue(loginPage.waitOnLoginPage(), "Bước " + (step + 2) + ": chưa về form đăng nhập")
             }
         }
-        navBar.clickMenu("User Management")
-        assertAll("Bước 9",
-            { assertTrue(layout.waitForPath("/users"), "Chưa mở User Management") },
-            { assertTrue(layout.addUserVisible(), "Thiếu nút Add User") },
-            { assertTrue(layout.addUserDisabled(), "Nút Add User phải bất hoạt với Operator") },
-        )
-        layout.tryAddUser()
-        assertFalse(layout.dialogVisible(), "Bước 9: mở hộp Add User từ nút bất hoạt")
+        val users = UserManagementPage()
+        layout.navigate(UserManagementPage.PATH)
+        assertTrue(navBar.waitForSidebar(10_000), "Bước 9: web chưa tải xong sau khi mở /users")
+        assertFalse(users.waitUntil(5_000) { users.showsUserData() }, "Bước 9: còn bảng tài khoản hoặc nút Add User")
+        if (notice != null) assertTrue(layout.waitUntil { layout.contentHasText(notice) }, "Bước 9: thiếu câu báo không có quyền")
+
         val response = EventApiClient(tokenOf(Role.OPERATOR)).use { it.unreadCount() }
         assertAll("Bước 10",
             { assertEquals(200, response.status, "GET /api/events/unread-count") },
             { assertTrue((EventResponseSpec.count(response) ?: -1) >= 0, "Body có count hợp lệ") },
         )
+        if (notice == null) blockedAt(9, "cần dev xác nhận $NO_ACCESS_KEY (cách báo không có quyền). " +
+            "Bước 2, 5, 8 cũng chưa kết luận được phần không trang nào báo không có quyền")
     }
 
     @Test
-    @Tag("TCUXUI_033") @Tag("EdgeCase") @Tag("Windows")
-    @DisplayName("TCUXUI_033 Sidebar desktop mở rộng lại sau F5, Reload, mở tab mới và đăng nhập lại")
-    fun TCUXUI_033() {
+    @Tag("TCUXUI_029") @Tag("EdgeCase") @Tag("Windows")
+    @DisplayName("TCUXUI_029 Sidebar desktop mở rộng lại sau F5, Reload, mở tab mới và đăng nhập lại")
+    fun TCUXUI_029() {
         loginAs()
         navBar.clickMenu("User Management")
         assertTrue(navBar.waitForPath("/users"), "Bước 1: chưa mở User Management")
@@ -1009,4 +1029,9 @@ class LayoutUxUiTest : AppTest() {
         { assertTrue(card != null && logout != null && (card.x + card.width) - (logout.x + logout.width) <= 16) { "Icon đăng xuất $logout không sát mép phải thẻ $card" } },
         { assertFalse(navBar.sidebarText().contains("Quản trị viên") || navBar.sidebarText().contains("Cán bộ ATSH")) { "Thẻ còn chữ mẫu" } },
     )
+
+    companion object {
+        // Câu báo khi Operator mở /users ở chế độ EN
+        private const val NO_ACCESS_KEY = "SF_TCROLE_EN_NO_ACCESS"
+    }
 }

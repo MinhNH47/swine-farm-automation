@@ -9,6 +9,8 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
 class ConfirmDialogPage(private val title: String? = null) : BasePage() {
+    data class OutlineStyle(val background: CssColor.Rgba, val text: CssColor.Rgba, val border: CssColor.Rgba)
+
     fun isOpen(): Boolean = panel().isVisible
 
     fun waitForOpen(): Boolean = appears(panel())
@@ -22,6 +24,10 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
     fun actionBackground(action: String): CssColor.Rgba = colorOf(actionButton(action), "background-color")
 
     fun actionColor(action: String): CssColor.Rgba = colorOf(actionButton(action), "color")
+
+    fun cancelStyle(): OutlineStyle = cancelButton().let {
+        OutlineStyle(colorOf(it, "background-color"), colorOf(it, "color"), colorOf(it, "border-top-color"))
+    }
 
     fun cancelHasBorder(): Boolean = cancelButton().evaluate(
         """e => { const s=getComputedStyle(e); return parseFloat(s.borderTopWidth)>0
@@ -77,10 +83,10 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
     fun confirmAction(action: String) = actionButton(action).click()
     fun actionEnabled(action: String): Boolean = actionButton(action).isEnabled
 
-    fun actionLooksDisabled(action: String): Boolean =
-        actionButton(action).evaluate(
-            """e => { const s=getComputedStyle(e); return Number(s.opacity)<1; }""",
-        ) == true
+    fun actionOpacity(action: String): Double =
+        (actionButton(action).evaluate("e => Number(getComputedStyle(e).opacity)") as Number).toDouble()
+
+    fun actionLooksDisabled(action: String): Boolean = actionOpacity(action) < 1
 
     fun tryCloseButton(): Boolean {
         val close = panel().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(CLOSE_NAME))

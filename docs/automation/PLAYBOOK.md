@@ -126,7 +126,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-068] Với TCINS_006–008, dùng một mốc 10 giây cho thao tác và nội dung đích. Khi bỏ chờ màu menu, bỏ hẳn lời gọi chờ vì timeout bằng 0 của Playwright có thể chờ vô hạn. Khi đổi route, kiểm H1 mới trong vùng nội dung. Tên menu có thể khác H1. Biểu đồ Camera Health được phép có mốc chưa có mẫu. Xem [kiểm HTML cục bộ ngày 17/12](handoff/TCINS_001_011.md).
 
 - [PB-054] Khởi động bộ ghi mạng trước điều hướng và đăng nhập, giữ qua các trang, ghi riêng request đã phát, WebSocket và cảnh báo mixed content. Khi test nhiều trại, dùng origin và context riêng. Gọi API cùng origin với token của từng phiên. Giữ mặc định xác thực TLS và tắt theo chuyển hướng khi kiểm phản hồi HTTP. Phân biệt OpenSSL cục bộ thiếu khả năng gửi ClientHello với alert từ máy chủ.
-- [PB-058] TCUXUI_036 dùng chuẩn GEN-14 độc lập với trang đang đo. Dùng font thực tế của Chrome để phát hiện chữ có dấu dùng font khác dù CSS giống nhau. Kiểm offline 21/12/2026 với tiêu đề trộn font và ô th khi bảng không có dữ liệu.
+- [PB-058] TCUXUI_030 (mã cũ 036) dùng chuẩn GEN-14 độc lập với trang đang đo. Dùng font thực tế của Chrome để phát hiện chữ có dấu dùng font khác dù CSS giống nhau. Kiểm offline 21/12/2026 với tiêu đề trộn font và ô th khi bảng không có dữ liệu.
 - [PB-055] Test sự cố hạ tầng dùng thời điểm do Dev/IT xác nhận theo từng lượt. Cặp tệp ready/confirmed báo mốc dừng, tạo event và phục hồi. Tiếp tục quan sát hạ tầng trong thời gian chờ theo sheet. Kiểm phát video bằng khung hình giải mã và thời gian tiến, ghép event với camera và thời gian trong cùng cửa sổ. Lượt TEST ngày 16/12 đã kiểm chọn nhóm; bằng chứng LAN và Edge chờ [bàn giao TCINS](handoff/TCINS_001_011.md).
 
 ## Sidebar và đường dẫn sau đăng nhập
@@ -217,3 +217,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - Quan sát History trước khi thao tác ở tab khác. So cùng lúc ID, Stop Time, Diff, Count Status, tổng và số dòng trùng trong cùng document. API có thể chứa sự kiện Low bị ẩn trên UI. Chưa kiểm trên QA.
 - Khi đổi bộ dữ liệu QA bằng checkpoint, đặt yêu cầu khôi phục trong finally trước khi yêu cầu đổi. Dù lỗi giữa chừng vẫn chờ xác nhận restore-snapshot và so lại phiên. Nếu mất xác nhận nối lại camera, giữ lỗi bước trước và báo cần can thiệp. Không cho lỗi hoàn nguyên biến thành Blocked.
 - Chromium với HTML giả giúp kiểm tra cách đọc giao diện khi chưa có QA. Trong XPath, tìm SVG theo local-name() để không bỏ sót phần tử do namespace. Định dạng số phải hợp lệ trước khi bỏ dấu phân cách nghìn. Chạy riêng PigMarkupTest, PigHistorySpecTest và TableFileTest, không chạy toàn bộ tests.pig khi chỉ được kiểm offline.
+
+## TCUXUI · 25/12/2026
+
+- [PB-091] Phép kiểm "không có" ngay sau F5 đạt ở lần đọc đầu, vì phần tử chưa kịp hiện. Chờ dữ liệu của phần đó tải xong hoặc theo dõi đủ một khoảng cố định (`EventUxUiSupport.assertStaysWithoutBadge`). Phạm vi TCUXUI_014–017, 019, 024. Rút từ review code, chưa chạy trên web.
+
+- [PB-092] Trước khi kết luận thiếu dữ liệu (Skip, Blocked), đối chiếu API. API có dữ liệu mà giao diện không hiện thì Fail. Phạm vi TCUXUI_009, 027, dùng được cho mọi module. Rút từ review code, chưa chạy trên web.

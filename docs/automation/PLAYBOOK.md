@@ -239,3 +239,4 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Chạy Gradle · 25/12/2026
 
 - [PB-097] Không đặt biến shell tên `TMP`, `TEMP`, `TMPDIR` khi gọi Gradle. JVM lấy biến này làm thư mục tạm nên bài dùng file tạm sẽ Fail với "Failed to create default temp directory". Xác nhận bài hết lỗi bằng `--rerun`, vì lượt lấy từ cache không chạy lại test.
+- [PB-081] TCCOMPAT chọn engine trước launch. Khi dùng binary riêng bỏ channel mặc định. Ghi build Windows từ máy, không suy từ UA, tách giả lập và máy thật. Không gộp tổ hợp chưa chạy vào Pass.

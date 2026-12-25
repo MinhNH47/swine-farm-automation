@@ -184,3 +184,5 @@ Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm 
 - Lấy module, phạm vi TC_ID, nhánh, hash và trạng thái từ các bảng trên. Giữ ngày chạy và các phần `manual`, `partial` hoặc chưa chạy end-to-end khi báo kết quả.
 - Khi hash hoặc requirement đổi, mở hồ sơ đã dẫn và kiểm đúng module bị ảnh hưởng. Review code mới dùng quy trình ở [Bàn giao code và review](handoff/README.md).
 - Sau khi bàn giao code, review hoặc tích hợp, cập nhật dòng tương ứng, mốc đối chiếu TC_ID và tổng số ca duy nhất. Dùng hồ sơ bàn giao để ghi chi tiết từng bước, lỗi và fixture.
+## TCCOMPAT · tccompat · 25/12/2026
+[Bàn giao](handoff/TCCOMPAT_001_008.md) từ 7041940, 8/8 mã, compile và 7 kiểm offline đạt, dry-run thu 8. QA 0/14, review a501f10 Cần sửa, đã xử lý R1–R6 theo dòng 566–573, chưa tích hợp.

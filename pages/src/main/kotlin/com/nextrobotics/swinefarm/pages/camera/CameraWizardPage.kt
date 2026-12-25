@@ -73,6 +73,14 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     fun footerButtons(): List<String> = wizard().locator("button:visible").allInnerTexts().map(String::trim).filter(String::isNotEmpty)
     fun nextColor() = colorOf(footer(NEXT), "background-color")
     fun previous(label: String) = wizard().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).click()
+    fun fitsWithFooter(): Boolean {
+        val bounds = com.nextrobotics.swinefarm.pages.common.CompatibilityPage
+        return wizard().evaluate(bounds.FITS) == true && listOf(CANCEL, NEXT).all {
+            val control = footer(it)
+            control.isVisible && control.evaluate(bounds.REACHABLE) == true
+        }
+    }
+
     fun cancel() = footer(CANCEL).click()
     fun ipValue(): String = field(IP).inputValue()
     fun portValue(): String = field(PORT).inputValue()

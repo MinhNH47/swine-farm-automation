@@ -149,6 +149,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
 
+    fun tapMobileMenu() = mobileMenu().tap()
+
     fun mobileSidebarVisible(): Boolean = nav().evaluateAll("""els => els.some(e => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
         return r.width > 0 && r.height > 0 && r.right > 1 && r.left < innerWidth &&

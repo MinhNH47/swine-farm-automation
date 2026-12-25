@@ -114,9 +114,47 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     fun eyeColor(row: Int) = colorOf(eye(row), "color")
     fun openEvidence(row: Int) = eye(row).click()
     fun evidenceText() = evidence().innerText()
-    fun play() {
+    fun closeVideo(touch: Boolean) {
+        val close = evidence().locator("button:has(svg.lucide-x)").first()
+        if (touch) close.tap() else close.click()
+    }
+
+    fun openPigVideo(touch: Boolean): Boolean {
+        val eye = page.locator("button:visible:enabled:has(svg.lucide-eye)").first()
+        if (!appears(eye)) return false
+        if (touch) eye.tap() else eye.click()
+        return true
+    }
+
+    fun moviePosition() = video().evaluate("v=>v.videoWidth>0 && v.readyState>=2 && !v.error && !v.paused ? v.currentTime : null") as? Number
+    fun seekMiddle(fraction: Double) {
+        video().evaluate("""v=>{
+            v.dataset.compatSeek='';
+            v.addEventListener('seeked',()=>{v.dataset.compatSeek=String(v.currentTime)});
+        }""")
+        val slider = evidence().locator("input[type=range]:visible:not([aria-label*=volume i]), [role=slider]:visible:not([aria-label*=volume i])")
+            .filter(Locator.FilterOptions().setHasNotText("Volume")).first()
+        val native = !slider.isVisible
+        val control = if (native) video() else slider
+        control.hover()
+        val box = requireNotNull(boxOf(control))
+        val y = box.y + if (native) box.height - 12 else box.height / 2
+        val inset = if (native) 16.0 else 0.0
+        page.mouse().move(box.x + inset + fraction * (box.width - 2 * inset), y)
+        page.mouse().down()
+        try {
+            page.mouse().move(box.x + box.width / 2, y, com.microsoft.playwright.Mouse.MoveOptions().setSteps(12))
+        } finally {
+            page.mouse().up()
+        }
+    }
+
+    fun seekResult() = video().getAttribute("data-compat-seek")?.toDoubleOrNull()
+
+    fun play(touch: Boolean = false) {
         val play = evidence().locator("button:has(svg.lucide-play), button:has(svg.lucide-circle-play)").first()
-        if (play.isVisible) play.click() else video().click()
+        val target = if (play.isVisible) play else video()
+        if (touch) target.tap() else target.click()
     }
     fun playback() = video().evaluate("v => v.currentTime") as Number
     fun duration() = video().evaluate("v => v.duration") as Number

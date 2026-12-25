@@ -1,14 +1,14 @@
 package com.nextrobotics.swinefarm.tests.compat
 
-import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.core.config.*
 import com.nextrobotics.swinefarm.pages.camera.*
 import com.nextrobotics.swinefarm.pages.common.*
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.ADMIN_MENU_COUNT
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_EN
 import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_VI
+import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.*
@@ -40,7 +40,7 @@ class CompatibilityTest : AppTest() {
         }
         val selection = Compatibility.select(EnvConfig.optional("SF_TCCOMPAT_TARGET").orEmpty(),
             testId.takeLast(3).toInt() in 4..6)
-        environment = "$selection" + if (selection.product == Product.FIREFOX) " Playwright" else ""
+        environment = "$selection"
         log.info("Yêu cầu {}", environment)
         return selection.verifiedTarget()
     }
@@ -77,13 +77,26 @@ class CompatibilityTest : AppTest() {
     }
 
     private fun ready(i: Int): Boolean {
-        val title = layout.titleText() ?: return false
-        if (!title.contains(MENU_EN[i], true) || title.contains("404")) return false
+        if (layout.titleText() != titles[i]) return false
         return when (i) {
-            WALL -> wall.gridVisible()
-            PLAYBACK -> CameraPlaybackPage().blocks().let { it.camera != null && it.timeline != null && it.player != null }
-            CAMERAS -> CameraManagementPage().addVisible()
-            else -> view.mainBlocks()
+            HOME -> DashboardPage().run {
+                subtitle() && DashboardPage.LABELS.all(layout::contentHasText) &&
+                    panelBoxes().all { it != null }
+            }
+            EVENTS -> EventsPage().run { isTableVisible() && summaryValues().isNotEmpty() }
+            WALL -> wall.gridVisible() && wall.tileCount() > 0
+            PLAYBACK -> CameraPlaybackPage().blocks().let {
+                it.camera != null && it.date != null && it.timeline != null && it.player != null
+            }
+            CAMERAS -> CameraManagementPage().run { addVisible() && isCameraTableVisible() && total() != null }
+            EDGE -> EdgeDevicesPage().overviewDataVisible()
+            USERS -> UserManagementPage().showsUserData() && view.tableVisible() && view.summaryVisible()
+            FACE -> view.tabsPresent(LOG, REGISTRATION) && view.summaryVisible()
+            MONITOR -> view.tabsPresent(LOG) && layout.contentHasText("Sightings Today")
+            VEHICLE -> view.tabsPresent(LOG, "Vehicle Registration") && view.summaryVisible()
+            PIG -> view.tabsPresent(PigCountingHistoryPage.HISTORY) && layout.contentHasText("Counting Section")
+            PPE -> view.tabsPresent(LOG, "PPE Verification") && view.summaryVisible()
+            else -> false
         }
     }
 
@@ -128,9 +141,9 @@ class CompatibilityTest : AppTest() {
         }
         navBar.collapse()
         val icons = navBar.menuIconShapes()
-        verify(4, navBar.isCollapsed() && icons.size == ADMIN_MENU_COUNT && icons.none(String::isBlank), "thanh icon")
+        verify(4, navBar.isCollapsed() && navBar.visibleMenuLabels().all(String::isBlank) && icons.size == ADMIN_MENU_COUNT && icons.none(String::isBlank), "thanh icon")
         navBar.expand()
-        verify(4, !navBar.isCollapsed() && navBar.menuNames() == MENU_EN, "mở lại đủ chữ")
+        verify(4, !navBar.isCollapsed() && navBar.visibleMenuLabels() == MENU_EN, "mở lại đủ chữ")
         navBar.logout()
         verify(5, view.waitForPath("/login") && view.tokenAbsent(), "đăng xuất và xóa khóa phiên")
         verify(5, consoleErrors().isEmpty() && pageErrors().isEmpty(), "Console toàn phiên")
@@ -149,9 +162,7 @@ class CompatibilityTest : AppTest() {
         routes.indices.forEach { i ->
             visit(i, 1, direct = true)
             val where = "${MENU_EN[i]} ${routes[i]}"
-            verify(1, view.controlsClear(), "$where chữ và nút")
-            layout.scrollContentToBottom()
-            verify(1, view.settled() && view.controlsClear() && !view.hasHorizontalScroll(), "$where cuối trang")
+            verify(1, view.scrollAndCheckControls() && !view.hasHorizontalScroll(), "$where chữ và nút suốt trang")
         }
         visit(CAMERAS, 2, direct = true)
         val cameras = CameraManagementPage()
@@ -166,13 +177,13 @@ class CompatibilityTest : AppTest() {
         view.reload()
         verify(3, before != null && view.waitUntil { cameras.total() == before }, "không tạo camera")
         visit(PPE, 4, direct = true)
-        if (!view.selectPpe(setting("PPE", 4))) blocked("Bước 4–5: thiếu camera PPE Online")
+        if (!view.selectPpe(setting("PPE_ZONE", 4), setting("PPE", 4))) blocked("Bước 4–5: thiếu camera PPE Online")
         for ((step, name, save) in listOf(Triple(4, "Uniform colours", "Save"), Triple(5, "Work zone", "Save zone"))) {
             view.press(name)
             verify(step, view.waitUntil { view.dialogVisible() && view.dialogFits() }, "$name vừa màn hình")
             if (step == 4) verify(step, view.scrollDialog(), "cuộn thân hộp")
             verify(step, view.footerAvailable(listOf("Close", save)), "$name Close và $save")
-            view.press("Close")
+            view.closeDialog()
             verify(step, view.waitUntil { !view.dialogVisible() }, "đóng $name")
         }
     }
@@ -183,7 +194,7 @@ class CompatibilityTest : AppTest() {
         login(1920, 1080)
         routes.indices.forEach { i ->
             visit(i, 1, direct = true)
-            verify(2, view.sectionsFit(true, i >= FACE), "${MENU_EN[i]} ${routes[i]} hàng box, bảng và cột")
+            verify(2, view.sectionsFit(true, i >= FACE, i in metricPages, i in tablePages), "${MENU_EN[i]} ${routes[i]} hàng box, bảng và cột")
         }
         visit(WALL, 3, direct = true)
         grid(3)
@@ -239,7 +250,7 @@ class CompatibilityTest : AppTest() {
     }
 
     @Test @Tag("TCCOMPAT_002")
-    @DisplayName("TCCOMPAT_002 Phát trực tiếp, xem lại và tải ảnh, video bằng chứng")
+    @DisplayName("TCCOMPAT_002 Phát trực tiếp, xem lại và xem ảnh, video bằng chứng")
     fun TCCOMPAT_002() {
         login()
         independent { live(1) }
@@ -251,15 +262,11 @@ class CompatibilityTest : AppTest() {
             val row = face.rows().firstOrNull { it.text(FaceLogPage.EVIDENCE) == FaceLogPage.PHOTO }
                 ?: blocked("Bước 4: thiếu ảnh FaceID")
             verify(4, face.openEvidence(row) && face.waitForEvidenceContent() && face.evidenceIsOpen(), "ảnh hiển thị")
-            media(4, face.pressEvidenceDownload(LIMIT), false)
             verify(4, face.closeEvidence(), "đóng ảnh")
         }
         independent { movie() }
         finish()
     }
-
-    private fun media(step: Int, files: List<DownloadedFile>, video: Boolean) =
-        verify(step, files.size == 1 && view.decodes(files.single(), video), "một file giải mã được")
 
     private fun live(step: Int) {
         visit(WALL, step)
@@ -299,7 +306,7 @@ class CompatibilityTest : AppTest() {
         val start = runCatching { now.toLocalDate().atTime(java.time.LocalTime.parse(slot.substringBefore('–'))) }
             .getOrNull() ?: blocked("Bước 3: sai giờ ghi")
         if (start.isAfter(now) || start.isBefore(now.minusHours(1)) ||
-            !view.waitUntil { player.selectedDate() == now.toLocalDate() && player.slots().any { it.label == slot && it.enabled } })
+            !view.waitUntil { player.selectedDate() == now.toLocalDate() && player.slots().any { it.label.substringBefore(" · ") == slot && it.enabled } })
             blocked("Bước 3: cần đoạn ghi trong giờ qua")
         player.clickSlot(slot)
         if (player.video()?.paused == true) player.clickControl(CameraPlaybackPage.Control.PLAY)
@@ -321,13 +328,24 @@ class CompatibilityTest : AppTest() {
             val t = pig.moviePosition()?.toDouble() ?: return@waitUntil false
             t > (start ?: t.also { start = it })
         }, "video phiên đếm phát")
-        if (!mobile) media(6, pig.downloadMovie(), true)
+        if (!mobile) {
+            val duration = pig.duration().toDouble()
+            if (!duration.isFinite() || duration < 4) blocked("Bước 6: cần video đủ dài để tua")
+            val before = pig.playback().toDouble()
+            pig.seekMiddle(before / duration)
+            var after: Double? = null
+            verify(6, view.waitUntil(3000) {
+                val position = pig.moviePosition()?.toDouble() ?: return@waitUntil false
+                if (after == null && near(pig.seekResult(), duration / 2, 1.0) && near(position, duration / 2, 1.0)) after = position
+                after?.let { position > it + 0.1 } == true
+            }, "phát tiếp sau khi kéo tới giữa video")
+        }
         pig.closeVideo(mobile)
         verify(if (mobile) 5 else 6, view.waitUntil { !view.dialogVisible() }, "đóng video")
     }
 
     @Test @Tag("TCCOMPAT_003")
-    @DisplayName("TCCOMPAT_003 Kiểm tra CSV và ZIP FaceID, xuất ba nhật ký")
+    @DisplayName("TCCOMPAT_003 Kiểm file FaceID, mẫu Vehicle và PDF xác nhận phiên đếm")
     fun TCCOMPAT_003() {
         val code = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
         login()
@@ -335,34 +353,37 @@ class CompatibilityTest : AppTest() {
         val files = CompatibilityFiles()
         independent { files.validate(code) { tokenOf() } }
         independent {
-            view.press(LOG)
-            if (!face.waitForRows(LIMIT)) blocked("Bước 4: thiếu Access Log FaceID")
-            files.export(4, face.pressExport(LIMIT), setting("FACE_TEXT", 4))
+            visit(VEHICLE, 4)
+            files.vehicle()
         }
         independent {
-            visit(VEHICLE, 5)
-            view.press(LOG)
-            val vehicle = VehicleLogPage()
-            if (!vehicle.waitForRows(LIMIT)) blocked("Bước 5: thiếu Access Log Vehicle")
-            files.export(5, vehicle.pressExport(LIMIT), setting("VEHICLE_TEXT", 5))
-        }
-        independent {
-            visit(PIG, 6)
-            pig.openHistory()
-            if (!pig.waitForTable() || !view.waitUntil { (pig.totalRows() ?: 0) > 0 }) blocked("Bước 6: thiếu phiên")
-            files.export(6, pig.exportFiles(), total = pig.totalRows())
+            visit(PIG, 5)
+            files.confirmation()
         }
         finish()
     }
 
     companion object {
         private const val LIMIT = 10_000
+        private const val HOME = 0
+        private const val EVENTS = 1
+        private const val EDGE = 5
+        private const val USERS = 6
+        private const val MONITOR = 8
+        internal const val REGISTRATION = "FaceID Registration"
+        private const val PIG = 10
+        private val metricPages = setOf(HOME, EVENTS, CAMERAS, USERS, FACE, MONITOR, VEHICLE, PIG, PPE)
+        private val tablePages = setOf(EVENTS, CAMERAS, USERS)
+        internal val titles = MENU_EN.toMutableList().apply {
+            this[HOME] = DashboardPage.TITLE
+            this[EVENTS] = "AI Event Inbox"
+            this[PIG] = "Pig Counting Application"
+        }.toList()
         private const val WALL = 2
         private const val PLAYBACK = 3
         private const val CAMERAS = 4
         private const val FACE = 7
         private const val VEHICLE = 9
-        private const val PIG = 10
         private const val PPE = 11
         private const val LOG = "Access Log"
         internal val routes = listOf("/", "/events", "/camera-wall", "/playback", "/camera-management",

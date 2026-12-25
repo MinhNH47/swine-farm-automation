@@ -5,22 +5,21 @@ import com.nextrobotics.swinefarm.api.spec.CompatibilityProfileSpec
 import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.pages.common.CompatibilityPage
 import com.nextrobotics.swinefarm.pages.face.FaceBatchPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleBatchPage
 import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import com.nextrobotics.swinefarm.tests.support.TableFile
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
 
 internal class CompatibilityFiles {
     private val batch = FaceBatchPage()
     private val view = CompatibilityPage()
 
     fun validate(code: String, token: () -> String) {
-        view.press("FaceID Registration")
-        view.press("Batch Upload")
+        view.press(CompatibilityTest.REGISTRATION)
+        view.press(BATCH)
         assertTrue(batch.waitForPanel(10000), "Bước 1: Batch Upload")
         val sample = batch.downloadTemplate(FaceBatchPage.Template.CSV, 10000)
         assertTrue(sample.singleOrNull()?.name?.endsWith(".csv", true) == true, "Bước 1: một CSV")
@@ -95,18 +94,37 @@ internal class CompatibilityFiles {
         return table.orEmpty()
     }
 
-    fun export(step: Int, files: List<DownloadedFile>, expected: String? = null, total: Int? = null) {
-        val data = rows(step, files).drop(1)
-        if (step == 6) {
-            assertTrue(data.size == total && data.isNotEmpty(), "Bước 6: số dòng khớp tổng")
-            return
-        }
-        if (expected == null || !expected.any { it.code > 127 }) blocked("Bước $step: cần mẫu có dấu")
-        assertTrue(data.any { row -> row.any { expected in it } }, "Bước $step: khớp chữ tiếng Việt có dấu")
-        if (step == 4) {
-            val format = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
-            assertTrue(data.all { row -> row.any { runCatching { LocalDateTime.parse(it, format) }.isSuccess } },
-                "Bước 4: ngày giờ dd/MM/yyyy HH:mm:ss")
-        }
+    fun vehicle() {
+        VehicleAccessPage().openTab(VehicleAccessPage.Tab.REGISTRATION)
+        view.press(BATCH)
+        val downloads = VehicleBatchPage().downloadTemplate(10000)
+        assertTrue(downloads.singleOrNull()?.name == VehicleBatchPage.TEMPLATE_NAME, "Bước 4: một file mẫu Vehicle")
+        val baseline = csv(Path.of(setting("FIXTURES", 4)).resolve("vehicle11.csv"), 4).firstOrNull()
+        if (baseline.isNullOrEmpty()) blocked("Bước 4: thiếu mẫu Vehicle trên Chrome Windows 11")
+        assertTrue(rows(4, downloads).first() == baseline, "Bước 4: đúng cột mẫu Vehicle")
+    }
+
+    fun confirmation() {
+        view.openConfirmation(setting("FORM_BUTTONS", 5).split('|'))
+        val fields = setting("FORM_VALUES", 5)
+        val names = setting("FORM_DRIVER", 5)
+        val signatures = setting("FORM_SIGNATURES", 5)
+        val zones = ConfirmationPdf.regions(setting("PDF_REGIONS", 6))
+        if (!view.waitUntil { view.formValues(fields).size >= 3 && view.formValues(names).size == 1 })
+            blocked("Bước 5: chưa có biểu mẫu theo cấu hình dev")
+        val values = view.formValues(fields)
+        val driver = view.formValues(names).single()
+        if (driver.none { it.code > 127 } || values.any(String::isBlank) || driver !in values)
+            blocked("Bước 5: cần đủ trường và tên tài xế có dấu")
+        val images = view.signatureImages(signatures)
+        if (images.size != 2 || images.any { it.isEmpty() }) blocked("Bước 5: cần hai chữ ký đọc được trên web")
+        val files = view.exportConfirmation(setting("PDF_BUTTON", 5))
+        assertTrue(files.singleOrNull()?.name?.endsWith(".pdf", true) == true, "Bước 5: một PDF")
+        assertTrue(ConfirmationPdf.matches(files.single().bytes, values, images, zones),
+            "Bước 6: nội dung, dấu tiếng Việt và hai chữ ký khớp web")
+    }
+
+    companion object {
+        private const val BATCH = "Batch Upload"
     }
 }

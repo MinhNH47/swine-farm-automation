@@ -4,7 +4,6 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
-import java.util.Base64
 
 class CompatibilityPage : BasePage() {
     private fun button(name: String) = page.getByRole(AriaRole.BUTTON,
@@ -19,10 +18,9 @@ class CompatibilityPage : BasePage() {
         return "${browser.browserType().name()} ${browser.version()}"
     }
 
-    fun mainBlocks() = page.evaluate("""() => {
-        const nodes=[...document.querySelectorAll("h2,h3,section,table,.grid,canvas,video")];
-        return nodes.some(e=>e.offsetWidth && e.offsetHeight && !e.closest("nav,header,aside"));
-    }""") == true
+    fun summaryVisible() = page.locator("h2:visible, .grid > div:visible > p.text-2xl").count() >= 3
+    fun tableVisible() = page.getByRole(AriaRole.TABLE).first().isVisible
+    fun tabsPresent(vararg labels: String) = labels.all { button(it).isVisible }
 
     fun dimensions() = page.evaluate("() => innerWidth+'x'+innerHeight") as String
     fun tokenAbsent() = page.evaluate("() => localStorage.getItem('cpf_token') === null") == true
@@ -31,7 +29,8 @@ class CompatibilityPage : BasePage() {
         requestAnimationFrame(() => requestAnimationFrame(() =>
           resolve(!document.querySelector('[aria-busy=true], [role=progressbar][aria-valuetext=Loading]')))))""") == true
 
-    fun sectionsFit(wide: Boolean, ai: Boolean) = page.evaluate("""([wide, ai]) => {
+    fun sectionsFit(wide: Boolean, ai: Boolean, metrics: Boolean = false, table: Boolean = false) =
+        page.evaluate("""([wide, ai, metrics, table]) => {
         const visible = e => e.offsetWidth && e.offsetHeight && !e.closest('nav,aside,header');
         const all = s => Array.from(document.querySelectorAll(s)).filter(visible);
         const rect = e => e.getBoundingClientRect();
@@ -43,12 +42,21 @@ class CompatibilityPage : BasePage() {
         if(!wide) return true;
         if(ai && !rows.some(row=>row.length===2 && Math.abs(row[0].top-row[1].top)<2 &&
             row[0].right<=row[1].left+1)) return false;
-        const cards = groups.filter(g=>g.length>=3 && g.some(e=>e.querySelector('h2,h3')));
-        return cards.every(g=>g.every(e=>Math.abs(rect(e).width-rect(g[0]).width)<2)) &&
+        const cards = groups.filter(g=>g.length>=3 && g.some(e=>e.querySelector('h2,.text-2xl')));
+        if(metrics && !cards.length || table && !all('table').length) return false;
+        return cards.every(g=>g.every(e=>Math.abs(rect(e).width-rect(g[0]).width)<2 &&
+            Math.abs(rect(e).top-rect(g[0]).top)<2)) &&
             all('table').every(t=>rect(t).width>=t.parentElement.clientWidth-2);
-    }""", listOf(wide, ai)) == true
+    }""", listOf(wide, ai, metrics, table)) == true
 
-    fun controlsClear() = page.evaluate("""() => {
+    fun scrollAndCheckControls() = page.evaluate("""async () => {
+        const title = [...document.querySelectorAll('h1')].find(e=>e.offsetWidth && !e.closest('nav,aside'));
+        if(!title) return false;
+        let sc=title.parentElement;
+        while(sc && sc!==document.body && !(sc.scrollHeight>sc.clientHeight &&
+              /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc=sc.parentElement;
+        if(!sc || sc===document.body) sc=document.scrollingElement;
+        const clear = () => {
         const nodes = [...document.querySelectorAll('button,h1,h2,h3,label,p,[role=tab]')];
         return nodes.filter(e=>e.offsetWidth && e.offsetHeight && !e.closest('nav,aside,table,[hidden]')).every(e=>{
             const r=e.getBoundingClientRect();
@@ -60,6 +68,15 @@ class CompatibilityPage : BasePage() {
             const hit=document.elementFromPoint(x,y);
             return !!hit && (hit.contains(e)||e.contains(hit));
         });
+        };
+        sc.scrollTop=0;
+        for(let i=0;i<200;i++){
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+            if(!clear() || document.documentElement.scrollWidth>innerWidth) return false;
+            if(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1) return true;
+            sc.scrollTop+=Math.max(1,Math.floor(sc.clientHeight*0.7));
+        }
+        return false;
     }""") == true
 
     fun scrollTable() = page.locator("table:visible").first().evaluate("""t => {
@@ -75,16 +92,26 @@ class CompatibilityPage : BasePage() {
         return false;
     }""") == true
 
-    fun selectPpe(label: String): Boolean {
-        val option = page.locator("select:visible option").filter(Locator.FilterOptions().setHasText(label)).first()
-        if (!waitUntil { option.count() > 0 }) return false
-        val title = option.textContent().orEmpty()
-        if (!title.contains("Online", true)) return false
-        option.locator("..").selectOption(com.microsoft.playwright.options.SelectOption().setLabel(title))
+    fun selectPpe(zone: String, camera: String): Boolean {
+        // PPE-CHECK-06 chỉ liệt kê camera Online theo khu vực, tên dạng <tên> (<mã>).
+        for (label in listOf(zone, camera)) {
+            val option = page.getByRole(AriaRole.OPTION, Page.GetByRoleOptions().setName(label)
+                .setExact(true).setIncludeHidden(true))
+            if (!waitUntil { option.count() == 1 }) return false
+            option.locator("..").selectOption(com.microsoft.playwright.options.SelectOption().setLabel(label))
+        }
         return true
     }
 
-    private fun dialog() = page.locator("[role=dialog]:visible, div.fixed.inset-0:visible").last()
+    private fun dialog(): Locator {
+        val panel = page.locator("[role=dialog]:visible").last()
+        if (panel.isVisible) return panel
+        return page.locator("div.fixed.inset-0:visible > :is(div,section):visible")
+            .filter(Locator.FilterOptions().setHas(page.locator("button"))).last()
+    }
+
+    fun closeDialog() = dialog().getByRole(AriaRole.BUTTON,
+        Locator.GetByRoleOptions().setName("Close").setExact(true)).click()
     fun dialogVisible() = dialog().isVisible
     fun dialogFits() = dialog().evaluate(FITS) == true
     fun scrollDialog() = dialog().evaluate("""d => [d,...d.querySelectorAll('*')].some(e=>{
@@ -98,29 +125,29 @@ class CompatibilityPage : BasePage() {
         control.isVisible && control.isEnabled && control.evaluate(REACHABLE) == true
     }
 
-    // Decode in an isolated blank tab. Never pass the file or its URL to the application.
-    fun decodes(file: DownloadedFile, video: Boolean): Boolean {
-        val tab = page.context().newPage()
-        try {
-            val data = Base64.getEncoder().encodeToString(file.bytes)
-            return tab.evaluate("""async ([data,video])=>{
-                const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
-                const url=URL.createObjectURL(new Blob([bytes]));
-                const m=document.createElement(video?'video':'img');
-                m.muted=true;
-                try {
-                    m.src=url;
-                    if(!video){await m.decode();return m.naturalWidth>0}
-                    return await Promise.race([
-                        new Promise(r=>setTimeout(()=>r(false),10000)),
-                        m.play().then(()=>new Promise(r=>m.ontimeupdate=()=>r(m.videoWidth>0 && m.currentTime>0)))
-                    ]);
-                }catch{return false}finally{URL.revokeObjectURL(url)}
-            }""", listOf(data, video)) == true
-        } finally {
-            tab.close()
-        }
+    fun openConfirmation(steps: List<String>) {
+        steps.forEach { press(it) }
     }
+
+    fun formValues(selector: String) = page.locator(selector).all().filter { it.isVisible }.map {
+        it.evaluate("e => (e.value ?? e.innerText).trim()") as String
+    }
+
+    fun signatureImages(selector: String): List<ByteArray> =
+        page.locator(selector).all().filter { it.isVisible }.map { element ->
+            val png = element.evaluate("""e=>{
+                const c=document.createElement('canvas');
+                c.width=e.naturalWidth||e.width; c.height=e.naturalHeight||e.height;
+                if(!c.width||!c.height) return '';
+                try {
+                    c.getContext('2d').drawImage(e,0,0);
+                    return c.toDataURL().split(',')[1] || '';
+                } catch { return ''; }
+            }""") as String
+            java.util.Base64.getDecoder().decode(png)
+        }
+
+    fun exportConfirmation(label: String) = collectDownloads { press(label) }
 
     companion object {
         const val FITS = """e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.top>=0 &&

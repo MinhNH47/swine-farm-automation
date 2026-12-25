@@ -127,7 +127,29 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun moviePosition() = video().evaluate("v=>v.videoWidth>0 && v.readyState>=2 && !v.error && !v.paused ? v.currentTime : null") as? Number
-    fun downloadMovie() = collectDownloads { evidence().locator("button:has(svg.lucide-download),a:has(svg.lucide-download)").click() }
+    fun seekMiddle(fraction: Double) {
+        video().evaluate("""v=>{
+            v.dataset.compatSeek='';
+            v.addEventListener('seeked',()=>{v.dataset.compatSeek=String(v.currentTime)});
+        }""")
+        val slider = evidence().locator("input[type=range]:visible:not([aria-label*=volume i]), [role=slider]:visible:not([aria-label*=volume i])")
+            .filter(Locator.FilterOptions().setHasNotText("Volume")).first()
+        val native = !slider.isVisible
+        val control = if (native) video() else slider
+        control.hover()
+        val box = requireNotNull(boxOf(control))
+        val y = box.y + if (native) box.height - 12 else box.height / 2
+        val inset = if (native) 16.0 else 0.0
+        page.mouse().move(box.x + inset + fraction * (box.width - 2 * inset), y)
+        page.mouse().down()
+        try {
+            page.mouse().move(box.x + box.width / 2, y, com.microsoft.playwright.Mouse.MoveOptions().setSteps(12))
+        } finally {
+            page.mouse().up()
+        }
+    }
+
+    fun seekResult() = video().getAttribute("data-compat-seek")?.toDoubleOrNull()
 
     fun play(touch: Boolean = false) {
         val play = evidence().locator("button:has(svg.lucide-play), button:has(svg.lucide-circle-play)").first()

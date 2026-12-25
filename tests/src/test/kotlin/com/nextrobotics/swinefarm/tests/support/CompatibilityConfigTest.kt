@@ -24,11 +24,15 @@ class CompatibilityConfigTest {
                 assertThrows<TestAbortedException> { Compatibility.select(name, false) }
                 continue
             }
-            val target = Compatibility.select(name, false).target(Path.of("example.exe"))
+            val entry = Compatibility(os, product)
+            if (product in setOf(Product.FIREFOX, Product.COCCOC)) {
+                assertThrows<TestAbortedException> { Compatibility.select(name, false) }
+            } else assertEquals(entry, Compatibility.select(name, false))
+            val target = entry.target(Path.of("example.exe"))
             val options = BrowserConfig.launchOptions(DeviceProfile.DESKTOP, target)
             assertEquals(if (product == Product.FIREFOX) Engine.FIREFOX else Engine.CHROMIUM, target.engine)
-            assertEquals(if (product == Product.EDGE) "msedge" else null, options.channel)
-            assertEquals(product == Product.CHROME || product == Product.COCCOC, options.executablePath != null)
+            assertEquals(mapOf(Product.EDGE to "msedge", Product.CHROME to "chrome")[product], options.channel)
+            assertEquals(product == Product.COCCOC, options.executablePath != null)
         }
         assertThrows<IllegalArgumentException> { BrowserTarget(Engine.CHROMIUM, "chrome", Path.of("example.exe")) }
         assertThrows<TestAbortedException> { Compatibility.select("WIN10_EDGE", true) }
@@ -52,6 +56,8 @@ class CompatibilityConfigTest {
 
     @Test
     fun navigation() {
+        assertEquals("CP Swine Farm System", CompatibilityTest.titles[0])
+        assertEquals("AI Event Inbox", CompatibilityTest.titles[1])
         val routes = CompatibilityTest.routes
         assertEquals(12, routes.size)
         assertEquals(12, routes.distinct().size)

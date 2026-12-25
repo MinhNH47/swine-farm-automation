@@ -7,14 +7,14 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
-import com.nextrobotics.swinefarm.tests.support.eventBlocked
 import com.nextrobotics.swinefarm.tests.support.eventConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,16 +23,30 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @Tag("TCEVT")
-abstract class EventsTestSupport : AppTest() {
+abstract class EventsTestSupport : BlockerTest() {
+
+    /** Số event hôm nay đã đóng, theo từng Status. */
+    protected data class ClosedToday(val resolved: Int, val falsePositive: Int) {
+        /** Chữ box "False Positive Rate" phải hiện. */
+        val rate: String get() = if (resolved + falsePositive == 0) DASH
+            else String.format(Locale.ROOT, "%.1f%%", 100.0 * falsePositive / (resolved + falsePositive))
+
+        fun plus(resolved: Int, falsePositive: Int) = ClosedToday(this.resolved + resolved, this.falsePositive + falsePositive)
+    }
 
     protected val events = EventsPage()
     protected val detail = EventDetailPage()
     protected val layout = LayoutPage()
     override val captureSessionArtifacts = false
     private val fixtures = EventFixtures("TCEVT", events) { tokenOf() }
+
+    /** Box đếm lại từ đầu lúc 00:00 nên số liệu trước và sau mốc này không so được. */
+    private val startedOn = today
 
     @AfterEach
     fun disconnectEventsBroker() {
@@ -61,9 +75,6 @@ abstract class EventsTestSupport : AppTest() {
     protected fun needs(step: Int, ready: Boolean, reason: String) {
         if (!ready) blocked(step, reason)
     }
-
-    protected fun blocked(step: Int, reason: String): Nothing =
-        eventBlocked(step, reason)
 
     protected fun isolatedFeed(step: Int) = needs(
         step, EnvConfig.boolean("SF_TCEVT_ISOLATED_FEED", false),
@@ -148,27 +159,117 @@ abstract class EventsTestSupport : AppTest() {
         assertEquals(api.total, count(step).total, "Bước $step: tổng ở dòng đếm và API")
     }
 
-    protected fun summaryResponse(step: Int, filters: Map<String, String> = emptyMap()): ApiResult = EventApiClient(tokenOf()).use { client ->
-        client.summary(filters).also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
+    protected fun allServerItems(step: Int, vararg filter: Pair<String, Any>): List<JsonObject> {
+        val batch = 500
+        val first = list(step, *filter, "limit" to batch, "offset" to 0)
+        val pages = listOf(first) + (batch until first.total step batch).map { offset ->
+            list(step, *filter, "limit" to batch, "offset" to offset)
+        }
+        pages.forEachIndexed { index, page ->
+            val offset = index * batch
+            assertEquals(offset to batch, page.offset to page.limit, "Bước $step: offset và limit của trang API")
+            assertEquals(first.total, page.total, "Bước $step: tổng ổn định trong lượt đọc API")
+            assertEquals(minOf(batch, first.total - offset), page.items.size, "Bước $step: đủ phần tử tại offset $offset")
+        }
+        val all = pages.flatMap { it.items }
+        val ids = all.map { requiredValue(EventResponseSpec.id(it), "Bước $step: ID item có giá trị") }
+        assertEquals(first.total, ids.toSet().size, "Bước $step: bao phủ toàn bộ ID, không trùng")
+        return all
     }
 
-    protected fun summary(step: Int, filters: Map<String, String> = emptyMap()): EventResponseSpec.Summary = requiredValue(
-        EventResponseSpec.summary(summaryResponse(step, filters)), "Bước $step: yêu cầu newEvents, criticalEvents, warningEvents, falsePositiveRate",
-    )
+    // ── 4 box theo ngày hôm nay ───────────────────────────────────────────────
 
-    protected fun metricNumbers(step: Int): List<Int> =
-        events.summaryValues().take(3).map { value ->
-            requiredValue(value.filter(Char::isDigit).toIntOrNull(), "Bước $step: số nguyên ở box")
-        }.also { assertEquals(3, it.size, "Bước $step: ba box đếm") }
+    /** Bốn box đúng thứ tự: nhãn 3 box đầu theo biến [key] do dev cung cấp, box cuối là [rate]. */
+    protected fun assertBoxLabels(step: Int, key: String, rate: String) {
+        val labels = events.metrics().map { it.label }
+        assertEquals(4, labels.size, "Bước $step: đủ bốn box")
+        assertEquals(rate, labels.last(), "Bước $step: nhãn box tỷ lệ báo động giả")
+        assertDevText(key, labels.take(3), step, "nhãn 3 box đầu")
+    }
+
+    /** Số ở 3 box đầu; null khi box đang tải lại. */
+    protected fun boxNumbers(values: List<String> = events.summaryValues()): List<Int>? =
+        values.take(3).mapNotNull { it.filter(Char::isDigit).toIntOrNull() }.takeIf { values.size == 4 && it.size == 3 }
+
+    protected fun metricNumbers(step: Int): List<Int> = requiredValue(boxNumbers(), "Bước $step: ba box đầu có số nguyên")
 
     protected fun awaitMetrics(step: Int, started: Long = System.nanoTime(), predicate: (List<String>) -> Boolean) {
-        val budget = 5_000L - (System.nanoTime() - started) / 1_000_000L
-        assertTrue(budget > 0 && events.waitUntil(budget) { predicate(events.summaryValues()) } &&
-            System.nanoTime() - started <= 5_000_000_000L, "Bước $step: số liệu box cập nhật trong 5 giây kể từ thao tác")
+        val updated = observeWithin(events, started, BOX_LIMIT) { predicate(events.summaryValues()) }
+        requireSameDay(step)
+        assertTrue(updated, "Bước $step: số liệu box cập nhật trong 5 giây kể từ thao tác")
     }
 
-    protected fun newCountIs(values: List<String>, expected: Int): Boolean =
-        values.firstOrNull()?.filter(Char::isDigit)?.toIntOrNull() == expected
+    /** [read] giữ [expected] suốt 5 giây từ [started]. [read] trả null lúc box đang tải lại, không tính là đổi. */
+    protected fun <T : Any> assertHolds(step: Int, what: String, expected: T, started: Long = System.nanoTime(), read: () -> T?) {
+        var shown = read()
+        if (shown == null || shown == expected) {
+            observeWithin(events, started, BOX_LIMIT) {
+                shown = read() ?: shown
+                shown != null && shown != expected
+            }
+        }
+        requireSameDay(step)
+        assertEquals(expected, shown, "Bước $step: $what giữ nguyên trong 5 giây")
+    }
+
+    protected fun requireSameDay(step: Int) = needs(step, today == startedOn, "Qua 00:00 trong lúc chạy nên box đã đếm lại, cần chạy lại")
+
+    protected fun summaryResponse(step: Int): ApiResult = EventApiClient(tokenOf()).use { client ->
+        client.summary().also { assertEquals(200, it.status, "Bước $step: GET /api/events/summary") }
+    }
+
+    /** Số liệu hôm nay của 3 box đầu trong [result]; chưa có tên trường thì ghi blocker và trả null. */
+    protected fun todayFields(step: Int, result: ApiResult): List<Int>? {
+        val names = EnvConfig.optional(SUMMARY_FIELDS_KEY)?.split('|')?.map(String::trim)
+        if (names == null) {
+            block("Bước $step cần dev xác nhận $SUMMARY_FIELDS_KEY (tên trường của 3 box đầu trong GET /api/events/summary)")
+            return null
+        }
+        needs(step, names.size == 3, "$SUMMARY_FIELDS_KEY cần đúng 3 tên trường cách nhau bằng |")
+        return requiredValue(EventResponseSpec.integers(result, names), "Bước $step: response có số nguyên ở các trường $names")
+    }
+
+    /** Chữ box tỷ lệ phải hiện theo `falsePositiveRate` trong [result]. */
+    protected fun apiRate(step: Int, result: ApiResult): String {
+        val body = requiredValue(EventResponseSpec.event(result), "Bước $step: body của GET /api/events/summary")
+        val rate = requiredValue(body.get("falsePositiveRate"), "Bước $step: response có falsePositiveRate")
+        if (rate.isJsonNull) return DASH
+        return String.format(Locale.ROOT, "%.1f%%",
+            requiredValue(EventResponseSpec.falsePositiveRate(result), "Bước $step: falsePositiveRate là số hoặc null"))
+    }
+
+    /** Đếm trên toàn danh sách của API, không dùng tham số lọc ngày. */
+    protected fun closedToday(step: Int): ClosedToday {
+        fun count(status: String) = allServerItems(step, "status" to status).count { event ->
+            val time = EventResponseSpec.time(event) ?: blocked(step, "event $status trong API không có giờ đọc được")
+            time.atZone(TimeText.VN_ZONE).toLocalDate() == startedOn
+        }
+        return ClosedToday(count(RESOLVED), count(FALSE_POSITIVE)).also { requireSameDay(step) }
+    }
+
+    /** false khi số event đã đóng hôm nay làm tỷ lệ [from] và [to] trùng nhau, lúc đó ghi blocker vì không thấy được box đổi. */
+    protected fun rateMoves(step: Int, from: ClosedToday, to: ClosedToday): Boolean {
+        if (from.rate != to.rate) return true
+        block("Bước $step chưa thấy được box đổi: tỷ lệ hôm nay là ${from.rate} cả trước và sau khi đổi Status, cần chạy lại khi số event đã đóng khác đi")
+        return false
+    }
+
+    /** `total` của 2 request theo Status, lọc từ 00:00 hôm nay bằng tham số dev cung cấp; chưa có thì ghi blocker và trả null. */
+    protected fun filteredToday(step: Int): ClosedToday? {
+        val template = EnvConfig.optional(TODAY_QUERY_KEY)
+        if (template == null) {
+            block("Bước $step cần dev xác nhận $TODAY_QUERY_KEY (tham số lọc từ 00:00 hôm nay của GET /api/events)")
+            return null
+        }
+        val midnight = startedOn.atStartOfDay(TimeText.VN_ZONE).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+        val filter = template.replace("{from}", midnight).split('&')
+            .map { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
+        needs(step, filter.all { (name, value) -> name.isNotEmpty() && value.isNotEmpty() }, "$TODAY_QUERY_KEY sai dạng tham_số={from}")
+        fun total(status: String) = list(step, "status" to status, "limit" to 1, *filter.toTypedArray()).total
+        return ClosedToday(total(RESOLVED), total(FALSE_POSITIVE))
+    }
+
+    // ── Chi tiết, đổi Status ──────────────────────────────────────────────────
 
     protected fun byId(step: Int, id: String): JsonObject = EventApiClient(tokenOf()).use { api ->
         val result = api.byId(id)
@@ -201,7 +302,6 @@ abstract class EventsTestSupport : AppTest() {
         const val CRITICAL = "Critical"
         const val HIGH = "High"
         const val LOW = "Low"
-        val BOXES_EN = listOf("New Events", CRITICAL, MEDIUM, "False Positive Rate")
         const val NEW = "New"
         const val RESOLVED = EventsPage.RESOLVED
         const val FALSE_POSITIVE = EventsPage.FALSE_POSITIVE
@@ -232,6 +332,11 @@ abstract class EventsTestSupport : AppTest() {
         const val ORANGE = "#F54900"
         const val GREEN = "#00A63E"
         const val GRAY = "#99A1AF"
+        const val DASH = "—"
+        const val BOX_LIMIT = 5_000L
+        const val BOXES_EN_KEY = "SF_TCEVT_BOXES_EN"
+        private const val SUMMARY_FIELDS_KEY = "SF_TCEVT_SUMMARY_FIELDS"
+        private const val TODAY_QUERY_KEY = "SF_TCEVT_TODAY_QUERY"
         val SEVERITIES = listOf(CRITICAL, HIGH, MEDIUM, LOW)
     }
 }

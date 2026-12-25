@@ -255,7 +255,8 @@ class EventDetailTest : EventsTestSupport() {
         val seed = publish(1, "doi o chi tiet", camera(1), HIGH, DISINFECTION)
         openList(2)
         expectRows(2, seed)
-        val n = metricNumbers(2).first()
+        val rate = events.falsePositiveRate(false)
+        val expected = closedToday(2).plus(resolved = 1, falsePositive = 0)
         val originalDocument = events.documentIdentity()
         val id = requiredValue(events.rowId(seed.marker), "Bước 2: mã fixture")
         val second = EventDetailPage(openNewTab())
@@ -272,9 +273,14 @@ class EventDetailTest : EventsTestSupport() {
             !second.resetToNewVisible(), "Bước 5: màu trạng thái hiện tại và Resolve được")
         changeDetail(6, RESOLVE, RESOLVED, second)
         switchToTab(0)
-        assertTrue(events.waitUntil(5_000) {
-            events.status(seed.marker) == RESOLVED && newCountIs(events.summaryValues(), n - 1)
-        }, "Bước 7: tab danh sách cập nhật Status và box trong 5 giây")
+        val updated = events.waitUntil(BOX_LIMIT) {
+            events.status(seed.marker) == RESOLVED && events.falsePositiveRate(false) == expected.rate
+        }
+        assertEquals(expected, closedToday(7), "Bước 7: số Resolved, False Positive hôm nay")
+        assertTrue(updated) {
+            "Bước 7: trong 5 giây dòng thành Resolved và box từ $rate thành ${expected.rate}, " +
+                "đang là ${events.status(seed.marker)} và ${events.falsePositiveRate(false)}"
+        }
         assertEquals(originalDocument, events.documentIdentity(), "Bước 7: không tải lại tab")
         assertEquals(RESOLVED, EventResponseSpec.status(byId(8, id)), "Bước 8: trạng thái trong API")
     }

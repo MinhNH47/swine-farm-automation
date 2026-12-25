@@ -27,19 +27,29 @@ class EventsActionsTest : EventsTestSupport() {
         expectRows(2, a, b)
         val n = metricNumbers(2).first()
         val total = count(2).total
-        val rate = events.falsePositiveRate(false)
         assertTrue(listOf(a, b).all { events.status(it.marker) == NEW }, "Bước 2: hai fixture ở trạng thái New")
         assertEquals(listOf("View Evidence", RESOLVED, MARK_FALSE_POSITIVE), events.rowActionNames(a.marker), "Bước 3: chỉ có mắt, tick, X")
+        val icons = events.actionIconClasses(a.marker)
+        assertTrue(icons.size == ROW_ICONS.size && ROW_ICONS.zip(icons).all { (names, classes) -> classes.split(' ').any(names::contains) },
+            "Bước 3: 3 icon mắt, tick, X tròn, đang là $icons")
         assertEquals(RESOLVED, events.rowTooltip(a.marker, RESOLVED), "Bước 4: tooltip trên tick")
+        val unhandled = requiredValue(EventResponseSpec.newEvents(summaryResponse(5)), "Bước 5: newEvents trước khi đổi Status")
         val resolveStarted = System.nanoTime()
         changeRow(5, a, RESOLVED)
-        awaitMetrics(5, resolveStarted) { newCountIs(it, n - 1) }
+        assertHolds(5, "box 1", n, resolveStarted) { boxNumbers()?.first() }
+        val rate = events.summaryValues().last()
+        val closed = closedToday(6)
+        val falseStarted = System.nanoTime()
         changeRow(6, b, FALSE_POSITIVE)
-        awaitMetrics(6) { newCountIs(it, n - 2) && it.lastOrNull() != rate }
+        if (rateMoves(6, closed, closed.plus(resolved = 0, falsePositive = 1))) {
+            awaitMetrics(6, falseStarted) { boxNumbers(it) != null && it.last() != rate }
+        }
+        assertHolds(6, "box 1", n, falseStarted) { boxNumbers()?.first() }
         assertEquals(total, count(6).total, "Bước 6: tổng danh sách không đổi")
         assertEventStatus(7, a, RESOLVED)
         assertEventStatus(7, b, FALSE_POSITIVE)
-        assertEquals(n - 2, EventResponseSpec.newEvents(summaryResponse(8)), "Bước 8: newEvents trong API")
+        assertEquals(unhandled - 2, EventResponseSpec.newEvents(summaryResponse(8)), "Bước 8: newEvents giảm 2 so với trước bước 5")
+        finishWithBlockers()
     }
 
     @Test
@@ -115,7 +125,9 @@ class EventsActionsTest : EventsTestSupport() {
         val seeds = (1..4).map { publish(1, "hang loat $it", camera) }
         openList(2)
         expectRows(2, *seeds.toTypedArray())
-        val n = metricNumbers(2).first()
+        val rate = events.falsePositiveRate(false)
+        val before = closedToday(2)
+        val expected = before.plus(resolved = 2, falsePositive = 2)
         val network = observeCurrentTab()
         assertTrue(events.bulkActionsStayDisabled(), "Bước 2: hai nút mờ và không có tác dụng")
         assertTrue(network.network.startedRequests().none { it.method == "PATCH" }, "Bước 2: không gửi thao tác đổi trạng thái")
@@ -130,13 +142,17 @@ class EventsActionsTest : EventsTestSupport() {
         val changeStarted = System.nanoTime()
         events.bulkChange(MARK_FALSE_POSITIVE)
         assertTrue(seeds.drop(2).all { events.waitForStatus(it.marker, FALSE_POSITIVE) }, "Bước 6: hai fixture thành False Positive")
-        awaitMetrics(7, changeStarted) { newCountIs(it, n - 4) }
+        val updated = observeWithin(events, changeStarted, BOX_LIMIT) { events.falsePositiveRate(false) == expected.rate }
+        assertEquals(expected, closedToday(7), "Bước 7: số Resolved, False Positive hôm nay")
+        assertTrue(updated, "Bước 7: box là ${expected.rate} trong 5 giây, đang là ${events.falsePositiveRate(false)}")
+        if (rateMoves(7, before, expected)) assertNotEquals(rate, expected.rate, "Bước 7: box đổi khác lúc đầu")
         assertEquals(originalDocument, events.documentIdentity(), "Bước 7: box cập nhật không tải lại trang")
         val api = firstPage(8)
         seeds.forEachIndexed { i, seed ->
             val entry = api.items.singleOrNull { EventResponseSpec.title(it) == seed.marker }
             assertEquals(if (i < 2) RESOLVED else FALSE_POSITIVE, EventResponseSpec.status(entry), "Bước 8: trạng thái qua API")
         }
+        finishWithBlockers()
     }
 
     @Test
@@ -244,7 +260,7 @@ class EventsActionsTest : EventsTestSupport() {
     @Test
     @Tag("TCEVT_021")
     @Tag("SecurityPermissionCase")
-    @DisplayName("TCEVT_021 Xác minh Operator xem được danh sách và chi tiết nhưng không đổi được Status, ghi chú; API PATCH bằng token Operator trả 403, token Farm Manager trả 200.")
+    @DisplayName("TCEVT_021 Xác minh Operator xem được danh sách và chi tiết nhưng không thấy các nút đổi Status (icon tick, icon X, 2 nút hàng loạt, nút ở trang chi tiết), không ghi chú được; API PATCH bằng token Operator trả 403, token Farm Manager trả 200.")
     fun TCEVT_021() {
         checkRole(1, Role.OPERATOR)
         checkRole(1, Role.FARM_MANAGER)
@@ -252,6 +268,7 @@ class EventsActionsTest : EventsTestSupport() {
         val id = seededId(seed, 1)
         openList(2, Role.OPERATOR)
         expectRows(2, seed)
+        events.waitUntil(SETTLE) { events.rowActionNames(seed.marker) != listOf("View Evidence") }
         assertEquals(listOf("View Evidence"), events.rowActionNames(seed.marker), "Bước 2: chỉ có icon mắt")
         assertEquals(NEW, events.status(seed.marker), "Bước 2: trạng thái New")
         if (events.rowSelectionVisible(seed.marker)) {
@@ -263,10 +280,12 @@ class EventsActionsTest : EventsTestSupport() {
         events.clickViewEvidence(seed.marker)
         assertTrue(detail.waitForDetail(10_000) == id && detail.waitForContent(10_000) &&
             detail.evidenceVisible() && detail.timelineMoments().isNotEmpty(), "Bước 4: đủ nội dung chi tiết")
+        detail.waitUntil(SETTLE) { detail.actionNames().any(DETAIL_STATUS_BUTTONS::contains) }
         val actions = detail.actionNames()
-        assertTrue(actions.none { it == "Resolve" || it == FALSE_POSITIVE }, "Bước 5: không hiện nút đổi trạng thái")
-        if ("Note" in actions && !detail.actionDisabled("Note")) detail.clickAction("Note")
-        assertTrue(!detail.noteEditorVisible() && detail.statusIs(NEW), "Bước 5: không mở ghi chú, trạng thái New")
+        assertTrue(actions.none(DETAIL_STATUS_BUTTONS::contains), "Bước 5: không có nút đổi Status, đang có $actions")
+        NOTE_BUTTONS.firstOrNull { it in actions && !detail.actionDisabled(it) }?.let(detail::clickAction)
+        assertFalse(detail.waitUntil(SETTLE) { detail.noteEditorVisible() }, "Bước 5: không mở được ô nhập ghi chú")
+        assertTrue(detail.statusIs(NEW), "Bước 5: trạng thái New")
         val rejected = EventApiClient(tokenOf(Role.OPERATOR)).use { it.updateStatus(id, RESOLVED) }
         assertEquals(403, rejected.status, "Bước 6: Operator PATCH bị từ chối")
         assertEquals(NEW, EventResponseSpec.status(byId(6, id)), "Bước 6: dữ liệu không đổi")
@@ -285,14 +304,17 @@ class EventsActionsTest : EventsTestSupport() {
         needs(1, EnvConfig.boolean("SF_TCEVT_EMPTY_ENV", false), "Cần môi trường riêng rỗng do dev dựng (SF_TCEVT_EMPTY_ENV)")
         openList(1)
         assertEquals(0, consoleErrors().size + pageErrors().size, "Bước 1: không lỗi Console")
-        assertEquals(BOXES_EN, events.metrics().map { it.label }, "Bước 2: tên và thứ tự bốn box")
-        assertEquals(listOf("0", "0", "0", "—"), events.summaryValues(), "Bước 2: ba box 0 và tỷ lệ —")
+        assertBoxLabels(2, BOXES_EN_KEY, EventsPage.RATE_EN)
+        assertEquals(listOf("0", "0", "0", DASH), events.summaryValues(), "Bước 2: ba box 0 và tỷ lệ —")
         assertEquals(0, count(3).total, "Bước 3: tổng 0")
         assertTrue(events.isTableVisible() && events.rows().isEmpty(), "Bước 3: bảng rỗng")
         assertTrue(events.bulkActionsStayDisabled(), "Bước 3: hai nút hàng loạt mờ")
-        assertEquals(EventResponseSpec.Summary(0, 0, 0, null), summary(4), "Bước 4: API summary rỗng")
+        val stats = summaryResponse(4)
+        assertEquals(DASH, apiRate(4, stats), "Bước 4: falsePositiveRate null")
+        todayFields(4, stats)?.let { assertEquals(listOf(0, 0, 0), it, "Bước 4: số liệu hôm nay của ba box") }
         val api = firstPage(5)
         assertTrue(api.items.isEmpty() && api.total == 0, "Bước 5: API danh sách rỗng")
+        finishWithBlockers()
     }
 
     private fun assertEventStatus(step: Int, seed: Seed, expected: String) {
@@ -333,9 +355,19 @@ class EventsActionsTest : EventsTestSupport() {
     private fun realtimeEvent(publishStep: Int, observeStep: Int, description: String, camera: CameraFixture,
         severity: String, type: String, total: Int, expectedBoxes: List<Int>) {
         val seed = publish(publishStep, description, camera, severity, type)
-        assertTrue(events.waitUntil(5_000) {
-            events.rowHasDetection(0, seed.marker) && events.count()?.total == total &&
-                events.summaryValues().take(3).map { it.filter(Char::isDigit).toIntOrNull() } == expectedBoxes
-        }, "Bước $observeStep: fixture đầu bảng, box và dòng đếm cập nhật trong 5 giây")
+        val updated = events.waitUntil(BOX_LIMIT) {
+            events.rowHasDetection(0, seed.marker) && events.count()?.total == total && boxNumbers() == expectedBoxes
+        }
+        requireSameDay(observeStep)
+        assertTrue(updated, "Bước $observeStep: fixture đầu bảng, box hôm nay và dòng đếm cập nhật trong 5 giây")
+    }
+
+    private companion object {
+        const val SETTLE = 1_500L
+        val ROW_ICONS = listOf(setOf("lucide-eye", "icon-eye"),
+            setOf("lucide-check", "lucide-circle-check", "lucide-check-circle", "icon-check"),
+            setOf("lucide-circle-x", "lucide-x-circle", "icon-circle-x"))
+        val DETAIL_STATUS_BUTTONS = setOf("Resolve", FALSE_POSITIVE)
+        val NOTE_BUTTONS = listOf("Note", "Add Note", "Edit Note")
     }
 }

@@ -527,6 +527,12 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             "els => els.map(e => e.title || e.getAttribute('aria-label') || e.innerText.trim())",
         ).let { it as? List<*> }.orEmpty().map { it.toString() }
 
+    /** Lớp CSS của từng icon ở cột Actions, từ trái sang phải. */
+    fun actionIconClasses(marker: String): List<String> =
+        column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button:visible svg, a:visible svg")
+            ?.evaluateAll("els => els.map(e => e.getAttribute('class') || '')")
+            .let { it as? List<*> }.orEmpty().map { it.toString() }
+
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
     fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
@@ -624,7 +630,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         const val FALSE_POSITIVE = "False Positive"
         private const val MARK_FALSE_POSITIVE = "Mark as False Positive"
         const val RATE_EN = "False Positive Rate"
-        private const val RATE_VI = "Tỷ lệ báo động giả"
+        const val RATE_VI = "Tỷ lệ báo động giả"
         private const val ALL_TIME = "All time"
         private const val RECENT = "Most recent"
         private const val FIRST_PAGE = "First page"

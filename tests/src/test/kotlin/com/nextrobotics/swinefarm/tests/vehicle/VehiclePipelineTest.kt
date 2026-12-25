@@ -283,13 +283,13 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > vertices || zoneDialog.zoneRows().size > 1 }, "Bước 2: không thêm được vùng phương tiện thứ 2")
 
         ALGORITHM_SHAPES.forEachIndexed { index, shape ->
-            zoneDialog.chooseType(Type.ALGORITHM)
+            zoneDialog.chooseType(algorithmType(index))
             if (index > 0) zoneDialog.addAlgorithmZone()
             zoneDialog.draw(shape)
             assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == index + 2 }, "Bước 3: vẽ được vùng thuật toán ${index + 1}")
         }
         val full = zoneDialog.vertexCount()
-        zoneDialog.chooseType(Type.ALGORITHM)
+        zoneDialog.chooseType(Type.WASH)
         zoneDialog.addAlgorithmZone()
         zoneDialog.addPoint(FREE_POINT.first, FREE_POINT.second)
         assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > full || zoneDialog.zoneRows().size > MAX_ZONES }, "Bước 3: không thêm được vùng thuật toán thứ 9")
@@ -308,7 +308,14 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertEquals(8, saved.count { it.type == ZoneType.ALGORITHM }, "Bước 7: số vùng thuật toán") },
             { assertTrue(saved.any { it.name == SHORT_NAME }, "Bước 7: tên vùng đã sửa") },
             { assertClose(VEHICLE_SHAPE, percent(saved.single { it.type == ZoneType.VEHICLE }), "Bước 7: tọa độ vùng phương tiện theo % khung hình") },
+            { ALGORITHM_SHAPES.forEachIndexed { index, shape ->
+                assertTrue(saved.any { it.type == ZoneType.ALGORITHM && isClose(shape, percent(it)) }, "Bước 7: tọa độ vùng thuật toán ${index + 1} theo % khung hình")
+            } },
         )
+        // Tên loại vùng trong API chưa có tài liệu: suy ra từ 8 vùng vừa vẽ để bước 9 chọn đúng nút.
+        val typesOfKind = ALGORITHM_SHAPES.withIndex().groupBy(
+            { (_, shape) -> saved.first { isClose(shape, percent(it)) }.kind }, { algorithmType(it.index) },
+        ).mapValues { it.value.distinct() }
 
         keepStopped(area)
         issueStart { gate.pressStartZone() }
@@ -321,7 +328,8 @@ class VehiclePipelineTest : VehicleTestSupport() {
         openZones(camera, 9)
         zoneDialog.deleteAllZones()
         original.forEachIndexed { index, zone ->
-            zoneDialog.chooseType(if (zone.type == ZoneType.VEHICLE) Type.VEHICLE else Type.ALGORITHM)
+            val type = if (zone.type == ZoneType.VEHICLE) Type.VEHICLE else typesOfKind[zone.kind]?.singleOrNull()
+            zoneDialog.chooseType(type ?: blocked(9, "API không phân biệt loại của vùng thuật toán ${zone.kind}, không vẽ lại đúng loại được"))
             if (original.take(index).any { it.type == ZoneType.ALGORITHM } && zone.type == ZoneType.ALGORITHM) zoneDialog.addAlgorithmZone()
             zoneDialog.draw(percent(zone))
             zone.name?.let { zoneDialog.typeZoneName(index, it) }
@@ -330,13 +338,16 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val restored = zonesOf(camera, 9)
         assertEquals(original.size, restored.size, "Bước 9: số vùng về như ban đầu")
         original.forEach { zone ->
-            assertTrue(restored.any { it.type == zone.type && (zone.name == null || it.name == zone.name) && isClose(percent(zone), percent(it)) },
+            assertTrue(restored.any { it.kind == zone.kind && (zone.name == null || it.name == zone.name) && isClose(percent(zone), percent(it)) },
                 "Bước 9: vùng ${zone.name ?: zone.type} về như ban đầu")
         }
         gate.pressStopZone()
         assertTrue(waitRunning(camera, false, 9), "Bước 9: pipeline dừng")
         finishWithBlockers()
     }
+
+    /** Chia đều 8 vùng thuật toán cho 3 loại. */
+    private fun algorithmType(index: Int): Type = ALGORITHM_TYPES[index % ALGORITHM_TYPES.size]
 
     private fun openZones(camera: String, step: Int) {
         gate.openZones(camera)
@@ -422,6 +433,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         const val MAX_ZONES = 9
         const val SHORT_NAME = "Vùng phun1"
         val HALF_OPAQUE = 120..135
+        val ALGORITHM_TYPES = listOf(Type.WASH, Type.DISINFECTION, Type.ISOLATION)
         val VEHICLE_SHAPE = listOf(5.0 to 5.0, 35.0 to 5.0, 35.0 to 45.0, 5.0 to 45.0)
 
         /** Tám tam giác không chồng nhau, chừa chỗ cho [FREE_POINT]. */

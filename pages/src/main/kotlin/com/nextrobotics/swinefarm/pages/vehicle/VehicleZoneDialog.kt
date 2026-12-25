@@ -15,7 +15,8 @@ import java.util.regex.Pattern
 /** Hộp Draw zone. Tọa độ điểm tính theo phần trăm khung hình (0–100). Vị trí hộp, lớp phủ đọc bằng `ConfirmDialogPage`. */
 class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
-    enum class Type { VEHICLE, ALGORITHM }
+    /** Bốn nút loại vùng theo thứ tự hiển thị. */
+    enum class Type { VEHICLE, WASH, DISINFECTION, ISOLATION }
 
     data class Shape(val stroke: CssColor.Rgba, val labelBackground: CssColor.Rgba?)
 
@@ -25,7 +26,9 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
     fun hasCloseButton(): Boolean = closeButton().isVisible
 
-    /** Màu chấm của 2 nút loại vùng, theo thứ tự hiển thị. */
+    fun typeNames(): List<String> = typeButtons().allInnerTexts().map(String::trim)
+
+    /** Màu chấm của các nút loại vùng, theo thứ tự hiển thị. */
     fun typeDots(): List<CssColor.Rgba> = typeButtons().all().map { colorOf(it.locator("span[class*='rounded-full']").first(), "background-color") }
 
     fun chooseType(type: Type) = press(typeButtons().nth(type.ordinal))
@@ -51,6 +54,8 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
     fun pressSave() = press(saveButton())
 
     fun cancel() = cancelButton().first().click()
+
+    fun closeByX() = closeButton().click()
 
     // ── Vẽ ────────────────────────────────────────────────────────────────────
 

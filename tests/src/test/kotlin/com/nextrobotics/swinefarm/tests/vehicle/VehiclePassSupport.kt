@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.ZoneType
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
@@ -44,7 +45,15 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected enum class Reason { ALL_PASSED, PREWASH, DISINFECTION, ISOLATION, UNREGISTERED, EXPIRED, LOCKED, UNREADABLE, UNOBSERVED }
 
     /** [since] là lúc yêu cầu dev phát, [done] là mốc dev ghi khi xe rời khu của giai đoạn. */
-    protected class Pass(val plate: String, val since: Instant, val done: Instant)
+    protected class Pass(val area: Gate, val plate: String, val since: Instant, val done: Instant) {
+        /** Lượt không đọc được biển: chỉ nhận được theo khu vực và mốc giờ. */
+        val unread: Boolean get() = plate == UNREAD_PLATE
+
+        fun hasPlateOf(entry: VehicleLogSpec.Entry): Boolean {
+            val logged = entry.plate.orEmpty()
+            return if (unread) logged.isBlank() || logged.equals(UNREAD_PLATE, ignoreCase = true) else VehicleWhitelistSpec.samePlate(logged, plate)
+        }
+    }
 
     /** Điều phải hiện trong 5 giây sau mốc dev. [what] bắt đầu bằng "Bước N:"; [shown] phải còn sai trước khi phát lượt. */
     protected class Live(val what: String, val shown: () -> Boolean)
@@ -66,8 +75,8 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     }
 
     /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 1 phút, 2 phút; sai thì Blocked, không tự đổi. */
-    protected fun openFlow(area: Gate): Map<Box, Int?> {
-        openModule()
+    protected fun openFlow(area: Gate, role: Role = Role.SYSTEM_ADMIN): Map<Box, Int?> {
+        openModule(role)
         chooseZone(area)
         val required = Duration.entries.map { gate.duration(it)?.value }
         if (required != listOf("1", "2")) blocked(1, "khu vực cần khử trùng 1 phút, cách ly 2 phút, đang là $required")
@@ -98,7 +107,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         if (gate.hasTitle(Panel.PLATE, Panel.PLATE.en) && !vehicle.waitUntil(OPEN_LIMIT, ::plateLoaded)) blocked(step, "khối biển số chưa tải xong")
         requireFresh()
         // Kiểm lại sau khi ghi tệp ready: kết quả của lượt cũ có thể vừa tải xong.
-        val pass = Pass(plate, since, confirm(step, label, listOf(plate, scenario), ::requireFresh))
+        val pass = Pass(area, plate, since, confirm(step, label, listOf(plate, scenario), ::requireFresh))
         val recent = recentStep?.let { Live("Bước $it: dòng đầu Recent results là lượt $plate") { recentIs(area, pass, it) } }
         assertLive(pass, step, live.toList() + listOfNotNull(recent))
         return pass
@@ -129,7 +138,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     protected fun entries(area: Gate, pass: Pass, step: Int): List<VehicleLogSpec.Entry> {
         val found = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT, area.areaId) }, step, "API nhật ký"))
-            .filter { VehicleWhitelistSpec.samePlate(it.plate.orEmpty(), pass.plate) }
+            .filter(pass::hasPlateOf)
         if (found.any { it.time == null }) blocked(step, "chưa nhận ra giờ lượt ${pass.plate} trong response nhật ký")
         return found.filter { it.time?.isBefore(pass.since) == false }
     }
@@ -189,14 +198,6 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         }
     }
 
-    /** Ba tên cột thêm của nhật ký; null khi dev chưa cung cấp. */
-    protected fun extraColumns(step: Int): List<String>? {
-        val columns = devTexts("SF_TCVEH_EN_LOG_EXTRA", step, "tên cột kết quả xịt rửa, kết quả cách ly, thời gian cách ly") ?: return null
-        if (columns.size == 3) return columns
-        block("Bước $step cần SF_TCVEH_EN_LOG_EXTRA đủ 3 tên cột: kết quả xịt rửa, kết quả cách ly, thời gian cách ly")
-        return null
-    }
-
     // ── Khối giám sát, kết quả gần đây, box ───────────────────────────────────
 
     /** Khối kết quả và banner không ghi lượt đang hiện là Approved. */
@@ -253,16 +254,20 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     private fun apiEvents(step: Int): List<JsonObject> =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
 
-    /** Event của lượt, tìm theo biển số và mốc giờ. Giả định nội dung event có biển số. */
-    protected fun eventsOf(pass: Pass, step: Int): List<JsonObject> =
-        apiEvents(step).filter { VehicleWhitelistSpec.mentions(it.toString(), pass.plate) && EventResponseSpec.time(it)?.isBefore(pass.since) == false }
+    /** Event của lượt, tìm theo mốc giờ và biển số (giả định nội dung event có biển); lượt không đọc được biển thì tìm theo khu vực. */
+    protected fun eventsOf(pass: Pass, step: Int): List<JsonObject> {
+        val scope = scopeOf(pass.area, pass)
+        return apiEvents(step).filter { event ->
+            (if (pass.unread) scope.owns(event) else scope.names(event.toString())) && EventResponseSpec.time(event)?.isBefore(pass.since) == false
+        }
+    }
 
     protected fun openEvents(step: Int) {
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
         assertTrue(events.waitForRows(), "Bước $step: danh sách AI Events hiện")
     }
 
-    protected fun assertEvent(pass: Pass, step: Int, severity: String) {
+    protected fun assertEvent(pass: Pass, step: Int, severity: String): JsonObject {
         assertTrue(vehicle.waitUntil(OPEN_LIMIT) { eventsOf(pass, step).isNotEmpty() }, "Bước $step: có event của lượt ${pass.plate}")
         val event = eventsOf(pass, step).first()
         assertEquals(severity, EventResponseSpec.severity(event), "Bước $step: mức event trên API")
@@ -271,10 +276,11 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertTrue(events.waitForEvent(title), "Bước $step: bảng AI Events có event của lượt")
         val labels = events.labels(title)
         assertEquals(listOf(severity, "New"), listOf(labels?.severity, labels?.status), "Bước $step: mức và Status event")
+        return event
     }
 
     protected fun scopeOf(area: Gate, pass: Pass) =
-        PassScope(pass.plate, pass.since, area.codes.toSet() + area.cameras.mapNotNull { it.name }, area.zone)
+        PassScope(pass.plate.takeUnless { pass.unread }, pass.since, area.codes.toSet() + area.cameras.mapNotNull { it.name }, area.zone)
 
     /** Event mức Critical, High, Medium đến sau [before] và là của lượt. */
     protected fun ownEvents(before: EventBoard, scope: PassScope, step: Int): List<JsonObject> =

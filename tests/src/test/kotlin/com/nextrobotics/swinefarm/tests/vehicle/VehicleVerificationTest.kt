@@ -345,7 +345,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_022") @Tag("HappyCase")
-    @DisplayName("TCVEH_022 Hộp Draw zone: bố cục, thêm, khép, kéo, xóa đỉnh, xóa vùng và Hủy không lưu")
+    @DisplayName("TCVEH_022 Hộp Draw zone: 4 loại vùng, thêm, khép, kéo, xóa đỉnh, xóa vùng; Cancel và X không lưu")
     fun TCVEH_022() {
         val area = gateOf(GateSet.THREE_CAMERAS)
         val camera = area.cameras.last()
@@ -358,21 +358,28 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertTrue(dialog.waitForOpen(), "Bước 1: hộp Draw zone mở")
         val lines = zoneDialog.lines()
         val save = zoneDialog.save()
-        val tools = zoneDialog.toolNames()
+        val types = zoneDialog.typeNames()
+        val dots = zoneDialog.typeDots()
         assertNotNull(save, "Bước 2: có nút lưu")
         assertAll(
             { assertTrue(dialog.isCentered(), "Bước 1: hộp giữa màn hình") },
             { assertTrue(dialog.coversPage(), "Bước 1: nền trang phủ tối") },
-            { assertTrue(lines.any { it.startsWith("$code — ${camera.name}") }, "Bước 2: dòng phụ mã và tên camera") },
+            { assertEquals("Draw camera zones", zoneDialog.title(), "Bước 2: tiêu đề") },
+            { assertTrue("$code — ${camera.name}" in lines, "Bước 2: dòng phụ mã và tên camera") },
             { assertTrue(zoneDialog.hasCloseButton(), "Bước 2: nút X") },
-            { assertEquals(2, zoneDialog.typeDots().size, "Bước 2: 2 nút loại vùng") },
-            { TYPE_DOTS.zip(zoneDialog.typeDots()).forEach { (hex, dot) -> assertColor(hex, dot, "Bước 2: chấm nút loại vùng") } },
-            { assertEquals(3, tools.size, "Bước 2: nút lấy khung mới, bỏ đỉnh cuối, khép vùng") },
+            { assertEquals(Type.entries.size, types.size, "Bước 2: 4 nút loại vùng, đang là $types") },
+            { assertEquals("Vehicle zone", types.firstOrNull(), "Bước 2: nút loại vùng đầu tiên") },
+            { assertDevText("SF_TCVEH_EN_ZONE_TYPES", types.drop(1), 2, "nút vùng rửa xe, vùng khử trùng, vùng cách ly") },
+            { TYPE_DOTS.forEach { (type, hex) -> assertColor(hex, dots.getOrNull(type.ordinal), "Bước 2: chấm nút ${type.name}") } },
+            { devTexts("SF_TCVEH_ZONE_COLORS", 2, "mã màu vùng rửa xe, vùng cách ly")?.let { colors ->
+                listOf(Type.WASH, Type.ISOLATION).zip(colors).forEach { (type, hex) -> assertColor(hex, dots.getOrNull(type.ordinal), "Bước 2: chấm nút ${type.name}") }
+            } },
+            { assertEquals(listOf("Get new frame", "Undo last vertex", "Close zone"), zoneDialog.toolNames(), "Bước 2: 3 nút dưới khung hình") },
+            { assertTrue(lines.any { it.equals("Legend", ignoreCase = true) }, "Bước 2: khối Legend") },
+            { assertEquals(listOf("Save", "Cancel"), listOf(save.text, zoneDialog.cancelState()?.text), "Bước 2: 2 nút ở chân hộp") },
             { assertColor(BLUE, save.paint.background, "Bước 2: nền nút lưu") },
             { assertTrue(zoneDialog.cancelState()?.paint?.border?.let { it.a > 0 } == true, "Bước 2: nút Hủy có viền") },
             { assertTrue(lines.none { REMOVED_FIELDS.containsMatchIn(it) }, "Bước 2: không có Điểm neo, Số khung liên tiếp") },
-            { assertDevText("SF_TCVEH_EN_ZONE_DIALOG", listOf(zoneDialog.title()) + tools, 2, "tiêu đề và 3 nút dưới khung hình") },
-            { assertDevShown("SF_TCVEH_EN_ZONE_LEGEND", 2, "chú thích và danh sách vùng") },
         )
         zoneDialog.chooseType(Type.VEHICLE)
         TRIANGLE.take(2).forEach { (x, y) -> zoneDialog.addPoint(x, y) }
@@ -386,6 +393,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertAll(
             { assertColor("#3B82F6", shape.stroke, "Bước 4: viền vùng phương tiện") },
             { assertColor(BLUE, shape.labelBackground, "Bước 4: nền nhãn vùng phương tiện") },
+            { assertTrue(zoneDialog.zoneName(0).contains("vehicle", ignoreCase = true) || zoneDialog.zoneRows().single().contains("vehicle", ignoreCase = true), "Bước 4: danh sách ghi vùng xe") },
             { assertTrue(zoneDialog.zoneRows().singleOrNull()?.contains(Regex("""\b3\b""")) == true, "Bước 4: danh sách ghi vùng và 3 điểm") },
         )
         val start = zoneDialog.vertexBox(1)
@@ -396,29 +404,40 @@ class VehicleVerificationTest : VehicleTestSupport() {
         }, "Bước 5: đỉnh dời theo chuột")
         zoneDialog.removeVertex(1)
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 2 }, "Bước 5: chuột phải xóa đỉnh")
-        zoneDialog.chooseType(Type.ALGORITHM)
+        zoneDialog.chooseType(Type.DISINFECTION)
         SPRAY_TRIANGLE.forEach { (x, y) -> zoneDialog.addPoint(x, y) }
-        assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: vùng thuật toán có 3 đỉnh")
-        (2..4).forEach { assertColor(SPRAY_COLOR, zoneDialog.vertexColor(it), "Bước 6: đỉnh vùng thuật toán") }
+        assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: vùng khử trùng có 3 đỉnh")
+        (2..4).forEach { assertColor(SPRAY_COLOR, zoneDialog.vertexColor(it), "Bước 6: đỉnh vùng khử trùng") }
         zoneDialog.undoLastPoint()
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 4 }, "Bước 6: bỏ đỉnh cuối")
-        // TC không khép vùng thuật toán; khép thêm để thấy viền và nhãn nêu ở Data input trước khi xóa.
+        // TC không khép vùng khử trùng; khép thêm để thấy viền và nhãn nêu ở Data input trước khi xóa.
         SPRAY_TRIANGLE.last().let { (x, y) -> zoneDialog.addPoint(x, y) }
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 5 }, "Bước 6: thêm lại đỉnh thứ 3")
         zoneDialog.closeShapeAt(2)
-        // Vùng phương tiện chỉ còn 2 đỉnh nên web có thể không vẽ: tìm vùng thuật toán theo màu viền, không theo số hình.
+        // Vùng phương tiện chỉ còn 2 đỉnh nên web có thể không vẽ: tìm vùng khử trùng theo màu viền, không theo số hình.
         fun spray() = zoneDialog.shapes().firstOrNull { it.stroke.matches(SPRAY_COLOR) }
-        assertTrue(vehicle.waitUntil { spray() != null }, "Bước 6: vùng thuật toán khép, viền $SPRAY_COLOR")
-        assertColor("#009966", spray()?.labelBackground, "Bước 6: nền nhãn vùng thuật toán")
+        assertTrue(vehicle.waitUntil { spray() != null }, "Bước 6: vùng khử trùng khép, viền $SPRAY_COLOR")
+        assertColor("#009966", spray()?.labelBackground, "Bước 6: nền nhãn vùng khử trùng")
         val listed = zoneDialog.zoneRows().size
         assertEquals(2, listed, "Bước 7: danh sách có 2 vùng trước khi xóa")
         zoneDialog.deleteZone(1)
-        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == listed - 1 }, "Bước 7: vùng thuật toán bị xóa khỏi danh sách")
+        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == listed - 1 }, "Bước 7: vùng khử trùng bị xóa khỏi danh sách")
         val writes = writesDuring { zoneDialog.cancel() }
         assertAll(
             { assertFalse(dialog.isOpen(), "Bước 8: hộp đóng") },
-            { assertEquals(emptyList<String>(), writes, "Bước 8: Hủy không gửi request lưu") },
+            { assertEquals(emptyList<String>(), writes, "Bước 8: Cancel không gửi request lưu") },
             { assertEquals(rowBefore, gate.camera(code)?.lines, "Bước 8: dòng $code vẫn chưa vẽ vùng") },
+        )
+        gate.openZones(code)
+        assertTrue(dialog.waitForOpen(), "Bước 8: mở lại hộp để thử nút X")
+        zoneDialog.chooseType(Type.VEHICLE)
+        zoneDialog.draw(TRIANGLE)
+        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == 1 }, "Bước 8: vẽ lại 1 vùng trước khi bấm X")
+        val writesOfX = writesDuring { zoneDialog.closeByX() }
+        assertAll(
+            { assertFalse(dialog.isOpen(), "Bước 8: X đóng hộp") },
+            { assertEquals(emptyList<String>(), writesOfX, "Bước 8: X không gửi request lưu") },
+            { assertEquals(rowBefore, gate.camera(code)?.lines, "Bước 8: dòng $code vẫn chưa vẽ vùng sau khi bấm X") },
             { assertEquals(0, zonesOf(code, 8).size, "Bước 8: server không có vùng của $code") },
         )
         finishWithBlockers()
@@ -471,8 +490,6 @@ class VehicleVerificationTest : VehicleTestSupport() {
     }
 
     private companion object {
-        /** Giá trị PLATE của lượt không đọc được biển số. */
-        const val UNREAD_PLATE = "Unknown"
         val BOX_COLORS = mapOf(
             Box.TODAY to ("#155DFC" to "#EFF6FF"),
             Box.APPROVED to ("#00A63E" to "#F0FDF4"),
@@ -487,7 +504,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         val ZONE_COUNT = Regex("""· \d+ zones?$""")
         val APPLIED_TIME = Regex("""\d+m \d{2}s""")
         val PLATE_TEXT = Regex("""\d{2}[A-Z]\d?-?\d{3}""")
-        val TYPE_DOTS = listOf("#2B7FFF", "#00BC7D")
+        val TYPE_DOTS = mapOf(Type.VEHICLE to "#2B7FFF", Type.DISINFECTION to "#00BC7D")
         val REMOVED_FIELDS = Regex("anchor point|consecutive frames", RegexOption.IGNORE_CASE)
         val TRIANGLE = listOf(20.0 to 20.0, 45.0 to 20.0, 45.0 to 50.0)
         val SPRAY_TRIANGLE = listOf(60.0 to 60.0, 80.0 to 60.0, 80.0 to 85.0)

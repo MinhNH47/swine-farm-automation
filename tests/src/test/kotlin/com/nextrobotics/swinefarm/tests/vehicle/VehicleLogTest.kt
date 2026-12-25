@@ -2,15 +2,12 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
-import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
-import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -25,7 +22,7 @@ class VehicleLogTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_025") @Tag("HappyCase")
-    @DisplayName("TCVEH_025 Bố cục Access Log EN: đầu khối, 4 bộ lọc, 13 cột, icon mắt, badge khớp API")
+    @DisplayName("TCVEH_025 Bố cục Access Log EN: đầu khối, 13 cột và cột cách ly, icon mắt, không có Export; badge khớp API")
     fun TCVEH_025() {
         openModule()
         val before = boxes(1)
@@ -33,10 +30,7 @@ class VehicleLogTest : VehicleTestSupport() {
         openLog()
         val headers = accessLog.headers()
         val badge = accessLog.badgeText()
-        val export = accessLog.export()
-        val filters = accessLog.filterTexts()
         assertNotNull(badge, "Bước 2: có badge số lượt")
-        assertNotNull(export, "Bước 2: có nút Export")
         assertAll(
             { assertEquals(before.keys, vehicle.boxValues().filterValues { it != null }.keys, "Bước 1: 5 box giữ nguyên") },
             { assertEquals(tabs, vehicle.tabs().map { it.text }, "Bước 1: 3 tab giữ nguyên") },
@@ -45,26 +39,23 @@ class VehicleLogTest : VehicleTestSupport() {
             { assertTrue(badge.matches(Regex("""\d[\d,]* entries""")), "Bước 2: badge ghi số lượt, đang là \"$badge\"") },
             { assertColor("#DBEAFE", accessLog.badgePaint().background, "Bước 2: nền badge") },
             { assertColor("#1447E6", accessLog.badgePaint().color, "Bước 2: chữ badge") },
-            { assertTrue(export.paint.border.a > 0 && accessLog.exportHasDownloadIcon(), "Bước 2: Export có viền và icon tải") },
-            { assertTrue(accessLog.exportIsRightOfTitle(), "Bước 2: Export bên phải đầu khối") },
-            { assertEquals(4, accessLog.filterCount(), "Bước 3: 4 bộ lọc") },
-            { assertDevText("SF_TCVEH_EN_LOG_FILTERS", filters, 3, "bộ lọc ngày, biển số, nhà cung cấp, quyết định") },
-            { assertEquals(VehicleLogPage.COLUMNS, headers.filter { it in VehicleLogPage.COLUMNS }, "Bước 4: 13 cột đúng thứ tự") },
+            { assertNull(accessLog.export(), "Bước 2: không có nút Export") },
+            { assertEquals(VehicleLogPage.COLUMNS, headers.filter { it in VehicleLogPage.COLUMNS }, "Bước 3: 13 cột đúng thứ tự") },
             { accessLog.headerStyles().forEachIndexed { index, style ->
-                assertColor("#F9FAFB", style.background, "Bước 4: nền tiêu đề ${headers[index]}")
-                assertColor(GRAY_TEXT, style.color, "Bước 4: chữ tiêu đề ${headers[index]}")
+                assertColor("#F9FAFB", style.background, "Bước 3: nền tiêu đề ${headers[index]}")
+                assertColor(GRAY_TEXT, style.color, "Bước 3: chữ tiêu đề ${headers[index]}")
             } },
-            { assertEquals(accessLog.rows().size, accessLog.rowsWithEye(), "Bước 4: mỗi dòng có icon mắt ở cột ACTION") },
-            { assertTrue(headers.none { it.uppercase() in REMOVED_COLUMNS }, "Bước 4: không có cột Camera, Confidence, Farm") },
-            { extraColumns(4)?.let { extra -> assertTrue(headers.containsAll(extra), "Bước 4: cột kết quả xịt rửa, cách ly, người quyết định") } },
+            { assertEquals(accessLog.rows().size, accessLog.rowsWithEye(), "Bước 3: mỗi dòng có icon mắt ở cột ACTION") },
+            { assertTrue(headers.none { it.uppercase() in REMOVED_COLUMNS }, "Bước 3: không có cột Camera, Confidence, Farm") },
+            { extraColumns(3)?.let { extra -> assertTrue(headers.containsAll(extra), "Bước 3: cột kết quả xịt rửa, kết quả và thời gian cách ly") } },
         )
-        assertTrue(vehicle.waitUntil { logTotal(5) == accessLog.badgeCount() }, "Bước 5: tổng lượt trên API bằng số ở badge")
+        assertTrue(vehicle.waitUntil { logTotal(4) == accessLog.badgeCount() }, "Bước 4: tổng lượt trên API bằng số ở badge")
         finishWithBlockers()
     }
 
     @Test
     @Tag("TCVEH_026") @Tag("HappyCase")
-    @DisplayName("TCVEH_026 Dữ liệu từng cột nhật ký: ngày giờ, biển số, đăng ký, nhãn và màu")
+    @DisplayName("TCVEH_026 Dữ liệu từng cột nhật ký: ngày giờ, biển OCR hoặc Unknown, đăng ký, nhãn và màu")
     fun TCVEH_026() {
         val registered = VehicleWhitelistSpec.vehicles(whitelist(1))
         openModule()
@@ -75,23 +66,22 @@ class VehicleLogTest : VehicleTestSupport() {
         val moments = times.map { LocalDateTime.parse(it.joinToString(" "), LOG_TIME) }
         assertEquals(moments.sortedDescending(), moments, "Bước 2: lượt mới nhất ở trên")
 
+        val (unread, read) = rows.partition { it.first(VehicleLogPage.PLATE) == UNREAD_PLATE }
+        if (unread.isEmpty()) block("Bước 3 cần lượt không đọc được biển ở trang đầu nhật ký")
+        if (read.isEmpty()) blocked(3, "cần lượt có biển đọc từ camera ở trang đầu nhật ký")
         assertAll(
-            { rows.forEach { row ->
+            { read.forEach { row ->
                 val style = accessLog.plateStyle(row)
                 assertNotNull(style, "Bước 3: dòng ${row.index + 1} có biển số")
                 assertColor("#F3F4F6", style.background, "Bước 3: nền biển số dòng ${row.index + 1}")
                 assertTrue(style.fontWeight >= 600 && "mono" in style.fontFamily.lowercase(), "Bước 3: biển số chữ đậm, đơn cách")
             } },
+            { read.forEach { assertEquals(listOf("OCR"), it.lines(VehicleLogPage.PLATE).drop(1), "Bước 3: huy hiệu nguồn dòng ${it.index + 1}") } },
             { assertTrue(rows.none { REMOVED_PLATE_LABELS.containsMatchIn(it.text(VehicleLogPage.PLATE)) }, "Bước 3: không có nhãn biển giả lập, chưa xác minh") },
         )
-        val manual = devTexts("SF_TCVEH_EN_MANUAL_PLATE", 3, "huy hiệu biển nhập tay")?.first()
-        val badges = rows.map { it.lines(VehicleLogPage.PLATE).drop(1).joinToString(" ") }
-        assertTrue(badges.all { it == "OCR" || (it.isNotEmpty() && (manual == null || it == manual)) }, "Bước 3: mỗi biển có huy hiệu nguồn")
-        if ("OCR" !in badges) block("Bước 3 cần lượt có biển đọc từ camera")
-        if (manual != null && manual !in badges) block("Bước 3 cần lượt có biển đã sửa tay")
 
-        val known = rows.mapNotNull { row -> registered.firstOrNull { VehicleWhitelistSpec.samePlate(it.plate, row.first(VehicleLogPage.PLATE)) }?.let { row to it } }
-        val unknown = rows - known.map { it.first }.toSet()
+        val known = read.mapNotNull { row -> registered.firstOrNull { VehicleWhitelistSpec.samePlate(it.plate, row.first(VehicleLogPage.PLATE)) }?.let { row to it } }
+        val unknown = read - known.map { it.first }.toSet()
         if (unknown.isEmpty()) block("Bước 4 cần lượt chưa đăng ký ở trang đầu nhật ký")
         // Xe đăng ký sau khi qua cổng vẫn giữ lượt cũ là chưa đăng ký.
         val checked = known.filterNot { (row, _) -> row.first(VehicleLogPage.VENDOR) == DASH && row.first(VehicleLogPage.COMPLIANCE) == "Not Performed" }
@@ -102,7 +92,7 @@ class VehicleLogTest : VehicleTestSupport() {
                 assertEquals(registration.driver ?: DASH, row.text(VehicleLogPage.DRIVER), "Bước 4: DRIVER dòng ${row.index + 1}")
                 assertTrue(row.text(VehicleLogPage.VEHICLE).equals(registration.vehicleType?.replace('_', ' '), ignoreCase = true), "Bước 4: VEHICLE dòng ${row.index + 1}")
                 assertTrue(accessLog.iconColor(row, VehicleLogPage.VEHICLE) != null, "Bước 4: icon xe dòng ${row.index + 1}")
-                assertTrue(row.text(VehicleLogPage.GATE).let { it.isNotEmpty() && it != DASH }, "Bước 4: GATE dòng ${row.index + 1}")
+                assertTrue(row.text(VehicleLogPage.GATE).equals(registration.gate?.replace('_', ' '), ignoreCase = true), "Bước 4: GATE dòng ${row.index + 1}")
             } },
             { unknown.forEach { row ->
                 assertEquals(listOf(DASH, DASH), listOf(row.text(VehicleLogPage.VENDOR), row.text(VehicleLogPage.DRIVER)), "Bước 4: VENDOR, DRIVER của xe chưa đăng ký")
@@ -126,11 +116,11 @@ class VehicleLogTest : VehicleTestSupport() {
             { assertEquals(if (sprayed) DETECTED else NOT_APPLICABLE, row.text(VehicleLogPage.SPRAYING), "Bước 5: SPRAYING $line") },
             { assertTrue(row.text(VehicleLogPage.COMPLIANCE) in COMPLIANCES, "Bước 5: COMPLIANCE $line") },
             { assertTrue(decision.firstOrNull() in DECISIONS, "Bước 5: DECISION $line") },
-            { if (decision.firstOrNull() != DASH) {
+            {
                 val reason = decision.drop(1).firstOrNull()
                 assertNotNull(reason, "Bước 5: DECISION $line có lý do")
                 assertColor(GRAY_TEXT, accessLog.textColor(row, VehicleLogPage.DECISION, reason), "Bước 5: chữ lý do $line")
-            } },
+            },
         )
     }
 
@@ -143,7 +133,7 @@ class VehicleLogTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_027") @Tag("HappyCase")
-    @DisplayName("TCVEH_027 EVIDENCE ghi Video hoặc Photo, icon mắt mở khung xem, tải về đúng file")
+    @DisplayName("TCVEH_027 EVIDENCE ghi Video hoặc Photo, icon mắt ở cột ACTION mở khung xem, khung chỉ có nút X")
     fun TCVEH_027() {
         openModule()
         openLog()
@@ -176,75 +166,21 @@ class VehicleLogTest : VehicleTestSupport() {
             { assertTrue(photo.hasImage && !photo.hasVideo, "Bước 4: khung xem ảnh có ảnh") },
             { assertColor("#0F172B", photo.imageBorder, "Bước 4: viền khung ảnh") },
         )
-        val downloads = accessLog.pressEvidenceDownload(DOWNLOAD_LIMIT)
-        val path = photo.lines.firstNotNullOfOrNull { FILE_PATH.find(it)?.value }
-        assertNotNull(path, "Bước 5: khung ảnh ghi đường dẫn file")
+        assertViewOnly(5)
+    }
+
+    /** Khung bằng chứng chỉ có nút X, bấm thì đóng. */
+    private fun assertViewOnly(step: Int) {
         assertAll(
-            { assertEquals(listOf(path.substringAfterLast('/')), downloads.map(DownloadedFile::name), "Bước 5: tải đúng file của lượt") },
-            { assertTrue(downloads.singleOrNull()?.bytes?.let(::isImage) == true, "Bước 5: nội dung là ảnh") },
-            { assertTrue(accessLog.closeEvidence(), "Bước 5: hộp đóng") },
+            { assertNull(accessLog.evidenceDownload(), "Bước $step: không có icon tải") },
+            { assertEquals(1, accessLog.evidenceButtons(), "Bước $step: chỉ có nút X") },
         )
+        assertTrue(accessLog.closeEvidence(), "Bước $step: X đóng hộp")
     }
-
-    /** Môi trường chỉ có dữ liệu hoặc chỉ rỗng nên mỗi lượt chạy kiểm một nửa, nửa còn lại ghi Blocked. */
-    @Test
-    @Tag("TCVEH_029") @Tag("HappyCase")
-    @DisplayName("TCVEH_029 Export nhật ký đủ cột, đủ dòng, giữ tiếng Việt; nhật ký rỗng chỉ có dòng tiêu đề")
-    fun TCVEH_029() {
-        openModule()
-        vehicle.openTab(Tab.LOG)
-        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước 1: tab Access Log hiện bảng")
-        if (EnvConfig.boolean("SF_TCVEH_EMPTY_ENV", false)) {
-            assertEquals(0, accessLog.badgeCount(), "Bước 3: môi trường không có lượt nào")
-            val rows = exportedRows(3)
-            assertEquals(1, rows.size, "Bước 3: file chỉ có dòng tiêu đề")
-            assertExportHeader(rows.first(), 3)
-            block("Bước 2 cần chạy thêm ở môi trường có nhật ký")
-        } else {
-            assertTrue(accessLog.waitForRows(OPEN_LIMIT), "Bước 1: bảng hiện các lượt")
-            val vendors = accessLog.rows().map { it.text(VehicleLogPage.VENDOR) }.filter { text -> text.any { it.code > 0x7F && it != '—' } }.distinct()
-            if (vendors.isEmpty()) blocked(1, "cần lượt có vendor tiếng Việt ở trang đầu nhật ký")
-            var badge = accessLog.badgeCount()
-            val rows = exportedRows(2)
-            // Lượt mới có thể đến trong lúc xuất file: số dòng phải bằng badge trước hoặc sau khi bấm.
-            if (rows.size - 1 != badge) badge = accessLog.badgeCount()
-            val header = rows.first()
-            val time = header.indexOfFirst { columnName(it) == VehicleLogPage.TIME }
-            val vendor = header.indexOfFirst { columnName(it) == VehicleLogPage.VENDOR }
-            assertExportHeader(header, 2)
-            assertAll(
-                { assertEquals(badge, rows.size - 1, "Bước 2: số dòng dữ liệu bằng badge") },
-                { assertTrue(rows.all { it.size == header.size }, "Bước 2: mọi dòng đủ số cột") },
-                { assertTrue(rows.drop(1).all { it[time].matches(UPDATED_TIME) }, "Bước 2: ngày giờ dd/mm/yyyy hh:mm:ss") },
-                { assertTrue(rows.drop(1).map { it[vendor] }.containsAll(vendors), "Bước 2: vendor giữ dấu tiếng Việt") },
-            )
-            block("Bước 3 cần chạy thêm ở môi trường nhật ký rỗng với SF_TCVEH_EMPTY_ENV=true")
-        }
-        finishWithBlockers()
-    }
-
-    private fun exportedRows(step: Int): List<List<String>> {
-        val file = accessLog.pressExport(DOWNLOAD_LIMIT).singleOrNull()
-        assertNotNull(file, "Bước $step: Export tải đúng một file")
-        if (!file.name.endsWith(".csv", ignoreCase = true)) blocked(step, "file xuất không phải CSV, cần dev chốt định dạng")
-        return SampleFiles.parseCsv(file.text()).also { assertTrue(it.isNotEmpty(), "Bước $step: file có dòng tiêu đề") }
-    }
-
-    private fun assertExportHeader(header: List<String>, step: Int) {
-        val names = header.map(::columnName)
-        assertEquals(VehicleLogPage.COLUMNS - VehicleLogPage.ACTION, names.filter { it in VehicleLogPage.COLUMNS && it != VehicleLogPage.ACTION },
-            "Bước $step: file đủ cột từ TIME đến EVIDENCE")
-        extraColumns(step)?.let { extra -> assertTrue(names.containsAll(extra.map(::columnName)), "Bước $step: file có kết quả xịt rửa, cách ly, người quyết định") }
-    }
-
-    private fun columnName(text: String): String = text.trim().replace('_', ' ').uppercase()
-
-    private fun extraColumns(step: Int): List<String>? =
-        devTexts("SF_TCVEH_EN_LOG_EXTRA", step, "tên cột kết quả xịt rửa, kết quả cách ly, người quyết định")
 
     @Test
     @Tag("TCVEH_030") @Tag("SecurityPermissionCase")
-    @DisplayName("TCVEH_030 Operator xem được nhật ký và bằng chứng, không tải và không xuất được")
+    @DisplayName("TCVEH_030 Operator xem được nhật ký và bằng chứng, API trả 200; không có nút xuất, tải")
     fun TCVEH_030() {
         requireDefaultOperator()
         openModule(Role.OPERATOR)
@@ -252,24 +188,10 @@ class VehicleLogTest : VehicleTestSupport() {
         val row = accessLog.rows().firstOrNull { it.text(VehicleLogPage.EVIDENCE) in listOf("Video", "Photo") } ?: blocked(1, "cần lượt có bằng chứng ở trang đầu nhật ký")
         assertTrue(accessLog.openEvidence(row), "Bước 2: hộp bằng chứng mở")
         assertTrue(accessLog.waitForEvidenceContent(), "Bước 2: xem được ảnh hoặc video")
-        val icon = accessLog.evidenceDownload()
-        assertNotNull(icon, "Bước 3: icon tải hiện")
-        assertAll(
-            { assertTrue(icon.dimmed && !icon.enabled, "Bước 3: icon tải mờ, không bấm được") },
-            { assertNoDownload(3) { accessLog.pressEvidenceDownload(NO_DOWNLOAD_WINDOW) } },
-        )
-        assertTrue(accessLog.closeEvidence(), "Bước 3: X đóng hộp")
-        val export = accessLog.export()
-        assertNotNull(export, "Bước 4: nút Export hiện")
-        assertAll(
-            { assertTrue(export.dimmed && !export.enabled, "Bước 4: Export mờ, không bấm được") },
-            { assertNoDownload(4) { accessLog.pressExport(NO_DOWNLOAD_WINDOW) } },
-        )
+        assertViewOnly(3)
+        assertNull(accessLog.export(), "Bước 4: không có nút Export")
         val list = assertOk(api(Role.OPERATOR) { log(5) }, 5, "API nhật ký bằng token Operator")
         assertTrue(VehicleLogSpec.entries(list).isNotEmpty(), "Bước 5: API trả danh sách lượt")
-        devCall("SF_TCVEH_API_EVIDENCE", 6)?.let { assertForbidden(it, 6, "API tải bằng chứng") }
-        devCall("SF_TCVEH_API_LOG_EXPORT", 7)?.let { assertForbidden(it, 7, "API xuất nhật ký") }
-        finishWithBlockers()
     }
 
     private companion object {
@@ -279,7 +201,7 @@ class VehicleLogTest : VehicleTestSupport() {
         val REMOVED_PLATE_LABELS = Regex("simulated|unverified|giả lập|chưa xác minh", RegexOption.IGNORE_CASE)
         val SCHEDULES = listOf("Scheduled", "Not Scheduled")
         val COMPLIANCES = listOf("Passed", "Failed", "Not Performed")
-        val DECISIONS = listOf("Approved", "Denied", "Need Review", "AI Error", DASH)
+        val DECISIONS = listOf("Approved", "Denied", UNREAD_PLATE)
         val SPRAY_TIME = Regex("""(\d+m )?\d{1,2}s""")
         val EVIDENCE_SUBTITLE = Regex(""".+ · .*\d{2}:\d{2}""")
         val FILE_PATH = Regex("""\S*/\S+\.(jpe?g|png|mp4|webm)""", RegexOption.IGNORE_CASE)

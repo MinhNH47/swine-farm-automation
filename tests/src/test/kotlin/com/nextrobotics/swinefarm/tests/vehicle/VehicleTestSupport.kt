@@ -175,6 +175,14 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         return vehicle.boxValues()
     }
 
+    /** Ba tên cột thêm của nhật ký; null khi dev chưa cung cấp. */
+    protected fun extraColumns(step: Int): List<String>? {
+        val columns = devTexts("SF_TCVEH_EN_LOG_EXTRA", step, "tên cột kết quả xịt rửa, kết quả cách ly, thời gian cách ly") ?: return null
+        if (columns.size == 3) return columns
+        block("Bước $step cần SF_TCVEH_EN_LOG_EXTRA đủ 3 tên cột: kết quả xịt rửa, kết quả cách ly, thời gian cách ly")
+        return null
+    }
+
     protected fun formatted(seconds: Int): String = "${seconds / 60}m %02ds".format(seconds % 60)
 
     // ── Trả lại môi trường ────────────────────────────────────────────────────
@@ -253,6 +261,9 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
     protected companion object {
         const val FLEET_PLATE = "51D-67890"
+
+        /** Giá trị PLATE của lượt không đọc được biển số. */
+        const val UNREAD_PLATE = "Unknown"
 
         /** Phút, theo ô nhập ở Vehicle Gate Setup. */
         const val DEFAULT_DISINFECTION = 3

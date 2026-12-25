@@ -44,7 +44,9 @@ object VehicleLogSpec {
 object VehicleGateSpec {
     enum class ZoneType { VEHICLE, ALGORITHM }
     enum class PipelineState { RUNNING, STOPPED, CHANGING }
-    data class Zone(val type: ZoneType, val name: String?, val points: List<Pair<Double, Double>>)
+
+    /** [kind] là tên loại vùng nguyên văn trong response. */
+    data class Zone(val type: ZoneType, val kind: String?, val name: String?, val points: List<Pair<Double, Double>>)
 
     /** Giây khử trùng đang áp dụng, đổi theo đơn vị ghi trong tên trường; null khi chưa nhận ra trường. */
     fun disinfectionSeconds(result: ApiResult): Int? {
@@ -79,9 +81,9 @@ object VehicleGateSpec {
         if (!result.isSuccess || result.json == null) return null
         return ResponseSpec.items(result.json).map { zone ->
             val points = zone.get("points")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            val kind = zone.firstText("type", "kind", "zoneType")
             Zone(
-                if (zone.firstText("type", "kind", "zoneType")?.contains("vehicle", ignoreCase = true) == true) ZoneType.VEHICLE
-                else ZoneType.ALGORITHM,
+                if (kind?.contains("vehicle", ignoreCase = true) == true) ZoneType.VEHICLE else ZoneType.ALGORITHM, kind,
                 zone.firstText("name", "label"),
                 points.map { point ->
                     when {

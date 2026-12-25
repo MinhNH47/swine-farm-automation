@@ -59,8 +59,6 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         )
         val CHIPS_VI = listOf("Tải mẫu", "Chuẩn bị CSV", "Tải file lên", "Kiểm tra file", "Xem lỗi", "Đăng ký hồ sơ hợp lệ")
         const val TEMPLATE_NAME = "vehicles_whitelist_template.csv"
-        val COLUMNS = listOf(
-            "plate", "vehicle_type", "vendor", "driver", "driver_phone", "gate", "access_policy", "valid_from", "valid_to", "note",
-        )
+        val COLUMNS = listOf("plate", "vehicle_type", "vendor", "driver", "driver_phone", "gate", "valid_from", "valid_to", "note")
     }
 }

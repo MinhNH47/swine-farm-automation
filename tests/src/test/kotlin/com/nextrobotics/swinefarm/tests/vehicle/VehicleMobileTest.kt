@@ -74,7 +74,7 @@ class VehicleMobileTest : VehicleTestSupport() {
 
         openRegistration(SubTab.BATCH, 5)
         // Dòng trùng biển: kiểm được file mà không có xe nào sẵn sàng đăng ký.
-        val row = listOf(FLEET_PLATE, "Truck", VENDOR, "", "", "", "", displayDate(today), displayDate(FAR_DATE), "")
+        val row = listOf(FLEET_PLATE, "Truck", VENDOR, "", "", "", displayDate(today), displayDate(FAR_DATE), "")
         batch.attach(SampleFiles.csv(files, "vehicles_$runId.csv", listOf(VehicleBatchPage.COLUMNS, row)))
         batch.press(VehicleBatchPage.Action.VALIDATE)
         assertTrue(batch.waitForPreview(DOWNLOAD_LIMIT), "Bước 5: chọn file, kiểm tra được")

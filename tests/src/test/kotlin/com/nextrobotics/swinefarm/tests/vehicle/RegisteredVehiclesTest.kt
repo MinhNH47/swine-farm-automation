@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Action
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.EditField
-import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Filter
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Vehicle
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
@@ -21,51 +20,42 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
 
-/** Đợt 1c: tab con Registered Vehicles, chỉ xem. */
+/** Tab con Registered Vehicles, chỉ xem. */
 @Tag("TCVEH")
 class RegisteredVehiclesTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_043") @Tag("HappyCase")
-    @DisplayName("TCVEH_043 Bố cục Registered Vehicles EN: thanh công cụ, 12 cột, nhãn, dòng mờ, dòng đếm")
+    @DisplayName("TCVEH_043 Bố cục Registered Vehicles EN: ô tìm, lọc trạng thái, 11 cột, nhãn Expired, dòng Disabled mờ, dòng đếm; không có Export")
     fun TCVEH_043() {
         requireStatuses()
         openModule()
         openRegistration(SubTab.VEHICLES)
         val rows = fleet.rows()
-        val export = fleet.export()
         val count = fleet.count()
-        assertNotNull(export, "Bước 2: có nút Export")
         assertNotNull(count, "Bước 5: có dòng đếm số đang hiện / tổng")
         fun first(status: String) = rows.firstOrNull { it.text(Column.STATUS) == status } ?: blocked(4, "cần xe $status ở trang đầu danh sách")
         val disabled = first(RegisteredVehiclesPage.DISABLED)
         val expired = first(RegisteredVehiclesPage.EXPIRED)
         val active = first(RegisteredVehiclesPage.ACTIVE)
-        val allow = devTexts("SF_TCVEH_EN_POLICIES", 4, "nhãn Danh sách cho phép, Danh sách từ chối")?.first()
-        val allowed = rows.firstOrNull { it.text(Column.POLICY) == allow }
-        if (allow != null && allowed == null) block("Bước 4 cần xe thuộc Danh sách cho phép ở trang đầu danh sách")
         assertAll(
-            { assertTrue(fleet.toolbarBoxes().zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 2: ô tìm, 2 ô lọc, nút Export cùng hàng") },
+            { assertTrue(fleet.toolbarBoxes().zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 2: ô tìm, ô lọc trạng thái cùng hàng") },
             { assertTrue(fleet.toolbarBoxes().map { it?.width ?: 0.0 }.let { widths -> widths.first() == widths.max() }, "Bước 2: ô tìm rộng nhất") },
-            { assertEquals(STATUSES, fleet.filterOptions(Filter.STATUS), "Bước 2: lọc trạng thái") },
-            { assertEquals("Export", export.text, "Bước 2: chữ nút Export") },
-            { assertColor(BLUE, export.paint.background, "Bước 2: nền Export") },
-            { assertColor(WHITE, export.paint.color, "Bước 2: chữ Export") },
-            { assertTrue(export.hasIcon, "Bước 2: icon tải") },
-            { assertEquals(Column.entries.size, fleet.headers().size, "Bước 3: 12 cột") },
-            { assertDevText("SF_TCVEH_EN_LIST_HEADERS", fleet.headers(), 3, "tên 12 cột") },
-            { assertTrue(fleet.headers().none { it.equals("Farm", ignoreCase = true) }, "Bước 3: không có cột Farm") },
-            { rows.forEach { row -> DATES.forEach { assertTrue(row.text(it).matches(DATE_TEXT), "Bước 4: ${it.name} dòng ${row.index + 1} dạng dd/mm/yyyy") } } },
+            { assertEquals(listOf(STATUSES), fleet.filters(), "Bước 2: chỉ có lọc trạng thái với 3 lựa chọn") },
+            { assertEquals(null, fleet.export(), "Bước 2: không có nút Export") },
+            { assertEquals(Column.entries.size, fleet.headers().size, "Bước 3: 11 cột") },
+            { assertDevText("SF_TCVEH_EN_LIST_HEADERS", fleet.headers(), 3, "tên 11 cột") },
+            { assertEquals(emptyList<String>(), fleet.headers().filter(REMOVED_COLUMNS::containsMatchIn), "Bước 3: không có cột danh sách được phép, cột Farm") },
+            { rows.forEach { row -> DATES.forEach { assertTrue(row.text(it).let { date -> date.isEmpty() || date == DASH || date.matches(DATE_TEXT) }, "Bước 4: ${it.name} dòng ${row.index + 1} dạng dd/mm/yyyy") } } },
             { assertTrue(rows.all { it.text(Column.UPDATED) == DASH || it.text(Column.UPDATED).matches(UPDATED_TIME) }, "Bước 4: cập nhật cuối là — hoặc ngày giờ") },
             { assertColor(RED_TAG[0], fleet.paint(disabled, Column.STATUS)?.background, "Bước 4: nền nhãn Disabled") },
             { assertColor(RED_TAG[1], fleet.paint(disabled, Column.STATUS)?.color, "Bước 4: chữ nhãn Disabled") },
-            { listOf(disabled, expired).forEach { assertEquals(FADED, fleet.opacity(it), 0.01, "Bước 4: độ mờ dòng ${it.text(Column.STATUS)}") } },
+            { assertEquals(FADED, fleet.opacity(disabled), 0.01, "Bước 4: độ mờ dòng Disabled") },
             { assertEquals(1.0, fleet.opacity(active), 0.01, "Bước 4: dòng Active không mờ") },
             { devTexts("SF_TCVEH_EN_EXPIRED_COLORS", 4, "mã màu nền và chữ nhãn Expired")?.let { (background, color) ->
                 assertColor(background, fleet.paint(expired, Column.STATUS)?.background, "Bước 4: nền nhãn Expired")
                 assertColor(color, fleet.paint(expired, Column.STATUS)?.color, "Bước 4: chữ nhãn Expired")
             } },
-            { allowed?.let { assertPaint(GREEN_TAG, fleet.paint(it, Column.POLICY), "Bước 4: nhãn $allow") } },
             { assertEquals(rows.size, count.shown, "Bước 5: số đang hiện") },
             { assertEquals(VehicleWhitelistSpec.vehicles(whitelist(5)).size, count.total, "Bước 5: tổng số xe") },
             { assertDevText("SF_TCVEH_EN_LIST_COUNT", listOf(fleet.countText().replace(NUMBER, "#")), 5, "chữ dòng đếm, số thay bằng #") },
@@ -79,7 +69,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_044") @Tag("HappyCase")
-    @DisplayName("TCVEH_044 Tìm theo biển số, nhà cung cấp, tài xế và kết hợp lọc chính sách, trạng thái")
+    @DisplayName("TCVEH_044 Tìm theo biển số, nhà cung cấp, tài xế và kết hợp lọc trạng thái")
     fun TCVEH_044() {
         val fixture = requireVehicle(FLEET_PLATE)
         if (fixture.vendor != "CP Logistics" || fixture.driver != "Trần Văn Bình") blocked(1, "xe $FLEET_PLATE cần vendor CP Logistics, driver Trần Văn Bình")
@@ -94,16 +84,11 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
             assertFiltered(expected, 2, "tìm \"$text\"")
         }
         fleet.search(SEARCHES.first())
-        fleet.selectFilter(Filter.STATUS, RegisteredVehiclesPage.DISABLED)
+        fleet.selectStatus(RegisteredVehiclesPage.DISABLED)
         assertFiltered(all.filter { it.matches(SEARCHES.first()) && it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED }, 3, "tìm 51D và Disabled")
         fleet.search("")
-        fleet.selectFilter(Filter.STATUS, RegisteredVehiclesPage.ACTIVE)
-        val allow = devTexts("SF_TCVEH_EN_POLICIES", 4, "nhãn Danh sách cho phép, Danh sách từ chối")?.first()
-        if (allow != null) {
-            fleet.selectFilter(Filter.POLICY, allow)
-            assertFiltered(all.filter { it.text(Column.POLICY) == allow && it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, 4, "$allow và Active")
-        }
-        finishWithBlockers()
+        fleet.selectStatus(RegisteredVehiclesPage.ACTIVE)
+        assertFiltered(all.filter { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, 4, "lọc Active")
     }
 
     private fun Vehicle.matches(text: String): Boolean =
@@ -128,7 +113,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         openModule()
         openRegistration(SubTab.VEHICLES)
         fun rowsWith(status: String, step: Int): List<Vehicle> {
-            fleet.selectFilter(Filter.STATUS, status)
+            fleet.selectStatus(status)
             assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.text(Column.STATUS) == status } } },
                 "Bước $step: lọc $status chỉ còn xe $status")
             return fleet.rows()
@@ -225,9 +210,8 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     }
 
     private companion object {
-        val STATUSES = listOf(
-            RegisteredVehiclesPage.ALL_STATUSES, RegisteredVehiclesPage.ACTIVE, RegisteredVehiclesPage.EXPIRED, RegisteredVehiclesPage.DISABLED,
-        )
+        val STATUSES = listOf(RegisteredVehiclesPage.ALL_STATUSES, RegisteredVehiclesPage.ACTIVE, RegisteredVehiclesPage.DISABLED)
+        val REMOVED_COLUMNS = Regex("^farm$|policy|allow(ed)? ?list|white ?list", RegexOption.IGNORE_CASE)
         val DATES = listOf(Column.VALID_FROM, Column.VALID_TO)
         val SEARCHED = listOf(Column.PLATE, Column.VENDOR, Column.DRIVER)
         val SEARCHES = listOf("51D", "CP Logistics", "Trần Văn Bình")

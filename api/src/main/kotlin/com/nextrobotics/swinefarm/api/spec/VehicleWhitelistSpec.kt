@@ -22,7 +22,6 @@ object VehicleWhitelistSpec {
         val validFrom: String? get() = fields.firstText("validFrom")
         val validTo: String? get() = fields.firstText("validTo")
         val registrationMethod: String? get() = fields.firstText("registrationMethod")
-        val accessPolicy: String? get() = fields.firstText("accessPolicy", "policy")
 
         /** Trạng thái dạng chữ thường; API chỉ có cờ `active` thì đổi thành active, disabled. */
         val status: String? get() = fields.firstText("status")?.lowercase()

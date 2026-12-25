@@ -30,7 +30,6 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
         VALID_FROM("Valid from", "Hiệu lực từ"),
         VALID_TO("Valid to", "Hiệu lực đến"),
         NOTE("Note", "Ghi chú"),
-        POLICY("Access Policy", "Chính sách ra/vào"),
     }
 
     data class SubTabState(val text: String, val paint: Paint)
@@ -48,6 +47,10 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     fun has(field: Field): Boolean = control(field).isVisible
 
     fun labelText(field: Field): String = labelOf(field).innerText().trim()
+
+    /** Ô được đánh dấu cần nhập, kể cả khi trình duyệt chỉ báo lỗi ở ô đầu tiên. */
+    fun isRequired(field: Field): Boolean =
+        control(field).evaluate("e => e.required || e.getAttribute('aria-required') === 'true'") == true
 
     fun box(field: Field) = boxOf(control(field))
 

@@ -28,7 +28,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/** Đợt 2: tạo và sửa hồ sơ xe. Xe đã tạo không xóa được, biển số ghi trong log để đưa vào bàn giao. */
+/** Tạo và sửa hồ sơ xe. Xe đã tạo không xóa được, biển số ghi trong log để đưa vào bàn giao. */
 @Tag("TCVEH")
 class VehicleRecordTest : VehicleTestSupport() {
 
@@ -39,7 +39,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         val plate = newPlates("60C-7").single()
         openModule()
         openRegistration()
-        val policy = fillForm(plate, "Pickup")
+        val gate = fillForm(plate, "Pickup")
         OPTIONAL.forEach { assertEquals("", registration.value(it), "Bước 2: ${it.en} để trống") }
         // Thông báo có thể tự tắt nên đọc ngay sau khi bấm.
         var missing = emptyList<String>()
@@ -53,7 +53,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 4: danh sách xe hiện")
         val row = findVehicle(plate, 4)
         val expected = mapOf(
-            Column.TYPE to "Pickup", Column.VENDOR to VENDOR, Column.GATE to policy.gate, Column.POLICY to policy.allow, Column.METHOD to "Manual",
+            Column.TYPE to "Pickup", Column.VENDOR to VENDOR, Column.GATE to gate, Column.METHOD to "Manual",
             Column.VALID_FROM to displayDate(today), Column.VALID_TO to displayDate(FAR_DATE), Column.STATUS to RegisteredVehiclesPage.ACTIVE,
         )
         assertEquals(expected, expected.mapValues { row.text(it.key) }, "Bước 4: dòng $plate")
@@ -80,57 +80,56 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertEquals(RegisteredVehiclesPage.ACTIVE, findVehicle(plate, 3).text(Column.STATUS), "Bước 3: trạng thái $plate")
     }
 
-    private class Chosen(val gate: String, val allow: String)
-
-    private fun fillForm(plate: String, type: String): Chosen {
+    /** Điền các ô nêu ở Data input rồi trả tên cổng đã chọn. */
+    private fun fillForm(plate: String, type: String): String {
         val gate = registration.firstGate() ?: blocked(2, "ô cổng không có lựa chọn nào")
-        val allow = requireConfig("SF_TCVEH_EN_POLICIES").substringBefore('|').trim()
         registration.type(Field.PLATE, plate)
         registration.choose(Field.TYPE, type)
         registration.type(Field.VENDOR, VENDOR)
-        registration.choose(Field.POLICY, allow)
         registration.choose(Field.GATE, gate)
         registration.type(Field.VALID_FROM, displayDate(today))
         registration.type(Field.VALID_TO, displayDate(FAR_DATE))
         val expected = mapOf(
-            Field.PLATE to plate, Field.TYPE to type, Field.VENDOR to VENDOR, Field.POLICY to allow, Field.GATE to gate,
+            Field.PLATE to plate, Field.TYPE to type, Field.VENDOR to VENDOR, Field.GATE to gate,
             Field.VALID_FROM to displayDate(today), Field.VALID_TO to displayDate(FAR_DATE),
         )
         assertEquals(expected, expected.mapValues { registration.value(it.key) }, "Bước 2: các ô nhận giá trị")
-        return Chosen(gate, allow)
+        return gate
     }
 
     @Test
     @Tag("TCVEH_040") @Tag("NegativeCase")
-    @DisplayName("TCVEH_040 Kiểm tra file 6 dòng: 3 Ready, trùng biển, sai định dạng, cổng không tồn tại; chưa lưu xe")
+    @DisplayName("TCVEH_040 Kiểm tra file 10 dòng: 6 Ready, thiếu Vendor, sai định dạng, sai ngày, trùng biển; chưa lưu xe")
     fun TCVEH_040() {
-        val file = mixedFile()
+        val file = mixedFile("vehicles", "61A")
         openModule()
         openRegistration(SubTab.BATCH)
         validate(file.path, 2)
         val boxes = devTexts("SF_TCVEH_EN_RESULT_BOXES", 3, "nhãn 6 box: tổng, hợp lệ, lỗi, trùng, sai định dạng, sẵn sàng")
-        if (boxes != null) assertEquals(listOf(6, 3, 3, 1, 1, 3), boxes.map(batch::resultBox), "Bước 3: số ở 6 box")
-        assertDevText("SF_TCVEH_EN_PREVIEW_HEADERS", batch.previewHeaders(), 4, "9 cột bảng xem trước")
+        if (boxes != null) assertEquals(listOf(10, 6, 4, 1, 1, 6), boxes.map(batch::resultBox), "Bước 3: số ở 6 box")
+        assertEquals(ERROR + 1, batch.previewHeaders().size, "Bước 4: bảng xem trước có 8 cột")
+        assertDevText("SF_TCVEH_EN_PREVIEW_HEADERS", batch.previewHeaders(), 4, "8 cột bảng xem trước")
         val rows = batch.previewRows()
-        assertEquals((2..7).map(Int::toString), rows.map { it.cells.first() }, "Bước 5: số dòng file")
+        assertEquals((2..11).map(Int::toString), rows.map { it.cells.first() }, "Bước 5: số dòng file")
         assertAll(
-            { rows.take(3).forEachIndexed { index, row ->
+            { rows.take(file.valid.size).forEachIndexed { index, row ->
                 assertEquals(READY, row.cells[STATUS], "Bước 5: dòng ${index + 2}")
                 assertEquals(DASH, row.cells[ERROR], "Bước 5: lỗi dòng ${index + 2}")
                 assertTrue(row.background.a > 0 && row.background.g > row.background.r && row.background.r >= PALE, "Bước 5: dòng ${index + 2} nền xanh rất nhạt")
                 assertLabel(index, READY, GREEN_TAG)
             } },
-            { assertEquals(listOf(DUPLICATE, INVALID, UNKNOWN_GATE), rows.drop(3).map { it.cells[STATUS] }, "Bước 5: nhãn dòng 5, 6, 7") },
-            { assertLabel(3, DUPLICATE, RED_TAG) },
-            { assertLabel(4, INVALID, RED_TAG) },
-            { assertLabel(5, UNKNOWN_GATE, ORANGE_TAG) },
-            { file.rejected.zip(rows.drop(3)).forEach { (wrong, row) -> assertTrue(wrong.shown in row.cells[ERROR], "Bước 5: lỗi dòng ${row.cells.first()} ghi ${wrong.shown}") } },
-            { assertTrue(rows[5].cells[ERROR].let { "date" in it.lowercase() || WRONG_DATE in it || "valid_from" in it }, "Bước 5: dòng 7 ghi lỗi ngày") },
-            { rows.drop(3).forEach { assertColor("#E7000B", it.errorColor, "Bước 5: chữ lỗi dòng ${it.cells.first()}") } },
-            { assertEquals("Register Valid Records (3)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 5: nút đăng ký") },
+            { assertTrue(rows.drop(file.valid.size).none { it.cells[STATUS] == READY }, "Bước 5: dòng 8–11 không phải Ready") },
+            { assertLabel(7, INVALID, RED_TAG) },
+            { assertLabel(9, DUPLICATE, RED_TAG) },
+            { assertDevText("SF_TCVEH_EN_ROW_ERRORS", listOf(rows[6], rows[8]).map { it.cells[STATUS] }, 5, "nhãn dòng thiếu trường, nhãn dòng sai ngày") },
+            { file.rejected.zip(rows.drop(file.valid.size)).forEach { (wrong, row) ->
+                assertTrue(wrong.reason.containsMatchIn(row.cells[ERROR]), "Bước 5: lỗi dòng ${row.cells.first()} nêu đúng lý do, đang là ${row.cells[ERROR]}")
+                assertColor("#E7000B", row.errorColor, "Bước 5: chữ lỗi dòng ${row.cells.first()}")
+            } },
+            { assertEquals("Register Valid Records (6)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 5: nút đăng ký") },
         )
         val saved = whitelist(6)
-        assertEquals(emptyList<String>(), file.valid.filter { VehicleWhitelistSpec.find(saved, it) != null }, "Bước 6: chưa lưu xe hợp lệ nào")
+        assertEquals(emptyList<String>(), file.fresh.filter { VehicleWhitelistSpec.find(saved, it) != null }, "Bước 6: chưa lưu xe nào của file")
         finishWithBlockers()
     }
 
@@ -143,15 +142,15 @@ class VehicleRecordTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_041") @Tag("E2ECase")
-    @DisplayName("TCVEH_041 Chỉ đăng ký dòng Ready, đúng chính sách theo file; báo cáo lỗi 3 dòng; Clear Upload")
+    @DisplayName("TCVEH_041 File 10 dòng: đăng ký đúng 6 dòng Ready, báo cáo lỗi 4 dòng kèm lý do; Clear Upload")
     fun TCVEH_041() {
-        val (allow, deny) = requirePolicies("SF_TCVEH_EN_POLICIES")
-        val file = mixedFile()
+        val file = mixedFile("vehicles_dk", "61C")
         openModule()
         openRegistration(SubTab.BATCH)
         validate(file.path, 1)
-        assertEquals(file.valid, readyPlates(), "Bước 1: 3 dòng Ready")
-        assertEquals("Register Valid Records (3)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 2: nút đăng ký")
+        assertEquals(file.valid, readyPlates(), "Bước 1: 6 dòng Ready")
+        assertEquals(file.rejected.size, batch.previewRows().count { it.cells[STATUS] != READY }, "Bước 1: 4 dòng lỗi")
+        assertEquals("Register Valid Records (6)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 2: nút đăng ký")
         val before = VehicleWhitelistSpec.vehicles(whitelist(2)).map { it.plate }
         registerVehicles(file.valid, 2) { batch.press(VehicleBatchPage.Action.REGISTER) }
         val after = whitelist(2)
@@ -160,10 +159,10 @@ class VehicleRecordTest : VehicleTestSupport() {
         val report = batch.downloadErrorReport(DOWNLOAD_LIMIT).singleOrNull()
         assertNotNull(report, "Bước 3: tải về đúng một báo cáo")
         val lines = SampleFiles.parseCsv(report.text()).drop(1)
-        assertEquals(file.rejected.size, lines.size, "Bước 3: báo cáo chỉ có 3 dòng lỗi")
+        assertEquals(file.rejected.size, lines.size, "Bước 3: báo cáo chỉ có 4 dòng lỗi")
         assertAll(file.rejected.mapIndexed { index, wrong ->
             Executable {
-                val number = (index + 5).toString()
+                val number = (index + file.valid.size + 2).toString()
                 val line = lines.firstOrNull { number in it && wrong.plate in it }
                 assertNotNull(line, "Bước 3: báo cáo có dòng $number, biển ${wrong.plate}")
                 assertTrue(line.any { cell -> cell.isNotBlank() && cell != number && cell !in wrong.cells }, "Bước 3: dòng $number kèm lý do")
@@ -174,8 +173,10 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil { batch.fileFrame(file.path.fileName.toString()) == null && !batch.hasPreview() }, "Bước 4: file và kết quả kiểm tra không còn")
         registration.openSubTab(SubTab.VEHICLES)
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 5: danh sách xe hiện")
-        assertListed("61A-", file.valid, 5, listOf(allow, allow, deny))
-        assertSaved(file.valid, listOf(allow, allow, deny), 6, Role.SYSTEM_ADMIN)
+        assertListed("61C-", file.valid, 5)
+        assertTrue(fleet.rows().none { it.text(Column.PLATE) in file.fresh - file.valid.toSet() }, "Bước 5: không có xe của dòng lỗi")
+        assertSaved(file.valid, 6, Role.SYSTEM_ADMIN)
+        assertEquals(emptyList<String>(), (file.fresh - file.valid.toSet() + WRONG_PLATE).filter { VehicleWhitelistSpec.find(whitelist(6), it) != null }, "Bước 6: API không có xe của dòng lỗi")
         finishWithBlockers()
     }
 
@@ -185,9 +186,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     fun TCVEH_042() {
         requireDefaultOperator()
         val plates = newPlates("61B-1", "61B-2")
-        val (allowInFile, _) = requirePolicies("SF_TCVEH_CSV_POLICIES")
-        val (allow, _) = requirePolicies("SF_TCVEH_EN_POLICIES")
-        val path = SampleFiles.csv(files, "vehicles_op_$runId.csv", listOf(VehicleBatchPage.COLUMNS) + plates.map { validRow(it, allowInFile) })
+        val path = SampleFiles.csv(files, "vehicles_op_$runId.csv", listOf(VehicleBatchPage.COLUMNS) + plates.map { row(it) })
         openModule(Role.OPERATOR)
         openRegistration(SubTab.BATCH)
         assertTrue(VehicleBatchPage.Action.entries.all { batch.action(it) != null }, "Bước 1: 4 nút hiện")
@@ -204,40 +203,39 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertTrue(apiCalls().none { it.status == 401 || it.status == 403 }, "Bước 4: không có lỗi quyền")
         registration.openSubTab(SubTab.VEHICLES)
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 5: danh sách xe hiện")
-        val rows = assertListed("61B-", plates, 5, listOf(allow, allow))
+        val rows = assertListed("61B-", plates, 5)
         devTexts("SF_TCVEH_EN_FILE_METHOD", 5, "nhãn phương thức đăng ký theo file")?.let { (method) ->
             assertTrue(rows.all { it.text(Column.METHOD) == method }, "Bước 5: phương thức đăng ký theo file")
         }
-        assertSaved(plates, listOf(allow, allow), 6, Role.OPERATOR)
+        assertSaved(plates, 6, Role.OPERATOR)
         finishWithBlockers()
     }
 
-    private class Rejected(val cells: List<String>, val shown: String) {
+    /** [reason] là nội dung phải có ở cột lỗi của bảng xem trước. */
+    private class Rejected(val cells: List<String>, val reason: Regex) {
         val plate: String get() = cells.first()
     }
 
-    private class MixedFile(val path: Path, val valid: List<String>, val rejected: List<Rejected>)
+    /** [fresh] là mọi biển mới trong file, gồm cả biển của dòng lỗi. */
+    private class MixedFile(val path: Path, val valid: List<String>, val fresh: List<String>, val rejected: List<Rejected>)
 
-    /** File của TCVEH_040, 041: dòng 2–4 hợp lệ (dòng 4 thuộc Danh sách từ chối), dòng 5 trùng, dòng 6 sai định dạng, dòng 7 sai cổng và ngày. */
-    private fun mixedFile(): MixedFile {
-        val (allow, deny) = requirePolicies("SF_TCVEH_CSV_POLICIES")
+    /** File của TCVEH_040, 041: dòng 2–7 hợp lệ, dòng 8 thiếu Vendor, dòng 9 sai định dạng, dòng 10 sai ngày, dòng 11 trùng xe đã đăng ký. */
+    private fun mixedFile(name: String, prefix: String): MixedFile {
         val duplicate = requireVehicle(FLEET_PLATE).plate
-        val plates = newPlates("61A-1", "61A-2", "61A-3", "61A-4")
-        val valid = plates.take(3)
+        val plates = newPlates(*Array(READY_ROWS + 2) { "$prefix-${it + 1}" })
+        val valid = plates.take(READY_ROWS)
         val rejected = listOf(
-            Rejected(validRow(duplicate, allow), duplicate),
-            Rejected(validRow(WRONG_PLATE, allow), WRONG_PLATE),
-            Rejected(validRow(plates.last(), allow, gate = WRONG_GATE, from = WRONG_DATE), WRONG_GATE),
+            Rejected(row(plates[READY_ROWS], vendor = ""), Regex("vendor|company", RegexOption.IGNORE_CASE)),
+            Rejected(row(WRONG_PLATE), Regex(WRONG_PLATE)),
+            Rejected(row(plates.last(), from = displayDate(FAR_DATE), to = "01/01/2027"), Regex("valid|date|01/01/2027", RegexOption.IGNORE_CASE)),
+            Rejected(row(duplicate), Regex(Regex.escape(duplicate))),
         )
-        val rows = listOf(validRow(valid[0], allow), validRow(valid[1], allow), validRow(valid[2], deny)) + rejected.map { it.cells }
-        return MixedFile(SampleFiles.csv(files, "vehicles_$runId.csv", listOf(VehicleBatchPage.COLUMNS) + rows), valid, rejected)
+        val rows = listOf(VehicleBatchPage.COLUMNS) + valid.map { row(it) } + rejected.map { it.cells }
+        return MixedFile(SampleFiles.csv(files, "${name}_$runId.csv", rows), valid, plates, rejected)
     }
 
-    private fun validRow(plate: String, policy: String, gate: String = requireConfig("SF_TCVEH_CSV_GATE"), from: String = displayDate(today)) =
-        listOf(plate, "Truck", VENDOR, DRIVER, PHONE, gate, policy, from, displayDate(FAR_DATE), "")
-
-    private fun requirePolicies(key: String): List<String> = requireConfig(key).split('|').map(String::trim)
-        .also { if (it.size != 2) blocked(1, "$key cần 2 giá trị: Danh sách cho phép|Danh sách từ chối") }
+    private fun row(plate: String, vendor: String = VENDOR, from: String = displayDate(today), to: String = displayDate(FAR_DATE)) =
+        listOf(plate, "Truck", vendor, DRIVER, PHONE, requireConfig("SF_TCVEH_CSV_GATE"), from, to, "")
 
     private fun validate(file: Path, step: Int) {
         batch.attach(file)
@@ -248,26 +246,19 @@ class VehicleRecordTest : VehicleTestSupport() {
 
     private fun readyPlates(): List<String> = batch.previewRows().filter { it.cells[STATUS] == READY }.map { it.cells[PLATE] }
 
-    private fun assertListed(prefix: String, plates: List<String>, step: Int, policies: List<String>): List<RegisteredVehiclesPage.Vehicle> {
+    private fun assertListed(prefix: String, plates: List<String>, step: Int): List<RegisteredVehiclesPage.Vehicle> {
         fleet.search(prefix)
         fun rows() = plates.mapNotNull { plate -> fleet.rows().singleOrNull { it.text(Column.PLATE) == plate } }
         assertTrue(vehicle.waitUntil { rows().size == plates.size }, "Bước $step: tìm $prefix có đủ ${plates.size} xe")
-        val rows = rows()
-        assertAll(
-            { assertTrue(rows.all { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, "Bước $step: các xe Active") },
-            { assertEquals(policies, rows.map { it.text(Column.POLICY) }, "Bước $step: chính sách từng xe") },
-        )
-        return rows
+        return rows().also { rows ->
+            assertTrue(rows.all { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, "Bước $step: các xe Active")
+        }
     }
 
-    /**
-     * Giá trị chính sách trên API chưa rõ, nên kiểm xe cùng chính sách có cùng giá trị và khác chính sách thì khác giá trị;
-     * nhãn từng xe đã kiểm ở bảng.
-     */
-    private fun assertSaved(plates: List<String>, policies: List<String>, step: Int, role: Role) {
+    private fun assertSaved(plates: List<String>, step: Int, role: Role) {
         val result = whitelist(step, role)
         val vehicles = plates.mapNotNull { VehicleWhitelistSpec.find(result, it) }
-        val fields = mapOf("chính sách" to vehicles.map { it.accessPolicy }, "cổng" to vehicles.map { it.gate }, "điện thoại" to vehicles.map { it.phone }, "Valid from" to vehicles.map { it.validFrom })
+        val fields = mapOf("cổng" to vehicles.map { it.gate }, "điện thoại" to vehicles.map { it.phone }, "Valid from" to vehicles.map { it.validFrom })
         fields.filterValues { null in it }.keys.forEach { block("Bước $step cần dev cho biết trường $it trong response danh sách xe") }
         fun <T : Any> each(values: List<T?>, what: String, matches: (T) -> Boolean) =
             values.filterNotNull().forEach { assertTrue(matches(it), "Bước $step: $what đang là $it") }
@@ -276,10 +267,6 @@ class VehicleRecordTest : VehicleTestSupport() {
             { each(vehicles.map { it.gate }, "cổng") { it.equals(gateName, ignoreCase = true) } },
             { each(vehicles.map { it.phone }, "điện thoại") { it == PHONE } },
             { each(vehicles.map { it.validFrom }, "Valid from") { isDate(it, today) } },
-            { if (null !in fields.getValue("chính sách")) {
-                val saved = vehicles.map { it.accessPolicy }
-                assertEquals(policies.map(policies::indexOf), saved.map(saved::indexOf), "Bước $step: chính sách từng xe theo file, đang là $saved")
-            } },
         )
         assertAll(plates.map { plate ->
             Executable {
@@ -438,18 +425,16 @@ class VehicleRecordTest : VehicleTestSupport() {
         val REFUSALS = setOf(400, 403, 409, 422)
         const val PHONE = "0901234567"
         const val WRONG_PLATE = "6OC-1234"
-        const val WRONG_GATE = "Back Gate"
-        const val WRONG_DATE = "2026-06-01"
+        const val READY_ROWS = 6
         const val WRONG_VALID_TO = "01/01/2026"
         const val VALIDATE_LIMIT = 30_000L
         const val PLATE = 1
-        const val STATUS = 7
-        const val ERROR = 8
+        const val STATUS = 6
+        const val ERROR = 7
         const val PALE = 230
         const val READY = "Ready"
         const val DUPLICATE = "Duplicate Plate"
         const val INVALID = "Invalid Plate Format"
-        const val UNKNOWN_GATE = "Unknown Gate"
         val OPTIONAL = listOf(Field.DRIVER, Field.PHONE, Field.NOTE)
         val CLOCK_TOLERANCE: Duration = Duration.ofMinutes(2)
         val UPDATED: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")

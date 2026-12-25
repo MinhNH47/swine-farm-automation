@@ -14,9 +14,8 @@ import java.util.regex.Pattern
 /** Tab con Registered Vehicles: thanh lọc, bảng xe và hộp Edit. */
 class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
-    /** Thứ tự 12 cột của bảng. */
-    enum class Column { PLATE, TYPE, VENDOR, DRIVER, GATE, POLICY, METHOD, VALID_FROM, VALID_TO, STATUS, UPDATED, ACTIONS }
-    enum class Filter { POLICY, STATUS }
+    /** Thứ tự 11 cột của bảng. */
+    enum class Column { PLATE, TYPE, VENDOR, DRIVER, GATE, METHOD, VALID_FROM, VALID_TO, STATUS, UPDATED, ACTIONS }
     enum class Action(internal val icon: String) { VIEW("svg.lucide-eye"), EDIT("svg[class*='lucide-pen'], svg.lucide-square-pen") }
 
     enum class EditField(val en: String, val vi: String) {
@@ -34,14 +33,15 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     }
     data class Count(val shown: Int, val total: Int)
 
-    fun filterOptions(filter: Filter): List<String> = dropdown(filter).locator("option").allTextContents().map(String::trim)
+    /** Lựa chọn của từng ô lọc trên thanh công cụ. */
+    fun filters(): List<List<String>> = dropdowns().all().map(::optionTexts)
 
-    fun selectFilter(filter: Filter, label: String) {
-        dropdown(filter).selectOption(SelectOption().setLabel(label))
+    fun selectStatus(label: String) {
+        dropdowns().first().selectOption(SelectOption().setLabel(label))
     }
 
-    fun toolbarBoxes(): List<BoundingBox?> =
-        listOf(search(), dropdown(Filter.POLICY), dropdown(Filter.STATUS), exportButton()).map(::boxOf)
+    /** Ô tìm rồi ô lọc trạng thái. */
+    fun toolbarBoxes(): List<BoundingBox?> = listOf(search(), dropdowns().first()).map(::boxOf)
 
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
@@ -98,7 +98,7 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     // ── Locator ───────────────────────────────────────────────────────────────
 
-    private fun dropdown(filter: Filter): Locator = content().locator("select:visible").nth(filter.ordinal)
+    private fun dropdowns(): Locator = content().locator("select:visible")
 
     private fun cell(vehicle: Vehicle, column: Column): Locator = cell(vehicle, column.ordinal)
 

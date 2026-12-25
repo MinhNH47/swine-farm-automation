@@ -147,3 +147,65 @@ R1–R10 đã sửa. Còn 1 lỗi mức Trung bình (R11) và 1 lỗi mức Th�
 ## Việc tiếp theo cho agent code
 
 Sửa R11, R12 trong cùng một commit rồi báo hash. Lượt 3 chỉ kiểm phần tab Edge và chạy lại các lệnh offline.
+
+# Lượt 3
+Commit: 992e25d (tài liệu 7d7dbee, nền lượt 2 là 0f6ab91) · Ngày: 25/12/2026 · Kết luận: Đạt về code trong phạm vi offline, chưa xác nhận trên web
+
+R11, R12 đã sửa đúng. Không còn lỗi mở từ ba lượt review. Sheet A121:I141 không đổi so với lượt 2.
+
+## Kết quả chạy lượt 3
+
+| Kiểm | Kết quả | Ghi chú |
+|---|---|---|
+| :tests:compileTestKotlin --rerun --no-build-cache | Đạt | Không có cảnh báo |
+| Bài offline | 37/37 đạt | 4 bài core, 33 bài tests, trong đó LanguageMarkupTest 10 bài |
+| LanguageMarkupTest chạy riêng với --rerun | 5/5 lượt đạt | Mỗi lượt 10 bài, 34–37 giây |
+| Dry-run tag TCLANG | 21 bài, 21 mã duy nhất | Thiếu 0, dư 0, trùng 0 so với cột A |
+| Dry-run toàn dự án | 504 bài, 471 ca có TC_ID, 471 mã duy nhất | Khớp bàn giao |
+| git diff --check 1486aaa..7d7dbee | Đạt | |
+| :tests:secretScan | Đạt, đối chiếu 4 khóa mật khẩu | |
+
+## Lỗi đã sửa
+
+| Mã | Kết quả | Bằng chứng |
+|---|---|---|
+| R11 | Đã sửa | Tab Tài nguyên mở được khi thẻ ghi "Disks" hoặc "Ổ đĩa". Thẻ còn sai ngôn ngữ thì ghi vào `findings`. "Ổ đĩa" khớp EDG-RESOURCE-01, 05 và "Disks" khớp TCEDG_018. "Dịch vụ không chạy" khớp EDG-OVERVIEW-10 và TCEDG_002 |
+| R12 | Đã sửa | Dải tab hiện mà tên khác sheet thì ghi vào `findings`, tab sai ngôn ngữ vẫn được mở để rà. Chỉ vào `unchecked` khi không thấy dải tab hoặc không mở được tab. `assertAll` kiểm `findings` trước khi gọi `blocked` |
+
+## Bài offline mới có bắt được lỗi không
+
+Thử cố ý làm hỏng code trên bản clone tạm, không commit:
+
+| Phần làm hỏng | Kết quả |
+|---|---|
+| Tab Tài nguyên chỉ nhận "Disks" như trước | 3 bài Fail |
+| Bỏ phép so tên dải tab | `englishEdgeTabInVietnameseIsAFinding` Fail |
+| Bỏ phép kiểm tiêu đề sai ngôn ngữ | `titleInOtherLanguageIsAFindingAfterTheTabOpens` Fail |
+
+Các bài dùng máy chủ loopback với cổng tự cấp, không có URL viết cứng, không gọi web test.
+
+## Ảnh hưởng tới TCEDG
+
+- `waitForTab` chỉ nới điều kiện của tab Tài nguyên. Khối dịch vụ không chạy đã nhận cả hai ngôn ngữ từ trước. Web hiện đúng ngôn ngữ thì mọi ca TCEDG giữ kết quả cũ.
+- Web ở EN hiện nhầm "Ổ đĩa": trước đây mọi ca mở tab Tài nguyên đều Fail ở bước mở tab. Nay TCEDG_003 và các ca chỉ mở tab sẽ đi tiếp, vì Expected của các ca này không nói tới tiêu đề thẻ. TCEDG_018 vẫn Fail ở bước 2 và TCEDG_019 vẫn Fail ở bước 1 vì tìm thẻ "Disks". TCLANG_020 cũng Fail. Lỗi này không bị bỏ sót.
+
+## Đã kiểm thêm
+
+- `EdgeTabInspection.kt` nằm trong `tests/lang`, chỉ gọi page object, không gọi trực tiếp Playwright. Bản cũ của hàm trong `LanguageContentTest.kt` đã xóa, không trùng, không có code chết mới.
+- Tham số `tab` của `EdgeDevicesPage` có giá trị mặc định nên các nơi gọi trên nhánh này và 6 nhánh đang chờ gộp không phải sửa.
+- Phần thêm mới không có mật khẩu, token, URL, địa chỉ IP, tên người hoặc mã yêu cầu.
+
+## Chờ người phụ trách QA chốt
+
+- Thiết bị Edge có 3 hay 4 tab. TCEDG_001 bước 3 ghi đúng 3 tab, còn EDG-OVERVIEW-02 ghi thêm tab "Lịch sử thao tác". Code theo Testcases. Khi web có tab thứ tư, TCLANG_019, 020 và TCEDG_001, 002 sẽ Fail cho tới khi sheet được sửa.
+
+## Cần xem khi chạy web
+
+- Nhịp gọi API của Camera Wall và Giám sát khuôn mặt, vì gọi dày hơn 1 giây một lần sẽ làm 019, 020 Blocked.
+- Tiêu đề "Event <mã>" của 002 ở chế độ VI.
+- Request do event thật trong lúc bấm nhanh ở 003 bước 4, 9.
+- Dữ liệu dev còn phải cấp cho 001, 014, 017 như lượt 2.
+
+## Việc tiếp theo cho agent code
+
+Có thể đưa nhánh vào hàng chờ tích hợp. Khi gộp, giữ bản đã xóa của `LanguageMobileTest.kt` và bản mới của `LanguageTest.kt`. Chạy 21 ca trên web khi có lịch, tách khỏi lượt chạy dùng chung chuông (PB-012).

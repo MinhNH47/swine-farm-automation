@@ -8,7 +8,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.EditField
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Vehicle
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
-import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.function.Executable
 
 /** Tab con Registered Vehicles, chỉ xem. */
 @Tag("TCVEH")
@@ -28,7 +26,9 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     @Tag("TCVEH_043") @Tag("HappyCase")
     @DisplayName("TCVEH_043 Bố cục Registered Vehicles EN: ô tìm, lọc trạng thái, 11 cột, nhãn Expired, dòng Disabled mờ, dòng đếm; không có Export")
     fun TCVEH_043() {
-        requireStatuses()
+        val saved = VehicleWhitelistSpec.vehicles(whitelist(1))
+        if (saved.none { it.expired(today) }) blocked(1, "cần xe đã qua Valid to")
+        requireStatuses(saved)
         openModule()
         openRegistration(SubTab.VEHICLES)
         val rows = fleet.rows()
@@ -104,33 +104,47 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         )
     }
 
-    /** Chỉ kiểm giao diện, không gửi request xóa. */
+    /** Bước 4 gửi request xóa thật: API nhận xóa thì TC Fail và xe Disabled đó không còn. */
     @Test
     @Tag("TCVEH_045") @Tag("NegativeCase")
-    @DisplayName("TCVEH_045 Danh sách xe không có thao tác Delete ở xe Active, Disabled, Expired")
+    @DisplayName("TCVEH_045 Danh sách xe không có thao tác Delete ở xe Active, Disabled; API xóa xe bị từ chối")
     fun TCVEH_045() {
-        requireStatuses()
+        requireStatuses(VehicleWhitelistSpec.vehicles(whitelist(1)))
         openModule()
         openRegistration(SubTab.VEHICLES)
-        fun rowsWith(status: String, step: Int): List<Vehicle> {
-            fleet.selectStatus(status)
-            assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.text(Column.STATUS) == status } } },
-                "Bước $step: lọc $status chỉ còn xe $status")
-            return fleet.rows()
-        }
-        fun assertActions(rows: List<Vehicle>, step: Int) = assertAll(
-            { assertTrue(rows.all { fleet.action(it, Action.VIEW) != null }, "Bước $step: mỗi dòng có icon mắt") },
-            { assertTrue(rows.all { fleet.action(it, Action.EDIT)?.enabled == true }, "Bước $step: mỗi dòng có bút bấm được") },
-            { assertTrue(rows.none(fleet::offersDelete), "Bước $step: không có nút Delete, icon thùng rác") },
-        )
-        val active = rowsWith(RegisteredVehiclesPage.ACTIVE, 2)
+        val active = fleet.rows().filter { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }
+        if (active.isEmpty()) blocked(2, "cần xe Active ở trang đầu danh sách")
         assertAll(
             { assertActions(active, 2) },
-            { assertTrue(active.all { fleet.actionCount(it) == 3 }, "Bước 2: có đúng xem, sửa và khóa hồ sơ") },
+            { assertTrue(active.all { fleet.lock(it) != null && fleet.actionCount(it) == 3 }, "Bước 2: có đúng xem, sửa và khóa hồ sơ") },
             { assertDevText("SF_TCVEH_EN_LOCK", listOf(fleet.lockText(active.first())), 2, "chữ thao tác khóa hồ sơ") },
         )
-        listOf(RegisteredVehiclesPage.DISABLED, RegisteredVehiclesPage.EXPIRED).forEach { assertActions(rowsWith(it, 3), 3) }
+        fleet.selectStatus(RegisteredVehiclesPage.DISABLED)
+        assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED } } },
+            "Bước 3: lọc Disabled chỉ còn xe Disabled")
+        val disabled = fleet.rows()
+        assertActions(disabled, 3)
+        assertDeleteRefused(disabled.first().text(Column.PLATE))
         finishWithBlockers()
+    }
+
+    private fun assertActions(rows: List<Vehicle>, step: Int) = assertAll(
+        { assertTrue(rows.all { fleet.action(it, Action.VIEW) != null }, "Bước $step: mỗi dòng có icon mắt") },
+        { assertTrue(rows.all { fleet.action(it, Action.EDIT)?.enabled == true }, "Bước $step: mỗi dòng có bút bấm được") },
+        { assertTrue(rows.none(fleet::offersDelete), "Bước $step: không có nút Delete, icon thùng rác") },
+    )
+
+    private fun assertDeleteRefused(plate: String) {
+        val id = requireVehicle(plate).id ?: blocked(4, "API danh sách xe không có id")
+        val call = devCall("SF_TCVEH_API_DELETE", 4, mapOf("id" to id)) ?: return
+        val status = api { send(call) }.status
+        assertAll(
+            { assertTrue(status in DELETE_REFUSALS, "Bước 4: API từ chối xóa xe, đang trả $status") },
+            { assertNotNull(VehicleWhitelistSpec.find(whitelist(4), plate), "Bước 4: API vẫn có xe $plate") },
+        )
+        vehicle.reload()
+        openRegistration(SubTab.VEHICLES, 4)
+        findVehicle(plate, 4)
     }
 
     @Test
@@ -178,35 +192,9 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         )
     }
 
-    @Test
-    @Tag("TCVEH_048") @Tag("HappyCase")
-    @DisplayName("TCVEH_048 Export danh sách xe chỉ gồm xe đang hiện, đúng 9 cột, ngày dd/mm/yyyy")
-    fun TCVEH_048() {
-        requireVehicle(FLEET_PLATE)
-        openModule()
-        openRegistration(SubTab.VEHICLES)
-        fleet.search("51D")
-        assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.matches("51D") } } }, "Bước 1: bảng chỉ còn xe khớp 51D")
-        if (fleet.rows().map { it.text(Column.PLATE) } != listOf(FLEET_PLATE)) blocked(1, "chỉ được có một xe khớp 51D là $FLEET_PLATE")
-        val row = fleet.rows().single()
-        val file = fleet.pressExport(DOWNLOAD_LIMIT).singleOrNull()
-        assertNotNull(file, "Bước 2: Export tải đúng một file")
-        val rows = SampleFiles.parseCsv(file.text())
-        assertTrue(file.name.endsWith(".csv", ignoreCase = true), "Bước 2: file CSV")
-        assertEquals(EXPORT_COLUMNS, rows.firstOrNull(), "Bước 2: 9 cột đúng thứ tự")
-        assertEquals(2, rows.size, "Bước 2: file chỉ có một dòng xe")
-        val exported = EXPORT_COLUMNS.zip(rows[1]).toMap()
-        assertAll(EXPORTED.map { (name, column) ->
-            Executable { assertEquals(row.text(column), exported[name], "Bước 2: $name khớp dòng trên bảng") }
-        } + DATE_COLUMNS.map { name ->
-            Executable { assertTrue(exported[name]?.matches(DATE_TEXT) == true, "Bước 2: $name dạng dd/mm/yyyy") }
-        })
-    }
-
-    private fun requireStatuses() {
-        val statuses = VehicleWhitelistSpec.vehicles(whitelist(1)).mapNotNull { it.status }.toSet()
-        val missing = setOf("active", "disabled", "expired") - statuses
-        if (missing.isNotEmpty()) blocked(1, "cần xe ở trạng thái ${missing.joinToString()}")
+    private fun requireStatuses(saved: List<VehicleWhitelistSpec.Vehicle>) {
+        val missing = setOf("active", "disabled") - saved.filterNot { it.expired(today) }.mapNotNull { it.status }.toSet()
+        if (missing.isNotEmpty()) blocked(1, "cần xe còn hạn ở trạng thái ${missing.joinToString()}")
     }
 
     private companion object {
@@ -215,16 +203,11 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         val DATES = listOf(Column.VALID_FROM, Column.VALID_TO)
         val SEARCHED = listOf(Column.PLATE, Column.VENDOR, Column.DRIVER)
         val SEARCHES = listOf("51D", "CP Logistics", "Trần Văn Bình")
+        val DELETE_REFUSALS = setOf(403, 404, 405)
         val NUMBER = Regex("""\d+""")
         val EDITED = mapOf(
             EditField.VENDOR to Column.VENDOR, EditField.DRIVER to Column.DRIVER, EditField.TYPE to Column.TYPE,
             EditField.VALID_FROM to Column.VALID_FROM, EditField.VALID_TO to Column.VALID_TO,
         )
-        val EXPORT_COLUMNS = listOf("PLATE", "VEHICLE_TYPE", "VENDOR", "DRIVER", "DRIVER_PHONE", "NOTE", "IMAGE_FILE", "VALID_FROM", "VALID_TO")
-        val EXPORTED = mapOf(
-            "PLATE" to Column.PLATE, "VEHICLE_TYPE" to Column.TYPE, "VENDOR" to Column.VENDOR, "DRIVER" to Column.DRIVER,
-            "VALID_FROM" to Column.VALID_FROM, "VALID_TO" to Column.VALID_TO,
-        )
-        val DATE_COLUMNS = listOf("VALID_FROM", "VALID_TO")
     }
 }

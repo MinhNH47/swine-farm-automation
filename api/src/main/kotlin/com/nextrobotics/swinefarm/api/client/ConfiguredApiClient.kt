@@ -5,7 +5,7 @@ import com.nextrobotics.swinefarm.core.base.BaseApiClient
 
 /**
  * Request do dev xác nhận, khai báo trong cấu hình dạng `METHOD /api/path [body JSON]`.
- * Chỉ nhận GET, POST, PUT, PATCH tới `/api/` cùng web: không xóa hồ sơ xe và không gọi máy khác.
+ * Chỉ nhận request tới `/api/` cùng web, không gọi máy khác. DELETE chỉ dùng ở TC kiểm API từ chối xóa.
  */
 data class ApiCall(val method: String, val path: String, val body: String?) {
     /** Thay `{areaId}`, `{cameraId}`… trong path và body. */
@@ -15,7 +15,7 @@ data class ApiCall(val method: String, val path: String, val body: String?) {
     }
 
     companion object {
-        private val METHODS = setOf("GET", "POST", "PUT", "PATCH")
+        private val METHODS = setOf("GET", "POST", "PUT", "PATCH", "DELETE")
 
         fun parse(text: String): ApiCall? {
             val parts = text.trim().split(Regex("""\s+"""), limit = 3)
@@ -32,6 +32,7 @@ open class ConfiguredApiClient(token: String?) : BaseApiClient(token) {
         "GET" -> get(call.path)
         "POST" -> post(call.path, call.body)
         "PUT" -> put(call.path, call.body.orEmpty())
+        "DELETE" -> delete(call.path)
         else -> patch(call.path, call.body.orEmpty())
     }
 }

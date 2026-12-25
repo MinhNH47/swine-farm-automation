@@ -21,6 +21,9 @@ object VehicleWhitelistSpec {
         val gate: String? get() = fields.firstText("gate", "allowedGate", "accessGate")
         val validFrom: String? get() = fields.firstText("validFrom")
         val validTo: String? get() = fields.firstText("validTo")
+
+        /** Rỗng khi xe không có ghi chú; null khi API không trả trường này. */
+        val note: String? get() = if (fields.has("note")) fields.firstText("note").orEmpty() else null
         val registrationMethod: String? get() = fields.firstText("registrationMethod")
 
         /** Trạng thái dạng chữ thường; API chỉ có cờ `active` thì đổi thành active, disabled. */

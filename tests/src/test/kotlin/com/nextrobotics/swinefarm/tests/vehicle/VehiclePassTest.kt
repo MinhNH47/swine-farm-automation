@@ -21,7 +21,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 
-/** Đợt 4 (Hybrid): dev phát lượt xe. 016 và 020 đo số chuông nên chạy riêng (PB-012, PB-035). */
+/** Dev phát lượt xe. 016 và 020 đo số chuông nên chạy riêng (PB-012, PB-035). */
 @Tag("TCVEH") @Tag("partial")
 class VehiclePassTest : VehiclePassSupport() {
 
@@ -279,13 +279,8 @@ class VehiclePassTest : VehiclePassSupport() {
         startLimit()
         val plate = requireConfig("SF_TCVEH_EXPIRED_PLATE")
         if (!requireVehicle(plate).expired(today)) blocked(1, "xe $plate cần Expired (Valid to đã qua)")
-        val drawn = area.codes.dropLast(1)
         openModule()
-        chooseZone(area)
-        tickOnly(area, *drawn.toTypedArray())
-        keepStopped(area)
-        issueStart { gate.pressStartZone() }
-        drawn.forEach { assertTrue(waitRunning(it, true, 1), "Bước 1: pipeline của $it chạy") }
+        startDrawn(area)
         val pass = pass(area, plate, 2, "pass", "Xe đã hết hạn đăng ký, không phun. Xác nhận lúc phiên đóng",
             Live("Bước 3: License Plate Result hiện $plate") { gate.plateShown()?.lines?.contains(plate) == true })
         entryOf(area, pass, 3)

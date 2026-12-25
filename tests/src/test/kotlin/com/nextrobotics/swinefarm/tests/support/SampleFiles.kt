@@ -4,6 +4,7 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
@@ -33,7 +34,23 @@ object SampleFiles {
         Files.writeString(directory.resolve(name), rows.joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",", transform = ::quoted) })
 
     /** Sổ tính một trang, mọi ô là chữ. */
-    fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path {
+    fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path = zip(directory, name, workbook(rows))
+
+    /** Sổ tính hợp lệ nặng hơn [bytes]: thêm một phần không nén mà trình đọc bảng bỏ qua. */
+    fun heavyXlsx(directory: Path, name: String, rows: List<List<String>>, bytes: Long): Path {
+        val file = directory.resolve(name)
+        ZipOutputStream(Files.newOutputStream(file)).use { zip ->
+            workbook(rows).forEach { (path, part) -> zip.add(path, part) }
+            zip.setLevel(Deflater.NO_COMPRESSION)
+            zip.putNextEntry(ZipEntry("xl/media/padding.bin"))
+            val block = ByteArray(1 shl 20)
+            repeat((bytes / block.size + 1).toInt()) { zip.write(block) }
+            zip.closeEntry()
+        }
+        return file
+    }
+
+    private fun workbook(rows: List<List<String>>): Map<String, ByteArray> {
         val sheet = rows.joinToString("") { row ->
             row.joinToString("", "<row>", "</row>") { "<c t=\"inlineStr\"><is><t>${escaped(it)}</t></is></c>" }
         }
@@ -44,20 +61,22 @@ object SampleFiles {
             "xl/_rels/workbook.xml.rels" to """<Relationships xmlns="$PACKAGE/relationships"><Relationship Id="r1" Type="$DOCUMENT/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
             "xl/worksheets/sheet1.xml" to """<worksheet xmlns="$MAIN"><sheetData>$sheet</sheetData></worksheet>""",
         )
-        return zip(directory, name, parts.mapValues { (_, xml) -> """<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray() })
+        return parts.mapValues { (_, xml) -> """<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray() }
     }
 
     /** Tệp nén có các [entries] theo đường dẫn → nội dung. */
     fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path {
         val file = directory.resolve(name)
         ZipOutputStream(Files.newOutputStream(file)).use { zip ->
-            entries.forEach { (path, bytes) ->
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
+            entries.forEach { (path, bytes) -> zip.add(path, bytes) }
         }
         return file
+    }
+
+    private fun ZipOutputStream.add(path: String, bytes: ByteArray) {
+        putNextEntry(ZipEntry(path))
+        write(bytes)
+        closeEntry()
     }
 
     /** Đọc CSV theo cột: giữ dấu phẩy, xuống dòng và dấu nháy trong ô; bỏ BOM và dòng trống cuối tệp. */

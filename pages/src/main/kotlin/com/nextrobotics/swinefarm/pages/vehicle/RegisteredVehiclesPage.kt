@@ -24,7 +24,6 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
         TYPE("Vehicle Type", "Loại xe"),
         VALID_FROM("Valid from", "Hiệu lực từ"),
         VALID_TO("Valid to", "Hiệu lực đến"),
-        NOTE("Note", "Ghi chú"),
         PLATE("License Plate", "Biển số xe"),
     }
 
@@ -61,6 +60,11 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     /** Bấm vào icon kể cả khi icon đang khóa. */
     fun forceAction(vehicle: Vehicle, action: Action) = press(actionButton(vehicle, action))
+
+    /** Nút khóa hoặc mở khóa hồ sơ; null khi dòng không có nút này. */
+    fun lock(vehicle: Vehicle): ControlState? = stateOf(lockButton(vehicle))
+
+    fun pressLock(vehicle: Vehicle) = press(lockButton(vehicle))
 
     /** Số nút trong ô thao tác. */
     fun actionCount(vehicle: Vehicle): Int = cell(vehicle, Column.ACTIONS).locator("button:visible, a:visible").count()
@@ -104,6 +108,12 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     private fun actionButton(vehicle: Vehicle, action: Action): Locator =
         cell(vehicle, Column.ACTIONS).locator("button:visible").filter(having(action.icon))
+
+    /** Nút còn lại trong ô thao tác, không phải icon mắt, bút, thùng rác. */
+    private fun lockButton(vehicle: Vehicle): Locator =
+        listOf(Action.VIEW.icon, Action.EDIT.icon, "svg[class*='trash']").fold(cell(vehicle, Column.ACTIONS).locator("button:visible")) { found, icon ->
+            found.filter(Locator.FilterOptions().setHasNot(page.locator(icon)))
+        }
 
     private fun editControl(field: EditField): Locator = fieldControl(dialog(), label(field.en, field.vi))
 

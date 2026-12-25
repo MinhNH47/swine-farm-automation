@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.vehicle
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
@@ -17,6 +18,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleBatchPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
@@ -117,6 +119,23 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun disinfectionSeconds(gate: Gate, step: Int, role: Role = Role.SYSTEM_ADMIN): Int =
         VehicleGateSpec.disinfectionSeconds(assertOk(api(role) { disinfection(gate.areaId) }, step, "API thời gian khử trùng"))
             ?: blocked(step, "chưa nhận ra trường thời gian khử trùng trong response API")
+
+    protected fun isolationSeconds(area: Gate, step: Int): Int {
+        val call = devCall("SF_TCVEH_API_ISOLATION", step, mapOf("areaId" to area.areaId)) ?: blocked(step, "thiếu request đọc thời gian cách ly SF_TCVEH_API_ISOLATION")
+        val field = requireConfig("SF_TCVEH_ISOLATION_FIELD")
+        val value = ResponseSpec.integerField(assertOk(api { send(call) }, step, "API thời gian cách ly").json, field)
+            ?: blocked(step, "response không có trường số $field")
+        return if (field.contains("sec", ignoreCase = true)) value else value * 60
+    }
+
+    /** Thời gian cách ly mặc định, tính bằng phút. */
+    protected fun isolationDefault(): Int = requireConfig("SF_TCVEH_ISOLATION_DEFAULT_MINUTES").toIntOrNull()
+        ?: blocked(1, "SF_TCVEH_ISOLATION_DEFAULT_MINUTES cần là số phút")
+
+    /** Dòng đang áp dụng nằm ngoài ô nhập nên không lẫn với số vừa gõ. */
+    protected fun isApplied(block: DurationBlock, value: String): Boolean = block.lines.any { Regex("""(^|\D)${Regex.escape(value)}(\D|$)""").containsMatchIn(it) }
+
+    protected fun waitApplied(kind: Duration, value: String): Boolean = vehicle.waitUntil { gate.duration(kind)?.let { isApplied(it, value) } == true }
 
     /** Số nhập ở ô thời gian là phút; giá trị đang áp dụng lẻ giây thì không trả lại được bằng ô này. */
     protected fun wholeMinutes(seconds: Int, step: Int): Int =

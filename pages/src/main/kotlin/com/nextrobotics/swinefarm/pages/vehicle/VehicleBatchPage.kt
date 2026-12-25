@@ -13,7 +13,7 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     enum class Action(internal val pattern: Pattern) {
         VALIDATE(exactly("Validate File", "Kiểm tra file")),
-        REGISTER(Pattern.compile("^\\s*(Register Valid Records|Đăng ký hồ sơ hợp lệ) \\(\\d+\\)\\s*$", Pattern.CASE_INSENSITIVE)),
+        REGISTER(Pattern.compile("^\\s*(Register Valid Records|Đăng ký hồ sơ hợp lệ)( \\(\\d+\\))?\\s*$", Pattern.CASE_INSENSITIVE)),
         ERROR_REPORT(exactly("Download Error Report", "Tải báo cáo lỗi")),
         CLEAR(exactly("Clear Upload", "Xoá file đã tải", "Xóa file đã tải")),
     }

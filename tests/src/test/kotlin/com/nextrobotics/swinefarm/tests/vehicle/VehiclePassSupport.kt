@@ -74,6 +74,16 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return area
     }
 
+    /** Bật pipeline cho 2 camera đã vẽ vùng của khu vực chưa chạy ([GateSet.THREE_CAMERAS]); teardown dừng lại. */
+    protected fun startDrawn(area: Gate) {
+        val drawn = area.codes.dropLast(1)
+        chooseZone(area)
+        tickOnly(area, *drawn.toTypedArray())
+        keepStopped(area)
+        issueStart { gate.pressStartZone() }
+        drawn.forEach { assertTrue(waitRunning(it, true, 1), "Bước 1: pipeline của $it chạy") }
+    }
+
     /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 1 phút, 2 phút; sai thì Blocked, không tự đổi. */
     protected fun openFlow(area: Gate, role: Role = Role.SYSTEM_ADMIN): Map<Box, Int?> {
         openModule(role)
@@ -107,7 +117,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         if (gate.hasTitle(Panel.PLATE, Panel.PLATE.en) && !vehicle.waitUntil(OPEN_LIMIT, ::plateLoaded)) blocked(step, "khối biển số chưa tải xong")
         requireFresh()
         // Kiểm lại sau khi ghi tệp ready: kết quả của lượt cũ có thể vừa tải xong.
-        val pass = Pass(area, plate, since, confirm(step, label, listOf(plate, scenario), ::requireFresh))
+        val pass = Pass(area, plate, since, confirm(step, label, listOf(plate, scenario), requested = ::requireFresh))
         val recent = recentStep?.let { Live("Bước $it: dòng đầu Recent results là lượt $plate") { recentIs(area, pass, it) } }
         assertLive(pass, step, live.toList() + listOfNotNull(recent))
         return pass
@@ -136,17 +146,18 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     // ── Nhật ký ───────────────────────────────────────────────────────────────
 
-    protected fun entries(area: Gate, pass: Pass, step: Int): List<VehicleLogSpec.Entry> {
-        val found = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT, area.areaId) }, step, "API nhật ký"))
+    /** Các dòng của xe từ lúc phát lượt; [limit] theo request ở Data input của TC. */
+    protected fun entries(area: Gate, pass: Pass, step: Int, limit: Int = LOG_LIMIT): List<VehicleLogSpec.Entry> {
+        val found = VehicleLogSpec.entries(assertOk(api { log(limit, area.areaId) }, step, "API nhật ký"))
             .filter(pass::hasPlateOf)
         if (found.any { it.time == null }) blocked(step, "chưa nhận ra giờ lượt ${pass.plate} trong response nhật ký")
         return found.filter { it.time?.isBefore(pass.since) == false }
     }
 
     /** Lượt tìm theo biển số và mốc giờ, có đúng một dòng. */
-    protected fun entryOf(area: Gate, pass: Pass, step: Int): VehicleLogSpec.Entry {
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { entries(area, pass, step).isNotEmpty() }, "Bước $step: lượt ${pass.plate} được ghi")
-        val found = entries(area, pass, step)
+    protected fun entryOf(area: Gate, pass: Pass, step: Int, limit: Int = LOG_LIMIT): VehicleLogSpec.Entry {
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { entries(area, pass, step, limit).isNotEmpty() }, "Bước $step: lượt ${pass.plate} được ghi")
+        val found = entries(area, pass, step, limit)
         assertEquals(1, found.size, "Bước $step: lượt ${pass.plate} chỉ có 1 dòng")
         return found.single()
     }
@@ -166,8 +177,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun assertRow(row: Row, step: Int, expected: Map<String, String>) =
         assertEquals(expected, expected.mapValues { row.first(it.key) }, "Bước $step: dòng ${row.first(VehicleLogPage.PLATE)}")
 
+    protected fun reasonOf(row: Row): String = row.lines(VehicleLogPage.DECISION).drop(1).joinToString(" ")
+
     protected fun assertReason(row: Row, reason: Reason, step: Int) {
-        val actual = row.lines(VehicleLogPage.DECISION).drop(1).joinToString(" ")
+        val actual = reasonOf(row)
         assertTrue(actual.isNotEmpty(), "Bước $step: DECISION có lý do")
         val texts = devTexts("SF_TCVEH_EN_REASONS", step, "các lý do Decision") ?: return
         if (texts.size != Reason.entries.size) return block("Bước $step cần SF_TCVEH_EN_REASONS đủ ${Reason.entries.size} lý do theo thứ tự ghi ở .env.example")
@@ -364,6 +377,9 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         const val FULL_PASS = "$WASHED; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly"
         const val EVENT_WINDOW = 10_000L
         const val LIVE_LIMIT = 5_000L
+
+        /** Số dòng của request nhật ký ở TCVEH_053, 055–057. */
+        const val API_ROWS = 20
         private const val BOARD_LIMIT = 30_000L
         private const val LATE_WINDOW = 1_000L
         private const val DISINFECTION_CAMERA = 2

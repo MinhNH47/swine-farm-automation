@@ -1,11 +1,11 @@
 package com.nextrobotics.swinefarm.tests.vehicle
 
-import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.Zone
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.ZoneType
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
@@ -20,9 +20,11 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
+import java.time.Instant
 import kotlin.math.abs
+import java.time.Duration as Elapsed
 
-/** Đợt 3: đổi cấu hình khu vực và pipeline. Khu vực phải chưa chạy; teardown trả mọi thứ về trạng thái đầu. */
+/** Đổi cấu hình khu vực và pipeline. Khu vực phải chưa chạy; teardown trả mọi thứ về trạng thái đầu. */
 @Tag("TCVEH")
 class VehiclePipelineTest : VehicleTestSupport() {
 
@@ -69,7 +71,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
     @DisplayName("TCVEH_008 Thời gian cách ly của khu vực: lưu 45 phút, giá trị sai không lưu, dùng mặc định")
     fun TCVEH_008() {
         val area = gateOf(GateSet.THREE_CAMERAS)
-        val default = requireConfig("SF_TCVEH_ISOLATION_DEFAULT_MINUTES").toIntOrNull() ?: blocked(1, "SF_TCVEH_ISOLATION_DEFAULT_MINUTES cần là số phút")
+        val default = isolationDefault()
         val original = wholeMinutes(isolationSeconds(area, 1), 1)
         if (original == ISOLATION_MINUTES) blocked(1, "khu vực đang đặt sẵn $ISOLATION_MINUTES phút, không thấy được thay đổi")
         openModule()
@@ -112,19 +114,6 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val block = gate.duration(kind)
         assertNotNull(block, "Bước $step: có khối ${kind.name}")
         return block
-    }
-
-    /** Dòng đang áp dụng nằm ngoài ô nhập nên không lẫn với số vừa gõ. */
-    private fun isApplied(block: DurationBlock, value: String): Boolean = block.lines.any { Regex("""(^|\D)${Regex.escape(value)}(\D|$)""").containsMatchIn(it) }
-
-    private fun waitApplied(kind: Duration, value: String): Boolean = vehicle.waitUntil { gate.duration(kind)?.let { isApplied(it, value) } == true }
-
-    private fun isolationSeconds(area: Gate, step: Int): Int {
-        val call = devCall("SF_TCVEH_API_ISOLATION", step, mapOf("areaId" to area.areaId)) ?: blocked(step, "thiếu request đọc thời gian cách ly SF_TCVEH_API_ISOLATION")
-        val field = requireConfig("SF_TCVEH_ISOLATION_FIELD")
-        val value = ResponseSpec.integerField(assertOk(api { send(call) }, step, "API thời gian cách ly").json, field)
-            ?: blocked(step, "response không có trường số $field")
-        return if (field.contains("sec", ignoreCase = true)) value else value * 60
     }
 
     @Test
@@ -424,7 +413,86 @@ class VehiclePipelineTest : VehicleTestSupport() {
         finishWithBlockers()
     }
 
+    /** Người thao tác ngắt và nối lại camera đầu của khu vực GATE; teardown luôn yêu cầu nối lại. */
+    @Test
+    @Tag("TCVEH_058") @Tag("NegativeCase") @Tag("partial")
+    @DisplayName("TCVEH_058 Camera mất kết nối thì không bật được pipeline, web báo lý do, API từ chối; Online lại thì bật được")
+    fun TCVEH_058() {
+        requireConfig(checkpointKey)
+        val limit = requireConfig(RECONNECT).toLongOrNull() ?: blocked(6, "$RECONNECT cần là số giây")
+        val area = gateOf(GateSet.THREE_CAMERAS)
+        startLimit()
+        val camera = area.codes.first()
+        openModule()
+        chooseZone(area)
+        tickOnly(area, camera)
+        assertEquals(true, gate.camera(camera)?.checked, "Bước 1: $camera được tick")
+        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 1: nút bật pipeline bấm được")
+        assertButton(gate.startZone()?.text, START_ONE, 1)
+
+        val management = loginPage.newTab().onSameTab(::CameraManagementPage)
+        management.navigate(CameraManagementPage.PATH)
+        assertTrue(management.waitUntil(OPEN_LIMIT) { management.rowStatus(camera)?.label == ONLINE }, "Bước 2: Camera Management ghi $camera $ONLINE")
+        keepStopped(area)
+        var connected = false
+        fun reconnect(step: Int) {
+            val at = confirm(step, "camera-reconnected", listOf(camera, "Nối lại dây mạng hoặc bật nguồn camera, xác nhận ngay khi nối xong"))
+            connected = true
+            assertStatus(management, camera, ONLINE, at, limit, step)
+        }
+        onTeardown("$camera có kết nối") { if (!connected) reconnect(0) }
+        val cut = confirm(2, "camera-disconnected", listOf(camera, "Rút dây mạng hoặc tắt nguồn camera, xác nhận ngay khi ngắt xong"))
+        assertStatus(management, camera, OFFLINE, cut, OFFLINE_SECONDS, 2)
+
+        issueStart { gate.pressStartZone() }
+        // Đọc sau khi bấm: nút mờ là đủ, nút còn bấm được thì web phải báo lý do.
+        if (gate.startZone()?.enabled == true) assertDevShown("SF_TCVEH_EN_CAMERA_LOST", 3, "báo camera mất kết nối")
+        assertFalse(vehicle.waitUntil(startRemaining()) { gate.runningFrame() != null }, "Bước 3: không có khung xanh đang chạy")
+        assertStartRefused(area, camera)
+        assertFalse(isRunning(camera, 5), "Bước 5: API ghi $camera không chạy")
+
+        reconnect(6)
+        vehicle.reload()
+        chooseZone(area, 7)
+        tickOnly(area, camera)
+        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 7: nút bật pipeline bấm được")
+        assertButton(gate.startZone()?.text, START_ONE, 7)
+        issueStart { gate.pressStartZone() }
+        assertTrue(waitRunning(camera, true, 7), "Bước 7: pipeline chạy")
+        assertTrue(vehicle.waitUntil { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 7: khung xanh ghi mã $camera")
+        assertTrue(vehicle.waitUntil { gate.stopZone()?.enabled == true }, "Bước 8: nút tắt pipeline bấm được")
+        assertButton(gate.stopZone()?.text, "Stop pipeline for zone (1)", 8)
+        gate.pressStopZone()
+        assertTrue(waitRunning(camera, false, 8), "Bước 8: pipeline dừng")
+        finishWithBlockers()
+    }
+
+    /** [since] là mốc người thao tác ghi; tệp đến muộn hơn [seconds] thì không đo được thời hạn. */
+    private fun assertStatus(view: CameraManagementPage, camera: String, status: String, since: Instant, seconds: Long, step: Int) {
+        val left = Elapsed.between(Instant.now(), since.plusSeconds(seconds)).toMillis()
+        if (left <= 0) block("Bước $step chưa đo được mức $seconds giây: tệp confirmed đến muộn")
+        assertTrue(view.waitUntil(left.coerceAtLeast(1_000)) { view.rowStatus(camera)?.label == status }, "Bước $step: $camera chuyển $status trong tối đa $seconds giây")
+    }
+
+    /** Mã và chữ báo lý do do dev cung cấp; mọi mã ngoài 4xx là lỗi dù chưa có cấu hình. */
+    private fun assertStartRefused(area: Gate, camera: String) {
+        val call = devCall("SF_TCVEH_API_START", 4, mapOf("areaId" to area.areaId, "cameraId" to camera)) ?: return
+        val result = issueStart { api { send(call) } }
+        assertTrue(result.status in 400..499, "Bước 4: API từ chối bật pipeline, đang trả ${result.status}")
+        val expected = devTexts("SF_TCVEH_API_START_REFUSAL", 4, "mã trả về và chữ báo camera mất kết nối") ?: return
+        if (expected.size != 2) return block("Bước 4 cần SF_TCVEH_API_START_REFUSAL dạng mã|chữ trong response")
+        assertAll(
+            { assertEquals(expected[0], result.status.toString(), "Bước 4: mã từ chối") },
+            { assertTrue(expected[1] in result.body, "Bước 4: response nêu lý do camera mất kết nối") },
+        )
+    }
+
     private companion object {
+        const val START_ONE = "Start pipeline for zone (1)"
+        const val RECONNECT = "SF_TCVEH_RECONNECT_SECONDS"
+        const val ONLINE = "Online"
+        const val OFFLINE = "Offline"
+        const val OFFLINE_SECONDS = 60L
         const val NEW_MINUTES = 1
         const val FORBIDDEN_MINUTES = 2
         const val ISOLATION_MINUTES = 45

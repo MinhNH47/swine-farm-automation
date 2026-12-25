@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-25/12/2026 · `fix/tclog-tc25` từ `1486aaa`, code `8520022`. Đối chiếu 34 TC TCLOG với sheet hiện tại: 30 ca có code, sửa 003, 025, 026, cập nhật DisplayName 5 ca, thêm 033, 034 (`partial`). Xóa code mobile cũ của 027–030, bốn mã này nay là ca MFA và chờ BA, dev. Compile, 23 bài offline, dry-run 496 bài (473 TC_ID) và secretScan đạt. Chưa chạy web, chưa review, chưa tích hợp. Xem [TCLOG_TC25](handoff/TCLOG_TC25.md).
+25/12/2026 · `fix/tclog-tc25` từ `1486aaa`, code `a1ca661`. 30/34 TC TCLOG có code theo sheet mốc 16:30 ngày 25/12: sửa 003, 004, 025, 026, 031, cập nhật DisplayName 5 ca, thêm 033, 034 (`partial`, `manual`). 027–030 nay là ca MFA, đã xóa code mobile cũ, chờ BA và dev. Đã xử lý R1–R4 của review lượt 1. Compile, 25 bài offline, dry-run 495 bài (470 TC_ID) và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. Xem [TCLOG_TC25](handoff/TCLOG_TC25.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 
@@ -181,7 +181,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `pages/common/DashboardPage`, `BasePage.rowTextNear` | TC kiểm dòng mới ở Dashboard | Viết lại: bản cũ dùng thẻ `main` |
 | `pages/camera/CameraManagementPage`, `api/client/CameraApiClient` | TCUXUI_027, TCNAV_012 | Viết lại page: bản cũ dùng `header`/`main` |
 | `EventsPage.dataRowCount`, `firstRowEventCode`, `EventDetailPage.back` | TCNAV_003 | |
-| `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | |
+| `LoginPage.isFieldVisible`, `isSubmitVisible` | TCLOG | `isSubmitVisible` đã khôi phục cho TCLOG_033 |
 | `LoginPage.isHorizontallyCentered`, `focusUsername`, `blurUsername`, `isUsernameFocused`, `visualViewportScale`, `usernameFitsVisualViewport`, `errorFitsCard`, `scrollToFooter`, `LayoutPage.openMobileMenu`, `mobileMenuVisible`, `NavBarPage.isMobileSidebarVisible` (xóa 25/12/2026) | TC đăng nhập trên điện thoại | Chỉ TCLOG_027–030 cũ dùng |
 | `AppTest.assertMenuActive`, `ScreenshotUtils.captureViewport/captureElement`, `DomProbe.numberNear`, `LayoutPage.isHeaderVisible`, `CssColor.isTransparent` | — | |
 | `BaseTest.visitedPaths`, ghi điều hướng trong `NetworkRecorder` (xóa 02/12/2026) | TCNAV_001 (kiểm không đi qua `/login`) | Đã khôi phục dưới dạng path, hỗ trợ bộ ghi riêng theo tab |

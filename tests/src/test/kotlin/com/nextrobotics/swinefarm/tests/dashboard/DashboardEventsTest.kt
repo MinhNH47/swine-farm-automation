@@ -365,7 +365,7 @@ class DashboardEventsTest : DashboardTestSupport() {
             nextPoll = now + 5_000_000_000
             val result = DashboardApiClient(token).use { it.overview(DashboardApiClient.Range.WEEK) }
             if (result.status == 401) {
-                token = AuthApiClient().use { it.token(credentialsOf(Role.SYSTEM_ADMIN)) } ?: token
+                token = AuthApiClient().use { it.systemAdminToken(credentialsOf(Role.SYSTEM_ADMIN)) } ?: token
                 return@waitUntil false
             }
             if (result.status != 200) return@waitUntil false

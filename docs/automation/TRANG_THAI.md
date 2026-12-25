@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-25/12/2026 · Nhánh `fix/tc25-ins-dash-cpb-veh` từ `3df209b`, code `b5bff04` và `1a8306e` (sửa R1–R5 của review lượt 1), sửa TCINS_008, 010, 011, TCDASH_026, TCCPB_010, TCVEH_017, 020 theo Testcases mốc 16:30 ngày 25/12/2026. TCINS kiểm 30/38 camera và bước loa, đèn. TCVEH đo 4 box ở AI Events thay cho box "New Events". TCVEH_015 đổi lời nhắn cho dev. Compile, 25 bài offline, dry-run và secretScan đạt. Chờ review lượt 2, chưa tích hợp, chưa chạy web. Xem [bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md).
+25/12/2026 · Nhánh `fix/tc25-ins-dash-cpb-veh` từ `3df209b`, code `b5bff04`, `1a8306e`, `6b95724` (sửa R1–R7), sửa TCINS_008, 010, 011, TCDASH_026, TCCPB_010, TCVEH_017, 020 theo Testcases mốc 16:30 ngày 25/12/2026. TCINS kiểm 30/38 camera và bước loa, đèn. TCVEH đo 4 box ở AI Events thay cho box "New Events". TCVEH_015 đổi lời nhắn cho dev. TCVEH_002, 018 sửa ô "Unknown Plates". Code `TCVEH_029` còn là kịch bản Export đã bỏ, cần viết lại. Compile, 27 bài offline, dry-run và secretScan đạt. Chờ review lượt 3, chưa tích hợp, chưa chạy web. Xem [bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 

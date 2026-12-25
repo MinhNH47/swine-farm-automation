@@ -4,7 +4,7 @@ Cập nhật 24/12/2026 · `integration/automation` có **18 module, 477 TC_ID**
 
 ## Sửa 7 ca theo Testcases ngày 25/12/2026
 
-Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04`, `1a8306e` · review lượt 1 Cần sửa, đã sửa R1–R5, chờ lượt 2 · chưa tích hợp, chưa chạy web. Tập TC_ID giữ nguyên 477 mã. [Bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md)
+Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04`, `1a8306e`, `6b95724` · review lượt 2 Đạt ở mức code trừ TCVEH_017, đã sửa tiếp R6, R7 và TCVEH_017, chờ lượt 3 · chưa tích hợp, chưa chạy web. Tập TC_ID giữ nguyên 477 mã. [Bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md)
 
 |Module|TC_ID|Thay đổi chính|
 |---|---|---|
@@ -12,6 +12,8 @@ Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04`, `1a8306e` · review lượ
 |TCDASH|026|Chọn "6 months" ở bước 1, tooltip có số camera ngoại tuyến|
 |TCCPB|010|Ngày còn hạn cùng tháng hiện tại là hợp lệ|
 |TCVEH|017, 020|4 box ở AI Events không tăng vì lượt đạt|
+|TCVEH|002, 018|"Unknown Plates" đếm biển không đọc được, không đếm biển chưa đăng ký|
+|TCVEH|029|Chưa sửa. Code còn là kịch bản Export đã bỏ, Testcases nay là lượt xe biển mờ|
 
 ## Camera Wall trên `fix/tcwall-complete23` · 23/12/2026
 

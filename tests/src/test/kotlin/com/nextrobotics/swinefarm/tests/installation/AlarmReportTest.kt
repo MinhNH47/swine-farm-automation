@@ -8,6 +8,7 @@ import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.text.Normalizer
 import java.time.Instant
 
 class AlarmReportTest {
@@ -36,6 +37,31 @@ class AlarmReportTest {
         assertEquals(listOf("loa không bật"), report("khong-bat", at(2)).failures(occurred))
         assertEquals(listOf("den không bật"), report(at(2), "Khong-bat").failures(occurred))
         assertEquals(listOf("loa không bật", "den không bật"), report("khong-bat", "khong-bat").failures(occurred))
+    }
+
+    @Test
+    fun offIsReadWithOrWithoutMarks() {
+        listOf("không bật", "KHÔNG BẬT", "khong bat", "Khong-Bat").flatMap { off -> Normalizer.Form.entries.map { Normalizer.normalize(off, it) } }
+            .forEach { assertEquals(listOf("loa không bật"), report(it, at(2)).failures(occurred), it) }
+        assertEquals(emptyList<String>(), AlarmReport.parse("Loa = ${at(1)}\nĐèn = ${at(2)}")?.failures(occurred))
+    }
+
+    @Test
+    fun malformedFileIsReportedAtOnce() {
+        val request = InstallationCheckpoints(files, "TC").request("alarm-observed")
+        val rejected = mutableListOf<String>()
+        assertNull(AlarmReport.read(request, rejected::add))
+        Files.writeString(request.confirmed, "")
+        assertNull(AlarmReport.read(request, rejected::add))
+        assertEquals(0, rejected.size)
+        Files.writeString(request.confirmed, "loa hỏng")
+        assertNull(AlarmReport.read(request, rejected::add))
+        Files.write(request.confirmed, "loa = không\nđèn = có".toByteArray(Charsets.UTF_16))
+        assertNull(AlarmReport.read(request, rejected::add))
+        assertEquals(2, rejected.size)
+        Files.writeString(request.confirmed, "loa = ${at(1)}\nden = ${at(2)}")
+        assertNotNull(AlarmReport.read(request, rejected::add))
+        assertEquals(2, rejected.size)
     }
 
     @Test

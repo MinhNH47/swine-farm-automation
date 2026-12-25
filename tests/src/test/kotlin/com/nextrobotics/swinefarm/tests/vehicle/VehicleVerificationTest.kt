@@ -95,8 +95,8 @@ class VehicleVerificationTest : VehicleTestSupport() {
             { assertEquals(passes.count { it.decision.equals("Denied", ignoreCase = true) }, shown[Box.DENIED], "Bước 3: Denied Entries") },
             { assertEquals(passes.count { it.compliance == "Failed" }, shown[Box.VIOLATIONS], "Bước 4: Disinfection Violations") },
         )
-        if (passes.any { it.registered == null }) block("Bước 4 cần dev cho biết trường xe đã đăng ký trong response nhật ký")
-        else assertEquals(passes.count { it.registered == false }, shown[Box.UNKNOWN], "Bước 4: Unknown Plates")
+        if (passes.any { it.plate.isNullOrBlank() }) block("Bước 4 cần dev cho biết trường biển số và giá trị của lượt không đọc được biển trong response nhật ký")
+        else assertEquals(passes.count { it.plate.equals(UNREAD_PLATE, ignoreCase = true) }, shown[Box.UNKNOWN], "Bước 4: Unknown Plates")
         openLog(5)
         if (accessLog.nextPageEnabled()) {
             val before = vehicle.boxValues()
@@ -471,6 +471,8 @@ class VehicleVerificationTest : VehicleTestSupport() {
     }
 
     private companion object {
+        /** Giá trị PLATE của lượt không đọc được biển số. */
+        const val UNREAD_PLATE = "Unknown"
         val BOX_COLORS = mapOf(
             Box.TODAY to ("#155DFC" to "#EFF6FF"),
             Box.APPROVED to ("#00A63E" to "#F0FDF4"),

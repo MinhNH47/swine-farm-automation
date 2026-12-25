@@ -42,11 +42,15 @@ internal object InstallationFixtures {
         return Inventory(json.string("edgeDevice"), cameras)
     }
 
-    /** Bảng gán AI service của trại theo mã camera CP, ghi bằng tên hiện trên web. */
-    fun services(farm: String, wash: String, isolation: String): Map<String, Set<String>> =
+    /** Bảng gán AI service của trại theo mã camera CP, ghi bằng tên hiện trên web; null là tên dev chưa cung cấp. */
+    fun services(farm: String, wash: String?, isolation: String?): Map<String, List<String?>> =
         assignments(farm).mapValues { (_, services) ->
-            services.map { it.label ?: if (it == Service.WASH) wash else isolation }.toSet()
+            services.map { it.label ?: if (it == Service.WASH) wash else isolation }
         }
+
+    /** [actual] có đúng các AI service trong [expected]. Tên chưa biết thì chỉ kiểm được số lượng. */
+    fun sameServices(expected: List<String?>, actual: List<String>): Boolean =
+        actual.size == expected.size && actual.distinct().size == actual.size && actual.containsAll(expected.filterNotNull())
 
     fun assignments(farm: String): Map<String, Set<Service>> = if (farm == "TC1") {
         assign(

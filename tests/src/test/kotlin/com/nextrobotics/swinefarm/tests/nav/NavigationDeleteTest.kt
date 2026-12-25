@@ -4,11 +4,16 @@ import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.FaceApiClient
+import com.nextrobotics.swinefarm.api.client.PigCountingApiClient
 import com.nextrobotics.swinefarm.api.client.RecordDeleteClient
+import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
@@ -57,35 +62,45 @@ class NavigationDeleteTest : BlockerTest() {
     private val fleet = RegisteredVehiclesPage()
     private val pigHistory = PigCountingHistoryPage()
 
-    /** [open] kiểm trang đã mở và chọn đúng tab, [hasRows] là bảng có dữ liệu, [openDialog] mở hộp chi tiết hoặc hộp sửa của dòng đầu. */
+    /**
+     * [open] kiểm trang đã mở và chọn đúng tab, [hasRows] là bảng có dữ liệu, [listed] là danh sách của bảng trong API,
+     * [openDialog] mở hộp chi tiết hoặc hộp sửa của dòng đầu.
+     */
     private class Screen(
-        val name: String, val path: String, val open: (Int) -> Unit, val hasRows: () -> Boolean, val openDialog: (() -> Unit)? = null,
+        val name: String, val path: String, val open: (Int) -> Unit, val hasRows: () -> Boolean, val listed: (String) -> ApiResult,
+        val openDialog: (() -> Unit)? = null,
     )
 
     private val eventScreen = Screen(
         NavBarPage.EVENTS_MENU_EN, EventsPage.PATH,
         { step -> assertTrue(events.heading(), "Bước $step: AI Events mở") }, { events.rows().isNotEmpty() },
+        { token -> EventApiClient(token).use { it.list() } },
     )
     private val cameraScreen = Screen(
         CameraManagementPage.TITLE_EN, CameraManagementPage.PATH,
         { step -> assertTrue(cameras.waitForTitle(CameraManagementPage.TITLE_EN, OPEN_LIMIT), "Bước $step: Camera Management mở") },
-        { cameras.visibleRowIds().isNotEmpty() }, { cameras.openDetails(cameras.visibleRowIds().firstNotNullOf { it }) },
+        { cameras.visibleRowIds().isNotEmpty() }, { token -> CameraApiClient(token).use { it.list() } },
+        { cameras.openDetails(cameras.visibleRowIds().firstNotNullOf { it }) },
     )
     private val userScreen = Screen(
         UserManagementPage.TITLE_EN, UserManagementPage.PATH,
         { step -> assertTrue(users.waitForTitle(UserManagementPage.TITLE_EN, OPEN_LIMIT), "Bước $step: User Management mở") },
-        { users.rows().isNotEmpty() }, { users.clickAction(users.rows().first().email, UserManagementPage.Action.VIEW) },
+        { users.rows().isNotEmpty() }, { token -> UserApiClient(token).use { it.list() } },
+        { users.clickAction(users.rows().first().email, UserManagementPage.Action.VIEW) },
     )
     private val faceScreen = Screen(
         NavBarPage.FACEID_MENU_EN, FaceAccessPage.PATH, ::openFaceProfiles,
-        { profiles.rows().isNotEmpty() }, { profiles.pressEdit(profiles.rows().first()) },
+        { profiles.rows().isNotEmpty() }, { token -> FaceApiClient(token).use { it.profiles(0) } },
+        { profiles.pressEdit(profiles.rows().first()) },
     )
     private val vehicleScreen = Screen(
         VEHICLE_TITLE, VehicleAccessPage.PATH, ::openVehicles,
-        { fleet.rows().isNotEmpty() }, { fleet.openAction(fleet.rows().first(), RegisteredVehiclesPage.Action.EDIT) },
+        { fleet.rows().isNotEmpty() }, { token -> VehicleApiClient(token).use { it.whitelist() } },
+        { fleet.openAction(fleet.rows().first(), RegisteredVehiclesPage.Action.EDIT) },
     )
     private val pigScreen = Screen(
         "Pig Counting", PigCountingLivePage.PATH, ::openPigHistory, { pigHistory.records().isNotEmpty() },
+        { token -> PigCountingApiClient(token).use { it.sessions() } },
     )
 
     /** Bản ghi test do dev cung cấp: [idKey] là mã đặt vào đường dẫn, [pathKey] là đường dẫn DELETE. */
@@ -115,12 +130,20 @@ class NavigationDeleteTest : BlockerTest() {
 
     private fun checkScreen(screen: Screen) {
         show(screen, 1)
-        if (!layout.waitUntil(OPEN_LIMIT) { screen.hasRows() }) blocked(1, "${screen.name} cần có ít nhất 1 dòng dữ liệu")
+        if (!layout.waitUntil(OPEN_LIMIT) { screen.hasRows() }) reportEmpty(screen)
         waitForQuietNetwork(layout)
         independently(
             { assertEquals(emptyList<String>(), controls.onPage(), "Bước 1: ${screen.name} không có điều khiển xóa") },
             { screen.openDialog?.let { checkDialog(screen.name, it) } },
         )
+    }
+
+    /** Bảng trống: API có dữ liệu mà trang không hiện là lỗi, API cũng trống thì chờ dữ liệu của Pre-condition. */
+    private fun reportEmpty(screen: Screen): Nothing {
+        val result = screen.listed(tokenOf())
+        assertEquals(200, result.status, "Bước 1: API danh sách của ${screen.name}")
+        assertTrue(ResponseSpec.items(result.json).isEmpty(), "Bước 1: ${screen.name} không hiện dòng nào dù API có dữ liệu")
+        blocked(1, "${screen.name} cần có ít nhất 1 dòng dữ liệu")
     }
 
     private fun checkDialog(name: String, open: () -> Unit) {

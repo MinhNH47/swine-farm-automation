@@ -51,6 +51,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Bản sửa 08/12 duyệt 12 trang và các tab ứng dụng trong 019–020. Phần kiểm bằng mắt vẫn theo sheet.
 - TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
+- 25/12/2026 · TCEVT theo bản 21:38 ở nhánh `sua/tcevt-tc2138`, code `428fbeb`: 38 mã, sửa 14, viết mới 032, 033, 035–038, 5 ca `manual`. Dry-run đủ 38 mã, 85 bài offline đạt, chưa chạy web, chờ review. [Bàn giao](handoff/TCEVT_TC2138.md)
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
 - TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 - 23/12/2026 · `fix/tcwall-complete23` bổ sung TCWALL_008–010, 015 và rà đủ 13 ca cũ theo Testcases dòng 227–243. Cả 17 ca **Chưa chạy**. Thử nghiệm QA cần fixture phần cứng có Edge, phiên cô lập, endpoint bằng chứng PPE Low/Pig Counting và nhãn EN do dev xác nhận. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md)
@@ -76,7 +77,7 @@ Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module*
 | TCNAV | 19 | tcnav |
 | TCLANG | 24 | tclang |
 | TCDASH | 36 | tcdash |
-| TCEVT | 33 | `tcevt` · merge `ae7117a` |
+| TCEVT | 38 | `sua/tcevt-tc2138` `428fbeb`, chờ review và gộp. Bản trước `tcevt` · merge `ae7117a` |
 | TCCPB | 13 | `tccpb` · merge `036942c` |
 | TCWALL | 7 | `tcwall` · `e632dd0` |
 | TCCAM | 8 | `tccam` · `2771083` |
@@ -181,6 +182,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | Đã xóa | TC dự kiến cần | Ghi chú |
 |---|---|---|
 | `BasePage.hardReload` | TCNAV_002 bước 5 | Đã khôi phục trên `tcnav` |
+| `EventsMobileTest`, `EventsPage.summaryLabelsFit`, `tapResolved`, `tapEventCode`, `EventDetailPage.contentFitsViewport`, `textDoesNotOverlap` (xóa 25/12/2026) | — | Ca mobile TCEVT_032, 033 cũ đã bỏ khỏi sheet. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
 | `DriverManager.reopenContext`, `BaseTest.reopenWithTimezone`, `BasePage.browserUtcOffsetMinutes` | TCNAV_011 | |
 | `DriverManager.runInIsolatedContext` | TCNAV_005 | |
 | `BaseTest.awaitApiCall`, `DriverManager.waitForNetwork` | TC chờ 1 request API cụ thể | |

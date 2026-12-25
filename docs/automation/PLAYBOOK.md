@@ -253,3 +253,10 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Phần dùng chung · 25/12/2026
 
 - [PB-098] TC chỉ cần một box bất kỳ thì chọn box có nhãn chốt trong TC, không chọn nhãn còn chờ dev. Khi web bỏ một nhãn, tìm nhãn đó ở mọi module, vì ca thuộc nhóm Không đổi vẫn có thể đang dùng. Phạm vi EventsPage, TCUXUI_026. Phát hiện khi bỏ box "New Events" ngày 25/12/2026, chưa chạy trên web.
+
+## TCEVT · 25/12/2026
+
+- [PB-105] Box đếm theo ngày thì khóa ngày Việt Nam ở đầu ca, qua 00:00 là Blocked. Khi chưa biết tham số lọc ngày của API, đếm trên toàn danh sách theo giờ phát hiện rồi tính công thức, không đoán tên tham số. Tỷ lệ một chữ số thập phân có thể trùng trước và sau thao tác: vẫn so giá trị, chỉ phần "box đổi" là Blocked. Phạm vi TCEVT_003, 004, 013, 016, 029, dùng `closedToday`, `rateMoves`. Đã compile, chưa chạy trên web.
+- [PB-106] Loa, đèn cần kiểm cả lúc tắt và số lần bật thì người quan sát ghi từng khoảng bật và tắt của mỗi thiết bị, không chỉ giờ bật. So với mốc của test đã bỏ phần lẻ của giây, vì giờ ghi tay chỉ tới giây. Đọc xong kết quả lượt trước mới phát lượt sau, thiết bị bật từ trước lượt là Blocked. Phạm vi TCEVT_032, 033, 036, 037, dùng `AlarmLog`. Bổ sung cho PB-096. Đã kiểm offline ngày 25/12/2026.
+- [PB-107] Kiểm lưu không thành công thì chặn mọi request khác GET của bản ghi và xác nhận có request bị chặn, nếu không ca vẫn đạt khi nút không làm gì. Theo dõi đủ 5 giây rồi mới đọc trạng thái, vì web có thể đổi trước rồi hoàn lại. Chữ lỗi của lần lưu trước phải biến mất trước lần lưu sau thì mới tính là web báo cho lần này. Phạm vi TCEVT_038, dùng `EventDetailPage.setSavesBlocked`. Phần chặn đã kiểm offline ngày 25/12/2026.
+- [PB-108] Tách phần chung từ hàm có sẵn của page object thì không thêm kiểm `isVisible` vào đường cũ. `evaluate` đang tự chờ phần tử, thêm kiểm này làm hàm trả null ngay và ca khác lỗi chập chờn. Đặt kiểm ở hàm mới. Phạm vi chung, gặp ở `BellPanel.dotColor`. Phát hiện khi tự rà diff ngày 25/12/2026.

@@ -10,6 +10,10 @@ Tra theo kịch bản và kết quả mong đợi cùng với TC_ID. Cột A tr�
 
 Kết quả lưu dưới mã TCUXUI_029, 030, 033, 034, 035 trong bảng dưới là của mã cũ. TCUXUI_033 cũ nay là 029, TCUXUI_036 cũ nay là 030. Kịch bản mobile của 029, 030, 034, 035 cũ đã bỏ khỏi sheet, không gán kết quả của chúng cho TCUXUI_029, 030 hiện tại.
 
+## Mã TCEVT đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCEVT_032, 033 trong bảng dưới là của hai ca mobile đã bỏ khỏi sheet, không gán cho TCEVT_032, 033 hiện tại (loa, đèn tại phòng bảo vệ). TCEVT_001–005, 013, 016, 020–023, 027, 029 đổi Steps hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử. TCEVT_034 đổi Expected của event 181 ngày. TCEVT_035–038 là mã mới.
+
 ## Mã TCLANG đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.

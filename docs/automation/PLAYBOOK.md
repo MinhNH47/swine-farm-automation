@@ -235,3 +235,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-094] Kiểm hai nút không cùng được chọn khi bấm nhanh thì bỏ qua màu còn trong suốt. Bộ theo dõi phải báo được là đã chạy tới lần bấm cuối và đã thấy cả hai nút được chọn, nếu không ca sẽ Pass khi chưa kiểm gì. Dùng `CssColor.PairWatch`. Đã kiểm trên trang tự dựng, chưa chạy web.
 
 - [PB-095] `EventDetailPage.waitForDetail` trả id, không trả đường dẫn. Ghép với `EventsPage.PATH` trước khi so URL.
+
+## Chạy Gradle · 25/12/2026
+
+- [PB-097] Không đặt biến shell tên `TMP`, `TEMP`, `TMPDIR` khi gọi Gradle. JVM lấy biến này làm thư mục tạm nên bài dùng file tạm sẽ Fail với "Failed to create default temp directory". Xác nhận bài hết lỗi bằng `--rerun`, vì lượt lấy từ cache không chạy lại test.

@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-25/12/2026 · TCUXUI đối chiếu với sheet hiện tại trên `fix/tcuxui-tc25`, code `82a3070` và `fa228cf`, còn 30 ca. Đổi mã 033 → 029, 036 → 030, xóa 6 ca mobile. Đã sửa R1–R6, R8, R9 của review đầu (Cần sửa) và viết lại 018 theo mốc TC 16:30. R7 không còn áp dụng. Compile, dry-run 30 mã và secretScan đạt. Chờ review lại, chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCUXUI_TC25.md).
+25/12/2026 · TCUXUI đối chiếu với sheet hiện tại trên `fix/tcuxui-tc25`, code `82a3070`, `fa228cf` và `6d54107`, còn 30 ca. Đổi mã 033 → 029, 036 → 030, xóa 6 ca mobile. Đã sửa R1–R6, R8, R9 của review đầu (Cần sửa) và viết lại 018 theo mốc TC 16:30. R7 không còn áp dụng. Review lượt 2 Đạt, đã sửa thêm R10–R12 mức Thấp. Compile, dry-run 30 mã và secretScan đạt. Chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCUXUI_TC25.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 

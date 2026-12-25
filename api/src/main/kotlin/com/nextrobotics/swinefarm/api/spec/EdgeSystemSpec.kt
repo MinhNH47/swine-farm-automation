@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.api.spec
 
+import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.core.base.ApiResult
 
 object EdgeSystemSpec {
@@ -11,9 +12,14 @@ object EdgeSystemSpec {
 
     data class Runtime(val started: String, val restarts: Int, val status: String)
 
+    /** Trạng thái của dịch vụ [id]; null khi không có trường [statusKey] hoặc giá trị không phải chuỗi. */
+    fun status(result: ApiResult, id: String, statusKey: String): String? = serviceRow(result, id)?.text(statusKey)
+
+    private fun serviceRow(result: ApiResult, id: String): JsonObject? = result.json?.takeIf { it.isJsonArray }?.asJsonArray
+        ?.singleOrNull { it.isJsonObject && it.asJsonObject.text("id") == id }?.asJsonObject
+
     fun runtime(result: ApiResult, id: String, countKey: String, statusKey: String): Runtime? {
-        val rows = result.json?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
-        val row = rows.singleOrNull { it.isJsonObject && it.asJsonObject.text("id") == id }?.asJsonObject ?: return null
+        val row = serviceRow(result, id) ?: return null
         return Runtime(
             row.text("startedAt")?.takeIf { it.isNotBlank() } ?: return null,
             row.get(countKey)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toIntOrNull() ?: return null,

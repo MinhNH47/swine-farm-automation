@@ -93,7 +93,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
-- [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: TCLANG_021–024 · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: ca mobile dùng drawer (TCLANG_021–024 cũ đã bỏ khỏi sheet ngày 25/12/2026) · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Màu và bố cục
 
@@ -229,3 +229,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-093] Kiểm "box không tăng vì lượt này" thì không so số trước và sau, vì event của camera khác vẫn đến. Đọc danh sách event, box và tổng Resolved, False Positive khi các số đứng yên 5 giây, trước và sau lượt. Box tăng nhiều hơn số event khác vừa đến là Fail. Khi Pre-condition bảo đảm không có event khác, event ở camera hoặc Zone của khu vực từ lúc phát là của lượt, Fail dù không ghi biển số. Event ngoài khu vực hoặc box chưa cộng đủ là Blocked. TC thiếu Pre-condition đó thì đề xuất thêm trên sheet, không suy đoán event là của lượt nào. API có thể trả event Low dù web không hiện, nên lọc Low trước khi kết luận. Phạm vi TCVEH_017, 020, dùng `EventBoard`, `PassScope`. Đã kiểm offline, chưa chạy trên web.
 
 - [PB-096] Xác nhận của người quan sát phải ghi kết quả (có, không) riêng với giờ, từng thiết bị một dòng. Chỉ nhận một mốc giờ thì lần quan sát không đạt có thể ra Đạt. Nhận từ khóa có dấu lẫn không dấu, tệp sai dạng thì cảnh báo ngay để người ghi sửa. Phạm vi TCINS_008, dùng `AlarmReport`. Đã kiểm offline ngày 25/12/2026.
+
+## TCLANG · 25/12/2026
+
+- [PB-094] Kiểm hai nút không cùng được chọn khi bấm nhanh thì bỏ qua màu còn trong suốt. Bộ theo dõi phải báo được là đã chạy tới lần bấm cuối và đã thấy cả hai nút được chọn, nếu không ca sẽ Pass khi chưa kiểm gì. Dùng `CssColor.PairWatch`. Đã kiểm trên trang tự dựng, chưa chạy web.
+
+- [PB-095] `EventDetailPage.waitForDetail` trả id, không trả đường dẫn. Ghép với `EventsPage.PATH` trước khi so URL.

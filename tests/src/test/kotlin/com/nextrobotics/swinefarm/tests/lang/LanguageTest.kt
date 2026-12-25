@@ -83,8 +83,8 @@ abstract class LanguageTest : AppTest() {
             "Bước $step: công tắc có cờ và mã đúng ngôn ngữ")
     }
 
-    protected fun openBell(step: Int, vi: Boolean, on: EventBellPage = bell, touch: Boolean = false) {
-        assertTrue(on.open(touch), "Bước $step: hộp chuông mở")
+    protected fun openBell(step: Int, vi: Boolean, on: EventBellPage = bell) {
+        assertTrue(on.open(), "Bước $step: hộp chuông mở")
         assertTrue(on.hasLocalizedControls(if (vi) BELL_VI else BELL_EN, if (vi) VIEW_VI else VIEW_EN),
             "Bước $step: tiêu đề và nút cuối hộp chuông đúng ngôn ngữ")
     }
@@ -140,6 +140,7 @@ abstract class LanguageTest : AppTest() {
         protected const val USERS = "/users"
         protected const val ALL_SEVERITY_EN = "All Severity"
         protected const val ALL_SEVERITY_VI = "Tất cả mức độ"
+        protected const val ALL_STATUS_EN = "All Status"
         protected const val ALL_STATUS_VI = "Tất cả trạng thái"
         protected const val COPYRIGHT = "© 2026 CP Swine Farm System"
         protected const val FOOTER_EN = "Enterprise Biosecurity Monitoring System"

@@ -9,12 +9,12 @@ import java.util.regex.Pattern
 class EventBellPage(private val tab: Page? = null) : BasePage(tab) {
     data class Snapshot(val total: String?, val rows: List<String>)
 
-    fun open(touch: Boolean = false): Boolean {
-        toggle(touch)
+    fun open(): Boolean {
+        toggle()
         return appears(panel())
     }
 
-    fun toggle(touch: Boolean = false) = LayoutPage(tab).clickBell(touch)
+    fun toggle() = LayoutPage(tab).clickBell()
 
     fun hasLocalizedControls(title: String, footer: String): Boolean =
         panel().getByText(title, Locator.GetByTextOptions().setExact(true)).isVisible &&
@@ -49,10 +49,6 @@ class EventBellPage(private val tab: Page? = null) : BasePage(tab) {
 
     fun hasDetection(detection: String): Boolean =
         panel().getByText(detection, Locator.GetByTextOptions().setExact(true)).first().isVisible
-
-    fun fitsHorizontally(): Boolean = panel().isVisible && panel().evaluate(
-        "e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }",
-    ) == true
 
     fun isOpen(): Boolean = panel().isVisible
 

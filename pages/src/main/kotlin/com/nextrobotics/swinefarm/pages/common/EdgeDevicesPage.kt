@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 import java.util.regex.Pattern
 
-class EdgeDevicesPage : BasePage() {
+class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     enum class Tab(val query: String?, val en: String, val vi: String) {
         OVERVIEW(null, "Overview", "Tổng quan"),
         SERVICES("services", "Services", "Dịch vụ"),
@@ -56,6 +56,17 @@ class EdgeDevicesPage : BasePage() {
         val address = URI(page.url())
         address.path == PATH && address.rawQuery == tab.query?.let { "tab=$it" } &&
             heading().isVisible && ready(tab)
+    }
+
+    /** Tiêu đề dùng để nhận biết [tab] đã mở mà còn ở ngôn ngữ kia; null khi đúng ngôn ngữ hoặc tab không có tiêu đề đó. */
+    fun titleInOtherLanguage(tab: Tab, vi: Boolean): String? {
+        val title = when (tab) {
+            Tab.OVERVIEW -> STOPPED_TITLE
+            Tab.SERVICES -> return null
+            Tab.RESOURCES -> DISKS_TITLE
+        }
+        val other = if (vi) title.first else title.second
+        return other.takeIf { titledSection(Pattern.compile("^$other")).isVisible }
     }
 
     fun tabLabels(): List<String> = tabs().locator("button").allInnerTexts().map(String::trim)
@@ -384,7 +395,7 @@ class EdgeDevicesPage : BasePage() {
     private fun ready(tab: Tab): Boolean = when (tab) {
         Tab.OVERVIEW -> info().isVisible && overviewMetrics().isVisible && stopped().isVisible
         Tab.SERVICES -> serviceRowsVisible()
-        Tab.RESOURCES -> resourceCard("Disks").isVisible
+        Tab.RESOURCES -> titledSection(eitherLanguage(DISKS_TITLE)).isVisible
     }
 
     private fun heading(): Locator = page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions()
@@ -397,8 +408,10 @@ class EdgeDevicesPage : BasePage() {
         .setName(Pattern.compile("^(Refresh|Làm mới)$")))
     private fun updatedLabel(): Locator = refreshButton().locator("xpath=preceding-sibling::span")
     private fun info(): Locator = root().locator("section:has(dl)")
-    private fun stopped(): Locator = root().locator("section").filter(Locator.FilterOptions()
-        .setHas(page.locator("h2").filter(Locator.FilterOptions().setHasText(STOPPED))))
+    private fun stopped(): Locator = titledSection(eitherLanguage(STOPPED_TITLE))
+    private fun titledSection(title: Pattern): Locator = root().locator("section").filter(Locator.FilterOptions()
+        .setHas(page.locator("h2").filter(Locator.FilterOptions().setHasText(title))))
+    private fun eitherLanguage(title: Pair<String, String>): Pattern = Pattern.compile("^(${title.first}|${title.second})")
     private fun overviewMetrics(): Locator = root().locator("div.grid:has(> button p.text-2xl)")
     private fun metricCard(metric: Metric): Locator = overviewMetrics().locator("button").filter(Locator.FilterOptions()
         .setHas(page.locator("p:first-of-type").filter(Locator.FilterOptions().setHasText(label(metric)))))
@@ -406,8 +419,7 @@ class EdgeDevicesPage : BasePage() {
         .setHas(page.getByText(WARNING_TITLE, Page.GetByTextOptions().setExact(true))))
     private fun resourceSummary(name: String): Locator = resourceCard(name).locator("h2 + p").first()
     private fun chartLine(name: String): Locator = resourceCard(name).locator(".recharts-area-curve, .recharts-line-curve")
-    private fun resourceCard(name: String): Locator = root().locator("section").filter(Locator.FilterOptions()
-        .setHas(page.locator("h2").filter(Locator.FilterOptions().setHasText(Pattern.compile("^$name")))))
+    private fun resourceCard(name: String): Locator = titledSection(Pattern.compile("^$name"))
     private fun disk(metric: Metric): Locator = resourceCard("Disks").locator(":scope > div")
         .filter(Locator.FilterOptions().setHas(page.locator("p.text-sm.font-medium").filter(
             Locator.FilterOptions().setHasText(Pattern.compile("^${TextMatch.escape(metric.en)}(?:\\s|\\(|$)")),
@@ -430,7 +442,9 @@ class EdgeDevicesPage : BasePage() {
         private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
         private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US)
         private val PERCENT = Pattern.compile("^\\d+(?:[.,]\\d+)?%$")
-        private val STOPPED = Pattern.compile("^(Services not running|Dịch vụ không chạy)")
+        /** Tiêu đề EN, VI. */
+        private val STOPPED_TITLE = "Services not running" to "Dịch vụ không chạy"
+        private val DISKS_TITLE = "Disks" to "Ổ đĩa"
         private val RESOURCE_TITLES = listOf("CPU", "RAM", "GPU", "Disks")
 
         internal fun scrollHorizontally(locator: Locator): Boolean = locator.evaluate("""e => {

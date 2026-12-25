@@ -63,20 +63,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             "el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.right > 1 && b.left < innerWidth; }",
         ) == true
 
-    fun tapLanguage(code: String) = languageButton(code).tap()
-
-    fun tapLogout() = logoutButton().tap()
-
-    fun scrollToAccountCard() = accountCardBlock().scrollIntoViewIfNeeded()
-
-    fun isAccountCardInViewport(): Boolean = accountCardBlock().evaluate(
-        """e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1 &&
-                r.top >= -1 && r.bottom <= innerHeight + 1;
-        }""",
-    ) == true
-
     fun menuIconShapes(): List<String> = menuLinks().evaluateAll(
         """links => links.map(link => link.querySelector('svg')?.innerHTML || link.querySelector('img')?.getAttribute('src') || '')""",
     ).let { (it as List<*>).filterIsInstance<String>() }
@@ -86,7 +72,8 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     fun observeSimultaneousLanguageSelection() =
         CssColor.watchBackgroundPair(languageButton("EN"), languageButton("VI"))
 
-    fun sawSimultaneousLanguageSelection(): Boolean = CssColor.recordedBluePair(languageButton("EN"))
+    /** first là nút EN, second là nút VI. */
+    fun languageSelectionWatch(): CssColor.PairWatch = CssColor.recordedBluePair(languageButton("EN"))
 
     fun tapMenu(name: String) {
         menuItem(name).tap()
@@ -228,11 +215,11 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
         menuItem(name).locator("*").all().any { it.isVisible && colorOf(it, "background-color").matches(hex) }
 
     /** Tên các mục có chữ bị cắt, xuống dòng hoặc tràn khỏi sidebar. */
-    fun menuItemsClipped(allowWrapping: Boolean = false): List<String> {
+    fun menuItemsClipped(): List<String> {
         val right = sidebarBox()?.let { it.x + it.width } ?: return emptyList()
         @Suppress("UNCHECKED_CAST")
         return menuLinks().evaluateAll(
-            """(els, [right, allowWrapping]) => els.filter(e => {
+            """(els, right) => els.filter(e => {
                  const r = e.getBoundingClientRect(); if (r.width === 0) return false;
                  if (r.right > right + 1) return true;
                  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -242,14 +229,12 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
                    if (p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).overflow !== 'visible') return true;
                    const rg = document.createRange(); rg.selectNodeContents(t);
                    const rects = [...rg.getClientRects()].filter(x => x.width > 0);
-                   if (allowWrapping && rects.some(x => x.left < r.left - 1 || x.right > r.right + 1 ||
-                       x.top < r.top - 1 || x.bottom > r.bottom + 1)) return true;
                    const tops = new Set(rects.map(x => Math.round(x.top)));
-                   if (!allowWrapping && tops.size > 1) return true;
+                   if (tops.size > 1) return true;
                  }
                  return false;
                }).map(e => (e.innerText || e.getAttribute('title') || '').trim())""",
-            listOf(right, allowWrapping),
+            right,
         ) as List<String>
     }
 

@@ -10,6 +10,10 @@ Tra theo kịch bản và kết quả mong đợi cùng với TC_ID. Cột A tr�
 
 Kết quả lưu dưới mã TCUXUI_029, 030, 033, 034, 035 trong bảng dưới là của mã cũ. TCUXUI_033 cũ nay là 029, TCUXUI_036 cũ nay là 030. Kịch bản mobile của 029, 030, 034, 035 cũ đã bỏ khỏi sheet, không gán kết quả của chúng cho TCUXUI_029, 030 hiện tại.
 
+## Mã TCLANG đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

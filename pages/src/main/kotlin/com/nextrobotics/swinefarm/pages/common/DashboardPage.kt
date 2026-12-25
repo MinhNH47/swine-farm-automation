@@ -23,11 +23,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         readMetricValue(page.getByText(label, Page.GetByTextOptions().setExact(true)).first())
     }
 
-    fun metricLabelsClearOfValues(labels: List<String>): Boolean = labels.all { label ->
-        val text = page.getByText(label, Page.GetByTextOptions().setExact(true)).first()
-        text.isVisible && text.evaluate(METRIC_TEXT_FITS) == true
-    }
-
     data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>, val severity: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String?)
     data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
@@ -419,21 +414,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
                 }
             }
             return rects.length > 0;
-        }"""
-
-        private const val METRIC_TEXT_FITS = """e => {
-            const card = e.closest('[class*=rounded]') || e.parentElement;
-            const bounds = card.getBoundingClientRect();
-            const range = document.createRange(); range.selectNodeContents(e);
-            const label = [...range.getClientRects()].filter(r => r.width && r.height);
-            const value = [...card.querySelectorAll('h2,h3,p,span,div')].find(x =>
-                x !== e && !x.children.length && /^\d[\d,.%]*(?:\s*\/\s*\d[\d,.]*)?$/.test(x.innerText.trim()) &&
-                x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().height > 0 && getComputedStyle(x).visibility === 'visible');
-            if (!value) return false;
-            const v = value.getBoundingClientRect();
-            return label.length > 0 && label.every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1 &&
-                r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1 &&
-                (r.bottom <= v.top + 1 || r.top >= v.bottom - 1 || r.right <= v.left + 1 || r.left >= v.right - 1));
         }"""
     }
 }

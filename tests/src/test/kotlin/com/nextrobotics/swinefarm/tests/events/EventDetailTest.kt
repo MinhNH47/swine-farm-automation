@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.client.EventEvidenceClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.RunId
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
@@ -376,6 +377,70 @@ class EventDetailTest : EventsTestSupport() {
             { assertExpiredContent(8, expired) },
         )
         finishWithBlockers()
+    }
+
+    @Test
+    @Tag("TCEVT_038")
+    @Tag("NegativeCase")
+    @Tag("Windows")
+    @DisplayName("TCEVT_038 Xác minh khi đổi Status hoặc lưu ghi chú không thành công vì mất kết nối tới máy chủ thì web báo lỗi, giữ nguyên Status và ghi chú cũ; có kết nối lại thì thao tác được.")
+    fun TCEVT_038() {
+        val oldNote = "Ghi chu cu ${RunId.value}"
+        val newNote = "Ghi chu moi ${RunId.value}"
+        val errors = saveErrors(4)
+        checkRole(1, Role.SYSTEM_ADMIN)
+        val id = seededId(publish(1, "luu loi", camera(1)), 1)
+        loginAs()
+        openDetail(2, id)
+        saveNote(2, NOTE, oldNote)
+        assertTrue(detail.statusIs(NEW), "Bước 2: Status New")
+
+        detail.setSavesBlocked(true)
+        failSave(4, errors?.first()) { detail.clickAction(RESOLVE) }
+        assertTrue(detail.statusIs(NEW), "Bước 4: Status vẫn là New khi không lưu được")
+        detail.clickAction(EDIT_NOTE)
+        detail.fillNote(newNote)
+        failSave(5, errors?.last()) { detail.clickAction(SAVE_NOTE) }
+        assertFalse(!detail.noteEditorVisible() && detail.noteVisible(newNote), "Bước 5: không hiện Ghi chú 2 như đã lưu")
+
+        detail.setSavesBlocked(false)
+        detail.reload()
+        assertTrue(detail.waitForContent(OPEN_LIMIT), "Bước 6: trang tải lại")
+        assertTrue(detail.waitUntil { detail.noteVisible(oldNote) } && detail.statusIs(NEW), "Bước 6: Status New, ghi chú là Ghi chú 1")
+        changeDetail(7, RESOLVE, RESOLVED)
+        assertFalse(detail.technicalErrorVisible() || errors.orEmpty().any(detail::hasText), "Bước 7: web không báo lỗi")
+        val saved = byId(8, id)
+        assertEquals(RESOLVED to oldNote, EventResponseSpec.status(saved) to EventResponseSpec.note(saved), "Bước 8: Status và ghi chú trong API")
+        finishWithBlockers()
+    }
+
+    /** Chữ web báo khi không đổi được Status và khi không lưu được ghi chú; chưa có thì ghi blocker, các phần khác vẫn kiểm. */
+    private fun saveErrors(step: Int): List<String>? {
+        val key = "SF_TCEVT_SAVE_ERRORS_EN"
+        val texts = EnvConfig.optional(key)?.split('|')?.map(String::trim)
+        if (texts == null) block("Bước $step cần dev xác nhận $key (chữ báo không đổi được Status | chữ báo không lưu được ghi chú)")
+        else needs(step, texts.size == 2 && texts.none(String::isEmpty), "$key cần đủ 2 chữ cách nhau bằng |")
+        return texts
+    }
+
+    /** Request lưu do [save] gửi phải bị chặn. Web báo [error] trong 5 giây và không báo thành công lần nào. */
+    private fun failSave(step: Int, error: String?, save: () -> Unit) {
+        // Chữ báo của lần lưu trước còn hiện thì không biết web có báo cho lần này không
+        val distinct = error == null || detail.waitUntil(BOX_LIMIT) { !detail.hasText(error) }
+        clearNetwork()
+        save()
+        var succeeded = false
+        var reported = false
+        detail.waitUntil(BOX_LIMIT) {
+            succeeded = succeeded || detail.successVisible()
+            reported = reported || error != null && detail.hasText(error)
+            false
+        }
+        assertTrue(apiCalls().any { it.status == -1 && it.method != "GET" && it.path.startsWith("/api/events/") },
+            "Bước $step: web gửi request lưu và request bị chặn")
+        assertFalse(succeeded, "Bước $step: web không báo thành công")
+        if (!distinct) block("Bước $step chưa phân biệt được chữ báo lỗi vì chữ của lần lưu trước vẫn hiện")
+        else if (error != null) assertTrue(reported, "Bước $step: web báo $error")
     }
 
     private fun assertKeptEvidence(id: String, files: EventEvidenceClient, image: String, video: String) {

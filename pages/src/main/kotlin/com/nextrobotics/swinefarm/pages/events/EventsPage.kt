@@ -533,6 +533,14 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             ?.evaluateAll("els => els.map(e => e.getAttribute('class') || '')")
             .let { it as? List<*> }.orEmpty().map { it.toString() }
 
+    /** Nút, liên kết hoặc công tắc về loa, đèn trên cả trang, gồm header, sidebar và hộp chuông. Bỏ qua link tới event vì chữ là nội dung event. */
+    fun alarmControls(): List<String> = (page.locator(CONTROLS).evaluateAll(
+        """(controls, pattern) => controls.filter(e => e.getClientRects().length).map(e => [e.innerText, e.title, e.getAttribute('aria-label'),
+            ...[...e.querySelectorAll('svg')].flatMap(icon => [...icon.classList].filter(name => name.startsWith('lucide-')))]
+            .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()).filter(text => new RegExp(pattern, 'i').test(text))""",
+        ALARM_CONTROL,
+    ) as List<*>).map(Any?::toString)
+
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
     fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
@@ -643,6 +651,9 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private val STATUS = setOf("STATUS", "TRẠNG THÁI")
         private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
         private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")
+        private const val CONTROLS = "button, a:not([href^='/events/']), input[type=checkbox], [role=switch], [role=menuitem], [role=button]"
+        private const val ALARM_CONTROL =
+            """siren|buzzer|speaker|strobe|beacon|alarm|\bmute\b|silence|\blights?\b(?! (mode|theme))|lucide-(volume|bell-off|lightbulb|lamp)|đèn|còi|tắt loa"""
         private val EVENT_CODE = Pattern.compile("^EVT-[A-Za-z0-9-]+$")
         const val DISABLED_OPACITY = 0.4
         private const val EVENT_ID = "Event ID"

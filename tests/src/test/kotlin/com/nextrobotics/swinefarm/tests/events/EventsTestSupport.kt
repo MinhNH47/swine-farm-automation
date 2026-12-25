@@ -15,6 +15,7 @@ import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.eventConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
+import java.nio.file.Path
+import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -47,6 +50,10 @@ abstract class EventsTestSupport : BlockerTest() {
 
     /** Box đếm lại từ đầu lúc 00:00 nên số liệu trước và sau mốc này không so được. */
     private val startedOn = today
+
+    private val checkpoints by lazy {
+        InstallationCheckpoints(Path.of(config(1, "SF_TCEVT_CHECKPOINTS", "Cần thư mục tệp ready/confirmed để phối hợp thao tác")), testId)
+    }
 
     @AfterEach
     fun disconnectEventsBroker() {
@@ -80,6 +87,25 @@ abstract class EventsTestSupport : BlockerTest() {
         step, EnvConfig.boolean("SF_TCEVT_ISOLATED_FEED", false),
         "Cần dev xác nhận đã dừng pipeline AI thật và dành nguồn event cho lượt này (SF_TCEVT_ISOLATED_FEED)",
     )
+
+    // ── Bước do người thao tác ────────────────────────────────────────────────
+
+    /** Ghi tệp `<label>.ready` kèm [details] cho người thao tác. */
+    internal fun handOver(step: Int, label: String, details: List<String>): InstallationCheckpoints.Request =
+        checkpoints.request(label, details).also { log.info("Bước {}: chờ người thao tác ở {}", step, it.label) }
+
+    /** Giờ người thao tác xác nhận đã làm xong [label]; null khi quá 10 phút. */
+    protected fun awaitOperator(step: Int, label: String, vararg details: String): Instant? =
+        checkpoints.await(handOver(step, label, details.toList()))
+
+    protected fun operatorDone(step: Int, label: String, vararg details: String): Instant =
+        awaitOperator(step, label, *details) ?: blocked(step, "chưa có xác nhận $label")
+
+    /** Để trôi tới [end], trang vẫn nhận sự kiện trong lúc chờ. */
+    protected fun pauseUntil(end: Instant) {
+        val left = Duration.between(Instant.now(), end).toMillis()
+        if (left > 0) events.waitUntil(left + OPEN_LIMIT) { Instant.now() >= end }
+    }
 
     protected fun camera(step: Int, secondary: Boolean = false): CameraFixture =
         if (secondary) fixtures.camera(step, config(step, "SF_TCEVT_CAMERA_2_ID", "Cần camera thứ hai ở khu vực khác"))
@@ -310,6 +336,7 @@ abstract class EventsTestSupport : BlockerTest() {
         const val DISINFECTION = "Disinfection"
         const val FACE_RECOGNITION = "Face Recognition"
         const val PIG_COUNTING = "Pig Counting"
+        const val CAMERA_OFFLINE = "Camera Offline"
         const val ALL_SEVERITY = "All Severity"
         const val ALL_STATUS = "All Status"
         const val ALL_TYPES = "All Types"

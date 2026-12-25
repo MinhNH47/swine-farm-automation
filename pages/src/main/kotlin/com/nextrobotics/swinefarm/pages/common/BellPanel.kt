@@ -88,8 +88,14 @@ class BellPanel(tab: Page? = null) : BasePage(tab) {
 
     fun clickRow(title: String) = row(title).click()
 
-    fun dotColor(title: String): CssColor.Rgba? {
-        val dot = DomProbe.mark(row(title), """e => {
+    fun dotColor(title: String): CssColor.Rgba? = dotColorIn(row(title))
+
+    /** Màu chấm ở dòng của event có mã [id], dùng khi nhiều dòng trùng tiêu đề. */
+    fun eventDotColor(id: String): CssColor.Rgba? = dotColorIn(panel().locator("a[href='/events/$id']").first())
+
+    private fun dotColorIn(row: Locator): CssColor.Rgba? {
+        if (!row.isVisible) return null
+        val dot = DomProbe.mark(row, """e => {
             const p = e.querySelector('p')?.getBoundingClientRect();
             return p && [...e.querySelectorAll('span, div')].find(n => {
                 const r = n.getBoundingClientRect(), s = getComputedStyle(n);

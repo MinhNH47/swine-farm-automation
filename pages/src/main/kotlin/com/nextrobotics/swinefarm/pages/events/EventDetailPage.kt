@@ -172,6 +172,16 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun fillNote(text: String) = editor().fill(text)
     fun noteBorderColor() = colorOf(editor(), "border-color")
 
+    /** Chặn mọi request ghi tới `/api/events/`, request đọc vẫn đi bình thường. */
+    fun setSavesBlocked(blocked: Boolean) {
+        if (!blocked) return page.unroute(EVENT_ROUTE)
+        page.route(EVENT_ROUTE) { route ->
+            if (route.request().method() == "GET") route.fallback() else route.abort("internetdisconnected")
+        }
+    }
+
+    fun successVisible(): Boolean = page.getByText(SUCCESS).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
     fun durationText(): String? = evidence().getByText(DURATION).first().visibleText()
     fun playAvailable(): Boolean = playButton().isVisible
     fun play() = playButton().click()
@@ -276,6 +286,8 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         private val CONFIDENCE = Pattern.compile("confidence|độ tin cậy", Pattern.CASE_INSENSITIVE)
         private val DOWNLOAD = Pattern.compile("download|tải clip|tải video|tải xuống|tải về", Pattern.CASE_INSENSITIVE)
         private val MISSING_EVENT = Pattern.compile("Event not found|Không tìm thấy sự kiện", Pattern.CASE_INSENSITIVE)
+        private val EVENT_ROUTE = Pattern.compile("/api/events/[^?]+")
+        private val SUCCESS = Pattern.compile("\\bsuccess|^\\s*(?:note )?saved[.!]?\\s*$|thành công", Pattern.CASE_INSENSITIVE)
         private val EMPTY_NOTE = Pattern.compile("No notes?(?: yet| added)?|Chưa có ghi chú", Pattern.CASE_INSENSITIVE)
 
         private val EVENT_HEADING = Pattern.compile("^Event EVT-[A-Za-z0-9-]+$")

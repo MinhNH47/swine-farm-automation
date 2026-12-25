@@ -529,6 +529,6 @@ class EventsListTest : EventsTestSupport() {
         private val RESET_ICONS = setOf("lucide-x", "lucide-circle-x", "lucide-x-circle", "icon-x")
         private val ACTIVE_FILTER_QUERY = setOf("severity", "status", "eventType", "zone", "camera", "cameraId",
             "timeRange", "from", "to", "startTime", "endTime")
-        private val EVENT_TYPES = listOf(ALL_TYPES, FACE_RECOGNITION, PPE, "LPR", DISINFECTION, PIG_COUNTING, "Camera Offline")
+        private val EVENT_TYPES = listOf(ALL_TYPES, FACE_RECOGNITION, PPE, "LPR", DISINFECTION, PIG_COUNTING, CAMERA_OFFLINE)
     }
 }

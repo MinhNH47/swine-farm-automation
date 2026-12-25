@@ -83,9 +83,7 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
         })""",
     ) == true
 
-    fun clickBell(touch: Boolean = false) {
-        if (touch) bell().tap() else bell().click()
-    }
+    fun clickBell() = bell().click()
 
     fun bellBox(): BoundingBox? = boxOf(bell())
 
@@ -163,9 +161,12 @@ class LayoutPage(tab: Page? = null) : BasePage(tab) {
 
     fun contentDisappeared(): Boolean = page.evaluate("() => window.__swineFarmHiddenContent === true") == true
 
+    /** Mã khóa dịch ngoài bảng, hoặc "undefined" ở bất kỳ đâu. Ô bảng chỉ dò "undefined" vì dữ liệu người dùng nhập có thể giống mã khóa. */
     fun hasBrokenTranslation(): Boolean {
         val region = content()
         if (!region.isVisible) return false
+        val cells = region.locator("td:visible, [role=cell]:visible, [role=gridcell]:visible").allInnerTexts()
+        if (cells.any(UNDEFINED::containsMatchIn)) return true
         val labels = region.evaluate(
             """e => [...e.querySelectorAll('h1,h2,h3,p,span,label,button,th,option,[placeholder],[aria-label]')]
                 .filter(x => !x.closest('td, [role=cell], [role=gridcell]') && (x.offsetWidth > 0 || x.tagName === 'OPTION'))

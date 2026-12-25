@@ -79,9 +79,11 @@ class LanguageSessionTest : LanguageTest() {
         awaitFixture(1, fixture)
         val eventCode = events.eventCode(fixture.detectedObject)
         events.clickViewEvidence(fixture.detectedObject)
-        val path = detail.waitForDetail()
-        assertNotNull(path, "Bước 1: mở được đường dẫn chi tiết event")
-        assertTrue(path.matches(DETAIL_PATH) && detail.isEventHeadingVisible(eventCode), "Bước 1: /events/<id> thuộc đúng event Seed")
+        val id = detail.waitForDetail()
+        assertNotNull(id, "Bước 1: mở được đường dẫn chi tiết event")
+        val path = "${EventsPage.PATH}/$id"
+        assertTrue(detail.waitUntil(TIMEOUT) { detail.currentPath() == path && detail.isEventHeadingVisible(eventCode) },
+            "Bước 1: /events/<id> thuộc đúng event Seed")
 
         navBar.switchLanguage(VI)
         verifyDetail(2, detail, path, eventCode)
@@ -124,7 +126,7 @@ class LanguageSessionTest : LanguageTest() {
         eventsScreenIn(2, vi = true)
         assertEquals(document, layout.documentIdentity(), "Bước 2: trang không tải lại sau 20 lần bấm")
         switchColors(3, vi = true)
-        assertFalse(navBar.sawSimultaneousLanguageSelection(), "Bước 3: không có lúc nào cả hai nút cùng nền xanh")
+        assertOneLanguageSelected(3)
         assertNoLanguageCalls(4)
         assertEquals("vi", loginPage.languageStorage(), "Bước 5: cpf_lang là vi")
         events.reload()
@@ -137,7 +139,7 @@ class LanguageSessionTest : LanguageTest() {
         eventsScreenIn(7, vi = false)
         assertEquals(reloaded, layout.documentIdentity(), "Bước 7: trang không tải lại sau 20 lần bấm")
         switchColors(8, vi = false)
-        assertFalse(navBar.sawSimultaneousLanguageSelection(), "Bước 8: không có lúc nào cả hai nút cùng nền xanh")
+        assertOneLanguageSelected(8)
         assertNoLanguageCalls(9)
         assertEquals("en", loginPage.languageStorage(), "Bước 9: cpf_lang là en")
         events.reload()
@@ -314,9 +316,12 @@ class LanguageSessionTest : LanguageTest() {
         switchToEnglish(5)
         dashboardIn(5, vi = false)
         switchToTab(0)
-        assertTrue(layout.waitUntil(CROSS_TAB_TIMEOUT) { layout.contentHasText(DASH_EN) }, "Bước 6: tab A tự trở lại EN")
+        assertTrue(layout.waitUntil(CROSS_TAB_TIMEOUT) {
+            layout.contentHasText(DASH_EN) && navBar.menuNames() == NavBarPage.MENU_EN &&
+                navBar.groupLabel().renderedText == NavBarPage.GROUP_EN
+        }) { "Bước 6: tab A tự trở lại EN cả trang và sidebar, thực tế sidebar ${navBar.menuNames()}" }
         assertEquals(tabA, layout.documentIdentity(), "Bước 6: tab A không reload")
-        sidebarIn(6, vi = false)
+        selected(6, vi = false)
         assertEquals("en", loginPage.languageStorage(), "Bước 7: hai tab chia sẻ cpf_lang = en")
     }
 
@@ -433,6 +438,13 @@ class LanguageSessionTest : LanguageTest() {
         clearNetwork()
         navBar.observeSimultaneousLanguageSelection()
         repeat(RAPID_CLICKS) { navBar.clickLanguage(if (it % 2 == 0) first else last) }
+    }
+
+    private fun assertOneLanguageSelected(step: Int) {
+        val watch = navBar.languageSelectionWatch()
+        assertTrue(watch.complete && watch.firstSelected && watch.secondSelected,
+            "Bước $step: theo dõi được màu hai nút từ trước lần bấm đầu tới sau lần bấm cuối, thấy cả EN và VI được chọn")
+        assertFalse(watch.bothSelected, "Bước $step: không có lúc nào cả hai nút cùng nền xanh đậm, không tính lúc đang chuyển màu")
     }
 
     private fun eventsScreenIn(step: Int, vi: Boolean) {
@@ -565,7 +577,6 @@ class LanguageSessionTest : LanguageTest() {
         private const val RAPID_CLICKS = 20
         private const val CROSS_TAB_TIMEOUT = 1_500L
         private val FETCH_TYPES = setOf("fetch", "xhr")
-        private val DETAIL_PATH = Regex("""/events/[^/]+""")
         private val LOGIN_KEYS = setOf("username", "password")
     }
 }

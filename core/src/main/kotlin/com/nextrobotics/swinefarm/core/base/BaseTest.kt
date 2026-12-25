@@ -157,6 +157,12 @@ abstract class BaseTest {
         return apiCalls()
     }
 
+    /** Chờ trang nhận đủ dữ liệu: mọi Fetch/XHR tới `/api` đã có response và yên [quietMs]. false khi hết [timeoutMs]. */
+    protected fun waitForApiQuiet(timeoutMs: Number, quietMs: Number = 1_000): Boolean {
+        val started = System.nanoTime()
+        return DriverManager.waitUntil(timeoutMs) { DriverManager.session.network.isApiQuietSince(started, quietMs) }
+    }
+
     /** Bộ ghi riêng cho tab hiện tại, dùng khi tab khác trong phiên vẫn có thể chạy request nền. */
     protected class TabObservations(page: Page) {
         val network = NetworkRecorder().also { it.attach(page) }

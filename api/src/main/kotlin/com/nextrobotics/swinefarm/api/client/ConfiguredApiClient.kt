@@ -14,6 +14,9 @@ data class ApiCall(val method: String, val path: String, val body: String?) {
         return copy(path = path.filled(), body = body?.filled())
     }
 
+    /** Body có thể chứa mật khẩu tạm nên không in ra. */
+    override fun toString(): String = "$method $path"
+
     companion object {
         private val METHODS = setOf("GET", "POST", "PUT", "PATCH")
 
@@ -27,7 +30,7 @@ data class ApiCall(val method: String, val path: String, val body: String?) {
 }
 
 /** Gửi request do dev xác nhận qua cấu hình. */
-open class ConfiguredApiClient(token: String?) : BaseApiClient(token) {
+open class ConfiguredApiClient(token: String?, targetOrigin: String? = null) : BaseApiClient(token, targetOrigin) {
     fun send(call: ApiCall): ApiResult = when (call.method) {
         "GET" -> get(call.path)
         "POST" -> post(call.path, call.body)

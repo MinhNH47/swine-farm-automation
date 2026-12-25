@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.tests.user
 
-import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Icon
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertNotNull
 
 /** Tab nhóm quyền. Các TC ở đây chỉ xem và hủy, không lưu thay đổi quyền. */
 @Tag("TCUSER")
@@ -176,14 +174,6 @@ class PermissionGroupsTest : UserTestSupport() {
         val fromColumn = dialog.content()
         cancelDialog(6)
         assertEquals(content, fromColumn, "Bước 6: cùng nội dung với hộp mở từ thẻ")
-    }
-
-    private fun permissionGroups(step: Int): List<PermissionGroupSpec.Group> {
-        val response = UserApiClient(tokenOf()).use { it.permissionGroups() }
-        assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
-        val result = PermissionGroupSpec.groups(response)
-        assertNotNull(result, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
-        return result
     }
 
     /** Mức quản lý người dùng theo giá trị của API. */

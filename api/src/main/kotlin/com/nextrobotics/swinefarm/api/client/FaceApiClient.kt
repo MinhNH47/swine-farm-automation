@@ -3,7 +3,7 @@ package com.nextrobotics.swinefarm.api.client
 import com.nextrobotics.swinefarm.core.base.ApiResult
 
 /** Các GET của FaceID ghi trong Testcases. Request khác do dev cung cấp qua [send]. */
-class FaceApiClient(token: String?) : ConfiguredApiClient(token) {
+class FaceApiClient(token: String?, targetOrigin: String? = null) : ConfiguredApiClient(token, targetOrigin) {
     /** GET /api/faceid/summary */
     fun summary(): ApiResult = get("/api/faceid/summary", mapOf("service" to SERVICE))
 
@@ -13,7 +13,10 @@ class FaceApiClient(token: String?) : ConfiguredApiClient(token) {
     )
 
     /** GET /api/faceid/profiles */
-    fun profiles(offset: Int): ApiResult = get("/api/faceid/profiles", mapOf("limit" to PROFILE_PAGE, "offset" to offset))
+    fun profiles(offset: Int): ApiResult = profilesAt(offset.toString())
+
+    /** `offset` đúng nguyên chuỗi [offset], để kiểm giá trị không phải số. */
+    fun profilesAt(offset: String): ApiResult = get("/api/faceid/profiles", mapOf("limit" to PROFILE_PAGE, "offset" to offset))
 
     /** GET /api/cameras, chỉ camera đã gán FaceID */
     fun cameras(): ApiResult = get("/api/cameras", mapOf("limit" to CAMERA_PAGE, "service" to SERVICE, "offset" to 0))

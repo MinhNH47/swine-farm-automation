@@ -1,18 +1,13 @@
 package com.nextrobotics.swinefarm.tests.role
 
-import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
-import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec.ManagementCamera
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec.Group
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
@@ -21,7 +16,6 @@ import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Companion.GROUPS_EN
 import com.nextrobotics.swinefarm.tests.support.CameraActionSupport
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
@@ -65,28 +59,6 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     protected fun assertDenied(result: ApiResult, step: Int, what: String) =
         assertEquals(403, result.status, "Bước $step: $what phải bị từ chối")
-
-    // ── Nhóm quyền ────────────────────────────────────────────────────────────
-
-    protected fun permissionGroups(step: Int): List<Group> {
-        val response = UserApiClient(tokenOf()).use { it.permissionGroups() }
-        assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
-        val groups = PermissionGroupSpec.groups(response)
-        assertNotNull(groups, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
-        return groups
-    }
-
-    /** Mọi nhóm phải ở quyền mặc định trước khi chạy; khác thì Blocked, không tự sửa. Trả quyền đang có. */
-    protected fun requireDefaultPermissions(): List<Group> {
-        val groups = permissionGroups(1)
-        val wrong = DEFAULTS.flatMap { (name, expected) ->
-            val actual = groups.singleOrNull { it.name == name }?.permissions
-            PermissionGroupSpec.KEYS.indices.filter { expected[it] != null && expected[it] != actual?.get(it) }
-                .map { "$name / ${PermissionGroupSpec.KEYS[it]}" }
-        }
-        if (wrong.isNotEmpty()) blocked(1, "quyền nhóm khác mặc định: ${wrong.joinToString()}")
-        return groups
-    }
 
     // ── Event ─────────────────────────────────────────────────────────────────
 
@@ -197,13 +169,6 @@ abstract class RoleTestSupport : CameraActionSupport() {
         return commandByApi(RUNNING) { ConfiguredApiClient(token).use { it.send(call) } }
     }
 
-    /** Request do dev cung cấp trong [key]; thiếu, hoặc không có chỗ điền [required], thì Blocked để không gửi nhầm đối tượng. */
-    protected fun confirmedCall(key: String, step: Int, values: Map<String, String>, vararg required: String): ApiCall {
-        val missing = EnvConfig.optional(key)?.let { template -> required.filter { "{$it}" !in template } }.orEmpty()
-        if (missing.isNotEmpty()) blocked(step, "$key cần có ${missing.joinToString { "{$it}" }}")
-        return devCall(key, step, values) ?: blocked(step, "cần request $key")
-    }
-
     protected fun renameByApi(camera: ServiceCamera, name: String, token: String): ApiResult =
         CameraApiClient(token, qaOrigin()).use { it.rename(camera.id, name) }
 
@@ -300,15 +265,6 @@ abstract class RoleTestSupport : CameraActionSupport() {
         readForRestore { CameraApiClient(tokenOf()).use { it.list() } }
             ?.let(CameraListSpec::completeManagementList)?.state(camera.id, camera.target.service)
 
-    /** Đọc API khi trả dữ liệu: khác 200 hoặc mất kết nối là "chưa đọc được", để vòng chờ và bước báo ô còn lệch vẫn chạy tiếp. */
-    protected fun readForRestore(read: () -> ApiResult): ApiResult? =
-        try {
-            read().takeIf { it.status == 200 }
-        } catch (e: IllegalStateException) {
-            log.warn("Trả lại: chưa đọc được API: {}", e.message)
-            null
-        }
-
     protected companion object {
         const val NEW = "New"
         const val RESOLVED = EventsPage.RESOLVED
@@ -321,15 +277,5 @@ abstract class RoleTestSupport : CameraActionSupport() {
         const val SETTLE = 1_500L
         private const val STOPPED_LABEL_KEY = "SF_CAM_EN_STOPPED"
         private val STATUS_BUTTONS = setOf(RESOLVE, FALSE_POSITIVE)
-
-        /** Quyền mặc định theo thứ tự [PermissionGroupSpec.KEYS]; null là giá trị TC không nêu. */
-        private val DEFAULTS: Map<String, List<String?>> = GROUPS_EN.zip(
-            listOf(
-                listOf("true", "true", null, "true", "true", "false"),
-                listOf("true", "true", PermissionGroupSpec.USER_MANAGEMENT_ADD_DELETE, "true", "true", "false"),
-                listOf("true", "true", PermissionGroupSpec.USER_MANAGEMENT_ADD, "true", "true", "false"),
-                listOf("false", "false", PermissionGroupSpec.USER_MANAGEMENT_NONE, "false", "true", "false"),
-            ),
-        ).toMap()
     }
 }

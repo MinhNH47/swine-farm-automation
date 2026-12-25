@@ -33,7 +33,7 @@ class NetworkRecorder {
     private val starts = CopyOnWriteArrayList<RequestStart>()
     private val entries = CopyOnWriteArrayList<Entry>()
     private val topLevelPaths = CopyOnWriteArrayList<String>()
-    private val pendingMedia = mutableMapOf<Request, RequestStart>()
+    private val pending = mutableMapOf<Request, RequestStart>()
     private val pendingApi = ConcurrentHashMap.newKeySet<Request>()
 
     @Volatile
@@ -50,7 +50,7 @@ class NetworkRecorder {
         }
         page.onRequest { request ->
             val start = RequestStart(request.method(), pathOf(request.url()), request.resourceType())
-            if (start.type == "media") pendingMedia[request] = start
+            pending[request] = start
             if (start.type in FETCH_TYPES && start.path.startsWith("/api")) {
                 pendingApi += request
                 lastApiActivity = System.nanoTime()
@@ -64,11 +64,11 @@ class NetworkRecorder {
             }
             val request = response.request()
             finishApi(request)
-            pendingMedia.remove(request)?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
+            pending.remove(request)?.takeIf { it.type == "media" }?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
             entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType(), dashboardRange(response.url()))
         }
         page.onRequestFailed { request ->
-            pendingMedia.remove(request)
+            pending.remove(request)
             finishApi(request)
             entries += Entry(request.method(), pathOf(request.url()), -1, request.resourceType())
         }
@@ -94,6 +94,9 @@ class NetworkRecorder {
     /** Request được ghi từ khi bắt đầu, kể cả khi response chưa về. */
     fun startedRequests(): List<RequestStart> = starts.toList()
 
+    /** Request đã phát từ lần [clear] gần nhất mà chưa có response và chưa báo lỗi. */
+    fun pendingRequests(): List<RequestStart> = pending.values.toList()
+
     /** Path điều hướng main frame, gồm cả thay đổi URL trong SPA. */
     fun visitedPaths(): List<String> = topLevelPaths.toList()
 
@@ -103,7 +106,7 @@ class NetworkRecorder {
         starts.clear()
         entries.clear()
         topLevelPaths.clear()
-        pendingMedia.clear()
+        pending.clear()
     }
 
     companion object {

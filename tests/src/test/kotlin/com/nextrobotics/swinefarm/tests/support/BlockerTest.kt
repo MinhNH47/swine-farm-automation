@@ -1,6 +1,10 @@
 package com.nextrobotics.swinefarm.tests.support
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
+import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
+import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec.Group
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText
@@ -9,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
+import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
 import org.opentest4j.TestAbortedException
 import java.time.LocalDate
@@ -47,6 +52,13 @@ abstract class BlockerTest : AppTest() {
             return null
         }
         return (ApiCall.parse(text) ?: blocked(step, "$key sai dạng \"METHOD /api/path [body]\"")).with(values)
+    }
+
+    /** Request do dev cung cấp trong [key]; thiếu, hoặc không có chỗ điền [required], thì Blocked để không gửi nhầm đối tượng. */
+    protected fun confirmedCall(key: String, step: Int, values: Map<String, String>, vararg required: String): ApiCall {
+        val missing = EnvConfig.optional(key)?.let { template -> required.filter { "{$it}" !in template } }.orEmpty()
+        if (missing.isNotEmpty()) blocked(step, "$key cần có ${missing.joinToString { "{$it}" }}")
+        return devCall(key, step, values) ?: blocked(step, "cần request $key")
     }
 
     /** Gọi cuối TC, sau khi mọi phần kiểm được đã đạt. */
@@ -103,6 +115,54 @@ abstract class BlockerTest : AppTest() {
         assertAll("Trả lại môi trường", steps)
     }
 
+    /** Đọc API khi trả dữ liệu: khác 200 hoặc mất kết nối là "chưa đọc được", để vòng chờ và bước báo ô còn lệch vẫn chạy tiếp. */
+    protected fun readForRestore(read: () -> ApiResult): ApiResult? =
+        try {
+            read().takeIf { it.status == 200 }
+        } catch (e: IllegalStateException) {
+            log.warn("Trả lại: chưa đọc được API: {}", e.message)
+            null
+        }
+
+    protected fun permissionGroups(step: Int): List<Group> {
+        val response = UserApiClient(tokenOf(), apiOrigin).use { it.permissionGroups() }
+        assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
+        val groups = PermissionGroupSpec.groups(response)
+        assertNotNull(groups, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
+        return groups
+    }
+
+    /** Mọi nhóm phải ở quyền mặc định trước khi chạy; khác thì Blocked, không tự sửa. Trả quyền đang có. */
+    protected fun requireDefaultPermissions(): List<Group> {
+        val groups = permissionGroups(1)
+        val wrong = DefaultPermissions.mismatches(groups)
+        if (wrong.isNotEmpty()) blocked(1, "quyền nhóm khác mặc định: ${wrong.joinToString()}")
+        return groups
+    }
+
+    /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: mọi request tới [apiPrefix] đã có response và [snapshot] giữ nguyên [STABLE] ms. */
+    protected fun settle(view: BasePage, apiPrefix: String, snapshot: () -> Any?, action: () -> Unit) {
+        clearNetwork()
+        action()
+        view.waitUntil(RELOAD_WINDOW) { startedRequests().any { it.path.startsWith(apiPrefix) } }
+        waitForQuietNetwork(view)
+        view.waitUntil { allAnswered(apiPrefix) }
+        var previous = snapshot()
+        var since = System.nanoTime()
+        view.waitUntil {
+            val now = snapshot()
+            if (now != previous) {
+                previous = now
+                since = System.nanoTime()
+            }
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - since) >= STABLE
+        }
+    }
+
+    /** Mọi request tới [apiPrefix] từ lần `clearNetwork` gần nhất đã có response hoặc đã báo lỗi. */
+    protected fun allAnswered(apiPrefix: String): Boolean =
+        pendingRequests().none { it.path.startsWith(apiPrefix) }
+
     /** Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho thao tác sắp kiểm. */
     protected fun waitForQuietNetwork(view: BasePage): Boolean = view.waitUntil {
         val previous = startedApiRequests().lastOrNull()
@@ -123,5 +183,7 @@ abstract class BlockerTest : AppTest() {
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         private const val NETWORK_IDLE = 1_000L
         private const val NETWORK_WINDOW = 1_500L
+        private const val RELOAD_WINDOW = 1_500L
+        private const val STABLE = 500L
     }
 }

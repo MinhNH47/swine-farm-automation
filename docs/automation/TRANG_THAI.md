@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-25/12/2026 · TCLANG đối chiếu với sheet hiện tại trên `fix/tclang-tc25`, code `7f71036`, còn 21 ca. Xóa 4 ca mobile 021–024 cũ, đổi mã 025 → 021, sửa 003, 004, 005, 007, 008, 013, 019, 020. Đã gộp `fix/admin-token`. Compile, dry-run 21 mã và secretScan (0 khóa) đạt. Chưa review, chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCLANG_TC25.md).
+25/12/2026 · TCLANG đối chiếu với sheet hiện tại trên `fix/tclang-tc25`, code `7f71036`, `d7089fc`, `13e9d49`, còn 21 ca. Xóa 4 ca mobile 021–024 cũ, đổi mã 025 → 021, sửa 002–005, 007, 008, 013, 016, 017, 019, 020. Đã gộp `fix/admin-token`. Đã theo 001, 003, 013, 016 sửa trên sheet. Review lượt 1 (`411b663`) Cần sửa, đã sửa R1–R10, chờ review lượt 2. Compile, 29 bài offline, dry-run 21 mã và secretScan đạt. Chưa gộp, chưa chạy web. Xem [bàn giao](handoff/TCLANG_TC25.md).
 
 24/12/2026 · Gộp `tcfpz` 1ffaa52, `tcfmon` 990741f, `tcrole` 3eb1b51, `tcpig` 4934fd8 và `fix/tcwall-complete23` 711c061 vào `integration/automation`, tổng 18 module, 477 TC_ID. `AppTest` và `PigCountingApiClient` giữ hàm của cả hai nhánh. Compile, dry-run 498 bài (475 ca có TC_ID), 20 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp" của năm nhánh này ở dưới là trạng thái trước khi gộp.
 
@@ -189,6 +189,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `BrowserConfig.contextOptions(timezoneId, storageState)`, `DriverManager.Session.primaryContext` (xóa 02/12/2026) | TCNAV_011 (múi giờ), TC giữ phiên khi mở context mới | |
 | `SurveyTest.surveyFarmManagerRecord` (xóa 02/12/2026) | — | Chẩn đoán dữ liệu TCUXUI_010, in bản ghi user ra console |
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
+| Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

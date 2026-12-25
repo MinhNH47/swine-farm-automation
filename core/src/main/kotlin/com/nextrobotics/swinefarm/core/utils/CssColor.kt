@@ -62,6 +62,10 @@ object CssColor {
         override fun toString(): String = "$hex (a=$a, css=$raw)"
     }
 
+    /** Alpha tối thiểu (0–255) để nền được xem là đậm, không còn đang chuyển màu. */
+    private const val SOLID_ALPHA = 200
+    private const val PAIR_WATCH_MS = 120_000
+
     private const val TO_RGBA_FN = """
         function toRgba(v) {
           const c = document.createElement('canvas'); c.width = 1; c.height = 1;
@@ -93,29 +97,70 @@ object CssColor {
     /** Màu nền nhìn thấy: nền gần nhất không trong suốt khi đi từ phần tử lên các phần tử cha. */
     fun effectiveBackground(locator: Locator): Rgba = toRgba(locator.evaluate(EFFECTIVE_BG_JS))
 
-    /** Ghi các cặp màu theo frame trong một đợt thao tác nhanh. */
+    /**
+     * Kết quả theo dõi nền của hai nút chọn một.
+     * [complete] = false khi có lúc không thấy nút, hết giờ theo dõi hoặc trang đã tải lại: khi đó không được kết luận gì.
+     */
+    data class PairWatch(
+        val complete: Boolean,
+        val firstSelected: Boolean,
+        val secondSelected: Boolean,
+        val bothSelected: Boolean,
+    )
+
+    /** Ghi các cặp màu theo frame tới khi gọi [recordedBluePair]. Nút bị dựng lại thì theo nút mới cùng chữ. */
     fun watchBackgroundPair(first: Locator, second: Locator) {
         first.evaluate(
             """(a,b) => {
                 $TO_RGBA_FN
-                const seen = new Map(), until = performance.now() + 8000;
-                let active = true;
-                function sample() {
-                    const colors = [getComputedStyle(a).backgroundColor, getComputedStyle(b).backgroundColor];
+                const nodes = [a, b], names = nodes.map(e => e.innerText.trim());
+                const seen = new Map(), until = performance.now() + $PAIR_WATCH_MS;
+                let active = true, complete = true;
+                function current(i) {
+                    if (!nodes[i].isConnected) {
+                        const again = [...document.querySelectorAll(nodes[i].tagName)]
+                            .find(e => e.innerText.trim() === names[i] && e.getClientRects().length > 0);
+                        if (!again) return null;
+                        nodes[i] = again;
+                    }
+                    return nodes[i];
+                }
+                function record() {
+                    const pair = [current(0), current(1)];
+                    if (pair.includes(null) || performance.now() >= until) { complete = false; return; }
+                    const colors = pair.map(e => getComputedStyle(e).backgroundColor);
                     const key = colors.join('|');
                     if (!seen.has(key)) seen.set(key, colors.map(toRgba));
-                    if (active && a.isConnected && b.isConnected && performance.now() < until) requestAnimationFrame(sample);
                 }
-                window.__swineFarmStopPairWatch = () => { active = false; return [...seen.values()]; };
+                function sample() {
+                    if (!active) return;
+                    record();
+                    if (complete) requestAnimationFrame(sample);
+                }
+                window.__swineFarmStopPairWatch = () => {
+                    if (active && complete) record();
+                    active = false;
+                    return { complete, colors: [...seen.values()] };
+                };
                 sample();
             }""",
             second.elementHandle(),
         )
     }
 
-    fun recordedBluePair(first: Locator): Boolean {
-        val samples = first.evaluate("() => window.__swineFarmStopPairWatch?.() || []") as List<*>
-        return samples.any { pair -> (pair as List<*>).all { toRgba(it).isBlue } }
+    /** Dừng theo dõi. Nút chỉ tính là đang chọn khi nền xanh đậm, màu còn trong suốt lúc đang chuyển thì bỏ qua. */
+    fun recordedBluePair(first: Locator): PairWatch {
+        val result = first.evaluate("() => window.__swineFarmStopPairWatch?.() ?? null") as Map<*, *>?
+            ?: return PairWatch(complete = false, firstSelected = false, secondSelected = false, bothSelected = false)
+        val pairs = (result["colors"] as List<*>).map { pair ->
+            (pair as List<*>).map { value -> toRgba(value).let { it.isBlue && it.a >= SOLID_ALPHA } }
+        }
+        return PairWatch(
+            complete = result["complete"] == true,
+            firstSelected = listOf(true, false) in pairs,
+            secondSelected = listOf(false, true) in pairs,
+            bothSelected = listOf(true, true) in pairs,
+        )
     }
 
     fun parseHex(hex: String): IntArray {

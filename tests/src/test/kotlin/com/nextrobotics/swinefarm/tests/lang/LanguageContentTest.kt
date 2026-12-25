@@ -8,6 +8,8 @@ import com.nextrobotics.swinefarm.core.base.UiLanguage
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
+import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
+import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.near
@@ -54,11 +56,10 @@ class LanguageContentTest : LanguageTest() {
     @Tag("HappyCase")
     @DisplayName("TCLANG_013 Dịch mức độ, trạng thái và bộ lọc trên AI Events, không hiện event Low")
     fun TCLANG_013() {
-        val fixtures = SEVERITIES_EN.map { seed(1, "TCLANG muc $it", it) }
+        val shown = SEVERITIES_EN.map { seed(1, "TCLANG muc $it", it) }
+        val low = seed(1, "TCLANG muc $LOW", LOW)
         loginAs()
-        fixtures.forEach { publish(1, it) }
-        val (hidden, shown) = fixtures.partition { it.severity == LOW }
-        val low = hidden.single()
+        (shown + low).forEach { publish(1, it) }
         events.open()
         shown.forEach { awaitFixture(2, it) }
         // Low gửi sau cùng nên theo dõi thêm trước khi kết luận dòng này không hiện.
@@ -72,7 +73,7 @@ class LanguageContentTest : LanguageTest() {
             labels
         }
         assertEquals(listOf(ALL_SEVERITY_EN) + SEVERITIES_EN, events.filterOptions(ALL_SEVERITY_EN),
-            "Bước 3: dropdown có đầy đủ lựa chọn EN")
+            "Bước 3: dropdown chỉ có 4 lựa chọn EN, không có Low")
         navBar.switchLanguage(VI)
         eventsIn(4, vi = true)
         shown.forEachIndexed { index, fixture ->
@@ -86,12 +87,12 @@ class LanguageContentTest : LanguageTest() {
             )
         }
         val severities = listOf(ALL_SEVERITY_VI) + SEVERITIES_VI
-        assertEquals(severities, events.filterOptions(ALL_SEVERITY_VI), "Bước 5: dropdown chỉ có đúng lựa chọn VI")
+        assertEquals(severities, events.filterOptions(ALL_SEVERITY_VI), "Bước 5: dropdown chỉ có 4 lựa chọn VI, không có Thấp")
         val critical = SEVERITIES_VI.first()
         events.selectFilter(ALL_SEVERITY_VI, critical)
         assertTrue(events.waitUntil(TIMEOUT) {
             events.hasDetection(shown.first().detectedObject) &&
-                fixtures.drop(1).none { events.hasDetection(it.detectedObject) } &&
+                (shown.drop(1) + low).none { events.hasDetection(it.detectedObject) } &&
                 events.rowSeverities().let { it.isNotEmpty() && it.all { label -> label == critical } }
         }, "Bước 6: bảng chỉ có Nghiêm trọng, gồm seed Critical và loại các seed còn lại")
 
@@ -224,11 +225,13 @@ class LanguageContentTest : LanguageTest() {
         events.changeStatus(fixture.detectedObject, EventsPage.RESOLVED)
         assertTrue(events.waitUntil(FIXTURE_TIMEOUT) { events.status(fixture.detectedObject) == EventsPage.RESOLVED },
             "Bước 1: event seed của riêng ca đã Resolved")
+        events.reload()
+        awaitFixture(1, fixture)
+        val rate = settledFalsePositiveRate(1)
+        assertTrue(ONE_DECIMAL_PERCENT.matches(rate), "Bước 1: False Positive Rate có một số lẻ, dấu chấm")
         val first = events.firstEvent()
         assertNotNull(first, "Bước 1: bảng có ô giờ của dòng đầu")
         assertTimestamp(1, first.time)
-        val rate = events.falsePositiveRate(vietnamese = false)
-        assertTrue(rate != null && ONE_DECIMAL_PERCENT.matches(rate), "Bước 1: False Positive Rate có một số lẻ, dấu chấm")
 
         navBar.switchLanguage(VI)
         eventsIn(2, vi = true)
@@ -241,7 +244,6 @@ class LanguageContentTest : LanguageTest() {
 
         navBar.clickMenu(NavBarPage.MENU_VI.first())
         dashboardIn(4, vi = true)
-        // Bộ lọc chỉ có 7 ngày, 30 ngày, 6 tháng. Khoảng 7 ngày chia mốc theo ngày.
         dashboard.selectPeriod(WEEK_VI)
         assertTrue(dashboard.waitUntil(TIMEOUT) { dashboard.selectedPeriod() == WEEK_VI },
             "Bước 4: chọn khoảng 7 ngày")
@@ -250,12 +252,29 @@ class LanguageContentTest : LanguageTest() {
         dashboardIn(5, vi = false)
         assertEquals(vi, chartValues(5, vi = false, point = vi.point), "Bước 5: chuỗi ngày và phần trăm giữ nguyên")
 
-        val response = EventApiClient(browserToken(6)).use { it.summary() }
-        assertEquals(200, response.status, "Bước 6: GET /api/events/summary trả 200")
-        val backendRate = LanguageResponseSpec.falsePositiveRate(response)
-            ?: blocked(6, "cần schema trường falsePositiveRate của GET events/summary")
-        val expectedRate = backendRate.setScale(1, RoundingMode.HALF_UP).toPlainString() + "%"
-        assertEquals(expectedRate, rate, "Bước 6: phần trăm làm tròn ở box khớp falsePositiveRate")
+        assertEquals(apiFalsePositiveRate(6), rate, "Bước 6: phần trăm làm tròn ở box khớp falsePositiveRate")
+    }
+
+    private fun apiFalsePositiveRate(step: Int): String {
+        val response = EventApiClient(browserToken(step)).use { it.summary() }
+        assertEquals(200, response.status, "Bước $step: GET /api/events/summary trả 200")
+        val rate = LanguageResponseSpec.falsePositiveRate(response)
+        assertNotNull(rate, "Bước $step: body có trường falsePositiveRate dạng số")
+        return rate.setScale(1, RoundingMode.HALF_UP).toPlainString() + "%"
+    }
+
+    /** Chờ box tính lại sau khi đổi trạng thái event: số trên box bằng số của API. Hỏi API tối đa 1 lần mỗi giây. */
+    private fun settledFalsePositiveRate(step: Int): String {
+        var expected = apiFalsePositiveRate(step)
+        var nextPoll = System.nanoTime() + RATE_POLL_NANOS
+        assertTrue(events.waitUntil(FIXTURE_TIMEOUT) {
+            if (System.nanoTime() >= nextPoll) {
+                expected = apiFalsePositiveRate(step)
+                nextPoll = System.nanoTime() + RATE_POLL_NANOS
+            }
+            events.falsePositiveRate(vietnamese = false) == expected
+        }, "Bước $step: box False Positive Rate khớp falsePositiveRate của API")
+        return expected
     }
 
     @Test
@@ -266,9 +285,10 @@ class LanguageContentTest : LanguageTest() {
         loginAs()
         val token = browserToken(1)
         val response = EventApiClient(token).use { it.list(1) }
+        assertEquals(200, response.status, "Bước 1: GET /api/events?limit=1 trả 200")
         val total = LanguageResponseSpec.total(response)
-            ?: blocked(1, "cần fixture có ít nhất 1.000 event và schema total từ GET /api/events?limit=1")
-        if (response.status != 200 || total < 1_000) blocked(1, "fixture hiện có ít hơn 1.000 event hoặc API chuẩn bị chưa sẵn sàng")
+        assertNotNull(total, "Bước 1: body có trường total dạng số")
+        if (total < 1_000) blocked(1, "fixture hiện có $total event, cần ít nhất 1.000")
         events.open()
         eventsIn(1, vi = false)
         assertTrue(events.waitForRows(FIXTURE_TIMEOUT) && events.waitUntil(TIMEOUT) { events.countLine() != null },
@@ -383,29 +403,44 @@ class LanguageContentTest : LanguageTest() {
         assertTrue(expectedPaths.size == labels.size && expectedPaths.distinct().size == labels.size &&
             expectedPaths.all { it.startsWith("/") }, "Bước 2: 12 mục trong sheet có đường dẫn riêng")
 
+        val eventsMenu = if (vi) NavBarPage.EVENTS_MENU_VI else NavBarPage.EVENTS_MENU_EN
+        val cameraMenu = if (vi) CameraManagementPage.TITLE_VI else NavBarPage.CAMERA_MANAGEMENT_EN
+        val userMenu = if (vi) NavBarPage.USER_MANAGEMENT_VI else NavBarPage.USER_MANAGEMENT_EN
+        val edgeMenu = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
+        // Số tab theo sheet: Thiết bị Edge 3, Quản lý người dùng 2.
+        val requiredTabs = mapOf(edgeMenu to EdgeDevicesPage.Tab.entries.size, userMenu to USER_TABS)
         val findings = mutableListOf<String>()
+        val unchecked = mutableListOf<String>()
+        fun settle(step: Int, place: String) {
+            if (!waitForApiQuiet(TIMEOUT)) unchecked += "Bước $step $place chưa tải xong dữ liệu sau 10 giây"
+        }
+        fun inspectText(step: Int, place: String) {
+            if (layout.hasBrokenTranslation()) findings += "Bước $step $place hiện mã khóa dịch hoặc undefined"
+            if (layout.hasHorizontalScroll()) findings += "Bước 5 $place cuộn ngang toàn trang"
+        }
         fun visit(step: Int, label: String, inspect: () -> Unit) {
             navBar.clickMenu(label)
             assertTrue(layout.waitUntil(TIMEOUT) {
                 layout.currentPath() == routeByLabel.getValue(label) && layout.contentHeadings().isNotEmpty()
             }, "Bước $step: trang đã mở và có tiêu đề $label")
+            settle(step, label)
             inspect()
         }
         for ((index, label) in labels.withIndex()) {
             val application = index >= NavBarPage.MAIN_MENU_COUNT
             val step = if (application) 3 else 2
             visit(step, label) {
-                if (layout.hasBrokenTranslation()) findings += "Bước $step $label hiện mã khóa dịch hoặc undefined"
-                val tabCount = layout.inspectApplicationTabs { tab ->
-                    if (layout.hasBrokenTranslation()) findings += "Bước $step $label / $tab hiện mã khóa dịch hoặc undefined"
-                    if (layout.hasHorizontalScroll()) findings += "Bước 5 $label / $tab cuộn ngang toàn trang"
+                inspectText(step, label)
+                val inspectTab = { tab: String ->
+                    settle(step, "$label / $tab")
+                    inspectText(step, "$label / $tab")
                 }
+                val tabCount = if (label == edgeMenu) inspectEdgeTabs(vi, inspectTab) else layout.inspectApplicationTabs(inspectTab)
+                val required = requiredTabs[label] ?: 0
                 if (application && tabCount == 0) findings += "Bước 3 $label không thấy tab ứng dụng"
+                if (tabCount < required) unchecked += "Bước $step $label mới rà $tabCount/$required tab"
             }
         }
-        val eventsMenu = if (vi) NavBarPage.EVENTS_MENU_VI else NavBarPage.EVENTS_MENU_EN
-        val cameraMenu = if (vi) CameraManagementPage.TITLE_VI else NavBarPage.CAMERA_MANAGEMENT_EN
-        val userMenu = if (vi) NavBarPage.USER_MANAGEMENT_VI else NavBarPage.USER_MANAGEMENT_EN
         val filter = if (vi) FILTER_VI else FILTER_EN
         visit(4, eventsMenu) {
             events.toggleFilters(filter)
@@ -430,7 +465,7 @@ class LanguageContentTest : LanguageTest() {
         }
         for (label in labels) {
             visit(5, label) {
-                if (layout.hasHorizontalScroll()) findings += "Bước 5 $label cuộn ngang toàn trang"
+                inspectText(5, label)
                 if (vi && navBar.sidebarWidth()?.let { kotlin.math.abs(it - SIDEBAR_WIDTH) <= 1 } != true) {
                     findings += "Bước 5 $label sidebar khác 256 px"
                 }
@@ -451,6 +486,19 @@ class LanguageContentTest : LanguageTest() {
             { assertEquals(0, translationWarnings, "Bước 6: không có cảnh báo thiếu khóa dịch") },
             { if (englishNames != null) assertEquals(NavBarPage.MENU_EN, englishNames, "Bước 7: sidebar trở lại đủ 12 mục EN") },
         )
+        if (unchecked.isNotEmpty()) blocked(2, "Chưa rà đủ trang: ${unchecked.joinToString("; ")}")
+    }
+
+    /** Thiết bị Edge có dải tab riêng, mở từng tab theo tên trên sheet. Trả số tab đã mở được và đã rà. */
+    private fun inspectEdgeTabs(vi: Boolean, inspect: (String) -> Unit): Int {
+        val edge = EdgeDevicesPage()
+        val shown = edge.tabLabels()
+        return EdgeDevicesPage.Tab.entries.count { tab ->
+            val label = if (vi) tab.vi else tab.en
+            if (label !in shown) return@count false
+            edge.select(tab)
+            edge.waitForTab(tab, TIMEOUT).also { opened -> if (opened) inspect(label) }
+        }
     }
 
     private fun verifyLoginBrand(step: Int, vi: Boolean) {
@@ -527,10 +575,12 @@ class LanguageContentTest : LanguageTest() {
         private const val SUBTITLE_VI = "Nền tảng giám sát an toàn sinh học & rủi ro"
         private val PLACEHOLDERS_EN = listOf("Enter your username", "Enter your password")
         private val PLACEHOLDERS_VI = listOf("Nhập tên đăng nhập", "Nhập mật khẩu")
+        private const val USER_TABS = 2
+        private const val RATE_POLL_NANOS = 1_000_000_000L
         private const val LOW = "Low"
         private const val LOW_WATCH = 3_000L
-        private val SEVERITIES_EN = listOf("Critical", "High", "Medium", LOW)
-        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Trung bình", "Thấp")
+        private val SEVERITIES_EN = listOf("Critical", "High", "Medium")
+        private val SEVERITIES_VI = listOf("Nghiêm trọng", "Cao", "Trung bình")
         private val STATUSES_VI = setOf(ALL_STATUS_VI, NEW_VI, "Đã giải quyết", "Báo động giả")
         private val DAY = Regex("""(0[1-9]|[12]\d|3[01])/(0[1-9]|1[0-2])/\d{4}""")
         private val CLOCK = Regex("""([01]\d|2[0-3]):[0-5]\d:[0-5]\d""")

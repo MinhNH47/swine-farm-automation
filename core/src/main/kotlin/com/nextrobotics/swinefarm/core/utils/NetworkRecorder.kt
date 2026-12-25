@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.core.utils
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Request
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -33,6 +34,10 @@ class NetworkRecorder {
     private val entries = CopyOnWriteArrayList<Entry>()
     private val topLevelPaths = CopyOnWriteArrayList<String>()
     private val pendingMedia = mutableMapOf<Request, RequestStart>()
+    private val pendingApi = ConcurrentHashMap.newKeySet<Request>()
+
+    @Volatile
+    private var lastApiActivity = System.nanoTime()
 
     var unauthorizedCount = 0
         private set
@@ -46,6 +51,10 @@ class NetworkRecorder {
         page.onRequest { request ->
             val start = RequestStart(request.method(), pathOf(request.url()), request.resourceType())
             if (start.type == "media") pendingMedia[request] = start
+            if (start.type in FETCH_TYPES && start.path.startsWith("/api")) {
+                pendingApi += request
+                lastApiActivity = System.nanoTime()
+            }
             starts += start
         }
         page.onResponse { response ->
@@ -54,14 +63,27 @@ class NetworkRecorder {
                 if (response.headerValues("www-authenticate").any { BASIC.containsMatchIn(it) }) basicChallenge = true
             }
             val request = response.request()
+            finishApi(request)
             pendingMedia.remove(request)?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
             entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType(), dashboardRange(response.url()))
         }
         page.onRequestFailed { request ->
             pendingMedia.remove(request)
+            finishApi(request)
             entries += Entry(request.method(), pathOf(request.url()), -1, request.resourceType())
         }
     }
+
+    private fun finishApi(request: Request) {
+        if (pendingApi.remove(request)) lastApiActivity = System.nanoTime()
+    }
+
+    /**
+     * true khi không còn Fetch/XHR tới `/api` chờ response và đã yên [quietMs] kể từ [sinceNanos].
+     * Kết nối SSE mở sẵn đã có response nên không giữ trạng thái chờ.
+     */
+    fun isApiQuietSince(sinceNanos: Long, quietMs: Number): Boolean =
+        pendingApi.isEmpty() && System.nanoTime() - maxOf(sinceNanos, lastApiActivity) >= quietMs.toLong() * 1_000_000
 
     /** Response có path bắt đầu bằng `/api`. */
     fun apiCalls(): List<Entry> = entries.filter { it.path.startsWith("/api") }
@@ -85,6 +107,7 @@ class NetworkRecorder {
     }
 
     companion object {
+        private val FETCH_TYPES = setOf("fetch", "xhr")
         private val BASIC = Regex("""(?:^|,)\s*Basic(?:\s|$)""", RegexOption.IGNORE_CASE)
         // Only the allowlisted range is safe to retain. Ignore duplicates and unrelated endpoints.
         private fun dashboardRange(url: String): String? {

@@ -231,10 +231,7 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun switchLanguage(code: String, touch: Boolean = false) {
-        val button = languageButton(code)
-        if (touch) button.tap() else button.click()
-    }
+    fun switchLanguage(code: String) = languageButton(code).click()
 
     fun languageStorage(): String? = localStorageItem("cpf_lang")
     fun hasStoredToken(): Boolean = page.evaluate("() => localStorage.getItem('cpf_token') !== null") == true

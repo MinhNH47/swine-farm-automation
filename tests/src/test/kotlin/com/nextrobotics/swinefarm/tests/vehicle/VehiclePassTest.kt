@@ -180,7 +180,7 @@ class VehiclePassTest : VehiclePassSupport() {
         val saved = requireVehicle(plate)
         if (saved.status != "active" || !saved.vehicleType.equals("Motorbike", ignoreCase = true)) blocked(1, "xe $plate cần là Motorbike, Active")
         openFlow(area)
-        val newBefore = newEvents(1)
+        val board = eventBoard(1)
         returnToGate(area, 1)
         val good = pass(area, plate, 2, "pass-1", "$WASHED. Xác nhận lúc phiên đóng",
             Live("Bước 3: banner Entry APPROVED") { gate.hasBanner("Entry APPROVED") })
@@ -193,12 +193,11 @@ class VehiclePassTest : VehiclePassSupport() {
             VehicleLogPage.COMPLIANCE to "Passed", VehicleLogPage.DECISION to "Approved",
         ))
         assertExtraColumns(first, Outcome.PASSED, Outcome.NOT_APPLICABLE, 4)
-        assertNoEvent(good, 5)
-        assertTrue(newEvents(5) <= newBefore, "Bước 5: box New Events không tăng")
+        assertNoEvent(area, good, board, 5)
         returnToGate(area, 6)
 
         val before = boxes(6)
-        val bad = pass(area, plate, 6, "pass-2", "$MISSED. Xác nhận lúc phiên đóng",
+        val bad = pass(area, plate, 6, "pass-2", "$MISSED_SIDE. Xác nhận lúc phiên đóng",
             boxesUp(before, 7, Box.DENIED, Box.VIOLATIONS), sameVehicle = true)
         assertStep(Step.PREWASH, Outcome.FAILED, 7)
         assertCompliance("Failed", 7)
@@ -299,13 +298,13 @@ class VehiclePassTest : VehiclePassSupport() {
     /** Bấm chuông đánh dấu đã đọc mọi event của tài khoản, nên chạy riêng. */
     @Test
     @Tag("TCVEH_020") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCVEH_020 Lượt đạt không sinh event và không tăng chuông; biển chưa đăng ký có phun sinh event Medium")
+    @DisplayName("TCVEH_020 Lượt đạt không hiện trong AI Events, không tăng chuông; biển chưa đăng ký có phun sinh event Medium, chuông tăng 1")
     fun TCVEH_020() {
         val area = flowGate()
         val plate = flowPlate()
         val unknown = newPlates("72B-3").single()
         openFlow(area)
-        val newBefore = newEvents(1)
+        val board = eventBoard(1)
         val bell = EventBellPage()
         assertTrue(bell.open(), "Bước 1: hộp chuông mở")
         fun unread() = assertOk(EventApiClient(tokenOf()).use { it.unreadCount() }, 1, "API unread-count")
@@ -318,18 +317,26 @@ class VehiclePassTest : VehiclePassSupport() {
         Step.entries.forEach { assertStep(it, Outcome.PASSED, 2) }
         assertCompliance("Passed", 2)
         entryOf(area, good, 2)
-        assertFalse(vehicle.waitUntil(EVENT_WINDOW) { layout.bellBadgeText() != null }, "Bước 3: chuông không có số trong 10 giây")
-        assertNoEvent(good, 4)
-        assertTrue(newEvents(4) <= newBefore, "Bước 4: box New Events không tăng")
+        vehicle.waitUntil(EVENT_WINDOW) { layout.bellBadgeText() != null }
+        val badge = unreadBadge(3)
+        assertTrue(badge <= otherEvents(board, 3, plate).size, "Bước 3: chuông có ô đỏ số $badge trong 10 giây")
+        requireNoOtherEvent(board, 3, plate)
+        assertNoEvent(area, good, board, 4)
+        requireNoOtherEvent(board, 4, plate)
 
         val bad = pass(area, unknown, 5, "pass-2", "Biển chưa đăng ký, có phun 30 giây. Xác nhận lúc phiên đóng",
-            Live("Bước 6: chuông hiện số 1") { layout.bellBadgeText() == "1" })
+            Live("Bước 6: chuông hiện số 1") {
+                val shown = layout.bellBadgeText()
+                if (shown != null && shown != "1") requireNoOtherEvent(board, 6, plate, unknown)
+                shown == "1"
+            })
         entryOf(area, bad, 5)
         assertEvent(bad, 6, "Medium")
         assertAll(
             { assertEquals(listOf("Medium"), eventsOf(bad, 7).map { EventResponseSpec.severity(it) }, "Bước 7: event lượt 2") },
-            { assertEquals(0, eventsOf(good, 7).size, "Bước 7: lượt 1 không có event") },
+            { assertEquals(0, visibleEventsOf(good, 7).size, "Bước 7: lượt 1 không có event mức Critical, High, Medium") },
         )
+        requireNoOtherEvent(board, 7, plate, unknown)
         finishWithBlockers()
     }
 

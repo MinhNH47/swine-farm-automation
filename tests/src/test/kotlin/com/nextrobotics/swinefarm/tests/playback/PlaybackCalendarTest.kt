@@ -110,10 +110,10 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
     @Test
     @Tag("TCCPB_010")
     @Tag("EdgeCase")
-    @DisplayName("TCCPB_010 Xác minh thời hạn ngày chọn và điều hướng tháng")
+    @DisplayName("TCCPB_010 Xác minh lịch chỉ cho chọn ngày trong 30 ngày, ngày tương lai và quá hạn mờ, nút chuyển tháng")
     fun TCCPB_010() {
         requireFixture(today.dayOfMonth in 2 until today.lengthOfMonth(), 1,
-            "F253: cần hôm qua và ngày mai trong tháng hiện tại")
+            "chạy từ ngày 2 tới ngày áp chót của tháng để hôm qua và ngày mai cùng tháng hiện tại")
         val retained = today.minusDays(29)
         val expired = today.minusDays(31)
         val tomorrow = today.plusDays(1)
@@ -142,9 +142,10 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         playback.changeMonth(next = true, attemptDisabled = true)
         assertEquals(currentMonth, playback.monthHeading(), "Bước 6: lịch không đổi")
         navigateCalendarTo(retained)
+        assertEquals(retained.format(MONTH_EN), playback.monthHeading(), "Bước 7: lịch ở tháng có ngày còn hạn")
         if (retained.month != today.month) {
             assertTrue(!playback.nextMonthDisabled() && !playback.nextMonthStyle().text.matches(DIM),
-                "Bước 7: nút về tháng hiện tại khả dụng")
+                "Bước 7: nút › không còn mờ ở tháng trước")
         }
         val valid = playback.day(retained)
         assertTrue(!valid.disabled && !valid.style.text.matches(DIM), "Bước 7: D−29 còn hạn")
@@ -156,9 +157,9 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
         playback.selectDay(expired, attemptDisabled = true)
         assertDate(8, retained)
         navigateCalendarTo(today)
+        assertEquals(currentMonth, playback.monthHeading(), "Bước 9: lịch về tháng hiện tại")
         selectDate(9, today)
         assertSelected(today, 9)
-        requireFixture(retained.month != today.month, 7, "D−29 cùng tháng, chưa kiểm được nút về tháng hiện tại")
     }
 
     @Test

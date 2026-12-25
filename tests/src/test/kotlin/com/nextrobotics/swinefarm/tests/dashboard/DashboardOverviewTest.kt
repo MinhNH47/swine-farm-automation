@@ -209,18 +209,21 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Tag("TCDASH_026")
     @Tag("HappyCase")
     @Tag("partial")
-    @DisplayName("TCDASH_026 Uptime Camera Health theo tháng và ngày")
+    @DisplayName("TCDASH_026 Camera Health theo ngày, theo tháng: tỉ lệ trực tuyến và số camera ngoại tuyến ở tooltip, chú thích khớp box và API")
     fun TCDASH_026() {
         val day = duringDay(1)
         openDashboard()
         val labels = monthLabels(day)
         restoreWeekAfter {
-            assertTrue(dashboard.waitUntil { dashboard.chartDates(Panel.HEALTH) == labels }, "Bước 1: Sáu tháng mặc định")
+            dashboard.selectPeriod(DashboardPage.MONTHS)
+            assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.MONTHS && dashboard.chartDates(Panel.HEALTH) == labels },
+                "Bước 1: Chọn ${DashboardPage.MONTHS} phải có 6 nhãn tháng")
             assertTrue(dashboard.lineChart(Panel.HEALTH) && dashboard.healthAxis().let { it.firstOrNull() == "0" && it.lastOrNull() == "100" },
                 "Bước 1: Biểu đồ đường với trục 0–100%")
             val monthly = dashboard.chartTooltip(Panel.HEALTH, labels.lastIndex).joinToString(" ")
             assertTrue(monthly.contains(labels.last()) && UPTIME.containsMatchIn(monthly) && !monthly.contains("NaN"),
                 "Bước 2: Tooltip tháng và uptime")
+            offlineCameras(2, labels.last(), monthly)
             val values = metrics(3)
             val (active, total) = pair(values[0], 3)
             val legend = dashboard.cameraLegend()
@@ -243,6 +246,8 @@ class DashboardOverviewTest : DashboardTestSupport() {
             val tooltip = dashboard.chartTooltip(Panel.HEALTH, index).joinToString(" ")
             val pct = present(UPTIME.find(tooltip)?.groupValues?.get(1), "Bước 5: Thiếu uptime x.x%")
             assertTrue(date in tooltip && pct.toDouble() < 100, "Bước 5: Sai ngày hoặc uptime")
+            val offline = offlineCameras(5, date, tooltip)
+            if (offline.size == 1) assertTrue(offline.single() >= 1, "Bước 5: Số camera có lúc ngoại tuyến phải từ 1 trở lên")
             val times = fixture(6, "SF_DASH_ONLINE_SECONDS", "Số giây online mỗi camera trong ngày, cách nhau dấu phẩy")
                 .split(',').map { it.trim().toInt() }
             if (times.size != total || times.any { it !in 0..86400 }) blocked(6, "Dữ liệu online không hợp lệ")
@@ -380,6 +385,14 @@ class DashboardOverviewTest : DashboardTestSupport() {
         left: com.microsoft.playwright.options.BoundingBox?,
         right: com.microsoft.playwright.options.BoundingBox?,
     ): Boolean = left != null && right != null && leftOf(left, right) && near(left.y, right.y)
+
+    /** Các số còn lại trong tooltip sau khi bỏ mốc và tỉ lệ. Nhiều hơn một số thì cần nhãn EN để biết số nào là camera ngoại tuyến. */
+    private fun offlineCameras(step: Int, mark: String, tooltip: String): List<Int> {
+        val rest = tooltip.replace(Regex(Regex.escape(mark) + """(/\d{4})?"""), "").replace(UPTIME, "")
+        val counts = Regex("""\d+""").findAll(rest).map { it.value.toInt() }.toList()
+        assertTrue(counts.isNotEmpty(), "Bước $step: Tooltip thiếu số camera có lúc ngoại tuyến")
+        return counts
+    }
 
     private fun assertDashboardReload() {
         val selected = dashboard.selectedPeriod()

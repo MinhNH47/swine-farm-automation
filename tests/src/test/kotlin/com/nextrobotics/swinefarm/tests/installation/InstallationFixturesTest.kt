@@ -1,0 +1,55 @@
+package com.nextrobotics.swinefarm.tests.installation
+
+import com.nextrobotics.swinefarm.tests.installation.InstallationFixtures.Service
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class InstallationFixturesTest {
+    @TempDir
+    private lateinit var files: Path
+
+    private fun inventory(farm: String, codes: Collection<String>): Path = Files.writeString(
+        files.resolve("$farm-${codes.size}.json"),
+        codes.joinToString(",", """{"farm":"$farm","edgeDevice":"edge","cameras":[""", "]}") {
+            """{"cpCode":"$it","webId":"$it","name":"$it","zone":"zone","ip":"ip","hardwareDown":false}"""
+        },
+    )
+
+    @Test
+    fun assignmentTables() {
+        val expected = mapOf(
+            "TC1" to mapOf(Service.LPR to 4, Service.WASH to 4, Service.ISOLATION to 2, Service.DISINFECTION to 2,
+                Service.PIG to 2, Service.FACE to 1, Service.MONITORING to 8, Service.PPE to 20),
+            "TC2" to mapOf(Service.LPR to 4, Service.WASH to 4, Service.ISOLATION to 2, Service.DISINFECTION to 2,
+                Service.PIG to 2, Service.FACE to 1, Service.MONITORING to 12, Service.PPE to 28),
+        )
+        val sizes = mapOf("TC1" to listOf(22, 7, 1), "TC2" to listOf(30, 7, 1))
+        for ((farm, counts) in expected) {
+            val table = InstallationFixtures.assignments(farm)
+            assertEquals(counts, table.values.flatten().groupingBy { it }.eachCount(), farm)
+            assertEquals(sizes[farm], listOf("CA", "CI", "FA").map { kind -> table.keys.count { it.startsWith(kind) } }, farm)
+        }
+    }
+
+    @Test
+    fun serviceLabels() {
+        val labels = InstallationFixtures.services("TC1", wash = "W", isolation = "I")
+        assertEquals(setOf("LPR", "W", "I", "Face Monitoring"), labels["CA01"])
+        assertEquals(setOf("I"), labels["CI07"])
+    }
+
+    @Test
+    fun inventoryNeedsEveryCamera() {
+        for ((farm, count) in listOf("TC1" to 30, "TC2" to 38)) {
+            val codes = InstallationFixtures.assignments(farm).keys
+            assertEquals(count, InstallationFixtures.readInventory(inventory(farm, codes), farm).cameras.size)
+            assertThrows(IllegalArgumentException::class.java) {
+                InstallationFixtures.readInventory(inventory(farm, codes.drop(1)), farm)
+            }
+        }
+    }
+}

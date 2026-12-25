@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import java.time.Duration as Elapsed
 
 /**
@@ -233,10 +234,12 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     // ── AI Events ─────────────────────────────────────────────────────────────
 
+    private fun apiEvents(step: Int): List<JsonObject> =
+        EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
+
     /** Event của lượt, tìm theo biển số và mốc giờ. Giả định nội dung event có biển số. */
     protected fun eventsOf(pass: Pass, step: Int): List<JsonObject> =
-        EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
-            .filter { VehicleWhitelistSpec.mentions(it.toString(), pass.plate) && EventResponseSpec.time(it)?.isBefore(pass.since) == false }
+        apiEvents(step).filter { VehicleWhitelistSpec.mentions(it.toString(), pass.plate) && EventResponseSpec.time(it)?.isBefore(pass.since) == false }
 
     protected fun openEvents(step: Int) {
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
@@ -254,16 +257,66 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertEquals(listOf(severity, "New"), listOf(labels?.severity, labels?.status), "Bước $step: mức và Status event")
     }
 
-    /** Chỉ gọi khi lượt đã có trong nhật ký: quan sát hết khoảng chờ rồi mới kết luận không có event. */
-    protected fun assertNoEvent(pass: Pass, step: Int) {
-        val appeared = vehicle.waitUntil(EVENT_WINDOW) { eventsOf(pass, step).isNotEmpty() }
-        assertTrue(!appeared, "Bước $step: lượt đạt của ${pass.plate} không có event")
+    /** Event của lượt được hiện trên web: API có thể trả cả event Low. */
+    protected fun visibleEventsOf(pass: Pass, step: Int): List<JsonObject> =
+        eventsOf(pass, step).filter { EventResponseSpec.severity(it) != EventBoard.LOW }
+
+    /** Mở AI Events rồi đọc tới khi event và 4 box đứng yên 5 giây, vì box có thể đổi sau danh sách. */
+    protected fun eventBoard(step: Int): EventBoard {
+        openEvents(step)
+        var last: EventBoard? = null
+        var changedAt = System.nanoTime()
+        var nextRead = changedAt
+        val settled = events.waitUntil(BOARD_LIMIT) {
+            if (System.nanoTime() < nextRead) return@waitUntil false
+            val board = readBoard(step)
+            nextRead = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            if (board != last) {
+                last = board
+                changedAt = System.nanoTime()
+            }
+            board != null && System.nanoTime() - changedAt >= TimeUnit.MILLISECONDS.toNanos(LIVE_LIMIT)
+        }
+        val board = last ?: blocked(step, "không đọc đủ 4 box ở AI Events")
+        return if (settled) board else blocked(step, "event khác đến liên tục, 4 box ở AI Events không đứng yên")
     }
 
-    /** Số ở box New Events của trang AI Events. */
-    protected fun newEvents(step: Int): Int {
-        openEvents(step)
-        return layout.metricNumber(EventsPage.NEW_EVENTS) ?: blocked(step, "không đọc được box New Events")
+    private fun readBoard(step: Int): EventBoard? {
+        val values = events.summaryValues()
+        val counts = values.take(3).mapNotNull { it.replace(",", "").toIntOrNull() }
+        val rate = events.falsePositiveRate(vietnamese = false) ?: return null
+        val percent = rate.removeSuffix("%").toDoubleOrNull()
+        if (values.size != 4 || counts.size != 3 || (percent == null && rate != DASH)) return null
+        val listed = apiEvents(step)
+        if (listed.any { EventResponseSpec.id(it) == null }) blocked(step, "API events có event không đọc được mã")
+        val closed = EventApiClient(tokenOf()).use { api ->
+            listOf(EventsPage.RESOLVED, EventsPage.FALSE_POSITIVE).map { status ->
+                EventResponseSpec.list(assertOk(api.list(mapOf("status" to status, "limit" to 1)), step, "API events theo $status"))?.total
+            }
+        }
+        return EventBoard(today, listed, events.rows().associate { it.id to it.values.joinToString(" ") }, counts, percent, closed)
+    }
+
+    /** Chỉ gọi khi lượt đã có trong nhật ký: lượt không có event trong danh sách, 4 box không tăng vì lượt này so với [before]. */
+    protected fun assertNoEvent(area: Gate, pass: Pass, before: EventBoard, step: Int) {
+        vehicle.waitUntil(EVENT_WINDOW) { visibleEventsOf(pass, step).isNotEmpty() }
+        val change = before.changeTo(eventBoard(step), pass.plate) { event ->
+            val camera = EventResponseSpec.camera(event)
+            camera == null || camera in area.codes || area.cameras.any { it.name == camera } || EventResponseSpec.zone(event) == area.zone
+        }
+        assertEquals(emptyList<String>(), change.failures, "Bước $step: lượt đạt không hiện trong AI Events và không làm tăng 4 box")
+        change.unclear.forEach { block("Bước $step $it") }
+    }
+
+    /** Camera của các event đến sau [before] mà không phải của các xe [plates]. */
+    protected fun otherEvents(before: EventBoard, step: Int, vararg plates: String): List<String?> =
+        before.arrivals(apiEvents(step)).filter { event -> plates.none { VehicleWhitelistSpec.mentions(event.toString(), it) } }
+            .map(EventResponseSpec::camera)
+
+    /** Số chuông là của cả tài khoản, nên có event khác thì không đo tiếp được. */
+    protected fun requireNoOtherEvent(before: EventBoard, step: Int, vararg plates: String) {
+        val others = otherEvents(before, step, *plates)
+        if (others.isNotEmpty()) blocked(step, "có event khác ở camera $others, cần dev tạm dừng pipeline của các camera khác")
     }
 
     protected fun unreadBadge(step: Int): Int {
@@ -279,13 +332,15 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     }
 
     protected companion object {
-        const val WASHED = "Rửa sơ bộ đạt: phun đủ các góc theo cấu hình"
+        const val WASHED = "Rửa sơ bộ đạt: phun đủ mặt trước, 2 bên, mặt sau"
+        const val MISSED_SIDE = "Rửa sơ bộ bỏ phun 1 bên hông xe, vẫn phun mặt trước, bên còn lại, mặt sau"
         const val MISSED = "Rửa sơ bộ bỏ phun 1 vùng trong: mặt trước, 2 bên, mặt sau, bánh xe"
         const val SPRAYED = "Phun khử trùng 65 giây"
         const val ISOLATED = "Ở khu cách ly 130 giây"
         const val FULL_PASS = "$WASHED; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly"
         const val EVENT_WINDOW = 10_000L
         const val LIVE_LIMIT = 5_000L
+        private const val BOARD_LIMIT = 30_000L
         private const val LATE_WINDOW = 1_000L
         private const val DISINFECTION_CAMERA = 2
         private const val EVENT_LIMIT = 50

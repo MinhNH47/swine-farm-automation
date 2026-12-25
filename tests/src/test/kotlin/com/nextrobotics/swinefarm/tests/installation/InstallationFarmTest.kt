@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.installation
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
@@ -37,7 +36,7 @@ class InstallationFarmTest : InstallationTest() {
     @Test
     @Tag("TCINS_008")
     @Tag("EdgeCase")
-    @DisplayName("TCINS_008 · LAN, camera, AI và video bằng chứng hoạt động khi mất Internet")
+    @DisplayName("TCINS_008 · Web, camera, AI, loa đèn và video bằng chứng tại máy chủ biên vẫn chạy khi trại mất Internet")
     fun TCINS_008() {
         val s = session(farm(1), 1)
         val checkpoints = checkpoints("TCINS_008", 1)
@@ -71,25 +70,32 @@ class InstallationFarmTest : InstallationTest() {
             val token = responseToken(apiLogin(offline, 4), 4)
             val online = onlineTiles(offline, token, fixture.tile, 4)
             cameraWall(offline, 4, knownOnline = fixture.tile, onlineTiles = online)
+            // Yêu cầu quan sát loa, đèn phải tới phòng bảo vệ trước khi tạo event
+            val alarm = request(checkpoints, ALARM, ALARM_NOTE)
             val occurred = confirm(checkpoints, request(checkpoints, EVENT_CREATED), 5)
             assertTrue(offline.browser.sameOrigin(s.origin) && traffic.scriptErrors == 0 &&
                 traffic.consoleErrors == 0 && traffic.failedSameOrigin == 0) {
                 "Bước 5: web ghi nhận lỗi lúc tạo event"
             }
-            val events = events(offline, 6)
-            val row = matchingEvent(events, fixture, occurred, 6, firstOnly = true)
+            val alarmed = confirm(checkpoints, alarm, 6)
+            if (alarmed < occurred) blocked(6, "giờ quan sát loa và đèn trước giờ event, cần quan sát lại")
+            assertTrue(Duration.between(occurred, alarmed) <= ALARM_LIMIT) {
+                "Bước 6: loa và đèn chưa bật trong 5 giây sau event (event ${timestamp(occurred)}, quan sát ${timestamp(alarmed)})"
+            }
+            val events = events(offline, 7)
+            val row = matchingEvent(events, fixture, occurred, 7, firstOnly = true)
             verifyEvidence(events, row, fixture, occurred)
-            assertApiEvent(offline, token, row.id, fixture, occurred, 9)
+            assertApiEvent(offline, token, row.id, fixture, occurred, 10)
         } finally {
             restoredAt = awaitRestoration(checkpoints, INTERNET_RESTORE)
         }
-        if (restoredAt == null) blocked(9, "IT chưa xác nhận thời điểm khôi phục Internet")
+        if (restoredAt == null) blocked(10, "IT chưa xác nhận thời điểm khôi phục Internet")
     }
 
     @Test
     @Tag("TCINS_010")
     @Tag("HappyCase")
-    @DisplayName("TCINS_010 · Hai trại có đúng 29/37 camera, Edge, AI và luồng riêng")
+    @DisplayName("TCINS_010 · Web mỗi trại đủ camera (TC1 30, TC2 38), đúng Edge, đúng AI service, không có camera của trại kia")
     fun TCINS_010() {
         farm(1)
         val tc1 = session(Site.TC1, 1)
@@ -115,9 +121,7 @@ class InstallationFarmTest : InstallationTest() {
         val checkpoints = checkpoints("TCINS_011", 2)
         val fixture = eventFixture(Site.TC2, 6)
         val tc2Only = requireValue(TC2_ONLY_USER, 12)
-        require(inventory2.cameras.any { it.tile() == fixture.tile && it.models.isNotEmpty() }) {
-            "Camera tạo event cần thuộc inventory TC2 và có AI"
-        }
+        require(inventory2.cameras.any { it.tile() == fixture.tile }) { "Camera tạo event cần thuộc inventory TC2" }
         if ((inventory1.cameras + inventory2.cameras).any { it.hardwareDown }) {
             blocked(1, "IT cần xác nhận mọi camera sẵn sàng")
         }
@@ -146,7 +150,7 @@ class InstallationFarmTest : InstallationTest() {
             assertDocument(probe, 6)
             val events2 = events(tc2, 7)
             val row = matchingEvent(events2, fixture, occurred, 7)
-            verifyCameras(tc2, token2, inventory2, inventory2.cameras.size, 8, verifyProvisioning = false)
+            verifyCameras(tc2, token2, inventory2, inventory2.cameras.size, 8)
             assertApiEvent(tc2, token2, row.id, fixture, occurred, 9)
 
             restore = request(checkpoints, EDGE_RESTORE)
@@ -188,26 +192,29 @@ class InstallationFarmTest : InstallationTest() {
 
     private fun auditFarm(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
                           wallStep: Int, apiStep: Int, openStep: Int, submitStep: Int) {
+        val services = InstallationFixtures.services(
+            s.site.name, requireValue(WASH_SERVICE, rowStep), requireValue(ISOLATION_SERVICE, rowStep),
+        )
         login(s, openStep, submitStep)
         val started = System.nanoTime()
         s.menu.clickMenu(NavBarPage.CAMERA_MANAGEMENT_EN, 0, TEN_SECONDS)
-        val total = verifyManagement(s, inventory, countStep, rowStep, started, verifyModels = true)
+        val total = verifyManagement(s, inventory, countStep, rowStep, started, services)
         val broken = inventory.cameras.filter { it.hardwareDown }
         log.info("{}: {} camera đã được IT xác nhận hỏng, miễn kiểm Online và phát hình", s.site, broken.size)
         broken.forEach { log.info("{}: camera CP {} đã xác nhận hỏng", s.site, it.cpCode) }
         cameraWall(s, wallStep, inventory.tiles(), broken.map { it.tile() }.toSet())
         val token = responseToken(apiLogin(s, apiStep), apiStep)
-        verifyCameras(s, token, inventory, total, apiStep)
+        verifyCameras(s, token, inventory, total, apiStep, services)
     }
 
     private fun inventory(site: Site, step: Int): InstallationFixtures.Inventory {
         val path = Path.of(requireValue(site.key("INVENTORY_JSON"), step))
         if (!Files.isRegularFile(path)) blocked(step, "thiếu file inventory CP/Edge/AI của $site")
-        return InstallationFixtures.readInventory(path, site.name, if (site == Site.TC1) 29 else 37)
+        return InstallationFixtures.readInventory(path, site.name)
     }
 
     private fun verifyManagement(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
-                                 started: Long = System.nanoTime(), verifyModels: Boolean = false): Int {
+                                 started: Long = System.nanoTime(), services: Map<String, Set<String>>? = null): Int {
         val cameras = s.browser.onSameTab(::CameraManagementPage)
         val expected = inventory.cameras
         assertTrue(cameras.waitUntil(remaining(started)) {
@@ -225,15 +232,11 @@ class InstallationFarmTest : InstallationTest() {
                 sameAddress(row.address, entry.ip) && edge == inventory.edge && (entry.hardwareDown || status == ONLINE)) {
                 "Bước $rowStep: camera, IP, Zone, Edge hoặc trạng thái sai ở mã CP ${entry.cpCode}"
             }
-            if (verifyModels) {
-                val models = cameras.aiBadges(entry.webId).map { it.label }
-                val aiText = cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)
-                val correct = if (entry.models.isEmpty()) aiText == NO_AI
-                    else models.size == entry.models.size && models.toSet() == entry.models && aiText?.lines()?.none {
-                        it.trim() == NO_AI
-                    } == true
-                assertTrue(correct) {
-                    "Bước $rowStep: gán AI sai ở mã CP ${entry.cpCode}"
+            if (services != null) {
+                assertEquals(services.getValue(entry.cpCode).sorted(), cameras.aiBadges(entry.webId).map { it.label }.sorted(),
+                    "Bước $rowStep: gán AI ở mã CP ${entry.cpCode}")
+                assertTrue(cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)?.lines()?.none { it.trim() == NO_AI } == true) {
+                    "Bước $rowStep: mã CP ${entry.cpCode} đã gán AI nhưng còn nhãn $NO_AI"
                 }
             }
         }
@@ -243,7 +246,7 @@ class InstallationFarmTest : InstallationTest() {
     }
 
     private fun verifyCameras(s: FarmSession, token: String, inventory: InstallationFixtures.Inventory, total: Int, step: Int,
-                              verifyProvisioning: Boolean = true) {
+                              services: Map<String, Set<String>>? = null) {
         val cameras = cameraApi(s, token, step, strictItems = true)
         assertEquals(total, cameras.size, "Bước $step: số items API lệch Total Cameras")
         val expected = inventory.cameras.associateBy { it.webId }
@@ -256,10 +259,9 @@ class InstallationFarmTest : InstallationTest() {
                 (entry.hardwareDown || camera.cameraStatus == "online")) {
                 "Bước $step: dữ liệu camera API sai ở mã CP ${entry.cpCode}"
             }
-            if (verifyProvisioning) {
-                val models = camera.aiModels?.let { if (it == listOf(NO_AI)) emptyList() else it }
+            if (services != null) {
                 assertTrue(camera.ip == entry.ip && camera.edgeDevice == inventory.edge &&
-                    models != null && models.size == entry.models.size && models.toSet() == entry.models &&
+                    camera.aiModels?.sorted() == services.getValue(entry.cpCode).sorted() &&
                     PROVISIONING_FIELDS.all(camera::hasField)) {
                     "Bước $step: schema, IP, Edge hoặc AI sai ở mã CP ${entry.cpCode}"
                 }
@@ -322,17 +324,17 @@ class InstallationFarmTest : InstallationTest() {
     }
 
     private fun verifyEvidence(events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
-        assertTrue(events.viewById(row.id)) { "Bước 7: dòng event đã đổi trước khi mở bằng chứng" }
+        assertTrue(events.viewById(row.id)) { "Bước 8: dòng event đã đổi trước khi mở bằng chứng" }
         val detail = events.onSameTab(::EventDetailPage)
-        assertEquals(row.id, detail.waitForDetail(TEN_SECONDS), "Bước 7: chi tiết đang mở sai event")
-        assertTrue(detail.waitForContent(TEN_SECONDS) && detail.evidenceVisible()) { "Bước 7: thiếu khung bằng chứng" }
+        assertEquals(row.id, detail.waitForDetail(TEN_SECONDS), "Bước 8: chi tiết đang mở sai event")
+        assertTrue(detail.waitForContent(TEN_SECONDS) && detail.evidenceVisible()) { "Bước 8: thiếu khung bằng chứng" }
         val information = detail.details()
-        assertNotNull(information, "Bước 7: thiếu thông tin event")
+        assertNotNull(information, "Bước 8: thiếu thông tin event")
         assertTrue(information.camera == fixture.tile.name &&
             InstallationFixtures.near(InstallationFixtures.uiTime(information.detectedAt), occurred)) {
-            "Bước 7: camera hoặc thời điểm trên trang chi tiết không khớp"
+            "Bước 8: camera hoặc thời điểm trên trang chi tiết không khớp"
         }
-        assertTrue(detail.playAvailable()) { "Bước 8: thiếu nút phát video bằng chứng" }
+        assertTrue(detail.playAvailable()) { "Bước 9: thiếu nút phát video bằng chứng" }
         detail.play()
         var first: Double? = null
         assertTrue(detail.waitUntil(TEN_SECONDS) {
@@ -340,9 +342,9 @@ class InstallationFarmTest : InstallationTest() {
             val prior = first
             if (prior == null) first = time
             prior != null && time > prior
-        }) { "Bước 8: video bằng chứng không giải mã và tiến thời gian" }
+        }) { "Bước 9: video bằng chứng không giải mã và tiến thời gian" }
         assertTrue(detail.videoTimestamp()?.let { InstallationFixtures.near(InstallationFixtures.uiTime(it), occurred) } == true) {
-            "Bước 8: thời gian video bằng chứng không khớp event"
+            "Bước 9: thời gian video bằng chứng không khớp event"
         }
     }
 
@@ -381,8 +383,9 @@ class InstallationFarmTest : InstallationTest() {
         return InstallationCheckpoints(dir, tc)
     }
 
-    private fun request(checkpoints: InstallationCheckpoints, label: String): InstallationCheckpoints.Request =
-        checkpoints.request(label).also { log.info("{} · chờ xác nhận thao tác tại {}", timestamp(), it.label) }
+    private fun request(checkpoints: InstallationCheckpoints, label: String,
+                        details: List<String> = emptyList()): InstallationCheckpoints.Request =
+        checkpoints.request(label, details).also { log.info("{} · chờ xác nhận thao tác tại {}", timestamp(), it.label) }
 
     private fun confirm(checkpoints: InstallationCheckpoints, request: InstallationCheckpoints.Request, step: Int): Instant {
         val instant = checkpoints.await(request) ?: blocked(step, "thiếu giờ xác nhận Dev/IT hoặc QA trong .confirmed")
@@ -418,6 +421,14 @@ class InstallationFarmTest : InstallationTest() {
         private const val INTERNET_DOWN = "internet-down"
         private const val INTERNET_RESTORE = "internet-restore"
         private const val EVENT_CREATED = "event-created"
+        private const val ALARM = "alarm-observed"
+        private val ALARM_NOTE = listOf(
+            "Trước khi có event, loa và đèn ở phòng bảo vệ phải đang tắt.",
+            "Ghi giờ khi cả loa phát và đèn sáng. Quá 5 giây sau event vẫn thiếu loa hoặc đèn thì ghi giờ lúc dừng quan sát.",
+        )
+        private val ALARM_LIMIT: Duration = Duration.ofSeconds(5)
+        private const val WASH_SERVICE = "SF_TCINS_WASH_SERVICE"
+        private const val ISOLATION_SERVICE = "SF_TCINS_ISOLATION_SERVICE"
         private const val EDGE_DOWN = "edge-tc1-down"
         private const val EDGE_RESTORE = "edge-tc1-restore"
         private val EVENT_COLUMNS = setOf("camera", "zone", "event type", "time")

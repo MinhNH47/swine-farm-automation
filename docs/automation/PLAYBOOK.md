@@ -215,3 +215,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - Quan sát History trước khi thao tác ở tab khác. So cùng lúc ID, Stop Time, Diff, Count Status, tổng và số dòng trùng trong cùng document. API có thể chứa sự kiện Low bị ẩn trên UI. Chưa kiểm trên QA.
 - Khi đổi bộ dữ liệu QA bằng checkpoint, đặt yêu cầu khôi phục trong finally trước khi yêu cầu đổi. Dù lỗi giữa chừng vẫn chờ xác nhận restore-snapshot và so lại phiên. Nếu mất xác nhận nối lại camera, giữ lỗi bước trước và báo cần can thiệp. Không cho lỗi hoàn nguyên biến thành Blocked.
 - Chromium với HTML giả giúp kiểm tra cách đọc giao diện khi chưa có QA. Trong XPath, tìm SVG theo local-name() để không bỏ sót phần tử do namespace. Định dạng số phải hợp lệ trước khi bỏ dấu phân cách nghìn. Chạy riêng PigMarkupTest, PigHistorySpecTest và TableFileTest, không chạy toàn bộ tests.pig khi chỉ được kiểm offline.
+
+## AI Events khi đo box · 25/12/2026
+
+- [PB-093] Kiểm "box không tăng vì lượt này" thì không so số trước và sau, vì event của camera khác vẫn đến. Đọc danh sách event, box và tổng Resolved, False Positive khi các số đứng yên 5 giây, trước và sau lượt. Box tăng nhiều hơn số event khác vừa đến là Fail. Không biết event thuộc lượt nào, hoặc box chưa cộng đủ, là Blocked. API có thể trả event Low dù web không hiện, nên lọc Low trước khi kết luận. Phạm vi TCVEH_017, 020, dùng `EventBoard`. Đã kiểm offline, chưa chạy trên web.

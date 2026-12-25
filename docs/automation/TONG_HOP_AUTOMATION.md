@@ -2,6 +2,17 @@
 
 Cập nhật 24/12/2026 · `integration/automation` có **18 module, 477 TC_ID**, dry-run mặc định thu 475 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`), `tcfpz` (`1ffaa52`), `tcfmon` (`990741f`), `tcrole` (`3eb1b51`), `tcpig` (`4934fd8`) và `fix/tcwall-complete23` (`711c061`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
+## Sửa 7 ca theo Testcases ngày 25/12/2026
+
+Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04` · chưa review, chưa tích hợp, chưa chạy web. Tập TC_ID giữ nguyên 477 mã. [Bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md)
+
+|Module|TC_ID|Thay đổi chính|
+|---|---|---|
+|TCINS|008, 010, 011|Thêm bước loa và đèn, 30/38 camera, bảng gán AI đủ mọi mã|
+|TCDASH|026|Chọn "6 months" ở bước 1, tooltip có số camera ngoại tuyến|
+|TCCPB|010|Ngày còn hạn cùng tháng hiện tại là hợp lệ|
+|TCVEH|017, 020|4 box ở AI Events không tăng vì lượt đạt|
+
 ## Camera Wall trên `fix/tcwall-complete23` · 23/12/2026
 
 Đối chiếu Testcases live A227:I243 và Review UI v2 dòng 188. Có **17/17 mã**, gồm 4 ca thêm, 7 ca sửa trực tiếp hoặc qua helper và 6 ca giữ phép kiểm sau rà. Code `7aa896d`, review `5dad464` kết luận **Đạt ở mức code** sau R1–R10. Biên dịch Kotlin offline, kiểm diff, đối chiếu tĩnh tên hàm, tag và DisplayName, cùng secretScan đều đạt. Scan bao phủ quy tắc code và file Git với 0 giá trị mật khẩu cấu hình. Cả 17 ca **Chưa chạy**.
@@ -26,7 +37,7 @@ Nền d8e39fe. Đối chiếu [Testcases A193:I317](https://docs.google.com/spre
 |---|---:|---:|---|---|
 |TCEVT|34/34|1|[82930b5](handoff/EVT22.md) · [c39f1d1](handoff/REVIEW_EVT22.md)|023 nhãn AI và DOM, 027 mới so giờ lớp phủ, 034 cần fixture lưu bằng chứng|
 |TCWALL|13/17|6|[3990df2](handoff/CAM22.md) · [38fd92a](handoff/REVIEW_CAM22.md)|014 cần ngắt và nối lại camera. Chưa có 008–010, 015|
-|TCCPB|13/13|0|3990df2 · 38fd92a|006 đối chứng dấu giờ trong clip. 010 cần chốt F253 khi D−29 cùng tháng vào ngày 30|
+|TCCPB|13/13|0|3990df2 · 38fd92a|006 đối chứng dấu giờ trong clip. 010 đã theo TC mới trên `fix/tc25-ins-dash-cpb-veh`, ngày còn hạn cùng tháng hiện tại là hợp lệ|
 |TCCAM|21/36|13|3990df2 · 38fd92a|015 cần camera thật. Thiếu 010, 013, 016–018, 023–031, 033 gồm kiểm 403 khi xóa và điều kiện thêm camera|
 |TCEDG|25/25|4|[a6f4743](handoff/EDGE22.md) · [846233e](handoff/REVIEW_EDGE22.md)|Kiểm 403, checkpoint và restart trên QA cô lập. 13 là số dịch vụ|
 

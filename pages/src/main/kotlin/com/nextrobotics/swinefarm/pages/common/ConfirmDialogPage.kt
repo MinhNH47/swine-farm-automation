@@ -43,9 +43,6 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
 
     fun layoutFitsHorizontally(): Boolean = panel().evaluate(HORIZONTAL_LAYOUT) == true
 
-    fun controlsCanBePressed(action: String): Boolean =
-        actionButton(action).isEnabled && cancelButton().isEnabled && controlsAreReachable(action)
-
     fun coversPage(): Boolean {
         val layer = backdrop()
         if (!layer.isVisible || !colorOf(layer, "background-color").let { it.a > 0 && it.isDark }) return false
@@ -124,17 +121,6 @@ class ConfirmDialogPage(private val title: String? = null) : BasePage() {
         }
         return shown
     }
-
-    private fun controlsAreReachable(action: String): Boolean =
-        listOf(cancelButton(), actionButton(action)).all { button ->
-            button.scrollIntoViewIfNeeded()
-            button.evaluate(
-                """e => {
-                    const b=e.getBoundingClientRect(), x=b.left+b.width/2, y=b.top+b.height/2, hit=document.elementFromPoint(x,y);
-                    return b.width>0 && b.height>0 && x>=0 && x<innerWidth && y>=0 && y<innerHeight && (e===hit || e.contains(hit));
-                }""",
-            ) == true
-        }
 
     private fun panel(): Locator {
         val name = Page.GetByRoleOptions().apply { title?.let { setName(it).setExact(true) } }

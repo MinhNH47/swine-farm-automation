@@ -46,8 +46,8 @@ abstract class NavScenarioTest : AppTest() {
             "Bước $step: AI Events có dòng của event thuộc lượt chạy")
     }
 
-    protected fun readEventList(step: Int, limit: Int = 50, token: String = browserToken()): ApiResult {
-        val response = EventApiClient(token).use { it.list(limit) }
+    protected fun readEventList(step: Int): ApiResult {
+        val response = EventApiClient(browserToken()).use { it.list(EVENT_LIMIT) }
         assertEquals(200, response.status, "Bước $step: GET /api/events trả HTTP 200")
         return response
     }
@@ -68,8 +68,7 @@ abstract class NavScenarioTest : AppTest() {
 
     companion object {
         protected const val ROUTE_TIMEOUT_MS = 10_000L
-        protected const val EVENTS_TITLE = "AI Event Inbox"
-        protected const val EVENTS_TITLE_VI = "Hộp thư sự kiện AI"
+        private const val EVENT_LIMIT = 50
         private const val TOKEN_KEY = "cpf_token"
     }
 }

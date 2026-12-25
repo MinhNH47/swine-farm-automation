@@ -1,6 +1,6 @@
 # Review TC25_INS_DASH_CPB_VEH
 
-Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận: **Cần sửa** (R1, R2)
+Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (R1, R2) · Kết luận lượt 2: **Đạt ở mức code**, xem cuối file
 
 Phạm vi: TCINS_008, 010, 011, TCDASH_026, TCCPB_010, TCVEH_017, 020. Đọc live Testcases A–I, cột A khớp dòng 36, 38, 39, 167, 247, 450, 453. Đọc thêm cột G của các ca dùng chung lời nhắn `WASHED`, và TCEVT_001, 003 để biết cách đếm 4 box.
 
@@ -74,3 +74,68 @@ Chưa có lượt chạy trên web nên không có TC lỗi để phân loại.
 2. Sửa R2: ở TCVEH_020, event tại khu vực đang phát lượt là Fail. Thêm bài offline.
 3. R3, R4 nên sửa cùng lượt. R5 để khi làm TCVEH_015.
 4. Chạy lại biên dịch, bài offline, dry-run và secretScan, rồi gửi hash mới.
+
+# Lượt 2
+
+Commit: code `1a8306e`, tài liệu `e11f5a0`, `9e1f33b` · So với `04a964b` · Ngày: 25/12/2026 · Kết luận: **Đạt ở mức code**
+
+Đọc lại live A–I: TCINS_008 dòng 36, TCINS_010 dòng 38, TCVEH_015 dòng 448, TCVEH_017 dòng 450, TCVEH_020 dòng 453. Cột A khớp.
+
+## Kết quả chạy
+
+Không chạy trên web. 7 TC và TCVEH_015 **Chưa chạy**.
+
+| Kiểm | Kết quả |
+|---|---|
+| Biên dịch lại `:tests:compileTestKotlin` | Đạt, không có cảnh báo |
+| Bài offline: AlarmReportTest 6, EventBoardTest 9, InstallationFixturesTest 3, ZoneGeometryTest 3, MonitoringOfflineTest 4, TableFileTest 3, PigHistorySpecTest 7, SecretCaseMatchingTest 3 | 38/38 đạt |
+| Dry-run 7 TC và TCVEH_015 | Đủ 8, mỗi mã một lần |
+| Dry-run toàn dự án | 516 bài, 475 TC_ID, không trùng |
+| Tập TC_ID trong code so với `3df209b` | Giống hệt |
+| `git diff --check 3df209b..9e1f33b` | Đạt |
+| `:tests:secretScan`, 4 khóa | Đạt |
+
+## Các lỗi lượt 1
+
+| Mã | Kết quả | Bằng chứng |
+|---|---|---|
+| R1 | Đã sửa | Gọi thẳng `AlarmReport` với từng dạng tệp, xem bảng dưới. Loa hoặc đèn hỏng không còn ra Đạt |
+| R2 | Đã sửa | Event Critical, High, Medium ở khu vực, không ghi biển số, giờ từ lúc phát: tính là của lượt, bước 3, 4 Fail. Event ở camera ngoài khu vực: Blocked, và chỉ dừng sau khi đã xét event của lượt. Bước 7 loại event có biển số lượt 2 trước khi xét phần còn lại nên không Fail sai |
+| R3 | Đã sửa | Đúng loại event và nhật ký khu vực chỉ có lượt này thì Fail. Thiếu `SF_TCVEH_EVENT_TYPES`, sai loại, hoặc có lượt khác thì ghi blocker, ca chạy tiếp tới bước 10. TC chưa có Pre-condition dừng camera khác, việc thêm đang chờ chốt, không tính là lỗi |
+| R4 | Đã sửa cho bước 1, 2 | Thiếu tên AI service vẫn kiểm tổng số, mã camera, IP, Zone, Edge, trạng thái và nhãn "No AI" rồi mới Blocked. Lỗi ở các phần đó ném ra trước nên không bị che. Phần còn lại xem R7 |
+| R5 | Đã sửa | Lời nhắn "bỏ phun mặt sau xe, vẫn phun mặt trước, 2 bên" khớp cột G. Không còn nơi gọi `MISSED` |
+
+Các dạng tệp `alarm-observed.confirmed` đã thử:
+
+| Dạng | Kết quả |
+|---|---|
+| `khong-bat` ở một hoặc cả hai dòng | Fail |
+| Muộn 5,4 giây, 6 giây | Fail |
+| Đúng 5 giây | Đạt |
+| Thiếu dòng, trùng dòng, dùng dấu hai chấm, chỉ ghi giờ không có ngày | Chờ tiếp, hết 10 phút thì Blocked |
+| Giờ dạng `Z` hoặc múi giờ khác, quy đổi đúng | So đúng theo thời điểm |
+| Không ghi múi giờ | Hiểu là giờ Việt Nam |
+| Giờ trước event | Blocked. Nếu thiết bị còn lại không bật thì Fail |
+| BOM UTF-8, CRLF, dòng trống cuối | Đọc đúng |
+| UTF-16 | Không đọc được, chờ rồi Blocked |
+| Tệp của lượt chạy trước | Không bị đọc, mỗi lượt có thư mục riêng |
+
+## Còn lại, mức Thấp, không chặn
+
+| Mã | Loại | file:dòng | Mô tả | Đề xuất |
+|---|---|---|---|---|
+| R6 | Luồng, lỗi mới | `AlarmReport.kt` `parse`, `InstallationFarmTest.kt` TCINS_008 bước 6 | Người quan sát ghi "không bật" có dấu thì tệp bị coi là chưa đủ. Chờ 10 phút rồi Blocked với lý do "thiếu kết quả", trong khi loa hỏng thật. Không ra Đạt sai. | Nhận thêm "không bật", "khong bat". Khi tệp có nội dung mà sai dạng thì ghi log ngay để người quan sát sửa |
+| R7 | Luồng, phần còn của R4 | `InstallationFarmTest.kt` `auditFarm`, TCINS_010 | Thiếu tên AI service thì dừng ở bước 2 của TC1, nên chưa kiểm được 38 camera của TC2 ở bước 7 và Camera Wall của cả hai trại. | Có thể hoãn Blocked tới cuối ca. Có đủ tên thì không ảnh hưởng |
+
+## Ngoài phạm vi, có sẵn
+
+- TCVEH_018 bước 5 (dòng 451): TC ghi "Denied Entries" tăng 1, "Unknown Plates" không tăng. `VehiclePassTest.TCVEH_018` đang đòi "Unknown Plates" tăng 1 và không kiểm "Denied Entries", nên web đúng TC sẽ bị Fail sai. Cần sửa ở lượt làm TCVEH_018.
+- TCVEH_020 bước 6 và các ca dùng `assertEvent` cần event có biển số. TC yêu cầu tìm event theo biển số nên giữ nguyên.
+
+## Hồi quy
+
+Bảng gán camera, 30/38, TCINS_011, TCDASH_026, TCCPB_010, lời nhắn `WASHED`, phép tính 4 box, tỉ lệ báo động giả và qua 00:00 không đổi so với lượt 1. Phần thêm mới không có tên người, mã yêu cầu, URL, IP, mật khẩu hay token, không có code chết. `SF_TCVEH_EVENT_TYPES` trong `.env.example` để trống.
+
+## Việc tiếp theo
+
+Có thể tích hợp. R6, R7 sửa khi thuận tiện. TCVEH_018 cần đưa vào danh sách sửa của module xe. Sau khi có môi trường, chạy 8 ca trên web rồi mới kết luận Pass.

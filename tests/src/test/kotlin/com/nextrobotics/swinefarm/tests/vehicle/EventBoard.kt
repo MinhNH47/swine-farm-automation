@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import java.time.LocalDate
 
@@ -28,13 +27,13 @@ data class EventBoard(
     fun arrivals(current: List<JsonObject>): List<JsonObject> =
         current.filter { EventResponseSpec.id(it) !in ids && EventResponseSpec.severity(it) != LOW }
 
-    fun changeTo(later: EventBoard, plate: String, sameArea: (JsonObject) -> Boolean): Change {
+    fun changeTo(later: EventBoard, scope: PassScope): Change {
         val failures = mutableListOf<String>()
         val unclear = mutableListOf<String>()
-        val (own, others) = arrivals(later.events).partition { VehicleWhitelistSpec.mentions(it.toString(), plate) }
-        val shown = later.rows.filter { (id, text) -> id !in ids && VehicleWhitelistSpec.mentions(text, plate) }.keys
+        val (own, others) = arrivals(later.events).partition(scope::owns)
+        val shown = later.rows.filter { (id, text) -> id !in ids && scope.names(text) }.keys
         val found = own.mapNotNull(EventResponseSpec::id).toSet() + shown
-        if (found.isNotEmpty()) failures += "có event của lượt $plate: $found"
+        if (found.isNotEmpty()) failures += "có event của lượt: $found"
         when {
             later.day != day -> unclear += "qua 00:00 trong lúc chạy nên box đã đếm lại"
             later.events.isNotEmpty() && later.events.none { EventResponseSpec.id(it) in ids } && events.isNotEmpty() ->
@@ -42,7 +41,7 @@ data class EventBoard(
             others.any { EventResponseSpec.time(it) == null } -> unclear += "có event khác không đọc được giờ"
             else -> compareBoxes(later, others, failures, unclear)
         }
-        if (others.any(sameArea)) unclear += "có event ở camera của khu vực nhưng không ghi biển số, chưa rõ của lượt nào"
+        others.mapNotNull(scope::doubtOf).distinct().forEach { unclear += "có event chưa rõ của lượt nào: $it" }
         return Change(failures, unclear)
     }
 
@@ -62,7 +61,7 @@ data class EventBoard(
     }
 
     companion object {
-        const val LOW = "Low"
+        private const val LOW = "Low"
         private const val MEDIUM = "Medium"
         private val URGENT = setOf("Critical", "High")
         private val BOXES = listOf("sự kiện hôm nay", "Critical và High", "Medium")

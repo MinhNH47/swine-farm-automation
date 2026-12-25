@@ -4,7 +4,7 @@ Cập nhật 24/12/2026 · `integration/automation` có **18 module, 477 TC_ID**
 
 ## Sửa 7 ca theo Testcases ngày 25/12/2026
 
-Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04` · chưa review, chưa tích hợp, chưa chạy web. Tập TC_ID giữ nguyên 477 mã. [Bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md)
+Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04`, `1a8306e` · review lượt 1 Cần sửa, đã sửa R1–R5, chờ lượt 2 · chưa tích hợp, chưa chạy web. Tập TC_ID giữ nguyên 477 mã. [Bàn giao](handoff/TC25_INS_DASH_CPB_VEH.md)
 
 |Module|TC_ID|Thay đổi chính|
 |---|---|---|

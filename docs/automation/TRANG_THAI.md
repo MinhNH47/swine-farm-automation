@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
+
 25/12/2026 · Gộp `fix/tclog-tc25` 4385764 (review `919a855`), `fix/tcuxui-tc25` fa64091 (review `a9669ac`), `fix/tc25-ins-dash-cpb-veh` 2214c2a (review `9e65d72`) và `fix/tclang-tc25` 7d7dbee (review `5276b55`) vào `integration/automation`, tổng 18 module, 465 TC_ID. Cả bốn review Đạt ở mức code. Compile, dry-run 515 bài (460 ca có TC_ID, 5 ca TCLOG gắn `manual`), 55 bài offline và secretScan đạt trên bản gộp, chưa chạy web. Các dòng "chưa tích hợp", "chờ review" của bốn nhánh này ở dưới là trạng thái trước khi gộp.
 
 25/12/2026 · `fix/tclog-tc25` từ `1486aaa`, code `a1ca661`. 30/34 TC TCLOG có code theo sheet mốc 16:30 ngày 25/12: sửa 003, 004, 025, 026, 031, cập nhật DisplayName 5 ca, thêm 033, 034 (`partial`, `manual`). 027–030 nay là ca MFA, đã xóa code mobile cũ, chờ BA và dev. Đã xử lý R1–R4 của review lượt 1. Compile, 25 bài offline, dry-run 495 bài (470 TC_ID) và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. Xem [TCLOG_TC25](handoff/TCLOG_TC25.md).
@@ -197,6 +199,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `MobileUxUiTest`, `NavBarPage.missingMobileSidebarControls`, `openMobileMenu`, `selectMobileMenu`, `scrollToMobileAccount`, `LayoutPage.metricsFit`, `addUserDisabled`, `tryAddUser`, `BellPanel.footerVisible`, `CameraManagementPage.firstCamera`, `cancelStyle` (xóa 25/12/2026) | — | Sheet bỏ 6 ca mobile của TCUXUI và hộp xóa camera ở TCUXUI_027. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
+| `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

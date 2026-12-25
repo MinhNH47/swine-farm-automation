@@ -333,9 +333,9 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     }
 
     protected companion object {
-        const val WASHED = "Rửa sơ bộ đạt: phun đủ mặt trước, 2 bên, mặt sau"
-        const val MISSED_SIDE = "Rửa sơ bộ bỏ phun 1 bên hông xe, vẫn phun mặt trước, bên còn lại, mặt sau"
-        const val MISSED_BACK = "Rửa sơ bộ bỏ phun mặt sau xe, vẫn phun mặt trước, 2 bên"
+        /** Mỗi lượt có 1 kết quả rửa sơ bộ chung cho cả xe. */
+        const val WASHED = "Rửa sơ bộ đạt (tuân thủ rửa xung quanh xe)"
+        const val NOT_WASHED = "Rửa sơ bộ không đạt (không tuân thủ rửa xung quanh xe)"
         const val SPRAYED = "Phun khử trùng 65 giây"
         const val ISOLATED = "Ở khu cách ly 130 giây"
         const val OTHERS_STOPPED = "Trong lúc chạy TC, tạm dừng pipeline AI của các camera khác"

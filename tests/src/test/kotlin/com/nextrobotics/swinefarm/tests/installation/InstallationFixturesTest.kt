@@ -2,7 +2,9 @@ package com.nextrobotics.swinefarm.tests.installation
 
 import com.nextrobotics.swinefarm.tests.installation.InstallationFixtures.Service
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -38,8 +40,19 @@ class InstallationFixturesTest {
     @Test
     fun serviceLabels() {
         val labels = InstallationFixtures.services("TC1", wash = "W", isolation = "I")
-        assertEquals(setOf("LPR", "W", "I", "Face Monitoring"), labels["CA01"])
-        assertEquals(setOf("I"), labels["CI07"])
+        assertEquals(listOf("LPR", "W", "I", "Face Monitoring"), labels["CA01"])
+        assertEquals(listOf("I"), labels["CI07"])
+    }
+
+    @Test
+    fun unknownNamesStillCheckTheRest() {
+        val named = InstallationFixtures.services("TC1", wash = "W", isolation = "I").getValue("CA01")
+        assertTrue(InstallationFixtures.sameServices(named, listOf("Face Monitoring", "I", "W", "LPR")))
+        assertFalse(InstallationFixtures.sameServices(named, listOf("Face Monitoring", "I", "X", "LPR")))
+        val unnamed = InstallationFixtures.services("TC1", wash = null, isolation = null).getValue("CA01")
+        assertTrue(InstallationFixtures.sameServices(unnamed, listOf("LPR", "X", "Y", "Face Monitoring")))
+        listOf(listOf("LPR", "X", "Face Monitoring"), listOf("X", "Y", "Z", "Face Monitoring"), listOf("LPR", "X", "X", "Face Monitoring"))
+            .forEach { assertFalse(InstallationFixtures.sameServices(unnamed, it), it.toString()) }
     }
 
     @Test

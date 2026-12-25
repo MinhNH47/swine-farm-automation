@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.installation
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.nio.file.Files
+import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 
@@ -34,19 +35,27 @@ internal class AlarmReport private constructor(private val times: Map<String, In
             "$LIGHT = <giờ đèn sáng> hoặc $LIGHT = $OFF",
         )
 
-        /** null khi chưa có tệp, tệp chưa ghi đủ kết quả của cả loa và đèn, hoặc giờ còn ở tương lai. */
-        fun read(request: InstallationCheckpoints.Request): AlarmReport? =
-            runCatching { Files.readString(request.confirmed) }.getOrNull()?.let(::parse)
+        /** null khi chưa có kết quả dùng được; tệp có nội dung mà sai dạng thì gửi nội dung cho [rejected]. */
+        fun read(request: InstallationCheckpoints.Request, rejected: (String) -> Unit = {}): AlarmReport? {
+            // Đọc byte để tệp lưu sai mã hóa vẫn báo được là sai dạng
+            val text = runCatching { String(Files.readAllBytes(request.confirmed)) }.getOrNull()?.takeIf(String::isNotBlank) ?: return null
+            return parse(text) ?: null.also { rejected(text) }
+        }
 
+        /** null khi thiếu kết quả của loa hoặc đèn, sai dạng, hoặc giờ còn ở tương lai. */
         fun parse(text: String): AlarmReport? {
             val lines = text.removePrefix("\uFEFF").lines().map(String::trim).filter(String::isNotEmpty).map { line ->
-                line.substringBefore('=').trim().lowercase() to line.substringAfter('=', "").trim()
+                plain(line.substringBefore('=')) to line.substringAfter('=', "").trim()
             }
             if (lines.map { it.first }.sorted() != listOf(SPEAKER, LIGHT).sorted()) return null
             return AlarmReport(lines.associate { (device, value) ->
-                device to if (value.equals(OFF, ignoreCase = true)) null
+                device to if (plain(value) == OFF) null
                     else TimeText.parseInstant(value)?.takeIf { it <= Instant.now() } ?: return null
             })
         }
+
+        /** "Không bật", "khong bat" và "khong-bat" là một, dù dấu gõ dựng sẵn hay tổ hợp. */
+        private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").lowercase().replace('đ', 'd').trim().replace(Regex("[\\s-]+"), "-")
     }
 }

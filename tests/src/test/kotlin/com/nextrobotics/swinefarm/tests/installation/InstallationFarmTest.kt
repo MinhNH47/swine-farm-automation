@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.ServerCheck
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.InstallationPage
@@ -77,8 +78,14 @@ class InstallationFarmTest : InstallationTest() {
                 traffic.consoleErrors == 0 && traffic.failedSameOrigin == 0) {
                 "Bước 5: web ghi nhận lỗi lúc tạo event"
             }
-            offline.browser.waitUntil(ALARM_TIMEOUT) { AlarmReport.read(alarm) != null }
-            val report = AlarmReport.read(alarm) ?: blocked(6, "thiếu kết quả quan sát loa và đèn trong .confirmed")
+            var rejected = ""
+            offline.browser.waitUntil(ALARM_TIMEOUT) {
+                AlarmReport.read(alarm) { text ->
+                    if (text != rejected) log.warn("{}.confirmed sai dạng hoặc giờ ở tương lai, ghi lại theo hướng dẫn trong tệp ready", alarm.label)
+                    rejected = text
+                } != null
+            }
+            val report = AlarmReport.read(alarm) ?: blocked(6, "thiếu kết quả quan sát loa và đèn đúng dạng trong .confirmed")
             assertEquals(emptyList<String>(), report.failures(occurred),
                 "Bước 6: loa phát và đèn sáng trong 5 giây sau event lúc ${timestamp(occurred)}")
             val early = report.early(occurred)
@@ -106,6 +113,8 @@ class InstallationFarmTest : InstallationTest() {
         val inventory2 = inventory(Site.TC2, 8)
         auditFarm(tc1, inventory1, 1, 2, 3, 4, 1, 1)
         auditFarm(tc2, inventory2, 7, 8, 9, 10, 5, 6)
+        val missing = listOf(WASH_SERVICE, ISOLATION_SERVICE).filter { EnvConfig.optional(it) == null }
+        if (missing.isNotEmpty()) blocked(2, "thiếu ${missing.joinToString()}, mới kiểm được số AI service và các tên đã biết của hai trại")
     }
 
     @Test
@@ -193,16 +202,11 @@ class InstallationFarmTest : InstallationTest() {
 
     private fun auditFarm(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
                           wallStep: Int, apiStep: Int, openStep: Int, submitStep: Int) {
-        // Chỉ đọc tên AI service khi cần so, để phần còn lại của Camera Management vẫn kiểm được khi chưa có tên
-        val services by lazy {
-            InstallationFixtures.services(
-                s.site.name, requireValue(WASH_SERVICE, rowStep), requireValue(ISOLATION_SERVICE, rowStep),
-            )
-        }
+        val services = InstallationFixtures.services(s.site.name, EnvConfig.optional(WASH_SERVICE), EnvConfig.optional(ISOLATION_SERVICE))
         login(s, openStep, submitStep)
         val started = System.nanoTime()
         s.menu.clickMenu(NavBarPage.CAMERA_MANAGEMENT_EN, 0, TEN_SECONDS)
-        val total = verifyManagement(s, inventory, countStep, rowStep, started) { services }
+        val total = verifyManagement(s, inventory, countStep, rowStep, started, services)
         val broken = inventory.cameras.filter { it.hardwareDown }
         log.info("{}: {} camera đã được IT xác nhận hỏng, miễn kiểm Online và phát hình", s.site, broken.size)
         broken.forEach { log.info("{}: camera CP {} đã xác nhận hỏng", s.site, it.cpCode) }
@@ -218,7 +222,7 @@ class InstallationFarmTest : InstallationTest() {
     }
 
     private fun verifyManagement(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
-                                 started: Long = System.nanoTime(), services: (() -> Map<String, Set<String>>)? = null): Int {
+                                 started: Long = System.nanoTime(), services: Map<String, List<String?>>? = null): Int {
         val cameras = s.browser.onSameTab(::CameraManagementPage)
         val expected = inventory.cameras
         assertTrue(cameras.waitUntil(remaining(started)) {
@@ -236,16 +240,14 @@ class InstallationFarmTest : InstallationTest() {
                 sameAddress(row.address, entry.ip) && edge == inventory.edge && (entry.hardwareDown || status == ONLINE)) {
                 "Bước $rowStep: camera, IP, Zone, Edge hoặc trạng thái sai ở mã CP ${entry.cpCode}"
             }
-        }
-        if (services != null) for (entry in expected) {
-            assertTrue(cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)?.lines()?.none { it.trim() == NO_AI } == true) {
-                "Bước $rowStep: mã CP ${entry.cpCode} đã gán AI nhưng còn nhãn $NO_AI"
-            }
-        }
-        services?.invoke()?.let { table ->
-            for (entry in expected) {
-                assertEquals(table.getValue(entry.cpCode).sorted(), cameras.aiBadges(entry.webId).map { it.label }.sorted(),
-                    "Bước $rowStep: gán AI ở mã CP ${entry.cpCode}")
+            if (services != null) {
+                assertTrue(cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)?.lines()?.none { it.trim() == NO_AI } == true) {
+                    "Bước $rowStep: mã CP ${entry.cpCode} đã gán AI nhưng còn nhãn $NO_AI"
+                }
+                val labels = cameras.aiBadges(entry.webId).map { it.label }
+                assertTrue(InstallationFixtures.sameServices(services.getValue(entry.cpCode), labels)) {
+                    "Bước $rowStep: gán AI ở mã CP ${entry.cpCode} cần ${services.getValue(entry.cpCode)}, đang là $labels"
+                }
             }
         }
         val observed = cameras.total()
@@ -254,7 +256,7 @@ class InstallationFarmTest : InstallationTest() {
     }
 
     private fun verifyCameras(s: FarmSession, token: String, inventory: InstallationFixtures.Inventory, total: Int, step: Int,
-                              services: Map<String, Set<String>>? = null) {
+                              services: Map<String, List<String?>>? = null) {
         val cameras = cameraApi(s, token, step, strictItems = true)
         assertEquals(total, cameras.size, "Bước $step: số items API lệch Total Cameras")
         val expected = inventory.cameras.associateBy { it.webId }
@@ -269,7 +271,7 @@ class InstallationFarmTest : InstallationTest() {
             }
             if (services != null) {
                 assertTrue(camera.ip == entry.ip && camera.edgeDevice == inventory.edge &&
-                    camera.aiModels?.sorted() == services.getValue(entry.cpCode).sorted() &&
+                    InstallationFixtures.sameServices(services.getValue(entry.cpCode), camera.aiModels.orEmpty()) &&
                     PROVISIONING_FIELDS.all(camera::hasField)) {
                     "Bước $step: schema, IP, Edge hoặc AI sai ở mã CP ${entry.cpCode}"
                 }

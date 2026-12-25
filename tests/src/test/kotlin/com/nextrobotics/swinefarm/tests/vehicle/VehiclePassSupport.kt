@@ -257,16 +257,8 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertEquals(listOf(severity, "New"), listOf(labels?.severity, labels?.status), "Bước $step: mức và Status event")
     }
 
-    /** Event ở khu vực từ lúc phát lượt là của lượt [pass], dù không ghi biển số. [doubt] xem [PassScope]. */
-    protected fun scopeOf(area: Gate, pass: Pass, doubt: (JsonObject) -> String? = { null }) =
-        PassScope(pass.plate, pass.since, area.codes.toSet() + area.cameras.mapNotNull { it.name }, area.zone, doubt)
-
-    /** Dùng khi TC không dừng camera khác: event không ghi biển số phải đối chiếu loại event và nhật ký của khu vực. */
-    protected fun scopeAmongOthers(area: Gate, pass: Pass, step: Int): PassScope = scopeOf(area, pass) { event ->
-        val passes = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT, area.areaId) }, step, "API nhật ký"))
-            .filter { it.time?.isBefore(pass.since) != true }.map { it.plate }
-        PassScope.doubtWithoutPlate(event, EnvConfig.optional(PassScope.EVENT_TYPES)?.split('|')?.map(String::trim), passes, pass.plate)
-    }
+    protected fun scopeOf(area: Gate, pass: Pass) =
+        PassScope(pass.plate, pass.since, area.codes.toSet() + area.cameras.mapNotNull { it.name }, area.zone)
 
     /** Event mức Critical, High, Medium đến sau [before] và là của lượt. */
     protected fun ownEvents(before: EventBoard, scope: PassScope, step: Int): List<JsonObject> =
@@ -317,16 +309,15 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         change.unclear.forEach { block("Bước $step $it") }
     }
 
-    /** Camera của các event đến sau [before] mà không phải của lượt, cũng không ghi biển số [nextPlate] của lượt sau. */
-    protected fun otherEvents(before: EventBoard, scope: PassScope, step: Int, nextPlate: String? = null): List<String?> =
+    /** Event đến sau [before] mà không phải của lượt, cũng không ghi biển số [nextPlate] của lượt sau. */
+    protected fun otherEvents(before: EventBoard, scope: PassScope, step: Int, nextPlate: String? = null): List<JsonObject> =
         before.arrivals(apiEvents(step))
             .filterNot { scope.owns(it) || (nextPlate != null && VehicleWhitelistSpec.mentions(it.toString(), nextPlate)) }
-            .map(EventResponseSpec::camera)
 
     /** Số chuông là của cả tài khoản, nên có event ngoài lượt thì không đo tiếp được. */
     protected fun requireNoOtherEvent(before: EventBoard, scope: PassScope, step: Int, nextPlate: String? = null) {
         val others = otherEvents(before, scope, step, nextPlate)
-        if (others.isNotEmpty()) blocked(step, "có event không phải của lượt ở camera $others, cần dev tạm dừng pipeline của các camera khác")
+        if (others.isNotEmpty()) blocked(step, EventBoard.otherEventNote(others))
     }
 
     protected fun unreadBadge(step: Int): Int {
@@ -347,6 +338,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         const val MISSED_BACK = "Rửa sơ bộ bỏ phun mặt sau xe, vẫn phun mặt trước, 2 bên"
         const val SPRAYED = "Phun khử trùng 65 giây"
         const val ISOLATED = "Ở khu cách ly 130 giây"
+        const val OTHERS_STOPPED = "Trong lúc chạy TC, tạm dừng pipeline AI của các camera khác"
         const val FULL_PASS = "$WASHED; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly"
         const val EVENT_WINDOW = 10_000L
         const val LIVE_LIMIT = 5_000L

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * Trang AI Events tại một thời điểm. So hai lần đọc để biết box tăng vì lượt xe đang kiểm hay vì event khác.
@@ -41,7 +42,7 @@ data class EventBoard(
             others.any { EventResponseSpec.time(it) == null } -> unclear += "có event khác không đọc được giờ"
             else -> compareBoxes(later, others, failures, unclear)
         }
-        others.mapNotNull(scope::doubtOf).distinct().forEach { unclear += "có event chưa rõ của lượt nào: $it" }
+        if (others.isNotEmpty()) unclear += otherEventNote(others)
         return Change(failures, unclear)
     }
 
@@ -65,5 +66,11 @@ data class EventBoard(
         private const val MEDIUM = "Medium"
         private val URGENT = setOf("Critical", "High")
         private val BOXES = listOf("sự kiện hôm nay", "Critical và High", "Medium")
+        private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
+
+        /** Lý do Blocked khi có [events] không phải của lượt. */
+        fun otherEventNote(events: List<JsonObject>): String = "có event không phải của lượt ở camera " + events.joinToString {
+            "${EventResponseSpec.camera(it)} lúc ${EventResponseSpec.time(it)?.atZone(TimeText.VN_ZONE)?.format(CLOCK)}"
+        } + ", cần dev tạm dừng pipeline của các camera khác"
     }
 }

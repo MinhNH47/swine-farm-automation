@@ -182,7 +182,7 @@ class VehiclePassTest : VehiclePassSupport() {
         openFlow(area)
         val board = eventBoard(1)
         returnToGate(area, 1)
-        val good = pass(area, plate, 2, "pass-1", "$WASHED. Xác nhận lúc phiên đóng",
+        val good = pass(area, plate, 2, "pass-1", "$OTHERS_STOPPED. $WASHED. Xác nhận lúc phiên đóng",
             Live("Bước 3: banner Entry APPROVED") { gate.hasBanner("Entry APPROVED") })
         assertStep(Step.PREWASH, Outcome.PASSED, 3)
         listOf(Step.DISINFECTION, Step.ISOLATION).forEach { assertStep(it, Outcome.NOT_APPLICABLE, 3) }
@@ -193,7 +193,7 @@ class VehiclePassTest : VehiclePassSupport() {
             VehicleLogPage.COMPLIANCE to "Passed", VehicleLogPage.DECISION to "Approved",
         ))
         assertExtraColumns(first, Outcome.PASSED, Outcome.NOT_APPLICABLE, 4)
-        assertNoEvent(board, scopeAmongOthers(area, good, 5), 5)
+        assertNoEvent(board, scopeOf(area, good), 5)
         returnToGate(area, 6)
 
         val before = boxes(6)
@@ -220,7 +220,8 @@ class VehiclePassTest : VehiclePassSupport() {
         val plate = newPlates("72B-1").single()
         val before = openFlow(area)
         val unknown = pass(area, plate, 2, "pass-1", "Biển chưa đăng ký, không phun. Xác nhận lúc phiên đóng",
-            Live("Bước 4: khối biển số chưa đăng ký hiện") { gate.unregisteredBlock() != null }, boxesUp(before, 5, Box.UNKNOWN), recentStep = 5)
+            Live("Bước 4: khối biển số chưa đăng ký hiện") { gate.unregisteredBlock() != null }, boxesUp(before, 5, Box.DENIED), recentStep = 5)
+        assertEquals(before[Box.UNKNOWN], vehicle.boxValues()[Box.UNKNOWN], "Bước 5: Unknown Plates không tăng vì biển đọc được")
         val block = gate.unregisteredBlock()
         val button = gate.unregisteredButton()
         assertNotNull(block, "Bước 4: có khối biển số chưa đăng ký")
@@ -313,7 +314,7 @@ class VehiclePassTest : VehiclePassSupport() {
         bell.toggle()
         returnToGate(area, 2)
 
-        val good = pass(area, plate, 2, "pass-1", FULL_PASS, stepShows(Step.ISOLATION, "2m 10s", 2))
+        val good = pass(area, plate, 2, "pass-1", "$OTHERS_STOPPED. $FULL_PASS", stepShows(Step.ISOLATION, "2m 10s", 2))
         Step.entries.forEach { assertStep(it, Outcome.PASSED, 2) }
         assertCompliance("Passed", 2)
         entryOf(area, good, 2)

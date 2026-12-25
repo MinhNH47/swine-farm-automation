@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-Cập nhật 25/12/2026 · `integration/automation` có **18 module, 465 TC_ID**, dry-run mặc định thu 460 ca có TC_ID, TCLOG_018, 019, 032–034 cần bật manual. Đã gộp bản cập nhật theo Testcases ngày 25/12 của TCLOG (30 ca), TCUXUI (30 ca), TCLANG (21 ca) và 7 ca TCINS, TCDASH, TCCPB, TCVEH. Bỏ các ca mobile không còn trên sheet.
+Cập nhật 25/12/2026 · `integration/automation` có **20 module, 477 TC_ID**, dry-run mặc định thu 472 ca có TC_ID, TCLOG_018, 019, 032–034 cần bật manual. Đã gộp bản cập nhật theo Testcases ngày 25/12 của TCLOG (30 ca), TCUXUI (30 ca), TCLANG (21 ca) và 7 ca TCINS, TCDASH, TCCPB, TCVEH. Bỏ các ca mobile không còn trên sheet.
 
 Cập nhật 24/12/2026 · `integration/automation` có **18 module, 477 TC_ID**, dry-run mặc định thu 475 ca có TC_ID, TCLOG_018/019 cần bật manual. Đã tích hợp `tcface` (`c7db0a6`), `tcfpz` (`1ffaa52`), `tcfmon` (`990741f`), `tcrole` (`3eb1b51`), `tcpig` (`4934fd8`) và `fix/tcwall-complete23` (`711c061`). Đã tích hợp `fix/tccam-complete22` (`9e35beb`), `tcveh` (`c128880`) và `fix/tcins17` (`1f747c0`). Compile và secretScan đạt trên bản gộp, chưa chạy web. Đã tích hợp `fix/sidebar-12-dec21` tại `e3acdd2`, gồm typography và sidebar 12 mục. Đã tích hợp `fix/audit16` tại mốc `01ba19d`. Mỗi TC_ID được đếm một lần, kể cả ca gắn tag `manual` hoặc `partial`.
 
@@ -97,7 +97,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 16 partial, 4/4 offline, dry-run 25 mã trên 29 bài package, 446 toàn bộ. QA chưa chạy. Code 6d5f3f1 đã sửa R1–R4, [review vòng 2](handoff/REVIEW_TCFMON_001_025.md) 06fbf05 Đạt offline, secretScan đạt | Có |
 | TCROLE · Role-based Access Control | `TCROLE_001–003, 005–008, 010–015` | 13 | `tcrole` nền tcfpz 1ffaa52 · [Bàn giao](handoff/TCROLE_001_015.md) · chưa viết 004, 009 (chờ chốt), 014, 015 partial. Compile, dry-run 13/430, secretScan đạt, chưa chạy trên web · review [Đạt lượt 2](handoff/REVIEW_TCROLE_001_015.md) `429431f` tại `853c513`, R12–R14 sửa sau đó | Có |
 | TCPIG · Pig Counting | `TCPIG_001–025` | 25 | `tcpig` · [code](handoff/TCPIG_001_025.md) `ed27e65` · [review vòng 4](handoff/REVIEW_TCPIG_001_025.md) `6e3ed24` Đạt offline, 13/13 bài kiểm, dry-run đủ 25 mã. 18 đủ luồng chờ fixture, [7 partial](handoff/TCPIG_CAN_TRA_LOI.md), chưa chạy QA. | Có |
-| TCSEC · Security & Data Protection | `TCSEC_001, 002, 003, 005` | 4 | `tcsec` nền 1486aaa · code `8590136`, `b4bec3d` · [Bàn giao](handoff/TCSEC_001_007.md) · chưa viết 004, 006 (chờ tcppe gộp), 007 (chờ Q66). Compile, 9/9 offline, dry-run 4/479, secretScan đạt, chưa chạy trên web · review [Đạt lượt 3](handoff/REVIEW_TCSEC_001_007.md) `79a534b` tại `656bfc6`, R15, R16 sửa sau đó | Chưa |
+| TCSEC · Security & Data Protection | `TCSEC_001, 002, 003, 005` | 4 | `tcsec` nền 1486aaa · code `8590136`, `b4bec3d` · [Bàn giao](handoff/TCSEC_001_007.md) · chưa viết 004, 006 (chờ tcppe gộp), 007 (chờ Q66). Compile, 9/9 offline, dry-run 4/479, secretScan đạt, chưa chạy trên web · review [Đạt lượt 3](handoff/REVIEW_TCSEC_001_007.md) `79a534b` tại `656bfc6`, R15, R16 sửa sau đó · tích hợp 25/12/2026 | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -186,4 +186,4 @@ Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm 
 - Khi hash hoặc requirement đổi, mở hồ sơ đã dẫn và kiểm đúng module bị ảnh hưởng. Review code mới dùng quy trình ở [Bàn giao code và review](handoff/README.md).
 - Sau khi bàn giao code, review hoặc tích hợp, cập nhật dòng tương ứng, mốc đối chiếu TC_ID và tổng số ca duy nhất. Dùng hồ sơ bàn giao để ghi chi tiết từng bước, lỗi và fixture.
 ## TCCOMPAT · tccompat · 25/12/2026
-[Bàn giao](handoff/TCCOMPAT_001_008.md) từ 7041940, 8/8 mã, compile và 7 kiểm offline đạt, dry-run thu 8. QA 0/14, review a501f10 Cần sửa, đã xử lý R1–R6 theo dòng 566–573, chưa tích hợp.
+[Bàn giao](handoff/TCCOMPAT_001_008.md) từ 7041940, 8/8 mã, compile và 7 kiểm offline đạt, dry-run thu 8. QA 0/14, review lượt 2 `d827e95` Đạt ở `a6f65e5`, tích hợp 25/12/2026.

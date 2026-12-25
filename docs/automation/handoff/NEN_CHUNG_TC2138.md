@@ -16,7 +16,7 @@ Ngày: 25/12/2026 · Nhánh `fix/nen-chung-tc2138` từ `6863c25` · Code `a414d
 Rà và giữ nguyên:
 
 - **Token System Admin.** `AuthApiClient.loginSystemAdmin` đã là chỗ duy nhất để thêm bước nhập mã MFA phía API. `systemAdminToken`, `AppTest.tokenOf`, `InstallationTest.apiLogin`, `LoginSessionTest.accountDirectory` đều đi qua đó. Không còn chỗ nào lấy token System Admin để chuẩn bị dữ liệu bằng đường khác. Chưa thêm hàm nhập mã vì chưa có endpoint, tên trường.
-- **Mốc 5 giây.** Không có mốc 3 giây nào cho mở trang hoặc bảng 50 dòng trong code. Trong TC, mốc 5 giây cho việc này chỉ có ở TCPERF_001, 003, 009, đều chưa có test. Chưa tạo hằng chung vì chưa có nơi gọi. Mốc 3 giây cho pipeline chỉ có ở TCPERF_002, cũng chưa có test.
+- **Mốc 5 giây.** Không có mốc 3 giây nào cho mở trang hoặc bảng 50 dòng trong code. Trong TC, mốc 5 giây cho việc này có ở TCPERF_001, 003, 009 (chưa có test) và TCUXUI_007 bước 2, code đã dùng 5 giây (`LayoutUxUiTest.kt:480`). Chưa tạo hằng chung vì chưa có nơi gọi. Mốc 3 giây cho pipeline chỉ có ở TCPERF_002, cũng chưa có test.
 - **"Warning".** Không có payload, factory hay hàm đọc nào dùng mức này. Các chữ còn lại là log console, `warningEvents`, cảnh báo tài nguyên Edge, icon và TCDASH_026 kiểm "không có nhóm Warning" theo TC.
 
 Các mốc 3 giây đang có, đều không phải mở trang hay bảng:
@@ -58,6 +58,7 @@ Các mốc 3 giây đang có, đều không phải mở trang hay bảng:
 | TCNAV | 004, 006 | `NavigationTest.kt:204`, `278` | TC mới dùng Farm Manager. `checkApiLogin` (460) kiểm chính request đăng nhập nên vẫn gọi `login` |
 | TCCOMPAT | 002 | `CompatibilityTest.kt:337` | Mốc 3 giây sau khi kéo video không có trong TC, đối chiếu lại khi sửa |
 | TCPERF | 001, 003, 009 | Viết mới | Đặt mốc 5 giây trong module, chuyển sang phần chung khi module khác cần |
+| TCSEC | 003 | Sửa test | TC nay dùng Farm Manager, nên ca này không còn thuộc nhóm phải sửa khi có MFA |
 | TCPERF | 002 | Viết mới | Mốc 3 giây cho bật, tắt pipeline. Không dùng `START_LIMIT` 30 giây của TCROLE |
 
 Khi web có MFA, ngoài `loginSystemAdmin` còn phần đăng nhập qua giao diện:

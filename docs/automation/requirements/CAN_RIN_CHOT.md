@@ -214,6 +214,14 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q89** | TCLANG_003 bước 3, 8 | TC ghi không có lúc nào cả 2 nút EN, VI cùng nền xanh. Khi bấm nhanh, nút cũ mờ dần trong lúc nút mới đậm lên, có thể tính là "cùng xanh" trong một khoảnh khắc. | Không tính lúc đang chuyển màu, chỉ Fail khi cả 2 nút cùng xanh đậm. Code tạm theo đề xuất. | 25/12: đồng ý, đã sửa trên sheet |
 | **Q90** | TCVEH_017 bước 5 · TCVEH_020 cột F | 017 đòi 4 box ở AI Events không tăng vì lượt đạt, nhưng cột F không yêu cầu dừng camera khác. 020 có yêu cầu này. Có event khác đến giữa chừng thì 017 khó kết luận. | Thêm vào cuối F450 câu như 020: "Trong lúc chạy TC không có event nào khác (dev tạm dừng pipeline AI của các camera khác)." | 25/12: đồng ý, đã sửa trên sheet |
 | **Q91** | TCEDG_001 · Review UI v2 EDG-OVERVIEW-02 · TCLANG_019, 020 | TCEDG_001 ghi trang Thiết bị Edge có đúng 3 tab. Review UI v2 ghi thêm tab "Lịch sử thao tác". | Giữ 3 tab theo Testcases, sửa EDG-OVERVIEW-02 khi làm tới TCEDG. Code đang theo 3 tab. | □ |
+| **Q92** | TCVEH_019, 051 | Pre-condition vừa ghi pipeline chưa chạy, vừa ghi đang chạy. | Bỏ câu "chưa chạy". Code đang tự bật và tắt pipeline. | □ |
+| **Q93** | TCVEH_037 | Data input thiếu Vendor dù ô này cần nhập. | Thêm Vendor "An Phát". | □ |
+| **Q94** | TCVEH_013, 014, 053–057 · 022, 023 | Nhóm đầu ghi "Vùng phun thuốc", 022 và 023 ghi "vùng khử trùng". | Dùng "vùng khử trùng" ở mọi ca. | □ |
+| **Q95** | TCVEH_001, 002 | Nhãn box ghi "(in the loaded log)" nhưng 002 yêu cầu số không phụ thuộc phần nhật ký đã tải. | Bỏ cụm này khỏi nhãn. | □ |
+| **Q96** | TCVEH_014, 026 | 014 ghi "45s", 026 ghi dạng "<m>m <ss>s". | 026 thêm dạng "<ss>s" cho lượt dưới 1 phút. Code nhận cả hai. | □ |
+| **Q97** | TCVEH_045 | Bước 4 gửi request xóa thật. API lỡ cho xóa thì mất xe Disabled đang dùng. | Dev cấp riêng 1 xe để thử xóa. | □ |
+| **Q98** | TCVEH_052 | Mỗi nhóm 10 lượt mất hơn 10 phút, badge không có dung sai. | Giữ đúng +10, chờ xác nhận tối đa 40 phút mỗi nhóm như code hiện tại. | □ |
+| **Q99** | TCEVT_013 | Bước 8 ghi `newEvents` = N0 − 2, nhưng N0 nay là số event hôm nay với mọi Status. Hai số chỉ khớp khi mọi event hôm nay đang New. | Đọc `newEvents` trước bước 5 rồi so giảm 2 sau bước 6. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

@@ -1,6 +1,6 @@
 # Review TC25_INS_DASH_CPB_VEH
 
-Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (R1, R2) · Kết luận lượt 2: **Đạt ở mức code**, xem cuối file
+Commit: code `b5bff04`, tài liệu `04a964b`, nền `3df209b` · Ngày: 25/12/2026 · Kết luận lượt 1: **Cần sửa** (R1, R2) · Kết luận lượt 2: **Đạt ở mức code, riêng TCVEH_017 chờ lượt 3**, xem cuối file
 
 Phạm vi: TCINS_008, 010, 011, TCDASH_026, TCCPB_010, TCVEH_017, 020. Đọc live Testcases A–I, cột A khớp dòng 36, 38, 39, 167, 247, 450, 453. Đọc thêm cột G của các ca dùng chung lời nhắn `WASHED`, và TCEVT_001, 003 để biết cách đếm 4 box.
 
@@ -77,7 +77,7 @@ Chưa có lượt chạy trên web nên không có TC lỗi để phân loại.
 
 # Lượt 2
 
-Commit: code `1a8306e`, tài liệu `e11f5a0`, `9e1f33b` · So với `04a964b` · Ngày: 25/12/2026 · Kết luận: **Đạt ở mức code**
+Commit: code `1a8306e`, tài liệu `e11f5a0`, `9e1f33b` · So với `04a964b` · Ngày: 25/12/2026 · Kết luận: **Đạt ở mức code, riêng TCVEH_017 chờ lượt 3**
 
 Đọc lại live A–I: TCINS_008 dòng 36, TCINS_010 dòng 38, TCVEH_015 dòng 448, TCVEH_017 dòng 450, TCVEH_020 dòng 453. Cột A khớp.
 
@@ -101,7 +101,7 @@ Không chạy trên web. 7 TC và TCVEH_015 **Chưa chạy**.
 |---|---|---|
 | R1 | Đã sửa | Gọi thẳng `AlarmReport` với từng dạng tệp, xem bảng dưới. Loa hoặc đèn hỏng không còn ra Đạt |
 | R2 | Đã sửa | Event Critical, High, Medium ở khu vực, không ghi biển số, giờ từ lúc phát: tính là của lượt, bước 3, 4 Fail. Event ở camera ngoài khu vực: Blocked, và chỉ dừng sau khi đã xét event của lượt. Bước 7 loại event có biển số lượt 2 trước khi xét phần còn lại nên không Fail sai |
-| R3 | Đã sửa | Đúng loại event và nhật ký khu vực chỉ có lượt này thì Fail. Thiếu `SF_TCVEH_EVENT_TYPES`, sai loại, hoặc có lượt khác thì ghi blocker, ca chạy tiếp tới bước 10. TC chưa có Pre-condition dừng camera khác, việc thêm đang chờ chốt, không tính là lỗi |
+| R3 | TC đổi sau commit, kiểm lại ở lượt 3 | F450 live đã thêm Pre-condition không có event nào khác, dev tạm dừng pipeline AI của các camera khác, giống TCVEH_020. Code tại `9e1f33b` còn đối chiếu `SF_TCVEH_EVENT_TYPES` và nhật ký theo Pre-condition cũ |
 | R4 | Đã sửa cho bước 1, 2 | Thiếu tên AI service vẫn kiểm tổng số, mã camera, IP, Zone, Edge, trạng thái và nhãn "No AI" rồi mới Blocked. Lỗi ở các phần đó ném ra trước nên không bị che. Phần còn lại xem R7 |
 | R5 | Đã sửa | Lời nhắn "bỏ phun mặt sau xe, vẫn phun mặt trước, 2 bên" khớp cột G. Không còn nơi gọi `MISSED` |
 
@@ -138,4 +138,4 @@ Bảng gán camera, 30/38, TCINS_011, TCDASH_026, TCCPB_010, lời nhắn `WASHE
 
 ## Việc tiếp theo
 
-Có thể tích hợp. R6, R7 sửa khi thuận tiện. TCVEH_018 cần đưa vào danh sách sửa của module xe. Sau khi có môi trường, chạy 8 ca trên web rồi mới kết luận Pass.
+TCVEH_017 chờ commit mới và review lượt 3 trước khi tích hợp nhóm. R6, R7 sửa khi thuận tiện. TCVEH_018 cần đưa vào danh sách sửa của module xe. Sau khi có môi trường, chạy 8 ca trên web rồi mới kết luận Pass.

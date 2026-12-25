@@ -46,7 +46,7 @@ gradlew.bat :tests:test --tests "*DeleteControlsMarkupTest"
 | --- | --- | --- |
 | 004, 006 | `SF_FM_USER`, `SF_FM_PASS` | Tài khoản Farm Manager |
 | 006 | `SF_SESSION_TTL_MINUTES` | Thời hạn phiên rút ngắn |
-| 005, 009 | `SF_MQTT_HOST`, `SF_CAMERA_ID` | Phát event |
+| 002, 003, 005, 009, 010, 011, 014 | `SF_MQTT_HOST`, `SF_CAMERA_ID` | Phát event |
 | 012 | `SF_TCNAV_AI_SERVICE`, `SF_TCNAV_AI_CONTAINER` | Dịch vụ AI đang chạy và tên container |
 | 012 | `SF_EDGE_STATUS_FIELD`, `SF_EDGE_RUNNING_VALUE` | Trường trạng thái trong `GET /api/system/services`, cần ở bước 6 |
 | 013 | `SF_TCNAV_DELETE_*_ID`, `SF_TCNAV_API_DELETE_*` | Mã và đường dẫn DELETE của camera, tài khoản, hồ sơ khuôn mặt, hồ sơ xe, event |
@@ -64,7 +64,7 @@ Khi web có MFA, 005 và 008 cần thêm bước nhập mã ở `loginTo` vì ha
 | TC_ID | Thao tác | Trả lại |
 | --- | --- | --- |
 | 013 | Gửi 5 lệnh DELETE. Đúng TC thì API từ chối hết. Web lỗi thì bản ghi mất thật | Không tạo lại được. Chỉ dùng bản ghi thử, dừng gửi ngay khi một lệnh được nhận |
-| 003, 005, 009, 010, 011, 014 | Phát event thử qua MQTT. 014 đổi Status hai event vừa phát | Event không xóa được, mô tả có mã chạy |
+| 002, 003, 005, 009, 010, 011, 014 | Phát event thử qua MQTT. 014 đổi Status hai event vừa phát | Event không xóa được, mô tả có mã chạy |
 
 012 và 015 chỉ mở hộp rồi bấm "Huỷ", không bấm "Khởi động lại". 012 kiểm web không gửi POST nào tới dịch vụ.
 

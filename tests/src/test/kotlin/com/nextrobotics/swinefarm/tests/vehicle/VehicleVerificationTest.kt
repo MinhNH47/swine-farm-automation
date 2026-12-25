@@ -191,11 +191,11 @@ class VehicleVerificationTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_007") @Tag("NegativeCase")
-    @DisplayName("TCVEH_007 Thời gian khử trùng không nhận 0, số âm, số thập phân, chữ, ký tự đặc biệt, để trống")
+    @DisplayName("TCVEH_007 Thời gian khử trùng (phút) không nhận 0, số âm, số thập phân, chữ, ký tự đặc biệt, để trống")
     fun TCVEH_007() {
         val area = gateOf(GateSet.THREE_CAMERAS)
         val original = disinfectionSeconds(area, 1)
-        keepDisinfection(area, original)
+        keepDisinfection(area, wholeMinutes(original, 1))
         openModule()
         chooseZone(area)
         val before = gate.duration(Duration.DISINFECTION)

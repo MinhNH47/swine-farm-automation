@@ -118,6 +118,10 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         VehicleGateSpec.disinfectionSeconds(assertOk(api(role) { disinfection(gate.areaId) }, step, "API thời gian khử trùng"))
             ?: blocked(step, "chưa nhận ra trường thời gian khử trùng trong response API")
 
+    /** Số nhập ở ô thời gian là phút; giá trị đang áp dụng lẻ giây thì không trả lại được bằng ô này. */
+    protected fun wholeMinutes(seconds: Int, step: Int): Int =
+        if (seconds % 60 == 0) seconds / 60 else blocked(step, "khu vực đang đặt $seconds giây, không phải số phút chẵn")
+
     protected fun pipeline(camera: String, step: Int, role: Role = Role.SYSTEM_ADMIN): PipelineState =
         VehicleGateSpec.pipelineState(assertOk(api(role) { cameraState(camera) }, step, "API trạng thái camera"))
             ?: blocked(step, "chưa nhận ra trạng thái trong response camera-state")
@@ -193,9 +197,9 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun keepDisinfection(gate: Gate, original: Int) =
         keepDuration(gate, Duration.DISINFECTION, original, DEFAULT_DISINFECTION) { disinfectionSeconds(gate, 0) }
 
-    /** Trả thời gian của khối [kind] về [original] trên giao diện rồi đọc lại bằng [read]; cùng đơn vị với ô nhập. */
-    protected fun keepDuration(gate: Gate, kind: Duration, original: Int, default: Int, read: () -> Int) = onTeardown("${kind.name} về $original") {
-        if (read() != original) {
+    /** Trả thời gian của khối [kind] về [original] phút trên giao diện rồi xác nhận bằng số giây [seconds] đọc từ API. */
+    protected fun keepDuration(gate: Gate, kind: Duration, original: Int, default: Int, seconds: () -> Int) = onTeardown("${kind.name} về $original phút") {
+        if (seconds() != original * 60) {
             reopenGate(gate)
             assertTrue(vehicle.waitUntil { this.gate.duration(kind)?.value?.isNotEmpty() == true }, "Trả lại: ô ${kind.name} có giá trị")
             if (original == default) {
@@ -206,7 +210,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
                 assertTrue(vehicle.waitUntil { this.gate.duration(kind)?.save?.enabled == true }, "Trả lại: nút Save của ${kind.name} bấm được")
                 this.gate.pressSaveDuration(kind)
             }
-            assertTrue(vehicle.waitUntil { read() == original }, "Trả lại: ${kind.name} về $original")
+            assertTrue(vehicle.waitUntil { seconds() == original * 60 }, "Trả lại: ${kind.name} về $original")
         }
     }
 
@@ -249,7 +253,9 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
     protected companion object {
         const val FLEET_PLATE = "51D-67890"
-        const val DEFAULT_DISINFECTION = 180
+
+        /** Phút, theo ô nhập ở Vehicle Gate Setup. */
+        const val DEFAULT_DISINFECTION = 3
         const val LOG_LIMIT = 200
         const val SAVE_ZONES = "SF_TCVEH_API_SAVE_ZONES"
 

@@ -28,10 +28,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_006") @Tag("HappyCase")
-    @DisplayName("TCVEH_006 Thời gian khử trùng của khu vực: mặc định 180, lưu 60, Use default về 180")
+    @DisplayName("TCVEH_006 Thời gian khử trùng của khu vực tính bằng phút: mặc định 3, lưu 1, Use default về 3")
     fun TCVEH_006() {
         val area = gateOf(GateSet.THREE_CAMERAS)
-        if (disinfectionSeconds(area, 1) != DEFAULT_DISINFECTION) blocked(1, "khu vực đã lưu thời gian khử trùng khác mặc định $DEFAULT_DISINFECTION giây")
+        if (disinfectionSeconds(area, 1) != DEFAULT_DISINFECTION * 60) blocked(1, "khu vực đã lưu thời gian khử trùng khác mặc định $DEFAULT_DISINFECTION phút")
         openModule()
         chooseZone(area)
         val block = requireDuration(Duration.DISINFECTION, 2)
@@ -40,25 +40,27 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertTrue(block.paint.background.a in HALF_OPAQUE, "Bước 2: nền khối mờ 0.5") },
             { assertColor("#DBEAFE", block.paint.border, "Bước 2: viền khối") },
             { assertColor(BLUE, block.iconColor, "Bước 2: icon đồng hồ") },
-            { listOf("Required disinfection time", "Applies to the whole area", "seconds").forEach { assertTrue(it in block.lines, "Bước 2: có chữ $it") } },
+            { listOf("Required disinfection time", "Applies to the whole area").forEach { assertTrue(it in block.lines, "Bước 2: có chữ $it") } },
+            { assertTrue(block.lines.none { it.contains("second", ignoreCase = true) }, "Bước 2: khối không ghi seconds") },
+            { devTexts("SF_TCVEH_EN_DISINFECTION_UNIT", 2, "chữ đơn vị phút cạnh ô số")?.let { (unit) -> assertTrue(unit in block.lines, "Bước 2: đơn vị $unit cạnh ô số") } },
             { assertEquals(DEFAULT_DISINFECTION.toString(), block.value, "Bước 2: ô số") },
             { assertEquals("Save", block.save?.text, "Bước 2: nút Save") },
             { assertEquals(true, block.save?.hasIcon, "Bước 2: icon đĩa ở Save") },
             { assertTrue(block.useDefault?.paint?.border?.let { it.a > 0 } == true, "Bước 2: Use default có viền") },
-            { assertTrue(block.lines.any { formatted(DEFAULT_DISINFECTION) in it }, "Bước 2: dòng dưới ghi 3m 00s") },
+            { assertTrue(block.lines.any { formatted(DEFAULT_DISINFECTION * 60) in it }, "Bước 2: dòng dưới ghi 3m 00s") },
             { assertDevShown("SF_TCVEH_EN_DEFAULT_TIME", 2, "dòng đang dùng mặc định") },
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 3: Save mờ, không bấm được") },
         )
         keepDisinfection(area, DEFAULT_DISINFECTION)
-        gate.typeDuration(Duration.DISINFECTION, NEW_SECONDS.toString())
+        gate.typeDuration(Duration.DISINFECTION, NEW_MINUTES.toString())
         gate.pressSaveDuration(Duration.DISINFECTION)
-        assertTrue(waitApplied(Duration.DISINFECTION, formatted(NEW_SECONDS)), "Bước 4: dòng dưới ghi đang áp dụng 1m 00s")
+        assertTrue(waitApplied(Duration.DISINFECTION, formatted(NEW_MINUTES * 60)), "Bước 4: dòng dưới ghi đang áp dụng 1m 00s")
         assertDevShown("SF_TCVEH_EN_APPLIED_TIME", 4, "dòng đang áp dụng cho cả 3 camera")
-        assertEquals(NEW_SECONDS, disinfectionSeconds(area, 5), "Bước 5: thời gian trên API")
+        assertEquals(NEW_MINUTES * 60, disinfectionSeconds(area, 5), "Bước 5: số giây khử trùng trên API")
         gate.pressDefaultDuration(Duration.DISINFECTION)
-        assertTrue(waitApplied(Duration.DISINFECTION, formatted(DEFAULT_DISINFECTION)), "Bước 6: dòng dưới ghi 3m 00s")
+        assertTrue(waitApplied(Duration.DISINFECTION, formatted(DEFAULT_DISINFECTION * 60)), "Bước 6: dòng dưới ghi 3m 00s")
         assertEquals(DEFAULT_DISINFECTION.toString(), gate.duration(Duration.DISINFECTION)?.value, "Bước 6: ô số")
-        assertEquals(DEFAULT_DISINFECTION, disinfectionSeconds(area, 7), "Bước 7: thời gian trên API")
+        assertEquals(DEFAULT_DISINFECTION * 60, disinfectionSeconds(area, 7), "Bước 7: số giây khử trùng trên API")
         finishWithBlockers()
     }
 
@@ -68,7 +70,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
     fun TCVEH_008() {
         val area = gateOf(GateSet.THREE_CAMERAS)
         val default = requireConfig("SF_TCVEH_ISOLATION_DEFAULT_MINUTES").toIntOrNull() ?: blocked(1, "SF_TCVEH_ISOLATION_DEFAULT_MINUTES cần là số phút")
-        val original = isolationMinutes(area, 1)
+        val original = wholeMinutes(isolationSeconds(area, 1), 1)
         if (original == ISOLATION_MINUTES) blocked(1, "khu vực đang đặt sẵn $ISOLATION_MINUTES phút, không thấy được thay đổi")
         openModule()
         chooseZone(area)
@@ -79,11 +81,11 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 2: nút lưu mờ, không bấm được") },
             { assertDevShown("SF_TCVEH_EN_ISOLATION_TEXTS", 2, "nhãn, đơn vị phút và 2 nút") },
         )
-        keepDuration(area, Duration.ISOLATION, original, default) { isolationMinutes(area, 0) }
+        keepDuration(area, Duration.ISOLATION, original, default) { isolationSeconds(area, 0) }
         gate.typeDuration(Duration.ISOLATION, ISOLATION_MINUTES.toString())
         gate.pressSaveDuration(Duration.ISOLATION)
         assertTrue(waitApplied(Duration.ISOLATION, ISOLATION_MINUTES.toString()), "Bước 3: dòng đang áp dụng ghi 45 phút")
-        assertEquals(ISOLATION_MINUTES, isolationMinutes(area, 4), "Bước 4: thời gian trên API")
+        assertEquals(ISOLATION_MINUTES * 60, isolationSeconds(area, 4), "Bước 4: số giây cách ly trên API")
         val errors = mutableListOf<String>()
         INVALID_NUMBERS.forEach { value ->
             gate.typeDuration(Duration.ISOLATION, value)
@@ -98,11 +100,11 @@ class VehiclePipelineTest : VehicleTestSupport() {
             )
         }
         if (errors.isNotEmpty()) assertDevText("SF_TCVEH_EN_ISOLATION_ERRORS", errors.distinct(), 5, "chữ lỗi tại ô")
-        assertEquals(ISOLATION_MINUTES, isolationMinutes(area, 6), "Bước 6: thời gian trên API")
+        assertEquals(ISOLATION_MINUTES * 60, isolationSeconds(area, 6), "Bước 6: số giây cách ly trên API")
         gate.pressDefaultDuration(Duration.ISOLATION)
         assertTrue(waitApplied(Duration.ISOLATION, default.toString()), "Bước 7: dòng đang áp dụng về mặc định")
         assertEquals(default.toString(), gate.duration(Duration.ISOLATION)?.value, "Bước 7: ô số")
-        assertEquals(default, isolationMinutes(area, 8), "Bước 8: thời gian trên API")
+        assertEquals(default * 60, isolationSeconds(area, 8), "Bước 8: số giây cách ly trên API")
         finishWithBlockers()
     }
 
@@ -117,20 +119,20 @@ class VehiclePipelineTest : VehicleTestSupport() {
 
     private fun waitApplied(kind: Duration, value: String): Boolean = vehicle.waitUntil { gate.duration(kind)?.let { isApplied(it, value) } == true }
 
-    private fun isolationMinutes(area: Gate, step: Int): Int {
+    private fun isolationSeconds(area: Gate, step: Int): Int {
         val call = devCall("SF_TCVEH_API_ISOLATION", step, mapOf("areaId" to area.areaId)) ?: blocked(step, "thiếu request đọc thời gian cách ly SF_TCVEH_API_ISOLATION")
         val field = requireConfig("SF_TCVEH_ISOLATION_FIELD")
         val value = ResponseSpec.integerField(assertOk(api { send(call) }, step, "API thời gian cách ly").json, field)
             ?: blocked(step, "response không có trường số $field")
-        return if (field.contains("sec", ignoreCase = true)) value / 60 else value
+        return if (field.contains("sec", ignoreCase = true)) value else value * 60
     }
 
     @Test
     @Tag("TCVEH_009") @Tag("E2ECase")
-    @DisplayName("TCVEH_009 Camera chưa vẽ vùng không bật được pipeline; 1 camera bật, giữ khi F5, đăng nhập lại, rồi tắt")
+    @DisplayName("TCVEH_009 Camera chưa vẽ vùng vẫn bật được pipeline trên toàn khung hình; 1 camera bật, giữ khi F5, đăng nhập lại, rồi tắt")
     fun TCVEH_009() {
         val area = gateOf(GateSet.THREE_CAMERAS)
-        val limit = startLimit()
+        startLimit()
         val first = area.codes.first()
         val undrawn = area.codes.last()
         openModule()
@@ -138,29 +140,34 @@ class VehiclePipelineTest : VehicleTestSupport() {
         keepStopped(area)
         tickOnly(area, undrawn)
         issueStart { gate.pressStartZone() }
-        assertDevShown("SF_TCVEH_EN_NO_VEHICLE_ZONE", 1, "báo camera chưa có vùng phương tiện")
-        assertFalse(vehicle.waitUntil(limit) { isRunning(undrawn, 1) }, "Bước 1: pipeline của $undrawn không được chạy")
-        assertEquals(null, gate.runningFrame(), "Bước 1: không có khung xanh")
+        assertTrue(waitRunning(undrawn, true, 1), "Bước 1: pipeline của $undrawn chạy dù chưa vẽ vùng")
+        assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 1: khung xanh hiện")
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(undrawn) }, "Bước 2: ô video của $undrawn có hình")
+        assertEquals(false, gate.tile(undrawn)?.zoneDashed, "Bước 2: ô video không có vùng viền đứt")
+        assertFullFrame(undrawn, 2)
+        gate.pressStopZone()
+        assertTrue(waitRunning(undrawn, false, 3), "Bước 3: pipeline dừng")
 
+        assertTrue(vehicle.waitUntil { gate.zoneCanBeChanged() }, "Bước 3: khối thiết lập mở khóa")
         tickOnly(area, first)
-        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 2: nút bật pipeline bấm được")
+        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 3: nút bật pipeline bấm được")
         issueStart { gate.pressStartZone() }
-        assertTrue(waitRunning(first, true, 3), "Bước 3: pipeline chạy trong thời gian khởi động tối đa")
-        assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 4: có khung xanh")
+        assertTrue(waitRunning(first, true, 4), "Bước 4: pipeline chạy trong thời gian khởi động tối đa")
+        assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 5: có khung xanh")
         val frame = gate.runningFrame()
         val stop = gate.stopZone()
-        assertNotNull(frame, "Bước 4: có khung xanh")
-        assertNotNull(stop, "Bước 4: có nút tắt")
+        assertNotNull(frame, "Bước 5: có khung xanh")
+        assertNotNull(stop, "Bước 5: có nút tắt")
         assertAll(
-            { assertColor("#F0FDF4", frame.paint.background, "Bước 4: nền khung") },
-            { assertColor("#B9F8CF", frame.paint.border, "Bước 4: viền khung") },
-            { assertColor("#016630", frame.paint.color, "Bước 4: chữ khung") },
-            { assertTrue(frame.lines.any { first in it } && showsCount(frame.lines, area, 1), "Bước 4: dòng phụ ghi 1 camera $first") },
-            { assertDevText("SF_TCVEH_EN_RUNNING_ONE", frame.lines.take(1), 4, "chữ pipeline đang theo dõi camera này") },
-            { assertEquals(false, gate.startZone()?.enabled, "Bước 4: nút bật mờ") },
-            { assertColor("#4A5565", stop.paint.background, "Bước 4: nền nút tắt") },
-            { assertColor(WHITE, stop.paint.color, "Bước 4: chữ nút tắt") },
-            { assertFalse(gate.zoneCanBeChanged(), "Bước 5: dropdown Zone khóa") },
+            { assertColor("#F0FDF4", frame.paint.background, "Bước 5: nền khung") },
+            { assertColor("#B9F8CF", frame.paint.border, "Bước 5: viền khung") },
+            { assertColor("#016630", frame.paint.color, "Bước 5: chữ khung") },
+            { assertTrue(frame.lines.any { first in it } && showsCount(frame.lines, area, 1), "Bước 5: dòng phụ ghi 1 camera $first") },
+            { assertDevText("SF_TCVEH_EN_RUNNING_ONE", frame.lines.take(1), 5, "chữ pipeline đang theo dõi camera này") },
+            { assertTrue(gate.startZone()?.let { !it.enabled && it.dimmed } == true, "Bước 5: nút bật mờ") },
+            { assertColor("#4A5565", stop.paint.background, "Bước 5: nền nút tắt") },
+            { assertColor(WHITE, stop.paint.color, "Bước 5: chữ nút tắt") },
+            { assertFalse(gate.zoneCanBeChanged(), "Bước 6: dropdown Zone khóa") },
         )
         vehicle.reload()
         assertStillRunning(area, first, "F5")
@@ -168,13 +175,21 @@ class VehiclePipelineTest : VehicleTestSupport() {
         navBar.clickMenu(VehicleAccessPage.TITLE_EN)
         assertStillRunning(area, first, "chuyển trang")
         navBar.logout()
-        openModule(step = 6)
+        openModule(step = 7)
         assertStillRunning(area, first, "đăng nhập lại")
-        assertTrue(isRunning(first, 7), "Bước 7: API ghi $first đang chạy")
+        assertTrue(isRunning(first, 8), "Bước 8: API ghi $first đang chạy")
         gate.pressStopZone()
-        assertTrue(waitRunning(first, false, 8), "Bước 8: pipeline dừng")
-        assertTrue(vehicle.waitUntil { gate.runningFrame() == null && gate.zoneCanBeChanged() }, "Bước 8: khung xanh mất, Zone chọn lại được")
+        assertTrue(waitRunning(first, false, 9), "Bước 9: pipeline dừng")
+        assertTrue(vehicle.waitUntil { gate.runningFrame() == null && gate.zoneCanBeChanged() }, "Bước 9: khung xanh mất, Zone chọn lại được")
         finishWithBlockers()
+    }
+
+    /** Vùng dịch vụ đang xét đọc bằng request và dấu hiệu toàn khung hình do dev cung cấp. */
+    private fun assertFullFrame(camera: String, step: Int) {
+        val call = devCall("SF_TCVEH_API_ZONE_SCOPE", step, mapOf("cameraId" to camera)) ?: return
+        val mark = devTexts("SF_TCVEH_FULL_FRAME_MARK", step, "đoạn response cho biết dịch vụ xét toàn khung hình")?.first() ?: return
+        val body = assertOk(api { send(call) }, step, "API vùng dịch vụ đang xét").body
+        assertTrue(mark.filterNot(Char::isWhitespace) in body.filterNot(Char::isWhitespace), "Bước $step: dịch vụ xét toàn khung hình của $camera")
     }
 
     /** [count] đứng riêng trong [lines], không tính số nằm trong mã camera. */
@@ -182,10 +197,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
         lines.any { line -> Regex("""\b$count\b""").containsMatchIn(area.codes.fold(line) { text, code -> text.replace(code, "") }) }
 
     private fun assertStillRunning(area: Gate, camera: String, after: String) {
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 6: $camera vẫn chạy sau $after")
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 7: $camera vẫn chạy sau $after")
         assertAll(
-            { assertEquals(area.zone, gate.selectedZone(), "Bước 6: khu vực sau $after") },
-            { assertEquals(true, gate.stopZone()?.enabled, "Bước 6: nút tắt bấm được sau $after") },
+            { assertEquals(area.zone, gate.selectedZone(), "Bước 7: khu vực sau $after") },
+            { assertEquals(true, gate.stopZone()?.enabled, "Bước 7: nút tắt bấm được sau $after") },
         )
     }
 
@@ -352,7 +367,8 @@ class VehiclePipelineTest : VehicleTestSupport() {
         startLimit()
         val camera = area.codes.first()
         val seconds = disinfectionSeconds(area, 1)
-        if (seconds == FORBIDDEN_SECONDS) blocked(1, "khu vực đang đặt sẵn $FORBIDDEN_SECONDS giây, không phân biệt được request bị từ chối")
+        val forbidden = FORBIDDEN_MINUTES * 60
+        if (seconds == forbidden) blocked(1, "khu vực đang đặt sẵn $FORBIDDEN_MINUTES phút, không phân biệt được request bị từ chối")
         val zones = zonesOf(camera, 1)
         openModule(Role.OPERATOR)
         boxes(1)
@@ -361,7 +377,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(camera) }, "Bước 2: ô video phát")
         // Save vốn mờ khi giá trị chưa đổi, nên đổi số trước nếu ô cho nhập.
         val editable = gate.duration(Duration.DISINFECTION)?.editable == true
-        if (editable) gate.typeDuration(Duration.DISINFECTION, FORBIDDEN_SECONDS.toString())
+        if (editable) gate.typeDuration(Duration.DISINFECTION, FORBIDDEN_MINUTES.toString())
         val block = requireDuration(Duration.DISINFECTION, 3)
         val buttons = mapOf(
             "bật pipeline" to gate.startZone(), "tắt pipeline" to gate.stopZone(), "Save" to block.save,
@@ -372,7 +388,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             assertTrue(state.dimmed && !state.enabled, "Bước 3: nút $name mờ, không bấm được")
         } })
         keepStopped(area)
-        keepDisinfection(area, seconds)
+        keepDisinfection(area, wholeMinutes(seconds, 1))
         keepZones(camera)
         val writes = writesDuring {
             issueStart { gate.pressStartZone() }
@@ -389,7 +405,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val values = mapOf("areaId" to area.areaId, "cameraId" to camera)
         devCall("SF_TCVEH_API_START", 5, values)?.let { call -> issueStart { assertForbidden(call, 5, "API bật pipeline") } }
         assertEquals(PipelineState.STOPPED, pipeline(camera, 6, Role.OPERATOR), "Bước 6: $camera không chạy")
-        devCall("SF_TCVEH_API_SAVE_DISINFECTION", 7, values + ("seconds" to FORBIDDEN_SECONDS.toString()))?.let { assertForbidden(it, 7, "API lưu thời gian khử trùng") }
+        devCall("SF_TCVEH_API_SAVE_DISINFECTION", 7, values + mapOf("minutes" to "$FORBIDDEN_MINUTES", "seconds" to "$forbidden"))?.let { assertForbidden(it, 7, "API lưu thời gian khử trùng") }
         assertEquals(seconds, disinfectionSeconds(area, 8, Role.OPERATOR), "Bước 8: thời gian khử trùng giữ nguyên")
         val raw = VehicleGateSpec.rawZones(api { zones(camera) }) ?: blocked(9, "không đọc được vùng của camera")
         devCall(SAVE_ZONES, 9, values + ("zones" to raw))?.let { assertForbidden(it, 9, "API lưu vùng") }
@@ -398,8 +414,8 @@ class VehiclePipelineTest : VehicleTestSupport() {
     }
 
     private companion object {
-        const val NEW_SECONDS = 60
-        const val FORBIDDEN_SECONDS = 90
+        const val NEW_MINUTES = 1
+        const val FORBIDDEN_MINUTES = 2
         const val ISOLATION_MINUTES = 45
         const val REJECT_WINDOW = 1_000L
         const val DRAG = 20.0

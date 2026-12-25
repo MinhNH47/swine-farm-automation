@@ -46,12 +46,18 @@ object VehicleGateSpec {
     enum class PipelineState { RUNNING, STOPPED, CHANGING }
     data class Zone(val type: ZoneType, val name: String?, val points: List<Pair<Double, Double>>)
 
-    /** Giây khử trùng đang áp dụng; null khi chưa nhận ra trường. */
+    /** Giây khử trùng đang áp dụng, đổi theo đơn vị ghi trong tên trường; null khi chưa nhận ra trường. */
     fun disinfectionSeconds(result: ApiResult): Int? {
         val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         val source = root.objectAt("data") ?: root
-        return source.keySet().filter { SECONDS_KEY.containsMatchIn(it) && !it.contains("default", ignoreCase = true) }
-            .mapNotNull { ResponseSpec.integerField(source, it) }.distinct().singleOrNull()
+        return source.keySet().filterNot { it.contains("default", ignoreCase = true) }.mapNotNull { key ->
+            val unit = when {
+                SECONDS_KEY.containsMatchIn(key) -> 1
+                MINUTES_KEY.containsMatchIn(key) -> 60
+                else -> return@mapNotNull null
+            }
+            ResponseSpec.integerField(source, key)?.times(unit)
+        }.distinct().singleOrNull()
     }
 
     /** null khi chưa nhận ra trường hoặc giá trị trạng thái. */
@@ -94,6 +100,7 @@ object VehicleGateSpec {
         if (result.isSuccess && result.json != null) ResponseSpec.items(result.json).joinToString(",", "[", "]") else null
 
     private val SECONDS_KEY = Regex("sec", RegexOption.IGNORE_CASE)
+    private val MINUTES_KEY = Regex("minutes?|mins?$", RegexOption.IGNORE_CASE)
 }
 
 internal fun JsonObject.firstText(vararg keys: String): String? = keys.firstNotNullOfOrNull { text(it) }

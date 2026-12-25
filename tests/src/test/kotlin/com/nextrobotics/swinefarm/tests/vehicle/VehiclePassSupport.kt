@@ -23,6 +23,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
@@ -40,7 +41,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected enum class Outcome { PASSED, FAILED, NOT_APPLICABLE }
 
     /** Thứ tự trùng với các chữ khai báo trong `SF_TCVEH_EN_REASONS`. */
-    protected enum class Reason { ALL_PASSED, PREWASH, DISINFECTION, ISOLATION, UNREGISTERED, EXPIRED }
+    protected enum class Reason { ALL_PASSED, PREWASH, DISINFECTION, ISOLATION, UNREGISTERED, EXPIRED, LOCKED, UNREADABLE, UNOBSERVED }
 
     /** [since] là lúc yêu cầu dev phát, [done] là mốc dev ghi khi xe rời khu của giai đoạn. */
     protected class Pass(val plate: String, val since: Instant, val done: Instant)
@@ -64,12 +65,12 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return area
     }
 
-    /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 60 giây, 2 phút; sai thì Blocked, không tự đổi. */
+    /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 1 phút, 2 phút; sai thì Blocked, không tự đổi. */
     protected fun openFlow(area: Gate): Map<Box, Int?> {
         openModule()
         chooseZone(area)
         val required = Duration.entries.map { gate.duration(it)?.value }
-        if (required != listOf("60", "2")) blocked(1, "khu vực cần khử trùng 60 giây, cách ly 2 phút, đang là $required")
+        if (required != listOf("1", "2")) blocked(1, "khu vực cần khử trùng 1 phút, cách ly 2 phút, đang là $required")
         return boxes(1)
     }
 
@@ -159,18 +160,19 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun assertReason(row: Row, reason: Reason, step: Int) {
         val actual = row.lines(VehicleLogPage.DECISION).drop(1).joinToString(" ")
         assertTrue(actual.isNotEmpty(), "Bước $step: DECISION có lý do")
-        val texts = devTexts("SF_TCVEH_EN_REASONS", step, "6 lý do: đạt, rửa sơ bộ, khử trùng, cách ly, chưa đăng ký, hết hạn") ?: return
+        val texts = devTexts("SF_TCVEH_EN_REASONS", step, "các lý do Decision") ?: return
+        if (texts.size != Reason.entries.size) return block("Bước $step cần SF_TCVEH_EN_REASONS đủ ${Reason.entries.size} lý do theo thứ tự ghi ở .env.example")
         assertEquals(texts[reason.ordinal], actual, "Bước $step: lý do DECISION")
     }
 
-    /** Cột kết quả xịt rửa, kết quả cách ly và người quyết định; null nghĩa là bước chưa có kết quả nên không so. */
-    protected fun assertExtraColumns(row: Row, prewash: Outcome?, isolation: Outcome?, step: Int) {
-        val columns = devTexts("SF_TCVEH_EN_LOG_EXTRA", step, "tên cột kết quả xịt rửa, kết quả cách ly, người quyết định") ?: return
+    /** Cột kết quả xịt rửa, kết quả cách ly, thời gian cách ly; null nghĩa là TC không nêu giá trị nên chỉ kiểm có cột. */
+    protected fun assertExtraColumns(row: Row, prewash: Outcome?, isolation: Outcome?, step: Int, isolationTime: String? = null) {
+        val columns = extraColumns(step) ?: return
         assertTrue(row.cells.keys.containsAll(columns), "Bước $step: nhật ký có các cột $columns")
-        assertTrue(row.text(columns.last()).isNotEmpty(), "Bước $step: có người quyết định")
+        if (isolationTime != null) assertTrue(isolationTime in row.text(columns.last()), "Bước $step: ${columns.last()} ghi $isolationTime")
         val outcomes = outcomeTexts(step) ?: return
         listOf(prewash, isolation).zip(columns).forEach { (outcome, column) ->
-            if (outcome != null) assertEquals(outcomes[outcome.ordinal], row.text(column), "Bước $step: $column")
+            if (outcome != null) assertTrue(outcomes[outcome.ordinal] in row.lines(column), "Bước $step: $column là ${outcomes[outcome.ordinal]}")
         }
     }
 
@@ -187,7 +189,21 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         }
     }
 
+    /** Ba tên cột thêm của nhật ký; null khi dev chưa cung cấp. */
+    protected fun extraColumns(step: Int): List<String>? {
+        val columns = devTexts("SF_TCVEH_EN_LOG_EXTRA", step, "tên cột kết quả xịt rửa, kết quả cách ly, thời gian cách ly") ?: return null
+        if (columns.size == 3) return columns
+        block("Bước $step cần SF_TCVEH_EN_LOG_EXTRA đủ 3 tên cột: kết quả xịt rửa, kết quả cách ly, thời gian cách ly")
+        return null
+    }
+
     // ── Khối giám sát, kết quả gần đây, box ───────────────────────────────────
+
+    /** Khối kết quả và banner không ghi lượt đang hiện là Approved. */
+    protected fun assertNotApproved(step: Int) = assertAll(
+        { assertFalse(gate.hasBanner("Entry APPROVED"), "Bước $step: không có banner Entry APPROVED") },
+        { assertTrue(gate.panelLines(Panel.PLATE).none { it.equals("Approved", ignoreCase = true) }, "Bước $step: kết quả của lượt không phải Approved") },
+    )
 
     private fun outcomeTexts(step: Int): List<String>? = devTexts("SF_TCVEH_EN_OUTCOMES", step, "chữ trạng thái đạt, không đạt, không áp dụng")
 

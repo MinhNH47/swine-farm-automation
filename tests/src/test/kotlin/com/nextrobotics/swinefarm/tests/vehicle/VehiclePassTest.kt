@@ -22,7 +22,7 @@ import java.time.Instant
 import java.time.LocalTime
 
 /** Đợt 4 (Hybrid): dev phát lượt xe. 016 và 020 đo số chuông nên chạy riêng (PB-012, PB-035). */
-@Tag("TCVEH")
+@Tag("TCVEH") @Tag("partial")
 class VehiclePassTest : VehiclePassSupport() {
 
     @Test
@@ -65,7 +65,7 @@ class VehiclePassTest : VehiclePassSupport() {
             { assertColor("#101828", shown.paint.background, "Bước 3: nền biển số") },
             { assertColor(WHITE, gate.plateTextColor(plate), "Bước 3: chữ biển số") },
             { assertEquals(listOf("Truck", DRIVER, VENDOR), PLATE_FIELDS.map(gate::plateField), "Bước 3: Vehicle Type, Driver, Vendor") },
-            { listOf("Scheduled", "Whitelisted").forEach { assertPaint(GREEN_TAG, gate.plateTag(it), "Bước 3: nhãn $it") } },
+            { assertPaint(GREEN_TAG, gate.plateTag("Scheduled"), "Bước 3: nhãn Scheduled") },
             { assertColor(BLUE, gate.plateTextColor("View Details"), "Bước 3: link View Details") },
         )
         assertStep(Step.PREWASH, Outcome.PASSED, 4)
@@ -89,7 +89,7 @@ class VehiclePassTest : VehiclePassSupport() {
             VehicleLogPage.COMPLIANCE to "Passed", VehicleLogPage.DECISION to "Approved",
         ))
         assertReason(row, Reason.ALL_PASSED, 9)
-        assertExtraColumns(row, Outcome.PASSED, Outcome.PASSED, 9)
+        assertExtraColumns(row, Outcome.PASSED, Outcome.PASSED, 9, isolationTime = "2m 10s")
         assertApiResults(entryOf(area, whole, 10), 10, "Approved", "Passed", Outcome.PASSED, Outcome.PASSED, Outcome.PASSED)
         finishWithBlockers()
     }
@@ -161,7 +161,7 @@ class VehiclePassTest : VehiclePassSupport() {
             VehicleLogPage.COMPLIANCE to "Failed", VehicleLogPage.DECISION to "Denied",
         ))
         assertReason(row, Reason.ISOLATION, 5)
-        assertExtraColumns(row, Outcome.PASSED, Outcome.FAILED, 5)
+        assertExtraColumns(row, Outcome.PASSED, Outcome.FAILED, 5, isolationTime = "1m 30s")
         assertEvent(pass, 6, "Critical")
         val entry = entryOf(area, pass, 7)
         assertApiResults(entry, 7, "Denied", "Failed", Outcome.PASSED, Outcome.PASSED, Outcome.FAILED)
@@ -230,7 +230,7 @@ class VehiclePassTest : VehiclePassSupport() {
             { assertTrue(gate.plateShown()?.lines?.contains(plate) == true, "Bước 3: biển số") },
             { assertFalse(gate.plateField("Vehicle Type").isNullOrEmpty(), "Bước 3: Vehicle Type") },
             { assertEquals(listOf(DASH, DASH), PLATE_FIELDS.drop(1).map(gate::plateField), "Bước 3: Driver, Vendor") },
-            { listOf("Not Scheduled", "Not Whitelisted").forEach { assertNotNull(gate.plateTag(it), "Bước 3: nhãn $it") } },
+            { assertNotNull(gate.plateTag("Not Scheduled"), "Bước 3: nhãn Not Scheduled") },
             { assertColor("#FFD230", block.paint.border, "Bước 4: viền khối") },
             { assertColor("#E17100", gate.unregisteredIconColor(), "Bước 4: icon cấm") },
             { assertColor("#973C00", gate.unregisteredTitleColor(), "Bước 4: chữ tiêu đề") },
@@ -272,13 +272,13 @@ class VehiclePassTest : VehiclePassSupport() {
     /** Điều kiện của TC vừa ghi pipeline chưa chạy vừa ghi đang chạy: test tự bật ở khu vực chưa chạy rồi tắt. */
     @Test
     @Tag("TCVEH_019") @Tag("NegativeCase")
-    @DisplayName("TCVEH_019 Xe hết hạn đăng ký: Not Whitelisted, Denied, Not Performed, event Medium")
+    @DisplayName("TCVEH_019 Xe hết hạn đăng ký đến cổng: Denied lý do hết hạn, Not Performed, event Medium")
     fun TCVEH_019() {
         requireDevReady()
         val area = gateOf(GateSet.THREE_CAMERAS)
         startLimit()
         val plate = requireConfig("SF_TCVEH_EXPIRED_PLATE")
-        if (requireVehicle(plate).status != "expired") blocked(1, "xe $plate cần Expired")
+        if (!requireVehicle(plate).expired(today)) blocked(1, "xe $plate cần Expired (Valid to đã qua)")
         val drawn = area.codes.dropLast(1)
         openModule()
         chooseZone(area)
@@ -287,8 +287,9 @@ class VehiclePassTest : VehiclePassSupport() {
         issueStart { gate.pressStartZone() }
         drawn.forEach { assertTrue(waitRunning(it, true, 1), "Bước 1: pipeline của $it chạy") }
         val pass = pass(area, plate, 2, "pass", "Xe đã hết hạn đăng ký, không phun. Xác nhận lúc phiên đóng",
-            Live("Bước 3: nhãn Not Whitelisted") { gate.plateTag("Not Whitelisted") != null })
-        assertEquals(true, gate.plateTag("Not Whitelisted")?.color?.isRed, "Bước 3: nhãn Not Whitelisted màu đỏ")
+            Live("Bước 3: License Plate Result hiện $plate") { gate.plateShown()?.lines?.contains(plate) == true })
+        entryOf(area, pass, 3)
+        assertNotApproved(3)
         val row = topRow(area, pass, 4)
         assertRow(row, 4, mapOf(VehicleLogPage.DECISION to "Denied", VehicleLogPage.COMPLIANCE to "Not Performed"))
         assertReason(row, Reason.EXPIRED, 4)

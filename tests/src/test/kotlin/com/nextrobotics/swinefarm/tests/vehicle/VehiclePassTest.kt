@@ -124,7 +124,7 @@ class VehiclePassTest : VehiclePassSupport() {
     fun TCVEH_015() {
         val area = flowGate()
         val before = openFlow(area)
-        val pass = pass(area, flowPlate(), 2, "pass", "$MISSED; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng",
+        val pass = pass(area, flowPlate(), 2, "pass", "$MISSED_BACK; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng",
             boxesUp(before, 4, Box.DENIED, Box.VIOLATIONS), recentStep = 4)
         assertStep(Step.PREWASH, Outcome.FAILED, 3)
         assertPending(Step.DISINFECTION, 3)
@@ -193,7 +193,7 @@ class VehiclePassTest : VehiclePassSupport() {
             VehicleLogPage.COMPLIANCE to "Passed", VehicleLogPage.DECISION to "Approved",
         ))
         assertExtraColumns(first, Outcome.PASSED, Outcome.NOT_APPLICABLE, 4)
-        assertNoEvent(area, good, board, 5)
+        assertNoEvent(board, scopeAmongOthers(area, good, 5), 5)
         returnToGate(area, 6)
 
         val before = boxes(6)
@@ -317,26 +317,28 @@ class VehiclePassTest : VehiclePassSupport() {
         Step.entries.forEach { assertStep(it, Outcome.PASSED, 2) }
         assertCompliance("Passed", 2)
         entryOf(area, good, 2)
+        val scope = scopeOf(area, good)
         vehicle.waitUntil(EVENT_WINDOW) { layout.bellBadgeText() != null }
         val badge = unreadBadge(3)
-        assertTrue(badge <= otherEvents(board, 3, plate).size, "Bước 3: chuông có ô đỏ số $badge trong 10 giây")
-        requireNoOtherEvent(board, 3, plate)
-        assertNoEvent(area, good, board, 4)
-        requireNoOtherEvent(board, 4, plate)
+        assertTrue(badge <= otherEvents(board, scope, 3).size, "Bước 3: chuông có ô đỏ số $badge trong 10 giây")
+        assertNoEvent(board, scope, 4)
+        requireNoOtherEvent(board, scope, 3)
 
         val bad = pass(area, unknown, 5, "pass-2", "Biển chưa đăng ký, có phun 30 giây. Xác nhận lúc phiên đóng",
             Live("Bước 6: chuông hiện số 1") {
                 val shown = layout.bellBadgeText()
-                if (shown != null && shown != "1") requireNoOtherEvent(board, 6, plate, unknown)
+                if (shown != null && shown != "1") requireNoOtherEvent(board, scope, 6, unknown)
                 shown == "1"
             })
         entryOf(area, bad, 5)
         assertEvent(bad, 6, "Medium")
+        val ofBad = eventsOf(bad, 7)
+        val rest = ownEvents(board, scope, 7).map(EventResponseSpec::id) - ofBad.map(EventResponseSpec::id).toSet()
         assertAll(
-            { assertEquals(listOf("Medium"), eventsOf(bad, 7).map { EventResponseSpec.severity(it) }, "Bước 7: event lượt 2") },
-            { assertEquals(0, visibleEventsOf(good, 7).size, "Bước 7: lượt 1 không có event mức Critical, High, Medium") },
+            { assertEquals(listOf("Medium"), ofBad.map(EventResponseSpec::severity), "Bước 7: event lượt 2") },
+            { assertEquals(emptyList<String>(), rest, "Bước 7: ngoài event lượt 2, khu vực không có event mức Critical, High, Medium") },
         )
-        requireNoOtherEvent(board, 7, plate, unknown)
+        requireNoOtherEvent(board, scope, 7, unknown)
         finishWithBlockers()
     }
 

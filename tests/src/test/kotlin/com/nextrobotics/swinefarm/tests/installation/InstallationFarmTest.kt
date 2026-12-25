@@ -71,17 +71,18 @@ class InstallationFarmTest : InstallationTest() {
             val online = onlineTiles(offline, token, fixture.tile, 4)
             cameraWall(offline, 4, knownOnline = fixture.tile, onlineTiles = online)
             // Yêu cầu quan sát loa, đèn phải tới phòng bảo vệ trước khi tạo event
-            val alarm = request(checkpoints, ALARM, ALARM_NOTE)
+            val alarm = request(checkpoints, ALARM, AlarmReport.NOTE)
             val occurred = confirm(checkpoints, request(checkpoints, EVENT_CREATED), 5)
             assertTrue(offline.browser.sameOrigin(s.origin) && traffic.scriptErrors == 0 &&
                 traffic.consoleErrors == 0 && traffic.failedSameOrigin == 0) {
                 "Bước 5: web ghi nhận lỗi lúc tạo event"
             }
-            val alarmed = confirm(checkpoints, alarm, 6)
-            if (alarmed < occurred) blocked(6, "giờ quan sát loa và đèn trước giờ event, cần quan sát lại")
-            assertTrue(Duration.between(occurred, alarmed) <= ALARM_LIMIT) {
-                "Bước 6: loa và đèn chưa bật trong 5 giây sau event (event ${timestamp(occurred)}, quan sát ${timestamp(alarmed)})"
-            }
+            offline.browser.waitUntil(ALARM_TIMEOUT) { AlarmReport.read(alarm) != null }
+            val report = AlarmReport.read(alarm) ?: blocked(6, "thiếu kết quả quan sát loa và đèn trong .confirmed")
+            assertEquals(emptyList<String>(), report.failures(occurred),
+                "Bước 6: loa phát và đèn sáng trong 5 giây sau event lúc ${timestamp(occurred)}")
+            val early = report.early(occurred)
+            if (early.isNotEmpty()) blocked(6, "$early có giờ bật trước giờ event, cần quan sát lại")
             val events = events(offline, 7)
             val row = matchingEvent(events, fixture, occurred, 7, firstOnly = true)
             verifyEvidence(events, row, fixture, occurred)
@@ -192,13 +193,16 @@ class InstallationFarmTest : InstallationTest() {
 
     private fun auditFarm(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
                           wallStep: Int, apiStep: Int, openStep: Int, submitStep: Int) {
-        val services = InstallationFixtures.services(
-            s.site.name, requireValue(WASH_SERVICE, rowStep), requireValue(ISOLATION_SERVICE, rowStep),
-        )
+        // Chỉ đọc tên AI service khi cần so, để phần còn lại của Camera Management vẫn kiểm được khi chưa có tên
+        val services by lazy {
+            InstallationFixtures.services(
+                s.site.name, requireValue(WASH_SERVICE, rowStep), requireValue(ISOLATION_SERVICE, rowStep),
+            )
+        }
         login(s, openStep, submitStep)
         val started = System.nanoTime()
         s.menu.clickMenu(NavBarPage.CAMERA_MANAGEMENT_EN, 0, TEN_SECONDS)
-        val total = verifyManagement(s, inventory, countStep, rowStep, started, services)
+        val total = verifyManagement(s, inventory, countStep, rowStep, started) { services }
         val broken = inventory.cameras.filter { it.hardwareDown }
         log.info("{}: {} camera đã được IT xác nhận hỏng, miễn kiểm Online và phát hình", s.site, broken.size)
         broken.forEach { log.info("{}: camera CP {} đã xác nhận hỏng", s.site, it.cpCode) }
@@ -214,7 +218,7 @@ class InstallationFarmTest : InstallationTest() {
     }
 
     private fun verifyManagement(s: FarmSession, inventory: InstallationFixtures.Inventory, countStep: Int, rowStep: Int,
-                                 started: Long = System.nanoTime(), services: Map<String, Set<String>>? = null): Int {
+                                 started: Long = System.nanoTime(), services: (() -> Map<String, Set<String>>)? = null): Int {
         val cameras = s.browser.onSameTab(::CameraManagementPage)
         val expected = inventory.cameras
         assertTrue(cameras.waitUntil(remaining(started)) {
@@ -232,12 +236,16 @@ class InstallationFarmTest : InstallationTest() {
                 sameAddress(row.address, entry.ip) && edge == inventory.edge && (entry.hardwareDown || status == ONLINE)) {
                 "Bước $rowStep: camera, IP, Zone, Edge hoặc trạng thái sai ở mã CP ${entry.cpCode}"
             }
-            if (services != null) {
-                assertEquals(services.getValue(entry.cpCode).sorted(), cameras.aiBadges(entry.webId).map { it.label }.sorted(),
+        }
+        if (services != null) for (entry in expected) {
+            assertTrue(cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)?.lines()?.none { it.trim() == NO_AI } == true) {
+                "Bước $rowStep: mã CP ${entry.cpCode} đã gán AI nhưng còn nhãn $NO_AI"
+            }
+        }
+        services?.invoke()?.let { table ->
+            for (entry in expected) {
+                assertEquals(table.getValue(entry.cpCode).sorted(), cameras.aiBadges(entry.webId).map { it.label }.sorted(),
                     "Bước $rowStep: gán AI ở mã CP ${entry.cpCode}")
-                assertTrue(cameras.cameraCell(entry.webId, CameraManagementPage.Column.AI)?.lines()?.none { it.trim() == NO_AI } == true) {
-                    "Bước $rowStep: mã CP ${entry.cpCode} đã gán AI nhưng còn nhãn $NO_AI"
-                }
             }
         }
         val observed = cameras.total()
@@ -422,11 +430,7 @@ class InstallationFarmTest : InstallationTest() {
         private const val INTERNET_RESTORE = "internet-restore"
         private const val EVENT_CREATED = "event-created"
         private const val ALARM = "alarm-observed"
-        private val ALARM_NOTE = listOf(
-            "Trước khi có event, loa và đèn ở phòng bảo vệ phải đang tắt.",
-            "Ghi giờ khi cả loa phát và đèn sáng. Quá 5 giây sau event vẫn thiếu loa hoặc đèn thì ghi giờ lúc dừng quan sát.",
-        )
-        private val ALARM_LIMIT: Duration = Duration.ofSeconds(5)
+        private const val ALARM_TIMEOUT = 600_000.0
         private const val WASH_SERVICE = "SF_TCINS_WASH_SERVICE"
         private const val ISOLATION_SERVICE = "SF_TCINS_ISOLATION_SERVICE"
         private const val EDGE_DOWN = "edge-tc1-down"

@@ -1,32 +1,155 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
+import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 
 @Tag("TCDASH")
 class DashboardCameraTest : DashboardTestSupport() {
     @Test
+    @Tag("TCDASH_006")
+    @Tag("RecoveryCase")
+    @DisplayName("TCDASH_006 Hai ô camera tự cập nhật trong 60 giây khi camera test mất kết nối, có event Camera Offline, và tự về khi nối lại")
+    fun TCDASH_006() {
+        val cameraId = fixture(1, "SF_TEST_CAMERA_ID", "Cần mã camera test đang Online")
+        verifyOutage(listOf(cameraId), OutageSteps(events = 6, restore = 7, poll = 8, back = 9)) { active, offline ->
+            assertTrue(dashboard.waitUntil {
+                dashboard.cameraLegend().associate { it.label to it.count } == mapOf("Online" to active, "Offline" to offline)
+            }, "Bước 4: Chú thích Online và Offline không khớp hai ô")
+            val counts = totals(response(5), 5)
+            assertEquals(active to offline, counts.active to counts.offline, "Bước 5: activeCameras và offlineCameras")
+        }
+        finishWithBlockers()
+    }
+
+    @Test
+    @Tag("TCDASH_042")
+    @Tag("RecoveryCase")
+    @DisplayName("TCDASH_042 Ngắt cùng lúc 1 camera IP và 1 camera analog: hai ô đổi trong 60 giây, mỗi camera 1 event Camera Offline, nối lại thì tự về")
+    fun TCDASH_042() {
+        val ids = listOf(
+            fixture(1, "SF_DASH_OUTAGE_IP_CAMERA_ID", "Cần mã camera IP đang Online"),
+            fixture(1, "SF_DASH_OUTAGE_ANALOG_CAMERA_ID", "Cần mã camera analog đang Online, lấy hình qua đầu ghi"),
+        )
+        if (ids.distinct().size != ids.size) blocked(1, "cần hai camera khác nhau")
+        verifyOutage(ids, OutageSteps(events = 4, restore = 5, poll = 6, back = 7))
+        finishWithBlockers()
+    }
+
+    /** Số thứ tự bước của phần kiểm event, nối lại, hỏi API và hai ô trở về; các bước trước đó trùng nhau ở TCDASH_006 và 042. */
+    private class OutageSteps(val events: Int, val restore: Int, val poll: Int, val back: Int)
+
+    /** Kỹ thuật viên ngắt rồi nối lại [ids] theo tệp checkpoint. [whileOffline] nhận số Active và Offline mong đợi khi đang ngắt. */
+    private fun verifyOutage(ids: List<String>, at: OutageSteps, whileOffline: (Int, Int) -> Unit = { _, _ -> }) {
+        val checkpoints = cameraCheckpoints(2)
+        openDashboard()
+        val values = metrics(1)
+        val (active, total) = pair(values[0], 1)
+        val offline = present(values[1].replace(",", "").toIntOrNull(), "Bước 1: Thiếu số Offline Cameras")
+        assertEquals(total, active + offline, "Bước 1: Tổng camera")
+        val token = tokenOf()
+        if (!online(token, ids, 1)) blocked(1, "cần camera test đang Online")
+        val eventsBefore = offlineEvents(token, ids, 1).mapNotNull(EventResponseSpec::id).toSet()
+        val document = dashboard.documentIdentity()
+        fun boxes(a: Int, c: Int): Boolean =
+            dashboard.metrics().take(2).map { it?.filterNot { char -> char == ',' || char == ' ' } } == listOf("$a/$total", "$c")
+
+        var restoredAt = 0L
+        AutoCloseable { restoredAt = signal(checkpoints, "camera-reconnected", at.restore, ids) }.use {
+            val cutAt = signal(checkpoints, "camera-disconnected", 2, ids)
+            assertTrue(observedWithin(cutAt, OFFLINE_LIMIT) { boxes(active - ids.size, offline + ids.size) },
+                "Bước 3: Hai ô camera chưa đổi trong 60 giây kể từ lúc mất kết nối")
+            assertEquals(document, dashboard.documentIdentity(), "Bước 3: Trang tự tải lại")
+            whileOffline(active - ids.size, offline + ids.size)
+            assertOfflineEvents(at.events, token, ids, eventsBefore)
+        }
+
+        val limit = devText(at.poll, "SF_CAMERA_RECONNECT_SECONDS", "số giây tối đa để camera tự kết nối lại") ?: return
+        val limitMs = TimeUnit.SECONDS.toMillis(limit.toLongOrNull() ?: blocked(at.poll, "SF_CAMERA_RECONNECT_SECONDS phải là số giây"))
+        var nextPoll = restoredAt
+        assertTrue(observedWithin(restoredAt, limitMs) {
+            val now = System.nanoTime()
+            if (now < nextPoll) return@observedWithin false
+            nextPoll = now + POLL_NANOS
+            online(token, ids, at.poll)
+        }, "Bước ${at.poll}: Camera chưa Online lại trong $limit giây")
+        val onlineAt = System.nanoTime()
+        log.info("Bước {}: camera Online lại sau {} giây", at.poll, TimeUnit.NANOSECONDS.toSeconds(onlineAt - restoredAt))
+        assertTrue(observedWithin(onlineAt) { boxes(active, offline) }, "Bước ${at.back}: Hai ô chưa về giá trị ban đầu trong 5 giây")
+        assertEquals(document, dashboard.documentIdentity(), "Bước ${at.back}: Trang tự tải lại")
+    }
+
+    private fun online(token: String, ids: List<String>, step: Int): Boolean {
+        val cameras = CameraListSpec.managementCameras(cameraResponse(token, step))
+        return ids.all { id ->
+            val camera = cameras.singleOrNull { it.cameraId == id }
+            present(camera?.cameraStatus, "Bước $step: Thiếu camera test hoặc cameraStatus trong API").equals("online", true)
+        }
+    }
+
+    /** Mỗi camera của [ids] có đúng 1 event Camera Offline mới, mức Critical, Status New, ở API và ở trang AI Events mở trong tab khác. */
+    private fun assertOfflineEvents(step: Int, token: String, ids: List<String>, before: Set<String>) {
+        var fresh = emptyList<JsonObject>()
+        dashboard.waitUntil {
+            fresh = offlineEvents(token, ids, step).filter { EventResponseSpec.id(it) !in before }
+            fresh.mapNotNull(EventResponseSpec::camera).toSet() == ids.toSet()
+        }
+        assertEquals(ids.sorted(), fresh.mapNotNull(EventResponseSpec::camera).sorted(), "Bước $step: Mỗi camera có 1 event Camera Offline mới")
+        assertTrue(fresh.all { EventResponseSpec.severity(it) == CRITICAL && EventResponseSpec.status(it) == NEW },
+            "Bước $step: Event Camera Offline phải có mức Critical, Status New")
+        val list = EventsPage(openNewTab())
+        try {
+            list.open()
+            assertTrue(list.waitForRows(), "Bước $step: AI Events chưa có dữ liệu")
+            fresh.mapNotNull(EventResponseSpec::id).forEach { id ->
+                var labels = emptyList<String>()
+                val found = list.scanNewestRows { _, row -> (row.id == id).also { if (it) labels = row.values.flatMap(String::lines).map(String::trim) } }
+                assertTrue(found == true && listOf(CAMERA_OFFLINE, CRITICAL, NEW).all { it in labels },
+                    "Bước $step: AI Events thiếu dòng Camera Offline, Critical, New của camera test")
+            }
+        } finally {
+            switchToTab(0)
+        }
+    }
+
+    private fun offlineEvents(token: String, ids: List<String>, step: Int): List<JsonObject> {
+        val result = EventApiClient(token).use { it.list(EVENT_WINDOW) }
+        assertEquals(200, result.status, "Bước $step: GET /api/events")
+        return EventResponseSpec.items(result).filter {
+            EventResponseSpec.type(it) == CAMERA_OFFLINE && EventResponseSpec.camera(it) in ids
+        }
+    }
+
+    @Test
     @Tag("TCDASH_033")
     @Tag("PerformanceCase")
-    @DisplayName("TCDASH_033 Tự cập nhật Dashboard sau khi thêm và xóa camera test")
+    @DisplayName("TCDASH_033 Box Active Cameras tự cập nhật tổng camera trong 5 giây sau khi thêm camera test")
     fun TCDASH_033() {
-        gated(2, "SF_DASH_CAMERA_SLOT", "Cần lượt riêng để thêm/xóa đúng camera test")
+        gated(2, "SF_DASH_CAMERA_SLOT", "Cần lượt riêng để thêm camera test, có dev gỡ camera sau khi chạy")
         val setup = cameraFixture()
+        val checkpoints = cameraCheckpoints(9)
         val token = tokenOf()
         assertFalse(cameraExists(token, setup.id, 2), "Bước 2: Mã camera test đã tồn tại, dừng để giữ dữ liệu")
         openDashboard()
         val initial = metrics(1)
         val (active, total) = pair(initial[0], 1)
         val offline = initial[1].replace(",", "").toInt()
-        assertEquals(total, dashboard.cameraTotal(), "Bước 1: Tổng ở giữa vòng")
 
         val tab = openNewTab()
         val wizard = CameraWizardPage(tab)
@@ -36,7 +159,7 @@ class DashboardCameraTest : DashboardTestSupport() {
         } finally {
             switchToTab(0)
         }
-        val originalDocument = dashboard.documentStart()
+        val document = dashboard.documentIdentity()
         wizard.open()
         assertTrue(wizard.isOpen(), "Bước 2: Hộp Add New Camera")
         wizard.fillBasics(setup)
@@ -45,26 +168,19 @@ class DashboardCameraTest : DashboardTestSupport() {
         wizard.next()
         wizard.fillAuthentication(setup)
         wizard.next()
-        assertTrue(wizard.hasAiStep(), "Bước 3: Wizard tới bước chọn AI model")
+        assertTrue(wizard.hasAiStep(), "Bước 3: Hộp phải tới bước chọn mô hình AI")
         wizard.next()
         assertTrue(wizard.showsReview(setup.id, setup.name), "Bước 4: Màn xác nhận phải hiện đúng camera test")
         assertFalse(cameraExists(token, setup.id, 4), "Bước 4: Camera chưa được lưu")
         assertEquals(total, pair(metrics(4)[0], 4).second, "Bước 4: Tổng camera chưa đổi")
 
-        var verifiedCreation = false
-        var reachedCleanup = false
-        try {
+        AutoCloseable { awaitRemoval(checkpoints, token, setup) }.use {
             val savedAt = System.nanoTime()
-            verifiedCreation = wizard.submit()
-            assertTrue(verifiedCreation, "Bước 5: API chưa xác nhận yêu cầu thêm camera")
-            assertTrue(observedWithin(savedAt, page = wizard) {
-                !wizard.isOpen() && wizard.containsCamera(setup.id)
-            }, "Bước 5: Wizard đóng và Camera Management có camera test")
-            assertTrue(observedWithin(savedAt) {
-                dashboard.metrics()[0]?.substringAfter(" / ")?.replace(",", "")?.toIntOrNull() == total + 1 &&
-                    dashboard.cameraTotal() == total + 1
-            }, "Bước 6: Dashboard chưa tăng tổng trong 5 giây")
-            assertEquals(originalDocument, dashboard.documentStart(), "Bước 6: Dashboard không tải lại")
+            assertTrue(wizard.submit(), "Bước 5: API chưa xác nhận yêu cầu thêm camera")
+            assertTrue(observedWithin(savedAt, page = wizard) { !wizard.isOpen() && wizard.containsCamera(setup.id) },
+                "Bước 5: Hộp đóng và Camera Management có camera test")
+            assertTrue(observedWithin(savedAt) { shownTotal() == total + 1 }, "Bước 6: Dashboard chưa tăng tổng trong 5 giây")
+            assertEquals(document, dashboard.documentIdentity(), "Bước 6: Trang tự tải lại")
             val status = present(wizard.cameraStatus(setup.id), "Bước 7: Thiếu trạng thái camera test")
             val expected = when (status.lowercase()) {
                 "online" -> active + 1 to offline
@@ -73,59 +189,51 @@ class DashboardCameraTest : DashboardTestSupport() {
             }
             val after = metrics(7)
             assertEquals(expected, pair(after[0], 7).first to after[1].replace(",", "").toInt(),
-                "Bước 7: Box phải thay đổi theo trạng thái camera test")
+                "Bước 7: Hai ô phải theo trạng thái camera test ở Camera Management")
             val api = totals(response(8), 8)
-            assertEquals(total + 1, api.active + api.offline, "Bước 8: Tổng API")
-            reachedCleanup = true
-        } finally {
-            val current = cameraResponse(token, 9)
-            val exists = CameraListSpec.containsCamera(current, setup.id)
-            val matchesFixture = CameraListSpec.containsFixture(current, setup.id, setup.name, setup.ip)
-            if (exists && (verifiedCreation || matchesFixture)) {
-                if (!wizard.containsCamera(setup.id)) wizard.reload()
-                assertTrue(wizard.waitUntil { wizard.containsCamera(setup.id) }, "Bước 9: Không thấy camera test để dọn")
-                val deletedAt = System.nanoTime()
-                wizard.deleteCreatedCamera(setup.id)
-                assertTrue(wizard.waitUntil { !wizard.containsCamera(setup.id) }, "Bước 9: Camera test vẫn còn trong bảng")
-                assertFalse(cameraExists(token, setup.id, 9), "Bước 9: Camera test vẫn còn trong API")
-                if (reachedCleanup) {
-                    assertTrue(observedWithin(deletedAt) {
-                        dashboard.metrics()[0]?.substringAfter(" / ")?.replace(",", "")?.toIntOrNull() == total
-                    }, "Bước 10: Tổng không trở về baseline trong 5 giây")
-                }
-            } else {
-                assertFalse(exists, "Bước 9: Không xác minh được camera cùng mã là fixture của lượt chạy để xóa")
-                assertFalse(reachedCleanup, "Bước 9: Camera vừa tạo không còn để kiểm bước xóa")
-            }
+            assertEquals(total + 1, api.active + api.offline, "Bước 8: activeCameras + offlineCameras")
         }
-        assertEquals(originalDocument, dashboard.documentStart(), "Bước 10: Dashboard không tải lại")
+        val table = LayoutPage(tab)
+        wizard.reload()
+        assertTrue(wizard.waitUntil { table.dataRowCount() >= minOf(total, 1) && !wizard.containsCamera(setup.id) },
+            "Bước 9: Camera Management vẫn còn dòng camera test")
+        dashboard.reload()
+        assertTrue(dashboard.waitUntil { shownTotal() == total }, "Bước 10: Số sau dấu / chưa trở về giá trị ban đầu")
     }
 
-    private fun cameraFixture(): CameraWizardPage.CameraFixture {
-        val id = fixture(2, "SF_TEST_CAMERA_ID", "Dev cấp mã camera test dành riêng cho ca 033")
-        if (id != TEST_ID) blocked(2, "Dev cấp camera có mã khớp dữ liệu TCDASH_033")
-        val name = fixture(2, "SF_TEST_CAMERA_NAME", "Dev cấp tên camera test")
-        if (name != TEST_NAME) blocked(2, "Dev cấp camera có tên khớp dữ liệu TCDASH_033")
-        return CameraWizardPage.CameraFixture(
-            name, id, "Văn phòng",
-            fixture(3, "SF_DASH_CAMERA_VENDOR", "Dev cấp hãng camera, trường bắt buộc trong wizard"),
-            fixture(3, "SF_TEST_CAMERA_IP", "Dev cấp IP camera test"),
-            fixture(3, "SF_DASH_CAMERA_PORT", "Dev cấp cổng camera test"),
-            fixture(3, "SF_DASH_CAMERA_USER", "Dev cấp tài khoản camera test"),
-            fixture(3, "SF_DASH_CAMERA_PASS", "Dev cấp mật khẩu camera test"),
-        )
+    private fun shownTotal(): Int? = dashboard.metrics()[0]?.substringAfter("/")?.trim()?.replace(",", "")?.toIntOrNull()
+
+    /** Web không có thao tác xóa camera nên dev gỡ camera test; chạy cả khi TC lỗi giữa chừng để không để lại dữ liệu. */
+    private fun awaitRemoval(checkpoints: InstallationCheckpoints, token: String, setup: CameraWizardPage.CameraFixture) {
+        if (!cameraExists(token, setup.id, 9)) return
+        signal(checkpoints, "camera-removed", 9, listOf(setup.id, setup.name))
+        assertFalse(cameraExists(token, setup.id, 9), "Bước 9: Dev báo đã gỡ nhưng API vẫn còn camera test")
     }
+
+    private fun cameraFixture() = CameraWizardPage.CameraFixture(
+        "TCDASH cam 01", "CAM-TCDASH-01", "Văn phòng",
+        fixture(3, "SF_DASH_CAMERA_VENDOR", "Cần nhà cung cấp của camera test"),
+        fixture(3, "SF_TEST_CAMERA_IP", "Cần IP camera test"),
+        fixture(3, "SF_DASH_CAMERA_PORT", "Cần cổng camera test"),
+        fixture(3, "SF_DASH_CAMERA_USER", "Cần tài khoản camera test"),
+        fixture(3, "SF_DASH_CAMERA_PASS", "Cần mật khẩu camera test"),
+    )
+
+    private fun cameraCheckpoints(step: Int) = InstallationCheckpoints(
+        Path.of(fixture(step, "SF_CAMERA_CHECKPOINTS", "Cần thư mục nhận xác nhận thao tác camera của dev hoặc kỹ thuật")), testId,
+    )
 
     private fun cameraExists(token: String, id: String, step: Int): Boolean =
         CameraListSpec.containsCamera(cameraResponse(token, step), id)
 
-    private fun cameraResponse(token: String, step: Int): com.nextrobotics.swinefarm.core.base.ApiResult =
-        CameraApiClient(token).use { it.list() }.also {
-            assertEquals(200, it.status, "Bước $step: GET /api/cameras")
-        }
+    private fun cameraResponse(token: String, step: Int): ApiResult = CameraApiClient(token).use { it.list() }.also {
+        assertEquals(200, it.status, "Bước $step: GET /api/cameras")
+    }
 
     companion object {
-        private const val TEST_ID = "CAM-TCDASH-01"
-        private const val TEST_NAME = "TCDASH cam 01"
+        private const val CAMERA_OFFLINE = "Camera Offline"
+        private const val OFFLINE_LIMIT = 60_000L
+        private const val EVENT_WINDOW = 200
+        private val POLL_NANOS = TimeUnit.SECONDS.toNanos(5)
     }
 }

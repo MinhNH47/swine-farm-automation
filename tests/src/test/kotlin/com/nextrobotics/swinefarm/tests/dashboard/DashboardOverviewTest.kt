@@ -1,18 +1,18 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.DashboardApiClient
-import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.camera.CameraSummaryPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
@@ -20,10 +20,10 @@ import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import java.nio.file.Path
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import java.util.Locale
 
 @Tag("TCDASH")
@@ -33,86 +33,108 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_001")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_001 Bố cục ba hàng và request Dashboard")
+    @DisplayName("TCDASH_001 Bố cục Dashboard: bộ lọc 3 lựa chọn, 8 ô số liệu, khối Live, Bảng Sự kiện High, 6 biểu đồ và request Dashboard")
     fun TCDASH_001() {
         openDashboard()
         navBar.clickMenu(DASH_MENU)
         val header = present(layout.headerContent(), "Bước 2: Thiếu header")
-        metrics(3)
-        assertTrue(dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }, "Bước 4–5: Các khối chưa hiện")
-        val options = dashboard.periodOptions()
-        assertTrue(options.distinct().size == 5 && DashboardPage.WEEK in options && DashboardPage.MONTHS in options,
-            "Bước 3: Năm lựa chọn thời gian")
-        val cards = dashboard.metricBoxes(allLabels(false)).sortedBy { it?.x }
+        metrics(4)
+        assertTrue(dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }, "Bước 5–6: Các khối chưa hiện")
+        val filter = present(dashboard.periodBox(), "Bước 3: Thiếu bộ lọc thời gian")
+        val labels = boxLabels(4)
+        val cards = labels.keys.zip(dashboard.metricBoxes(labels.values.toList())).toMap()
+        val firstRow = cards.filterKeys { it !in MOVABLE_BOXES }.values.sortedBy { it?.x }
         val panels = dashboard.panelBoxes()
-        layout.scrollContentToBottom()
+        val high = highTitle(5)?.let { title -> title to dashboard.highBox(title) }
         assertAll(
             { assertEquals("/", dashboard.currentPath(), "Bước 1: Đường dẫn") },
             { assertEquals(DashboardPage.TITLE, layout.titleText(), "Bước 1: Tiêu đề") },
             { assertTrue(dashboard.subtitle(), "Bước 1: Thiếu phụ đề") },
             { assertTrue(header.inputCount == 0 && header.buttonNames.size == 1 &&
                 LayoutPage.BELL_NAME.matcher(header.buttonNames.single()).matches(), "Bước 2: Header chỉ có chuông") },
-            { assertTrue(cards.zipWithNext().all { (left, right) -> aligned(left, right) }, "Bước 4: Tám ô thẳng hàng, không chồng nhau") },
-            { assertTrue(aligned(panels[0], panels[1]) && panels.take(2).all { panel -> cards.all { below(panel, it) } },
-                "Bước 5: Trend và Live ở hàng 2") },
-            { assertTrue(aligned(panels[2], panels[3]) && panels.drop(2).all { panel -> panels.take(2).all { below(panel, it) } },
-                "Bước 5: Camera và heo ở hàng 3") },
-            { assertTrue(!layout.hasHorizontalOverflow() && !dashboard.contentText().contains("Total Farms"), "Bước 6: Cuộn ngang hoặc có tổng số trại") },
+            { assertPeriodOptions(3) },
+            { assertTrue(cards.values.all { below(it, filter) }, "Bước 3: Bộ lọc phải nằm phía trên các ô số liệu") },
+            { assertTrue(cards.values.all { it != null }, "Bước 4: Thiếu ô ${cards.filterValues { it == null }.keys}") },
+            { assertTrue(firstRow.zipWithNext().all { (left, right) -> aligned(left, right) }, "Bước 4: Các ô ở hàng 1 phải thẳng hàng") },
+            { assertApart("Bước 4: Các ô số liệu", cards.values.toList()) },
+            { assertTrue(aligned(panels[0], panels[1]) && panels.take(2).all { panel -> firstRow.all { below(panel, it) } },
+                "Bước 5: Event Violations bên trái, Live bên phải, cùng hàng và dưới hàng 1") },
+            {
+                if (high != null) {
+                    assertNotNull(high.second, "Bước 5: Thiếu Bảng Sự kiện High \"${high.first}\"")
+                    assertApart("Bước 5: Bảng Sự kiện High và các khối khác", panels + cards.values + high.second)
+                } else {
+                    assertApart("Bước 5–6: Các khối", panels + cards.values)
+                }
+            },
+            {
+                layout.scrollContentToBottom()
+                assertTrue(!layout.hasHorizontalOverflow() && !dashboard.contentText().contains("Total Farms"),
+                    "Bước 6: Trang có thanh cuộn ngang hoặc khối tổng số trại")
+            },
             { assertTrue(dashboard.hasStackedTrend() && dashboard.hasHealthArea() && dashboard.remainingChartsVisible(), "Bước 7: Sai kiểu biểu đồ") },
+            { assertTitles(7, CHARTS) },
             { assertTrue(consoleErrors().isEmpty() && pageErrors().isEmpty(), "Bước 8: Console có lỗi đỏ") },
             { assertDashboardReload() },
         )
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_002")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_002 Toàn bộ nhãn Dashboard EN")
+    @DisplayName("TCDASH_002 Toàn bộ nhãn Dashboard ở chế độ EN")
     fun TCDASH_002() {
         mqtt(5)
-        openDashboard()
-        val seeds = wordSeeds("chu seed")
-        publish(5, *seeds)
-        assertSeedRows(5, *seeds)
-        labels(false, seeds.toList())
-        assertTrue(VI_COPY.none { dashboard.contentText().contains(it) }, "Bước 8: Còn chữ giao diện VI")
+        openWeekDashboard()
+        val critical = event("chu seed 1")
+        val high = event("chu seed 2", HIGH)
+        publish(5, high, critical)
+        assertSeedRows(5, critical)
+        val values = boxValues(3, assertCopy(EN_STEPS, critical, high))
+        TIME_BOXES.mapNotNull(values::get).forEach { assertTrue(SECONDS_EN.matches(it), "Bước 3: Ô thời gian $it, cần dạng 0.82 s hoặc dấu gạch") }
+        val content = dashboard.contentText()
+        assertEquals(emptyList<String>(), VI_COPY.filter { content.contains(it, ignoreCase = true) }, "Bước 10: Còn chữ giao diện tiếng Việt")
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_003")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_003 Nhãn Dashboard VI và giữ nguyên số")
+    @DisplayName("TCDASH_003 Nhãn Dashboard ở chế độ VI, giữ nguyên số và không gọi lại API khi đổi ngôn ngữ")
     fun TCDASH_003() {
         mqtt(6)
-        openDashboard()
-        val seeds = wordSeeds("chu seed VI")
-        publish(6, *seeds)
-        assertSeedRows(6, *seeds)
+        openWeekDashboard()
+        val critical = event("chu seed VI 1")
+        val high = event("chu seed VI 2", HIGH)
+        publish(6, high, critical)
+        assertSeedRows(6, critical)
         clearNetwork()
         dashboard.waitUntil(IDLE_NETWORK_MS) { false }
         val periodic = startedRequests().filter { it.method == "GET" && it.path.startsWith("/api/") }
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
-        val enMetrics = metrics(1)
+        val enValues = boxValues(1, boxLabels(1))
         val enCount = liveCount(1)
-        val enLegend = dashboard.cameraLegend().map { it.count to it.percent }
+        val enNumbers = chartNumbers()
         val enDates = dashboard.chartDates()
         clearNetwork()
-        navBar.switchLanguage("VI")
-        val languageRequests = startedRequests().filter { it.path.startsWith("/api/") }
-        try {
-            labels(true, seeds.toList())
+        AutoCloseable { navBar.switchLanguage("EN") }.use {
+            navBar.switchLanguage("VI")
+            dashboard.waitUntil(LANGUAGE_NETWORK_MS) { false }
+            val languageRequests = startedRequests().filter { it.path.startsWith("/api/") }
+            val viValues = boxValues(9, assertCopy(VI_STEPS, critical, high))
+            val expected = enValues.mapValues { (box, value) -> if (box in TIME_BOXES) value.replace('.', ',') else value }
             assertAll(
-                { assertEquals(enMetrics, metrics(9, true), "Bước 9: Bốn box thay đổi số hoặc định dạng") },
+                { assertEquals(expected.filterKeys(viValues::containsKey), viValues.filterKeys(expected::containsKey), "Bước 9: Giá trị các ô") },
                 { assertEquals(enCount, dashboard.liveCount(true), "Bước 9: Số đếm Live") },
-                { assertEquals(enLegend, dashboard.cameraLegend(true).map { it.count to it.percent }, "Bước 9: Chú thích camera") },
+                { assertEquals(enNumbers, chartNumbers(true), "Bước 9: Các số trên biểu đồ") },
                 { assertEquals(enDates, dashboard.chartDates(languageVi = true), "Bước 9: Ngày trục hoành") },
                 { assertTrue(languageRequests.all { it in periodic } && languageRequests.distinct().size == languageRequests.size,
                     "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
             )
-        } finally {
-            navBar.switchLanguage("EN")
         }
-        assertTrue(dashboard.subtitle() && dashboard.metrics()[0] != null, "Bước 11: Dashboard phải trở về EN")
+        assertTrue(dashboard.waitUntil { dashboard.subtitle() && dashboard.metrics()[0] != null }, "Bước 11: Dashboard phải trở về EN")
+        finishWithBlockers()
     }
 
     @Test
@@ -150,59 +172,6 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertEquals(offline, camera.offlineRows(), "Bước 3: Số dòng Offline")
         assertEquals(offline, totals(response(4), 4).offline, "Bước 4: offlineCameras")
         assertEquals(offline, cameras(5).count { it.equals("offline", true) }, "Bước 5: cameraStatus offline")
-    }
-
-    @Test
-    @Tag("TCDASH_006")
-    @Tag("RecoveryCase")
-    @DisplayName("TCDASH_006 Tự cập nhật khi ngắt và nối lại camera test")
-    fun TCDASH_006() {
-        openDashboard()
-        val values = metrics(1)
-        val (active, total) = pair(values[0], 1)
-        val offline = present(values[1].replace(",", "").toIntOrNull(), "Bước 1: Thiếu số Offline")
-        assertEquals(total, active + offline, "Bước 1: tổng camera")
-        val cameraId = fixture(1, "SF_TEST_CAMERA_ID", "Cần mã camera test đang Online")
-        val directory = fixture(2, "SF_DASH_CHECKPOINTS", "Dev ngắt và nối camera theo tín hiệu")
-        val checkpoints = InstallationCheckpoints(Path.of(directory), testId)
-        val token = tokenOf()
-        fun online(step: Int): Boolean {
-            val result = CameraApiClient(token).use { it.list() }
-            assertEquals(200, result.status, "Bước $step: GET /api/cameras")
-            val target = CameraListSpec.managementCameras(result).singleOrNull { it.cameraId == cameraId }
-            return present(target?.cameraStatus, "Bước $step: thiếu camera test hoặc cameraStatus").equals("online", true)
-        }
-        if (!online(1)) blocked(1, "Camera test chưa Online")
-        fun boxes(a: Int, c: Int): Boolean {
-            val current = dashboard.metrics().take(2).map { it?.replace(",", "")?.replace(" ", "") }
-            return current == listOf("$a/$total", c.toString())
-        }
-        clearNetwork()
-        val unplugged = signal(checkpoints, "camera-offline", 2)
-        val restored: Long
-        try {
-            assertTrue(observedWithin(unplugged) { boxes(active - 1, offline + 1) }, "Bước 3: hai ô chưa đổi trong 5 giây")
-            assertNoReload(3)
-            assertTrue(dashboard.waitUntil {
-                val legend = dashboard.cameraLegend().associate { it.label to it.count }
-                legend["Online"] == active - 1 && legend["Offline"] == offline + 1
-            }, "Bước 4: chú thích Online và Offline không khớp")
-            assertNoReload(4)
-            val counts = totals(response(5), 5)
-            assertEquals(active - 1 to offline + 1, counts.active to counts.offline, "Bước 5: số liệu API")
-        } finally {
-            restored = signal(checkpoints, "camera-online", 6)
-        }
-        var nextPoll = restored
-        assertTrue(observedWithin(restored, 120_000) {
-            val now = System.nanoTime()
-            if (now < nextPoll) false else {
-                nextPoll = now + 10_000_000_000L
-                online(7)
-            }
-        }, "Bước 7: camera chưa Online trong hai phút")
-        assertTrue(observedWithin(System.nanoTime()) { boxes(active, offline) }, "Bước 8: hai ô chưa về giá trị ban đầu trong 5 giây")
-        assertNoReload(8)
     }
 
     @Test
@@ -262,129 +231,139 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_034")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_034 Dashboard trong môi trường dữ liệu rỗng")
+    @DisplayName("TCDASH_034 Dashboard khi chưa có dữ liệu: ô đếm 0, ô thời gian dấu gạch, biểu đồ đủ mốc, Live và Bảng Sự kiện High không có dòng")
     fun TCDASH_034() {
-        gated(1, "SF_DASH_EMPTY", "Dev cấp môi trường riêng rỗng camera, event và phiên đếm")
-        val labels = allLabels(false)
+        gated(1, "SF_DASH_EMPTY", "Cần môi trường riêng chưa có camera, event và phiên đếm heo")
+        val day = duringDay(1)
         openDashboard()
-        assertAll(
-            { assertTrue(dashboard.panelBoxes().all { it != null } && consoleErrors().isEmpty(), "Bước 1: Dashboard và Console") },
+        independently(
             {
-                val values = dashboard.metrics(labels)
-                assertEquals(listOf("0 / 0", "0", "0", "0 / 0", "0", "0"), values.take(6), "Bước 2: sáu giá trị đếm")
-                assertTrue(values.takeLast(2).all { it in setOf("-", "—", "–") }, "Bước 2: hai ô thời gian phải là dấu gạch")
+                assertTrue(dashboard.waitUntil { dashboard.panelBoxes().all { it != null } }, "Bước 1: Dashboard thiếu khối")
+                assertTrue(consoleErrors().isEmpty() && pageErrors().isEmpty(), "Bước 1: Console có lỗi đỏ")
             },
-            { dashboard.selectPeriod(DashboardPage.WEEK) },
             {
-                assertEquals(dayLabels(today()), dashboard.chartDates(), "Bước 3: Trục 7 ngày")
-                assertTrue((0..6).all { index -> dashboard.trendPoint(index)?.total == 0 }, "Bước 3: Bảy điểm phải có tổng 0")
+                val values = boxValues(2, boxLabels(2))
+                assertEquals(EMPTY_VALUES.filterKeys(values::containsKey), values.filterKeys { it !in TIME_BOXES }, "Bước 2: Các ô đếm")
+                assertTrue(values.filterKeys { it in TIME_BOXES }.values.all { it in DASHES }, "Bước 2: Hai ô thời gian phải là dấu gạch")
             },
-            { assertTrue(dashboard.liveCount() == 0 && dashboard.liveRows().isEmpty() &&
-                dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 4: Khối Live rỗng") },
-            { assertEmptyCharts(5, dayLabels(today())) },
+            {
+                dashboard.selectPeriod(DashboardPage.WEEK)
+                assertTrue(dashboard.waitUntil { dashboard.chartDates() == dayLabels(day) }, "Bước 3: Trục 7 ngày")
+                assertTrue((0..6).all { index -> dashboard.trendPoint(index)?.total == 0 }, "Bước 3: Bảy cột phải có tổng 0")
+            },
+            {
+                assertTrue(dashboard.liveCount() == 0 && dashboard.liveRows().isEmpty() &&
+                    dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 4: Khối Live rỗng")
+                highTitle(4)?.let { title ->
+                    assertTrue(dashboard.highBox(title) != null && dashboard.highRows(title).isEmpty(), "Bước 4: Bảng Sự kiện High phải hiện và không có dòng")
+                }
+            },
+            { assertEmptyCharts(5, dayLabels(day)) },
             {
                 restoreWeekAfter {
                     dashboard.selectPeriod(DashboardPage.MONTHS)
-                    assertEmptyCharts(6, monthLabels(today()))
+                    assertEmptyCharts(6, monthLabels(day))
                 }
             },
-            { verifyEmptyApi() },
+            { verifyEmptyApi(day.format(DAY_LABEL)) },
+            {
+                navBar.switchLanguage("VI")
+                assertTrue(dashboard.waitUntil { dashboard.liveSubtitle(true) != null }, "Bước 8: Khối Live chưa đổi sang VI")
+                assertEquals("0 sự kiện trong 24 giờ qua", dashboard.liveSubtitle(true), "Bước 8: Dòng đếm VI")
+                assertTrue(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY_VI, true), "Bước 8: Trạng thái rỗng VI")
+            },
         )
-        navBar.switchLanguage("VI")
-        assertEquals("0 sự kiện trong 24 giờ qua", dashboard.liveSubtitle(true), "Bước 8: Dòng đếm VI")
-        assertTrue(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY_VI, true), "Bước 8: Trạng thái rỗng VI")
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_035")
     @Tag("NegativeCase")
-    @DisplayName("TCDASH_035 Chặn GET Dashboard rồi bấm thử lại sau khi bỏ chặn")
+    @DisplayName("TCDASH_035 Chặn GET Dashboard: báo lỗi kèm thời điểm cập nhật, không hiện số 0, bấm Thử lại thì tải lại được")
     fun TCDASH_035() {
         openDashboard()
-        val timeLabels = allLabels(false).takeLast(2)
-        assertTrue(dashboard.metricBoxes(timeLabels).all { it != null }, "Bước 1: thiếu hai ô thời gian")
-        val prior = metrics(1)
-        if (critical(1) == 0 || pair(prior[0], 1).second == 0) blocked(1, "Cần camera và event hợp lệ trong 7 ngày")
-        val retry = fixture(4, "SF_DASH_RETRY_EN", "Dev xác nhận nhãn EN của nút Thử lại")
+        val labels = boxLabels(1)
+        val names = labels.values.toList()
+        val initial = boxValues(1, labels)
+        if (initial.any { (box, value) -> box in FIRST_BOXES && value.any(Char::isDigit) && value.none { it in '1'..'9' } }) {
+            blocked(1, "Cần 4 ô đầu khác 0: có camera, event Critical trong ngày và phiên đếm heo trong 7 ngày")
+        }
+        val message = devText(4, "SF_DASH_LOAD_ERROR_EN", "thông báo không tải được dữ liệu")
+        val retry = devText(4, "SF_DASH_RETRY_EN", "chữ EN của nút Thử lại")
+        fun errorShown(): Boolean = (message == null || layout.contentHasText(message)) && (retry == null || dashboard.canRetry(retry))
         dashboard.setDashboardRequestBlocked(true)
-        try {
+        AutoCloseable { dashboard.setDashboardRequestBlocked(false) }.use {
             clearNetwork()
             dashboard.reload()
-            assertTrue(dashboard.waitUntil { startedRequests().any { it.method == "GET" && it.path == DashboardApiClient.PATH } },
-                "Bước 4: Không quan sát được request bị chặn")
-            assertTrue(dashboard.waitUntil { dashboard.hasLoadError() && dashboard.canRetry(retry) }, "Bước 4: Thiếu thông báo tải dữ liệu lỗi")
             assertTrue(dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.status == -1 } },
-                "Bước 4: Network phải ghi request lỗi trước khi có response HTTP")
-            assertTrue(apiCalls().none { it.path == DashboardApiClient.PATH && it.status >= 100 },
-                "Bước 4: Request bị chặn có response HTTP")
-            assertTrue(dashboard.metrics().none { it in INVALID_METRICS } &&
-                !dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY) && !dashboard.showsEmptyData(),
-                "Bước 5: Hiện giá trị hoặc trạng thái rỗng thay cho lỗi")
+                "Bước 4: Network phải ghi request Dashboard bị chặn")
+            assertTrue(apiCalls().none { it.path == DashboardApiClient.PATH && it.status >= 100 }, "Bước 4: Request bị chặn có response HTTP")
+            assertTrue(dashboard.waitUntil { dashboard.updatedAt() != null && errorShown() },
+                "Bước 4: Thiếu thông báo không tải được dữ liệu, thời điểm cập nhật gần nhất dd/mm/yyyy hh:mm:ss hoặc nút Thử lại")
+            assertTrue(dashboard.metrics(names).none { it?.replace(" ", "") in INVALID_METRICS }, "Bước 5: Ô số hiện 0, NaN hoặc undefined thay cho lỗi")
+            assertTrue(!dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY) && !dashboard.showsEmptyData(),
+                "Bước 5: Khối Live hoặc biểu đồ hiện trạng thái chưa có dữ liệu thay cho lỗi")
             navBar.clickMenu(EVENTS_MENU)
-            assertTrue(events.waitForPath(EventsPage.PATH) && layout.isBellVisible(), "Bước 6: AI Events và chuông phải dùng được")
+            assertTrue(events.waitForPath(EventsPage.PATH) && layout.isBellVisible() && navBar.waitForSidebar(), "Bước 6: AI Events, sidebar và chuông phải dùng được")
             backToDashboard(7)
-            assertTrue(dashboard.waitUntil { dashboard.hasLoadError() && dashboard.canRetry(retry) }, "Bước 7: Thiếu trạng thái lỗi khi quay lại")
-        } finally {
-            dashboard.setDashboardRequestBlocked(false)
+            assertTrue(dashboard.waitUntil { dashboard.updatedAt() != null && errorShown() }, "Bước 7: Thiếu thông báo lỗi khi quay lại Dashboard")
         }
-        clearNetwork()
-        dashboard.retry(retry)
-        assertTrue(dashboard.waitUntil {
-            startedRequests().any { it.path == DashboardApiClient.PATH && it.method == "GET" } &&
-                apiCalls().any { it.path == DashboardApiClient.PATH && it.method == "GET" && it.status == 200 }
-        }, "Bước 9: Chưa có GET Dashboard 200 sau khi bấm thử lại")
-        assertTrue(dashboard.waitUntil {
-            !dashboard.hasLoadError() && !dashboard.canRetry(retry) && dashboard.metrics() == prior &&
-                dashboard.metricBoxes(timeLabels).all { it != null } && dashboard.remainingChartsVisible() &&
-                dashboard.hasStackedTrend() && dashboard.panelBoxes().all { it != null } &&
-                !dashboard.showsEmptyData() && dashboard.liveRows().isNotEmpty()
-        }, "Bước 9: Lỗi chưa biến mất hoặc các ô, biểu đồ, Live chưa phục hồi")
-        assertNoReload(9)
+        if (retry != null) {
+            clearNetwork()
+            dashboard.retry(retry)
+            assertTrue(dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.method == "GET" && it.status == 200 } },
+                "Bước 9: Chưa có GET Dashboard 200 sau khi bấm Thử lại")
+            assertTrue(dashboard.waitUntil {
+                !dashboard.canRetry(retry) && (message == null || !layout.contentHasText(message)) &&
+                    names.zip(dashboard.metrics(names)).toMap() == labels.entries.associate { (box, name) -> name to initial[box] }
+            }, "Bước 9: Lỗi chưa biến mất hoặc các ô chưa về giá trị đã ghi")
+            assertTrue(dashboard.remainingChartsVisible() && dashboard.hasStackedTrend() && dashboard.panelBoxes().all { it != null } &&
+                !dashboard.showsEmptyData() && dashboard.liveRows().isNotEmpty(), "Bước 9: Biểu đồ hoặc khối Live chưa hiện lại dữ liệu")
+            assertNoReload(9)
+        }
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_036")
     @Tag("SecurityPermissionCase")
-    @DisplayName("TCDASH_036 Operator xem Dashboard và kiểm phản hồi 401")
+    @DisplayName("TCDASH_036 Operator xem đủ Dashboard; API trả 200 với token hợp lệ, 401 khi thiếu hoặc sai token")
     fun TCDASH_036() {
         mqtt(3)
         val seed = event("quyen seed")
         publish(3, seed)
         openDashboard(Role.OPERATOR)
         assertEquals("Operator", navBar.accountCard().role, "Bước 1: Nhóm quyền")
-        assertTrue(dashboard.metricBoxes(allLabels(false).takeLast(2)).all { it != null }, "Bước 2: thiếu ô thời gian")
+        boxValues(2, boxLabels(2))
         restoreWeekAfter {
-            for ((period, dates) in listOf(DashboardPage.MONTHS to monthLabels(today()), DashboardPage.WEEK to dayLabels(today()))) {
+            for ((period, dates) in listOf(DashboardPage.MONTHS to monthLabels(today), DashboardPage.WEEK to dayLabels(today))) {
                 dashboard.selectPeriod(period)
                 assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == period && dashboard.chartDates() == dates },
                     "Bước 2: Operator không đổi được bộ lọc $period")
             }
         }
-
-        val values = metrics(2)
         assertTrue(dashboard.panelBoxes().all { it != null }, "Bước 2: Operator thiếu biểu đồ hoặc Live")
+        assertEquals(emptyList<String>(), dashboard.dimmedPanels(), "Bước 2: Khối bị làm mờ")
+        assertFalse(layout.showsAccessDenied(), "Bước 2: Trang báo không có quyền")
+        highTitle(2)?.let { assertTrue(dashboard.highBox(it) != null, "Bước 2: Operator thiếu Bảng Sự kiện High") }
         assertSeedRows(3, seed)
+        val values = metrics(5)
         dashboard.clickLiveRow(seed.detectedObject)
-        val details = EventDetailPage()
-        val id = present(details.waitForDetail(), "Bước 3: Chưa mở chi tiết event")
-        val token = dashboard.localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }
-        present(token, "Bước 4: cpf_token phải có giá trị")
+        val id = present(EventDetailPage().waitForDetail(), "Bước 3: Chưa mở chi tiết event")
+        val token = present(dashboard.localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }, "Bước 4: cpf_token phải có giá trị")
         val result = response(5, token)
+        assertTrue(live(result, 5).any { ResponseSpec.hasValue(it, id) && ResponseSpec.hasValue(it, seed.detectedObject) }, "Bước 3: Chi tiết mở sai event")
         val counts = totals(result, 5)
         val (active, total) = pair(values[0], 5)
         assertEquals(active to total, counts.active to counts.active + counts.offline, "Bước 5: Active Cameras qua API")
-        assertEquals(listOf(values[1], values[2]).map { it.replace(",", "").toInt() }, listOf(counts.offline, counts.critical),
-            "Bước 5: Offline và Critical qua API")
-        val match = live(result, 5).any { ResponseSpec.hasValue(it, id) && ResponseSpec.hasValue(it, seed.detectedObject) }
-        assertTrue(match, "Bước 3: Chi tiết mở sai event")
+        assertEquals(values[1].replace(",", "").toInt(), counts.offline, "Bước 5: Offline Cameras qua API")
+        assertCriticalToday(5, values[2].replace(",", "").toInt(), result)
         assertUnauthorized(6, null)
         assertUnauthorized(7, INVALID_TOKEN)
+        finishWithBlockers()
     }
 
-    private fun aligned(
-        left: com.microsoft.playwright.options.BoundingBox?,
-        right: com.microsoft.playwright.options.BoundingBox?,
-    ): Boolean = left != null && right != null && leftOf(left, right) && near(left.y, right.y)
+    private fun aligned(left: BoundingBox?, right: BoundingBox?): Boolean = left != null && right != null && leftOf(left, right) && near(left.y, right.y)
 
     /** Các số còn lại trong tooltip sau khi bỏ mốc và tỉ lệ. Nhiều hơn một số thì cần nhãn EN để biết số nào là camera ngoại tuyến. */
     private fun offlineCameras(step: Int, mark: String, tooltip: String): List<Int> {
@@ -394,19 +373,33 @@ class DashboardOverviewTest : DashboardTestSupport() {
         return counts
     }
 
+    /** Không cặp khung nào trong [boxes] chồng lên nhau. */
+    private fun assertApart(what: String, boxes: List<BoundingBox?>) {
+        val overlapping = boxes.filterNotNull().let { shown ->
+            shown.indices.flatMap { i -> (i + 1 until shown.size).map { shown[i] to shown[it] } }.filter { (a, b) ->
+                a.x + a.width > b.x + 1 && b.x + b.width > a.x + 1 && a.y + a.height > b.y + 1 && b.y + b.height > a.y + 1
+            }
+        }
+        assertTrue(overlapping.isEmpty(), "$what chồng lên nhau")
+    }
+
+    private fun assertTitles(step: Int, items: List<Panel>, vi: Boolean = false) = items.forEach { item ->
+        val lines = dashboard.panelTitleLines(item, vi)
+        assertEquals(if (vi) item.vi else item.en, lines.firstOrNull(), "Bước $step: Tiêu đề biểu đồ")
+        assertTrue(lines.none { line -> OLD_TAILS.any { line.contains(it, ignoreCase = true) } }, "Bước $step: Tiêu đề ${item.en} còn đuôi khoảng thời gian: $lines")
+    }
+
     private fun assertDashboardReload() {
-        val selected = dashboard.selectedPeriod()
-        val range = when (selected) {
+        val range = when (dashboard.selectedPeriod()) {
             DashboardPage.WEEK -> DashboardApiClient.Range.WEEK
             DashboardPage.MONTHS -> DashboardApiClient.Range.SIX_MONTHS
-            fixture(9, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày") -> DashboardApiClient.Range.MONTH
-            else -> blocked(9, "Chưa chốt API cho khoảng đang chọn")
+            else -> DashboardApiClient.Range.MONTH
         }
         clearNetwork()
-        val result = dashboard.reloadOverview(DashboardApiClient.PATH)
+        dashboard.reload()
         expectRange(9, range)
-        assertEquals(200, result.status, "Bước 9: F5 phải gọi GET /api/dashboard 200")
-        assertTrue(apiCalls().none { it.status in 400..599 }, "Bước 9: API lỗi")
+        waitForQuietNetwork(dashboard)
+        assertEquals(emptyList<String>(), apiCalls().filter { it.status in 400..599 }.map { "${it.method} ${it.path} ${it.status}" }, "Bước 9: API lỗi")
     }
 
     private fun assertUnauthorized(step: Int, token: String?) {
@@ -415,54 +408,114 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertFalse(DashboardSpec.includesDashboardData(result), "Bước $step: Body lỗi chứa dữ liệu Dashboard")
     }
 
+    /** Biểu đồ đếm vẽ đủ mốc ở mức 0; Camera Health và Biosecurity để trống mốc, các tỉ lệ không hiện 0% hay NaN. */
     private fun assertEmptyCharts(step: Int, labels: List<String>) {
-        Panel.entries.filter { it != Panel.LIVE }.forEach { item ->
-            assertTrue(dashboard.waitUntil { dashboard.chartDates(item) == labels }, "Bước $step: sai mốc ${item.en}")
-            assertTrue(dashboard.chartIsEmpty(item), "Bước $step: dữ liệu giả hoặc tràn khối ${item.en}")
+        CHARTS.forEach { item ->
+            assertTrue(dashboard.waitUntil { dashboard.chartDates(item) == labels }, "Bước $step: Sai mốc ${item.en}")
+            if (item in RATE_CHARTS) assertTrue(dashboard.chartIsBlank(item), "Bước $step: ${item.en} phải để trống mốc chưa có dữ liệu")
+            else assertTrue(dashboard.chartIsEmpty(item), "Bước $step: ${item.en} phải ở mức 0 và không tràn khối")
+        }
+        listOf(Panel.BIO, Panel.PPE).forEach { item ->
+            val texts = dashboard.textOutsideChart(item) + dashboard.chartTooltip(item, labels.lastIndex)
+            assertTrue(texts.none { ZERO_RATE.containsMatchIn(it) }, "Bước $step: Tỉ lệ của ${item.en} hiện 0% hoặc NaN: $texts")
         }
     }
 
-    private fun verifyEmptyApi() {
+    private fun verifyEmptyApi(day: String) {
         val result = response(7)
-        assertEquals(DashboardSpec.Totals(0, 0, 0), totals(result, 7), "Bước 7: KPI rỗng")
-        assertEquals(0 to 0, DashboardSpec.pigCounts(result), "Bước 7: Không có số heo")
-        assertEquals(emptyList<Any>(), DashboardSpec.pigHistory(result), "Bước 7: Không có phiên heo")
-        assertTrue(live(result, 7).isEmpty() && trend(result, 7).size == 7 && trend(result, 7).all { it.total == 0 },
-            "Bước 7: Live và xu thế rỗng")
-        assertEquals(mapOf("online" to 0, "offline" to 0), DashboardSpec.cameraHealth(result), "Bước 7: Số camera rỗng")
+        assertEquals(DashboardSpec.CameraTotals(0, 0), totals(result, 7), "Bước 7: activeCameras và offlineCameras")
+        assertEquals(0 to 0, DashboardSpec.pigCounts(result), "Bước 7: pigInOut")
+        assertTrue(live(result, 7).isEmpty(), "Bước 7: criticalEvents rỗng")
+        assertTrue(trend(result, 7).size == 7 && trend(result, 7).all { it.total == 0 }, "Bước 7: Mốc của Event Violations")
+        assertCriticalToday(7, 0, result)
+        assertDevNull(7, "SF_DASH_ALERT_TIME_FIELD", "thời gian hiển thị cảnh báo trung bình", result)
+        assertDevNull(7, "SF_DASH_PROCESS_TIME_FIELD", "thời gian xử lý trung bình", result)
+        assertDevNull(7, "SF_DASH_BIO_RATE_FIELDS", "tỉ lệ đạt rửa xe, khử trùng, cách ly", result)
+        assertDevNull(7, "SF_DASH_PPE_RATE_FIELD", "tỉ lệ đạt PPE", result)
+        assertSeriesPoint(7, "SF_DASH_HEALTH_SERIES", "Camera Health", day, listOf(null), result)
+        assertSeriesPoint(7, "SF_DASH_PIG_SERIES", "Pig In / Out", day, listOf(0, 0), result)
+        assertSeriesPoint(7, "SF_DASH_PPE_SERIES", "PPE Compliance", day, listOf(0, 0), result)
+        assertSeriesPoint(7, "SF_DASH_FACE_SERIES", "Face Monitoring", day, listOf(0, 0, 0), result)
     }
 
-    private fun wordSeeds(prefix: String) = arrayOf(event("$prefix 1"), event("$prefix 2", HIGH))
+    /** Số thứ tự bước của từng phần chữ, vì TCDASH_002 và 003 kiểm cùng nội dung ở các bước khác nhau. */
+    private class CopySteps(
+        val vi: Boolean, val title: Int, val options: Int, val boxes: Int, val trend: Int, val live: Int,
+        val rows: Int, val camera: Int, val pig: Int, val others: Int,
+    )
 
-    private fun labels(vi: Boolean, seeds: List<com.nextrobotics.swinefarm.data.model.EventPayload>) {
-        val boxLabels = if (vi) DashboardPage.LABELS_VI else DashboardPage.LABELS
-        val shift = if (vi) 1 else 0
-        assertEquals(DashboardPage.TITLE, layout.titleText(), "Bước ${1 + 2 * shift}: Tiêu đề")
-        assertTrue(dashboard.subtitle(vi), "Bước ${1 + 2 * shift}: Phụ đề")
-        assertTrue(dashboard.metricBoxes(allLabels(vi)).all { it != null }, "Bước 4: Thiếu ô số liệu")
-        assertEquals(if (vi) "7 ngày" else DashboardPage.WEEK, dashboard.selectedPeriod(), "Bước 5: Mặc định")
-        assertTrue(dashboard.metricHasNote(boxLabels[2], if (vi) "7 ngày qua" else "last 7 days") &&
-            dashboard.metricHasNote(boxLabels[3], if (vi) "Nhập / Xuất" else "In / Out"), "Bước ${2 + 2 * shift}: Dòng phụ box")
-        assertTrue(dashboard.panelBoxes(vi).all { it != null }, "Bước ${3 + 2 * shift}: Tiêu đề các khối")
-        val liveStep = if (vi) 5 else 4
-        assertTrue(dashboard.liveCount(vi) != null && dashboard.sectionHas(
-            Panel.LIVE, if (vi) DashboardPage.DETAILS_VI else DashboardPage.DETAILS, vi,
-        ), "Bước $liveStep: Tiêu đề, dòng đếm và link Live")
-        if (!vi) assertTrue(dashboard.liveDotColor().isRed, "Bước 4: Thiếu chấm đỏ")
-        seeds.forEach { seed ->
-            val line = present(dashboard.liveRow(seed.detectedObject, vi), "Bước ${5 + shift}: Tên event bị đổi hoặc biến mất")
-            val severity = if (vi) {
-                if (seed.severity == CRITICAL) "Nghiêm trọng" else "Cao"
-            } else seed.severity
-            assertTrue(severity in line.lines && (if (vi) "Mới" else NEW) in line.lines, "Bước ${5 + shift}: Nhãn mức và trạng thái")
+    /** Kiểm chữ của trang theo ngôn ngữ của [at]; trả nhãn của các ô đã biết chữ. */
+    private fun assertCopy(at: CopySteps, critical: EventPayload, high: EventPayload): Map<Box, String> {
+        val vi = at.vi
+        assertEquals(DashboardPage.TITLE, layout.titleText(), "Bước ${at.title}: Tiêu đề")
+        assertTrue(dashboard.subtitle(vi), "Bước ${at.title}: Phụ đề")
+
+        assertPeriodOptions(at.options, vi)
+        assertEquals(if (vi) "7 ngày" else DashboardPage.WEEK, dashboard.selectedPeriod(), "Bước ${at.options}: Lựa chọn đang chọn")
+
+        val boxes = boxLabels(at.boxes, vi)
+        val missing = boxes.values.zip(dashboard.metricBoxes(boxes.values.toList())).filter { it.second == null }.map { it.first }
+        assertEquals(emptyList<String>(), missing, "Bước ${at.boxes}: Thiếu ô số liệu")
+        assertTodayNote(at.boxes, vi)
+        assertBoxNote(at.boxes, boxes[Box.PIG], if (vi) "Nhập / Xuất" else "In / Out")
+        if (vi) {
+            assertBoxNote(at.boxes, boxes[Box.DIFFERENCE], devText(at.boxes, "SF_DASH_DIFFERENCE_NOTE_VI", "dòng phụ ô chênh lệch đếm heo"))
+            assertBoxNote(at.boxes, boxes[Box.BIOSECURITY], devText(at.boxes, "SF_DASH_BIOSECURITY_NOTE_VI", "dòng phụ ô vi phạm an toàn sinh học"))
         }
-        val cameraLabels = if (vi) setOf("Trực tuyến", "Ngoại tuyến") else setOf("Online", "Offline")
-        assertEquals(cameraLabels, dashboard.cameraLegend(vi).map { it.label }.toSet(), "Bước ${6 + shift}: Chú thích biểu đồ camera")
 
-        val pigLabels = if (vi) listOf("Nhập", "Xuất") else listOf("In", "Out")
-        if (dashboard.pigBarCount() == 0 && !vi) blocked(7, "Dev chuẩn bị ít nhất một phiên đếm đã lưu")
-        assertTrue(pigLabels.all { dashboard.sectionHas(Panel.PIG, it, vi) }, "Bước ${7 + shift}: Chú thích biểu đồ heo")
+        assertTitles(at.trend, listOf(Panel.TREND), vi)
+        val levels = if (vi) listOf("Nghiêm trọng", "Cao", "Trung bình") else listOf(CRITICAL, HIGH, MEDIUM)
+        assertSectionTexts(at.trend, Panel.TREND, levels, vi)
+
+        assertTrue(dashboard.liveCount(vi) != null, "Bước ${at.live}: Tiêu đề hoặc dòng đếm của khối Live")
+        assertSectionTexts(at.live, Panel.LIVE, listOf(if (vi) DashboardPage.DETAILS_VI else DashboardPage.DETAILS), vi)
+        if (!vi) assertTrue(dashboard.liveDotColor().isRed, "Bước ${at.live}: Thiếu chấm đỏ trước tiêu đề Live")
+        highTitle(at.live, vi)?.let { title ->
+            assertTrue(dashboard.highBox(title) != null, "Bước ${at.live}: Thiếu Bảng Sự kiện High \"$title\"")
+            devText(at.live, if (vi) "SF_DASH_HIGH_LABELS_VI" else "SF_DASH_HIGH_LABELS_EN", "các nhãn của Bảng Sự kiện High")?.let { labels ->
+                val absent = labels.split('|').map(String::trim).filterNot { dashboard.highHas(title, it) }
+                assertEquals(emptyList<String>(), absent, "Bước ${at.live}: Nhãn của Bảng Sự kiện High")
+            }
+        }
+
+        val (level, status) = if (vi) "Nghiêm trọng" to "Mới" else CRITICAL to NEW
+        assertTrue(dashboard.liveRow(critical.detectedObject, vi) != null, "Bước ${at.rows}: Tên event bị đổi hoặc biến mất")
+        assertTrue(dashboard.liveRows(vi).all { level in it && status in it }, "Bước ${at.rows}: Mọi dòng Live phải có nhãn $level và $status")
+        assertTrue(dashboard.liveRow(high.detectedObject, vi) == null, "Bước ${at.rows}: Khối Live có dòng của event High")
+
+        assertTitles(at.camera, listOf(Panel.HEALTH), vi)
+        assertTitles(at.pig, listOf(Panel.PIG), vi)
+        val directions = if (vi) listOf("Nhập", "Xuất") else listOf("In", "Out")
+        if (dashboard.pigBarCount() == 0 && directions.none { dashboard.sectionHas(Panel.PIG, it, vi) }) {
+            block("Bước ${at.pig} cần ít nhất một phiên đếm heo đã lưu để kiểm chú thích biểu đồ heo")
+        } else {
+            assertSectionTexts(at.pig, Panel.PIG, directions, vi)
+        }
+
+        assertTitles(at.others, listOf(Panel.BIO, Panel.PPE, Panel.FACE), vi)
+        assertSectionTexts(at.others, Panel.FACE, if (vi) listOf("Đã chấp thuận", "Bị từ chối", "Không xác định") else FACE_LABELS, vi)
+        if (vi) {
+            assertSectionTexts(at.others, Panel.BIO, listOf("Khử trùng", "Cách ly"), true)
+            assertSectionTexts(at.others, Panel.PPE, listOf("Đạt", "Không đạt"), true)
+        } else {
+            devTexts(at.others, "SF_DASH_BIO_LABELS", "chú thích 2 đường của Biosecurity", 2)?.let { assertSectionTexts(at.others, Panel.BIO, it, false) }
+            devTexts(at.others, "SF_DASH_PPE_LABELS", "chú thích Đạt, Không đạt của PPE Compliance", 2)?.let { assertSectionTexts(at.others, Panel.PPE, it, false) }
+        }
+        devTexts(at.others, if (vi) "SF_DASH_BIO_RATE_LABELS_VI" else "SF_DASH_BIO_RATE_LABELS_EN", "nhãn tỉ lệ rửa xe, khử trùng, cách ly", 3)
+            ?.let { assertSectionTexts(at.others, Panel.BIO, it, vi) }
+        return boxes
     }
+
+    private fun assertBoxNote(step: Int, label: String?, note: String?) {
+        if (label != null && note != null) assertTrue(dashboard.metricHasNote(label, note), "Bước $step: Ô $label thiếu dòng phụ \"$note\"")
+    }
+
+    private fun assertSectionTexts(step: Int, panel: Panel, texts: List<String>, vi: Boolean) =
+        assertEquals(emptyList<String>(), texts.filterNot { dashboard.sectionHas(panel, it, vi) }, "Bước $step: ${panel.en} thiếu chữ")
+
+    /** Mọi số đang hiện trong 6 biểu đồ, theo thứ tự đọc. */
+    private fun chartNumbers(vi: Boolean = false): List<List<String>> =
+        CHARTS.map { item -> NUMBER.findAll(dashboard.panelText(item, vi).joinToString(" ")).map { it.value }.toList() }
 
     private fun assertCameraSummary(step: Int, total: Int, active: Int) {
         assertTrue(camera.waitUntil { camera.counts().take(2) == listOf(total, active) }, "Bước $step: Box Online và Total Cameras")
@@ -478,13 +531,32 @@ class DashboardOverviewTest : DashboardTestSupport() {
     }
 
     companion object {
+        private val CHARTS = Panel.entries.filter { it != Panel.LIVE }
+        private val RATE_CHARTS = setOf(Panel.HEALTH, Panel.BIO)
+        private val FIRST_BOXES = setOf(Box.ACTIVE, Box.OFFLINE, Box.CRITICAL_TODAY, Box.PIG)
+        private val TIME_BOXES = setOf(Box.ALERT_TIME, Box.PROCESS_TIME)
+        /** Vị trí 2 ô này do dev chốt nên không buộc thẳng hàng với các ô còn lại. */
+        private val MOVABLE_BOXES = setOf(Box.DIFFERENCE, Box.BIOSECURITY)
+        private val EMPTY_VALUES = mapOf(Box.ACTIVE to "0 / 0", Box.OFFLINE to "0", Box.CRITICAL_TODAY to "0",
+            Box.PIG to "0 / 0", Box.DIFFERENCE to "0", Box.BIOSECURITY to "0")
+        private val DASHES = setOf("-", "—", "–")
+        private val SECONDS_EN = Regex("""\d+\.\d{2} s|[-—–]""")
+        private val EN_STEPS = CopySteps(false, title = 1, options = 2, boxes = 3, trend = 4, live = 5, rows = 6, camera = 7, pig = 8, others = 9)
+        private val VI_STEPS = CopySteps(true, title = 3, options = 5, boxes = 4, trend = 5, live = 5, rows = 6, camera = 7, pig = 7, others = 8)
+        private val OLD_TAILS = listOf("24h", "Last 7 Days", "Last 10 Sessions", "7 days", "7 ngày qua", "10 lần gần nhất")
+        private val ZERO_RATE = Regex("""(?<![\d.,])0(?:[.,]0+)?\s*%|NaN""")
+        private val NUMBER = Regex("""\d[\d.,/]*""")
         private val UPTIME = Regex("""(?<![\d.,])(\d{1,3}\.\d)%""")
         private const val CAMERA_MENU = "Camera Management"
         private const val WALL_MENU = "Camera Wall"
         private const val IDLE_NETWORK_MS = 10_000
+        private const val LANGUAGE_NETWORK_MS = 1_500
         private const val INVALID_TOKEN = "abc.invalid.token"
-        private val INVALID_METRICS = setOf("0", "0 / 0", "NaN", "undefined")
-        private val VI_COPY = DashboardPage.LABELS_VI + DashboardPage.SUBTITLE_VI + DashboardPage.DETAILS_VI +
-            Panel.entries.map { it.vi } + listOf("7 ngày qua", "Sự kiện vi phạm", "Trực tiếp", "Trực tuyến", "Ngoại tuyến", "10 lần gần nhất")
+        private val INVALID_METRICS = setOf("0", "0/0", "NaN", "undefined")
+        private val VI_COPY = listOf(
+            "Toàn cảnh giám sát trại", "Camera hoạt động", "Camera ngoại tuyến", "Tổng sự kiện nghiêm trọng", "7 ngày qua",
+            "Heo nhập / xuất", "Sự kiện vi phạm", "Trực tiếp", "Xem chi tiết sự kiện", "Tình trạng camera", "An toàn sinh học",
+            "Tuân thủ PPE", "Giám sát khuôn mặt", "Thời gian hiển thị cảnh báo", "Thời gian xử lý sự kiện", "Hôm nay", "30 ngày", "6 tháng",
+        )
     }
 }

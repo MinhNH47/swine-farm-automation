@@ -3,6 +3,10 @@ package com.nextrobotics.swinefarm.api.spec
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 object DashboardSpec {
     val requiredKeys = setOf(
@@ -10,8 +14,18 @@ object DashboardSpec {
         "criticalEvents", "cameraHealth", "pigInOutHistory",
     )
 
-    data class Totals(val active: Int, val offline: Int, val critical: Int)
     data class CameraTotals(val active: Int, val offline: Int)
+    /** Tên trường dev cung cấp cho mảng số liệu của một biểu đồ, dạng `đường dẫn mảng|trường mốc|trường số liệu…`. */
+    data class SeriesFields(val path: String, val mark: String, val values: List<String>) {
+        companion object {
+            /** null khi [text] không đủ mảng, mốc và đúng [count] trường số liệu. */
+            fun parse(text: String, count: Int): SeriesFields? {
+                val names = text.split('|').map(String::trim)
+                return if (names.size != count + 2 || names.any(String::isEmpty)) null else SeriesFields(names[0], names[1], names.drop(2))
+            }
+        }
+    }
+
     data class Trend(val date: String, val total: Int, val breakdown: Map<String, Int>)
 
     fun includesDashboardData(result: ApiResult): Boolean =
@@ -21,14 +35,40 @@ object DashboardSpec {
                 json.has("pigInOutTotal")
         } ?: false
 
-    fun totals(result: ApiResult): Totals? {
-        val kpi = kpi(result) ?: return null
-        val cameras = cameraTotals(kpi) ?: return null
-        return Totals(
-            cameras.active,
-            cameras.offline,
-            kpi.intAt("criticalEvents7d") ?: return null,
-        )
+    /** Số tại [path] do dev đặt tên (các cấp cách nhau bằng dấu chấm), tìm trong `kpi` rồi ở gốc; null khi thiếu hoặc không phải số. */
+    fun number(result: ApiResult, path: String): BigDecimal? = element(result, path)?.decimal()
+
+    /** true khi response có trường [path] và giá trị là null. */
+    fun isNull(result: ApiResult, path: String): Boolean = element(result, path)?.isJsonNull == true
+
+    /** Mảng object tại [path]; null khi thiếu hoặc có phần tử không phải object. */
+    fun rows(result: ApiResult, path: String): List<JsonObject>? =
+        element(result, path)?.takeIf(JsonElement::isJsonArray)?.asJsonArray?.map {
+            it.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return null
+        }
+
+    /** Số liệu tại mốc [label] (dd/MM hoặc MM/yyyy); phần tử null là giá trị null trong JSON. Trả null khi không có đúng 1 mốc hoặc trường không phải số. */
+    fun valuesAt(result: ApiResult, fields: SeriesFields, label: String): List<BigDecimal?>? {
+        val row = rows(result, fields.path)?.singleOrNull { label in labelsOf(it.text(fields.mark)) } ?: return null
+        return fields.values.map { name ->
+            val value = row.at(name) ?: return null
+            if (value.isJsonNull) null else value.decimal() ?: return null
+        }
+    }
+
+    private fun labelsOf(mark: String?): Set<String> {
+        if (mark == null) return emptySet()
+        val day = runCatching { LocalDate.parse(mark.take(10)) }.getOrNull()
+        val month = day?.let(YearMonth::from) ?: runCatching { YearMonth.parse(mark) }.getOrNull()
+        return setOfNotNull(mark, day?.format(DAY), month?.format(MONTH))
+    }
+
+    private fun element(result: ApiResult, path: String): JsonElement? =
+        root(result)?.let { body -> body.objectAt("kpi")?.at(path) ?: body.at(path) }
+
+    private fun JsonObject.at(path: String): JsonElement? {
+        val names = path.split('.')
+        return names.dropLast(1).fold(this as JsonObject?) { node, name -> node?.objectAt(name) }?.get(names.last())
     }
 
     fun cameraTotals(result: ApiResult): CameraTotals? = kpi(result)?.let(::cameraTotals)
@@ -88,6 +128,9 @@ object DashboardSpec {
         return byType.takeIf { it.size == items.size() }
     }
 
+    private val DAY = DateTimeFormatter.ofPattern("dd/MM")
+    private val MONTH = DateTimeFormatter.ofPattern("MM/yyyy")
+
     private fun root(result: ApiResult): JsonObject? = result.json?.takeIf(JsonElement::isJsonObject)?.asJsonObject
 
     private fun objects(result: ApiResult, key: String): List<JsonObject>? =
@@ -99,4 +142,7 @@ object DashboardSpec {
 
     private fun JsonElement.integer(): Int? =
         takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toIntOrNull()
+
+    private fun JsonElement.decimal(): BigDecimal? =
+        takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toBigDecimalOrNull()
 }

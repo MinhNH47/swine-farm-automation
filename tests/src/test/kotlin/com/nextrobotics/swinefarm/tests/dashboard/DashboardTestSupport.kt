@@ -12,13 +12,13 @@ import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.assertNotNull
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -27,7 +27,21 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-abstract class DashboardTestSupport : AppTest() {
+abstract class DashboardTestSupport : BlockerTest() {
+    /** Nhãn 8 ô ở hàng 1 theo thứ tự của TC. Chỗ ghi tên biến `SF_…` là chữ chờ dev chốt. */
+    protected enum class Box(private val en: String, private val vi: String) {
+        ACTIVE(DashboardPage.LABELS[0], DashboardPage.LABELS_VI[0]),
+        OFFLINE(DashboardPage.LABELS[1], DashboardPage.LABELS_VI[1]),
+        CRITICAL_TODAY(DashboardPage.LABELS[2], DashboardPage.LABELS_VI[2]),
+        PIG(DashboardPage.LABELS[3], DashboardPage.LABELS_VI[3]),
+        DIFFERENCE("SF_DASH_DIFFERENCE_EN", "SF_DASH_DIFFERENCE_VI"),
+        BIOSECURITY("SF_DASH_BIOSECURITY_EN", "SF_DASH_BIOSECURITY_VI"),
+        ALERT_TIME("SF_DASH_ALERT_TIME_EN", "Thời gian hiển thị cảnh báo"),
+        PROCESS_TIME("SF_DASH_PROCESS_TIME_EN", "Thời gian xử lý sự kiện");
+
+        fun textOrKey(languageVi: Boolean): String = if (languageVi) vi else en
+    }
+
     override val captureSessionArtifacts = false
     protected val dashboard = DashboardPage()
     protected val layout = LayoutPage()
@@ -67,15 +81,39 @@ abstract class DashboardTestSupport : AppTest() {
 
     /** use keeps the original assertion/abort when restoring the account preference also fails. */
     protected fun restoreWeekAfter(block: () -> Unit) {
-        AutoCloseable {
-            if (dashboard.selectedPeriod() != DashboardPage.WEEK) {
-                clearNetwork()
-                dashboard.selectPeriod(DashboardPage.WEEK)
-                expectRange(0, DashboardApiClient.Range.WEEK)
-                assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.WEEK },
-                    "Khôi phục bộ lọc 7 ngày sau TC")
-            }
-        }.use { block() }
+        AutoCloseable(::selectWeek).use { block() }
+    }
+
+    /** Mở Dashboard với bộ lọc "7 days" theo điều kiện đầu của TC. Lựa chọn lưu theo tài khoản nên lượt trước có thể để lại khoảng khác. */
+    protected fun openWeekDashboard(role: Role = Role.SYSTEM_ADMIN) {
+        openDashboard(role)
+        assertTrue(dashboard.waitUntil { dashboard.chartDates().isNotEmpty() }, "Bước 1: Biểu đồ Event Violations chưa tải")
+        selectWeek()
+    }
+
+    private fun selectWeek() {
+        if (dashboard.selectedPeriod() == DashboardPage.WEEK) return
+        clearNetwork()
+        dashboard.selectPeriod(DashboardPage.WEEK)
+        expectRange(0, DashboardApiClient.Range.WEEK)
+        assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.WEEK && dashboard.chartDates().size == 7 },
+            "Đưa bộ lọc về 7 ngày trước hoặc sau TC")
+    }
+
+    /** Bộ lọc thời gian có đúng 3 lựa chọn: 7 ngày, 30 ngày, 6 tháng. */
+    protected fun assertPeriodOptions(step: Int, vi: Boolean = false) {
+        val options = dashboard.periodOptions()
+        assertEquals(3, options.size, "Bước $step: Số lựa chọn của bộ lọc $options")
+        val known = if (vi) listOf("7 ngày", "30 ngày", "6 tháng") else
+            listOfNotNull(DashboardPage.WEEK, devText(step, "SF_DASH_30_DAYS_EN", "chữ EN của lựa chọn 30 ngày"), DashboardPage.MONTHS)
+        assertTrue(options.containsAll(known), "Bước $step: Bộ lọc $options thiếu một trong các lựa chọn $known")
+    }
+
+    /** Dòng phụ của box Total Critical Events nêu số của hôm nay. */
+    protected fun assertTodayNote(step: Int, vi: Boolean = false) {
+        val note = devText(step, if (vi) "SF_DASH_TODAY_NOTE_VI" else "SF_DASH_TODAY_NOTE_EN", "dòng phụ nêu số của hôm nay") ?: return
+        val label = (if (vi) DashboardPage.LABELS_VI else DashboardPage.LABELS)[2]
+        assertTrue(dashboard.metricHasNote(label, note), "Bước $step: Ô $label thiếu dòng phụ \"$note\"")
     }
 
     protected fun expectRange(step: Int, range: DashboardApiClient.Range) {
@@ -85,22 +123,65 @@ abstract class DashboardTestSupport : AppTest() {
         }, "Bước $step: Thiếu GET /api/dashboard?range=${range.code} trả 200")
     }
 
-    protected fun allLabels(vi: Boolean): List<String> = if (vi) {
-        DashboardPage.LABELS_VI + listOf(
-            fixture(4, "SF_DASH_DIFFERENCE_VI", "Cần nhãn chênh lệch đếm heo"),
-            "Vi phạm PPE", "Thời gian hiển thị cảnh báo", "Thời gian xử lý sự kiện",
-        )
-    } else {
-        DashboardPage.LABELS + listOf(
-            fixture(4, "SF_DASH_DIFFERENCE_EN", "Cần nhãn chênh lệch đếm heo"),
-            fixture(4, "SF_DASH_PPE_EN", "Cần nhãn Vi phạm PPE"),
-            fixture(4, "SF_DASH_ALERT_TIME_EN", "Cần nhãn thời gian hiển thị cảnh báo"),
-            fixture(4, "SF_DASH_PROCESS_TIME_EN", "Cần nhãn thời gian xử lý"),
-        )
+    /** Chữ hoặc tên trường dev cung cấp trong [key]; còn trống thì ghi blocker và trả null để các phần khác vẫn được kiểm. */
+    protected fun devText(step: Int, key: String, what: String): String? =
+        EnvConfig.optional(key) ?: null.also { block("Bước $step cần dev xác nhận $key ($what)") }
+
+    /** Đúng [count] chữ cách nhau bằng `|` trong [key]; còn trống thì ghi blocker và trả null. */
+    protected fun devTexts(step: Int, key: String, what: String, count: Int): List<String>? {
+        val texts = devText(step, key, what)?.split('|')?.map(String::trim) ?: return null
+        if (texts.size != count || texts.distinct().size != count || texts.any(String::isEmpty)) blocked(step, "$key cần $count chữ khác nhau, cách nhau bằng |")
+        return texts
     }
 
-    protected fun totals(result: ApiResult, step: Int): DashboardSpec.Totals =
-        present(DashboardSpec.totals(result), "Bước $step: Thiếu số camera hoặc sự kiện trong API")
+    /** Nhãn của các ô đã biết chữ; ô còn chờ dev thì không có trong kết quả và được ghi blocker. */
+    protected fun boxLabels(step: Int, vi: Boolean = false, boxes: List<Box> = Box.entries): Map<Box, String> =
+        boxes.mapNotNull { box ->
+            val text = box.textOrKey(vi)
+            val label = if (text.startsWith("SF_")) devText(step, text, "nhãn ô số liệu") else text
+            label?.let { box to it }
+        }.toMap()
+
+    protected fun boxValues(step: Int, labels: Map<Box, String>): Map<Box, String> {
+        val names = labels.values.toList()
+        assertTrue(dashboard.waitUntil { dashboard.metrics(names).all { it != null } },
+            "Bước $step: Chưa có đủ giá trị của các ô ${names.joinToString()}")
+        return labels.keys.zip(dashboard.metrics(names)).associate { (box, value) ->
+            box to present(value, "Bước $step: Thiếu giá trị ô ${labels[box]}")
+        }
+    }
+
+    /** Số tại trường do dev đặt tên trong [key] phải bằng [expected]; chưa có tên trường thì ghi blocker. */
+    protected fun assertDevNumber(step: Int, key: String, what: String, expected: Number, result: ApiResult) {
+        val field = devText(step, key, "tên trường $what") ?: return
+        val actual = present(DashboardSpec.number(result, field), "Bước $step: API thiếu $what tại $field")
+        assertEquals(0, BigDecimal(expected.toString()).compareTo(actual), "Bước $step: $what qua API là $actual, cần $expected")
+    }
+
+    /** Trường do dev đặt tên trong [key] phải có mặt và là null; chưa có tên trường thì ghi blocker. */
+    protected fun assertDevNull(step: Int, key: String, what: String, result: ApiResult) {
+        val fields = devText(step, key, "tên trường $what")?.split('|')?.map(String::trim) ?: return
+        assertTrue(fields.all { DashboardSpec.isNull(result, it) }, "Bước $step: $what phải là null (${fields.joinToString()})")
+    }
+
+    /** Số liệu mốc [label] của biểu đồ [what] ở API phải bằng [expected], null là chưa có dữ liệu; chưa có tên trường thì ghi blocker. */
+    protected fun assertSeriesPoint(step: Int, key: String, what: String, label: String, expected: List<Number?>, result: ApiResult) {
+        val text = devText(step, key, "mảng, mốc và ${expected.size} trường số liệu của $what, cách nhau bằng |") ?: return
+        val fields = DashboardSpec.SeriesFields.parse(text, expected.size) ?: blocked(step, "$key cần ${expected.size + 2} tên cách nhau bằng |")
+        val actual = present(DashboardSpec.valuesAt(result, fields, label), "Bước $step: API thiếu mốc $label của $what")
+        assertEquals(expected.map(::plain), actual.map(::plain), "Bước $step: $what tại mốc $label qua API")
+    }
+
+    private fun plain(value: Number?): String? = value?.let { BigDecimal(it.toString()).stripTrailingZeros().toPlainString() }
+
+    protected fun assertCriticalToday(step: Int, expected: Int, result: ApiResult = response(step)) =
+        assertDevNumber(step, "SF_DASH_CRITICAL_TODAY_FIELD", "số event Critical trong ngày", expected, result)
+
+    protected fun highTitle(step: Int, vi: Boolean = false): String? =
+        devText(step, if (vi) "SF_DASH_HIGH_TITLE_VI" else "SF_DASH_HIGH_TITLE_EN", "tiêu đề Bảng Sự kiện High")
+
+    protected fun totals(result: ApiResult, step: Int): DashboardSpec.CameraTotals =
+        present(DashboardSpec.cameraTotals(result), "Bước $step: Thiếu số camera trong API")
 
     protected fun live(result: ApiResult, step: Int) =
         present(DashboardSpec.live(result), "Bước $step: Thiếu mảng criticalEvents")
@@ -123,9 +204,9 @@ abstract class DashboardTestSupport : AppTest() {
     }
 
     protected fun mqtt(step: Int, isolated: Boolean = false) {
-        fixture(step, "SF_CAMERA_ID", "Dev cấp mã camera dùng để publish")
-        fixture(step, "SF_MQTT_HOST", "Dev cấp broker MQTT test")
-        fixture(step, "SF_FARM_ID", "Dev cấp farm MQTT test")
+        fixture(step, "SF_CAMERA_ID", "Cần mã camera dùng để publish")
+        fixture(step, "SF_MQTT_HOST", "Cần broker MQTT test")
+        fixture(step, "SF_FARM_ID", "Cần farm MQTT test")
         if (isolated) gated(step, "SF_DASH_ISOLATED", "Cần lượt riêng và tạm dừng nguồn event ngoài TC")
     }
 
@@ -190,8 +271,9 @@ abstract class DashboardTestSupport : AppTest() {
         }, "Bước $step: Thiếu dòng Live đã dựng")
     }
 
-    internal fun signal(checkpoints: InstallationCheckpoints, label: String, step: Int): Long {
-        val request = checkpoints.request(label)
+    /** Chờ dev hoặc kỹ thuật xác nhận thao tác [label]; [details] là nội dung gửi kèm. Trả mốc thời gian của xác nhận. */
+    internal fun signal(checkpoints: InstallationCheckpoints, label: String, step: Int, details: List<String> = emptyList()): Long {
+        val request = checkpoints.request(label, details)
         log.info("Bước {}: chờ xác nhận {}", step, request.label)
         val confirmed = checkpoints.await(request) ?: blocked(step, "Chưa nhận xác nhận $label")
         return System.nanoTime() - Duration.between(confirmed, Instant.now()).toNanos()
@@ -204,21 +286,18 @@ abstract class DashboardTestSupport : AppTest() {
         if (!EnvConfig.boolean(key, false)) blocked(step, "$condition ($key)")
     }
 
-    protected fun blocked(step: Int, why: String): Nothing = abort("Blocked bước $step. $why")
-
     protected fun <T : Any> present(value: T?, message: String): T {
         assertNotNull(value, message)
         return value
     }
 
     protected fun now(): OffsetDateTime = OffsetDateTime.now(VN)
-    protected fun today(): LocalDate = LocalDate.now(VN)
 
     protected fun duringDay(step: Int): LocalDate {
         if (now().toLocalTime() !in LocalTime.of(0, 5)..LocalTime.of(23, 49, 59)) {
             blocked(step, "Xếp lịch 00:05–23:50 giờ Việt Nam")
         }
-        return today()
+        return today
     }
 
     protected fun eventDisplayTime(event: EventPayload): List<String> {
@@ -239,13 +318,14 @@ abstract class DashboardTestSupport : AppTest() {
         const val MEDIUM = "Medium"
         const val LOW = "Low"
         const val NEW = "New"
+        val FACE_LABELS = listOf("Approved", "Denied", "Unknown")
         const val DASH_MENU = "Dashboard"
         const val EVENTS_MENU = "AI Events"
         const val LIVE_LIMIT = 5_000L
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DAY_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
         val DATE_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-        val TIME_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+        val TIME_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
         private val PAIR = Regex("""([\d,]+) / ([\d,]+)""")
     }
 }

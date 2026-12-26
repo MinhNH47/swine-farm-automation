@@ -128,3 +128,103 @@ Ba câu của bàn giao là hợp lý, không có câu mới.
 2. Sửa R2, R3, R4, R5.
 3. R6 đến R9 sửa cùng lượt nếu tiện, không sửa thì ghi lý do vào bàn giao.
 4. Báo hash mới để review vòng 2. Trước lần chạy web đầu của 013, 016, 017, 027, 037 cần hỏi người dùng.
+
+## Lượt 2
+
+Commit: fbd106b (`b059227`, `9a41e0d`, `3af60e1`, `2f3def3`, `aceb54d`), review trên `092c25a` có code trùng · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
+
+K1, K2, R1 tới R9 và R6 tới R9 của TCNAV đã hết. Còn một lỗi Trung bình là R10: phần dọn của TCCAM_010 có thể để service chạy nhầm trên web mà không báo. Lỗi này có từ trước nhánh này, lượt 1 chưa bắt được. Ba lỗi Thấp R11, R12, R13 không chặn việc gộp. Sửa R10 xong thì lượt 3 chỉ cần xem lại TCCAM_010.
+
+Chưa chạy ca nào trên web, chưa gửi request tới QA. Các lần chạy thử thân ca đều ở bản clone tạm, web giả tại `127.0.0.1`, cấu hình giả.
+
+### Kết quả chạy lượt 2
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 27 lớp offline, `--rerun` | 146/146 Pass, 0 Skip |
+| Dry-run TCCAM | 35 bài, 35 TC_ID, không trùng, thiếu đúng 035, 036 |
+| Dry-run toàn dự án | 613 bài, 467 TC_ID, không trùng. TCNAV 15, TCDASH 41, TCWALL 17, TCROLE 13 |
+| `git diff --check` trên `403da02..HEAD` và `4356d5c..HEAD` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| So 25 ca "giữ nguyên" với `6f9678d` | Thân hàm giống hệt |
+| Gộp thử với `integration/automation` `e03a20d` | Chỉ xung đột ở phần đầu `TRANG_THAI.md`. Biên dịch được, 190/190 bài offline Pass, dry-run 666 bài, 476 TC_ID, không trùng, secretScan đạt |
+
+Bàn giao ghi 22 lớp, 116 bài offline và 583 bài dry-run. Số này lấy trước khi gộp TCDASH nên thấp hơn, không phải sai lệch.
+
+### Lỗi lượt 1
+
+| Mã | Cách kiểm | Kết quả | Đánh giá |
+| --- | --- | --- | --- |
+| K1 | Đọc code, 17 bài offline của `RefusedDeletes` có đường dẫn sai loại. Chạy 013 với mã camera không có trong API | Blocked, 0 lệnh DELETE | Hết |
+| K2 | Chạy 013 với `SF_CAM_DELETE_STATUS` có mã 500 | Blocked, 0 lệnh DELETE | Hết |
+| K2 | Chạy 013, lệnh thứ hai trả 204 hoặc 401 | Fail, dừng sau 2 lệnh | Hết |
+| R1 | Đối chiếu từng khóa của `.env.example`, bài offline | Đủ khóa một mã, khóa danh sách, khóa theo tên | Hết |
+| R2 | Icon thùng rác hiện muộn 1,4 giây sau khi có quyền | Fail ở bước 1 cho cả 4 nhóm | Hết |
+| R2 | Một request `/api/` treo, không có trả lời | Bước 1 Blocked, không ra Đạt. Bước 3 vẫn gửi đủ 4 lệnh và bị từ chối | Hết |
+| R3 | 017: bật service mất 32 giây | Bước 6 Fail. Phần dọn chờ service chạy xong rồi mới trả tên cũ | Hết |
+| R3 | 016: API nhận lệnh sửa của Operator | Bước 8 Fail, tên cũ được trả lại | Hết |
+| R4, R6 | 6 bài offline, bỏ thử từng phần | Bài tương ứng Fail | Hết. Còn khoảng hở nhỏ ở R11 |
+| R5 | 037: ảnh trong hộp vẽ tới chậm | Đọc đúng vùng, kéo, lưu và trả lại đúng vùng cũ | Hết |
+| R5 | Máy chủ lưu lệch vùng | Fail "vùng lạ", không ghi đè thêm | Hết |
+| R7 | Đọc code cho trường hợp trang đầu không có camera Offline. Lần chạy có icon thùng rác ở trên cho thấy bước 1 kiểm riêng từng nhóm | Bước 1 vẫn kiểm đủ 4 nhóm, chỉ bước 2 Blocked | Hết |
+| R8 | Camera xuất hiện 20 giây sau khi thêm lỗi | Tìm thấy, có yêu cầu gỡ | Hết |
+| R9 | 037: khung hình của camera B đứng sau khi dừng camera A | Bước 3 Fail, camera A được bật lại | Hết |
+| R9 | Hai vùng giống nhau | Đọc code và bài offline: Blocked ở bước 1 | Hết |
+
+Chạy trọn 013, 016, 017 với web giả đúng TC: Pass, trạng thái ban đầu được trả lại.
+
+R6 tới R9 của TCNAV:
+
+| Mã | Kết quả |
+| --- | --- |
+| R6 | Hết. Hai loại chung đường dẫn thì Blocked. Dòng có trường `id` khác mã đang thử không được tính. Camera thiếu tên hoặc IP thì Blocked |
+| R7 | Hết. `RecordIdentity.find` tìm theo trường `id` trên mọi trang trước |
+| R8 | Hết. `prepare` tự so máy đích với `SF_CAM_QA_ORIGIN` và `SF_URL` |
+| R9 | Hết. `TCNAV_TC2138.md:76` ghi đủ 11 tên trường |
+
+TCNAV_013 vẫn đúng TC: 5 lệnh, mã 403, 404 hoặc 405, tải lại rồi tìm lại từng bản ghi, cuối cùng đọc lại camera từ API.
+
+Bài offline bắt được cả 11 phần làm hỏng trên bản clone: máy đích, đường dẫn trùng, trường `id`, cờ bỏ được, dừng khi gặp mã lạ, tách khóa danh sách, chờ lệnh cuối, giờ ghi muộn, yêu cầu cắm lại, chờ ảnh, hai lần khung hình mới.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R10 | **Trung bình, cần sửa** | Dọn dữ liệu | `CameraLifecycleTest.kt:63-76` | TCCAM_010 đọc API một lần rồi quyết định có trả lại không, giống R3. Lệnh bật còn đang xử lý thì API vẫn trả "stopped", phần dọn bỏ qua và kết thúc như đã trả xong | Web giả cho lệnh bật mất 32 giây. Bước 2 Fail, phần dọn không gửi lệnh dừng và không báo gì. 5 giây sau service vốn đang dừng chuyển sang chạy và ở lại như vậy | Thay `AutoCloseable` bằng hai `onTeardown` gọi `restorePipeline`, một cho service dừng, một cho service chạy. Trước lệnh Restart ở dòng 94 gọi `sending(stateOf(runningTarget), RUNNING, 30_000)`. Đã thử hai `onTeardown` trên bản clone: phần dọn chờ lệnh bật xong rồi gửi lệnh dừng, service về "stopped". Expected của ca không đổi |
+| R11 | Thấp, không chặn | Logic | `CameraRecovery.kt:98-126` | API được đọc mỗi 5 giây nên giờ camera đổi trạng thái có thể trễ tối đa 5 giây so với thực tế | Giờ thao tác ghi muộn hơn lúc đổi nhưng trước lần đọc kế tiếp: Pass, đúng ra là Blocked. Camera đổi trong 5 giây cuối của giới hạn: Fail sai. Cả hai đã dựng lại với chu kỳ đọc rút ngắn | Nhớ giờ của lần đọc cuối còn thấy trạng thái cũ. Giờ thao tác sau mốc đó mà API đã đổi thì Blocked. Đọc thêm một lần đúng lúc hết hạn |
+| R12 | Thấp, không chặn | Luồng | `CameraRecovery.kt:120-124` | Một lần đọc API ném lỗi là ngừng theo dõi và cả bước Fail, trong khi có thể phải chờ tới 10 phút | Đứt kết nối một lần giữa lúc chờ. TCCAM_015 trả false khi mã khác 200 nên chỉ dính khi lỗi mạng | Bỏ qua lỗi lẻ, giữ lỗi cuối để báo khi hết hạn mà chưa đọc được |
+| R13 | Thấp, không chặn | Dọn dữ liệu | `CameraTwoServicesTest.kt:183-191`, `212-216` | Khi trả vùng PPE, `saved()` dùng `readZone` có assert. Một lần ảnh không tải xong trong 10 giây thì phần dọn dừng, không kéo vùng về | Ảnh của lần mở hộp đầu tiên lúc dọn mất 12 giây: vùng đã sửa ở lại trên camera. Ca có báo Fail "Trả lại môi trường" và vùng cũ có trong log nên xếp Thấp | `saved()` trả null khi chưa đọc được để `putBack` đọc lại. Nên sửa cùng lượt với R10 |
+
+### Đường gửi DELETE
+
+| Nơi gửi | Đánh giá |
+| --- | --- |
+| TCCAM_013, 016, 017 và TCNAV_013 qua `RefusedDeletes` | An toàn. Máy đích, cờ bỏ được, dạng đường dẫn, mã từ chối, đúng loại bản ghi được kiểm trước lệnh đầu. Camera dùng chung bị chặn ở `SharedCameras.deleteTarget`. Gặp mã lạ thì dừng |
+| TCUSER trên `e03a20d` | Dùng cùng `RefusedDeletes`. Bản gộp thử biên dịch được, bài offline của cả hai module Pass |
+| TCROLE_002 bước 6, `RoleApiTest.kt:57-61` | Còn gửi thẳng `CameraApiClient.remove` tới `SF_TCROLE_CAMERA_ID`. Có kiểm máy đích và dừng ở mã lạ đầu tiên. Chưa có cờ bỏ được, chưa so với `SharedCameras`. Code của TCROLE, nhánh này không đổi nên không chặn TCCAM. Đề xuất TCROLE chuyển sang `RefusedDeletes` |
+| TCWALL_015, `CameraWallLifecycleTest.kt:83-86` | Xóa qua giao diện, chỉ camera do chính ca tạo, mã riêng cho từng lượt chạy. Bàn giao đã ghi việc cần đổi |
+
+`SharedCameras` có đủ mọi khóa camera trong `.env.example`, gồm `SF_DASH_OUTAGE_IP_CAMERA_ID` và `SF_DASH_OUTAGE_ANALOG_CAMERA_ID` của TCDASH. Gộp với `e03a20d` cũng không thiếu khóa nào. 8 khóa dư là của TCCPB và TCPPE, hai nhánh chưa gộp. `SF_EDGE_LOG_CAMERA_MARKER` là một phần URL luồng nên không so được.
+
+### Báo cho TCCPB và TCWALL
+
+- `SharedCameras`: dùng được như hiện tại, không có lỗi.
+- `CameraRecovery`: dùng được, chữ ký không đổi khi sửa R11, R12. TCCPB đã chép bản `aceb54d`, R11 và R12 sửa sau thì chép lại.
+- TCCPB_014 và TCWALL_014: hàm đọc API truyền vào `verify` phải trả false khi API lỗi, không assert bên trong, vì một lần ném lỗi là cả bước Fail (R12).
+- Kết quả đo gần sát giới hạn, chênh trong 5 giây, thì xem lại log trước khi báo lỗi web (R11).
+
+### Khi gộp
+
+`TRANG_THAI.md` xung đột ở các dòng đầu, giữ cả hai phần. `RefusedDeletes.kt`, `CameraManagementPage.kt`, `.env.example`, `PLAYBOOK.md` tự gộp được. Hàm `isRefusal` của TCUSER vẫn còn sau khi gộp.
+
+### Phân loại TC lỗi, câu hỏi
+
+Chưa chạy trên web nên chưa có TC lỗi để phân loại, chưa có điểm lệch mới được xác nhận. Không có câu hỏi mới. Ba câu của lượt 1 về TCCAM_016, 017, 037 vẫn chờ người phụ trách QA chốt.
+
+### Việc tiếp theo
+
+1. Sửa R10. Nên sửa R13 cùng lượt vì cùng là phần dọn.
+2. R11, R12 sửa lượt này hoặc sau khi gộp đều được, báo TCCPB và TCWALL khi có bản mới.
+3. Báo hash mới. Lượt 3 chỉ kiểm phần sửa rồi kết luận.
+4. Trước lần chạy web đầu của 013, 016, 017, 027, 037 vẫn cần hỏi người dùng.

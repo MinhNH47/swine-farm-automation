@@ -1,5 +1,7 @@
 # Review TCDASH_TC2138
-Commit: 9afb370 (code 1ed7590, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
+Kết luận mới nhất: **Đạt** ở mức code và kiểm offline, lượt 2 tại f9836eb. Xem mục Lượt 2 ở cuối.
+
+Lượt 1 · Commit: 9afb370 (code 1ed7590, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
 Đọc diff và Testcases trước, đọc bàn giao sau. TC lấy từ `tc/TCDASH.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA, nên mọi lỗi dưới đây tìm từ code, TC và bằng chứng đã có trong repo. Có 6 lỗi Trung bình, 8 lỗi Thấp, không có lỗi Cao.
 
@@ -105,3 +107,104 @@ Q104 (TCDASH_025) và Q105 (TCDASH_041) đã ghi trong bàn giao, đồng ý v�
 ## Việc tiếp theo
 
 Sửa R1 đến R6 rồi chuyển commit mới để review lượt 2. R7 đến R14 nên sửa cùng lượt, không chặn kết luận. Trước khi sửa xong R1, R2 thì chưa nên hẹn kỹ thuật viên ngắt camera cho 006, 042.
+
+## Lượt 2
+
+Commit: f9836eb (code af24b13, 0ddb03e) · Ngày: 26/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline
+
+Đọc diff `9afb370..f9836eb` và đối chiếu lại TC của các ca bị sửa, đọc bàn giao sau. R1 đến R14 đã hết. Có 3 lỗi Thấp mới, không chặn việc gộp. Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| Dry-run toàn dự án | 572 bài, 472 TC_ID, không trùng mã |
+| Phần Dashboard trong lượt trên | 71 bài, 41 TC_ID |
+| 18 lớp offline, `--rerun` | 100/100 Pass, 0 Skip |
+| `git diff --check` trên `9afb370..f9836eb` và `6f9678d..f9836eb` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+### R1 đến R14
+
+Trên clone tạm, đổi lại 15 chỗ về cách làm sai rồi chạy bài offline. Chỗ nào cũng có đúng bài tương ứng Fail.
+
+| Mã | Kết quả | Căn cứ |
+| --- | --- | --- |
+| R1 | Hết | 006, 039, 042 nhận mã ở `cameraId` hoặc `id`. Đổi về `cameraId` thì `findsCameraByIdOrCameraId` Fail |
+| R2 | Hết | Xem mục Xác nhận tới muộn |
+| R3 | Hết | So tỉ lệ tính từ nhật ký và tỉ lệ đang hiện trước khi gửi tín hiệu. Bỏ một trong hai phép so đều có bài Fail. `clearNetwork()` cũng được chuyển lên trước tín hiệu, nên bước 4 thấy cả lần tải lại trang trong lúc chờ dev |
+| R4 | Hết lỗi cũ | Trang thật trên máy cục bộ mở 2 kết nối lúc tải: vẫn đếm đủ 2 sau khi xóa bản ghi. Còn R15 |
+| R5 | Hết | 028 đọc theo trang `limit=200`, bỏ Cancelled, dùng chung `allSessions` với 027 |
+| R6 | Hết, đọc code | Bước 5 gọi `choose`: xóa bản ghi trước khi chọn, đợi 7 mốc, rồi `assertNoReload(5)`. Lần tải lại trang giữa chừng bị ghi là `document` nên Fail |
+| R7 | Hết, đọc code | Yêu cầu trả môi trường được đăng ký trước. Dev không xác nhận nạp dữ liệu thì vẫn nhận yêu cầu trả |
+| R8 | Hết, đọc code | Khi API chưa có camera thì theo dõi thêm 5 giây, bằng khoảng của `withOwnedCamera`. Ca Pass không chờ thêm vì camera có sẵn ở lần đọc đầu |
+| R9 | Hết, đọc code | Khóa được đọc trước khi mở Dashboard. Sai dạng thì Blocked, chưa ngắt camera. Thiếu thì ghi blocker, vẫn kiểm phần mất kết nối và yêu cầu nối lại |
+| R10 | Hết phần số liệu | Xem mục Đọc lại số liệu. Còn R16 |
+| R11 | Hết | Nhãn số phiên lấy từ khóa dev. Trang đầu chưa đủ phiên mà còn trang sau thì Blocked |
+| R12 | Hết | Chỉ đọc cột có tên trong `SF_DASH_BIO_SPRAY_COLUMN`. Thiếu khóa thì Blocked, không Pass |
+| R13 | Hết | Khối có "Last 7 Days", "Total Denied", "9" mà cần 7 thì ra sai, cần 9 thì ra đúng. Chưa chắc thì Blocked. Khi có nhãn từ dev cần thử lại, vì dòng dạng "Total denied (last 7 days)" kèm "9 passes" vẫn bị đọc thành 7 |
+| R14 | Hết | Gộp thử `tcppe` rồi thay `PpeResultsPage` đúng các bước trong bàn giao: biên dịch được. Thiếu một bước nhỏ, xem R17 |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R15 | Thấp | Flaky | `DashboardReadings.kt:61-76`, `DashboardTrendTest.kt:271-272` | 032 đếm số lần mở kết nối SSE từ lúc tải trang. TC bước 8 ghi "tab Dashboard có không quá 1 kết nối SSE", tức số kết nối đang mở. Đề xuất ở R4 lượt 1 chưa tính tới trường hợp nối lại | Trang cục bộ mở 1 kết nối, server ngắt sau 1 giây: sau 3 giây `opened()` ra 3 dù lúc nào cũng chỉ có 1 kết nối. Trang tự đóng rồi mở lại: ra 2. Cả hai đều Fail sai | Đếm kết nối đang mở. Playwright báo `requestfinished` khi server ngắt và `requestfailed` khi trang tự đóng, nên trừ hai sự kiện này là đủ. Hai kết nối mở cùng lúc vẫn ra 2. Nên sửa trước khi chạy 032 trên web |
+| R16 | Thấp | Flaky | `DashboardOverviewTest.kt:117`, `125-126` | 003 cộng dồn request lạ của mọi lượt đọc, kể cả lượt đã bỏ vì dữ liệu đổi giữa chừng | Event của camera khác tới trong 1,5 giây sau khi bấm VI, web gọi lại `/api/dashboard`. Lượt sau đọc sạch, số khớp, nhưng bước 10 vẫn Fail vì request của lượt đầu | Chỉ xét request của lượt được dùng để so. Lỗi thật xảy ra ở mọi lần đổi ngôn ngữ nên lượt đó vẫn bắt được |
+| R17 | Thấp | Tài liệu | `TCDASH_TC2138.md`, mục Khi gộp và Câu hỏi | Có dòng trống giữa bảng Câu hỏi nên 4 dòng cuối không hiện thành bảng. Các bước thay `PpeResultsPage` thiếu `PpeResultsPage.PATH` thành `PpePage.PATH`. `sua/tccam-tc2138` nay đã chứa TCNAV nên cũng xung đột `CameraListSpec.kt` | Xem bàn giao ở chế độ hiển thị. Xóa `PpeResultsPage.kt` thì 030 không biên dịch | Sửa trong commit tài liệu kế tiếp |
+
+### Xác nhận tới muộn (R2)
+
+Cách làm đúng với TC và PB-064:
+
+- Đã quá hạn, nhìn thêm 5 giây mà trang vẫn sai thì Fail là đúng. TC yêu cầu đổi trong 60 giây kể từ lúc ngắt, lúc này đã quá 60 giây mà chưa đổi, nên kết luận không phụ thuộc vào việc tệp tới muộn.
+- Đã quá hạn mà trang đúng thì không biết đổi lúc nào, nên Blocked. PB-064 cấm kết luận Đạt ở trường hợp này.
+- Đã nhìn được trang trong hạn thì hạn 60 giây giữ nguyên. Trang đổi ở giây 60,5 vẫn Fail.
+- Còn 300 ms mà một lần đọc mất 1 giây thì được tính là chưa nhìn trong hạn, không Fail oan.
+
+031 còn một giới hạn có từ trước: người khác đi qua camera trong lúc chờ làm số vượt mong đợi và Fail. Khi hẹn lượt chạy nên giữ khu vực camera trống.
+
+### Đọc lại số liệu (R10)
+
+Không thấy đường nào biến lỗi thật thành Pass:
+
+- 019, 036 chỉ so hai lần đọc với nhau, không so với số mong đợi. Hai số đứng yên mà lệch thì vẫn Fail. Số không đứng yên sau 6 lần thì Blocked.
+- 003 lệch mà API không đổi thì Fail ngay, không đọc lại. API đổi ở cả 3 lượt thì Blocked.
+- 035 không đọc lại. Lệch mà API đã đổi thì Blocked.
+- Trang cập nhật chậm vài giây có thể qua được 019, 036. Hai TC này không đo thời gian, phần 5 giây nằm ở 032.
+
+Còn khả năng Fail sai ở 003: `sourceData` không gồm số của PPE, khuôn mặt, an toàn sinh học. Lượt người hoặc xe qua camera giữa hai lần đọc làm số trên biểu đồ đổi mà API được coi là không đổi. Chốt Q110 theo đề xuất sẽ hết phần này.
+
+### Thay đổi ngoài R1 đến R14
+
+Không có thay đổi nào ngoài phạm vi, không nới Expected:
+
+- Các chỗ chặt hơn: 027 so thêm từng dòng Counting History với API. 029 kiểm API của lượt G khác "không áp dụng".
+- Các chỗ chuyển từ kiểm yếu sang Blocked: số phiên ở 027 và cột khử trùng ở 029 khi thiếu khóa, tổng Denied ở 031 khi chưa chắc số nào là của nhãn. Không chỗ nào thành Pass.
+- 036 đọc API trước khi mở chi tiết event, khác thứ tự TC. Chấp nhận được vì hai bước không phụ thuộc nhau và số trên trang phải đọc trước khi rời Dashboard.
+- 9 ca Không đổi không bị sửa. DisplayName và tag giữ nguyên.
+
+### Khi gộp
+
+| Nhánh | Kết quả gộp thử |
+| --- | --- |
+| `sua/tccam-tc2138` 09756a9 (đã chứa `integration/automation` a61dbeb), rồi `sua/tcevt-tc2138` 669cbae, rồi `fix/tcveh-tc25` fe696bc | Code chỉ xung đột `CameraListSpec.kt`, bỏ cả hai hàm. Biên dịch được, 30 bài offline của Dashboard Pass, không trùng khóa trong `.env.example` |
+| `tcppe` 30a0dd7, thay `PpeResultsPage` theo bàn giao | Biên dịch được. Xung đột ở `FacePlacementZonePage.kt`, `VehicleTestSupport.kt` có sẵn từ nền |
+
+### Phân loại TC lỗi
+
+Không có, vì chưa chạy trên web. Chưa ghi nhận chỗ nào web lệch TC.
+
+### Chờ người phụ trách QA chốt
+
+Q104, Q105, Q110, Q111 đã có trong `CAN_RIN_CHOT.md`. Hai câu trong bàn giao chưa có mã:
+
+| TC_ID | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| TCDASH_029 | Cột nào của Access Log ghi kết quả khử trùng Unknown ở bước 8 | Dev cung cấp tên cột, ghi vào Expected bước 8 |
+| TCDASH_031 | Tổng số lượt Denied hiện ở đâu, nhãn EN là gì | Dev cung cấp nhãn, ghi vào Expected bước 4 |
+
+### Việc tiếp theo
+
+Gộp được `sua/tcdash-tc2138`. Sửa R15 trước khi chạy 032 trên web, R16 và R17 trong commit kế tiếp. Ba lỗi này không cần thêm lượt review riêng, xem chung khi viết TCDASH_040.

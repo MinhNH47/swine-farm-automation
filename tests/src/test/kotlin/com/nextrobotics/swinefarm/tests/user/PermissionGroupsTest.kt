@@ -1,8 +1,7 @@
 package com.nextrobotics.swinefarm.tests.user
 
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Icon
+import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.PermissionRow
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab as PageTab
@@ -14,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.function.Executable
 
 /** Tab nhóm quyền. Các TC ở đây chỉ xem và hủy, không lưu thay đổi quyền. */
 @Tag("TCUSER")
@@ -88,55 +88,99 @@ class PermissionGroupsTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_024") @Tag("HappyCase")
-    @DisplayName("TCUSER_024 Bảng quyền theo nhóm: chữ, icon, 6 dòng quyền, giá trị mặc định và khớp API")
+    @DisplayName("TCUSER_024 Bảng quyền theo nhóm: chữ, icon, 11 chức năng đúng ma trận mặc định, không có quyền xóa, khớp API")
     fun TCUSER_024() {
         openUsers()
         openGroupsTab(1)
         changeLanguage(VI, UserManagementPage.TITLE_VI, 1)
         val rows = groups.permissionRows()
         val columns = groups.columns()
-        assertEquals(PERMISSIONS_VI, rows.map { it.name }, "Bước 4: 6 dòng quyền theo thứ tự")
-        assertTrue(rows.all { it.cells.size == GROUPS_VI.size }, "Bước 5: mỗi dòng có 4 cột nhóm")
-        val userManagement = rows[USER_MANAGEMENT_ROW].cells
-        assertAll(
-            { assertTrue(groups.cards().all { below(groups.matrixBox(), it.box) }, "Bước 1: bảng quyền dưới 4 thẻ") },
-            { assertEquals(listOf("Bảng quyền theo nhóm", "Cùng dữ liệu với hộp thoại “Chỉnh sửa quyền” — sửa ở hộp thoại, bảng cập nhật ngay."), groups.matrixHeading(), "Bước 2: tiêu đề, phụ đề") },
-            { assertEquals(listOf("Được phép", "Không được phép"), groups.legend(), "Bước 2: chú thích") },
-            { assertEquals("QUYỀN", groups.permissionHeader(), "Bước 2: cột quyền") },
-            { assertEquals(GROUPS_VI, columns.map { it.name }, "Bước 2: nhãn 4 cột nhóm") },
-            { assertEquals(listOf("Cấp 1", "Cấp 2", "Cấp 3", "Cấp 4"), columns.map { it.level }, "Bước 2: cấp ở đầu cột") },
-            { assertEquals(listOf(Icon.LOCK, Icon.PENCIL, Icon.PENCIL, Icon.PENCIL), columns.map { it.icon }, "Bước 2: icon đầu cột") },
-            { assertColor(GREEN, groups.allowedColor(), "Bước 3: icon ✓") },
-            { assertColor(DISABLED_GRAY, groups.deniedColor(), "Bước 3: icon ⊗") },
-            { assertTrue(rows.all { it.description.isNotEmpty() && it.descriptionColor.isGray }, "Bước 4: mỗi dòng có mô tả xám") },
-            { DEFAULTS.forEach { (index, expected) -> assertEquals(expected, rows[index].cells.map { it.allowed }, "Bước 5: ${rows[index].name}") } },
-            { block("Bước 5: chờ dev chốt cách hiện quyền xóa camera, chỉ System Admin được xóa") },
-            { assertDevText(VI_ADMIN_USERS, listOf(userManagement.first().text), 5, "chữ quản lý người dùng của System Admin") },
-            { assertEquals(listOf("Thêm/Xoá · cấp thấp hơn", ADD_ONLY_VI), userManagement.subList(1, 3).map { it.text }, "Bước 5: quản lý người dùng của Farm Manager, Pigpro") },
-            { assertEquals(false, userManagement.last().allowed, "Bước 5: Operator không quản lý người dùng") },
+        assertTrue(rows.isNotEmpty() && rows.all { it.cells.size == GROUPS_VI.size }, "Bước 5: mỗi dòng quyền có 4 cột nhóm")
+        independently(
             {
-                val shown = GROUPS_EN.indices.map { group ->
-                    rows.mapIndexed { index, row -> if (index == USER_MANAGEMENT_ROW) userLevel(row.cells[group]) else row.cells[group].allowed.toString() }
-                }
-                assertEquals(GROUPS_EN.zip(shown), permissionGroups(6).map { it.name to it.permissions }, "Bước 6: quyền từng nhóm khớp API")
-            },
-            {
-                changeLanguage(EN, UserManagementPage.TITLE_EN, 7)
-                val english = groups.permissionRows()
                 assertAll(
-                    { assertDevText(EN_PERMISSIONS, english.map { it.name }, 7, "tên EN 6 dòng quyền") },
-                    { assertTrue(english.zip(rows).all { (en, vi) -> en.name != vi.name }, "Bước 7: chữ bảng đổi sang EN") },
-                    { assertEquals(rows.map { row -> row.cells.map { it.allowed } }, english.map { row -> row.cells.map { it.allowed } }, "Bước 7: giá trị không đổi") },
+                    { assertTrue(groups.cards().all { below(groups.matrixBox(), it.box) }, "Bước 1: bảng quyền dưới 4 thẻ") },
+                    { assertEquals(listOf("Bảng quyền theo nhóm", "Cùng dữ liệu với hộp thoại “Chỉnh sửa quyền” — sửa ở hộp thoại, bảng cập nhật ngay."), groups.matrixHeading(), "Bước 2: tiêu đề, phụ đề") },
+                    { assertEquals(listOf("Được phép", "Không được phép"), groups.legend(), "Bước 2: chú thích") },
+                    { assertEquals("QUYỀN", groups.permissionHeader(), "Bước 2: cột quyền") },
+                    { assertEquals(GROUPS_VI, columns.map { it.name }, "Bước 2: nhãn 4 cột nhóm") },
+                    { assertEquals(listOf("Cấp 1", "Cấp 2", "Cấp 3", "Cấp 4"), columns.map { it.level }, "Bước 2: cấp ở đầu cột") },
+                    { assertEquals(listOf(Icon.LOCK, Icon.PENCIL, Icon.PENCIL, Icon.PENCIL), columns.map { it.icon }, "Bước 2: icon đầu cột") },
+                    { assertColor(GREEN, groups.allowedColor(), "Bước 3: icon ✓") },
+                    { assertColor(DISABLED_GRAY, groups.deniedColor(), "Bước 3: icon ⊗") },
                 )
             },
+            {
+                assertAll(
+                    { assertEquals(emptyList<String>(), rows.filter { it.description.isEmpty() }.map { it.name }, "Bước 4: dòng quyền thiếu mô tả") },
+                    { assertEquals(emptyList<String>(), rows.map { it.name }.filter(REMOVED_PERMISSION::containsMatchIn), "Bước 4: dòng quyền xóa hoặc tắt loa, đèn") },
+                    { assertEquals(emptyList<String>(), rows.flatMap { row -> row.cells.map { it.text } }.filter(DELETE_WORD::containsMatchIn), "Bước 5: ô ghi quyền xóa") },
+                    { assertEquals(emptyList<String>(), rows.filter { it.cells.first().allowed == false }.map { it.name }, "Bước 5: quyền System Admin không có") },
+                )
+            },
+            { assertDefaultMatrix(rows) },
+            { assertMatrixMatchesApi(rows) },
+            { assertEnglishMatrix(rows) },
         )
-        finishWithBlockers()
+    }
+
+    /** 11 chức năng có thể dùng chung dòng; dòng ngoài 11 chức năng thì chưa có giá trị mặc định để so. */
+    private fun assertDefaultMatrix(rows: List<PermissionRow>) {
+        val names = permissionList(VI_PERMISSIONS, 4)
+        fun cells(permission: Permission) = rows.singleOrNull { it.name == names[permission] }?.cells
+        independently(
+            {
+                assertAll(
+                    { assertEquals(emptyList<String>(), names.values.distinct() - rows.map { it.name }.toSet(), "Bước 4: chức năng thiếu dòng quyền") },
+                    {
+                        assertAll((Permission.entries - Permission.ACCOUNTS).map { permission ->
+                            Executable { assertEquals(permission.allowed, cells(permission)?.map { it.allowed }, "Bước 5: ${names[permission]}") }
+                        })
+                    },
+                    { assertEquals(false, cells(Permission.ACCOUNTS)?.last()?.allowed, "Bước 5: Operator không thêm, sửa được tài khoản") },
+                )
+            },
+            {
+                val levels = devList(VI_USER_LEVELS, 5, GROUPS_VI.size - 1)
+                assertEquals(levels, cells(Permission.ACCOUNTS)?.dropLast(1)?.map { it.text }, "Bước 5: mức thêm, sửa tài khoản của 3 nhóm trên")
+            },
+            {
+                val unknown = rows.map { it.name } - names.values.toSet()
+                if (unknown.isNotEmpty()) blocked(4, "dòng quyền ngoài 11 chức năng, cần dev xác nhận: ${unknown.joinToString()}")
+            },
+        )
+    }
+
+    private fun assertMatrixMatchesApi(rows: List<PermissionRow>) {
+        val api = permissionMatrices(6)
+        val names = permissionList(VI_PERMISSIONS, 6)
+        val apiLevels = devList(PermissionMatrix.API_LEVELS, 6, GROUPS_VI.size)
+        val levels = devList(VI_USER_LEVELS, 6, GROUPS_VI.size - 1).zip(apiLevels).toMap()
+        val shown = PermissionMatrix.byApiKey(permissionList(PermissionMatrix.API_KEYS, 6)) { permission, group ->
+            val cell = rows.singleOrNull { it.name == names[permission] }?.cells?.get(group)
+            when {
+                cell == null -> "không có dòng"
+                permission == Permission.ACCOUNTS && cell.allowed == false -> apiLevels.last()
+                else -> cell.allowed?.toString() ?: levels[cell.text] ?: cell.text
+            }
+        }
+        assertEquals(emptyList<String>(), PermissionMatrix.differences(shown, api), "Bước 6: quyền từng nhóm trong API khớp bảng")
+    }
+
+    private fun assertEnglishMatrix(rows: List<PermissionRow>) {
+        changeLanguage(EN, UserManagementPage.TITLE_EN, 7)
+        val english = groups.permissionRows()
+        assertAll(
+            { assertEquals(emptySet<String>(), rows.map { it.name } intersect english.map { it.name }.toSet(), "Bước 7: tên dòng quyền chưa đổi sang EN") },
+            { assertEquals(rows.map { row -> row.cells.map { it.allowed } }, english.map { row -> row.cells.map { it.allowed } }, "Bước 7: giá trị không đổi") },
+        )
+        assertEquals(permissionList(PermissionMatrix.EN_NAMES, 7).values.toSet(), english.map { it.name }.toSet(), "Bước 7: tên EN các dòng quyền")
     }
 
     /** Lớp phủ của hộp che sidebar nên bước 2 đóng hộp, bấm VI rồi mở lại hộp. */
     @Test
     @Tag("TCUSER_025") @Tag("HappyCase")
-    @DisplayName("TCUSER_025 Nút Sửa quyền và icon bút cùng mở hộp chỉnh sửa quyền của Pigpro")
+    @DisplayName("TCUSER_025 Nút Sửa quyền và icon bút cùng mở hộp chỉnh sửa quyền của Pigpro, giá trị khớp bảng quyền, không có quyền xóa")
     fun TCUSER_025() {
         openUsers()
         openGroupsTab(1)
@@ -157,55 +201,50 @@ class PermissionGroupsTest : UserTestSupport() {
             { assertEquals("Chỉnh sửa quyền — Pigpro", groups.dialogTitle(), "Bước 2: tiêu đề kèm nhãn nhóm") },
             { assertEquals("Cấp 3 · $count người dùng · thay đổi áp dụng cho mọi người dùng trong nhóm.", groups.dialogSubtitle(), "Bước 2: dòng phụ") },
             { assertTrue(groups.hasCloseButton(), "Bước 2: nút X") },
-            { assertEquals(PERMISSIONS_VI - PERMISSIONS_VI[USER_MANAGEMENT_ROW], switches.map { it.name }, "Bước 3: 5 công tắc") },
-            { assertTrue(switches.all { it.on }, "Bước 3: 5 công tắc đều bật") },
+            { assertDevText(PIGPRO_SWITCHES, listOf(switches.size.toString()), 3, "số công tắc của Pigpro") },
+            {
+                val table = before.associate { it.name to it.cells[PIGPRO_INDEX].allowed }
+                assertEquals(switches.map { it.name to table[it.name] }, switches.map { it.name to it.on }, "Bước 3: công tắc khớp cột Pigpro ở bảng quyền")
+            },
+            { assertEquals(emptyList<String>(), switches.map { it.name }.filter(DELETE_WORD::containsMatchIn), "Bước 3: công tắc quyền xóa") },
             { switches.filter { it.on }.forEach { assertColor(BLUE, it.color, "Bước 3: nền công tắc ${it.name}") } },
-            { assertEquals(listOf("Không", ADD_ONLY_VI, "Thêm & xoá · cấp thấp hơn"), choices.map { it.text }, "Bước 4: 3 lựa chọn") },
-            { assertEquals(listOf(ADD_ONLY_VI), selected.map { it.text }, "Bước 4: lựa chọn đang chọn") },
+            { assertTrue(choices.any { it.text == NONE_VI }, "Bước 4: có lựa chọn \"$NONE_VI\"") },
+            { assertEquals(emptyList<String>(), choices.map { it.text }.filter(DELETE_WORD::containsMatchIn), "Bước 4: lựa chọn xóa tài khoản") },
+            { assertTrue(selected.singleOrNull()?.text.orEmpty().contains(ADD_EDIT_VI), "Bước 4: đang chọn mức thêm, sửa, thực tế ${selected.map { it.text }}") },
             { selected.forEach { assertColor(LIGHT_BLUE, it.background, "Bước 4: nền lựa chọn đang chọn") } },
-            { assertEquals("Chỉ với tài khoản thuộc nhóm cấp thấp hơn Pigpro (Nhân viên vận hành)", groups.userManagementTexts().last(), "Bước 4: dòng mô tả") },
+            { assertEquals(emptyList<String>(), GROUPS_VI.drop(PIGPRO_INDEX).filterNot { it in groups.userManagementTexts().last() }, "Bước 4: tên nhóm thiếu ở dòng mô tả") },
+            { assertDevText(VI_PIGPRO_SCOPE, listOf(groups.userManagementTexts().last()), 4, "dòng mô tả quản lý người dùng của Pigpro") },
             { assertEquals("Bảng quyền ở tab Nhóm quyền dùng cùng dữ liệu này.", groups.dialogNote(), "Bước 5: ghi chú (i)") },
             { assertEquals(listOf("Hủy", "Lưu thay đổi"), groups.dialogButtons(), "Bước 5: 2 nút") },
         )
         cancelDialog(5)
         assertEquals(before, groups.permissionRows(), "Bước 5: bảng quyền không đổi")
-        groups.clickColumnIcon(PIGPRO_INDEX)
-        assertTrue(dialog.waitForOpen(), "Bước 6: icon bút mở hộp")
-        val fromColumn = dialog.content()
-        cancelDialog(6)
-        assertEquals(content, fromColumn, "Bước 6: cùng nội dung với hộp mở từ thẻ")
-    }
-
-    /** Mức quản lý người dùng theo giá trị của API. */
-    private fun userLevel(cell: Cell): String = when {
-        cell.allowed == false -> PermissionGroupSpec.USER_MANAGEMENT_NONE
-        cell.text == ADD_ONLY_VI -> PermissionGroupSpec.USER_MANAGEMENT_ADD
-        ADD_DELETE_VI.containsMatchIn(cell.text) -> PermissionGroupSpec.USER_MANAGEMENT_ADD_DELETE
-        else -> cell.text
+        independently(
+            {
+                groups.clickColumnIcon(PIGPRO_INDEX)
+                assertTrue(dialog.waitForOpen(), "Bước 6: icon bút mở hộp")
+                val fromColumn = dialog.content()
+                cancelDialog(6)
+                assertEquals(content, fromColumn, "Bước 6: cùng nội dung với hộp mở từ thẻ")
+            },
+            {
+                val defaults = permissionList(VI_PERMISSIONS, 3).entries.associate { (permission, name) -> name to permission.allowed[PIGPRO_INDEX] }
+                assertEquals(switches.map { it.name to defaults[it.name] }, switches.map { it.name to it.on }, "Bước 3: công tắc đúng giá trị mặc định của Pigpro")
+            },
+            ::finishWithBlockers,
+        )
     }
 
     private companion object {
-        const val SYSTEM_ADMIN_INDEX = 0
-        const val PIGPRO_INDEX = 2
-        const val USER_MANAGEMENT_ROW = 2
-        const val ADD_ONLY_VI = "Chỉ thêm · cấp thấp hơn"
-        val ADD_DELETE_VI = Regex("""^Thêm\b.*xo[áa]""", RegexOption.IGNORE_CASE)
         const val EN_LEVELS = "SF_TCUSER_EN_LEVELS"
         const val EN_CARD_ACTIONS = "SF_TCUSER_EN_CARD_ACTIONS"
-        const val EN_PERMISSIONS = "SF_TCUSER_EN_PERMISSIONS"
-        const val VI_ADMIN_USERS = "SF_TCUSER_VI_ADMIN_USERS"
-        val PERMISSIONS_VI = listOf(
-            "Xử lý sự kiện (Resolve)", "Quản lý camera (thêm / sửa / xoá)", "Quản lý người dùng",
-            "Cấu hình thuật toán AI", "Dữ liệu đăng ký dịch vụ — thêm, sửa", "Dữ liệu đăng ký dịch vụ — xoá",
-        )
+        const val VI_PERMISSIONS = "SF_TCUSER_VI_PERMISSIONS"
+        const val VI_USER_LEVELS = "SF_TCUSER_VI_USER_LEVELS"
+        const val VI_PIGPRO_SCOPE = "SF_TCUSER_VI_PIGPRO_SCOPE"
+        const val PIGPRO_SWITCHES = "SF_TCUSER_PIGPRO_SWITCHES"
+        val ADD_EDIT_VI = Regex("""(?iu)thêm.*sửa""")
 
-        /** Vị trí dòng quyền → ✓/⊗ của System Admin, Farm Manager, Pigpro, Operator. */
-        val DEFAULTS = mapOf(
-            0 to listOf(true, true, true, false),
-            1 to listOf(true, true, true, false),
-            3 to listOf(true, true, true, false),
-            4 to listOf(true, true, true, true),
-            5 to listOf(false, false, false, false),
-        )
+        /** Dòng quyền không được có: xóa camera, tài khoản, dữ liệu đăng ký và tắt loa, đèn. */
+        val REMOVED_PERMISSION = Regex("""(?iu)(?<!\p{L})(xóa|xoá|loa|đèn|còi)(?!\p{L})""")
     }
 }

@@ -89,12 +89,12 @@ class UserDialogTest : UserTestSupport() {
     /** Lớp phủ của hộp che sidebar nên bước 4 đóng hộp, bấm VI rồi mở lại hộp. */
     @Test
     @Tag("TCUSER_011") @Tag("SecurityPermissionCase")
-    @DisplayName("TCUSER_011 Ô nhóm quyền chỉ có nhóm được quản lý theo từng tài khoản đăng nhập")
+    @DisplayName("TCUSER_011 Ô nhóm quyền chỉ có nhóm được quản lý: System Admin 3 nhóm dưới, Farm Manager 2 nhóm, Pigpro 1 nhóm")
     fun TCUSER_011() {
         listOf(Role.SYSTEM_ADMIN, Role.FARM_MANAGER, Role.PIGPRO).forEach(::credentialsOf)
         openUsers()
         openAddDialog(1)
-        assertGroups(listOf(0, 1, 2, 3), GROUPS_EN, 1)
+        assertGroups(listOf(1, 2, 3), GROUPS_EN, 1)
         form.chooseGroup(PIGPRO)
         val checked = form.openGroups().filter { it.checked }
         assertAll(
@@ -178,11 +178,6 @@ class UserDialogTest : UserTestSupport() {
         else assertEquals(emptyList<String>(), labels.split('|').map(String::trim).filterNot { it in shown }, "Bước 2: nhãn thiếu trong hộp xem")
     }
 
-    private fun assertInvalid(field: Field, step: Int) = assertAll(
-        { assertColor(ERROR_BORDER, form.style(field).border, "Bước $step: viền ô ${field.name}") },
-        { assertTrue(form.note(field).isNotEmpty(), "Bước $step: chữ lỗi dưới ô ${field.name}") },
-    )
-
     /** Các dòng là nhóm ở vị trí [levels] trong [names], mỗi dòng kèm cấp (vị trí + 1). */
     private fun assertGroups(levels: List<Int>, names: List<String>, step: Int, levelWord: String = "Level") {
         val options = form.openGroups()
@@ -203,8 +198,6 @@ class UserDialogTest : UserTestSupport() {
     }
 
     private companion object {
-        const val ERROR_BORDER = "#FF6467"
-
         /** Chuỗi gõ thử theo Data input của TCUSER_010, không phải mật khẩu của tài khoản nào. */
         const val TYPED_PASSWORD = "Test@1234"
         const val EN_VIEW_LABELS = "SF_TCUSER_EN_VIEW_LABELS"

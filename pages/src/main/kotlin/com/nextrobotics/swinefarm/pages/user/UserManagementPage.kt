@@ -15,7 +15,7 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
 
     enum class Tab { USERS, GROUPS }
     enum class Filter { GROUP, STATUS }
-    enum class Action(internal val icon: String) { VIEW("lucide-eye"), EDIT("lucide-settings"), DELETE("lucide-trash-2") }
+    enum class Action(internal val icon: String) { VIEW("lucide-eye"), EDIT("lucide-settings") }
 
     data class TabState(val text: String, val color: CssColor.Rgba, val underline: CssColor.Rgba)
     data class Metric(
@@ -50,6 +50,8 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun addBox(): BoundingBox? = boxOf(addButton())
 
+    fun addEnabled(): Boolean = addButton().let { it.isVisible && it.isEnabled }
+
     fun openAdd() = addButton().click()
 
     fun tabs(): List<TabState> = tabButtons().all().map {
@@ -77,6 +79,8 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun search(text: String) = search().fill(text)
 
+    fun hasFilter(filter: Filter): Boolean = dropdown(filter).isVisible
+
     fun filterOptions(filter: Filter): List<String> =
         dropdown(filter).locator("option").allTextContents().map(String::trim)
 
@@ -90,9 +94,9 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun resetFilters() = resetButton().click()
 
-    /** Ô tìm, ô nhóm quyền, ô trạng thái, nút đặt lại theo thứ tự từ trái sang. */
+    /** Ô tìm, ô nhóm quyền, nút đặt lại theo thứ tự từ trái sang. */
     fun filterBoxes(): List<BoundingBox?> =
-        listOf(search(), dropdown(Filter.GROUP), dropdown(Filter.STATUS), resetButton()).map(::boxOf)
+        listOf(search(), dropdown(Filter.GROUP), resetButton()).map(::boxOf)
 
     fun hasSearchIcon(): Boolean = search().locator("xpath=..").locator("svg.lucide-search").isVisible
 
@@ -134,6 +138,9 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
     /** Bấm bằng chuột kể cả khi icon đang khóa. */
     fun clickAction(email: String, action: Action) =
         actionButton(email, action).click(Locator.ClickOptions().setForce(true))
+
+    /** Nút, icon xóa hoặc khóa tài khoản ở mọi dòng; rỗng khi không có. */
+    fun removalControls(): List<String> = RemovalControls.within(rowLocators())
 
     fun contentText(): String = content().innerText()
 

@@ -1,7 +1,6 @@
 package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
@@ -18,13 +17,14 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.function.Executable
 
 @Tag("TCUSER")
 class UserListTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_001") @Tag("HappyCase")
-    @DisplayName("TCUSER_001 Bố cục User Management ở chế độ EN: đầu trang, 2 tab, 3 box, thanh lọc, khung nhóm, bảng 4 cột")
+    @DisplayName("TCUSER_001 Bố cục User Management ở chế độ EN: đầu trang, 2 tab, 2 box, thanh lọc không có ô trạng thái, khung nhóm, bảng 4 cột")
     fun TCUSER_001() {
         openUsers()
         val own = emailOf(Role.SYSTEM_ADMIN)
@@ -32,8 +32,9 @@ class UserListTest : UserTestSupport() {
         val metrics = users.metrics()
         val filters = users.filterBoxes()
         val headers = users.headers()
+        val total = metrics.getOrNull(0)
+        val active = metrics.getOrNull(1)
         assertEquals(2, tabs.size, "Bước 2: đúng 2 tab")
-        assertEquals(3, metrics.size, "Bước 4: đúng 3 box")
         assertAll(
             { assertTrue(navBar.waitUntil { navBar.menuBackground(UserManagementPage.TITLE_EN).matches(BLUE) }, "Bước 1: nền mục sidebar đang chọn") },
             { assertEquals(SUBTITLE_EN, users.subtitle(), "Bước 2: phụ đề") },
@@ -44,19 +45,19 @@ class UserListTest : UserTestSupport() {
             { assertColor(BLUE, tabs[0].color, "Bước 3: chữ tab đang chọn") },
             { assertColor(BLUE, tabs[0].underline, "Bước 3: gạch dưới tab đang chọn") },
             { assertColor(GRAY, tabs[1].color, "Bước 3: chữ tab còn lại") },
-            { assertEquals(listOf("Total Users", "Active"), metrics.take(2).map { it.label }, "Bước 4: nhãn 2 box đầu") },
-            { assertDevText(EN_LOCKED, listOf(metrics[2].label), 4, "nhãn EN box đã khóa") },
+            { assertEquals(listOf("Total Users", "Active"), metrics.map { it.label }, "Bước 4: đúng 2 box, không có box tài khoản đã khóa") },
             { assertTrue(metrics.all { it.hasUserIcon && it.value != null }, "Bước 4: mỗi box có icon người và số") },
-            { assertColor(BLUE, metrics[0].color, "Bước 5: số Total Users") },
-            { assertColor(LIGHT_BLUE, metrics[0].iconBackground, "Bước 5: nền icon Total Users") },
-            { assertColor(GREEN, metrics[1].color, "Bước 5: số Active") },
-            { assertColor("#F0FDF4", metrics[1].iconBackground, "Bước 5: nền icon Active") },
-            { assertTrue(metrics[2].color.isRed, "Bước 5: số box đã khóa màu đỏ, đo được ${metrics[2].color}") },
+            { assertColor(BLUE, total?.color, "Bước 5: số Total Users") },
+            { assertColor(LIGHT_BLUE, total?.iconBackground, "Bước 5: nền icon Total Users") },
+            { assertColor(GREEN, active?.color, "Bước 5: số Active") },
+            { assertColor("#F0FDF4", active?.iconBackground, "Bước 5: nền icon Active") },
             { assertTrue(users.hasSearchIcon(), "Bước 6: ô tìm có icon kính lúp") },
-            { assertTrue(filters.zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 6: ô tìm, nhóm quyền, trạng thái, đặt lại cùng hàng") },
+            { assertTrue(filters.zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 6: ô tìm, nhóm quyền, đặt lại cùng hàng") },
+            { assertFalse(users.hasFilter(Filter.STATUS), "Bước 6: không có ô lọc trạng thái") },
             { assertTrue(below(users.infoBox(), filters.first()), "Bước 6: khung thông tin nằm dưới thanh lọc") },
             { assertColor(LIGHT_BLUE, users.infoStyle().background, "Bước 6: nền khung thông tin") },
             { assertTrue(SYSTEM_ADMIN in users.infoBoldTexts(), "Bước 6: tên nhóm System Admin chữ đậm") },
+            { assertInfoNames(GROUPS_EN, 6) },
             { assertDevText(EN_ADMIN_INFO, listOf(users.infoText()), 6, "chữ EN khung System Admin") },
             { assertEquals(4, headers.size, "Bước 7: đúng 4 cột") },
             { assertFalse(headers.any { it.contains("status", ignoreCase = true) }, "Bước 7: không có cột trạng thái") },
@@ -68,11 +69,10 @@ class UserListTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_002") @Tag("HappyCase")
-    @DisplayName("TCUSER_002 Chữ tiếng Việt của trang, hộp thêm, hộp xóa và tab nhóm quyền")
+    @DisplayName("TCUSER_002 Chữ tiếng Việt của trang, hộp thêm và tab nhóm quyền; không dòng nào có icon xóa, khóa")
     fun TCUSER_002() {
         openUsers()
         val own = emailOf(Role.SYSTEM_ADMIN)
-        val operator = emailOf(Role.OPERATOR)
         val names = users.rows().flatMap { listOf(it.name, it.email) }
         val englishLines = users.contentLines()
         changeLanguageOffline(VI, UserManagementPage.TITLE_VI, 1)
@@ -81,16 +81,18 @@ class UserListTest : UserTestSupport() {
             { assertEquals("Quản lý người dùng và nhóm quyền (System Admin → Quản lý trại → Pigpro → Nhân viên vận hành)", users.subtitle(), "Bước 2: phụ đề") },
             { assertEquals(UserManagementPage.ADD_VI, users.addText(), "Bước 2: nút thêm") },
             { assertEquals(listOf("Người dùng (${rows.size})", "Nhóm quyền"), users.tabs().map { it.text }, "Bước 2: 2 tab") },
-            { assertEquals(listOf("Tổng người dùng", "Hoạt động", "Đã khoá"), users.metrics().map { it.label }, "Bước 2: 3 box") },
+            { assertEquals(listOf("Tổng người dùng", "Hoạt động"), users.metrics().map { it.label }, "Bước 2: đúng 2 box, không có box \"Đã khoá\"") },
             { assertEquals("Tìm theo tên hoặc email...", users.searchPlaceholder()?.withThreeDots(), "Bước 2: ô tìm") },
-            { assertEquals(listOf(ALL_GROUPS_VI, ALL_STATUS_VI), Filter.entries.map(users::selectedFilter), "Bước 2: 2 ô lọc") },
+            { assertEquals("Tất cả nhóm quyền", users.selectedFilter(Filter.GROUP), "Bước 2: ô lọc nhóm quyền") },
+            { verifyStatusFilterVi() },
             { assertEquals("Đặt lại", users.resetText(), "Bước 2: nút đặt lại") },
+            { assertInfoNames(GROUPS_VI, 3) },
             { assertDevText(VI_ADMIN_INFO, listOf(users.infoText()), 3, "chữ VI khung System Admin") },
             { assertEquals(listOf("NGƯỜI DÙNG", "NHÓM QUYỀN", "ĐĂNG NHẬP CUỐI", "THAO TÁC"), users.headers(), "Bước 3: tiêu đề cột") },
             { assertEquals("Bạn", assertOwnRow(own, 3), "Bước 3: nhãn dòng của mình") },
             { assertEquals("Hiển thị ${rows.size} người dùng", users.shownText(), "Bước 3: dòng số người dùng") },
             { verifyAddDialogVi() },
-            { verifyDeleteDialogVi(operator) },
+            { assertNoRemovalControls(5) },
             { assertEquals(GROUPS_VI.toSet(), rows.map { it.group }.toSet(), "Bước 7: tên nhóm trong bảng ở chế độ VI") },
             { assertEquals(GROUPS_VI, users.filterOptions(Filter.GROUP).drop(1), "Bước 7: tên nhóm trong ô lọc ở chế độ VI") },
             {
@@ -113,6 +115,12 @@ class UserListTest : UserTestSupport() {
         finishWithBlockers()
     }
 
+    /** TCUSER_002 còn liệt kê ô trạng thái, TCUSER_001 và 004 thì ghi không có ô này. Chưa chốt nên không tính là lỗi web khi ô không hiện. */
+    private fun verifyStatusFilterVi() {
+        if (users.hasFilter(Filter.STATUS)) assertEquals(ALL_STATUS_VI, users.selectedFilter(Filter.STATUS), "Bước 2: ô lọc trạng thái")
+        else block("Bước 2: chờ chốt ô \"$ALL_STATUS_VI\", TCUSER_002 có còn TCUSER_001, 004 thì không")
+    }
+
     private fun verifyAddDialogVi() {
         openAddDialog(4)
         try {
@@ -127,20 +135,6 @@ class UserListTest : UserTestSupport() {
             )
         } finally {
             cancelDialog(5)
-        }
-    }
-
-    private fun verifyDeleteDialogVi(email: String) {
-        openAction(email, Action.DELETE, 5)
-        try {
-            val content = dialog.content()
-            assertAll(
-                { assertEquals("Xóa người dùng này?", content.firstOrNull(), "Bước 5: tiêu đề hộp xóa") },
-                { assertTrue(content.any { it.startsWith("Người dùng này sẽ mất quyền truy cập tức thì. Không thể hoàn tác.") }, "Bước 5: câu mô tả") },
-                { assertEquals(listOf("Hủy", ConfirmDialogPage.DELETE), content.takeLast(2), "Bước 5: 2 nút") },
-            )
-        } finally {
-            cancelDialog(6)
         }
     }
 
@@ -162,20 +156,18 @@ class UserListTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_003") @Tag("HappyCase")
-    @DisplayName("TCUSER_003 Số ở tab, 3 box và bảng khớp nhau, xếp theo cấp nhóm và khớp API")
+    @DisplayName("TCUSER_003 Số ở tab, 2 box và bảng khớp nhau, xếp theo cấp nhóm và khớp API; không có box tài khoản đã khóa")
     fun TCUSER_003() {
         openUsers()
         val tab = users.userTabCount()
         val metrics = users.metrics()
         val rows = users.rows()
-        assertEquals(3, metrics.size, "Bước 1: đúng 3 box")
-        val (total, active, locked) = metrics.map { metric ->
-            val value = metric.value
-            assertNotNull(value, "Bước 1: số ở box ${metric.label}")
-            value
-        }
+        val total = metrics.getOrNull(0)?.value
+        val active = metrics.getOrNull(1)?.value
         val accounts = allAccounts()
         assertAll(
+            { assertEquals(2, metrics.size, "Bước 1: đúng 2 box, không có box tài khoản đã khóa") },
+            { assertTrue(tab != null && total != null && active != null, "Bước 1: đọc được số ở tab và 2 box") },
             { assertEquals(tab, rows.size, "Bước 2: số dòng bằng số ở tab") },
             { assertEquals(rows.map { it.group }.sortedBy(GROUPS_EN::indexOf), rows.map { it.group }, "Bước 2: xếp theo cấp nhóm từ cao xuống thấp") },
             { assertEquals(GROUPS_EN.toSet(), rows.map { it.group }.toSet(), "Bước 2: có đủ 4 nhóm") },
@@ -187,18 +179,17 @@ class UserListTest : UserTestSupport() {
             },
             { assertEquals(total, tab, "Bước 4: N = T") },
             { assertEquals(accounts.size, total, "Bước 4: T bằng số tài khoản API trả về") },
-            { assertEquals(total, active + locked, "Bước 4: T = A + K") },
-            { assertEquals(accounts.count { it.status != ACTIVE }, locked, "Bước 4: K bằng số tài khoản bị khóa theo API") },
+            { assertEquals(total, active, "Bước 4: A = T vì không có trạng thái khóa tài khoản") },
         )
     }
 
     @Test
     @Tag("TCUSER_004") @Tag("HappyCase")
-    @DisplayName("TCUSER_004 Tìm theo họ tên, email, lọc nhóm quyền, trạng thái, lọc kết hợp và đặt lại")
+    @DisplayName("TCUSER_004 Tìm theo họ tên, email, lọc nhóm quyền, lọc kết hợp và đặt lại; không có ô lọc trạng thái")
     fun TCUSER_004() {
         openUsers()
         val all = users.rows()
-        val defaults = Filter.entries.map(users::selectedFilter)
+        val allGroups = users.selectedFilter(Filter.GROUP)
         val operator = emailOf(Role.OPERATOR)
         val fullName = accountOf(Role.PIGPRO).fullName
         assertNotNull(fullName, "Data input: họ tên tài khoản Pigpro")
@@ -219,29 +210,27 @@ class UserListTest : UserTestSupport() {
         assertEquals(GROUPS_EN, users.filterOptions(Filter.GROUP).drop(1), "Bước 4: đúng 4 nhóm ngoài lựa chọn tất cả")
         users.selectFilter(Filter.GROUP, PIGPRO)
         assertShown(all.filter { it.group == PIGPRO }, "Bước 5: lọc nhóm Pigpro")
-        assertAll(
-            { assertEquals(listOf(defaults[1], ACTIVE), users.filterOptions(Filter.STATUS).take(2), "Bước 6: lựa chọn tất cả và trạng thái hoạt động") },
-            { assertTrue(allAccounts().all { it.status == ACTIVE }, "Bước 6: mọi tài khoản đang hoạt động") },
-        )
         users.search(emailPart)
-        assertShown(emptyList(), "Bước 7: Operator không thuộc nhóm Pigpro")
+        assertShown(emptyList(), "Bước 6: Operator không thuộc nhóm Pigpro")
         users.resetFilters()
-        assertShown(all, "Bước 8: đặt lại")
+        assertShown(all, "Bước 7: đặt lại")
         assertAll(
-            { assertEquals("", users.searchValue(), "Bước 8: ô tìm trống") },
-            { assertEquals(defaults, Filter.entries.map(users::selectedFilter), "Bước 8: 2 ô về lựa chọn tất cả") },
+            { assertEquals("", users.searchValue(), "Bước 7: ô tìm trống") },
+            { assertEquals(allGroups, users.selectedFilter(Filter.GROUP), "Bước 7: ô nhóm quyền về lựa chọn tất cả") },
+            { assertFalse(users.hasFilter(Filter.STATUS), "Kịch bản: không có ô lọc trạng thái") },
         )
     }
 
     @Test
     @Tag("TCUSER_005") @Tag("HappyCase")
-    @DisplayName("TCUSER_005 Khung thông tin ghi đúng nhóm đang đăng nhập, Operator không mở được trang")
+    @DisplayName("TCUSER_005 Khung thông tin ghi đúng nhóm đang đăng nhập và nhóm được quản lý, Operator không mở được trang")
     fun TCUSER_005() {
         Role.entries.forEach(::credentialsOf) // thiếu tài khoản thì Skip ngay, không gom vào assertAll
         openUsers()
         changeLanguage(VI, UserManagementPage.TITLE_VI, 1)
         val style = users.infoStyle()
         assertAll(
+            { assertInfoNames(GROUPS_VI, 1) },
             { assertDevText(VI_ADMIN_INFO, listOf(users.infoText()), 1, "chữ VI khung System Admin") },
             { assertTrue(SYSTEM_ADMIN in users.infoBoldTexts(), "Bước 1: tên nhóm chữ đậm") },
             { assertColor(LIGHT_BLUE, style.background, "Bước 2: nền khung") },
@@ -249,28 +238,23 @@ class UserListTest : UserTestSupport() {
             { assertColor("#193CB8", style.color, "Bước 2: chữ khung") },
             {
                 reopenAsVi(Role.FARM_MANAGER, 3)
-                assertEquals("Bạn đang đăng nhập với nhóm Quản lý trại — chỉ thêm, sửa, xoá được tài khoản thuộc nhóm cấp thấp hơn (Pigpro, Nhân viên vận hành).",
-                    users.infoText(), "Bước 3: khung của Farm Manager")
+                assertManagedInfo(GROUPS_VI.drop(1), VI_FM_INFO, 3)
             },
             {
                 reopenAsVi(Role.PIGPRO, 4)
-                assertEquals("Bạn đang đăng nhập với nhóm Pigpro — chỉ thêm được tài khoản thuộc nhóm cấp thấp hơn (Nhân viên vận hành).",
-                    users.infoText(), "Bước 4: khung của Pigpro")
+                assertManagedInfo(GROUPS_VI.drop(2), VI_PIGPRO_INFO, 4)
             },
             {
                 signOut(5)
                 loginAs(Role.OPERATOR)
                 users.navigate(UserManagementPage.PATH)
                 assertTrue(navBar.waitForSidebar(), "Bước 5: web tải xong sau khi mở /users")
-                // Web chuyển sang trang khác cũng là không mở được trang quản lý tài khoản.
-                assertFalse(users.waitUntil(ACCESS_WINDOW) { users.currentPath() == UserManagementPage.PATH && users.showsUserData() },
-                    "Bước 5: Operator thấy bảng, khung thông tin hoặc nút Add User")
-                block("Bước 5: chờ SRS chốt cách web báo không có quyền")
+                assertUsersClosed(users, "SF_TCUSER_VI_NO_ACCESS", 5)
             },
             {
                 reopenAsVi(Role.PIGPRO, 6)
                 changeLanguage(EN, UserManagementPage.TITLE_EN, 6)
-                assertDevText(EN_PIGPRO_INFO, listOf(users.infoText()), 6, "chữ EN khung Pigpro")
+                assertManagedInfo(GROUPS_EN.drop(2), EN_PIGPRO_INFO, 6)
             },
         )
         finishWithBlockers()
@@ -278,7 +262,7 @@ class UserListTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_007") @Tag("SecurityPermissionCase")
-    @DisplayName("TCUSER_007 Farm Manager chỉ sửa, xóa được dòng cấp thấp hơn, xem được mọi dòng")
+    @DisplayName("TCUSER_007 Farm Manager chỉ sửa được dòng Pigpro, Operator, xem được mọi dòng; không dòng nào có icon Xóa")
     fun TCUSER_007() {
         openUsers(Role.FARM_MANAGER)
         val admin = emailOf(Role.SYSTEM_ADMIN)
@@ -289,18 +273,15 @@ class UserListTest : UserTestSupport() {
         assertTrue(before.any { it.group == SYSTEM_ADMIN }, "Bước 1: bảng có dòng System Admin")
         assertOwnRow(own, 2)
         assertAll(
-            { assertLocked(admin, "System Admin") },
-            { assertLocked(own, "của mình") },
-            { assertColor(GRAY, users.action(operatorEmail, Action.EDIT)?.color, "Bước 3: icon Sửa dòng Operator") },
-            { assertColor(RED, users.action(operatorEmail, Action.DELETE)?.color, "Bước 3: icon Xóa dòng Operator") },
-            { assertEquals(true, users.action(operatorEmail, Action.DELETE)?.enabled, "Bước 3: icon Xóa dòng Operator bấm được") },
+            { assertAll(before.mapIndexed { index, row -> Executable { assertRowActions(row, index + 1) } }) },
+            { assertNoRemovalControls(2, "Farm Manager") },
             {
                 users.clickAction(admin, Action.EDIT)
                 assertNoDialog(4, "icon Sửa dòng System Admin")
             },
             {
-                users.clickAction(own, Action.DELETE)
-                assertNoDialog(5, "icon Xóa dòng của mình")
+                users.clickAction(own, Action.EDIT)
+                assertNoDialog(5, "icon Sửa dòng của mình")
             },
             {
                 openAction(admin, Action.VIEW, 6)
@@ -319,17 +300,30 @@ class UserListTest : UserTestSupport() {
         assertEquals(before, users.rows(), "Bước 8: bảng không đổi")
     }
 
-    private fun assertLocked(email: String, row: String) {
-        val edit = users.action(email, Action.EDIT)
-        val delete = users.action(email, Action.DELETE)
-        val view = users.action(email, Action.VIEW)
+    /** Farm Manager sửa được dòng Pigpro, Operator; dòng System Admin và Farm Manager, kể cả của mình, xám và không bấm được. */
+    private fun assertRowActions(row: UserRow, number: Int) {
+        val editable = row.group == PIGPRO || row.group == OPERATOR
+        val edit = users.action(row.email, Action.EDIT)
+        val view = users.action(row.email, Action.VIEW)
+        val what = "dòng thứ $number (${row.group})"
         assertAll(
-            { assertColor(DISABLED_GRAY, edit?.color, "Bước 2–3: icon Sửa dòng $row") },
-            { assertColor(DISABLED_GRAY, delete?.color, "Bước 2–3: icon Xóa dòng $row") },
-            { assertTrue(edit?.enabled == false && delete?.enabled == false, "Bước 2: icon Sửa, Xóa dòng $row không bấm được") },
-            { assertTrue(view != null && view.enabled && !view.color.matches(DISABLED_GRAY), "Bước 2: icon Xem dòng $row màu thường, bấm được") },
+            { assertEquals(editable, edit?.enabled, "Bước 2: icon Sửa ở $what có bấm được không") },
+            { assertColor(if (editable) GRAY else DISABLED_GRAY, edit?.color, "Bước 3: icon Sửa ở $what") },
+            { assertTrue(view != null && view.enabled && !view.color.matches(DISABLED_GRAY), "Bước 2: icon Xem ở $what màu thường, bấm được") },
         )
     }
+
+    private fun assertInfoNames(names: List<String>, step: Int) {
+        val info = users.infoText()
+        assertEquals(emptyList<String>(), names.filterNot { it in info }, "Bước $step: tên nhóm thiếu trong khung thông tin")
+    }
+
+    /** Khung của nhóm chỉ thêm, sửa tài khoản cấp dưới: có đủ [names] (nhóm của mình trước), không nhắc tới xóa, đúng chữ dev cung cấp. */
+    private fun assertManagedInfo(names: List<String>, key: String, step: Int) = assertAll(
+        { assertInfoNames(names, step) },
+        { assertFalse(DELETE_WORD.containsMatchIn(users.infoText()), "Bước $step: khung thông tin không nhắc tới xóa") },
+        { assertDevText(key, listOf(users.infoText()), step, "chữ khung ${names.first()}") },
+    )
 
     /** Trả nhãn cạnh tên ở dòng của [email]; chỉ dòng này có nhãn. */
     private fun assertOwnRow(email: String, step: Int): String {
@@ -361,17 +355,15 @@ class UserListTest : UserTestSupport() {
 
     private companion object {
         const val SUBTITLE_EN = "Manage users and permission groups (System Admin → Farm Manager → Pigpro → Operator)"
-        const val ALL_GROUPS_VI = "Tất cả nhóm quyền"
         const val ALL_STATUS_VI = "Tất cả trạng thái"
-        const val ACTIVE = "Active"
-        const val ACCESS_WINDOW = 5_000L
         const val EN_TABS = "SF_TCUSER_EN_TABS"
-        const val EN_LOCKED = "SF_TCUSER_EN_LOCKED"
         const val EN_ADMIN_INFO = "SF_TCUSER_EN_ADMIN_INFO"
         const val EN_PIGPRO_INFO = "SF_TCUSER_EN_PIGPRO_INFO"
         const val EN_HEADERS = "SF_TCUSER_EN_HEADERS"
         const val EN_OWN = "SF_TCUSER_EN_OWN"
         const val VI_ADMIN_INFO = "SF_TCUSER_VI_ADMIN_INFO"
+        const val VI_FM_INFO = "SF_TCUSER_VI_FM_INFO"
+        const val VI_PIGPRO_INFO = "SF_TCUSER_VI_PIGPRO_INFO"
         const val VI_EMAIL_HINT = "SF_TCUSER_VI_EMAIL_HINT"
         val TAB_COUNT = Regex("""\s*\(\d+\)""")
         val USER_COUNT_VI = Regex("""\d+ người dùng""")

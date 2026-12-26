@@ -15,6 +15,8 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
     data class GroupOption(val text: String, val checked: Boolean)
     data class FieldStyle(val background: CssColor.Rgba, val border: CssColor.Rgba)
 
+    fun isOpen(): Boolean = dialog().isVisible
+
     fun title(): String = dialog().getByRole(AriaRole.HEADING).innerText().trim()
 
     fun text(): String = dialog().innerText()
@@ -48,10 +50,15 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
 
     fun passwordType(): String? = control(Field.PASSWORD).getAttribute("type")
 
+    fun passwordLength(): Int = value(Field.PASSWORD).length
+
     fun passwordInputCount(): Int = dialog().locator("input[type=password]").count()
 
     /** Nút nằm cạnh ô mật khẩu (nút hiện mật khẩu). */
     fun hasPasswordReveal(): Boolean = fieldBlock(Field.PASSWORD).locator("button, svg").first().isVisible
+
+    /** Nút xóa, công tắc hoặc lựa chọn khóa tài khoản trong hộp; rỗng khi không có. */
+    fun removalControls(): List<String> = RemovalControls.within(dialog())
 
     fun inputCount(): Int = dialog().locator("input:visible, textarea:visible, select:visible").count()
 

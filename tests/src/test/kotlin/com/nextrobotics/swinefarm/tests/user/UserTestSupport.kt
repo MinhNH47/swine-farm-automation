@@ -15,11 +15,13 @@ import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Action
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 abstract class UserTestSupport : BlockerTest() {
@@ -148,6 +150,12 @@ abstract class UserTestSupport : BlockerTest() {
         assertTrue(layout.waitUntil { layout.contentHasText(notice) }, "Bước $step: trang báo không có quyền")
     }
 
+    /** Nhờ dev xử lý [items] còn lại trên QA: ghi log và tệp [label] khi có thư mục trao đổi. */
+    protected fun askDev(label: String, request: String, items: List<String>) {
+        log.warn("Cần dev {}: {}", request, items.joinToString())
+        EnvConfig.optional(CHECKPOINTS)?.let { InstallationCheckpoints(Path.of(it), testId).request(label, items) }
+    }
+
     protected fun changeLanguage(code: String, title: String, step: Int) = changeLanguage(code, step) {
         users.waitForTitle(title, OPEN_LIMIT)
     }
@@ -178,6 +186,9 @@ abstract class UserTestSupport : BlockerTest() {
         /** Lựa chọn không có quyền quản lý người dùng trong hộp sửa quyền. */
         const val NONE_VI = "Không"
         const val EN_NO_ACCESS = "SF_TCROLE_EN_NO_ACCESS"
+
+        /** Thư mục trao đổi với dev. */
+        const val CHECKPOINTS = "SF_TCUSER_CHECKPOINTS"
         val GROUPS_EN = PermissionGroupsPage.GROUPS_EN
         val GROUPS_VI = listOf(SYSTEM_ADMIN, "Quản lý trại", PIGPRO, "Nhân viên vận hành")
 

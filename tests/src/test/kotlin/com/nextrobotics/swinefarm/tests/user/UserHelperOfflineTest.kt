@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.user
 
+import com.nextrobotics.swinefarm.api.spec.UserListSpec.Account
 import com.nextrobotics.swinefarm.data.fixture.AccountFormData
+import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
@@ -10,8 +12,11 @@ import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.opentest4j.AssertionFailedError
 
 /** Kiểm page object và hàm hỗ trợ của TCUSER bằng trang tự viết, không mở web, không gọi API. */
 class UserHelperOfflineTest {
@@ -66,6 +71,95 @@ class UserHelperOfflineTest {
     }
 
     @Test
+    fun lockedPasswordFieldIsReportedWithoutTheTypedValue() = withMarkup(formDialog("")) {
+        it.setDefaultTimeout(SHORT_WAIT)
+        it.evaluate("() => { document.querySelector('[type=password]').disabled = true }")
+        val typed = AccountFormData.LETTERS_ONLY
+        val error = assertThrows(IllegalStateException::class.java) { UserFormPage(it).fill(Field.PASSWORD, typed) }
+        assertAll(
+            { assertFalse(typed in error.stackTraceToString()) },
+            { assertNull(error.cause) },
+        )
+    }
+
+    /** Web lỡ lưu dữ liệu sai: phần kiểm chữ VI ở sau không được bấm tạo lần nữa. */
+    @Test
+    fun wrongDataIsNotSubmittedAgainOnceTheWebAcceptedIt() {
+        var submitted = 0
+        var closed = false
+        val attempts = WrongDataAttempts { closed }
+        attempts.press(2) { submitted++ }
+        assertThrows(AssertionFailedError::class.java) { attempts.press(2) { submitted++; closed = true } }
+        closed = false
+        assertThrows(AssertionFailedError::class.java) { attempts.press(3) { submitted++ } }
+        assertAll({ assertEquals(2, submitted) }, { assertTrue(attempts.stopped) })
+    }
+
+    /** Trang trắng, trang lỗi, màn đổi mật khẩu đều làm form đăng nhập biến mất nhưng chưa phải là vào được web. */
+    @Test
+    fun onlyAPageWithTheSidebarCountsAsEntered() {
+        fun entered(html: String): Boolean {
+            var result = false
+            withMarkup(html) { result = enteredAfterLogin(LoginPage(it), 6, SHORT_WAIT.toLong()) }
+            return result
+        }
+        assertAll(
+            { assertFalse(entered("<main></main>")) },
+            { assertFalse(entered("<h1>500 Internal Server Error</h1>")) },
+            { assertFalse(entered("<h1>Change password</h1><input type='password'><button>Save</button>")) },
+            { assertTrue(entered("<div><nav><a href='#'>Dashboard</a></nav><button>Sign Out</button></div>")) },
+            { assertThrows(AssertionFailedError::class.java) { entered("<input type='password'><button>Sign In</button>") } },
+            { assertThrows(AssertionFailedError::class.java) { entered("<p>$INVALID_LOGIN</p>") } },
+        )
+    }
+
+    /** Tài khoản đích của lệnh xóa, khóa không được trùng bất kỳ tài khoản đăng nhập nào, kể cả tài khoản ngoài 4 nhóm chính. */
+    @Test
+    fun loginAccountsOfOtherCasesAreRecognised() {
+        fun account(email: String) = Account(setOf(email), fullName = null, role = "Operator", email = email)
+        System.setProperty(OTHER_USER, "Other@offline.test")
+        try {
+            assertAll(
+                { assertEquals(OTHER_USER, loginKeyOf(account("other@offline.test"), "SF_TCUSER_TARGET_USER")) },
+                { assertNull(loginKeyOf(account("other@offline.test"), OTHER_USER)) },
+                { assertNull(loginKeyOf(account("own@offline.test"), "SF_TCUSER_TARGET_USER")) },
+            )
+        } finally {
+            System.clearProperty(OTHER_USER)
+        }
+    }
+
+    /** Mất kết nối sau khi máy chủ đã nhận lệnh thì vẫn phải báo bản ghi cần gỡ. */
+    @Test
+    fun requestWithoutARefusalIsReported() {
+        fun reports(send: () -> Int): Int {
+            var count = 0
+            runCatching { sendRefused({ it == 403 }, { count++ }, send) }
+            return count
+        }
+        assertAll(
+            { assertEquals(0, reports { 403 }) },
+            { assertEquals(1, reports { 201 }) },
+            { assertEquals(1, reports { throw IllegalStateException("mất kết nối") }) },
+        )
+    }
+
+    @Test
+    fun requestsStopAtTheFirstAnswerThatIsNotARefusal() {
+        fun sent(vararg codes: Int): Pair<Int, Int> {
+            var count = 0
+            var reports = 0
+            runCatching { refusedInTurn(4, "lệnh khóa", codes.map { code -> "nhóm" to { count++; code } }) { reports++ } }
+            return count to reports
+        }
+        assertAll(
+            { assertEquals(3 to 0, sent(403, 404, 405)) },
+            { assertEquals(1 to 1, sent(400, 403, 403)) },
+            { assertEquals(2 to 1, sent(403, 200, 403)) },
+        )
+    }
+
+    @Test
     fun rejectedPasswordsMatchTheReasonTheyAreNamedAfter() {
         val lengths = AccountFormData.INVALID_PASSWORDS.mapValues { it.value.length }
         assertAll(
@@ -110,6 +204,9 @@ class UserHelperOfflineTest {
     }
 
     private companion object {
+        const val SHORT_WAIT = 500.0
+        const val OTHER_USER = "SF_OFFLINE_OTHER_USER"
+
         fun usersPage(actions: String) = """<main><div><div><h1>User Management</h1><p>.</p></div>
             <button disabled><svg class="lucide-plus"></svg>Add User</button></div>
             <select><option>All groups</option></select>

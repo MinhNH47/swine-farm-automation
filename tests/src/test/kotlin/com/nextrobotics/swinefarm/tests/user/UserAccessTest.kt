@@ -4,7 +4,6 @@ import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.Credentials
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage
@@ -153,21 +152,15 @@ class UserAccessTest : AccountTestSupport() {
         if (call.method == "GET" || (call.path != record && !call.path.startsWith("$record/"))) {
             blocked(4, "$LOCK_CALL phải là lệnh ghi vào tài khoản ở $DELETE_PATH hoặc đường dẫn con của nó")
         }
-        val answers = MANAGERS.map { (role, name) ->
-            val status = ConfiguredApiClient(tokenOf(role), qaOrigin()).use { it.send(call) }.status
-            assertTrue(status in 400..499, "Bước 4: API phải từ chối lệnh khóa của $name, đang trả $status")
-            status
-        }
+        val calls = MANAGERS.map { (role, name) -> name to { ConfiguredApiClient(tokenOf(role), qaOrigin()).use { it.send(call) }.status } }
+        val answers = refusedInTurn(4, "lệnh khóa", calls) { askDev("account-to-unlock", "kiểm và mở khóa tài khoản", listOf(TARGET_USER)) }
         assertEquals(expected, answers, "Bước 4: mã từ chối lệnh khóa của ${MANAGERS.joinToString { it.second }}")
     }
 
     private fun target(step: Int): Target {
         val credentials = Credentials(requireConfig(TARGET_USER), requireConfig(TARGET_PASS))
         val response = UserApiClient(tokenOf(), qaOrigin()).use { it.list() }
-        val account = UserListSpec.directory(response)?.find(credentials.username) ?: blocked(step, "API không có đúng một tài khoản $TARGET_USER")
-        val inUse = Role.entries.filter(EnvConfig::hasCredentials).any { account.matches(EnvConfig.credentials(it).username) }
-        if (inUse) blocked(step, "$TARGET_USER phải là tài khoản dùng riêng, khác 4 tài khoản đăng nhập của automation")
-        if (account.role != OPERATOR) blocked(step, "$TARGET_USER phải thuộc nhóm Operator")
+        val account = dedicatedOperator(TARGET_USER, UserListSpec.directory(response), step)
         val id = account.id ?: blocked(step, "API không trả mã của $TARGET_USER")
         val email = account.email ?: blocked(step, "API không trả email của $TARGET_USER")
         return Target(credentials, id, DeleteTarget(DELETE_PATH, id, response, listOf(email)))

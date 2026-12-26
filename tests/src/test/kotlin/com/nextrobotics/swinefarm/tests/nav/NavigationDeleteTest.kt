@@ -5,10 +5,10 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.client.FaceApiClient
 import com.nextrobotics.swinefarm.api.client.PigCountingApiClient
-import com.nextrobotics.swinefarm.api.client.RecordDeleteClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.client.VehicleApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
@@ -32,6 +32,9 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.DeleteRequest
+import com.nextrobotics.swinefarm.tests.support.DeleteTarget
+import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
 import com.nextrobotics.swinefarm.tests.support.VehicleFixtures
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,7 +43,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
-import org.junit.jupiter.api.function.Executable
 
 /** Không xóa được dữ liệu trên giao diện và qua API. Trang có tên, email, ảnh mặt nên không lưu ảnh, video, trace. */
 @Tag("TCNAV")
@@ -113,7 +115,7 @@ class NavigationDeleteTest : BlockerTest() {
     }
 
     /** [shown] là mã hiện ở bảng, dùng để tìm dòng của bản ghi. */
-    private class Target(val kind: Kind, val id: String, val path: String, val shown: String)
+    private class Target(val kind: Kind, val record: DeleteTarget, val shown: String)
 
     @Test
     @Tag("TCNAV_013")
@@ -181,7 +183,14 @@ class NavigationDeleteTest : BlockerTest() {
     // ── Bước 3 tới 5 ──────────────────────────────────────────────────────────
 
     private fun checkDeleteRequests() {
-        val targets = targets()
+        val origin = qaOrigin()
+        val keys = listOf(DISPOSABLE_KEY, STATUS_KEY, FACE_FIELDS_KEY) + Kind.entries.flatMap { listOf(it.idKey, it.pathKey) }
+        val missing = keys.filter { EnvConfig.optional(it) == null }
+        if (missing.isNotEmpty()) blocked(3, "cần dev cung cấp ${missing.joinToString()}")
+        val expected = RefusedDeletes.expectedCodes(3, STATUS_KEY, Kind.entries.size)
+        val targets = Kind.entries.map { target(it, requireConfig(it.idKey)) ?: blocked(3, "API không có ${it.label} của ${it.idKey}") }
+        val requests = targets.map { DeleteRequest(it.kind.label, tokenOf(), it.record) }
+        val deletes = RefusedDeletes.prepare(3, origin, DISPOSABLE_KEY, tokenOf(), requests, expected)
         val before = targets.associateWith(::readBefore)
         val kept = targets.map { target ->
             {
@@ -189,23 +198,7 @@ class NavigationDeleteTest : BlockerTest() {
                     "Bước 4: ${target.kind.label} đã dùng vẫn còn và nội dung không đổi sau khi tải lại trang")
             }
         }
-        independently({ sendDeletes(targets) }, *kept.toTypedArray(), { assertCameraListed(targets.single { it.kind == Kind.CAMERA }.id) })
-    }
-
-    /** Gửi lần lượt; web nhận một lệnh xóa thì dừng để không mất thêm bản ghi. */
-    private fun sendDeletes(targets: List<Target>) {
-        val answers = linkedMapOf<Target, Int>()
-        RecordDeleteClient(tokenOf(), qaOrigin()).use { api ->
-            for (target in targets) {
-                val result = api.send(target.path, target.id)
-                answers[target] = result.status
-                if (result.isSuccess) break
-            }
-        }
-        assertAll(answers.map { (target, status) ->
-            Executable { assertTrue(status in REFUSED, "Bước 3: API phải từ chối xóa ${target.kind.label}, đang trả $status") }
-        })
-        assertDevText(STATUS_KEY, answers.values.map(Int::toString), 3, "mã từ chối theo thứ tự ${Kind.entries.joinToString { it.label }}")
+        independently(deletes::sendAll, *kept.toTypedArray(), { assertCameraListed(requireConfig(Kind.CAMERA.idKey)) })
     }
 
     private fun assertCameraListed(id: String) {
@@ -216,50 +209,59 @@ class NavigationDeleteTest : BlockerTest() {
         )
     }
 
-    /** Chỉ gửi DELETE khi máy là QA, dev xác nhận bản ghi bỏ được, đường dẫn trỏ đúng một bản ghi và bản ghi đang tồn tại. */
-    private fun targets(): List<Target> {
-        qaOrigin()
-        if (!EnvConfig.boolean(DISPOSABLE_KEY, false)) blocked(3, "cần $DISPOSABLE_KEY=true: 5 bản ghi chỉ dùng để thử lệnh xóa")
-        val missing = Kind.entries.flatMap { listOf(it.idKey, it.pathKey) }.filter { EnvConfig.optional(it) == null }
-        if (missing.isNotEmpty()) blocked(3, "cần dev cung cấp ${missing.joinToString()}")
-        val wrong = Kind.entries.map { it.pathKey }.filterNot { RecordDeleteClient.isRecordPath(requireConfig(it)) }
-        if (wrong.isNotEmpty()) blocked(3, "${wrong.joinToString()} cần có dạng /api/.../{id}")
-        if (Kind.entries.distinctBy { requireConfig(it.pathKey) }.size != Kind.entries.size) blocked(3, "5 đường dẫn DELETE phải khác nhau")
-        return Kind.entries.map { kind ->
-            val id = requireConfig(kind.idKey)
-            Target(kind, id, requireConfig(kind.pathKey), shownCode(kind, id) ?: blocked(3, "API không có ${kind.label} của ${kind.idKey}"))
-        }
-    }
-
-    /** Mã của bản ghi [id] trên bảng, đọc từ API; null khi API không có bản ghi. Mã 404 của lệnh xóa chỉ có nghĩa khi bản ghi đang tồn tại. */
-    private fun shownCode(kind: Kind, id: String): String? = when (kind) {
+    /** Bản ghi [id] đọc từ API của đúng loại; null khi API không có. */
+    private fun target(kind: Kind, id: String): Target? = when (kind) {
         Kind.CAMERA -> {
             if (SHARED_CAMERAS.any { EnvConfig.optional(it) == id }) blocked(3, "${kind.idKey} không được trùng ${SHARED_CAMERAS.joinToString()}")
-            id.takeIf { CameraListSpec.containsCamera(CameraApiClient(tokenOf()).use { it.list() }, id) }
+            val result = CameraApiClient(tokenOf()).use { it.list() }
+            CameraListSpec.managementCameras(result).singleOrNull { it.identity == id }
+                ?.let { target(kind, id, id, result, listOf(it.name, it.reportedIp), mapOf("limit" to CAMERA_LIMIT)) }
         }
         Kind.USER -> userDirectory().accounts.singleOrNull { it.id == id }?.let { account ->
             val inUse = Role.entries.filter(EnvConfig::hasCredentials).any { account.matches(EnvConfig.credentials(it).username) }
             if (inUse) blocked(3, "${kind.idKey} không được là tài khoản đăng nhập của automation")
-            account.email
+            target(kind, id, account.email, UserApiClient(tokenOf()).use { it.list() }, listOf(account.email))
         }
-        Kind.FACE -> faceUserId(id)
-        Kind.VEHICLE -> VehicleWhitelistSpec.vehicles(VehicleFixtures(vehicle, log, ::tokenOf).whitelist(3)).singleOrNull { it.id == id }?.plate
-        Kind.EVENT -> id.takeIf { EventApiClient(tokenOf()).use { it.byId(id) }.status == 200 }
+        Kind.FACE -> faceTarget(id)
+        Kind.VEHICLE -> {
+            val result = VehicleFixtures(vehicle, log, ::tokenOf).whitelist(3)
+            VehicleWhitelistSpec.vehicles(result).singleOrNull { it.id == id }?.let { target(kind, id, it.plate, result, listOf(it.plate)) }
+        }
+        Kind.EVENT -> EventApiClient(tokenOf()).use { it.byId(id) }.takeIf { it.status == 200 }
+            ?.let { target(kind, id, id, it, listOf(EventResponseSpec.event(it)?.let(EventResponseSpec::title))) }
     }
 
-    private fun faceUserId(id: String): String? {
-        val field = requireConfig(FACE_FIELDS_KEY).substringBefore('|').trim()
-        val rows = mutableListOf<JsonObject>()
+    private fun target(
+        kind: Kind, id: String, shown: String?, known: ApiResult, marks: List<String?>, listQuery: Map<String, Any> = emptyMap(),
+    ): Target = Target(
+        kind, DeleteTarget(kind.pathKey, id, known, marks.filterNotNull(), listQuery),
+        shown ?: blocked(3, "API không trả giá trị hiện ở bảng của ${kind.label}"),
+    )
+
+    private fun faceTarget(id: String): Target? {
+        val names = ProfileField.entries.zip(requireConfig(FACE_FIELDS_KEY).split('|').map(String::trim)).toMap()
+        if (names.size != ProfileField.entries.size) blocked(3, "$FACE_FIELDS_KEY cần ${ProfileField.entries.size} tên trường")
+        var previous = emptyList<JsonObject>()
         FaceApiClient(tokenOf()).use { api ->
+            var offset = 0
             do {
-                val result = api.profiles(rows.size)
-                assertEquals(200, result.status, "Bước 3: API hồ sơ khuôn mặt trả 200")
-                val fresh = FaceSpec.rows(result).orEmpty().filter { it !in rows }
-                rows += fresh
-            } while (fresh.size == FaceApiClient.PROFILE_PAGE)
+                val page = api.profiles(offset)
+                assertEquals(200, page.status, "Bước 3: API hồ sơ khuôn mặt trả 200")
+                val rows = FaceSpec.rows(page).orEmpty()
+                rows.singleOrNull { row -> row.entrySet().any { it.value.isJsonPrimitive && it.value.asString == id } }?.let { row ->
+                    val profile = FaceSpec.Record(row, names)
+                    return target(
+                        Kind.FACE, id, profile.text(ProfileField.USER_ID), page,
+                        listOf(profile.text(ProfileField.USER_ID), profile.text(ProfileField.FULL_NAME)),
+                        mapOf("limit" to FaceApiClient.PROFILE_PAGE, "offset" to offset),
+                    )
+                }
+                val more = rows.size == FaceApiClient.PROFILE_PAGE && rows != previous
+                previous = rows
+                offset += rows.size
+            } while (more)
         }
-        val profile = rows.singleOrNull { row -> row.entrySet().any { it.value.isJsonPrimitive && it.value.asString == id } }
-        return profile?.let { FaceSpec.Record(it, mapOf(ProfileField.USER_ID to field)).text(ProfileField.USER_ID) }
+        return null
     }
 
     private fun readBefore(target: Target): List<String?> {
@@ -295,7 +297,8 @@ class NavigationDeleteTest : BlockerTest() {
         Kind.EVENT -> {
             show(eventScreen, step, reload)
             settle(events, "/api/events", events::rows) { assertTrue(events.chooseAllTime(), "Bước $step: AI Events chọn được All time") }
-            if (events.scanNewestRows { _, row -> row.id == target.id } == true) events.rows().single { it.id == target.id }.values else null
+            val id = target.record.id
+            if (events.scanNewestRows { _, row -> row.id == id } == true) events.rows().single { it.id == id }.values else null
         }
     }
 
@@ -319,8 +322,8 @@ class NavigationDeleteTest : BlockerTest() {
         const val STATUS_KEY = "SF_TCNAV_DELETE_STATUS"
         const val FACE_FIELDS_KEY = "SF_TCFACE_PROFILE_FIELDS"
         const val NEXT_PAGE_KEY = "SF_CAM_NEXT_PAGE_EN"
+        const val CAMERA_LIMIT = 500
         const val VEHICLE_TITLE = "Vehicle Access Control"
         val SHARED_CAMERAS = listOf("SF_CAMERA_ID", "SF_TEST_CAMERA_ID")
-        val REFUSED = setOf(403, 404, 405)
     }
 }

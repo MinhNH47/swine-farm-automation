@@ -444,6 +444,9 @@ abstract class PlaybackTestSupport : CameraActionSupport() {
         const val NO_RECORDINGS_VI = "Camera này không có bản ghi trong ngày đã chọn."
         const val CONTINUOUS_CAMERA = "SF_CPB_CONTINUOUS_CAMERA_ID"
         const val SLOT_SECONDS = 1_800
+
+        /** Thời gian theo dõi thêm trước khi kết luận trang không có một nút, vì nút có thể hiện sau khi trang tải xong. */
+        const val LATE_CONTROL_MS = 2_000L
         private const val RECORDINGS_API = "/api/cameras"
         private const val START_LIMIT_MS = 10_000L
         private val WORKSPACE_WRITES = setOf("PUT", "PATCH", "POST")

@@ -117,11 +117,18 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
     fun controlsVisible(): Boolean = control(Control.PLAY).isVisible || control(Control.PAUSE).isVisible
     fun progressVisible(): Boolean = progress().isVisible
 
-    /** Nút hoặc liên kết tải clip đang hiện trong trang, nhận theo icon, thuộc tính download hoặc tên. */
-    fun downloadVisible(): Boolean = root().locator(DOWNLOAD_ICON)
-        .or(root().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD)))
-        .or(root().getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(DOWNLOAD)))
-        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+    /** Nút tải clip và nút thừa trên trang, theo dõi trong [windowMs] vì nút có thể hiện sau khi video đã phát. */
+    fun downloadControls(windowMs: Long): DownloadControls {
+        var controls = readDownloadControls()
+        waitUntil(windowMs) { controls.found.isNotEmpty().also { if (!it) controls = readDownloadControls() } }
+        return controls
+    }
+
+    private fun readDownloadControls(): DownloadControls {
+        val (found, unsure) = (root().evaluate(DownloadControls.FIND, Control.entries.map { it.icon }) as List<*>)
+            .map { list -> (list as List<*>).map(Any?::toString) }
+        return DownloadControls(found, unsure)
+    }
 
     fun timelineHeading(): String? = text(timeline().locator("h3"))
     fun timelineFootnotes(): List<String> = timeline().locator("p:visible").allInnerTexts().map(String::trim)
@@ -388,8 +395,6 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
         private val FARM_NAME = Pattern.compile("^(?:Farm|Trang trại|Trại)$", Pattern.CASE_INSENSITIVE)
         private const val SPINNER = "[class*=animate-spin], [role=progressbar], svg[class*=lucide-loader]"
         private val LOADING = Pattern.compile("^(?:loading|buffering|đang tải)", Pattern.CASE_INSENSITIVE or Pattern.MULTILINE or Pattern.UNICODE_CASE)
-        private const val DOWNLOAD_ICON = "[download], :is(button, a, [role=button]):has(svg[class*=lucide-download], svg[class*=arrow-down-to-line])"
-        private val DOWNLOAD = Pattern.compile("download|save clip|tải (?:xuống|về|clip|video)|lưu clip", Pattern.CASE_INSENSITIVE)
         private val CLOCK = Regex("""\b\d{2}:\d{2}\b""")
         private val VIDEO_CLOCK = Regex("""^(?:\d{2}/\d{2}/\d{4}\s+)?\d{2}:\d{2}:\d{2}$""").toPattern()
         private val SPEED_LABEL = Regex("""\d+(?:\.\d+)?×""").toPattern()

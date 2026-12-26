@@ -9,7 +9,6 @@ import com.nextrobotics.swinefarm.tests.support.near
 import com.nextrobotics.swinefarm.tests.support.sameRow
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -67,13 +66,15 @@ class PlaybackVideoTest : PlaybackTestSupport() {
         val controls = playback.controlRowBoxes()
         val progress = playback.progressBox()
         val speedLabel = playback.speedLabel()
+        val downloads = playback.downloadControls(LATE_CONTROL_MS)
+        if (downloads.unsure.isNotEmpty()) block("Bước 2 cần xác nhận nút sau có tải clip không: ${downloads.unsure.joinToString("; ")}")
         assertAll(
             { assertTrue(controls.zipWithNext(::leftOf).all { it } &&
                 controls.all { sameRow(it, controls.first()) && below(it, progress) },
                 "Bước 2: nút tua/phát, đồng hồ, nhãn và nút tốc độ, nút toàn màn hình cùng hàng dưới thanh tiến độ và theo đúng thứ tự") },
             { assertTrue(playback.progressClock()?.endsWith(" / 07:00:00") == true, "Bước 2: giờ của thanh tiến độ") },
             { assertEquals(SPEEDS.keys.toList(), playback.speedStyles().keys.toList(), "Bước 2: bốn mức tốc độ") },
-            { assertFalse(playback.downloadVisible(), "Bước 2: không có nút tải clip") },
+            { assertEquals(emptyList<String>(), downloads.found, "Bước 2: không có nút tải clip") },
             { assertColor(BLUE, playback.pauseStyle().background, "Bước 3: nền nút pause") },
             { assertTrue(playback.pauseIsRound(), "Bước 3: nút pause tròn") },
         )
@@ -117,7 +118,7 @@ class PlaybackVideoTest : PlaybackTestSupport() {
             } == true
         }, "Bước 11: nhấn Esc, video về kích thước khung phát")
         assertNoConsoleErrors(11)
-        assertEquals(englishLabel("SPEED", 2), speedLabel, "Bước 2: nhãn tốc độ EN")
+        independently(::finishWithBlockers, { assertEquals(englishLabel("SPEED", 2), speedLabel, "Bước 2: nhãn tốc độ EN") })
     }
 
     @Test

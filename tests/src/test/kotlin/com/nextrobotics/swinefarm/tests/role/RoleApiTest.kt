@@ -106,7 +106,7 @@ class RoleApiTest : RoleTestSupport() {
     fun TCROLE_013() {
         requireDefaultPermissions()
         val operator = tokenOf(Role.OPERATOR)
-        assertAll(
+        independently(
             {
                 val events = EventApiClient(operator).use { it.list(50) }
                 assertEquals(200, events.status, "Bước 1: GET /api/events")
@@ -115,9 +115,15 @@ class RoleApiTest : RoleTestSupport() {
             {
                 val result = EventApiClient(operator).use { it.summary() }
                 assertEquals(200, result.status, "Bước 2: GET /api/events/summary")
-                val summary = EventResponseSpec.summary(result)
-                assertNotNull(summary, "Bước 2: body có số liệu của hàng box")
-                assertNotNull(summary.falsePositiveRate, "Bước 2: tỷ lệ False Positive là số")
+                independently(
+                    { assertNotNull(EventResponseSpec.integers(result, devList(SUMMARY_FIELDS, 2, BOXES)), "Bước 2: body có số nguyên của $BOXES box đầu") },
+                    {
+                        val rate = EventResponseSpec.event(result)?.get(RATE_FIELD)
+                        assertNotNull(rate, "Bước 2: body có tỷ lệ False Positive")
+                        if (rate.isJsonNull) blocked(2, "tỷ lệ False Positive đang null vì hôm nay chưa có event nào được đóng, chạy lại sau khi có")
+                        assertNotNull(EventResponseSpec.falsePositiveRate(result), "Bước 2: tỷ lệ False Positive là số")
+                    },
+                )
             },
             {
                 val result = CameraApiClient(operator).use { it.list() }
@@ -141,6 +147,11 @@ class RoleApiTest : RoleTestSupport() {
 
     private companion object {
         val ALLOWED = listOf(Role.SYSTEM_ADMIN, Role.FARM_MANAGER, Role.PIGPRO)
+        const val RATE_FIELD = "falsePositiveRate"
+
+        /** Tên trường của các box đầu trong `GET /api/events/summary`, chưa tính box tỷ lệ. */
+        const val SUMMARY_FIELDS = "SF_TCEVT_SUMMARY_FIELDS"
+        const val BOXES = 3
         const val DELETE_CAMERA = "SF_TCROLE_DELETE_CAMERA_ID"
         const val DELETE_DISPOSABLE = "SF_TCROLE_DELETE_DISPOSABLE"
         const val DELETE_PATH = "SF_CAM_API_DELETE"

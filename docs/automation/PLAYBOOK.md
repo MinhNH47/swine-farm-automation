@@ -1,6 +1,6 @@
 # Playbook automation Swine Farm
 
-Camera 22/12/2026 · Tách cửa sổ lưu 30 ngày khỏi số ngày fixture có bản ghi. Dùng AppTest.verifyCameraRecovery với checkpoint theo TC_ID cho WALL_014 và CAM_015. Xem handoff/CAM22.md.
+Camera 22/12/2026 · Tách cửa sổ lưu 30 ngày khỏi số ngày fixture có bản ghi. Dùng AppTest.verifyCameraRecovery với checkpoint theo TC_ID cho WALL_014. CAM_015 chuyển sang CameraRecovery ngày 26/12/2026 (PB-118). Xem handoff/CAM22.md.
 
 Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · Có ích · Có hại · Cập nhật`.
 Đọc các nhóm liên quan trước khi viết hoặc sửa test; cập nhật từng dòng sau mỗi lần chạy, triage.
@@ -76,13 +76,13 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Camera Management
 
 - [PB-047] Xác minh fixture qua GET /api/cameras trước khi kiểm UI. Camera Online có thể chưa gán Edge và pipeline vẫn chưa chạy. Dùng trường trạng thái thực tế để xác minh fixture, rồi kiểm riêng tên trường và giá trị literal Testcases yêu cầu. Chờ hàng camera hoặc KPI tải xong trước khi ghi số để tránh đọc giá trị giữ chỗ. Lượt code TCCAM 08/12/2026 ghi nhận FaceID Online và Camera 183 Offline, cùng chưa gán Edge, API dùng `$.items[].status`.
-- [PB-048] Với TCCAM_002, đánh dấu Network trước từng lần đổi EN/VI. Kiểm thời điểm tạo document và request start sau thao tác, kể cả request chưa trả response. Khi kiểm xác nhận xóa, chỉ bấm Hủy và so nội dung dòng trước/sau. Lượt code 08/12/2026 xác nhận dòng Offline còn nguyên.
+- [PB-048] Với TCCAM_002, đánh dấu Network trước từng lần đổi EN/VI. Kiểm thời điểm tạo document và request start sau thao tác, kể cả request chưa trả response. Hộp xác nhận xóa đã bỏ khỏi TC ngày 25/12/2026.
 
 - [PB-049] Khi Testcases yêu cầu token của phiên UI, gọi `LoginPage.storedSessionToken` sau đăng nhập và giữ token trong bộ nhớ. Đọc snapshot preflight để chọn fixture, đọc response mới tại bước đối chiếu. Với locator dựng từ Java Pattern, dùng cờ Playwright hỗ trợ. Chromium cục bộ đã kiểm nút Export và tách nhãn kênh NVR trên DOM mẫu không có vị trí lắp đặt ngày 08/12/2026.
 
 - [PB-050] Chỉ kiểm tên trường JSON literal khi Expected nêu tên trường. Với kênh NVR ở TCCAM_005, đối chiếu giá trị đọc được với fixture và nhãn UI rồi ghi đường dẫn trường đã đọc. Kiểm cục bộ các tên trường kênh tương thích đạt ngày 08/12/2026. Web test còn chờ NVR đủ điều kiện.
 
-- [PB-065] Các luồng thêm và phân quyền có thao tác ghi dùng camera RTSP QA chưa đăng ký, mã riêng và origin khớp cấu hình QA. Dọn theo đúng mã/IP sau ca. Với sửa camera riêng, lưu trạng thái gốc để hoàn nguyên ngay khi luồng chính lỗi. Dùng cùng phiên UI cho API, tắt capture khi xử lý thông tin xác thực. Cổng thêm mới chỉ mở khi cả hai kiểm tra đạt. Phạm vi CAM_COMPLETE22, kiểm code và compile ngày 22/12/2026.
+- [PB-065] Các luồng thêm và phân quyền có thao tác ghi dùng camera RTSP QA chưa đăng ký, mã riêng và origin khớp cấu hình QA. Dọn theo đúng mã/IP sau ca, camera thì nhờ dev gỡ (PB-115). Với sửa camera riêng, lưu trạng thái gốc để hoàn nguyên ngay khi luồng chính lỗi. Dùng cùng phiên UI cho API, tắt capture khi xử lý thông tin xác thực. Cổng thêm mới chỉ mở khi cả hai kiểm tra đạt. Phạm vi CAM_COMPLETE22, kiểm code và compile ngày 22/12/2026.
 - [PB-066] Camera Wall tính Alert theo event High/Critical còn New. Ca có thao tác vật lý ghi checkpoint theo đúng camera và giữ quan sát khi chờ xác nhận. Chứng cứ PPE Low, lượt xe và heo đến từ dịch vụ hoặc số đếm thật. Dùng MQTT cho payload được ghi trong Testcases. Chỉ xử lý event mới có bằng chứng sở hữu hoặc camera có ID/IP của lượt. Áp cho TCWALL_008–010, 014–015. Kiểm code và compile offline ngày 23/12/2026, các ca chưa chạy.
 
 - [PB-066] Đăng ký hoàn nguyên trước lần ghi đầu, kể cả lưu giá trị trống để kiểm dữ liệu cũ. Chỉ xác nhận camera fixture đã mất qua danh sách API đúng schema và đủ phạm vi. So kết quả xác thực và luồng theo tên hai dòng tóm tắt riêng vì cùng trạng thái có thể dùng cùng nhãn. Xác minh restart bằng chỉ dấu vòng đời của chính service. Phạm vi review CAM_COMPLETE22 ngày 22/12/2026.
@@ -253,3 +253,11 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Phần dùng chung · 25/12/2026
 
 - [PB-098] TC chỉ cần một box bất kỳ thì chọn box có nhãn chốt trong TC, không chọn nhãn còn chờ dev. Khi web bỏ một nhãn, tìm nhãn đó ở mọi module, vì ca thuộc nhóm Không đổi vẫn có thể đang dùng. Phạm vi EventsPage, TCUXUI_026. Phát hiện khi bỏ box "New Events" ngày 25/12/2026, chưa chạy trên web.
+
+## TCCAM · 26/12/2026
+
+- [PB-115] Web không có thao tác xóa camera, trên giao diện và API. Ca thêm camera phải có sẵn thư mục nhận xác nhận trước khi thêm, cuối ca nhờ dev gỡ rồi đọc lại API theo mã và IP. Ca chỉ cần một camera để thử quyền thì dùng camera dev cung cấp, không tự thêm. Phạm vi TCCAM_016, 017, 027, TCWALL_015. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-116] Gửi lệnh bị cấm bằng nhiều tài khoản thì lấy đủ token trước lệnh đầu, để không dừng giữa chừng vì thiếu tài khoản. So bản ghi trước và sau bằng thông tin khai báo, bỏ trạng thái tự đổi. Camera thử không được trùng camera khai báo cho ca khác. Xem thêm PB-082. Phạm vi TCCAM_013. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-117] Chứng minh dịch vụ còn xử lý thì so thời điểm mới với thời điểm đọc trước đó từ cùng máy chủ, không so với đồng hồ máy chạy test. Kéo vùng thì mở lại ở tab mới để đọc vùng đã lưu, đăng ký trả vùng cũ trước khi kéo. Phạm vi TCCAM_037. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-118] Thời gian camera tự kết nối lại do dev cung cấp ở `SF_CAMERA_RECONNECT_SECONDS`. Đọc khóa trước khi rút dây hoặc đổi IP, vì thiếu khóa sau đó thì camera nằm ở trạng thái mất kết nối. Đã rút dây thì luôn yêu cầu cắm lại, kể cả khi phần Offline lỗi. Dùng `CameraRecovery`. Phạm vi TCCAM_015, 033. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-119] Dữ liệu mẫu của bài offline cũng không viết IP hay URL, `secretScan` sẽ báo lỗi. Bài không kiểm địa chỉ thì dùng trường khác, ví dụ nhà cung cấp. Gặp ở `CameraHelperTest` ngày 26/12/2026.

@@ -14,6 +14,10 @@ Kết quả lưu dưới mã TCUXUI_029, 030, 033, 034, 035 trong bảng dưới
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
 
+## Mã TCCAM đổi ngày 25/12/2026
+
+TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đã bỏ khỏi Testcases. Kết quả của ba ca này không gán cho mã hiện tại: 013 kiểm không nhóm quyền nào xóa được camera, 035 và 036 là camera ngừng sử dụng, chưa có code. TCCAM_037 là ca mới. TCCAM_002, 011 bỏ thao tác xóa, 015, 033 đổi thời gian Offline và kết nối lại, 027 đổi cách gỡ camera test. TCCAM_017, 018 chỉ đổi lời. Kết quả cũ của 002, 011, 015, 018, 027, 033 chỉ giữ làm lịch sử.
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

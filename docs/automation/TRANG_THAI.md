@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCCAM theo Testcases 21:38 trên `sua/tccam-tc2138` từ `6f9678d`, code `8cc8d2a`, `2550cb1`, `545e41d`, có code 35/37 ca. Gỡ 013, 035, 036 cũ, sửa 002, 011, 015, 016, 017, 018, 027, 033, viết mới 013 (không nhóm nào xóa được camera) và 037 (một camera hai dịch vụ). 035, 036 mới chờ dev. Build, 74 bài offline, dry-run 35 mã TCCAM và 545 bài toàn dự án (471 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 013, 016, 017, 027, 037 ghi dữ liệu nên cần hỏi trước lần chạy đầu. Xem [TCCAM_TC2138](handoff/TCCAM_TC2138.md).
+
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 
 25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
@@ -57,7 +59,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
 
-- TCCAM_001–008 đã tích hợp từ `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Review lượt 3 kết luận Đạt. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
+- TCCAM có code 35/37 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCCAM_TC2138](handoff/TCCAM_TC2138.md). Trạng thái cũ của 8 ca đầu: TCCAM_001–008 đã tích hợp từ `tccam`, theo Testcases A249:I256 ngày 08/12/2026. Code lượt 3 đã sửa R1–R9, compile và Secret scan đạt. Package và tag đều 0 Pass, 5 Fail, 0 Skip, 3 Blocked. Thiếu fixture Edge, NVR, pipeline và một số nhãn EN do dev xác nhận. Review lượt 3 kết luận Đạt. [Bàn giao Camera Management](handoff/TCCAM_001_008.md)
 
 - TCINS_001–011 đã tích hợp từ `tcins` ở `9f7aceb`, theo Testcases dòng 29–39 ngày 16/12/2026. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
@@ -202,6 +204,8 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
+| `CameraManagementPage.dialogFits`, `singleColumnEditor`, `actionPositions`, tham số `exercise` của `tableScrollsWithinContainer`, `CameraWizardPage.stepsFit`, `CameraManagementTest.mobileCamera`, `checkEditor` (xóa 26/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCCAM. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
+| `CameraManagementPage.visibleCameraRow`, `deleteVisibleInActions`, `deleteDialogMessage`, `dialogButtons`, `cancelDelete`, `CameraFlowSupport.createOwnedCamera`, khóa `SF_CAM_EN_DELETE_TITLE`, `SF_CAM_EN_DELETE_IRREVERSIBLE` (xóa 26/12/2026) | — | Web không còn thao tác xóa camera. Kiểm không có nút xóa bằng `DeleteControlsPage`, dọn camera test bằng `withOwnedCamera` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

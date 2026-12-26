@@ -38,21 +38,20 @@ abstract class EdgeScenario : BlockerTest() {
     // The app can display credentials before masking. Disable every browser artifact for this module.
     final override val captureSessionArtifacts = false
 
+    /** Tên máy Edge trên tab Overview, để chắc SSH trỏ đúng máy đang test. */
+    protected var edgeHost = ""
+        private set
+
     protected fun openOverview(vi: Boolean = false, role: Role = Role.SYSTEM_ADMIN, step: Int = 1) {
         if (!EnvConfig.hasCredentials(role)) blocked(step, "cần tài khoản ${role.name} được cấp cho web test")
         loginAs(role)
         openFromMenu(step, if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN, role)
+        edgeHost = edge.infoValues().firstOrNull().orEmpty()
     }
 
     protected fun openFromMenu(step: Int, menu: String = EdgeDevicesPage.MENU_EN, role: Role = Role.SYSTEM_ADMIN) {
         assertTrue(navBar.waitUntil(10_000) { navBar.menuIsAvailable(menu) }, "Bước $step: sidebar có mục $menu với quyền ${role.name}")
         openWithin(Tab.OVERVIEW, step) { navBar.clickMenu(menu) }
-    }
-
-    /** Trang đã yên và mọi request `/api` có phản hồi. Gọi trước khi kết luận trang không có một nút. */
-    protected fun assertEdgeSettled(step: Int) {
-        waitForQuietNetwork(edge)
-        assertTrue(edge.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }, "Bước $step: request tải trang có phản hồi")
     }
 
     protected fun verifyConfiguredRole(role: Role, step: Int) {
@@ -168,11 +167,19 @@ abstract class EdgeScenario : BlockerTest() {
     private val operator by lazy {
         val root = Path.of(requireConfig("SF_EDGE_CHECKPOINT_DIR"))
         if (!Files.isDirectory(root)) blocked(1, "SF_EDGE_CHECKPOINT_DIR chưa phải thư mục có sẵn")
-        EdgeOperator(InstallationCheckpoints(root, testId), { limit, done -> edge.waitUntil(limit.toMillis(), done) })
+        EdgeOperator(InstallationCheckpoints(root, testId), pageWait)
     }
+
+    /** Playwright hiểu 0 mili giây là chờ mãi. */
+    private val pageWait = { limit: Duration, done: () -> Boolean -> edge.waitUntil(limit.toMillis().coerceAtLeast(1), done) }
+
+    /** Người thao tác còn yêu cầu chưa trả lời, nên chưa biết máy Edge đã bị đổi hay chưa. */
+    protected val requestPending: Boolean get() = operator.unanswered
+    private var clock: ClockOffset? = null
 
     /** Đóng trong lúc trả lại. Việc đăng ký trước chạy sau, nên cần đọc API một lần trước khi đăng ký trả lại để lúc đó kết nối còn mở. */
     protected val system by lazy { EdgeSystemApiClient(tokenOf()).also { onTeardown("đóng kết nối đọc trạng thái Edge", it::close) } }
+    internal val ppe by lazy { ServiceKeeper(requireConfig(RUNNING_KEY), ::ppeState) }
     private var ppeKept = false
 
     /** Thao tác làm đổi dịch vụ hay tài nguyên của máy Edge chỉ chạy khi được đồng ý cho đúng TC này, trên đúng web QA. */
@@ -183,35 +190,60 @@ abstract class EdgeScenario : BlockerTest() {
         qaOrigin()
     }
 
+    /** Độ lệch giữa đồng hồ máy Edge và máy test, đo một lần cho cả ca. Không đo được thì Blocked trước khi nhờ thao tác. */
+    internal fun edgeClock(step: Int): ClockOffset {
+        requireConfig(EdgeDockerReference.SSH_ALIAS_KEY)
+        return clock ?: EdgeDockerReference.clockOffset(edgeHost)?.also { clock = it; log.info("{}", it) }
+            ?: blocked(step, "không đọc được giờ máy Edge qua ${EdgeDockerReference.SSH_ALIAS_KEY} (đúng tên máy trên web, trả lời trong 1 giây) " +
+                "nên không so được giờ thao tác với giờ máy test")
+    }
+
     /**
      * Nhờ người thao tác làm [label] trên máy Edge. Trong lúc chờ vẫn đọc [state] và tìm [shown] trên web,
-     * nên thay đổi xảy ra trước khi có tệp xác nhận vẫn được thấy.
+     * nên thay đổi xảy ra trước khi có tệp xác nhận vẫn được thấy. [touched] chạy khi máy đã bị đổi: có xác nhận, hoặc [state] đã khác.
      */
-    internal fun operate(step: Int, label: String, details: List<String>, state: () -> Any?, shown: FirstSeen? = null): OperatorStep {
+    internal fun operate(
+        step: Int, label: String, details: List<String>, state: () -> Any?, shown: FirstSeen? = null, touched: () -> Unit = {},
+    ): OperatorStep {
         requireIsolated(step)
+        val offset = edgeClock(step)
         if (operator.unanswered) blocked(step, "người thao tác chưa trả lời yêu cầu trước nên không nhờ tiếp $label")
         val change = StateWatch(state() ?: blocked(step, "chưa đọc được trạng thái trước khi nhờ $label"), state)
         shown?.check()
         if (shown?.at != null) blocked(step, "web đã ở trạng thái cần kiểm trước khi nhờ $label")
         val pace = Pace(WEB_PACE)
-        val written = operator.ask(label, details) {
-            change.check()
-            if (pace.due()) shown?.check()
-        } ?: blocked(step, "chưa nhận xác nhận dùng được cho $label")
-        return OperatorStep(written, change, shown)
+        var written: Instant? = null
+        try {
+            written = operator.ask(label, details, offset) {
+                change.check()
+                if (pace.due()) shown?.check()
+            }
+        } finally {
+            if (written != null || change.changedAt != null) touched()
+        }
+        return OperatorStep(written ?: blocked(step, "chưa nhận xác nhận dùng được cho $label"), offset, change, shown)
     }
 
-    /** Dấu hiệu gắn với [operated] phải thấy trên web trong [limitSeconds] giây. Giờ ghi muộn thì phần đo thời gian là chưa kiểm được. */
-    internal fun assertShown(step: Int, operated: OperatorStep, limitSeconds: Long, what: String) {
+    /** Nhờ thao tác làm đổi PPE; máy đã bị đổi thì lúc trả lại phải thấy lần chạy mới. */
+    internal fun operatePpe(step: Int, label: String, details: List<String>, shown: FirstSeen? = null): OperatorStep {
+        val before = ppeState() ?: blocked(step, "chưa đọc được trạng thái $PPE_ID trước khi nhờ $label")
+        return operate(step, label, details, ::ppeState, shown) { ppe.changed(before) }
+    }
+
+    /**
+     * Dấu hiệu gắn với [operated] phải thấy trên web trong [limitSeconds] giây. Giờ ghi muộn thì phần đo thời gian là chưa kiểm được.
+     * [more] là mốc giờ cần nêu thêm khi không đạt.
+     */
+    internal fun assertShown(step: Int, operated: OperatorStep, limitSeconds: Long, what: String, more: () -> String = { "" }) {
         val limit = Duration.ofSeconds(limitSeconds)
         val pace = Pace(WEB_PACE)
-        edge.waitUntil(limit.toMillis() + CHECK_SLACK) {
+        waitWeb(limit.toMillis() + CHECK_SLACK) {
             if (pace.due()) operated.check()
             operated.shownAt != null || Instant.now() > operated.start + limit
         }
         when (operated.timing(limit)) {
-            Timing.TOO_LATE -> fail("Bước $step: $what trong $limitSeconds giây")
-            Timing.UNMEASURED -> block("Bước $step giờ thao tác được ghi muộn hơn lúc web đổi trạng thái nên chưa đo được: $what")
+            Timing.TOO_LATE -> fail("Bước $step: $what trong $limitSeconds giây (${operated.marks()}${more()})")
+            Timing.UNMEASURED -> block("Bước $step giờ thao tác được ghi muộn hơn lúc trạng thái đổi nên chưa đo được: $what (${operated.marks()}${more()})")
             Timing.IN_TIME -> Unit
         }
     }
@@ -230,12 +262,12 @@ abstract class EdgeScenario : BlockerTest() {
     protected fun keepPpeRunning(step: Int) {
         requireIsolated(step)
         if (ppeKept) return
-        val running = requireConfig(RUNNING_KEY)
         requireConfig(STATUS_KEY)
-        val restored = { ppeState()?.status == running }
-        if (!restored()) blocked(step, "cần đọc được trạng thái $PPE_ID qua API và dịch vụ đang chạy trước khi đổi")
-        // Dịch vụ đang tự khởi động lại thì chờ nó xong trước khi nhờ người thao tác
-        restoreByOperator("PPE_RESTORED", "Bảo đảm $PPE_ID đang chạy: docker start $PPE_ID.", { !waitForState(RESTART_LIMIT, restored) }, restored)
+        if (!ppe.restored()) blocked(step, "cần đọc được trạng thái $PPE_ID qua API và dịch vụ đang chạy trước khi đổi")
+        // Dịch vụ đang tự khởi động lại thì chờ nó xong trước khi nhờ người thao tác.
+        // Dùng docker restart vì cần lần chạy mới, để phân biệt với API còn báo trạng thái cũ
+        restoreByOperator("PPE_RESTORED", "Bảo đảm $PPE_ID đang chạy: docker restart $PPE_ID.",
+            { !waitForState(RESTART_LIMIT, ppe::restored) }, ppe::restored)
         ppeKept = true
     }
 
@@ -244,6 +276,12 @@ abstract class EdgeScenario : BlockerTest() {
         val pace = Pace()
         return edge.waitUntil(limitMs) { pace.due() && reached() }
     }
+
+    /** Chờ dấu hiệu trên web cho đủ [limitMs], kể cả khi một lượt đọc bên trong phải chờ phần tử tới hết giờ. */
+    protected fun waitWeb(limitMs: Long, reached: () -> Boolean): Boolean = waitThrough(Duration.ofMillis(limitMs), pageWait, reached)
+
+    /** Dòng PPE trên web ở trạng thái [status] trong [limitMs]; lúc bảng tạm thiếu dòng này thì chờ tiếp. */
+    protected fun ppeShows(status: String, limitMs: Long): Boolean = edge.waitUntil(limitMs) { services.rowOrNull(PPE)?.status == status }
 
     /** PPE trong API danh sách dịch vụ; null khi chưa đọc được. */
     internal fun ppeState(): PpeState? {
@@ -258,7 +296,7 @@ abstract class EdgeScenario : BlockerTest() {
     /** Dừng PPE sau khi đã đăng ký bật lại; [time] nêu giờ người thao tác cần ghi. */
     internal fun stopPpe(step: Int, time: String, shown: FirstSeen? = null): OperatorStep {
         keepPpeRunning(step)
-        return operate(step, "PPE_STOPPED", listOf("Chạy docker stop $PPE_ID.", time), ::ppeState, shown)
+        return operatePpe(step, "PPE_STOPPED", listOf("Chạy docker stop $PPE_ID.", time), shown)
     }
 
     protected fun exitCode(): Regex = exitCodePattern(requireConfig("SF_EDGE_PPE_EXIT_CODE"))
@@ -275,6 +313,7 @@ abstract class EdgeScenario : BlockerTest() {
         dialog.fillConfirmation(PPE_ID)
         assertTrue(dialog.actionEnabled(action) && dialog.content().none { it.startsWith("Not matched") },
             "Bước $typed: tên khớp, nút bật")
+        ppe.changed(ppeState() ?: blocked(typed, "cần đọc được trạng thái $PPE_ID qua API trước khi bấm $action"))
         val clicked = Instant.now()
         dialog.confirmAction(action)
         assertTrue(edge.waitUntil { !dialog.isOpen() }, "Bước $closed: hộp xác nhận đóng")
@@ -295,9 +334,9 @@ abstract class EdgeScenario : BlockerTest() {
         const val RUNNING_KEY = "SF_EDGE_RUNNING_VALUE"
         const val RESTARTING_LABEL = "SF_EDGE_RESTARTING_EN"
         const val FINISHED_AT = "Giờ cần ghi: kết quả lệnh docker inspect -f '{{.State.FinishedAt}}' $PPE_ID."
-        const val COMMAND_TIME = "Giờ cần ghi: lúc bắt đầu chạy lệnh đó."
+        const val COMMAND_TIME = "Giờ cần ghi: lúc bắt đầu chạy lệnh đó, lấy bằng cách chạy lệnh in giờ ngay trước, trên cùng một dòng."
         const val SECONDS_PER_DAY = 86_400
-        const val RESTART_LIMIT = 60_000L
+        const val RESTART_LIMIT = ServiceKeeper.START_LIMIT
         val START_EN: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(TimeText.VN_ZONE)
         val CLOCK_MINUTES: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(TimeText.VN_ZONE)
         val EMPTY_VALUES = setOf("", "—", "0", "NaN")
@@ -308,10 +347,8 @@ abstract class EdgeScenario : BlockerTest() {
     }
 }
 
-internal data class PpeState(val startedAt: String, val status: String)
-
-/** Xanh lá, cho TC chỉ nêu tên màu. */
-internal val CssColor.Rgba.isGreen: Boolean get() = a > 0 && !isGray && g > r && g > b
+/** Xanh lá, cho TC chỉ nêu tên màu: kênh lục trội hẳn hai kênh kia, nên không nhận vàng chanh, xanh ngọc, nền gần trắng hay gần đen. */
+internal val CssColor.Rgba.isGreen: Boolean get() = a > 0 && g >= 80 && maxOf(r, b) <= g * 0.75
 
 /** Mã thoát [code] đứng riêng trong chữ hiển thị, không lẫn với giờ hh:mm hay số khác. */
 internal fun exitCodePattern(code: String): Regex = Regex("""(?<![\d:])${Regex.escape(code)}(?![\d:])""")

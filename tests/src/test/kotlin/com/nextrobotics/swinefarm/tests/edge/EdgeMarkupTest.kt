@@ -8,6 +8,7 @@ import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -69,9 +70,9 @@ class EdgeMarkupTest {
     @Test
     @DisplayName("Icon Restart của tài khoản chỉ xem: ẩn, khóa thật hay chỉ mờ đi")
     fun findsClickableRestart() {
-        fun opens(action: String): Boolean {
+        fun opens(action: String, above: Int = 0): Boolean {
             var opened = false
-            withMarkup(servicesTable("Running", action) + DIALOG) { opened = EdgeServicesPage(it).rowActionOpensConfirmation(PPE) }
+            withMarkup("""<div style="height:${above}px"></div>""" + servicesTable("Running", action) + DIALOG) { opened = EdgeServicesPage(it).rowActionOpensConfirmation(PPE) }
             return opened
         }
         assertAll(
@@ -81,7 +82,18 @@ class EdgeMarkupTest {
             { assertTrue(opens("""<button title="Restart" onclick="$OPEN"><svg width="16" height="16"></svg></button>"""), "icon bấm được") },
             { assertTrue(opens("""<button title="Restart" aria-disabled="true" style="opacity:.4" onclick="$OPEN">R</button>"""), "chỉ mờ đi") },
             { assertTrue(opens("""<svg width="16" height="16" onclick="$OPEN"><rect width="16" height="16"/></svg>"""), "hình bấm được, không phải nút") },
+            { assertTrue(opens("""<button title="Restart" onclick="$OPEN">R</button>""", above = 1_500), "dòng nằm dưới vùng đang nhìn thấy") },
         )
+    }
+
+    @Test
+    @DisplayName("Bảng thiếu dòng của dịch vụ thì trả null ngay, không chờ dòng hiện ra")
+    fun readsMissingRowWithoutWaiting() = withMarkup(servicesTable("Running")) {
+        val page = EdgeServicesPage(it)
+        val started = System.nanoTime()
+        assertNull(page.rowOrNull("Đếm heo"), "không có dòng")
+        assertTrue(System.nanoTime() - started < 5_000_000_000L, "không chờ")
+        assertEquals(page.rowData(PPE), page.rowOrNull(PPE), "có dòng thì đọc như rowData")
     }
 
     private fun edgePage(content: String) = """<div><div><div><h1>Edge Devices</h1><p>Máy Edge</p></div>

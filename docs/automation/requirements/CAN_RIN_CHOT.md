@@ -242,6 +242,10 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q117** | TCUSER_013 | Dùng email của tài khoản Operator dùng chung để thử trùng. Web lỡ nhận thì có 2 tài khoản cùng email đó. | Dùng một tài khoản Operator riêng làm email trùng. | □ |
 | **Q118** | TCUSER_006, 016, 018, 020, 021 | Màn đổi mật khẩu khởi tạo có chữ, ô và nút nào? | Dev cung cấp. Chưa có thì các ca này Blocked khi web mở màn đó. | □ |
 | **Q119** | TCEVT_014 | Bước 8 chỉ đọc API một lần ở cuối, nên không biết lần đổi sang False Positive ở bước 4 có được lưu. | Thêm vào bước 4: gửi request ở Data input, API trả status False Positive. | □ |
+| **Q120** | TCCPB_013 | Đường dẫn đọc và xóa tệp video là gì? Thư mục chứa tệp có trả danh sách JSON không? | Dev cung cấp. Có danh sách thì giữ cách kiểm hiện tại, không có thì thêm cách kiểm riêng cho tệp. Chưa có thì ca Blocked trước khi dọn dữ liệu. | □ |
+| **Q121** | TCEDG_020 | Giá trị bằng đúng ngưỡng có tính là vượt ngưỡng không? | Có tính. Code đang làm như vậy. | □ |
+| **Q122** | TCEDG_017 | Dịch vụ AI gặp sự cố thì cảnh báo phải hiện trên chuông trong bao lâu? | Dùng `<T cảnh báo>` như TCEDG_020. Code tạm dùng thời gian tự khởi động lại cộng 10 giây. | □ |
+| **Q123** | TCEDG_017, 020 | Giờ của event được lệch bao nhiêu so với giờ người thao tác ghi? | Sớm nhất 1 phút trước, muộn nhất bằng thời gian dev cấp. Code đang làm như vậy. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

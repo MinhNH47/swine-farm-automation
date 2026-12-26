@@ -1,11 +1,13 @@
 package com.nextrobotics.swinefarm.tests.edge
 
+import com.microsoft.playwright.TimeoutError
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -63,6 +65,39 @@ class EdgeOperatorTest {
         val seen = shown.at
         assertNotNull(seen, "dấu hiệu được ghi trong lúc chờ")
         assertTrue(seen <= written, "thấy trước giờ ghi trong tệp")
+    }
+
+    @Test
+    @DisplayName("Web không hiện dòng cần đọc thì vẫn chờ tiếp và nhận được tệp xác nhận")
+    fun missingElementKeepsWaiting() {
+        var reads = 0
+        val written = operator().ask("PPE_STOPPED", emptyList()) {
+            if (++reads == 3) confirm("PPE_STOPPED")
+            throw TimeoutError("dòng PPE không có trên bảng")
+        }
+        assertNotNull(written, "tệp xác nhận dùng được dù mọi lượt đọc web đều hết giờ")
+        assertEquals(3, reads, "mỗi lượt hết giờ không kết thúc cả thời gian chờ")
+    }
+
+    @Test
+    @DisplayName("Vòng chờ dừng do mất kết nối thì yêu cầu đang treo vẫn được báo hủy")
+    fun brokenWaitLeavesTheRequestPending() {
+        val operator = operator()
+        assertThrows(IllegalStateException::class.java) { operator.ask("OVERVIEW_500", emptyList()) { error("mất kết nối") } }
+        assertTrue(operator.unanswered, "yêu cầu còn treo")
+        assertTrue(operator.restore(RESTORED, GUIDE, { false }) { true }, "máy chưa bị đổi")
+        assertTrue(ready(RESTORED), "có tệp báo hủy")
+    }
+
+    @Test
+    @DisplayName("API còn báo lần chạy cũ thì vẫn nhờ bật lại PPE")
+    fun staleApiStillAsksForRestore() {
+        val stale = ServiceKeeper("running") { PpeState("cũ", "running") }
+        assertTrue(operator().restore(RESTORED, GUIDE, { !stale.restored() }, stale::restored), "chưa đổi thì không nhờ")
+        stale.changed(PpeState("cũ", "running"))
+        val operator = operator { confirm(RESTORED) }
+        assertFalse(operator.restore(RESTORED, GUIDE, { !stale.restored() }, stale::restored), "API chưa thấy lần chạy mới thì chưa tính là đã trả")
+        assertTrue(ready(RESTORED), "có tệp nhờ trả lại")
     }
 
     @Test
@@ -126,30 +161,38 @@ class EdgeOperatorTest {
             { assertFalse(green(240, 177, 0), "vàng") },
             { assertFalse(green(21, 93, 252), "xanh dương") },
             { assertFalse(green(106, 114, 130), "xám") },
+            { assertFalse(green(200, 201, 0), "vàng chanh") },
+            { assertFalse(green(20, 184, 166), "xanh ngọc") },
+            { assertFalse(green(240, 253, 244), "nền rất nhạt") },
+            { assertFalse(green(0, 0, 0), "đen") },
         )
     }
 
-    /** Mỗi lượt chờ chỉ kéo dài 0,3 giây; [step] thay cho người thao tác. */
-    private fun operator(step: () -> Unit = {}) = EdgeOperator(InstallationCheckpoints(root, "TCEDG"), { _, done ->
-        val deadline = System.nanoTime() + Duration.ofMillis(300).toNanos()
+    /** Mỗi lượt chờ kéo dài 0,3 giây và dừng sớm khi một lượt đọc hết giờ, như vòng chờ của trang; [step] thay cho người thao tác. */
+    private fun operator(step: () -> Unit = {}) = EdgeOperator(InstallationCheckpoints(root, "TCEDG"), { left, done ->
+        val deadline = System.nanoTime() + left.toNanos()
         var met = false
-        while (!met && System.nanoTime() < deadline) {
-            step()
-            met = done()
+        try {
+            while (!met && System.nanoTime() < deadline) {
+                step()
+                met = done()
+            }
+        } catch (_: TimeoutError) {
+            met = false
         }
         met
-    })
+    }, WAIT, WAIT)
 
-    private fun folder(): Path = Files.list(root).use { it.findFirst().orElseThrow() }
-    private fun ready(label: String): Boolean = Files.exists(folder().resolve("$label.ready"))
-    private fun confirm(label: String) {
-        if (ready(label)) Files.writeString(folder().resolve("$label.confirmed"), Instant.now().toString())
-    }
+    private fun folders(): List<Path> = Files.list(root).use { it.toList() }
+    private fun ready(label: String): Boolean = folders().any { Files.exists(it.resolve("$label.ready")) }
+    private fun confirm(label: String) = folders().filter { Files.exists(it.resolve("$label.ready")) }
+        .forEach { Files.writeString(it.resolve("$label.confirmed"), Instant.now().toString()) }
 
     private companion object {
         const val RESTORED = "PPE_RESTORED"
         const val GUIDE = "Bật lại dịch vụ."
         val START: Instant = Instant.parse("2026-12-26T07:00:00Z")
         val LIMIT: Duration = Duration.ofSeconds(10)
+        val WAIT: Duration = Duration.ofMillis(300)
     }
 }

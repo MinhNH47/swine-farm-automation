@@ -97,11 +97,11 @@ class EdgeServiceTest : EdgeScenario() {
             "Bước 2: RAM khớp mức làm tròn")
 
         navBar.clickLanguage("VI")
-        assertTrue(edge.waitUntil { services.rowData(FACE_ID).uptime.firstOrNull()?.matches(RUNNING_VI) == true },
+        assertTrue(edge.waitUntil { services.rowOrNull(FACE_ID)?.uptime?.firstOrNull()?.matches(RUNNING_VI) == true },
             "Bước 3: uptime dạng ngày, giờ, phút")
         assertTrue(services.rowData(FACE_ID).uptime.last() == "từ ${START_VI.format(startedAt)}", "Bước 3: thời điểm bắt đầu tiếng Việt")
         navBar.clickLanguage("EN")
-        assertTrue(edge.waitUntil { services.rowData(FACE_ID).status == RUNNING }, "Bước 4: nhãn Running ở EN")
+        assertTrue(edge.waitUntil { services.rowOrNull(FACE_ID)?.status == RUNNING }, "Bước 4: nhãn Running ở EN")
         val (background, color) = services.statusColors(FACE_ID)
         assertColor("#F0FDF4", background, "Bước 4: nền nhãn Running")
         assertColor("#008236", color, "Bước 4: màu chữ Running")
@@ -115,7 +115,7 @@ class EdgeServiceTest : EdgeScenario() {
         assertTrue(exit.containsMatchIn(row.status), "Bước 5: nhãn có mã thoát khớp lệnh")
         assertEquals("—", row.uptime.firstOrNull(), "Bước 5: không có thời gian chạy")
         if (stop.isLate) block("Bước 5 giờ dừng được ghi muộn nên chưa đối chiếu được với giờ trên web")
-        else assertTrue(row.uptime.last().contains(CLOCK_MINUTES.format(stop.start)), "Bước 5: giờ dừng khớp giờ đã ghi")
+        else assertTrue(row.uptime.last().contains(CLOCK_MINUTES.format(stop.writtenOnEdge)), "Bước 5: giờ dừng khớp giờ đã ghi")
         assertTrue(row.cpu == "—" && row.ram == "—", "Bước 5: CPU, RAM trống")
         assertTrue(services.startVisible(PPE, start), "Bước 5: có icon khởi động")
         assertTrue(services.stoppedDotIsRed(PPE), "Bước 5: nhãn đã dừng có chấm đỏ")
@@ -124,9 +124,9 @@ class EdgeServiceTest : EdgeScenario() {
         assertColor("#C10007", colors.second, "Bước 6: chữ đã dừng")
         assertColor("#155DFC", services.startColor(PPE, start), "Bước 6: icon khởi động")
         var pending: RestartingRow? = null
-        val startAgain = operate(7, "PPE_STARTED", listOf("Chạy docker start $PPE_ID.", COMMAND_TIME), ::ppeState, FirstSeen {
+        val startAgain = operatePpe(7, "PPE_STARTED", listOf("Chạy docker start $PPE_ID.", COMMAND_TIME), FirstSeen {
             pending = restartingRow(restarting)
-            pending != null || services.rowData(PPE).status == RUNNING
+            pending != null || services.rowOrNull(PPE)?.status == RUNNING
         })
         assertShown(7, startAgain, 10, "dòng PPE chuyển sang đang khởi động lại hoặc Running")
         pending?.let(::verifyRestarting) ?: log.info("{}: bước 7 đã Running trong 10 giây, bỏ kiểm tra trạng thái trung gian", testId)
@@ -151,7 +151,9 @@ class EdgeServiceTest : EdgeScenario() {
         val oneStopped = requireConfig("SF_EDGE_ONE_STOPPED_EN")
         val document = edge.documentIdentity()
         val stop = stopPpe(2, COMMAND_TIME, rowStopped(stopped))
-        assertShown(3, stop, 10, "dòng PPE tự chuyển sang đã dừng")
+        assertShown(3, stop, 10, "dòng PPE tự chuyển sang đã dừng, tính từ lúc chạy lệnh") {
+            ", dịch vụ dừng hẳn ${stop.edgeMark(EdgeDockerReference.finishedAt(edgeHost, EdgeDockerReference.Container.PPE))}"
+        }
         assertTrue(services.servicesSummary().contains("12 running") &&
             services.servicesSummary().contains(oneStopped), "Bước 3: đếm dịch vụ dừng")
         clearNetwork()
@@ -166,7 +168,7 @@ class EdgeServiceTest : EdgeScenario() {
         }, "Bước 4: từng GET trả 200")
         services.clickStart(PPE, start)
         confirmPpe(5, start, typed = 6)
-        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước 6: đang bật lại")
+        assertTrue(ppeShows(restarting, 10_000), "Bước 6: đang bật lại")
         awaitRunning(7)
         assertEquals(ALL_RUNNING, services.servicesSummary(), "Bước 7: 13 dịch vụ Running")
         val result = EdgeSystemApiClient(tokenOf()).use { it.services() }
@@ -183,12 +185,11 @@ class EdgeServiceTest : EdgeScenario() {
     @DisplayName("TCEDG_014 — Hộp Restart CSDL chính từ chối sai tên và cho hủy")
     fun TCEDG_014() {
         openOverview()
-        val hostname = edge.infoValues().firstOrNull().orEmpty()
         val hasSshFixture = EnvConfig.optional(EdgeDockerReference.SSH_ALIAS_KEY) != null
         selectTab(Tab.SERVICES, 1)
         assertEquals(RUNNING, services.rowData(POSTGRES).status, "Bước 1: CSDL chính đang Running")
         val initial = postgresStartedAt(1)
-        val hostStart = if (hasSshFixture) EdgeDockerReference.startedAt(hostname, EdgeDockerReference.Container.POSTGRES)
+        val hostStart = if (hasSshFixture) EdgeDockerReference.startedAt(edgeHost, EdgeDockerReference.Container.POSTGRES)
             ?: blocked(1, "SSH chưa đọc được docker inspect trên cùng máy Edge") else null
         val dialog = ConfirmDialogPage("Restart CSDL chính?")
         clearNetwork()
@@ -220,7 +221,7 @@ class EdgeServiceTest : EdgeScenario() {
             "Bước 8: không gửi POST thao tác dịch vụ")
         assertTrue(initial == postgresStartedAt(9), "Bước 9: API vẫn ghi cùng StartedAt")
         if (hostStart == null) blocked(9, "cần ${EdgeDockerReference.SSH_ALIAS_KEY} để lấy docker inspect trước và sau thao tác UI")
-        val hostEnd = EdgeDockerReference.startedAt(hostname, EdgeDockerReference.Container.POSTGRES)
+        val hostEnd = EdgeDockerReference.startedAt(edgeHost, EdgeDockerReference.Container.POSTGRES)
             ?: blocked(9, "SSH chưa đọc được docker inspect sau khi đóng hộp")
         assertTrue(hostStart == hostEnd, "Bước 9: Docker StartedAt giữ nguyên")
     }
@@ -231,8 +232,7 @@ class EdgeServiceTest : EdgeScenario() {
     @DisplayName("TCEDG_015 — Restart PPE qua hộp xác nhận, từ chối tên sai hoa thường và đối chiếu StartedAt")
     fun TCEDG_015() {
         openOverview()
-        val hostname = edge.infoValues().firstOrNull().orEmpty()
-        fun dockerStart(step: Int) = EdgeDockerReference.startedAt(hostname, EdgeDockerReference.Container.PPE)
+        fun dockerStart(step: Int) = EdgeDockerReference.startedAt(edgeHost, EdgeDockerReference.Container.PPE)
             ?: blocked(step, "Cần docker inspect PPE đúng máy Edge qua SSH đã cấu hình")
         selectTab(Tab.SERVICES, 1)
         assertEquals(RUNNING, services.rowData(PPE).status, "Bước 1: PPE đang Running")
@@ -241,8 +241,9 @@ class EdgeServiceTest : EdgeScenario() {
         val restarting = requireConfig(RESTARTING_LABEL)
         val wrongStatus = requireConfig("SF_EDGE_WRONG_NAME_STATUS").toIntOrNull()?.takeIf { it in 400..499 }
             ?: blocked(2, "Cần mã lỗi 4xx đã chốt")
+        val clock = edgeClock(2)
         keepPpeRunning(2)
-        assertEquals(wrongStatus, restartStatus(Role.SYSTEM_ADMIN, PPE_ID.uppercase()), "Bước 2: từ chối sai tên")
+        assertRestartRefused(Role.SYSTEM_ADMIN, PPE_ID.uppercase(), wrongStatus, sent = 2, checked = 3)
         assertEquals(before, ppeStartedAt(3), "Bước 3: không khởi động lại khi sai tên")
         assertEquals(before, dockerStart(3), "Bước 3: Docker không khởi động lại")
         services.openRestartConfirmation(PPE)
@@ -253,11 +254,11 @@ class EdgeServiceTest : EdgeScenario() {
             "Bước 4: cảnh báo AI, tên và hướng dẫn")
         assertAiWarning(4)
         val clicked = confirmPpe(4, RESTART, typed = 5, closed = 6)
-        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước 6: đang khởi động lại")
+        assertTrue(ppeShows(restarting, 10_000), "Bước 6: đang khởi động lại")
         awaitRunning(7)
         val after = dockerStart(8)
         assertEquals(after, ppeStartedAt(8), "Bước 8: StartedAt API khác Docker")
-        assertTrue(after > before && after > clicked, "Bước 8: StartedAt sau khi bấm Restart")
+        assertTrue(after > before && clock.toLocal(after) > clicked, "Bước 8: StartedAt sau khi bấm Restart")
         assertTrue(services.rowData(PPE).uptime.last().contains(START_EN.format(after)), "Bước 7: thời điểm mới")
     }
 
@@ -273,7 +274,7 @@ class EdgeServiceTest : EdgeScenario() {
                 openAs(Role.OPERATOR, 4)
                 verifyMachineData(4)
                 selectTab(Tab.SERVICES, 5)
-                assertEdgeSettled(5)
+                assertPageSettled(edge, 5)
                 assertEquals(PPE, services.rowData(PPE).identity.firstOrNull(), "Bước 5: bảng có dòng PPE")
                 assertFalse(services.rowActionOpensConfirmation(PPE), "Bước 5: Operator không mở được hộp xác nhận")
             },
@@ -285,15 +286,7 @@ class EdgeServiceTest : EdgeScenario() {
             {
                 verifyConfiguredRole(Role.OPERATOR, 7)
                 keepPpeRunning(7)
-                val running = requireConfig(RUNNING_KEY)
-                assertTrue(waitForState(RESTART_LIMIT) { ppeState()?.status == running }, "Bước 7: PPE đang chạy trước khi gửi request")
-                val before = ppeState()
-                val status = restartStatus(Role.OPERATOR, PPE_ID)
-                waitForState(NO_RESTART_WINDOW) { ppeState().let { it != null && it != before } }
-                assertAll(
-                    { assertEquals(403, status, "Bước 7: từ chối khởi động lại bằng token Operator") },
-                    { assertEquals(before, ppeState(), "Bước 7: dịch vụ không khởi động lại") },
-                )
+                assertRestartRefused(Role.OPERATOR, PPE_ID, 403, sent = 7)
             },
         )
     }
@@ -303,15 +296,15 @@ class EdgeServiceTest : EdgeScenario() {
         openAs(role, viewed)
         verifyMachineData(viewed)
         selectTab(Tab.SERVICES, restarted)
-        assertTrue(edge.waitUntil(RESTART_LIMIT) { services.rowData(PPE).status == RUNNING }, "Bước $restarted: PPE đang Running trước khi bấm")
+        assertTrue(ppeShows(RUNNING, RESTART_LIMIT), "Bước $restarted: PPE đang Running trước khi bấm")
         assertTrue(services.restartVisible(PPE) && services.restartEnabled(PPE), "Bước $restarted: ${role.name} có icon Restart bấm được")
         val restarting = requireConfig(RESTARTING_LABEL)
         keepPpeRunning(restarted)
         val before = ppeStartedAt(restarted)
         services.openRestartConfirmation(PPE)
         val deadline = confirmPpe(restarted, RESTART).plusMillis(RESTART_LIMIT)
-        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước $restarted: PPE đang khởi động lại")
-        assertTrue(edge.waitUntil(RESTART_LIMIT) { services.rowData(PPE).status == RUNNING } && Instant.now() <= deadline,
+        assertTrue(ppeShows(restarting, 10_000), "Bước $restarted: PPE đang khởi động lại")
+        assertTrue(ppeShows(RUNNING, RESTART_LIMIT) && Instant.now() <= deadline,
             "Bước $restarted: PPE về Running trong 60 giây")
         assertTrue(ppeStartedAt(restarted) > before, "Bước $restarted: dịch vụ đã khởi động lại thật")
     }
@@ -342,14 +335,21 @@ class EdgeServiceTest : EdgeScenario() {
         DISKS.forEach { disk -> percent(edge.diskText(disk), step) }
     }
 
-    private fun restartStatus(role: Role, name: String): Int {
+    /** Request khởi động lại PPE của [role] với tên [name] bị từ chối bằng [expected] ở bước [sent]; bước [checked] PPE vẫn là lần chạy cũ. */
+    private fun assertRestartRefused(role: Role, name: String, expected: Int, sent: Int, checked: Int = sent) {
         val path = requireConfig("SF_EDGE_PPE_RESTART_PATH")
         assumeTrue(path.startsWith(EdgeSystemApiClient.SERVICES + "/" + PPE_ID + "/") &&
             path.substringAfterLast('/').contains("restart") && path.matches(Regex("""/api/[a-zA-Z0-9_/-]+""")),
             "Cần đường dẫn restart đúng PPE đã xác nhận")
-        return EdgeSystemApiClient(tokenOf(role)).use {
-            it.requestPpeRestart(path, requireConfig("SF_EDGE_CONFIRM_FIELD"), name).status
-        }
+        val field = requireConfig("SF_EDGE_CONFIRM_FIELD")
+        val refusal = EdgeSystemApiClient(tokenOf(role)).use { client ->
+            ppe.sendRefused(::waitForState) { client.requestPpeRestart(path, field, name).status }
+        } ?: blocked(sent, "cần đọc được $PPE_ID đang chạy qua API trước khi gửi request")
+        assertAll(
+            { assertEquals(expected, refusal.status, "Bước $sent: API từ chối khởi động lại bằng token ${role.name}") },
+            { assertFalse(refusal.restarted, "Bước $checked: dịch vụ không khởi động lại") },
+        )
+        if (refusal.after == null) blocked(checked, "chưa đọc được trạng thái $PPE_ID sau khi request bị từ chối")
     }
 
     private fun ppeStartedAt(step: Int): Instant {
@@ -360,7 +360,7 @@ class EdgeServiceTest : EdgeScenario() {
         return Instant.parse(service.startedAt)
     }
 
-    private fun rowStopped(label: String) = FirstSeen { services.rowData(PPE).status.startsWith(label) }
+    private fun rowStopped(label: String) = FirstSeen { services.rowOrNull(PPE)?.status?.startsWith(label) == true }
 
     private class RestartingRow(
         val spinning: Boolean, val border: CssColor.Rgba, val colors: Pair<CssColor.Rgba, CssColor.Rgba>, val restartLocked: Boolean, val uptime: String?,
@@ -368,11 +368,11 @@ class EdgeServiceTest : EdgeScenario() {
 
     /** Dòng PPE lúc đang khởi động lại; null khi dòng không ở, hoặc vừa rời, trạng thái [label]. */
     private fun restartingRow(label: String): RestartingRow? {
-        if (services.rowData(PPE).status != label) return null
+        val shown = services.rowOrNull(PPE)?.takeIf { it.status == label } ?: return null
         val locked = services.restartVisible(PPE) && services.restartDimmed(PPE) && !services.restartEnabled(PPE)
         val row = RestartingRow(services.spinnerRunning(PPE), services.statusBorder(PPE), services.statusColors(PPE), locked,
-            services.rowData(PPE).uptime.firstOrNull())
-        return row.takeIf { services.rowData(PPE).status == label }
+            shown.uptime.firstOrNull())
+        return row.takeIf { services.rowOrNull(PPE)?.status == label }
     }
 
     private fun verifyRestarting(row: RestartingRow) = assertAll(
@@ -385,7 +385,7 @@ class EdgeServiceTest : EdgeScenario() {
     )
 
     private fun awaitRunning(step: Int) {
-        assertTrue(edge.waitUntil(RESTART_LIMIT) { services.rowData(PPE).status == RUNNING }, "Bước $step: PPE về Running")
+        assertTrue(ppeShows(RUNNING, RESTART_LIMIT), "Bước $step: PPE về Running")
     }
 
     private fun postgresStartedAt(step: Int): String =
@@ -489,8 +489,6 @@ class EdgeServiceTest : EdgeScenario() {
         private const val START_LABEL = "SF_EDGE_START_EN"
         private const val STOPPED_LABEL = "SF_EDGE_STOPPED_EN"
         private const val ALL_RUNNING = "13 running"
-        /** docker restart chờ tiến trình cũ dừng tối đa 10 giây, nên theo dõi lâu hơn thế. */
-        private const val NO_RESTART_WINDOW = 20_000L
         private val RESOURCES = listOf("CPU", "RAM", "GPU")
         private val DISKS = listOf(Metric.DEPLOYMENT, Metric.RAID)
         private const val MISMATCH = "Not matched — the action is enabled only when the container name matches exactly."

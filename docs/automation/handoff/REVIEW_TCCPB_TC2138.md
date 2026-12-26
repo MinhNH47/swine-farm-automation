@@ -1,5 +1,6 @@
 # Review TCCPB_TC2138
-Commit: b967144 (code 6d172f9, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
+Lượt 2: 7c93407 · Ngày: 27/12/2026 · Kết luận: **Cần sửa**, xem mục [Lượt 2](#lượt-2)
+Lượt 1: b967144 (code 6d172f9, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
 Đọc diff và Testcases trước, đọc bàn giao sau. TC lấy từ `tc/TCCPB.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA. Không có lỗi Cao. Có 3 lỗi Trung bình và 8 lỗi Thấp. R1, R2 xếp cùng mức với lỗi R4 của `REVIEW_TCCAM_TC2138.md` vì cùng một nguyên nhân: giờ ghi muộn.
 
@@ -120,3 +121,102 @@ Chưa chạy trên web nên chưa có TC lỗi để phân loại. Web có thể
 2. Sửa R3, thêm các dạng nút ở cột "Cách tái hiện" vào `PlaybackMarkupTest`.
 3. Sửa R4 đến R10, hoặc ghi lý do không sửa vào mục "Đã xử lý review" của bàn giao.
 4. Chép lại `CameraRecovery.kt` khi TCCAM sửa xong, rồi báo hash mới để review lần 2.
+
+## Lượt 2
+
+Commit: 7c93407 (sửa ở f3958da, d17ef05, 4cc9e3b, f70c6cc, gộp e6b89f6) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
+
+R1–R10 đã sửa. Còn chặn gộp vì hai lỗi Trung bình có từ trước lượt sửa này, lượt 1 không thấy: R12 làm mọi ca bấm vào ô 30 phút Fail sai, R13 làm phần đăng nhập lại của 014 có thể hỏng. Mỗi lỗi sửa một dòng, đã thử trên bản clone tạm. Các lỗi R14–R18 mức Thấp, không chặn gộp.
+
+Chưa chạy ca nào trên web, chưa gửi request tới QA. Ở bản clone tạm, với web giả trên máy và tệp cấu hình giả, đã chạy cả thân ca 013, 015, phần gửi request của 012 và phần đo thời gian của 014. Chưa chạy phần sau của 014 vì khoảng mất ghi của web giả dưới 3 phút. Web giả tự viết nên không chứng minh được giao diện thật giống vậy.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `git diff --check b967144 7c93407` | Đạt |
+| `build -x test` | Đạt |
+| Dry-run `-PincludeTags=TCCPB,manual` trên gói `playback` | 16 bài, 16 TC_ID, không trùng |
+| Dry-run toàn dự án | 693 bài, 476 TC_ID, không trùng |
+| Mọi lớp offline, `--rerun` | 217/217 Pass, 0 Skip |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| Gộp thử với `sua/tccam-tc2138` (fbd106b) | Biên dịch được. Dry-run 705 bài, 475 TC_ID, không trùng |
+
+Số liệu khớp bàn giao.
+
+### R1–R11
+
+| Mã | Trạng thái | Cách kiểm |
+| --- | --- | --- |
+| R1 | Đã hết | Dựng lại: camera mất 25 giây mới Online, giới hạn 5 giây. Ghi muộn 15 giây thì Blocked "giờ cắm dây được ghi muộn hơn". Ghi đúng giờ thì Fail |
+| R2 | Đã hết | Dựng lại: web ngừng 30 giây, ghi muộn 15 giây thì Blocked. Web ngừng 40 giây, giới hạn 15 giây, ghi đúng giờ thì Fail |
+| R3 | Đã hết | Dựng lại 8 dạng nút cũ. Bảy dạng được nhận là nút tải, SVG không có class thì Blocked kèm vị trí. Còn R14 |
+| R4 | Đã hết | Dựng lại: lệnh tắt trả 408, test gửi bật lại ngay, camera còn ghi. ON trùng OFF thì Blocked (đọc code và bài offline) |
+| R5 | Đã hết | Lệnh tắt được nhận ở nhóm thứ ba: bật lại ngay sau đó, trước khi kiểm phần còn lại |
+| R6 | Đã hết | Thiếu cờ đồng ý thì Blocked, web giả nhận 0 request |
+| R7 | Đã hết | Khai 200 thì Blocked trước mọi việc khác. Thứ tự ghi được ở web giả: đọc hai tệp, mở tệp còn hạn thành video, rồi mới tạo yêu cầu dọn dữ liệu |
+| R8 | Hết trong code của 014, còn vướng R13 | Hủy phiên trong lúc chờ: test đăng nhập lại và đo tiếp. Chỉ đúng khi response 401 có header `WWW-Authenticate` |
+| R9 | Đã hết | Đọc code và bài offline |
+| R10 | Đã hết | Đăng nhập lỗi, hoặc khai thiếu ô: cả hai lần đều có yêu cầu "recording-restored" |
+| R11 | Chờ gộp TCCAM | PB-116, PB-118, PB-132 được dẫn tới nhưng chỉ có trên `sua/tccam-tc2138` |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R12 | Trung bình | Locator | `CameraPlaybackPage.kt:341-342` | `slotButton` dựng tên ô bằng `Regex.escape`, ra `\Q…\E`. Playwright chuyển regex sang JavaScript nên không khớp ô nào, trái PB-006. Mọi ca đọc, rê hoặc bấm ô đều hết giờ và Fail sai: 005, 006, 007, 008, 011, 013, 014, 015, 016, thêm TCCOMPAT_002 bước 3. Riêng 013, 014 chỉ Fail sau khi đã dọn dữ liệu, rút dây hoặc khởi động lại máy. Có từ b69673a ngày 07/12. Các lượt chạy web cũ Blocked ở dữ liệu trước khi tới ô nên chưa lộ | Trang có ô "06:30–07:00 · Recorded": regex hiện tại tìm thấy 0 nút, regex thường tìm thấy 1. Thân ca 013, 015 trên web giả hết giờ 10 giây rồi lỗi. Các ca còn lại suy từ việc dùng chung hàm này | Dùng `TextMatch.escape(range)`. Đã thử: đọc được ô, 013 và 015 Pass trên web giả. Thêm bài offline gọi `slot`, `clickSlot`, `hoverSlot` trên trang tự viết |
+| R13 | Trung bình | Luồng, file dùng chung | `core/.../NetworkRecorder.kt:63` | `headerValues("www-authenticate")` trả null khi response 401 không có header này, và ném `NullPointerException` vào lệnh Playwright kế tiếp. Ở 014, máy khởi động lại làm mất phiên thì ca lỗi thay vì đăng nhập lại. Mọi module có 401 đều có thể gặp. Có từ 869cda4 ngày 16/12, không do TCCPB. Chưa biết API của web có gửi header này không | Web giả trả 401 không có header: `playback.open()` ném lỗi. Có header thì đạt | Thêm `.orEmpty()` trước `.any`. Đã thử, cả hai trường hợp đều đạt. Đầu mối quyết định sửa ở nhánh này hay nhánh chung |
+| R14 | Thấp, không chặn | Logic | `DownloadControls.kt` | 006 có thể Blocked mãi với hai dạng nút hợp lệ: nút tốc độ có `aria-label` hoặc `title` (tên ghép thành "1.5× 1.5×" nên không khớp mẫu tốc độ), và lớp phủ trong suốt `cursor:pointer` nằm trên video | Trang tự viết, cả hai dạng đều ra "icon không rõ" | So mẫu tốc độ với chữ của nút trước khi ghép nhãn. Bỏ qua phần tử không chữ, không icon phủ gần hết khung video |
+| R15 | Thấp, không chặn | Dọn dữ liệu | `RecordingRequests.kt`, `.env.example` | Còn ba đường để camera ngừng ghi mà không ai được báo, xem điểm 3 | Đã dựng lại hai đường đầu | Request nào được nhận thì thông báo thêm "cần dev kiểm camera còn ghi hình". Ghi log trước lệnh tắt và sau lệnh bật lại. Sửa câu trong `.env.example` về việc điền ngược |
+| R16 | Thấp, không chặn | Logic | `PlaybackRetentionTest.kt:108-118` | 013 Blocked khi tệp video nằm ở thư mục không có danh sách JSON, xem điểm 4. Tệp ở thư mục đó tải quá 10 giây thì ca báo lỗi thay vì Blocked. Cả hai xảy ra trước khi đụng dữ liệu | Khai tệp ở `/api/files/video/`, tệp trả sau 14 giây: `IllegalStateException` | Xem điểm 4 |
+| R17 | Thấp, không chặn | Luồng | `EdgeRestart.kt:43`, `CableOutage.kt:50-53` | Đồng hồ của người thao tác nhanh hơn máy chạy test vài giây là Blocked, phải khởi động lại máy lần nữa | Đồng hồ nhanh 8 giây, web mở lại trong hạn: Blocked | Lệch trong khoảng 30 giây thì đo từ mốc sớm hơn. Cách này chỉ làm phép đo chặt hơn. Lệch nhiều hơn vẫn Blocked |
+| R18 | Thấp, không chặn | Dữ liệu | `PlaybackRetentionTest.kt:33` | Tệp còn hạn quay từ hôm trước có thể quá 24 giờ khi hạn lưu rút còn 1 ngày, làm bước 3 Fail sai sau khi đã dọn dữ liệu | Đọc code, chưa dựng lại | Ghi trong `.env.example` là tệp phải quay trong hôm nay, hoặc kiểm giờ của tệp trước khi dọn |
+
+### Trả lời 7 điểm
+
+1. **R1–R10.** Xem bảng trên. Bốn phần chưa có bài offline (R6, R7, R8, R10) đã chạy với web giả và đúng, trừ điều kiện R13.
+2. **Nút hợp lệ ở 006.** Không Blocked với nút phát đổi thành tạm dừng, thanh kéo, khung video bấm được, lớp bọc tooltip. Blocked mãi với hai dạng ở R14. Nút âm lượng và thanh điều khiển của trình duyệt có mục tải cũng Blocked. Hai thứ này không có trong TC nên giữ như vậy.
+3. **Camera ngừng ghi mà không ai biết.** Còn ba đường:
+   - Điền ngược ON và OFF, API lại nhận lệnh. Test dừng sau một request, thông báo ghi "từ chối bật ghi hình" trong khi camera đã tắt và không được bật lại.
+   - Lệnh bật lại trả 2xx nhưng không có tác dụng. Test coi như đã xong.
+   - Tiến trình bị dừng giữa lệnh tắt và lệnh bật lại. Chưa có dòng log nào trước lệnh tắt.
+
+   API nhận lệnh tắt mà từ chối bật lại thì có báo: phần dọn cuối ca Fail với câu "cần dev bật ghi hình cho camera". Cả ba đường cần API sai cùng lúc với điều kiện khác, và ca chỉ chạy khi có cờ đồng ý, nên xếp mức Thấp.
+4. **Chứng minh đường dẫn bằng GET video.** Đủ an toàn nếu có thêm các điều kiện sau. Chỉ "GET trả 200 và giải mã được" thì chưa đủ, vì máy chủ có thể trả cùng một video cho mọi đường dẫn.
+   - GET đúng URL mà lệnh DELETE sẽ dùng, cùng cách mã hóa, cùng máy chủ, không theo chuyển hướng.
+   - Đối chứng: một tên tệp không tồn tại ở cùng thư mục phải không trả 200.
+   - Giữ các điều kiện đang có: cờ đồng ý xóa, kiểm máy chủ, mã từ chối khai trước, xác nhận của người thao tác.
+   - Sau DELETE, đọc lại tệp phải còn 200 và cùng dung lượng.
+
+   Nên đặt trong `RefusedDeletes`, thành một cách chứng minh riêng cho tệp. Hàm tự gửi GET, tự kiểm mã, `Content-Type` là video và đối chứng, không nhận kết quả đúng/sai từ nơi gọi, để các module dùng JSON không bị nới điều kiện. Phần giải mã giữ ở TCCPB. Nếu đặt riêng ở TCCPB thì phải gọi thẳng `RecordDeleteClient` và chép lại các điều kiện.
+
+   Cách này không cần cho lần gộp này. Tệp nằm dưới `/api/cameras/{id}/recordings/` thì cách hiện tại đã chạy được trên web giả. Nên hỏi dev đường dẫn thật trước khi viết thêm.
+5. **014 có Blocked quá tay không.** API cập nhật chậm không gây Blocked vì giờ. Đã dựng lại: ghi đúng giờ, API trả lời sau 3 giây và báo Online sau 6 giây, ca qua cả hai phép kiểm giờ. Đồng hồ hai máy lệch vài giây thì có Blocked (R17).
+6. **11 file chép.** Bản f3958da giống hệt aceb54d. So với fbd106b chỉ khác `RefusedDeletes.kt`, đúng một hàm `isRefusal` của TCUSER.
+7. **Lệnh kiểm.** Xem bảng kết quả chạy.
+
+### Khi gộp
+
+| Nhánh | Xung đột với 7c93407 |
+| --- | --- |
+| `integration/automation` (e03a20d) | Không có |
+| `sua/tccam-tc2138` (fbd106b) | `TRANG_THAI.md`. Sau khi gộp, kiểm PB-116, PB-118, PB-132 (R11) |
+| `sua/tcrole-tc2138` (becb5d5) | `SharedCameras.kt`. Lấy bản của TCROLE, hơn đúng một khóa `SF_TCROLE_DELETE_CAMERA_ID` |
+| `fix/tcveh-tc25` (fe696bc) | Không có |
+
+Các khóa camera mới của TCCPB đã có trong `SharedCameras`, nên ghi chú về danh sách camera ở lượt 1 không còn.
+
+### Web lệch TC và câu hỏi
+
+Chưa chạy web nên chưa có điểm lệch mới. Hai điểm có thể lệch ở lượt 1 (006, 012) giữ nguyên. Hai câu hỏi của lượt 1 vẫn chờ: TCCPB_012 bước 4 và TCCPB_014 (Q112).
+
+| TC_ID | Câu hỏi mới, gửi dev | Đề xuất |
+| --- | --- | --- |
+| TCCPB_013 | Đường dẫn đọc tệp video và đường dẫn xóa tệp là gì, có danh sách JSON cho thư mục đó không? | Có danh sách thì giữ cách hiện tại. Không có thì thêm cách chứng minh ở điểm 4 |
+
+### Việc tiếp theo cho phiên code
+
+1. Sửa R12, thêm bài offline cho `slot`, `clickSlot`, `hoverSlot`.
+2. Sửa R13 hoặc nhận bản sửa từ nhánh chung, thêm bài offline cho 401 không có header.
+3. R14–R18 sửa cùng lượt nếu tiện, hoặc ghi vào bàn giao là việc để sau.
+4. Báo hash mới. Lượt 3 chỉ cần kiểm R12, R13 và phần thay đổi kèm theo.

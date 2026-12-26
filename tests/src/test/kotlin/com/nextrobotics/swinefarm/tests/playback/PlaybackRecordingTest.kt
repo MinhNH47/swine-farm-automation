@@ -109,7 +109,7 @@ class PlaybackRecordingTest : PlaybackTestSupport() {
         val turnOff = confirmedCall("SF_CPB_API_RECORDING_OFF", 3, camera, "cameraId")
         RecordingRequests.problemWith(turnOn, turnOff)?.let { blocked(3, it) }
         val tokens = Role.entries.associateWith(::tokenOf)
-        val requests = RecordingRequests { role, turningOn ->
+        val requests = RecordingRequests(camera.getValue("cameraId"), log) { role, turningOn ->
             ConfiguredApiClient(tokens.getValue(role), origin).use { it.send(if (turningOn) turnOn else turnOff) }.status
         }
         onTeardown("bật lại ghi hình của camera ghi 1", requests::turnBackOn)

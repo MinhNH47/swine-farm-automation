@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.function.Executable
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.function.Executable
 /** Request bật, tắt ghi hình của TCCPB_012 với API giả. Điều phải giữ: lệnh tắt không chắc bị từ chối thì ghi hình được bật lại ngay. */
 class RecordingRequestsOfflineTest {
     private val sent = mutableListOf<Pair<Role, Boolean>>()
+    private val logged = mutableListOf<String>()
 
     @Test
     fun sendsOnBeforeOffForEveryRoleWhenAllAreRefused() {
@@ -84,13 +86,44 @@ class RecordingRequestsOfflineTest {
         )
     }
 
-    private fun requests(answer: (Role, Boolean) -> Int) = RecordingRequests { role, on ->
-        sent += role to on
-        answer(role, on)
+    /** Request nào được nhận cũng có thể đã tắt ghi hình, kể cả request bật vì hai request có thể bị điền ngược. */
+    @Test
+    fun acceptedRequestAsksForACameraCheckAndARefusedOneDoesNot() {
+        fun failure(answer: (Role, Boolean) -> Int): String =
+            assertThrows(AssertionError::class.java) { requests(answer).assertRefused(3, List(ROLES) { 403 }) }.message.orEmpty()
+        assertAll(
+            { assertTrue(CHECK in failure { _, _ -> 200 }, "request bật được nhận") },
+            { assertTrue(CHECK in failure { _, on -> if (on && sent.size == 1) 403 else 200 }, "request tắt được nhận") },
+            { assertTrue(CHECK !in failure { _, _ -> 404 }, "đã từ chối, chỉ sai mã") },
+        )
+    }
+
+    /** Tiến trình dừng giữa lệnh tắt và lệnh bật lại thì log là nơi duy nhất cho biết camera có thể đang ngừng ghi. */
+    @Test
+    fun logsBeforeTheOffRequestAndAfterTurningBackOn() {
+        var before = ""
+        val requests = requests { _, on ->
+            if (!on) before = logged.last()
+            if (!on || sent.size > 2) 200 else 403
+        }
+        assertThrows(AssertionError::class.java) { requests.assertRefused(3, List(ROLES) { 403 }) }
+        assertAll(
+            { assertTrue("gửi lệnh tắt ghi hình camera CAM-01" in before && CHECK in before, before) },
+            { assertTrue("bật lại ghi hình camera CAM-01, API trả 200" in logged.last() && CHECK in logged.last(), logged.last()) },
+        )
+    }
+
+    private fun requests(answer: (Role, Boolean) -> Int): RecordingRequests {
+        sent.clear()
+        return RecordingRequests("CAM-01", capturedLog(logged, "info", "warn")) { role, on ->
+            sent += role to on
+            answer(role, on)
+        }
     }
 
     private companion object {
         val ADMIN = Role.SYSTEM_ADMIN
         val ROLES = Role.entries.size
+        const val CHECK = "cần dev kiểm camera CAM-01 còn ghi hình"
     }
 }

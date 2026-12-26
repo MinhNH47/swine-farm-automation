@@ -85,12 +85,6 @@ object CameraListSpec {
         fun hasField(name: String): Boolean = fields.has(name)
     }
 
-    fun matchesRestoreFixture(body: String, id: String, name: String): Boolean {
-        val fields = runCatching { com.google.gson.JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return false
-        return fields.text("cameraId") == id && fields.text("name") == name &&
-            !ResponseSpec.hasKeyMatching(fields, PASSWORD_FIELD)
-    }
-
     /** Dùng trước và sau thao tác ghi. Tránh coi response lỗi hoặc trang thiếu là danh sách rỗng. */
     fun completeManagementList(result: ApiResult): List<ManagementCamera>? {
         val rows = ResponseSpec.rootItems(result.json) ?: return null
@@ -150,10 +144,6 @@ object CameraListSpec {
                 (it.text("cameraName") ?: it.text("name")) == name &&
                 (it.text("cameraIp") ?: it.text("ipAddress") ?: it.text("ip")) == ip
         }
-
-    /** Kiểm riêng contract khi Expected yêu cầu tên trường literal cameraId. */
-    fun containsCameraIdField(result: ApiResult, cameraId: String): Boolean =
-        ResponseSpec.items(result.json).any { it.identifier("cameraId") == cameraId }
 
     private fun JsonObject.identifier(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString

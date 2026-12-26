@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec.SeriesFields
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
@@ -15,6 +16,14 @@ import java.time.Instant
 
 class DashboardSpecTest {
     private fun ok(body: String) = ApiResult(200, body)
+
+    @Test
+    fun findsCameraByIdOrCameraId() {
+        val result = ok("""{"items":[{"id":"CAM-1","cameraStatus":"Online"},{"cameraId":"CAM-2","id":"7","cameraStatus":"Offline"}],"total":2}""")
+        assertEquals("Online", CameraListSpec.managementCamera(result, "CAM-1")?.cameraStatus)
+        assertEquals("Offline", CameraListSpec.managementCamera(result, "CAM-2")?.cameraStatus)
+        assertNull(CameraListSpec.managementCamera(result, "CAM-3"))
+    }
 
     @Test
     fun readsNumbersUnderKpiOrRoot() {

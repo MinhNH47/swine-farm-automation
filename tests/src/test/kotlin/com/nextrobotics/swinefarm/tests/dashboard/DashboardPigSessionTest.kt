@@ -80,7 +80,7 @@ class DashboardPigSessionTest : DashboardTestSupport() {
     private fun target(id: String): Target {
         val result = PigCountingApiClient(tokenOf()).use { it.cameras(0) }
         assertEquals(200, result.status, "Bước 2: GET camera của Pig Counting")
-        val item = CameraListSpec.managementItems(result)?.singleOrNull { it.cameraId == id && it.reportedStatus.equals("online", ignoreCase = true) }
+        val item = CameraListSpec.managementCamera(result, id)?.takeIf { it.reportedStatus.equals("online", ignoreCase = true) }
             ?: blocked(2, "Cần camera đếm Online, đã gán Pig Counting")
         return Target(item.zone ?: blocked(2, "Camera đếm chưa có khu vực"), "${item.name ?: blocked(2, "Camera đếm chưa có tên")} ($id)")
     }
@@ -158,6 +158,5 @@ class DashboardPigSessionTest : DashboardTestSupport() {
         private const val COUNT_COLUMN = 7
         private const val DIFF_COLUMN = 8
         private const val STATUS_COLUMN = 9
-        private const val CANCELLED = "Cancelled"
     }
 }

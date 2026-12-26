@@ -106,6 +106,9 @@ object CameraListSpec {
     fun managementItems(result: ApiResult): List<ManagementCamera>? =
         ResponseSpec.rootItems(result.json)?.map(::ManagementCamera)
 
+    /** Camera mang mã [id], API trả mã ở `cameraId` hoặc `id` (PB-024). */
+    fun managementCamera(result: ApiResult, id: String): ManagementCamera? = managementCameras(result).singleOrNull { it.identity == id }
+
     fun containsCredentialValue(result: ApiResult, value: String): Boolean =
         result.json?.let { ResponseSpec.hasValue(it, value) } == true || result.body.contains(value)
 

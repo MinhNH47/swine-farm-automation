@@ -29,8 +29,8 @@ class DashboardAverageTimeTest : DashboardTestSupport() {
             assertEquals(expected, boxValues(step, labels), "Bước $step: Hai ô thời gian trung bình")
         }
 
-        signal(checkpoints, "average-load", 1, SEEDS)
         AutoCloseable { signal(checkpoints, "average-restore", 6, listOf("Trả môi trường về dữ liệu ban đầu")) }.use {
+            signal(checkpoints, "average-load", 1, SEEDS)
             openWeekDashboard()
             assertAverages(1, "2.00 s", "3.00 s")
             restoreWeekAfter {

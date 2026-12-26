@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-26/12/2026 · TCDASH theo Testcases 21:38 trên `sua/tcdash-tc2138`, code `b855012`, `6420ccb`, `883351b`, `1ed7590`. Còn 41/42 ca: gỡ 5 ca cũ, đổi mã 041 → 037, sửa 25 ca, kiểm chuẩn bị 013, viết mới 029, 038, 039, 041, 042. TCDASH_040 chờ gộp `fix/tcveh-tc25`. Build, 84 bài offline, dry-run 556 bài (472 ca có TC_ID) và secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. Xem [bàn giao](handoff/TCDASH_TC2138.md).
+26/12/2026 · TCDASH theo Testcases 21:38 trên `sua/tcdash-tc2138`, code `b855012`, `6420ccb`, `883351b`, `1ed7590`. Còn 41/42 ca: gỡ 5 ca cũ, đổi mã 041 → 037, sửa 25 ca, kiểm chuẩn bị 013, viết mới 029, 038, 039, 041, 042. TCDASH_040 chờ gộp `fix/tcveh-tc25`. Review lượt 1 `1cf85e6` Cần sửa, đã sửa R1–R14 ở `af24b13`, `0ddb03e`. Thêm khóa `SF_DASH_PIG_SESSIONS_EN`, `SF_DASH_BIO_SPRAY_COLUMN`. Build, 100 bài offline, dry-run 572 bài (472 ca có TC_ID) và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. Xem [bàn giao](handoff/TCDASH_TC2138.md).
 
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 

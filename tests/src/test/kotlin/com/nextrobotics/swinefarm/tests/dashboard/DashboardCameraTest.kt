@@ -58,6 +58,9 @@ class DashboardCameraTest : DashboardTestSupport() {
     /** Kỹ thuật viên ngắt rồi nối lại [ids] theo tệp checkpoint. [whileOffline] nhận số Active và Offline mong đợi khi đang ngắt. */
     private fun verifyOutage(ids: List<String>, at: OutageSteps, whileOffline: (Int, Int) -> Unit = { _, _ -> }) {
         val checkpoints = cameraCheckpoints(2)
+        val limitSeconds = devText(at.poll, "SF_CAMERA_RECONNECT_SECONDS", "số giây tối đa để camera tự kết nối lại")?.let { text ->
+            text.toLongOrNull()?.takeIf { it > 0 } ?: blocked(at.poll, "SF_CAMERA_RECONNECT_SECONDS phải là số giây")
+        }
         openDashboard()
         val values = metrics(1)
         val (active, total) = pair(values[0], 1)
@@ -73,22 +76,25 @@ class DashboardCameraTest : DashboardTestSupport() {
         var restoredAt = 0L
         AutoCloseable { restoredAt = signal(checkpoints, "camera-reconnected", at.restore, ids) }.use {
             val cutAt = signal(checkpoints, "camera-disconnected", 2, ids)
-            assertTrue(observedWithin(cutAt, OFFLINE_LIMIT) { boxes(active - ids.size, offline + ids.size) },
-                "Bước 3: Hai ô camera chưa đổi trong 60 giây kể từ lúc mất kết nối")
+            assertConfirmedWithin(3, cutAt, UPDATE_LIMIT, "Hai ô camera chưa đổi trong 60 giây kể từ lúc mất kết nối") {
+                boxes(active - ids.size, offline + ids.size)
+            }
             assertEquals(document, dashboard.documentIdentity(), "Bước 3: Trang tự tải lại")
             whileOffline(active - ids.size, offline + ids.size)
             assertOfflineEvents(at.events, token, ids, eventsBefore)
         }
 
-        val limit = devText(at.poll, "SF_CAMERA_RECONNECT_SECONDS", "số giây tối đa để camera tự kết nối lại") ?: return
-        val limitMs = TimeUnit.SECONDS.toMillis(limit.toLongOrNull() ?: blocked(at.poll, "SF_CAMERA_RECONNECT_SECONDS phải là số giây"))
+        if (limitSeconds == null) return
         var nextPoll = restoredAt
-        assertTrue(observedWithin(restoredAt, limitMs) {
+        var back = false
+        assertConfirmedWithin(at.poll, restoredAt, TimeUnit.SECONDS.toMillis(limitSeconds), "Camera chưa Online lại trong $limitSeconds giây") {
             val now = System.nanoTime()
-            if (now < nextPoll) return@observedWithin false
-            nextPoll = now + POLL_NANOS
-            online(token, ids, at.poll)
-        }, "Bước ${at.poll}: Camera chưa Online lại trong $limit giây")
+            if (now >= nextPoll) {
+                nextPoll = now + POLL_NANOS
+                back = online(token, ids, at.poll)
+            }
+            back
+        }
         val onlineAt = System.nanoTime()
         log.info("Bước {}: camera Online lại sau {} giây", at.poll, TimeUnit.NANOSECONDS.toSeconds(onlineAt - restoredAt))
         assertTrue(observedWithin(onlineAt) { boxes(active, offline) }, "Bước ${at.back}: Hai ô chưa về giá trị ban đầu trong 5 giây")
@@ -96,10 +102,10 @@ class DashboardCameraTest : DashboardTestSupport() {
     }
 
     private fun online(token: String, ids: List<String>, step: Int): Boolean {
-        val cameras = CameraListSpec.managementCameras(cameraResponse(token, step))
+        val cameras = cameraResponse(token, step)
         return ids.all { id ->
-            val camera = cameras.singleOrNull { it.cameraId == id }
-            present(camera?.cameraStatus, "Bước $step: Thiếu camera test hoặc cameraStatus trong API").equals("online", true)
+            present(CameraListSpec.managementCamera(cameras, id)?.cameraStatus, "Bước $step: Thiếu camera test hoặc cameraStatus trong API")
+                .equals("online", true)
         }
     }
 
@@ -203,9 +209,12 @@ class DashboardCameraTest : DashboardTestSupport() {
 
     private fun shownTotal(): Int? = dashboard.metrics()[0]?.substringAfter("/")?.trim()?.replace(",", "")?.toIntOrNull()
 
-    /** Web không có thao tác xóa camera nên dev gỡ camera test; chạy cả khi TC lỗi giữa chừng để không để lại dữ liệu. */
+    /**
+     * Web không có thao tác xóa camera nên dev gỡ camera test; chạy cả khi TC lỗi giữa chừng để không để lại dữ liệu.
+     * Web có thể ghi camera sau khi hộp thêm camera đã hết giờ chờ, nên theo dõi thêm rồi mới kết luận không có gì để gỡ (PB-082).
+     */
     private fun awaitRemoval(checkpoints: InstallationCheckpoints, token: String, setup: CameraWizardPage.CameraFixture) {
-        if (!cameraExists(token, setup.id, 9)) return
+        if (!dashboard.waitUntil(LATE_SAVE_WINDOW) { cameraExists(token, setup.id, 9) }) return
         signal(checkpoints, "camera-removed", 9, listOf(setup.id, setup.name))
         assertFalse(cameraExists(token, setup.id, 9), "Bước 9: Dev báo đã gỡ nhưng API vẫn còn camera test")
     }
@@ -232,7 +241,7 @@ class DashboardCameraTest : DashboardTestSupport() {
 
     companion object {
         private const val CAMERA_OFFLINE = "Camera Offline"
-        private const val OFFLINE_LIMIT = 60_000L
+        private const val LATE_SAVE_WINDOW = 5_000L
         private const val EVENT_WINDOW = 200
         private val POLL_NANOS = TimeUnit.SECONDS.toNanos(5)
     }

@@ -56,6 +56,9 @@ internal class OperatorStep(written: Instant, private val state: StateWatch, pri
     }
 
     fun timing(limit: Duration): Timing = note.timing(shownAt, limit)
+
+    /** [time] không sớm hơn thao tác, tính cả độ lệch đồng hồ. */
+    fun precedes(time: Instant): Boolean = note.precedes(time)
 }
 
 /** Giờ người thao tác ghi ([written]), đối chiếu với lúc trạng thái bắt đầu đổi ([changed], null khi chưa thấy đổi). */
@@ -71,6 +74,8 @@ internal class OperatorNote(private val written: Instant, private val changed: (
         isLate -> Timing.UNMEASURED
         else -> Timing.IN_TIME
     }
+
+    fun precedes(time: Instant): Boolean = time >= start - CLOCK_SKEW
 
     private companion object {
         /** Giờ ghi lấy từ đồng hồ máy Edge, lúc trạng thái đổi theo đồng hồ máy test. */

@@ -7,7 +7,9 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Metric
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
+import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -15,10 +17,13 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.function.Executable
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 class EdgeServiceTest : EdgeScenario() {
+    private var signedIn = false
+
     @Test
     @Tag("TCEDG_011")
     @Tag("HappyCase")
@@ -256,6 +261,87 @@ class EdgeServiceTest : EdgeScenario() {
         assertTrue(services.rowData(PPE).uptime.last().contains(START_EN.format(after)), "Bước 7: thời điểm mới")
     }
 
+    @Test
+    @Tag("TCEDG_010")
+    @Tag("SecurityPermissionCase")
+    @DisplayName("TCEDG_010 — Bốn nhóm quyền xem được Edge Devices; Farm Manager, Pigpro khởi động lại được dịch vụ, Operator chỉ xem")
+    fun TCEDG_010() {
+        independently(
+            { restartsFromWeb(Role.FARM_MANAGER, viewed = 1, restarted = 2) },
+            { restartsFromWeb(Role.PIGPRO, viewed = 3, restarted = 3) },
+            {
+                openAs(Role.OPERATOR, 4)
+                verifyMachineData(4)
+                selectTab(Tab.SERVICES, 5)
+                assertEdgeSettled(5)
+                assertEquals(PPE, services.rowData(PPE).identity.firstOrNull(), "Bước 5: bảng có dòng PPE")
+                assertFalse(services.rowActionOpensConfirmation(PPE), "Bước 5: Operator không mở được hộp xác nhận")
+            },
+            {
+                assertAll(listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR).map { role ->
+                    Executable { assertEquals(200, EdgeSystemApiClient(tokenOf(role)).use { it.overview().status }, "Bước 6: GET số liệu bằng token ${role.name}") }
+                })
+            },
+            {
+                verifyConfiguredRole(Role.OPERATOR, 7)
+                keepPpeRunning(7)
+                val running = requireConfig(RUNNING_KEY)
+                assertTrue(waitForState(RESTART_LIMIT) { ppeState()?.status == running }, "Bước 7: PPE đang chạy trước khi gửi request")
+                val before = ppeState()
+                val status = restartStatus(Role.OPERATOR, PPE_ID)
+                waitForState(NO_RESTART_WINDOW) { ppeState().let { it != null && it != before } }
+                assertAll(
+                    { assertEquals(403, status, "Bước 7: từ chối khởi động lại bằng token Operator") },
+                    { assertEquals(before, ppeState(), "Bước 7: dịch vụ không khởi động lại") },
+                )
+            },
+        )
+    }
+
+    /** [role] xem được 3 tab ở [viewed], khởi động lại được PPE qua hộp xác nhận ở [restarted]. */
+    private fun restartsFromWeb(role: Role, viewed: Int, restarted: Int) {
+        openAs(role, viewed)
+        verifyMachineData(viewed)
+        selectTab(Tab.SERVICES, restarted)
+        assertTrue(edge.waitUntil(RESTART_LIMIT) { services.rowData(PPE).status == RUNNING }, "Bước $restarted: PPE đang Running trước khi bấm")
+        assertTrue(services.restartVisible(PPE) && services.restartEnabled(PPE), "Bước $restarted: ${role.name} có icon Restart bấm được")
+        val restarting = requireConfig(RESTARTING_LABEL)
+        keepPpeRunning(restarted)
+        val before = ppeStartedAt(restarted)
+        services.openRestartConfirmation(PPE)
+        val deadline = confirmPpe(restarted, RESTART).plusMillis(RESTART_LIMIT)
+        assertTrue(edge.waitUntil(10_000) { services.rowData(PPE).status == restarting }, "Bước $restarted: PPE đang khởi động lại")
+        assertTrue(edge.waitUntil(RESTART_LIMIT) { services.rowData(PPE).status == RUNNING } && Instant.now() <= deadline,
+            "Bước $restarted: PPE về Running trong 60 giây")
+        assertTrue(ppeStartedAt(restarted) > before, "Bước $restarted: dịch vụ đã khởi động lại thật")
+    }
+
+    /** Đăng nhập bằng [role]; còn phiên của tài khoản trước thì đăng xuất. Tải lại trang để hộp xác nhận còn mở không che nút đăng xuất. */
+    private fun openAs(role: Role, step: Int) {
+        verifyConfiguredRole(role, step)
+        if (signedIn && loginPage.currentPath() != LoginPage.PATH) {
+            edge.reload()
+            assertTrue(navBar.waitForSidebar(), "Bước $step: có sidebar để đăng xuất")
+            navBar.logout()
+            assertTrue(loginPage.waitOnLoginPage(), "Bước $step: đăng xuất trước khi đổi tài khoản")
+        }
+        signedIn = true
+        openOverview(role = role, step = step)
+    }
+
+    /** Cả 3 tab có số liệu của máy Edge. */
+    private fun verifyMachineData(step: Int) {
+        selectTab(Tab.OVERVIEW, step)
+        val info = edge.infoValues()
+        assertTrue(info.size == 7 && info.none { it in EMPTY_VALUES }, "Bước $step: tab Overview có đủ 7 thông tin máy")
+        assertEquals(emptyList<Metric>(), Metric.entries.filter { edge.metric(it).value in EMPTY_VALUES }, "Bước $step: ô số liệu Overview trống")
+        selectTab(Tab.SERVICES, step)
+        assertTrue(services.rowCount() == 13 && services.rowData(FACE_ID).status == RUNNING, "Bước $step: tab Services có 13 dịch vụ kèm trạng thái")
+        selectTab(Tab.RESOURCES, step)
+        RESOURCES.forEach { name -> percent(edge.resourceText(name), step) }
+        DISKS.forEach { disk -> percent(edge.diskText(disk), step) }
+    }
+
     private fun restartStatus(role: Role, name: String): Int {
         val path = requireConfig("SF_EDGE_PPE_RESTART_PATH")
         assumeTrue(path.startsWith(EdgeSystemApiClient.SERVICES + "/" + PPE_ID + "/") &&
@@ -402,8 +488,11 @@ class EdgeServiceTest : EdgeScenario() {
         private const val IMPACT = "IMPACT"
         private const val START_LABEL = "SF_EDGE_START_EN"
         private const val STOPPED_LABEL = "SF_EDGE_STOPPED_EN"
-        private const val RESTARTING_LABEL = "SF_EDGE_RESTARTING_EN"
         private const val ALL_RUNNING = "13 running"
+        /** docker restart chờ tiến trình cũ dừng tối đa 10 giây, nên theo dõi lâu hơn thế. */
+        private const val NO_RESTART_WINDOW = 20_000L
+        private val RESOURCES = listOf("CPU", "RAM", "GPU")
+        private val DISKS = listOf(Metric.DEPLOYMENT, Metric.RAID)
         private const val MISMATCH = "Not matched — the action is enabled only when the container name matches exactly."
         private val HEADERS = listOf("SERVICE", "STATUS", "UPTIME", "RESTART COUNT", "CPU", "RAM", "ACTIONS")
         private val GROUP_LABELS = listOf("AI · 5 services", "INFRASTRUCTURE · 6 services", "APPLICATION · 2 services")
@@ -417,7 +506,6 @@ class EdgeServiceTest : EdgeScenario() {
         )
         private val RUNNING_EN = Regex("""\d+d \d+h \d+m""")
         private val RUNNING_VI = Regex("""\d+ ngày \d+ giờ \d+ phút""")
-        private val START_EN = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(TimeText.VN_ZONE)
         private val START_VI = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(TimeText.VN_ZONE)
         private val DATABASE_CONFIRMATION = listOf(
             "System-wide interruption: event recording pauses and users may see errors for about 10–20 seconds.",

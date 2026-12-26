@@ -66,6 +66,24 @@ class EdgeMarkupTest {
         assertFalse(green("#9CA3AF"), "chấm xám")
     }
 
+    @Test
+    @DisplayName("Icon Restart của tài khoản chỉ xem: ẩn, khóa thật hay chỉ mờ đi")
+    fun findsClickableRestart() {
+        fun opens(action: String): Boolean {
+            var opened = false
+            withMarkup(servicesTable("Running", action) + DIALOG) { opened = EdgeServicesPage(it).rowActionOpensConfirmation(PPE) }
+            return opened
+        }
+        assertAll(
+            { assertFalse(opens(""), "không có icon") },
+            { assertFalse(opens("""<button title="Restart" disabled onclick="$OPEN"><svg width="16" height="16"></svg></button>"""), "icon bị khóa") },
+            { assertFalse(opens("""<svg width="16" height="16"></svg>"""), "chỉ còn hình") },
+            { assertTrue(opens("""<button title="Restart" onclick="$OPEN"><svg width="16" height="16"></svg></button>"""), "icon bấm được") },
+            { assertTrue(opens("""<button title="Restart" aria-disabled="true" style="opacity:.4" onclick="$OPEN">R</button>"""), "chỉ mờ đi") },
+            { assertTrue(opens("""<svg width="16" height="16" onclick="$OPEN"><rect width="16" height="16"/></svg>"""), "hình bấm được, không phải nút") },
+        )
+    }
+
     private fun edgePage(content: String) = """<div><div><div><h1>Edge Devices</h1><p>Máy Edge</p></div>
         <div><span>Updated 14:05:10</span><button>Refresh</button></div></div>$content</div>"""
 
@@ -75,5 +93,7 @@ class EdgeMarkupTest {
 
     private companion object {
         const val PPE = "Tuân thủ PPE"
+        const val OPEN = "document.getElementById('box').hidden=false"
+        const val DIALOG = """<div id="box" role="dialog" hidden>Restart Tuân thủ PPE?</div>"""
     }
 }

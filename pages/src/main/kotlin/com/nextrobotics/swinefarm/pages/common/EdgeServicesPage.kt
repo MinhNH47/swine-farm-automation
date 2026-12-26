@@ -74,6 +74,16 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled
 
+    /**
+     * Bấm chuột vào mọi nút, icon ở dòng [service], kể cả nút đang mờ; true khi hộp xác nhận mở ra.
+     * Dùng cho tài khoản chỉ được xem: icon có thể bị ẩn, bị khóa hoặc chỉ mờ đi mà vẫn bấm được.
+     */
+    fun rowActionOpensConfirmation(service: String): Boolean = row(service).locator("button, a, [role=button], svg").all().any { control ->
+        val box = boxOf(control) ?: return@any false
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
+        appears(confirmation(), CONFIRMATION_WAIT)
+    }
+
     fun dialogWarningColors(text: String): Triple<CssColor.Rgba, CssColor.Rgba, CssColor.Rgba> {
         val warning = confirmation().getByText(text, Locator.GetByTextOptions().setExact(true))
         val panel = warning.locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")
@@ -108,6 +118,7 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
         const val MENU_VI = "Thiết bị Edge"
         const val RESTART = "Khởi động lại"
         private const val RUNNING = "Đang chạy"
+        private const val CONFIRMATION_WAIT = 2_000L
         private const val AUTO_REFRESH = "Auto-refreshes every 10 seconds"
         private val DOCKER_SERVICES = Pattern.compile("^Docker services$", Pattern.CASE_INSENSITIVE)
         private val RUNNING_SUMMARY = Pattern.compile("^\\d+ running(?:\\s|$)")

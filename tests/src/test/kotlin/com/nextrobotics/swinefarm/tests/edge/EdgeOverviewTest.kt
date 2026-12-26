@@ -398,6 +398,7 @@ class EdgeOverviewTest : EdgeScenario() {
         val token = loginPage.storedSessionToken()
         assertNotNull(token, "Bước 1: đã đăng nhập")
         requireIsolated(2)
+        if (overviewStatus() != 200) blocked(2, "cần $OVERVIEW_API trả 200 trước khi giả lập lỗi")
         restoreByOperator("OVERVIEW_RESTORED", "Bảo đảm $OVERVIEW_API trả dữ liệu bình thường.", { overviewStatus() != 200 }) { overviewStatus() == 200 }
         clearNetwork()
         val broken = operate(2, "OVERVIEW_500", listOf("Cho $OVERVIEW_API trả 500.", MOCK_TIME), ::overviewStatus, FirstSeen { edge.overviewError() })

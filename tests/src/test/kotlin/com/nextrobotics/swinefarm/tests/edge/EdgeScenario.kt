@@ -171,7 +171,8 @@ abstract class EdgeScenario : BlockerTest() {
         EdgeOperator(InstallationCheckpoints(root, testId), { limit, done -> edge.waitUntil(limit.toMillis(), done) })
     }
 
-    private val system by lazy { EdgeSystemApiClient(tokenOf()) }
+    /** Đóng trong lúc trả lại. Việc đăng ký trước chạy sau, nên cần đọc API một lần trước khi đăng ký trả lại để lúc đó kết nối còn mở. */
+    protected val system by lazy { EdgeSystemApiClient(tokenOf()).also { onTeardown("đóng kết nối đọc trạng thái Edge", it::close) } }
     private var ppeKept = false
 
     /** Thao tác làm đổi dịch vụ hay tài nguyên của máy Edge chỉ chạy khi được đồng ý cho đúng TC này, trên đúng web QA. */
@@ -222,8 +223,6 @@ abstract class EdgeScenario : BlockerTest() {
     protected fun restoreByOperator(label: String, instruction: String, needed: () -> Boolean, restored: () -> Boolean) {
         // Mở trước để lúc trả lại không còn bị chặn vì thiếu cấu hình
         val keeper = operator
-        // Việc đăng ký trước chạy sau, nên kết nối này còn mở trong lúc trả lại
-        onTeardown("đóng kết nối đọc trạng thái Edge", system::close)
         onTeardown(label) { assertTrue(keeper.restore(label, instruction, needed, restored), "máy Edge chưa về trạng thái đầu, cần làm tay: $instruction") }
     }
 
@@ -234,6 +233,7 @@ abstract class EdgeScenario : BlockerTest() {
         val running = requireConfig(RUNNING_KEY)
         requireConfig(STATUS_KEY)
         val restored = { ppeState()?.status == running }
+        if (!restored()) blocked(step, "cần đọc được trạng thái $PPE_ID qua API và dịch vụ đang chạy trước khi đổi")
         // Dịch vụ đang tự khởi động lại thì chờ nó xong trước khi nhờ người thao tác
         restoreByOperator("PPE_RESTORED", "Bảo đảm $PPE_ID đang chạy: docker start $PPE_ID.", { !waitForState(RESTART_LIMIT, restored) }, restored)
         ppeKept = true
@@ -263,6 +263,10 @@ abstract class EdgeScenario : BlockerTest() {
 
     protected fun exitCode(): Regex = exitCodePattern(requireConfig("SF_EDGE_PPE_EXIT_CODE"))
 
+    /** Số nguyên dương trong [key]; thiếu hoặc sai dạng thì Blocked. */
+    protected fun positive(key: String, step: Int): Long =
+        requireConfig(key).toLongOrNull()?.takeIf { it > 0 } ?: blocked(step, "$key phải là số nguyên dương")
+
     /** Hộp xác nhận mở ở [step], gõ tên ở [typed], đóng ở [closed]. Trả thời điểm bấm [action]. */
     protected fun confirmPpe(step: Int, action: String, typed: Int = step, closed: Int = typed): Instant {
         val dialog = ConfirmDialogPage()
@@ -289,10 +293,12 @@ abstract class EdgeScenario : BlockerTest() {
         const val RESTART = "Restart"
         const val STATUS_KEY = "SF_EDGE_STATUS_FIELD"
         const val RUNNING_KEY = "SF_EDGE_RUNNING_VALUE"
+        const val RESTARTING_LABEL = "SF_EDGE_RESTARTING_EN"
         const val FINISHED_AT = "Giờ cần ghi: kết quả lệnh docker inspect -f '{{.State.FinishedAt}}' $PPE_ID."
         const val COMMAND_TIME = "Giờ cần ghi: lúc bắt đầu chạy lệnh đó."
         const val SECONDS_PER_DAY = 86_400
         const val RESTART_LIMIT = 60_000L
+        val START_EN: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(TimeText.VN_ZONE)
         val CLOCK_MINUTES: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(TimeText.VN_ZONE)
         val EMPTY_VALUES = setOf("", "—", "0", "NaN")
         val PERCENT = Regex("""([+-]?\d+(?:[.,]\d+)?)\s*%""")

@@ -60,7 +60,7 @@ class NetworkRecorder {
         page.onResponse { response ->
             if (response.status() == 401) {
                 unauthorizedCount++
-                if (response.headerValues("www-authenticate").any { BASIC.containsMatchIn(it) }) basicChallenge = true
+                if (response.headerValues("www-authenticate").orEmpty().any { BASIC.containsMatchIn(it) }) basicChallenge = true
             }
             val request = response.request()
             finishApi(request)

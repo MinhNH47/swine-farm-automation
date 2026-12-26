@@ -67,6 +67,10 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun style(profile: Profile, column: Column): CellStyle? = cellStyle(cell(profile, column.ordinal).getByText(Pattern.compile("\\S")).last())
 
+    /** Ô ảnh có ảnh đã tải được, không phải khung trống hay ảnh hỏng. */
+    fun hasFaceImage(profile: Profile): Boolean = cell(profile, Column.FACE_IMAGE.ordinal).locator("img:visible").all()
+        .any { it.evaluate("e => e.complete && e.naturalWidth > 0") == true }
+
     fun editIcon(profile: Profile): ControlState? = stateOf(editButton(profile))
 
     fun editIconColor(profile: Profile): CssColor.Rgba? =

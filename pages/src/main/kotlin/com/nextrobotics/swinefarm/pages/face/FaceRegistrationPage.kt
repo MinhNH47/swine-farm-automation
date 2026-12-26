@@ -12,7 +12,7 @@ import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.common.Paint
 import java.util.regex.Pattern
 
-/** Tab FaceID Registration: 3 tab con, form đăng ký thủ công và hộp hỏi ghi đè. */
+/** Tab FaceID Registration: 3 tab con và form đăng ký thủ công. */
 class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     enum class SubTab(val en: String) {
@@ -23,7 +23,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     /** Nhãn ô cổng do dev chốt nên ô này nhận theo danh sách lựa chọn, không theo nhãn. */
     enum class Field(val en: String) {
-        USER_ID("User ID"),
         FULL_NAME("Full Name"),
         ROLE("Role Type"),
         DEPARTMENT("Department"),
@@ -33,8 +32,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
         DESCRIPTION("Description (optional)"),
         GATE("Gate"),
     }
-
-    enum class Answer(internal val text: Pattern) { NO(exactly("No")), YES(exactly("Yes")) }
 
     // ── Tab con ───────────────────────────────────────────────────────────────
 
@@ -46,18 +43,20 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     // ── Form ──────────────────────────────────────────────────────────────────
 
-    fun waitForForm(timeoutMs: Number): Boolean = appears(control(Field.USER_ID), timeoutMs)
+    fun waitForForm(timeoutMs: Number): Boolean = appears(control(Field.FULL_NAME), timeoutMs)
 
     fun hasTitle(): Boolean = title().isVisible
 
     /** Nhãn các ô của form theo thứ tự trên trang. */
     fun labels(): List<String> = form().locator("label:visible").allInnerTexts().map(String::trim)
 
+    /** Ô nhập mã người dùng, nhận theo nhãn hoặc theo thuộc tính của ô không có nhãn. */
+    fun hasUserIdField(): Boolean = fieldControl(form(), USER_ID).or(form().locator(USER_ID_INPUT)).filter(visible()).first().isVisible
+
     fun box(field: Field): BoundingBox? = shownBox(control(field))
 
-    fun placeholder(field: Field): String? = control(field).getAttribute("placeholder")
-
-    fun value(field: Field): String = shownValue(control(field))
+    /** Rỗng khi ô trống hoặc dropdown đang ở dòng gợi ý. */
+    fun value(field: Field): String = control(field).let { if (it.inputValue().isEmpty()) "" else shownValue(it) }
 
     /** Các lựa chọn có giá trị, bỏ dòng gợi ý. */
     fun options(field: Field): List<String> = (control(field).locator("option").evaluateAll(
@@ -66,20 +65,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     fun choose(field: Field, label: String) {
         control(field).selectOption(SelectOption().setLabel(label))
-    }
-
-    /** false khi dropdown không có dòng gợi ý để bỏ chọn. */
-    fun clearChoice(field: Field): Boolean {
-        val hint = control(field).locator("option[value='']")
-        if (hint.count() == 0) return false
-        // Dòng gợi ý có thể bị khóa trong danh sách nên đổi giá trị ngay trên ô như khi chưa chọn.
-        control(field).evaluate(
-            """select => {
-                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '');
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-            }""",
-        )
-        return true
     }
 
     fun type(field: Field, value: String) {
@@ -104,12 +89,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     fun titleBox(): BoundingBox? = shownBox(title())
 
-    // ── Hộp hỏi ghi đè ────────────────────────────────────────────────────────
-
-    fun answer(answer: Answer): ControlState? = stateOf(answerButton(answer))
-
-    fun press(answer: Answer) = press(answerButton(answer))
-
     // ── Locator ───────────────────────────────────────────────────────────────
 
     private fun subTab(tab: SubTab): Locator = content().button(exactly(tab.en)).first()
@@ -128,13 +107,12 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     private fun bannerLocator(): Locator = form().locator("[class*='bg-red-50']:visible").first()
 
-    private fun dialog(): Locator = page.locator("[role=alertdialog]:visible, [role=dialog]:visible").first()
-
-    private fun answerButton(answer: Answer): Locator = dialog().button(answer.text)
-
     companion object {
         const val TITLE = "PERSON INFORMATION"
-        const val USER_ID_HINT = "Leave blank to auto-generate an ID"
+        private val USER_ID = Pattern.compile("^\\s*user\\s*id\\b", Pattern.CASE_INSENSITIVE)
+        private val USER_ID_INPUT = listOf("name", "id", "placeholder", "aria-label").flatMap { attribute ->
+            listOf("userid", "user id", "user_id", "user-id").map { "input[$attribute*='$it' i]" }
+        }.joinToString()
 
         /** Dropdown đầu tiên không phải Role Type. */
         internal fun gateSelect(scope: Locator): Locator =

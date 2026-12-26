@@ -1,8 +1,10 @@
 package com.nextrobotics.swinefarm.tests.face
 
 import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
@@ -18,6 +20,7 @@ import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
@@ -27,8 +30,8 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Đăng ký, tìm và sửa hồ sơ FaceID. Hồ sơ đã tạo không xóa được: mã dùng thời điểm bắt đầu TC, kiểm trùng trước khi tạo,
- * không tự chạy lại, mã đã tạo ghi trong log để đưa vào bàn giao.
+ * Đăng ký, tìm và sửa hồ sơ FaceID. Hồ sơ đã tạo không xóa được và User ID do hệ thống sinh, nên hồ sơ test nhận theo Full Name có mã chạy:
+ * kiểm trùng trước khi tạo, ghi tên trước khi bấm lưu, cuối ca báo tên cần gỡ, không tự chạy lại.
  */
 abstract class FaceRecordSupport : FaceTestSupport() {
     protected val registration = FaceRegistrationPage()
@@ -38,10 +41,47 @@ abstract class FaceRecordSupport : FaceTestSupport() {
 
     private var captures = 0
 
-    /** Dữ liệu nhập ở form thủ công; null là để trống. */
+    /** Hồ sơ test có thể đã nằm trên web. */
+    private val created = linkedSetOf<String>()
+
+    /** Dữ liệu nhập ở form thủ công; rỗng hoặc null là để trống. */
     protected class Entry(
-        val userId: String, val fullName: String, val role: String, val gate: String, val from: LocalDate? = null, val to: LocalDate? = null,
+        val fullName: String, val role: String, val gate: String = "", val from: LocalDate? = null, val to: LocalDate? = null,
     )
+
+    // ── Tạo hồ sơ ─────────────────────────────────────────────────────────────
+
+    /** Ca có thể tạo hồ sơ: đúng máy chủ QA và có cờ đồng ý riêng; ca cần người trước camera chụp thì cần thêm [people]. */
+    protected fun requireCreation(people: Boolean) {
+        qaOrigin()
+        if (!EnvConfig.boolean(CREATE_PROFILES, false)) blocked(1, "cần $CREATE_PROFILES=true: hồ sơ do TC tạo không xóa được trên web")
+        if (people) requireCapture()
+        onTeardown("báo hồ sơ FaceID test cần gỡ") {
+            if (created.isNotEmpty()) {
+                log.warn("Nhờ dev gỡ hồ sơ FaceID test: {}", created.joinToString())
+                EnvConfig.optional(checkpointKey)?.let { requestAction("profiles-to-remove", created.toList()) }
+            }
+        }
+    }
+
+    protected fun requireCapture() {
+        requirePeople()
+        captureCamera()
+    }
+
+    /** Gọi trước thao tác có thể tạo hồ sơ, để ca dừng giữa chừng vẫn báo đủ tên cần gỡ. */
+    protected fun mayCreate(names: List<String>) {
+        created += names
+    }
+
+    /**
+     * Web từ chối lưu [name]: theo dõi thêm sau khi báo lỗi vì hồ sơ có thể được ghi chậm.
+     * [before] là số hồ sơ trước khi bấm, để thấy cả hồ sơ bị lưu thiếu tên.
+     */
+    protected fun assertNotSaved(name: String, before: Int, step: Int) {
+        assertFalse(face.waitUntil(REFUSED_WINDOW) { profileRows(step).size != before }, "Bước $step: web không được lưu hồ sơ")
+        created -= name
+    }
 
     // ── Mở tab ────────────────────────────────────────────────────────────────
 
@@ -70,10 +110,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     /** Chỉ tạo, sửa hồ sơ ở đúng máy chủ QA; ca cần người trước camera chụp thì cần thêm [people]. */
     protected fun requireRecordRun(people: Boolean) {
         qaOrigin()
-        if (people) {
-            requirePeople()
-            captureCamera()
-        }
+        if (people) requireCapture()
     }
 
     protected fun captureCamera(): String = requireConfig("SF_TCFACE_CAPTURE_CAMERA_ID")
@@ -90,10 +127,9 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     // ── Đăng ký thủ công ──────────────────────────────────────────────────────
 
     protected fun fillForm(entry: Entry, step: Int) {
-        registration.type(Field.USER_ID, entry.userId)
         registration.type(Field.FULL_NAME, entry.fullName)
         registration.choose(Field.ROLE, entry.role)
-        registration.choose(Field.GATE, entry.gate)
+        if (entry.gate.isNotEmpty()) registration.choose(Field.GATE, entry.gate)
         registration.type(Field.VALID_FROM, entry.from?.let(::displayDate).orEmpty())
         registration.type(Field.VALID_TO, entry.to?.let(::displayDate).orEmpty())
         assertForm(entry, step)
@@ -103,18 +139,20 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     protected fun assertForm(entry: Entry, step: Int) {
         val dates = mapOf(Field.VALID_FROM to entry.from, Field.VALID_TO to entry.to)
         val expected = mapOf(
-            Field.USER_ID to entry.userId, Field.FULL_NAME to entry.fullName, Field.ROLE to entry.role, Field.GATE to entry.gate,
+            Field.FULL_NAME to entry.fullName, Field.ROLE to entry.role, Field.GATE to entry.gate,
         ) + dates.mapValues { (field, date) -> date?.let { if (registration.usesBrowserDate(field)) it.toString() else displayDate(it) }.orEmpty() }
         assertEquals(expected, expected.mapValues { registration.value(it.key) }, "Bước $step: dữ liệu trong form")
     }
 
-    /** Bấm Register FaceID, không có hộp ghi đè, API có hồ sơ [value]; trả về các dòng thông báo của dev còn thiếu. */
-    protected fun registerNew(value: String, step: Int, role: Role = Role.SYSTEM_ADMIN): List<String> {
+    /** Bấm Register FaceID, web không hỏi ghi đè, API có đúng một hồ sơ tên [name]; trả về các dòng thông báo của dev còn thiếu. */
+    protected fun registerNew(name: String, step: Int, role: Role = Role.SYSTEM_ADMIN): List<String> {
+        mayCreate(listOf(name))
         registration.pressSubmit()
         // Thông báo có thể tự tắt nên đọc ngay sau khi bấm.
         val missing = devMissing("SF_TCFACE_EN_REGISTERED", step, "thông báo đăng ký thành công")
-        assertTrue(!dialog.isOpen(), "Bước $step: không có hộp ghi đè")
-        waitSaved(listOf(value), step, role)
+        assertFalse(dialog.isOpen(), "Bước $step: web không hỏi ghi đè")
+        waitSaved(listOf(name), step, role)
+        assertTrue(face.waitUntil { registration.value(Field.FULL_NAME).isEmpty() }, "Bước $step: form về trống sau khi lưu")
         return missing
     }
 
@@ -127,7 +165,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
             found.values.all { it > 0 }
         }
         log.info("Hồ sơ FaceID test đã tạo, không xóa được: {}", found.filterValues { it > 0 }.keys)
-        assertEquals(values.associateWith { 1 }, found, "Bước $step: số hồ sơ đã lưu theo từng mã")
+        assertEquals(values.associateWith { 1 }, found, "Bước $step: số hồ sơ đã lưu theo từng tên")
     }
 
     /** Hồ sơ có trường bằng đúng [value]; so giá trị nên không cần biết tên trường. */
@@ -141,11 +179,12 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         return row
     }
 
-    /** Dừng trước khi tạo nếu một mã trong [ids] đã có. */
-    protected fun requireUnused(vararg ids: String) {
+    /** Dừng trước khi tạo nếu một tên trong [names] đã có; trả về số hồ sơ đang có. */
+    protected fun requireUnused(vararg names: String): Int {
         val rows = profileRows(1)
-        val used = ids.filter { id -> rows.any { it.holds(id) } }
-        if (used.isNotEmpty()) blocked(1, "mã test đã có hồ sơ: $used")
+        val used = names.filter { name -> rows.any { it.holds(name) } }
+        if (used.isNotEmpty()) blocked(1, "tên hồ sơ test đã có trên web: $used")
+        return rows.size
     }
 
     /** So các trường của hồ sơ [userId] trên API; [expected] null là trường phải trống. */
@@ -176,6 +215,31 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         if (!id.startsWith(FIXTURE_PREFIX)) blocked(1, "hồ sơ của $key cần là hồ sơ test, mã bắt đầu bằng $FIXTURE_PREFIX")
         if (profileRows(1).count { it.holds(id) } != 1) blocked(1, "cần đúng một hồ sơ $id")
         return id
+    }
+
+    /** Gõ [text] vào ô tìm và chờ bảng còn đúng các hồ sơ tên [names], không xét thứ tự. */
+    protected fun findNamed(text: String, names: List<String>, step: Int): List<Profile> {
+        profiles.search(text)
+        fun rows() = profiles.rows().sortedBy { it.text(Column.FULL_NAME) }
+        assertTrue(face.waitUntil { rows().map { it.text(Column.FULL_NAME) } == names.sorted() }, "Bước $step: tìm $text còn đúng ${names.size} hồ sơ test")
+        return rows()
+    }
+
+    protected fun findNamed(name: String, step: Int): Profile = findNamed(name, listOf(name), step).single()
+
+    /** Request đổi Full Name của hồ sơ test [userId]; mẫu thiếu chỗ điền thì không gửi, để không sửa nhầm hồ sơ khác. */
+    protected fun renameCall(userId: String, name: String, step: Int): ApiCall? {
+        if (EnvConfig.optional(API_EDIT) == null) return devCall(API_EDIT, step)
+        return confirmedCall(API_EDIT, step, mapOf("userId" to userId, "fullName" to name), "userId", "fullName")
+    }
+
+    /** Operator thấy icon bút nhưng không mở được hộp sửa. */
+    protected fun assertCannotEdit(row: Profile, step: Int) {
+        val edit = profiles.editIcon(row)
+        assertNotNull(edit, "Bước $step: icon bút hiện")
+        assertTrue(edit.dimmed && !edit.enabled, "Bước $step: icon bút mờ, không bấm được")
+        profiles.pressEdit(row)
+        assertFalse(face.waitUntil(NO_OPEN_WINDOW) { dialog.isOpen() }, "Bước $step: bấm không mở hộp sửa")
     }
 
     protected fun findProfile(userId: String, step: Int): Profile {
@@ -225,15 +289,28 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         )
     }
 
-    /** [count] ảnh khuôn mặt khác nhau bộ phận QA đã duyệt để test, đọc từ thư mục ngoài repo; thiếu ảnh thì Blocked. */
+    /** [count] ảnh khuôn mặt khác nhau bộ phận QA đã duyệt để test; thiếu ảnh thì Blocked. */
     protected fun approvedImages(prefix: String, count: Int): List<Path> {
-        val folder = Path.of(requireConfig("SF_TCFACE_IMAGE_DIR"))
-        if (!Files.isDirectory(folder)) blocked(1, "SF_TCFACE_IMAGE_DIR không phải thư mục")
-        val images = Files.list(folder).use { found -> found.filter { it.fileName.toString().matches(Regex("$prefix.*\\.(jpe?g|png)")) }.sorted().toList() }
-        val distinct = images.distinctBy { Files.readAllBytes(it).contentHashCode() }
-        if (distinct.size < count) blocked(1, "SF_TCFACE_IMAGE_DIR cần $count ảnh khác nhau tên bắt đầu bằng $prefix, đang có ${distinct.size}")
+        val images = Files.list(imageFolder()).use { found -> found.filter { it.fileName.toString().matches(Regex("$prefix.*\\.(jpe?g|png)")) }.sorted().toList() }
+        val distinct = differentPhotos(images)
+        if (distinct.size < count) blocked(1, "$IMAGE_DIR cần $count ảnh khác nhau tên bắt đầu bằng $prefix, đang có ${distinct.size}")
         return distinct.take(count)
     }
+
+    /** Ảnh đã duyệt theo đúng tên trong [names], đuôi jpg hoặc png, nội dung khác nhau từng ảnh. */
+    protected fun approvedPhotos(names: List<String>): List<Path> {
+        val folder = imageFolder()
+        val photos = names.associateWith { name -> listOf("jpg", "png").map { folder.resolve("$name.$it") }.firstOrNull(Files::isRegularFile) }
+        val missing = photos.filterValues { it == null }.keys
+        if (missing.isNotEmpty()) blocked(1, "$IMAGE_DIR cần ảnh JPG hoặc PNG tên ${missing.joinToString()}")
+        return photos.values.filterNotNull().also { if (differentPhotos(it).size != names.size) blocked(1, "$IMAGE_DIR có ảnh trùng nội dung trong ${names.joinToString()}") }
+    }
+
+    /** Thư mục ngoài repo. */
+    private fun imageFolder(): Path =
+        Path.of(requireConfig(IMAGE_DIR)).also { if (!Files.isDirectory(it)) blocked(1, "$IMAGE_DIR không phải thư mục") }
+
+    private fun differentPhotos(photos: List<Path>): List<Path> = photos.distinctBy { Files.readAllBytes(it).contentHashCode() }
 
     /** Tạo CSV, ZIP của [rows] và chọn ở 2 ô file. Các dòng cùng mã dùng chung ảnh. */
     protected fun attachBatch(name: String, rows: List<BatchRow>, step: Int) {
@@ -264,6 +341,9 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         /** Nền, chữ, viền của ô đã nhận file. */
         val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
         const val EMPLOYEE = "Employee"
+        const val CREATE_PROFILES = "SF_TCFACE_CREATE_PROFILES"
+        private const val IMAGE_DIR = "SF_TCFACE_IMAGE_DIR"
+        private const val API_EDIT = "SF_TCFACE_API_EDIT"
         const val READY = "Ready"
         /** Vị trí ô trong bảng xem trước: dòng, User ID, họ tên, vai trò, cổng, mô tả, file ảnh, xem trước, trạng thái, lỗi. */
         const val USER_CELL = 1
@@ -274,6 +354,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         private const val DEPARTMENT = "Phòng QA"
         private const val PHONE = "0900000000"
         private const val CAPTURE_LIMIT = 15_000L
+        private const val REFUSED_WINDOW = 5_000L
         private const val VALIDATE_LIMIT = 30_000L
     }
 }

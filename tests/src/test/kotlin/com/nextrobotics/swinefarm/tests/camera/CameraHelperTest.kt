@@ -3,9 +3,14 @@ package com.nextrobotics.swinefarm.tests.camera
 import com.nextrobotics.swinefarm.api.spec.CameraActivitySpec
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
+import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
 import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
+import com.nextrobotics.swinefarm.tests.support.CameraActionSupport
 import com.nextrobotics.swinefarm.tests.support.SentCommand
 import com.nextrobotics.swinefarm.tests.support.restoreState
+import com.nextrobotics.swinefarm.tests.support.retryRestore
 import com.nextrobotics.swinefarm.tests.support.throwFailureFirst
 import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
@@ -18,6 +23,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.opentest4j.TestAbortedException
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import java.time.Instant
 
 /** Kiểm hàm hỗ trợ của Camera Management trên dữ liệu tự viết, không mở web, không gọi API. */
@@ -92,6 +99,41 @@ class CameraHelperTest {
         assertEquals(listOf("stopped"), api.sent)
     }
 
+    /** Lệnh bật quá hạn của bước kiểm rồi service mới chạy: phần dọn của TCCAM_010 phải chờ và dừng lại. */
+    @Test
+    fun aServiceStartingAfterTheLimitIsStoppedAgain() {
+        withMarkup(
+            """<table><tbody><tr><td><div><div><div>Cam 1</div><div>C1</div></div></div></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+              <td><div id="service"></div></td></tr></tbody></table>
+            <script>
+              window.sent = []
+              const button = (icon, action) => '<button onclick="press(this.id)" id="' + action + '"><svg class="lucide ' + icon + '" width="16" height="16"></svg></button>'
+              const show = running => {
+                document.body.dataset.state = running ? 'running' : 'stopped'
+                document.getElementById('service').innerHTML = '<span>PPE</span><span>' + (running ? 'Running' : 'Stopped') + '</span>' +
+                  (running ? button('lucide-refresh-cw', 'restart') + button('lucide-square', 'stop') : button('lucide-play', 'start'))
+              }
+              const press = action => { sent.push(action); setTimeout(() => show(action === 'start'), action === 'start' ? 2700 : 100) }
+              show(false)
+            </script>""",
+        ) { page ->
+            PipelineFlow().startTooSlowlyThenRestore(CameraManagementPage(page)) {
+                ApiResult(200, """{"items":[{"cameraId":"C1","pipelines":[{"service":"PPE","state":"${page.evaluate("document.body.dataset.state")}"}]}]}""")
+            }
+            assertEquals("start,stop stopped", page.evaluate("sent.join() + ' ' + document.body.dataset.state"))
+        }
+    }
+
+    /** Gọi đúng hàm bấm lệnh và trả lại mà các ca điều khiển pipeline dùng. */
+    private class PipelineFlow : CameraActionSupport() {
+        fun startTooSlowlyThenRestore(view: CameraManagementPage, cameras: () -> ApiResult) {
+            val target = PipelineTarget("C1", "PPE", setOf("PPE"))
+            val late = assertThrows<AssertionError> { command(view, target, PipelineAction.START, 2_000, "Stopped", RUNNING_LABEL, 2) }
+            assertTrue(late.message.orEmpty().startsWith("Bước 2"), late.message)
+            restorePipeline(view, target, STOPPED, "Stopped", 7, cameras) {}
+        }
+    }
+
     @Test
     fun restoresOnlyWhenTheStateDiffers() {
         val same = FakeState("running")
@@ -111,10 +153,33 @@ class CameraHelperTest {
         val silent = FakeState(null)
         assertAll(
             { assertTrue("chưa có kết quả" in stuck.restore(wanted = "stopped", last = "running").orEmpty(), "lệnh cuối còn treo") },
-            { assertTrue("API chưa về running" in ignored.restore(wanted = "running", last = null).orEmpty(), "lệnh trả lại không có tác dụng") },
+            { assertTrue("chưa về running" in ignored.restore(wanted = "running", last = null).orEmpty(), "lệnh trả lại không có tác dụng") },
             { assertTrue("chưa đọc được" in silent.restore(wanted = "running", last = null).orEmpty(), "không gửi lệnh khi chưa biết trạng thái") },
             { assertEquals(emptyList<String>(), stuck.sent + silent.sent) },
         )
+    }
+
+    /** Ảnh của lần mở hộp vẽ đầu tiên không tải kịp: vẫn phải đọc lại và kéo vùng về. */
+    @Test
+    fun aFailedReadDoesNotStopTheRestore() {
+        val slowPhoto = FakeState(UNREADABLE, "moved")
+        val broken = FakeState(UNREADABLE)
+        assertAll(
+            { assertNull(slowPhoto.restore(wanted = "original", last = "moved")) },
+            { assertEquals(listOf("original"), slowPhoto.sent) },
+            { assertEquals("chưa đọc được trạng thái: ảnh chưa tải xong", broken.restore(wanted = "original", last = "moved")) },
+            { assertEquals(emptyList<String>(), broken.sent) },
+        )
+    }
+
+    @Test
+    fun repeatsARestoreUntilItSucceeds() {
+        var runs = 0
+        retryRestore(3, LOG) { if (++runs < 3) throw AssertionError("lần $runs") }
+        assertEquals(3, runs)
+        retryRestore(3, LOG) { runs++ }
+        assertEquals(4, runs, "xong từ lần đầu thì không làm lại")
+        assertEquals("lần 3", assertThrows<AssertionError> { runs = 0; retryRestore(3, LOG) { throw AssertionError("lần ${++runs}") } }.message)
     }
 
     /** API giả: mỗi lần đọc trả giá trị kế tiếp của [states], hết thì giữ giá trị cuối. Mỗi giây chờ tương ứng một lần đọc. */
@@ -124,11 +189,19 @@ class CameraHelperTest {
 
         fun restore(wanted: String, last: String?): String? = restoreState(
             SentCommand(wanted, 5_000), last?.let { SentCommand(it, 5_000) },
-            read = { if (pending.size > 1) pending.removeFirst() else pending.first() },
+            read = {
+                val state = if (pending.size > 1) pending.removeFirst() else pending.first()
+                if (state == UNREADABLE) throw AssertionError("ảnh chưa tải xong") else state
+            },
             poll = { limit, reached -> (0 until limit / 1000).any { reached() } },
         ) {
             sent += wanted
             if (obeys) { pending.clear(); pending += wanted }
         }
+    }
+
+    private companion object {
+        const val UNREADABLE = "đọc lỗi"
+        val LOG: Logger = LoggerFactory.getLogger(CameraHelperTest::class.java)
     }
 }

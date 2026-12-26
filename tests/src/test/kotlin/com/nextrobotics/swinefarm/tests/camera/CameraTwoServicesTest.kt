@@ -16,6 +16,7 @@ import com.nextrobotics.swinefarm.pages.face.DrawnZone
 import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage
+import com.nextrobotics.swinefarm.tests.support.retryRestore
 import com.nextrobotics.swinefarm.tests.support.settled
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -188,7 +189,10 @@ class CameraTwoServicesTest : CameraFlowSupport() {
             }
         }
         onTeardown("vùng PPE của $TWO_SERVICES") {
-            putBack(management, PPE_ZONE, OLD_ZONE, OPEN_LIMIT, 2, ::saved) { redraw(camera, after, before, OLD_ZONE) }
+            // Ảnh có thể tới chậm ở bất kỳ lần mở hộp nào. Mỗi lần làm lại đều đọc vùng đang lưu trước khi kéo.
+            retryRestore(RESTORE_TIMES, log) {
+                putBack(management, PPE_ZONE, OLD_ZONE, OPEN_LIMIT, 2, ::saved) { redraw(camera, after, before, OLD_ZONE) }
+            }
         }
         redraw(camera, before, after, MOVED_ZONE)
         assertEquals(MOVED_ZONE, saved(), "Bước 2: vùng PPE mới đã lưu")
@@ -321,6 +325,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         const val CORNER_SHIFT = 40.0
         const val TOLERANCE = 3.0
         const val ZONE_STILL = 1_000L
+        const val RESTORE_TIMES = 3
         const val OLD_ZONE = "vùng ban đầu"
         const val MOVED_ZONE = "vùng đã sửa"
         const val FRAME_ADVANCES = 2

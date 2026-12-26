@@ -2,7 +2,7 @@
 
 Ngày: 25/12/2026 · Mốc TC: 21:38 · Dòng sheet: 107–121 (TCNAV_NNN ở dòng NNN + 106)
 
-Nhánh `sua/tcnav-tc2138` từ `integration/automation` `6f9678d`. Code `d57c9c1`, `b3ea756`, `b17f1fc`, `cee630e`, `ddb7fcf`, sửa sau review lượt 1 ở `0a82a2a`, `bc164f5`, `3b75e40`. Chưa chạy trên web, chờ review lượt 2, chưa tích hợp.
+Nhánh `sua/tcnav-tc2138` từ `integration/automation` `6f9678d`. Code `d57c9c1`, `b3ea756`, `b17f1fc`, `cee630e`, `ddb7fcf`, sửa sau review lượt 1 ở `0a82a2a`, `bc164f5`, `3b75e40`. Review lượt 2 Đạt, đã gộp vào `integration/automation` ở `e742f41`. R6 đến R9 của lượt 2 sửa trên `sua/tccam-tc2138` ở `b059227`. Chưa chạy trên web.
 
 ## Testcase
 
@@ -46,12 +46,13 @@ Ba ca 004, 006, 009 đổi thêm DisplayName cho khớp kịch bản mới.
 | `DeleteTarget(pathKey, id, known, marks, listQuery)` | Bản ghi thử. `known` là response của API đã biết chắc đúng loại, `marks` là giá trị riêng ngoài mã (tên và IP camera, email, biển số), `listQuery` là tham số để danh sách trả đủ bản ghi |
 | `DeleteRequest(who, token, target)` | Một lệnh. Nhiều loại bản ghi với một token, hay một bản ghi với nhiều token đều được |
 | `RefusedDeletes.expectedCodes(step, key, count)` | Đọc mã từ chối từ cấu hình. Thiếu, sai số lượng, có mã ngoài 403, 404, 405 thì Blocked |
-| `RefusedDeletes.prepare(step, origin, disposableKey, readToken, requests, expected)` | Kiểm khóa cho phép, dạng đường dẫn, rồi GET để chứng minh đường dẫn. Thiếu điều kiện nào thì Blocked nêu tên khóa |
+| `RefusedDeletes.prepare(step, origin, disposableKey, readToken, requests, expected)` | Kiểm máy đích trùng `SF_CAM_QA_ORIGIN` và `SF_URL`, khóa cho phép, dạng đường dẫn, hai loại không chung đường dẫn, rồi GET để chứng minh đường dẫn. Thiếu điều kiện nào thì Blocked nêu tên khóa |
+| `SharedCameras.deleteTarget(step, idKey, pathKey, cameras)` | Dựng `DeleteTarget` cho camera. Camera phải có tên và IP trong API, không khai ở khóa camera của ca khác |
 | `sendAll()` | Gửi lần lượt, dừng ở mã đầu tiên ngoài nhóm từ chối, rồi so với mã đã khai |
 
 `sendAll()` chỉ gọi được trên kết quả của `prepare`. Ca đã ghi sẵn 403 trong Expected thì truyền `listOf(403)`, không cần `expectedCodes`. `origin` lấy từ `qaOrigin()`.
 
-Đường dẫn được chấp nhận khi GET phần trước `/{id}` trả 200 và danh sách có đúng bản ghi thử, hoặc GET chính bản ghi trả 200 và đúng bản ghi đó. "Đúng bản ghi" là cùng trường chứa mã như ở `known` và có đủ `marks`, chỉ xét cấp ngoài cùng. Nhờ vậy event có nhắc mã camera, hay hai loại trùng mã số, không được tính là bằng chứng.
+Đường dẫn được chấp nhận khi GET phần trước `/{id}` trả 200 và danh sách có đúng bản ghi thử, hoặc GET chính bản ghi trả 200 và đúng bản ghi đó. "Đúng bản ghi" là cùng trường chứa mã như ở `known` và có đủ `marks`, chỉ xét cấp ngoài cùng. Dòng có trường `id` khác `id` của bản ghi thử thì không tính. Nhờ vậy event có nhắc mã camera, hay hai loại trùng mã số, không được tính là bằng chứng.
 
 ## Lệnh chạy
 
@@ -72,7 +73,8 @@ gradlew.bat :tests:test --tests "*DeleteControlsMarkupTest"
 | 013 | `SF_TCNAV_DELETE_*_ID`, `SF_TCNAV_API_DELETE_*` | Mã và đường dẫn DELETE của camera, tài khoản, hồ sơ khuôn mặt, hồ sơ xe, event |
 | 013 | `SF_TCNAV_DELETE_STATUS` | Mã từ chối của 5 request, mỗi mã là 403, 404 hoặc 405 |
 | 013 | `SF_TCNAV_DELETE_DISPOSABLE`, `SF_CAM_QA_ORIGIN` | Dev xác nhận bản ghi thử bỏ được, đúng máy QA |
-| 013 | `SF_TCFACE_PROFILE_FIELDS`, `SF_CAM_NEXT_PAGE_EN` | Tên trường User ID trong API hồ sơ, nút trang sau khi camera không ở trang đầu |
+| 013 | `SF_TCFACE_PROFILE_FIELDS` | Đủ 11 tên trường của API hồ sơ khuôn mặt, cách nhau bằng dấu `\|`, theo thứ tự: User ID, họ tên, vai trò, cổng, phòng ban, điện thoại, mô tả, hiệu lực từ, hiệu lực đến, trạng thái, cập nhật. Thiếu một tên thì cả bước 3 Blocked |
+| 013 | `SF_CAM_NEXT_PAGE_EN` | Nút trang sau, cần khi camera không ở trang đầu |
 | 015 | `SF_TEST_EDGE_SERVICE_NAME`, `SF_TEST_EDGE_CONTAINER_NAME` và 3 khóa `SF_EDGE_*` | Dịch vụ nhóm Hạ tầng hoặc Ứng dụng |
 
 Thiếu khóa của bước 3 thì TCNAV_013 vẫn chạy đủ bước 1, 2 trên 6 trang và Fail nếu thấy điều khiển xóa.
@@ -136,6 +138,10 @@ Chưa chạy web nên chưa có lệch mới được xác nhận. Điểm có k
 | R3 | Sửa | `0a82a2a`. Dừng ở mã đầu tiên ngoài 403, 404, 405 |
 | R4 | Sửa | `3b75e40`. Nhãn trong hộp không được tính là câu nêu hậu quả. So nguyên văn khi Q100 có câu trả lời |
 | R5 | Sửa | `0a82a2a`. `RecordPath` dùng chung cho hai client |
+| R6 | Sửa | `b059227`. Dòng có trường `id` khác bản ghi thử không còn là bằng chứng, hai loại chung đường dẫn thì Blocked, camera thiếu tên hoặc IP thì Blocked. Thêm bài offline |
+| R7 | Sửa | `b059227`. `faceTarget` tìm trên mọi trang, ưu tiên trường `id`. Không có trường `id` thì phải duy nhất |
+| R8 | Sửa | `b059227`. `prepare` tự chặn khi máy đích khác `SF_CAM_QA_ORIGIN` hoặc `SF_URL`. Thêm bài offline |
+| R9 | Sửa | Bảng khóa ghi đủ 11 tên trường của `SF_TCFACE_PROFILE_FIELDS` |
 
 ## Khi gộp
 

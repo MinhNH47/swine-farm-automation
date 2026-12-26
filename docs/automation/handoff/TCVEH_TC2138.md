@@ -1,6 +1,6 @@
 # TCVEH_TC2138 — Vehicle Access Control theo Testcases 21:38 ngày 25/12/2026
 
-Ngày: 27/12/2026 · Mốc TC: 21:38 · Dòng sheet: 434–495 (TCVEH_NNN ở dòng NNN + 433)
+Ngày: 27/12/2026 · Mốc TC: 21:38 · Dòng sheet: 435–496 (TCVEH_NNN ở dòng NNN + 434)
 
 Nhánh `fix/tcveh-tc25` từ `integration/automation` `14eb3e2`, đã gộp `ba17d1e` ở `a6438a9`. Chưa chạy trên web, chờ review, chưa tích hợp.
 

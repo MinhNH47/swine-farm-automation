@@ -30,6 +30,22 @@ Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là
 
 TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TCUSER_019 cũ (hộp xác nhận xóa) và 020 cũ (xóa người dùng) đã bỏ khỏi Testcases. 019 hiện tại kiểm web không có chức năng khóa, xóa tài khoản, 020 hiện tại kiểm đổi mật khẩu làm hết phiên cũ. 030, 031 cũ (điện thoại) đã bỏ.
 
+## Mã TCFACE đổi ngày 25/12/2026
+
+TCFACE chưa chạy trên web nên chưa có kết quả nào để chuyển. Bảy mã sau mang nghĩa mới, kết quả ghi theo bản sheet trước không gán cho mã hiện tại:
+
+| TC_ID | Kịch bản cũ, đã bỏ khỏi Testcases | Kịch bản hiện tại |
+|---|---|---|
+| TCFACE_016 | Tìm theo người, camera, cổng, lọc trạng thái | Nhãn trạng thái chỉ có Approved, Denied, Unknown |
+| TCFACE_017 | Lọc ngày, lọc camera, phân trang | Phân trang 50 dòng |
+| TCFACE_019 | Export nhật ký | Operator xử lý lượt Unknown ở chi tiết event |
+| TCFACE_028 | Trùng User ID, hộp ghi đè | Ảnh không đạt bị chặn lưu |
+| TCFACE_043 | Export hồ sơ | Khóa và kích hoạt lại hồ sơ |
+| TCFACE_045 | FaceID trên Android | Đổi họ tên và ảnh, lượt cũ giữ nguyên |
+| TCFACE_046 | FaceID trên iOS | Chưa vẽ vùng thì nhận diện toàn khung hình |
+
+28 ca khác đổi Steps, Data input hoặc Expected, xem [bàn giao](../handoff/TCFACE_TC2138.md).
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

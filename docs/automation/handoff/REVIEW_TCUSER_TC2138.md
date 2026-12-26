@@ -1,4 +1,6 @@
 # Review TCUSER_TC2138
+Lượt 2: `cbdde69` · Ngày: 26/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline, xem [Lượt 2](#lượt-2)
+
 Lượt 1: code `135b4e8`, bàn giao `a41246c` (nền `6f9678d`) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
 TC lấy từ `tc/TCUSER.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA. Có 2 lỗi mức Cao (TCUSER_020 và 028 có thể Pass sai), 3 lỗi Trung bình, 5 lỗi Thấp. 8 file chép từ `3ee0efc` và phần trả quyền của 026–029 không có lỗi.
@@ -73,3 +75,74 @@ Khóa `SF_TCUSER_EN_PERMISSIONS` đổi từ 6 sang 11 giá trị, cần điền
 
 - TCUSER_013: Q117 đang chờ. Đề xuất dùng một tài khoản Operator riêng làm email trùng, khi đó tác hại của R5 cũng nhỏ hơn.
 - TCUSER_020, 021 (câu hỏi mới): Pre-condition yêu cầu đã đổi mật khẩu khởi tạo, nhưng web không mở màn đổi thì ca đang chạy tiếp bằng mật khẩu khởi tạo và có thể Pass. Đề xuất giữ cách này vì ý chính của hai ca là hết phiên và đổi nhóm, còn lỗi không đòi đổi mật khẩu đã Fail ở 006, 016, 018.
+
+## Lượt 2
+
+Code `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`, bàn giao `cbdde69`, nền đã gộp `integration/automation` `4356d5c` ở `d28519b`. Kết luận: **Đạt**. R1–R10 đã hết. Có 4 lỗi mới, đều mức Thấp và **không chặn gộp**. Vẫn chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 23 lớp offline | 133/133 Pass, 0 Skip |
+| Dry-run TCUSER, gồm `manual` | 29 ca, 29 mã, không trùng |
+| Dry-run toàn dự án | 611 bài, 478 TC_ID, không trùng mã |
+| `git diff --check` trên `4356d5c..cbdde69` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+R2, R4 và các phép thử ở mục dưới chạy trên bản clone tạm bằng trang HTML tự viết. Các mục còn lại kết luận từ đọc code và bài offline của phiên viết.
+
+### R1–R10
+
+| Mã | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| R1 | Đã hết | Bước 6 của 020 dùng `enterWith`, chỉ đạt khi có sidebar. Còn R12 về cách phân loại |
+| R2 | Đã hết | Chạy lại trang giả của lượt 1 (nút bật sau 1,5 giây): nay Fail với "nút thêm camera phải bị khóa khi trang đã tải xong" |
+| R3 | Đã hết | So với mọi khóa `SF_*_USER` đã khai, trùng thì Blocked trước khi gửi |
+| R4 | Đã hết | Chạy lại với ô mật khẩu bị khóa: thông báo và stack trace không còn giá trị đã điền, không kèm lỗi gốc |
+| R5 | Đã hết | Phần VI của 013, 015 kiểm API và cờ `stopped` trước khi bấm. Còn R11 ở các lần thử trong cùng một bước |
+| R6 | Đã hết | Mốc 5 giây lấy ngay trước khi bấm lưu |
+| R7 | Đã hết | Không nhận được 403, kể cả mất kết nối, thì ghi mã camera vào log và `camera-to-remove.ready` |
+| R8 | Đã hết | Dừng ở mã đầu tiên ngoài 403, 404, 405, nhờ dev mở khóa và chỉ nêu tên khóa cấu hình |
+| R9 | Đã hết | `createByApi` cần `SF_TCUSER_CREATE_ACCOUNTS` |
+| R10 | Đã hết | Thông báo không in nội dung ô tìm |
+
+### Lỗi mới, không chặn gộp
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R11 | Thấp | Luồng | `AccountTestSupport.kt:49`, `103`; `AccountChecks.kt:28` | "Web đã nhận" chỉ được xét bằng việc hộp đã đóng, đọc khoảng 1 giây sau khi request có phản hồi. Web lưu xong nhưng đóng hộp muộn hơn thì `stopped` vẫn là false và các giá trị sai tiếp theo vẫn được bấm. Ca vẫn Fail, nhưng 014 có thể để lại tới 5 tài khoản vì mỗi giá trị là một email khác | Hộp chưa đóng lúc kiểm: 3 lần thử đều bấm | Tính là đã nhận khi request ghi trả 2xx hoặc chưa có phản hồi, không chỉ khi hộp đóng |
+| R12 | Thấp | Logic | `UserLifecycleTest.kt:176`, `AccountTestSupport.kt:181-189` | Trang trắng và trang lỗi ra Blocked với lý do "chưa có màn đổi mật khẩu khởi tạo". Expected 6 là đăng nhập thành công nên hai trường hợp này phải là Fail. Blocked không làm ca Pass sai, nhưng người đọc sẽ chờ dev thay vì báo lỗi web. Đề xuất ở R1 lượt 1 chưa tách trường hợp này. 006, 016, 018, 021 dùng chung cách phân loại | Sau đăng nhập web ra trang trắng hoặc trang 500 | Màn có ô mật khẩu thì Blocked, không có ô nào thì Fail |
+| R13 | Thấp | Logic | `LockedAddButton.kt:21` | Bước bấm thử chỉ nhận hộp theo tiêu đề đã biết của hộp thêm camera. Hàm cũ của TCROLE còn kiểm `view.dialogOpen()`. Nút chỉ có con trỏ `not-allowed` mà mở hộp mang tiêu đề khác thì vẫn đạt | Trang giả có `cursor: not-allowed`, bấm vào mở hộp "New camera": đạt | Thêm `view.dialogOpen()` vào điều kiện |
+| R14 | Thấp | Trình bày | `UserCreateTest.kt:31`, `AccountTestSupport.kt:64` | Thiếu `SF_TCUSER_DUPLICATE_USER` thì ca dừng với "Bỏ qua: thiếu biến cấu hình SF_TCUSER_DUPLICATE_USER", không có chữ "Blocked: Bước 1" như bàn giao ghi. Tên khóa nêu đúng | Bỏ trống khóa rồi chạy 013 | Dùng `blocked(1, ...)` khi thiếu khóa, hoặc sửa chữ trong bàn giao thành Skip |
+
+### Các điểm được giao xem kỹ
+
+**`WrongDataAttempts`.** Không bỏ qua lần thử nào mà không báo: `stopped` chỉ thành true khi lần bấm đó đã Fail. Lỗi gốc của lần bấm được giữ nguyên. Trường hợp hộp đóng chậm là R11.
+
+**`addLocked`.** Nút trông như khóa nhưng bấm được vẫn bị bắt ở bước bấm thử: con trỏ `not-allowed` đặt chung trên `body` và nút mở được hộp thì Fail. Giới hạn còn lại:
+- Nút có kiểu khóa mà hộp mở chậm hơn 1,5 giây, hoặc có tiêu đề khác (R13), thì không bắt được.
+- Nút tự bật lại sau hơn 2,5 giây thì riêng hàm này không thấy. TCUSER_028 đã chờ mọi request `/api/` có phản hồi trước đó, nơi gọi khác cũng phải chờ như vậy.
+- Nút chỉ làm mờ, không có dấu hiệu khóa nào khác thì Fail dù bấm không mở hộp.
+
+**`loginKeyOf`, `EnvConfig.declaredKeys`.** Chỉ trả tên khóa. Thông báo của `dedicatedOperator` cũng chỉ nêu tên khóa. Đã thử với giá trị giả, không thấy giá trị trong kết quả.
+
+**TCUSER_013.** Vẫn đúng ý TC: email của một tài khoản đang có, bản viết HOA và bản có khoảng trắng đầu, API còn đúng một tài khoản. Khác TC ở chỗ dùng tài khoản riêng thay cho Username Operator, chờ Q117. Khóa trùng tài khoản khác hoặc sai nhóm thì Blocked.
+
+### Chuyển cho phiên TCROLE
+
+- `PermissionMatrix`, `PermissionChangeTest`: không có lỗi mới.
+- `LockedAddButton`: R13. Khi thay `RoleTestSupport.assertAddLocked`, gọi sau khi request tải trang đã có phản hồi. Expected bước 7 của ca bật quyền Xử lý sự kiện cho Operator chỉ ghi "Nút hiện nhưng không mở hộp thêm camera", còn hàm này đòi thêm dấu hiệu khóa, nên web khóa bằng cách khác sẽ ra Fail.
+
+### Khi gộp
+
+Gộp thử lần lượt `sua/tccam-tc2138` (fbd106b), `sua/tccpb-tc2138` (f3958da), `sua/tcevt-tc2138` (3d1f2b7) vào `cbdde69` trên bản clone: biên dịch được, 204/204 bài offline của cây gộp Pass. `RefusedDeletes.kt` tự gộp, có cả `isRefusal` và phép kiểm máy đích của TCCAM.
+
+| Nhánh | Xung đột với `cbdde69` |
+| --- | --- |
+| `integration/automation` (4356d5c), `fix/tcveh-tc25` | Không. `fix/tcveh-tc25` chưa biên dịch thử |
+| `sua/tccam-tc2138` | `TRANG_THAI.md` |
+| `sua/tccpb-tc2138` | `PLAYBOOK.md`, `TRANG_THAI.md`, `RESULT_MAPPING.md` |
+| `sua/tcevt-tc2138` | `PLAYBOOK.md`, `TONG_HOP_AUTOMATION.md` |
+| `tcppe` | Như lượt 1, chưa biên dịch thử |

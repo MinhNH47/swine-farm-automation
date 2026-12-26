@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.pages.user
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
@@ -14,6 +15,8 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
 
     data class GroupOption(val text: String, val checked: Boolean)
     data class FieldStyle(val background: CssColor.Rgba, val border: CssColor.Rgba)
+
+    fun isOpen(): Boolean = dialog().isVisible
 
     fun title(): String = dialog().getByRole(AriaRole.HEADING).innerText().trim()
 
@@ -35,7 +38,16 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
         if (field == Field.GROUP) it.innerText().trim() else it.inputValue()
     }
 
-    fun fill(field: Field, value: String) = control(field).fill(value)
+    fun fill(field: Field, value: String) =
+        if (field == Field.PASSWORD) fillPassword(value) else control(field).fill(value)
+
+    /** Lỗi của Playwright được thay bằng thông báo không kèm giá trị: log thao tác `fill` có thể chứa mật khẩu. */
+    private fun fillPassword(value: String) =
+        try {
+            control(Field.PASSWORD).fill(value)
+        } catch (_: PlaywrightException) {
+            throw IllegalStateException("Không điền được ô mật khẩu của hộp người dùng")
+        }
 
     /** Dòng gợi ý hoặc lỗi dưới ô; rỗng khi không có. */
     fun note(field: Field): String = noteLocator(field).takeIf { it.isVisible }?.innerText()?.trim().orEmpty()
@@ -48,10 +60,15 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
 
     fun passwordType(): String? = control(Field.PASSWORD).getAttribute("type")
 
+    fun passwordLength(): Int = value(Field.PASSWORD).length
+
     fun passwordInputCount(): Int = dialog().locator("input[type=password]").count()
 
     /** Nút nằm cạnh ô mật khẩu (nút hiện mật khẩu). */
     fun hasPasswordReveal(): Boolean = fieldBlock(Field.PASSWORD).locator("button, svg").first().isVisible
+
+    /** Nút xóa, công tắc hoặc lựa chọn khóa tài khoản trong hộp; rỗng khi không có. */
+    fun removalControls(): List<String> = RemovalControls.within(dialog())
 
     fun inputCount(): Int = dialog().locator("input:visible, textarea:visible, select:visible").count()
 

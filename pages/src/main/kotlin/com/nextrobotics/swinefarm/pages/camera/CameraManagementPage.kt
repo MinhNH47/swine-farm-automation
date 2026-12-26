@@ -409,6 +409,11 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun addStyle(): ButtonStyle = style(addButton())
 
+    /** Nút thêm bị khóa bằng `disabled`, `aria-disabled` hoặc bằng kiểu hiển thị không cho bấm. */
+    fun addLocked(): Boolean = addButton().let { button ->
+        !button.isEnabled || button.evaluate("b => { const s = getComputedStyle(b); return s.cursor === 'not-allowed' || s.pointerEvents === 'none' }") == true
+    }
+
     private fun addButton(): Locator =
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(Pattern.compile("^(Add|Add Camera)$", Pattern.CASE_INSENSITIVE)))
             .or(page.locator("button:has(svg.lucide-plus)").and(page.getByRole(AriaRole.BUTTON)))

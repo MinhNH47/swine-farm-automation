@@ -32,7 +32,9 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     /** [allowed] null khi ô là nhãn chữ [text] (quyền quản lý người dùng). */
     data class Cell(val allowed: Boolean?, val text: String)
-    data class PermissionRow(val name: String, val description: String, val descriptionColor: CssColor.Rgba, val cells: List<Cell>)
+
+    /** [description] rỗng khi dòng không có mô tả. */
+    data class PermissionRow(val name: String, val description: String, val cells: List<Cell>)
     data class Switch(val name: String, val on: Boolean, val color: CssColor.Rgba)
     data class Choice(val text: String, val selected: Boolean, val background: CssColor.Rgba)
 
@@ -66,6 +68,9 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     fun clickCardAction(group: Int) = cardAction(group).click()
 
+    /** Bấm bằng chuột kể cả khi nút ở thẻ đang khóa. */
+    fun pressCardAction(group: Int) = cardAction(group).click(PRESS_LOCKED)
+
     // ── Bảng quyền ────────────────────────────────────────────────────────────
 
     fun matrixBox(): BoundingBox? = boxOf(matrix())
@@ -85,7 +90,7 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
         val cells = row.locator("td").all()
         val label = cells.first().locator("> div")
         PermissionRow(
-            label.first().innerText().trim(), label.last().innerText().trim(), colorOf(label.last(), "color"),
+            label.first().innerText().trim(), if (label.count() > 1) label.last().innerText().trim() else "",
             cells.drop(1).map { cell ->
                 val allowed = when {
                     cell.locator(ALLOWED).isVisible -> true
@@ -101,8 +106,10 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     fun deniedColor(): CssColor.Rgba = colorOf(matrix().locator("tbody $DENIED").first(), "color")
 
-    fun clickColumnIcon(group: Int) =
-        matrix().getByRole(AriaRole.COLUMNHEADER).nth(group + 1).locator("button").click()
+    fun clickColumnIcon(group: Int) = columnHeader(group).locator("button").click()
+
+    /** Bấm bằng chuột vào icon khóa hoặc icon bút ở đầu cột, kể cả khi icon không bấm được. */
+    fun pressColumnIcon(group: Int) = columnHeader(group).locator("svg").click(PRESS_LOCKED)
 
     // ── Hộp chỉnh sửa quyền ───────────────────────────────────────────────────
 
@@ -110,7 +117,9 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     fun dialogSubtitle(): String = dialog().getByRole(AriaRole.HEADING).locator("xpath=following-sibling::p[1]").innerText().trim()
 
-    fun hasCloseButton(): Boolean = dialog().locator("button:has(svg.lucide-x)").isVisible
+    fun hasCloseButton(): Boolean = closeButton().isVisible
+
+    fun closeDialog() = closeButton().click()
 
     fun dialogOpen(): Boolean = dialog().isVisible
 
@@ -135,6 +144,9 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
         Choice(it.innerText().trim(), it.locator("input").isChecked, colorOf(it, "background-color"))
     }
 
+    /** Bấm bằng chuột vào lựa chọn thứ [index], kể cả khi lựa chọn đang khóa. */
+    fun pressUserChoice(index: Int) = userManagement().locator("label").nth(index).click(PRESS_LOCKED)
+
     fun userManagementTexts(): List<String> =
         userManagement().locator("xpath=..").locator("> p").allInnerTexts().map(String::trim)
 
@@ -152,7 +164,11 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
 
     private fun matrix(): Locator = levelsLine().locator("xpath=../following-sibling::div[1]")
 
+    private fun columnHeader(group: Int): Locator = matrix().getByRole(AriaRole.COLUMNHEADER).nth(group + 1)
+
     private fun dialog(): Locator = page.locator("[role=dialog][aria-modal=true]:visible").first()
+
+    private fun closeButton(): Locator = dialog().locator("button:has(svg.lucide-x)")
 
     private fun userManagement(): Locator = dialog().getByRole(AriaRole.RADIOGROUP)
 
@@ -167,6 +183,7 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
     companion object {
         /** Thứ tự thẻ nhóm và cột của bảng quyền. */
         val GROUPS_EN = listOf("System Admin", "Farm Manager", "Pigpro", "Operator")
+        private val PRESS_LOCKED = Locator.ClickOptions().setForce(true)
         private const val ALLOWED = "svg.lucide-circle-check-big"
         private const val DENIED = "svg.lucide-circle-x"
     }

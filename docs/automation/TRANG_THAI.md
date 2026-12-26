@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCUSER theo Testcases 21:38 trên `sua/tcuser-tc2138` từ `6f9678d`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, đủ 29 ca. Gỡ 019 cũ, sửa 001–005, 007, 011, 024, 025, viết mới 006, 008, 013–021, 026–029. Đã gộp `integration/automation` `4356d5c` ở `d28519b`, sửa R1–R10 của review lượt 1 (`b6345b4`) ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`. Build, bài offline, dry-run và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 chờ Q117: cần tài khoản Operator riêng ở `SF_TCUSER_DUPLICATE_USER`. 7 ca tạo tài khoản mà web không xóa được, 026–029 đụng quyền của cả nhóm, 008 và 019 gửi lệnh xóa, khóa: đều cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md).
+
 26/12/2026 · Gộp TCDASH theo Testcases 21:38 (`f9836eb`, review Đạt lượt 2 `5d2fc6d`) vào `integration/automation` tại `4045133`. Build, 117/117 bài offline, dry-run 585 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. TCDASH_040 chờ gộp TCVEH, sửa R15–R17 cùng lượt đó, trước khi chạy 032 trên web.
 
 26/12/2026 · Gộp TCNAV theo Testcases 21:38 (`3ee0efc`, review Đạt lượt 2 `edb8dc7`) vào `integration/automation` tại `e742f41`. Tổng 20 module, 473 TC_ID. Build, 87/87 bài offline, dry-run 555 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn 4 lỗi Thấp R6–R9 ở phần kiểm lệnh xóa dùng chung `RefusedDeletes`, sửa trước khi TCCAM và TCROLE dùng.
@@ -70,7 +72,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCINS_001–011 đã tích hợp từ `tcins` ở `9f7aceb`, theo Testcases dòng 29–39 ngày 16/12/2026. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
-- TCUSER đợt 1 có 15/31 ca tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. Còn 006, 008, 013–018, 020, 021, 026–031. [Bàn giao TCUSER](handoff/TCUSER_001_031.md)
+- TCUSER có 29 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md). Bản đợt 1 theo sheet cũ có 15/31 ca, tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. [Bàn giao đợt 1](handoff/TCUSER_001_031.md)
 
 - TCVEH có code 52/52 ca, tích hợp ngày 23/12/2026. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
 
@@ -218,6 +220,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `DashboardMobileTest`, `DashboardPage.metricLayoutFits`, `panelsFit`, `panelsOutsideViewport`, `chartLabelsFit`, `pigTooltip`, `LiveRow.fits`, `MOBILE_TIME_VI`, `TEXT_FITS`, tham số `touch` của `clickLiveDetails`, `clickLiveRow`, `trendPoint`, `chartTooltip`, `mobile` của `openDashboard` (xóa 26/12/2026) | — | Sheet bỏ 4 ca mobile TCDASH_037–040 cũ. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
 | `DashboardPage.cardValues`, `cameraTotal`, `documentStart`, `reloadOverview`, `pigYTicks`, `trendLineCount`, `DashboardSpec.Totals`, `totals`, `cameraHealth`, `pigHistory` (xóa 26/12/2026) | — | Thay bằng `metrics` theo nhãn ô, `BasePage.documentIdentity`, `yTicks(panel)` và `DashboardSpec.valuesAt` |
 | `CameraWizardPage.deleteCreatedCamera`, `DELETE`, `DELETE_CONFIRM`, `CameraListSpec.containsFixture`, khóa `SF_DASH_PPE_EN`, `SF_DASH_CRITICAL_6M_EN` (xóa 26/12/2026) | — | Web không có thao tác xóa camera. TCDASH_033 chờ dev gỡ camera qua tệp checkpoint |
+| `UserManagementPage.Action.DELETE`, `pressEscape`, `UserDialogTest.assertKept`, 6 dòng quyền viết cứng trong `PermissionGroupsTest`, `PermissionRow.descriptionColor`, khóa `SF_TCUSER_EN_LOCKED`, `SF_TCUSER_VI_ADMIN_USERS` (xóa 26/12/2026) | — | Web không còn chức năng xóa, khóa tài khoản và bảng quyền đổi sang 11 chức năng. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

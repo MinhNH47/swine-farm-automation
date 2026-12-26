@@ -135,8 +135,6 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
     fun clickAction(email: String, action: Action) =
         actionButton(email, action).click(Locator.ClickOptions().setForce(true))
 
-    fun pressEscape() = page.keyboard().press("Escape")
-
     fun contentText(): String = content().innerText()
 
     // ── Locator ───────────────────────────────────────────────────────────────

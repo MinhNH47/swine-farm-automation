@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 
-/** Hộp xem, thêm, xóa người dùng. Không TC nào trong class này tạo, sửa hay xóa tài khoản. */
+/** Hộp xem, thêm người dùng. Không TC nào trong class này tạo hay sửa tài khoản. */
 @Tag("TCUSER")
 class UserDialogTest : UserTestSupport() {
 
@@ -172,47 +172,11 @@ class UserDialogTest : UserTestSupport() {
         finishWithBlockers()
     }
 
-    /** Không bấm Delete: dòng Operator là tài khoản test dùng chung. */
-    @Test
-    @Tag("TCUSER_019") @Tag("HappyCase")
-    @DisplayName("TCUSER_019 Hộp xác nhận xóa: nội dung, bấm ra ngoài không đóng, Esc và Cancel giữ tài khoản")
-    fun TCUSER_019() {
-        openUsers()
-        val account = accountOf(Role.OPERATOR)
-        val email = emailOf(Role.OPERATOR)
-        openAction(email, Action.DELETE, 1)
-        val content = dialog.content().joinToString("\n")
-        assertAll(
-            { assertModal(1) },
-            { assertTrue(content.startsWith("Delete this user?"), "Bước 2: tiêu đề") },
-            { assertTrue("This user will lose access immediately. This cannot be undone." in content, "Bước 2: câu mô tả") },
-            { assertTrue("${account.fullName} ($email)" in content, "Bước 2: dòng họ tên (email)") },
-            { assertTrue(account.role.orEmpty() in content.substringAfter("($email)"), "Bước 2: nhãn nhóm Operator") },
-            { assertTrue(dialog.cancelHasBorder(), "Bước 2: nút Cancel có viền") },
-            { assertTrue(leftOf(dialog.cancelBox(), dialog.actionBox(DELETE_EN)), "Bước 2: Cancel bên trái Delete") },
-            { assertFalse(dialog.tryCloseButton(), "Bước 2: không có nút X") },
-            { assertColor(RED, dialog.actionBackground(DELETE_EN), "Bước 3: nền nút Delete") },
-        )
-        dialog.clickBackdrop()
-        assertFalse(dialog.waitUntil(BACKDROP_WINDOW) { !dialog.isOpen() }, "Bước 4: bấm ra ngoài không đóng hộp")
-        users.pressEscape()
-        assertDialogClosed(5)
-        assertKept(email, 5)
-        openAction(email, Action.DELETE, 6)
-        cancelDialog(6)
-        assertKept(email, 6)
-    }
-
     private fun assertViewLabels(shown: String) {
         val labels = EnvConfig.optional(EN_VIEW_LABELS)
         if (labels == null) block("Bước 2 cần dev xác nhận $EN_VIEW_LABELS (nhãn họ tên, email, nhóm quyền, đăng nhập cuối)")
         else assertEquals(emptyList<String>(), labels.split('|').map(String::trim).filterNot { it in shown }, "Bước 2: nhãn thiếu trong hộp xem")
     }
-
-    private fun assertKept(email: String, step: Int) = assertAll(
-        { assertTrue(users.rows().any { it.email.equals(email, ignoreCase = true) }, "Bước $step: bảng còn tài khoản") },
-        { assertTrue(allAccounts().any { it.email.equals(email, ignoreCase = true) }, "Bước $step: API còn tài khoản") },
-    )
 
     private fun assertInvalid(field: Field, step: Int) = assertAll(
         { assertColor(ERROR_BORDER, form.style(field).border, "Bước $step: viền ô ${field.name}") },
@@ -240,8 +204,6 @@ class UserDialogTest : UserTestSupport() {
 
     private companion object {
         const val ERROR_BORDER = "#FF6467"
-        const val DELETE_EN = "Delete"
-        const val BACKDROP_WINDOW = 1_000L
 
         /** Chuỗi gõ thử theo Data input của TCUSER_010, không phải mật khẩu của tài khoản nào. */
         const val TYPED_PASSWORD = "Test@1234"

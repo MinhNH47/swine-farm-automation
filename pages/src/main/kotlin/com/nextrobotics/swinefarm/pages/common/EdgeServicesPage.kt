@@ -2,9 +2,7 @@ package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
-import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
@@ -24,10 +22,7 @@ class EdgeServicesPage : BasePage() {
     fun hasRunningService(service: String): Boolean =
         row(service).getByText(RUNNING, Locator.GetByTextOptions().setExact(true)).isVisible
 
-    fun openRestartConfirmation(service: String, touch: Boolean = false) {
-        val control = serviceAction(service, RESTART_LABEL)
-        if (touch) control.tap() else control.click()
-    }
+    fun openRestartConfirmation(service: String) = serviceAction(service, RESTART_LABEL).click()
 
     fun servicesTitle(): String = page.getByText(DOCKER_SERVICES).allInnerTexts().singleOrNull().orEmpty()
     fun servicesSummary(): String = page.getByText(RUNNING_SUMMARY).allInnerTexts().singleOrNull().orEmpty()
@@ -76,24 +71,15 @@ class EdgeServicesPage : BasePage() {
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled
     fun logsVisible(service: String): Boolean = serviceAction(service, LOGS_LABEL).isVisible
-    fun openLogs(service: String, touch: Boolean = false) {
-        val control = serviceAction(service, LOGS_LABEL)
-        if (touch) control.tap() else control.click()
-    }
 
     fun drawerVisible(): Boolean = drawer().isVisible
     fun waitForLogContent(): Boolean = waitUntil(10_000) { drawerVisible() && logLines().isNotEmpty() }
     fun logsTitle(): String = drawer().getByRole(AriaRole.HEADING).innerText().trim()
-    fun logHintVisible(): Boolean = drawer().getByText(MASKING_NOTICE, Locator.GetByTextOptions().setExact(true)).isVisible
-    fun logSubtitle(container: String): Boolean =
-        drawer().getByText("$container · Latest 200 lines", Locator.GetByTextOptions().setExact(true)).isVisible
-    fun logsMonospaced(): Boolean = usesMonospace(logRegion())
     fun drawerAnchoredRight(): Boolean = drawer().evaluate("""e => {
         const b = e.getBoundingClientRect(), s = getComputedStyle(e);
         return s.position === 'fixed' && Math.abs(b.right - innerWidth) <= 2 && b.height >= innerHeight - 2;
     }""") == true
     fun drawerSlidesFromRight(): Boolean = drawer().evaluate("e => e.className.includes('slide-in-from-right')") == true
-    fun drawerBox(): BoundingBox? = boxOf(drawer())
 
     // Read individual rendered rows. A timestamp inside a message belongs to that row.
     fun logLines(): List<String> {
@@ -104,33 +90,7 @@ class EdgeServicesPage : BasePage() {
         return region.innerText().trimEnd('\r', '\n').takeIf(String::isNotEmpty)?.lines().orEmpty()
     }
 
-    fun scrollLogToBottom(): Boolean = logRegion().evaluate("""e => {
-        for (let n = e; n && n.getAttribute('role') !== 'dialog'; n = n.parentElement) {
-            if (n.scrollHeight > n.clientHeight && ['auto','scroll'].includes(getComputedStyle(n).overflowY)) {
-                n.scrollTop = n.scrollHeight;
-                return Math.abs(n.scrollHeight - n.scrollTop - n.clientHeight) <= 1;
-            }
-        }
-        return true;
-    }""") == true
-    fun downloadVisible(): Boolean = downloadButton().isVisible
-    fun logRefreshVisible(): Boolean = logRefreshButton().isVisible
-    fun refreshLogs() = logRefreshButton().click()
-    fun closeVisible(): Boolean = closeButton().isVisible
-    fun closeLogs(touch: Boolean = false) {
-        if (touch) closeButton().tap() else closeButton().click()
-    }
-
-    fun inspectLogDownload(inspect: (Int, Boolean, String) -> Unit) {
-        // Lỗi gốc của Playwright có thể kèm đường dẫn hoặc nội dung nên không đưa vào báo cáo (PB-051).
-        val files = try {
-            collectDownloads { downloadButton().click() }
-        } catch (_: PlaywrightException) {
-            error("Không đọc được tệp nhật ký")
-        }
-        val file = files.firstOrNull() ?: error("Không nhận được tệp nhật ký")
-        inspect(files.size, file.name.endsWith(".log", ignoreCase = true), file.text())
-    }
+    fun closeLogs() = closeButton().click()
 
     fun dialogWarningColors(text: String): Triple<CssColor.Rgba, CssColor.Rgba, CssColor.Rgba> {
         val warning = confirmation().getByText(text, Locator.GetByTextOptions().setExact(true))
@@ -142,15 +102,6 @@ class EdgeServicesPage : BasePage() {
     fun hasCloseIconInConfirmation(): Boolean = confirmation()
         .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^(X|Close|Đóng)$"))).isVisible
     fun confirmationInputVisible(): Boolean = confirmationInput().isVisible
-    fun confirmationInputBox(): BoundingBox? = boxOf(confirmationInput())
-    fun confirmationBox(): BoundingBox? = boxOf(confirmation())
-
-    fun scrollTableToActions(): Boolean =
-        EdgeDevicesPage.scrollHorizontally(table())
-    fun actionsInViewport(): Boolean = table().locator("thead th").last().evaluate("""e => {
-        const b = e.getBoundingClientRect();
-        return b.left >= -1 && b.right <= innerWidth + 1;
-    }""") == true
 
     private fun usesMonospace(locator: Locator): Boolean =
         locator.evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')") == true
@@ -172,8 +123,6 @@ class EdgeServicesPage : BasePage() {
     private fun confirmationInput(): Locator = confirmation().getByRole(AriaRole.TEXTBOX)
     private fun drawer(): Locator = page.getByRole(AriaRole.DIALOG, Page.GetByRoleOptions().setName(LOG_TITLE))
     private fun logRegion(): Locator = drawer().locator("div.overflow-auto.font-mono")
-    private fun downloadButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD))
-    private fun logRefreshButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(REFRESH).setExact(true))
     private fun closeButton(): Locator = drawer().locator("button").filter(Locator.FilterOptions().setHasText(CLOSE))
 
     companion object {
@@ -181,15 +130,12 @@ class EdgeServicesPage : BasePage() {
         const val RESTART = "Khởi động lại"
         private const val RUNNING = "Đang chạy"
         private const val AUTO_REFRESH = "Auto-refreshes every 10 seconds"
-        private const val MASKING_NOTICE = "Camera credentials are masked by the server."
-        private const val REFRESH = "Refresh"
         private val DOCKER_SERVICES = Pattern.compile("^Docker services$", Pattern.CASE_INSENSITIVE)
         private val RUNNING_SUMMARY = Pattern.compile("^\\d+ running(?:\\s|$)")
         private val WHITESPACE = Regex("\\s+")
         private val RESTART_LABEL = Pattern.compile("^(Restart|Khởi động lại)(\\s|$)")
         private val LOGS_LABEL = Pattern.compile("^(View logs|Xem nhật ký)(\\s|$)")
         private val LOG_TITLE = Pattern.compile("^Logs · ")
-        private val DOWNLOAD = Pattern.compile("^Download \\(\\.log\\)$")
         private val CLOSE = Pattern.compile("^Close$")
     }
 }

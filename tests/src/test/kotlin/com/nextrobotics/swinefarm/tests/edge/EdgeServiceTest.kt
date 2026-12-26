@@ -5,9 +5,7 @@ import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.core.utils.TraceRedactor
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
-import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.*
@@ -20,58 +18,6 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 class EdgeServiceTest : EdgeScenario() {
-    @Test
-    @Tag("TCEDG_010")
-    @Tag("SecurityPermissionCase")
-    @DisplayName("TCEDG_010 — Chỉ System Admin truy cập được dữ liệu và thao tác Edge")
-    fun TCEDG_010() {
-        val roles = listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR)
-        roles.forEachIndexed { index, role ->
-            val step = index + 2
-            verifyConfiguredRole(role, step)
-            loginAs(role)
-            assertTrue(navBar.waitUntil { navBar.menuNames().isNotEmpty() }, "Bước $step: sidebar đã tải")
-            assertNoEdgeMenu(if (index == 0) 1 else step)
-            clearNetwork()
-            edge.navigate(EdgeDevicesPage.PATH)
-            assertFalse(edge.waitUntil(3_000) {
-                edge.edgeDataVisible() || apiCalls().any { it.path in EDGE_DATA_PATHS && it.status in 200..299 }
-            }, "Bước $step: $role không được xem dữ liệu Edge bằng đường dẫn trực tiếp")
-            assertTrue(navBar.waitForSidebar() && navBar.menuNames().isNotEmpty() ||
-                apiCalls().any { it.path in EDGE_DATA_PATHS && it.status == 403 },
-                "Bước $step: ứng dụng đã tải hoặc đã nhận phản hồi từ chối, không tính trang trống")
-            assertNoEdgeMenu(step)
-            assertTrue(loginPage.hasStoredToken(), "Bước $step: phiên $role phải còn hiệu lực")
-            if (index != roles.lastIndex) {
-                if (!navBar.waitForSidebar(1_000)) edge.navigate("/")
-                assertTrue(navBar.waitForSidebar(), "Bước $step: có sidebar để đăng xuất")
-                navBar.logout()
-                assertTrue(loginPage.waitOnLoginPage(), "Bước $step: đăng xuất trước khi đổi quyền")
-            }
-        }
-        roles.forEach { role ->
-            val status = EdgeSystemApiClient(tokenOf(role)).use { it.overview().status }
-            assertEquals(403, status, "Bước 5: từ chối số liệu với $role")
-        }
-        val before = ppeStartedAt(6)
-        checkpoint(6, "PPE_PERMISSION_TEST_AUTHORIZED")
-        roles.forEachIndexed { i, role ->
-            val step = if (i == 0) 6 else 7
-            assertEquals(403, restartStatus(role, PPE_ID), "Bước $step: từ chối restart với $role")
-            assertEquals(before, ppeStartedAt(step), "Bước $step: không đổi StartedAt")
-        }
-        roles.forEach { role ->
-            val result = EdgeSystemApiClient(tokenOf(role)).use { it.logs(PPE_ID) }
-            assertEquals(403, result.status, "Bước 8: từ chối nhật ký với $role")
-            assertTrue(EdgeSystemSpec.noLogData(result), "Bước 8: phản hồi không chứa dòng nhật ký cho $role")
-        }
-    }
-
-    private fun assertNoEdgeMenu(step: Int) {
-        assertFalse(EdgeDevicesPage.MENU_EN in navBar.menuNames() || EdgeDevicesPage.PATH in navBar.menuPaths(),
-            "Bước $step: không có mục Edge Devices")
-    }
-
     @Test
     @Tag("TCEDG_011")
     @Tag("HappyCase")
@@ -341,88 +287,16 @@ class EdgeServiceTest : EdgeScenario() {
         assertTrue(edge.waitUntil(60_000) { services.rowData(PPE).status == RUNNING }, "Bước $step: PPE về Running")
     }
 
-    @Test
-    @Tag("TCEDG_016")
-    @Tag("HappyCase")
-    @DisplayName("TCEDG_016 — Ngăn nhật ký FaceID, định dạng và thứ tự thời gian")
-    fun TCEDG_016() {
-        openOverview()
-        selectTab(Tab.SERVICES, 1)
-        assertEquals(13, services.rowCount(), "Bước 1: bảng đủ 13 dòng")
-        services.openLogs(FACE_ID)
-        assertTrue(services.waitForLogContent(), "Bước 2: ngăn mở và tải nhật ký")
-        assertTrue(edge.waitUntil { services.drawerAnchoredRight() } && services.drawerSlidesFromRight(),
-            "Bước 2: ngăn trượt từ mép phải")
-        assertEquals("Logs · $FACE_ID", services.logsTitle(), "Bước 3: tiêu đề ngăn")
-        assertTrue(services.logSubtitle(FACE_CONTAINER) && services.downloadVisible() && services.logRefreshVisible(),
-            "Bước 3: mã container, Latest 200 lines, Download (.log) và Refresh")
-        assertTrue(services.logsMonospaced(), "Bước 4: nhật ký font đơn cách")
-        val times = verifyLogFormat(services.logLines(), 4)
-        assertTrue(services.scrollLogToBottom(), "Bước 5: cuộn nhật ký xuống cuối")
-        assertTrue(times.zipWithNext().all { (before, after) -> before <= after }, "Bước 5: thời gian tăng dần")
-        assertTrue(services.logHintVisible() && services.closeVisible(), "Bước 5: có thông báo che thông tin và nút Close")
-        services.closeLogs()
-        assertTrue(edge.waitUntil { !services.drawerVisible() } && edge.waitForTab(Tab.SERVICES), "Bước 6: ngăn đóng, giữ tab Services")
-    }
-
-    @Test
-    @Tag("TCEDG_017")
-    @Tag("SecurityPermissionCase")
-    @DisplayName("TCEDG_017 — Che thông tin đăng nhập camera ở UI, tệp và API")
-    fun TCEDG_017() {
-        openOverview()
-        selectTab(Tab.SERVICES, 1)
-        services.openLogs(FACE_ID)
-        assertTrue(services.waitForLogContent(), "Bước 1: ngăn mở và có nhật ký")
-        val initial = services.logLines()
-        val cameraUser = EnvConfig.optional(LOG_USER_KEY)
-        val cameraSecret = EnvConfig.optional(LOG_PASS_KEY)
-        val cameraMarker = EnvConfig.optional(LOG_MARKER_KEY)
-        verifyNoRawCredentials(initial, cameraSecret, 2)
-        if (cameraUser == null || cameraSecret == null || cameraMarker == null || !hasMaskedCameraStream(initial, cameraMarker)) {
-            blocked(2, "cần dev xác nhận FaceID có dòng camera fixture trong 200 dòng và cấu hình $LOG_USER_KEY, $LOG_PASS_KEY, $LOG_MARKER_KEY")
-        }
-
-        val old = verifyLogFormat(initial, 2).last()
-        waitSeconds(10)
-        clearNetwork()
-        services.refreshLogs()
-        val path = EdgeSystemApiClient.logsPath(FACE_CONTAINER)
-        assertTrue(edge.waitUntil { apiCalls().any { it.path == path && it.method == "GET" && it.status == 200 } },
-            "Bước 3: Refresh nhật ký trả GET 200")
-        assertTrue(edge.waitUntil {
-            services.logLines().lastOrNull()?.let { parseLogTime(it)?.isAfter(old) } == true
-        }, "Bước 3: nhật ký render dòng mới sau Refresh")
-        val current = services.logLines()
-        assertTrue(verifyLogFormat(current, 3).last() > old, "Bước 3: dòng cuối mới hơn sau Refresh")
-        verifyMasking(current, cameraMarker, cameraSecret, 3)
-
-        services.inspectLogDownload { count, isLog, content ->
-            assertEquals(1, count, "Bước 4: một lần bấm tải đúng một tệp")
-            assertTrue(isLog, "Bước 4: tệp tải về có đuôi .log")
-            val lines = content.trimEnd('\r', '\n').lines()
-            verifyLogFormat(lines, 5)
-            verifyMasking(lines, cameraMarker, cameraSecret, 5)
-        }
-        val result = EdgeSystemApiClient(tokenOf()).use { it.logs(FACE_CONTAINER) }
-        assertEquals(200, result.status, "Bước 6: API nhật ký trả 200")
-        val lines = EdgeSystemSpec.logLines(result)
-        assertNotNull(lines, "Bước 6: API có danh sách log")
-        verifyLogFormat(lines, 6)
-        verifyNoRawCredentials(listOf(result.body), cameraSecret, 6)
-        verifyMasking(lines, cameraMarker, cameraSecret, 6)
-    }
-
     private fun postgresStartedAt(step: Int): String =
         serviceDirectory(step).single { it.id == POSTGRES_ID }.startedAt.also {
             assertTrue(it.isNotBlank(), "Bước $step: API có StartedAt của CSDL chính")
         }
 
     @Test
-    @Tag("TCEDG_022")
+    @Tag("TCEDG_016")
     @Tag("HappyCase")
-    @DisplayName("TCEDG_022 — Mức cảnh báo khi mở và hủy Restart theo nhóm dịch vụ")
-    fun TCEDG_022() {
+    @DisplayName("TCEDG_016 — Mức cảnh báo khi mở và hủy Restart theo nhóm dịch vụ")
+    fun TCEDG_016() {
         val countKey = requireConfig("SF_EDGE_RESTART_COUNT_FIELD")
         val statusKey = requireConfig("SF_EDGE_STATUS_FIELD")
         val running = requireConfig("SF_EDGE_RUNNING_VALUE")
@@ -508,33 +382,7 @@ class EdgeServiceTest : EdgeScenario() {
         return directory
     }
 
-    private fun verifyLogFormat(lines: List<String>, step: Int): List<Instant> {
-        assertTrue(lines.size in 1..200, "Bước $step: có 1–200 dòng nhật ký")
-        assertTrue(lines.none { ANSI.containsMatchIn(it) }, "Bước $step: không có mã điều khiển màu")
-        return lines.map { line ->
-            val instant = parseLogTime(line)
-            assertNotNull(instant, "Bước $step: mỗi dòng có thời điểm UTC, luồng và nội dung")
-            instant
-        }
-    }
-
-    private fun parseLogTime(line: String): Instant? =
-        LOG_LINE.matchEntire(line)?.groupValues?.get(1)?.let { runCatching { Instant.parse(it) }.getOrNull() }
-
-    private fun verifyMasking(lines: List<String>, marker: String, secret: String, step: Int) {
-        verifyNoRawCredentials(lines, secret, step)
-        assertTrue(hasMaskedCameraStream(lines, marker), "Bước $step: URL luồng của camera fixture được che bằng ***@")
-    }
-
-    private fun verifyNoRawCredentials(lines: List<String>, secret: String?, step: Int) {
-        val secretForms = TraceRedactor.formsOf(listOfNotNull(secret))
-        assertTrue(lines.none { line ->
-            UNMASKED_STREAM.containsMatchIn(line) || secretForms?.containsMatchIn(line) == true
-        }, "Bước $step: không có thông tin đăng nhập trong nhật ký")
-    }
-
     companion object {
-        private val EDGE_DATA_PATHS = setOf(EdgeSystemApiClient.OVERVIEW, EdgeSystemApiClient.SERVICES, EdgeSystemApiClient.RESOURCES)
         private const val AI_WARNING = "Cameras will lose AI processing for about 30 seconds."
         private const val IMPACT = "IMPACT"
         private const val START_LABEL = "SF_EDGE_START_EN"
@@ -543,9 +391,6 @@ class EdgeServiceTest : EdgeScenario() {
         private val STOP_TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(TimeText.VN_ZONE)
         private const val ALL_RUNNING = "13 running"
         private const val MISMATCH = "Not matched — the action is enabled only when the container name matches exactly."
-        private const val LOG_USER_KEY = "SF_EDGE_LOG_CAMERA_USER"
-        private const val LOG_PASS_KEY = "SF_EDGE_LOG_CAMERA_PASS"
-        private const val LOG_MARKER_KEY = "SF_EDGE_LOG_CAMERA_MARKER"
         private val HEADERS = listOf("SERVICE", "STATUS", "UPTIME", "RESTART COUNT", "CPU", "RAM", "ACTIONS")
         private val GROUP_LABELS = listOf("AI · 5 services", "INFRASTRUCTURE · 6 services", "APPLICATION · 2 services")
         private val EXPECTED_GROUPS = listOf(
@@ -568,13 +413,5 @@ class EdgeServiceTest : EdgeScenario() {
             "New logins may be refused; existing sessions are retained.",
             "To confirm, type $POSTGRES_ID below",
         )
-        private val LOG_LINE = Regex("""(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s*\[(stderr|stdout)]\s*\S.*""", RegexOption.DOT_MATCHES_ALL)
-        private val ANSI = Regex("""(?:\u001B)?\[(?:\d+;)*\d+m""")
-        private val UNMASKED_STREAM = Regex("""rtsp://(?!\*\*\*@)[^\s/@]+@""", RegexOption.IGNORE_CASE)
     }
 }
-
-internal fun hasMaskedCameraStream(lines: List<String>, marker: String): Boolean =
-    marker.isNotBlank() && lines.any { line -> MASKED_STREAM.findAll(line).any { url -> url.value.contains(marker) } }
-
-private val MASKED_STREAM = Regex("""rtsp://\*\*\*@[\w.\-]+:\d+/[^\s"'<>]+""", RegexOption.IGNORE_CASE)

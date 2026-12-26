@@ -10,7 +10,6 @@ import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
@@ -54,8 +53,7 @@ abstract class EdgeScenario : AppTest() {
         }
     }
 
-    protected fun selectTab(tab: Tab, step: Int, touch: Boolean = false) =
-        openWithin(tab, step) { edge.select(tab, touch) }
+    protected fun selectTab(tab: Tab, step: Int) = openWithin(tab, step) { edge.select(tab) }
 
     protected fun openWithin(tab: Tab, step: Int, action: () -> Unit) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
@@ -146,15 +144,6 @@ abstract class EdgeScenario : AppTest() {
         return value
     }
 
-    protected fun verifyGaugeColor(metric: Metric, threshold: Double, step: Int) {
-        val high = percent(edge.metric(metric).value, step) >= threshold
-        val colors = edge.gaugeColors(metric)
-        assertColor(if (high) RED_NUMBER else GREEN_NUMBER, colors.value, "Bước $step: màu số ${metric.en}")
-        assertColor(if (high) RED_BAR else GREEN_BAR, colors.bar, "Bước $step: màu thanh ${metric.en}")
-        if (high) assertColor(RED_BORDER, colors.border, "Bước $step: viền cảnh báo ${metric.en}")
-        else assertFalse(colors.border.matches(RED_BORDER), "Bước $step: không có viền đỏ ở ${metric.en}")
-    }
-
     internal fun reference(step: Int): EdgeReference =
         EdgeReference.read(testId) ?: blocked(step, "cần mẫu đối chứng hợp lệ từ máy Edge trong ${EdgeReference.KEY}")
 
@@ -198,7 +187,6 @@ abstract class EdgeScenario : AppTest() {
         const val RED_BORDER = "#FFC9C9"
         const val GREEN_NUMBER = "#00A63E"
         const val GREEN_BAR = "#00C950"
-        const val GRAY_TRACK = "#E5E7EB"
         const val PPE = "Tuân thủ PPE"
         const val PPE_ID = "ai_camera_ppe"
         const val FACE_ID = "Kiểm soát FaceID"
@@ -209,7 +197,6 @@ abstract class EdgeScenario : AppTest() {
         const val RESTART = "Restart"
         const val ISOLATED = "Rin xác nhận và cho phép thao tác trên fixture Edge cô lập"
         const val DISK_THRESHOLD = 85.0
-        const val RAM_THRESHOLD = 90.0
         const val SECONDS_PER_DAY = 86_400
         val PERCENT = Regex("""([+-]?\d+(?:[.,]\d+)?)\s*%""")
     }

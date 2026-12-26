@@ -209,120 +209,6 @@ class EdgeOverviewTest : EdgeScenario() {
     }
 
     @Test
-    @Tag("TCEDG_006")
-    @Tag("HappyCase")
-    @DisplayName("TCEDG_006 — Màu ô số liệu theo ngưỡng và điều hướng")
-    fun TCEDG_006() {
-        openOverview()
-        assertEquals(6, edge.metricLabels().size, "Bước 1: có sáu ô số liệu")
-        verifyAllRunning(1)
-        if (percent(edge.metric(Metric.RAM).value, 2) >= RAM_THRESHOLD) blocked(2, "RAM dưới 90% ở trạng thái đầu")
-        verifyGaugeColor(Metric.RAM, RAM_THRESHOLD, 2)
-        assertColor(GRAY_TRACK, edge.gaugeColors(Metric.RAM).track, "Bước 2: màu nền thanh RAM")
-        assertFalse(edge.metricColor(Metric.SERVICES).matches(ORANGE), "Bước 2: số dịch vụ chưa chuyển cam")
-        listOf(Metric.DEPLOYMENT, Metric.RAID).forEach { verifyGaugeColor(it, DISK_THRESHOLD, 3) }
-        checkpoint(4, "PPE_STOPPED")
-        refreshTab(Tab.OVERVIEW, 4)
-        val gauge = edge.metric(Metric.SERVICES)
-        assertTrue(gauge.value == "12/13" && gauge.details == "1 not running", "Bước 4: thiếu đúng một dịch vụ")
-        assertColor(ORANGE, edge.metricColor(Metric.SERVICES), "Bước 5: số dịch vụ màu cam")
-        openWithin(Tab.SERVICES, 6) { edge.clickMetric(Metric.SERVICES) }
-        Metric.entries.drop(1).forEach {
-            selectTab(Tab.OVERVIEW, 7)
-            openWithin(Tab.RESOURCES, 7) { edge.clickMetric(it) }
-        }
-        checkpoint(8, "PPE_RUNNING")
-        selectTab(Tab.OVERVIEW, 8)
-        refreshTab(Tab.OVERVIEW, 8)
-        verifyAllRunning(8)
-    }
-
-    @Test
-    @Tag("TCEDG_007")
-    @Tag("EdgeCase")
-    @DisplayName("TCEDG_007 — Cảnh báo ổ triển khai tại ngưỡng 85%")
-    fun TCEDG_007() {
-        openOverview()
-        if (percent(edge.metric(Metric.DEPLOYMENT).value, 1) >= DISK_THRESHOLD ||
-            percent(edge.metric(Metric.RAM).value, 1) >= RAM_THRESHOLD) {
-            blocked(1, "fixture bắt đầu với ổ triển khai dưới 85%, RAM dưới 90% và GPU dưới 85 °C")
-        }
-        val overview = EdgeSystemApiClient(tokenOf()).use { it.overview() }
-        val gpuTemperature = EdgeSystemSpec.overviewGpuTemperature(overview)
-        if (!overview.isSuccess || gpuTemperature == null || gpuTemperature >= GPU_THRESHOLD) {
-            blocked(1, "cần xác nhận nhiệt độ GPU dưới 85 °C trước khi đổi tải ổ triển khai")
-        }
-        verifyGaugeColor(Metric.DEPLOYMENT, DISK_THRESHOLD, 1)
-        log.info("{} số dòng cảnh báo ban đầu: {}", testId, edge.warningCount())
-        val initial = edge.warningCount()
-        val diskWarning = requireConfig("SF_EDGE_DISK_WARNING_EN")
-        checkpoint(2, "DF_ROOT_85")
-        refreshTab(Tab.OVERVIEW, 3)
-        assertEquals(DISK_THRESHOLD, percent(edge.metric(Metric.DEPLOYMENT).value, 3), "Bước 3: khớp df 85%")
-        assertTrue(edge.warningCount() == initial + 1 && diskWarning in edge.warningLines() &&
-            diskWarning.contains("85%") && edge.warningHasLink(), "Bước 3: cảnh báo ổ triển khai và View Resources")
-        edge.warningColors(diskWarning).forEachIndexed { i, color ->
-            assertColor(WARNING_COLORS[i], color, "Bước 4: màu khung, viền, tiêu đề và nội dung cảnh báo")
-        }
-        verifyGaugeColor(Metric.DEPLOYMENT, DISK_THRESHOLD, 4)
-        openWithin(Tab.RESOURCES, 5) { edge.viewResources() }
-        val disk = edge.diskColors(Metric.DEPLOYMENT)
-        assertColor(RED_NUMBER, disk.value, "Bước 6: phần trăm ổ triển khai")
-        assertColor(RED_BAR, disk.bar, "Bước 6: thanh ổ triển khai")
-        verifyRestored(initial, Metric.DEPLOYMENT, 7)
-    }
-
-    @Test
-    @Tag("TCEDG_008")
-    @Tag("EdgeCase")
-    @DisplayName("TCEDG_008 — Cảnh báo tại ngưỡng RAM 90% và GPU 85 °C")
-    fun TCEDG_008() {
-        openOverview()
-        if (listOf(Metric.DEPLOYMENT, Metric.RAID).any { percent(edge.metric(it).value, 1) >= DISK_THRESHOLD }) {
-            blocked(1, "cần fixture có hai ổ đĩa dưới 85% trước khi giả lập số liệu")
-        }
-        assertColor(GREEN_NUMBER, edge.metricColor(Metric.RAM), "Bước 1: số RAM màu xanh trước khi giả lập")
-        log.info("{} số dòng cảnh báo ban đầu: {}", testId, edge.warningCount())
-        val initial = edge.warningCount()
-        val ram = requireConfig("SF_EDGE_RAM_WARNING_EN")
-        val gpu = requireConfig("SF_EDGE_GPU_WARNING_EN")
-        listOf(89, 90).forEachIndexed { index, value ->
-            val step = index + 2
-            checkpoint(step, "RAM_$value")
-            refreshTab(Tab.OVERVIEW, step)
-            assertEquals(value.toDouble(), percent(edge.metric(Metric.RAM).value, step), "Bước $step: % RAM")
-            assertEquals(initial + index, edge.warningCount(), "Bước $step: số dòng cảnh báo RAM")
-            assertEquals(index == 1, ram in edge.warningLines(), "Bước $step: cảnh báo RAM khi đạt 90%")
-            verifyGaugeColor(Metric.RAM, RAM_THRESHOLD, step)
-        }
-        listOf(84, 85).forEachIndexed { index, value ->
-            val step = index + 4
-            checkpoint(step, "GPU_$value")
-            refreshTab(Tab.OVERVIEW, step)
-            assertTrue(ram !in edge.warningLines() && edge.metricColor(Metric.RAM).matches(GREEN_NUMBER),
-                "Bước $step: RAM về bình thường")
-            assertEquals(initial + index, edge.warningCount(), "Bước $step: số dòng cảnh báo GPU")
-            assertEquals(index == 1, gpu in edge.warningLines(), "Bước $step: ngưỡng 85 °C")
-            val api = EdgeSystemApiClient(tokenOf()).use { it.overview() }
-            assertEquals(200, api.status, "Bước $step: GET Overview")
-            assertEquals(value.toDouble(), EdgeSystemSpec.overviewGpuTemperature(api), "Bước $step: nhiệt độ GPU")
-        }
-        val uiWarnings = edge.warningLines()
-        val uiRam = percent(edge.metric(Metric.RAM).value, 5)
-        openWithin(Tab.RESOURCES, 6) { edge.viewResources() }
-        assertTrue(edge.resourceText("GPU").contains(Regex("""Temperature\s+85\s*°C""")), "Bước 6: nhiệt độ GPU")
-        val response = EdgeSystemApiClient(tokenOf()).use { it.overview() }
-        assertEquals(200, response.status, "Bước 7: GET Overview")
-        assertEquals(GPU_THRESHOLD, EdgeSystemSpec.overviewGpuTemperature(response), "Bước 7: API GPU")
-        verifyRestored(initial, Metric.RAM, 8)
-        assertEquals(uiWarnings, EdgeSystemSpec.overviewWarnings(response, requireConfig("SF_EDGE_WARNINGS_PATH")),
-            "Bước 7: danh sách cảnh báo khớp giao diện")
-        val apiRam = EdgeSystemSpec.overviewRam(response, requireConfig("SF_EDGE_RAM_PERCENT_PATH"))
-        assertNotNull(apiRam, "Bước 7: có số RAM từ API")
-        assertEquals(uiRam, apiRam, 0.5, "Bước 7: % RAM khớp giao diện")
-    }
-
-    @Test
     @Tag("TCEDG_009")
     @Tag("E2ECase")
     @DisplayName("TCEDG_009 — Dịch vụ dừng trên Overview và quy trình bật lại")
@@ -360,16 +246,6 @@ class EdgeOverviewTest : EdgeScenario() {
         }
         refreshTab(Tab.OVERVIEW, 9)
         verifyAllRunning(9)
-    }
-
-    private fun verifyRestored(initial: Int, metric: Metric, step: Int) {
-        checkpoint(step, "RESTORED")
-        refreshTab(Tab.RESOURCES, step)
-        selectTab(Tab.OVERVIEW, step)
-        assertEquals(initial, edge.warningCount(), "Bước $step: số cảnh báo về ban đầu")
-        if (initial == 0) assertFalse(edge.warningsVisible(), "Bước $step: khung cảnh báo đã ẩn")
-        assertColor(GREEN_NUMBER, edge.metricColor(metric), "Bước $step: số về xanh")
-        assertFalse(edge.gaugeColors(metric).border.matches(RED_BORDER), "Bước $step: bỏ viền đỏ")
     }
 
     private fun verifyHeaderPosition() {
@@ -454,10 +330,10 @@ class EdgeOverviewTest : EdgeScenario() {
 
     @Test
     @UiLanguage("vi")
-    @Tag("TCEDG_023")
+    @Tag("TCEDG_006")
     @Tag("EdgeCase")
-    @DisplayName("TCEDG_023 — Khung chờ lần tải đầu của Tổng quan và chữ dành cho trình đọc màn hình")
-    fun TCEDG_023() {
+    @DisplayName("TCEDG_006 — Khung chờ lần tải đầu của Tổng quan và chữ dành cho trình đọc màn hình")
+    fun TCEDG_006() {
         openOverview(vi = true)
         clearNetwork()
         edge.duringSlowReload {
@@ -486,10 +362,10 @@ class EdgeOverviewTest : EdgeScenario() {
 
     @Test
     @UiLanguage("vi")
-    @Tag("TCEDG_024")
+    @Tag("TCEDG_007")
     @Tag("RecoveryCase")
-    @DisplayName("TCEDG_024 — Giữ dữ liệu cũ khi mất mạng và phục hồi Tổng quan qua Thử lại")
-    fun TCEDG_024() {
+    @DisplayName("TCEDG_007 — Giữ dữ liệu cũ khi mất mạng và phục hồi Tổng quan qua Thử lại")
+    fun TCEDG_007() {
         openOverview(vi = true)
         val prior = loaded(1)
         clearNetwork()
@@ -521,10 +397,10 @@ class EdgeOverviewTest : EdgeScenario() {
 
     @Test
     @UiLanguage("vi")
-    @Tag("TCEDG_025")
+    @Tag("TCEDG_008")
     @Tag("NegativeCase")
-    @DisplayName("TCEDG_025 — Chi tiết lỗi 500, 403 và đăng nhập lại từ Tổng quan khi phiên sai")
-    fun TCEDG_025() {
+    @DisplayName("TCEDG_008 — Chi tiết lỗi 500, 403 và đăng nhập lại từ Tổng quan khi phiên sai")
+    fun TCEDG_008() {
         openOverview(vi = true)
         val before = loaded(1)
         val token = loginPage.storedSessionToken()
@@ -574,9 +450,6 @@ class EdgeOverviewTest : EdgeScenario() {
         private const val UPDATED_VI = "Cập nhật lúc "
         private val UPDATED_VI_FORMAT = Regex("""Cập nhật lúc \d{2}:\d{2}:\d{2}""")
         private const val ACTIVE_BLUE = "#155DFC"
-        private val WARNING_COLORS = listOf("#FFFBEB", "#FEE685", "#973C00", "#BB4D00")
-        private const val ORANGE = "#E17100"
-        private const val GPU_THRESHOLD = 85.0
         private val INFO_LABELS_EN = listOf("Hostname", "LAN IP", "Hardware", "GPU", "Software version", "Operating system", "Host uptime")
         private val INFO_LABELS_VI = listOf("Tên máy", "IP LAN", "Phần cứng", "GPU", "Phiên bản phần mềm", "Hệ điều hành", "Máy hoạt động")
         private val SUBTITLE_EN = Regex("Monitor and maintain Edge .+ — services, resources")

@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
+import com.nextrobotics.swinefarm.api.spec.RecordIdentity
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -35,6 +36,7 @@ import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import com.nextrobotics.swinefarm.tests.support.DeleteRequest
 import com.nextrobotics.swinefarm.tests.support.DeleteTarget
 import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.VehicleFixtures
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -188,7 +190,7 @@ class NavigationDeleteTest : BlockerTest() {
         val missing = keys.filter { EnvConfig.optional(it) == null }
         if (missing.isNotEmpty()) blocked(3, "cần dev cung cấp ${missing.joinToString()}")
         val expected = RefusedDeletes.expectedCodes(3, STATUS_KEY, Kind.entries.size)
-        val targets = Kind.entries.map { target(it, requireConfig(it.idKey)) ?: blocked(3, "API không có ${it.label} của ${it.idKey}") }
+        val targets = Kind.entries.map { target(it, requireConfig(it.idKey)) ?: blocked(3, "API không có đúng một ${it.label} của ${it.idKey}") }
         val requests = targets.map { DeleteRequest(it.kind.label, tokenOf(), it.record) }
         val deletes = RefusedDeletes.prepare(3, origin, DISPOSABLE_KEY, tokenOf(), requests, expected)
         val before = targets.associateWith(::readBefore)
@@ -211,12 +213,7 @@ class NavigationDeleteTest : BlockerTest() {
 
     /** Bản ghi [id] đọc từ API của đúng loại; null khi API không có. */
     private fun target(kind: Kind, id: String): Target? = when (kind) {
-        Kind.CAMERA -> {
-            if (SHARED_CAMERAS.any { EnvConfig.optional(it) == id }) blocked(3, "${kind.idKey} không được trùng ${SHARED_CAMERAS.joinToString()}")
-            val result = CameraApiClient(tokenOf()).use { it.list() }
-            CameraListSpec.managementCameras(result).singleOrNull { it.identity == id }
-                ?.let { target(kind, id, id, result, listOf(it.name, it.reportedIp), mapOf("limit" to CAMERA_LIMIT)) }
-        }
+        Kind.CAMERA -> Target(kind, SharedCameras.deleteTarget(3, kind.idKey, kind.pathKey, CameraApiClient(tokenOf()).use { it.list() }), id)
         Kind.USER -> userDirectory().accounts.singleOrNull { it.id == id }?.let { account ->
             val inUse = Role.entries.filter(EnvConfig::hasCredentials).any { account.matches(EnvConfig.credentials(it).username) }
             if (inUse) blocked(3, "${kind.idKey} không được là tài khoản đăng nhập của automation")
@@ -241,27 +238,31 @@ class NavigationDeleteTest : BlockerTest() {
     private fun faceTarget(id: String): Target? {
         val names = ProfileField.entries.zip(requireConfig(FACE_FIELDS_KEY).split('|').map(String::trim)).toMap()
         if (names.size != ProfileField.entries.size) blocked(3, "$FACE_FIELDS_KEY cần ${ProfileField.entries.size} tên trường")
-        var previous = emptyList<JsonObject>()
-        FaceApiClient(tokenOf()).use { api ->
-            var offset = 0
-            do {
-                val page = api.profiles(offset)
-                assertEquals(200, page.status, "Bước 3: API hồ sơ khuôn mặt trả 200")
-                val rows = FaceSpec.rows(page).orEmpty()
-                rows.singleOrNull { row -> row.entrySet().any { it.value.isJsonPrimitive && it.value.asString == id } }?.let { row ->
-                    val profile = FaceSpec.Record(row, names)
-                    return target(
-                        Kind.FACE, id, profile.text(ProfileField.USER_ID), page,
-                        listOf(profile.text(ProfileField.USER_ID), profile.text(ProfileField.FULL_NAME)),
-                        mapOf("limit" to FaceApiClient.PROFILE_PAGE, "offset" to offset),
-                    )
-                }
-                val more = rows.size == FaceApiClient.PROFILE_PAGE && rows != previous
-                previous = rows
-                offset += rows.size
-            } while (more)
-        }
-        return null
+        val pages = facePages()
+        val row = RecordIdentity.find(pages.flatMap { it.rows }, id, names.getValue(ProfileField.USER_ID)) ?: return null
+        val page = pages.first { page -> page.rows.any { it === row } }
+        val profile = FaceSpec.Record(row, names)
+        return target(
+            Kind.FACE, id, profile.text(ProfileField.USER_ID), page.result,
+            listOf(profile.text(ProfileField.USER_ID), profile.text(ProfileField.FULL_NAME)),
+            mapOf("limit" to FaceApiClient.PROFILE_PAGE, "offset" to page.offset),
+        )
+    }
+
+    private class FacePage(val offset: Int, val result: ApiResult, val rows: List<JsonObject>)
+
+    /** Mọi trang của danh sách hồ sơ; dừng khi trang chưa đầy hoặc API trả lại đúng trang trước. */
+    private fun facePages(): List<FacePage> = FaceApiClient(tokenOf()).use { api ->
+        val pages = mutableListOf<FacePage>()
+        do {
+            val offset = pages.sumOf { it.rows.size }
+            val result = api.profiles(offset)
+            assertEquals(200, result.status, "Bước 3: API hồ sơ khuôn mặt trả 200")
+            val rows = FaceSpec.rows(result).orEmpty()
+            val repeated = rows == pages.lastOrNull()?.rows
+            if (!repeated) pages += FacePage(offset, result, rows)
+        } while (!repeated && rows.size == FaceApiClient.PROFILE_PAGE)
+        pages
     }
 
     private fun readBefore(target: Target): List<String?> {
@@ -322,8 +323,6 @@ class NavigationDeleteTest : BlockerTest() {
         const val STATUS_KEY = "SF_TCNAV_DELETE_STATUS"
         const val FACE_FIELDS_KEY = "SF_TCFACE_PROFILE_FIELDS"
         const val NEXT_PAGE_KEY = "SF_CAM_NEXT_PAGE_EN"
-        const val CAMERA_LIMIT = 500
         const val VEHICLE_TITLE = "Vehicle Access Control"
-        val SHARED_CAMERAS = listOf("SF_CAMERA_ID", "SF_TEST_CAMERA_ID")
     }
 }

@@ -17,6 +17,7 @@ import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Mode
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
@@ -476,11 +477,9 @@ class CameraWallTest : AppTest() {
     fun TCWALL_014() {
         qaOrigin()
         val id = config(2, RECOVERY_ID, "Cần camera QA riêng được phép tháo/cắm dây")
-        if (SHARED_CAMERA_KEYS.mapNotNull(EnvConfig::optional).contains(id)) {
-            blocked(2, "Camera tháo/cắm dây phải khác các fixture dùng chung")
-        }
         val fixture = prepare(statusStep = 3)
         val camera = verifyFixture(fixture.cameras, id, ONLINE, RECOVERY_ID)
+        SharedCameras.keyOf(id, camera.name, RECOVERY_ID)?.let { blocked(2, "Camera tháo/cắm dây không được trùng camera của $it") }
         openWall()
         assertTile(camera, 1)
         val initial = metrics(1)
@@ -853,15 +852,6 @@ class CameraWallTest : AppTest() {
     companion object {
         private const val ONLINE_ID = "SF_TCWALL_ONLINE_CAMERA_ID"
         private const val OFFLINE_ID = "SF_TCWALL_OFFLINE_CAMERA_ID"
-        private val SHARED_CAMERA_KEYS = listOf(
-            ONLINE_ID, OFFLINE_ID, "SF_CAMERA_ID", "SF_TEST_CAMERA_ID",
-            "SF_TCWALL_PPE_CAMERA_ID", "SF_TCWALL_FACE_CAMERA_ID", "SF_TCWALL_VEHICLE_CAMERA_ID", "SF_TCWALL_PIG_CAMERA_ID",
-            "SF_CAM_ONLINE_ID", "SF_CAM_OFFLINE_ID", "SF_CAM_NO_AUTH_ID", "SF_CAM_UNASSIGNED_ID", "SF_CAM_NO_AI_ID",
-            "SF_CAM_NVR_ID", "SF_CAM_EDIT_ID", "SF_CAM_STOPPED_ID", "SF_CAM_CONFIGURED_ID",
-            "SF_CAM_PIPELINE_STOPPED_ID", "SF_CAM_PIPELINE_RUNNING_ID",
-            "SF_CPB_CONTINUOUS_CAMERA_ID", "SF_CPB_SPARSE_CAMERA_ID", "SF_CPB_PARTIAL_CAMERA_ID", "SF_TCEVT_CAMERA_2_ID",
-            "SF_TCINS_TC1_EVENT_CAMERA_ID", "SF_TCINS_TC2_EVENT_CAMERA_ID",
-        )
         private const val EN_SUBTITLE = "SF_TCWALL_EN_SUBTITLE"
         private const val STATUS_FIELD = "SF_TCWALL_STATUS_FIELD"
         private const val LIST_HEADERS = "SF_TCWALL_EN_LIST_HEADERS"

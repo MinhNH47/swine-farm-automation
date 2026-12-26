@@ -31,7 +31,7 @@ class AlarmLogTest {
 
     @Test
     fun turnThatFollowsTheRulePasses() {
-        val log = log("21:14:32 -> 21:14:36", "21:14:33 -> 21:15:50")
+        val log = log("21:14:32.0 -> 21:14:36.0", "21:14:33 -> 21:15:50")
         assertNull(log.sirenStart(published))
         assertNull(log.lightStart(published))
         assertNull(log.sirenOnce())
@@ -50,8 +50,8 @@ class AlarmLogTest {
 
     @Test
     fun limitsAreMeasuredFromThePublishedSecond() {
-        assertNull(log("21:14:35 -> 21:14:38", "khong-bat").sirenStart(published))
-        assertEquals("bật sau 6 giây", log("21:14:36 -> 21:14:39", "khong-bat").sirenStart(published))
+        assertNull(log("21:14:35.0 -> 21:14:38.0", "khong-bat").sirenStart(published))
+        assertEquals("bật sau 6 giây", log("21:14:36.0 -> 21:14:39.0", "khong-bat").sirenStart(published))
         assertNull(log("khong-bat", "21:15:40 -> van-bat").lightStart(published, Duration.ofSeconds(70)))
         assertEquals("bật sau 71 giây", log("khong-bat", "21:15:41 -> van-bat").lightStart(published, Duration.ofSeconds(70)))
     }
@@ -59,12 +59,12 @@ class AlarmLogTest {
     @Test
     fun sirenLengthAndRepeatAreChecked() {
         fun once(siren: String) = log(siren, "khong-bat").sirenOnce()
-        assertNull(once("21:14:32 -> 21:14:35"))
-        assertNull(once("21:14:32 -> 21:14:37"))
-        assertEquals("phát 2 giây", once("21:14:32 -> 21:14:34"))
-        assertEquals("phát 5.5 giây", once("21:14:32 -> 21:14:37.5"))
-        assertEquals("phát 2 lần", once("21:14:32 -> 21:14:36, 21:14:50 -> 21:14:54"))
-        assertEquals("chưa tự tắt", once("21:14:32 -> van-bat"))
+        assertNull(once("21:14:32.0 -> 21:14:35.0"))
+        assertNull(once("21:14:32.0 -> 21:14:37.0"))
+        assertEquals("phát 2 giây", once("21:14:32.0 -> 21:14:34.0"))
+        assertEquals("phát 5.5 giây", once("21:14:32.0 -> 21:14:37.5"))
+        assertEquals("phát 2 lần", once("21:14:32.0 -> 21:14:36.0, 21:14:50.0 -> 21:14:54.0"))
+        assertEquals("chưa tự tắt", once("21:14:32.0 -> van-bat"))
     }
 
     @Test
@@ -102,14 +102,28 @@ class AlarmLogTest {
     }
 
     @Test
+    fun secondEventIsPublishedWhileTheSirenSounds() {
+        val tenths = (0L..900L step 100).toList()
+        // Lượt đo và lượt này publish ở phần lẻ khác nhau của giây, test chỉ giữ giờ đã bỏ phần lẻ
+        for (measuredAt in tenths) for (publishedAt in tenths) for (delay in listOf(0L, 700L, 4_000L)) {
+            val measured = Duration.ofMillis(measuredAt + delay)
+            val siren = at("21:14:30").plusMillis(publishedAt + delay)
+            val second = AlarmLog.whileSirenSounds(at("21:14:30"), measured)
+            assertTrue(second >= siren && second < siren.plusSeconds(3), "$measuredAt, $publishedAt, $delay")
+        }
+        assertEquals("1.4", log("21:14:31.4 -> 21:14:35.0", "khong-bat").sirenDelay(at("21:14:30")))
+        assertNull(log("khong-bat", "khong-bat").sirenDelay(at("21:14:30")))
+    }
+
+    @Test
     fun deviceThatWasAlreadyOnIsEarly() {
-        assertEquals(listOf("den"), log("21:14:30 -> 21:14:34", "21:14:29 -> 21:15:50").early(published))
-        assertEquals(listOf("loa", "den"), log("21:14:20 -> 21:14:24", "21:14:20 -> van-bat").early(published))
+        assertEquals(listOf("den"), log("21:14:30.0 -> 21:14:34.0", "21:14:29 -> 21:15:50").early(published))
+        assertEquals(listOf("loa", "den"), log("21:14:20.0 -> 21:14:24.0", "21:14:20 -> van-bat").early(published))
     }
 
     @Test
     fun periodCoversItsOwnEnds() {
-        val period = log("21:14:32 -> 21:14:36", "khong-bat").siren.single()
+        val period = log("21:14:32.0 -> 21:14:36.0", "khong-bat").siren.single()
         assertTrue(period.covers(at("21:14:32")) && period.covers(at("21:14:36")))
         assertFalse(period.covers(at("21:14:31")) || period.covers(at("21:14:37")))
     }
@@ -128,10 +142,12 @@ class AlarmLogTest {
             "loa = khong-bat",
             "loa = khong-bat\nloa = khong-bat",
             "loa = khong-bat\nden = khong-bat\ncoi = khong-bat",
-            "loa = 21:14:32\nden = khong-bat",
+            "loa = 21:14:32.0\nden = khong-bat",
             "loa = 21:14 -> 21:15\nden = khong-bat",
-            "loa = 21:14:36 -> 21:14:32\nden = khong-bat",
-            "loa = 21:14:32 -> van-bat, 21:14:50 -> 21:14:54\nden = khong-bat",
+            "loa = 21:14:32 -> 21:14:36\nden = khong-bat",
+            "loa = 21:14:32.4 -> 21:14:36\nden = khong-bat",
+            "loa = 21:14:36.0 -> 21:14:32.0\nden = khong-bat",
+            "loa = 21:14:32.0 -> van-bat, 21:14:50.0 -> 21:14:54.0\nden = khong-bat",
             "loa = khong-bat\nden = 21:14:33 -> 21:30:01",
             "loa = co\nden = khong",
             "loa =\nden =",

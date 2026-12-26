@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.EventBellPage
@@ -28,7 +29,7 @@ import java.util.concurrent.TimeUnit
 /** Loa và đèn tại phòng bảo vệ: người quan sát ghi giờ bật, tắt qua tệp confirmed, phần web và API do test kiểm. */
 class EventAlarmTest : EventsTestSupport() {
 
-    private class CameraLoss(val cutAt: Instant, val openedAt: Instant, val report: InstallationCheckpoints.Request)
+    private class CameraLoss(val cutAt: Instant, val openedAt: Instant, val offline: Boolean, val report: InstallationCheckpoints.Request)
 
     /** Đã có lượt không nhận được kết quả quan sát thì các lượt sau không chờ thêm. */
     private var observerMissing = false
@@ -53,18 +54,9 @@ class EventAlarmTest : EventsTestSupport() {
             pluggedAt = awaitOperator(6, "cam-lai-day-mang", "Cắm lại dây mạng của camera $camera, ghi giờ cắm vào tệp confirmed, ví dụ 2026-12-16T21:14:32+07:00.")
         }
         independently(
+            { assertTrue(loss.offline, "Bước 1: API báo camera test mất kết nối sau khi rút dây") },
             // Kiểm trước khi chờ tệp quan sát, vì hạn 60 giây tính từ lúc cắm lại
-            {
-                val from = pluggedAt ?: blocked(6, "chưa có xác nhận đã cắm lại dây mạng")
-                val end = from.plus(RECOVERY)
-                var checkedAt = 0L
-                val online = events.waitUntil(maxOf(1L, Duration.between(Instant.now(), end).toMillis())) {
-                    val due = System.nanoTime() - checkedAt >= API_INTERVAL
-                    if (due) checkedAt = System.nanoTime()
-                    due && cameraOnline(6, camera)
-                }
-                assertTrue(online || cameraOnline(6, camera), "Bước 6: camera test tự về Online trong 60 giây sau khi cắm lại")
-            },
+            { assertRecovery(6, camera, pluggedAt ?: blocked(6, "chưa có xác nhận đã cắm lại dây mạng")) },
             {
                 val log = readLog(2, loss.report)
                 assertAll(
@@ -75,6 +67,19 @@ class EventAlarmTest : EventsTestSupport() {
                 requireFresh(2, log, loss.cutAt)
             },
         )
+    }
+
+    private fun assertRecovery(step: Int, camera: String, pluggedAt: Instant) {
+        val left = Duration.between(Instant.now(), pluggedAt.plus(RECOVERY)).toMillis()
+        var checkedAt = 0L
+        val online = left > 0 && events.waitUntil(left) {
+            val due = System.nanoTime() - checkedAt >= API_INTERVAL
+            if (due) checkedAt = System.nanoTime()
+            due && cameraOnline(step, camera)
+        }
+        assertTrue(online || cameraOnline(step, camera), "Bước $step: camera test tự về Online trong 60 giây sau khi cắm lại")
+        // Quá hạn mới nhận được tệp thì chỉ biết camera đã Online, không biết có kịp 60 giây không
+        needs(step, left > 0, "nhận tệp cam-lai-day-mang.confirmed sau 60 giây kể từ lúc cắm nên chưa đo được camera về Online trong bao lâu")
     }
 
     /** Bước 1 tới 5: rút dây, tìm event trên web, mở chi tiết, đối chiếu API. */
@@ -93,7 +98,7 @@ class EventAlarmTest : EventsTestSupport() {
         val openedAt = openAlarmEvent(4, row.id)
         assertFalse(detail.technicalErrorVisible(), "Bước 4: trang không lỗi khi event không có ảnh, video")
         assertEquals(setOf(row.id), offlineEvents(5, camera) - known, "Bước 5: API chỉ có 1 event cho lần mất kết nối này")
-        return CameraLoss(cutAt, openedAt, handOver(2, "quan-sat-camera-offline", AlarmLog.NOTE))
+        return CameraLoss(cutAt, openedAt, !cameraOnline(1, camera), handOver(2, "quan-sat-camera-offline", AlarmLog.NOTE))
     }
 
     @Test
@@ -118,10 +123,13 @@ class EventAlarmTest : EventsTestSupport() {
                 val seed = publish(1, "den 1", camera, CRITICAL).also(seeds::add)
                 val id = seededId(seed, 1)
                 pauseUntil(seed.time.plus(ALARM_WATCH))
+                var noticeClosedAt: Instant? = null
                 // Bước 2 lỗi thì vẫn mở event, để đèn tắt trước lượt sau
                 independently(
-                    { assertNoAlarmControl(2, usual, seed.marker) },
+                    { assertNoAlarmControl(2, usual, seed.marker) { noticeClosedAt = Instant.now() } },
                     {
+                        // Nút đóng thông báo có tắt luôn đèn thì đèn phải tắt xong trước lúc mở event, giờ ghi tới giây nên chờ thêm 1 giây
+                        noticeClosedAt?.let { pauseUntil(it.plus(LIGHT_OFF_LIMIT).plusSeconds(1)) }
                         val openedAt = openAlarmEvent(3, id)
                         assertTurn("den-1", seed, openedAt, watched = 1, handled = 3)
                     },
@@ -189,12 +197,14 @@ class EventAlarmTest : EventsTestSupport() {
     fun TCEVT_037() {
         isolatedFeed(1)
         val camera = officeCamera(1)
+        val delay = sirenDelay(1)
         openList(1)
         broker(1)
         observerReady(1)
         val first = publish(1, "gop 1", camera, CRITICAL)
-        // Event 1 vào API là lúc hệ thống đã xử lý xong và loa bắt đầu phát
+        // Chưa biết độ trễ của loa thì coi lúc event 1 vào API là lúc loa bắt đầu phát
         seededId(first, 1)
+        delay?.let { pauseUntil(AlarmLog.whileSirenSounds(first.time, it)) }
         val second = publish(1, "gop 2", camera, HIGH)
         val secondId = seededId(second, 1)
         pauseUntil(first.time.plusSeconds(30))
@@ -212,7 +222,14 @@ class EventAlarmTest : EventsTestSupport() {
             { assertNull(log.lightUntil(openedAt), "Bước 2, 4: đèn sáng liên tục tới khi mở event thứ hai rồi tắt") },
         )
         requireFresh(2, log, first.time)
-        needs(1, merged, "Event thứ hai không đến đúng lúc loa đang phát, cần chạy lại")
+        needs(1, merged, "Event thứ hai không đến đúng lúc loa đang phát. Loa phát sau ${log.sirenDelay(first.time)} giây kể từ giờ publish, " +
+            "khai số này ở $SIREN_DELAY rồi chạy lại")
+    }
+
+    /** Độ trễ của loa đo ở lượt trước, null khi chưa khai. */
+    private fun sirenDelay(step: Int): Duration? = EnvConfig.optional(SIREN_DELAY)?.let { text ->
+        val seconds = text.toDoubleOrNull()?.takeIf { it in 0.0..5.0 } ?: blocked(step, "$SIREN_DELAY cần là số giây từ 0 đến 5, ví dụ 1.4")
+        Duration.ofMillis((seconds * 1_000).toLong())
     }
 
     // ── Người quan sát ────────────────────────────────────────────────────────
@@ -228,7 +245,7 @@ class EventAlarmTest : EventsTestSupport() {
         needs(step, !observerMissing, "Lượt trước chưa có kết quả quan sát loa, đèn")
         var rejected = ""
         fun read(): AlarmLog? = AlarmLog.read(request, today) { text ->
-            if (text != rejected) log.warn("{}.confirmed sai dạng hoặc giờ ở tương lai, ghi lại theo hướng dẫn trong tệp ready", request.label)
+            if (text != rejected) log.warn("{}.confirmed sai dạng, giờ loa thiếu phần mười giây hoặc giờ ở tương lai, ghi lại theo hướng dẫn trong tệp ready", request.label)
             rejected = text
         }
         events.waitUntil(REPORT_LIMIT) { read() != null }
@@ -240,6 +257,7 @@ class EventAlarmTest : EventsTestSupport() {
     /** Một lượt báo của [seed]: bật trong 5 giây, loa tự tắt sau 3 đến 5 giây, đèn sáng tới [handledAt] rồi tắt. */
     private fun assertTurn(name: String, seed: Seed, handledAt: Instant, watched: Int, handled: Int) {
         val log = readLog(watched, handOver(watched, "quan-sat-$name", AlarmLog.NOTE))
+        this.log.info("Loa phát sau {} giây kể từ giờ publish", log.sirenDelay(seed.time))
         assertAll(
             { assertNull(log.sirenStart(seed.time), "Bước $watched: loa phát trong 5 giây kể từ lúc publish") },
             { assertNull(log.lightStart(seed.time), "Bước $watched: đèn sáng trong 5 giây kể từ lúc publish") },
@@ -265,18 +283,23 @@ class EventAlarmTest : EventsTestSupport() {
         return openedAt
     }
 
-    /** Mở lần lượt các nơi TC nêu. [check] nhận tên nơi đang mở và kết quả chờ dữ liệu của nơi đó tải xong. */
-    private fun eachAlarmPlace(step: Int, check: (place: String, loaded: Boolean) -> Unit) {
+    /**
+     * Mở lần lượt các nơi TC nêu. [check] nhận tên nơi đang mở và kết quả chờ dữ liệu của nơi đó tải xong.
+     * [leave] chạy sau khi đọc AI Events và sau khi đọc Dashboard, lúc hộp chuông đang đóng.
+     */
+    private fun eachAlarmPlace(step: Int, leave: () -> Unit = {}, check: (place: String, loaded: Boolean) -> Unit) {
+        navBar.clickMenu(EVENTS_MENU)
+        assertTrue(events.waitForPath(EventsPage.PATH, OPEN_LIMIT) && events.heading(), "Bước $step: mở AI Events")
+        check("header và $EVENTS_MENU", waitForApiQuiet(OPEN_LIMIT))
+        leave()
         val bell = EventBellPage()
         assertTrue(bell.open(), "Bước $step: mở hộp chuông")
-        check("header, AI Events và hộp chuông", waitForApiQuiet(OPEN_LIMIT))
+        check("hộp chuông", waitForApiQuiet(OPEN_LIMIT))
         bell.toggle()
         navBar.clickMenu(DASHBOARD)
         assertTrue(layout.waitForTitle(), "Bước $step: mở Dashboard")
         check(DASHBOARD, waitForApiQuiet(OPEN_LIMIT))
-        navBar.clickMenu(EVENTS_MENU)
-        assertTrue(events.waitForPath(EventsPage.PATH, OPEN_LIMIT) && events.heading(), "Bước $step: mở lại AI Events")
-        check(EVENTS_MENU, waitForApiQuiet(OPEN_LIMIT))
+        leave()
     }
 
     /** Tên các nút ở từng nơi lúc đèn đang tắt, để so với lúc đèn sáng. */
@@ -287,10 +310,15 @@ class EventAlarmTest : EventsTestSupport() {
         }
     }
 
-    private fun assertNoAlarmControl(step: Int, usual: Map<String, Set<String>>, marker: String) = eachAlarmPlace(step) { place, loaded ->
-        assertEquals(emptyList<String>(), events.alarmControls(usual.getValue(place), marker),
-            "Bước $step: nút mới hiện khi đèn sáng, nút về loa hoặc đèn ở $place")
-        if (!loaded) block("Bước $step chưa kiểm được hết nút ở $place vì dữ liệu chưa tải xong sau 10 giây")
+    /** Đọc đủ mọi nơi rồi mới so. Thông báo nổi thì bấm đóng và gọi [onNoticeClosed], giờ đèn tắt sẽ cho biết nút đóng có tắt đèn không. */
+    private fun assertNoAlarmControl(step: Int, usual: Map<String, Set<String>>, marker: String, onNoticeClosed: () -> Unit) {
+        val found = mutableMapOf<String, List<String>>()
+        eachAlarmPlace(step, leave = { if (events.closeNotices()) onNoticeClosed() }) { place, loaded ->
+            found[place] = events.alarmControls(usual.getValue(place), marker)
+            if (!loaded) block("Bước $step chưa kiểm được hết nút ở $place vì dữ liệu chưa tải xong sau 10 giây")
+        }
+        assertEquals(emptyMap<String, List<String>>(), found.filterValues { it.isNotEmpty() },
+            "Bước $step: nút mới hiện khi đèn sáng, nút về loa hoặc đèn")
     }
 
     /** Payload của các TC loa, đèn dùng khu vực "Văn phòng" cho camera đang có trên web. */
@@ -317,6 +345,7 @@ class EventAlarmTest : EventsTestSupport() {
         const val OFFICE = "Văn phòng"
         const val ONLINE = "Online"
         const val REPORT_LIMIT = 600_000L
+        const val SIREN_DELAY = "SF_TCEVT_SIREN_DELAY_SECONDS"
         val API_INTERVAL = TimeUnit.SECONDS.toNanos(5)
 
         /** Đủ cho loa bật trong 5 giây rồi tự tắt trong 5 giây. */

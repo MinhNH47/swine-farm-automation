@@ -188,6 +188,11 @@ class EventsListTest : EventsTestSupport() {
                 EventResponseSpec.time(it)?.isBefore(filteredAt.minusSeconds(3600 + CLOCK_SKEW)) == false
         }, "Bước 6: chỉ có event của camera đã chọn trong 1 giờ qua, không có Low")
         assertHolds(7, "bốn box khi đang lọc", settled) { events.summaryValues().takeIf { it.size == settled.size } }
+        // Mọi event hôm nay đều lọt bộ lọc thì box tính theo bộ lọc cũng ra đúng số cũ
+        if (page.total == expected.first()) {
+            block("Bước 7 chưa phân biệt được box theo ngày với box theo bộ lọc vì cả ${page.total} event hôm nay đều khớp bộ lọc, " +
+                "cần chạy lại khi hôm nay có event ở camera khác hoặc cách hơn 1 giờ")
+        }
         todayFields(8, summaryResponse(8))?.let { assertEquals(metricNumbers(8), it, "Bước 8: số liệu hôm nay trong API khớp ba box") }
         finishWithBlockers()
     }
@@ -205,16 +210,15 @@ class EventsListTest : EventsTestSupport() {
         assertTrue(seeds.all { events.status(it.marker) == NEW }, "Bước 2: ba fixture ở trạng thái New")
         val before = closedToday(3)
         filteredToday(3)?.let { assertEquals(before, it, "Bước 3: total khi lọc từ 00:00 khớp số event hôm nay") }
+        val middle = before.plus(resolved = 1, falsePositive = 1)
         val expected = before.plus(resolved = 1, falsePositive = 2)
         changeRow(4, seeds.first(), RESOLVED)
         changeRow(5, seeds[1], FALSE_POSITIVE)
-        val changeStarted = System.nanoTime()
-        changeRow(5, seeds[2], FALSE_POSITIVE)
-        val updatedInTime = observeWithin(events, changeStarted, BOX_LIMIT) { events.falsePositiveRate(false) == expected.rate }
+        val rateProblem = watchRate(middle, expected) { changeRow(5, seeds[2], FALSE_POSITIVE) }
         assertEquals(expected, closedToday(6), "Bước 6: thêm 1 Resolved, 2 False Positive hôm nay")
         filteredToday(6)?.let { assertEquals(expected, it, "Bước 6: total khi lọc từ 00:00") }
-        assertTrue(updatedInTime, "Bước 7: box là ${expected.rate} trong 5 giây từ lần bấm X cuối, đang là ${events.falsePositiveRate(false)}")
-        rateMoves(7, before.plus(resolved = 1, falsePositive = 1), expected)
+        assertNull(rateProblem, "Bước 7: box tỷ lệ")
+        rateMoves(7, middle, expected)
         assertEquals(expected.rate.removeSuffix("%").toDouble(), EventResponseSpec.falsePositiveRate(summaryResponse(8)), "Bước 8: tỷ lệ trong API khớp box")
         finishWithBlockers()
     }

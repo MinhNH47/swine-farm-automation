@@ -21,7 +21,7 @@ class EventMarkupTest {
         val names = controlNames(usual)
         assertEquals(emptyList<String>(), alarmControls(usual, names))
         val named = listOf("Turn off siren", "Tắt đèn", "Guard room lights", "Turn off alert", "Stop alert", "Stop sound", "Unmute",
-            "Horn", "Tắt cảnh báo", "Dừng báo động", "Dừng loa")
+            "Horn", "Tắt cảnh báo", "Dừng báo động", "Dừng loa", "Tắt âm", "Turn off warning", "Acknowledge")
         val markup = usual + named.joinToString("") { "<button>$it</button>" } +
             """<button><svg class="lucide lucide-volume-x"></svg></button><button><svg class="lucide lucide-megaphone-off"></svg></button>
             <a href="/alarm" title="Tắt đèn">x</a><button role="switch" aria-label="Guard room lights"></button>"""
@@ -42,6 +42,40 @@ class EventMarkupTest {
             <button class="off"></button><button>Turn off alarm of TCEVT den 1 20261226</button>"""
         assertEquals(listOf("Turn off warning", "Tắt âm", "nút không tên M9 9h9", "nút không tên off", "Turn off alarm of TCEVT den 1 20261226"),
             alarmControls(page("99+", row + added), usual))
+    }
+
+    @Test
+    fun eventRowsAreNotAlarmControls() {
+        val rows = """<button><svg class="lucide lucide-siren"></svg>TCEVT loa den C 20261225 Critical 21:14:30 25/12/2026</button>
+            <button>Cảnh báo người lạ 25/12/2026</button>"""
+        assertEquals(emptyList<String>(), alarmControls(rows, controlNames(rows)))
+        // Dòng có giờ mà chưa thấy lúc đèn tắt thì vẫn là nút mới
+        assertEquals(listOf("Turn off alarm 00:00:10"), alarmControls("<button>Turn off alarm 00:00:10</button>", emptySet()))
+    }
+
+    @Test
+    fun onlyTheCloseButtonOfANoticeIsLeftForTheObserver() {
+        val icon = """<button><svg class="lucide lucide-x" width="9" height="9"></svg></button>"""
+        listOf(
+            """<div role="status">New event<button>Close</button></div>""", """<ol aria-live="polite"><li>New event<button title="Dismiss">×</button></li></ol>""",
+            """<div class="Toastify__toast">$icon</div>""", """<div role="alert"><button aria-label="Close toast"></button></div>""",
+        ).forEach { notice -> assertEquals(emptyList<String>(), alarmControls(notice, emptySet()), notice) }
+        listOf(
+            "<button>Close</button>" to "Close", icon to "lucide-x", """<div role="status"><button>Turn off light</button></div>""" to "Turn off light",
+            """<div role="status"><button>View</button></div>""" to "View",
+            """<div role="status"><button title="Close"><svg class="lucide lucide-volume-x"></svg></button></div>""" to "Close lucide-volume-x",
+        ).forEach { (html, name) -> assertEquals(listOf(name), alarmControls(html, emptySet()), html) }
+    }
+
+    @Test
+    fun noticesAreClosedWithoutTouchingOtherControls() {
+        fun notice(name: String) = """<div role="status">$name<button onclick="this.parentElement.remove()">Close</button><button>View</button></div>"""
+        withEventMarkup("""${notice("A")}<button onclick="document.body.innerHTML=''">Close</button>${notice("B")}<p>rows</p>""") { page ->
+            val events = EventsPage(page)
+            assertTrue(events.closeNotices())
+            assertEquals(listOf("Close"), events.controls().map { it.name })
+            assertFalse(events.closeNotices())
+        }
     }
 
     private fun controlNames(html: String): Set<String> {

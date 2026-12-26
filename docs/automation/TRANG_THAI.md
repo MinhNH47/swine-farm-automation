@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCROLE theo Testcases 21:38 trên `sua/tcrole-tc2138` từ `cbdde69`, đã gộp `integration/automation` `e03a20d` ở `ad1a248`, code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`, đủ 13 ca. Gỡ 014, 015 cũ, sửa 002, 005–008, 010, 011, 013, đổi tiêu đề 003, viết mới 004, 009. Phần quyền nay dùng chung một bộ: `PermissionMatrix` (11 chức năng) và `PermissionEditor` ở `tests/support`, bỏ bộ 6 quyền cũ. `requireDefaultOperator` cần khóa `SF_TCUSER_API_PERMISSIONS`, nên các ca kiểm quyền Operator của TCFACE, TCFMON, TCFPZ, TCVEH, TCPPE Blocked khi chưa khai. Build, 187/187 bài offline, dry-run 13 mã TCROLE và 664 bài toàn dự án (477 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 004, 009 tạo tài khoản, 005–011 đổi quyền cả nhóm, 002 và 004 gửi lệnh xóa: cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCROLE_TC2138](handoff/TCROLE_TC2138.md).
+
 26/12/2026 · Gộp TCEVT (`3d1f2b7`, review Đạt lượt 3 `cecda03`) tại `f9eb0d5` và TCUSER (`cbdde69`, review Đạt lượt 2 `4ccc8b7`) tại `9026ef6` vào `integration/automation`. Bản gộp TCEVT: 145/145 bài offline, dry-run 612 bài. Bản gộp TCUSER: 161/161 bài offline, dry-run 638 bài (477 mã, không trùng). Build và secretScan đạt cả hai. Chưa chạy web. Còn lỗi Thấp TCEVT R20–R22, TCUSER R11–R14, sửa trước lần chạy web đầu.
 
 26/12/2026 · TCUSER theo Testcases 21:38 trên `sua/tcuser-tc2138` từ `6f9678d`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, đủ 29 ca. Gỡ 019 cũ, sửa 001–005, 007, 011, 024, 025, viết mới 006, 008, 013–021, 026–029. Đã gộp `integration/automation` `4356d5c` ở `d28519b`, sửa R1–R10 của review lượt 1 (`b6345b4`) ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`. Build, bài offline, dry-run và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 chờ Q117: cần tài khoản Operator riêng ở `SF_TCUSER_DUPLICATE_USER`. 7 ca tạo tài khoản mà web không xóa được, 026–029 đụng quyền của cả nhóm, 008 và 019 gửi lệnh xóa, khóa: đều cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md).
@@ -223,6 +225,10 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `DashboardPage.cardValues`, `cameraTotal`, `documentStart`, `reloadOverview`, `pigYTicks`, `trendLineCount`, `DashboardSpec.Totals`, `totals`, `cameraHealth`, `pigHistory` (xóa 26/12/2026) | — | Thay bằng `metrics` theo nhãn ô, `BasePage.documentIdentity`, `yTicks(panel)` và `DashboardSpec.valuesAt` |
 | `CameraWizardPage.deleteCreatedCamera`, `DELETE`, `DELETE_CONFIRM`, `CameraListSpec.containsFixture`, khóa `SF_DASH_PPE_EN`, `SF_DASH_CRITICAL_6M_EN` (xóa 26/12/2026) | — | Web không có thao tác xóa camera. TCDASH_033 chờ dev gỡ camera qua tệp checkpoint |
 | `UserManagementPage.Action.DELETE`, `pressEscape`, `UserDialogTest.assertKept`, 6 dòng quyền viết cứng trong `PermissionGroupsTest`, `PermissionRow.descriptionColor`, khóa `SF_TCUSER_EN_LOCKED`, `SF_TCUSER_VI_ADMIN_USERS` (xóa 26/12/2026) | — | Web không còn chức năng xóa, khóa tài khoản và bảng quyền đổi sang 11 chức năng. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
+| `RoleScreenTest.TCROLE_014`, `TCROLE_015` (xóa 26/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCROLE. Bản cũ: `git show cbdde69:<đường dẫn file>` |
+| `DefaultPermissions`, `PermissionGroupSpec.groups`, `KEYS`, `USER_MANAGEMENT_*`, `BlockerTest.permissionGroups`, `AccessTestSupport.OPERATOR_DEFAULTS`, `Permission`, `Change.savedAt`, `APPLY_LIMIT` của `RolePermissionSupport` (xóa 26/12/2026) | — | Bộ 6 quyền cũ. Dùng `PermissionMatrix`, `PermissionEditor`, `BlockerTest.permissionMatrices` |
+| `RoleTestSupport.assertAddLocked` (xóa 26/12/2026) | — | Nút tải chậm cũng tính là khóa. Dùng `assertAddCameraLocked`, `assertAddCameraOpensNothing` |
+| `EventResponseSpec.Summary`, `summary` (xóa 26/12/2026) | — | Tên trường box đã đổi theo ngày. Dùng `integers` với `SF_TCEVT_SUMMARY_FIELDS` và `falsePositiveRate` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |
@@ -293,6 +299,8 @@ Nhánh tcfmon nền 1ffaa52. [Bàn giao](handoff/TCFMON_001_025.md) 25 mã, 16 p
 Code 6d5f3f1, review vòng 2 06fbf05 Đạt offline. Dry-run nhóm 29 gồm 25 TC và 4 bài giả, toàn bộ 446. Chờ chốt cột F của 008, 012, 014, 019 và hạn lưu dòng log 022 theo §3.1.1.
 
 ## TCROLE · 24/12/2026
+Bản theo Testcases 21:38 ngày 25/12/2026 có đủ 13 ca 001–013, xem [TCROLE_TC2138](handoff/TCROLE_TC2138.md). Phần dưới là bản trước.
+
 Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), chưa viết 004 và 009 vì chờ Rin chốt, 014 và 015 partial vì cần thiết bị thật. Compile, dry-run 13 và 430 toàn dự án, secretScan đạt. Review Đạt lượt 2 `429431f`. Chưa chạy web. 005–008, 010, 011 đổi quyền cả nhóm nên báo Rin trước khi chạy và chạy riêng.
 
 ## TCPIG · Pig Counting

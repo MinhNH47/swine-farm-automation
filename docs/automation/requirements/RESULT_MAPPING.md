@@ -30,6 +30,10 @@ Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là
 
 TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TCUSER_019 cũ (hộp xác nhận xóa) và 020 cũ (xóa người dùng) đã bỏ khỏi Testcases. 019 hiện tại kiểm web không có chức năng khóa, xóa tài khoản, 020 hiện tại kiểm đổi mật khẩu làm hết phiên cũ. 030, 031 cũ (điện thoại) đã bỏ.
 
+## Mã TCROLE đổi ngày 25/12/2026
+
+TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

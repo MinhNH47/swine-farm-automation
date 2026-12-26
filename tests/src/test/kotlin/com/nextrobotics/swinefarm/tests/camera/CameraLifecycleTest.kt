@@ -147,11 +147,17 @@ class CameraLifecycleTest : CameraFlowSupport() {
         operator.closeDetails()
         assertTrue(records(7, operatorLogin).any { it.identity == online.id }, "Bước 7: Operator đọc được danh sách")
         val token = browserToken(operatorLogin)
+        val refusedName = "TCCAM op $runId"
+        val delete = forbiddenDelete(10, PERMISSION_ID, "Operator", token)
         CameraApiClient(token, origin).use { client ->
             independently(
-                { assertEquals(403, client.rename(online.id, "TCCAM op $runId").status, "Bước 8: Operator sửa trả 403") },
-                { assertEquals(403, client.stopService(stopPath, online.id, PIG_COUNTING).status, "Bước 9: Operator dừng trả 403") },
-                { assertEquals(403, sendDelete(10, online.id, token).status, "Bước 10: Operator xóa trả 403") },
+                { assertForbidden(nameOf(online.id), refusedName, SAVE_LIMIT, "Bước 8: Operator sửa trả 403") { client.rename(online.id, refusedName) } },
+                {
+                    assertForbidden(stateOf(online.service), STOPPED, 10_000, "Bước 9: Operator dừng trả 403") {
+                        client.stopService(stopPath, online.id, PIG_COUNTING)
+                    }
+                },
+                delete,
                 {
                     val after = records(11, operatorLogin)
                     assertTrue(after.singleOrNull { it.identity == online.id }?.name == online.name &&
@@ -172,6 +178,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
         val online = permissionCamera(9)
         val (pigpro, login) = roleTab(Role.PIGPRO)
         val editor = pigpro.onSameTab(::CameraWizardPage)
+        val delete = forbiddenDelete(7, PERMISSION_ID, "Pigpro", browserToken(login))
         val count = pigpro.tableCount()
         editor.open()
         assertStep(editor, Step.INFO, 1)
@@ -183,7 +190,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
         command(pigpro, online.service, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 6)
         independently(
             { assertNoDelete(pigpro, 7, "Pigpro") },
-            { assertEquals(403, sendDelete(7, online.id, browserToken(login)).status, "Bước 7: Pigpro xóa trả 403") },
+            delete,
             {
                 val current = records(8, login)
                 assertTrue(current.singleOrNull { it.identity == online.id }?.name == updated &&
@@ -457,22 +464,26 @@ class CameraLifecycleTest : CameraFlowSupport() {
         assertNotNull(name, "Bước 1: tên camera của ca phân quyền")
         assertTrue(management.hasCamera(id), "Bước 1: bảng có camera của ca phân quyền")
         val camera = PermissionCamera(id, name, pipelineTarget(record, PIG_COUNTING, 1))
-        onTeardown("tên và service của $PERMISSION_ID") { restore(camera, step) }
+        onTeardown("tên của $PERMISSION_ID") {
+            putBack(management, nameOf(id), name, SAVE_LIMIT, step, { currentCameras()?.singleOrNull { it.identity == id }?.name }) {
+                openPermissionRow(id, step)
+                renameCamera(management, wizard, id, name, step)
+            }
+        }
+        val stoppedLabel = requireConfig("SF_CAM_EN_STOPPED")
+        onTeardown("service của $PERMISSION_ID") {
+            restorePipeline(management, camera.service, RUNNING, stoppedLabel, step, ::cameraList) { openPermissionRow(id, step) }
+        }
         return camera
     }
 
-    private fun restore(camera: PermissionCamera, step: Int) {
-        fun unchanged() = records(step).let { list ->
-            list.singleOrNull { it.identity == camera.id }?.name == camera.name && list.state(camera.id, PIG_COUNTING) == RUNNING
-        }
-        if (unchanged()) return
+    private fun cameraList() = CameraApiClient(browserToken()).use { it.list() }
+
+    private fun currentCameras(): List<ManagementCamera>? = readForRestore(::cameraList)?.let(CameraListSpec::managementCameras)
+
+    private fun openPermissionRow(id: String, step: Int) {
         openList(management, step)
-        assertTrue(management.waitUntil { management.hasCamera(camera.id) }, "Bước $step: bảng còn camera của ca phân quyền")
-        if (byId(camera.id, step).name != camera.name) renameCamera(management, wizard, camera.id, camera.name, step)
-        if (records(step).state(camera.id, PIG_COUNTING) == STOPPED) {
-            command(management, camera.service, PipelineAction.START, 30_000, requireConfig("SF_CAM_EN_STOPPED"), RUNNING_LABEL, step)
-        }
-        assertTrue(unchanged(), "Bước $step: camera của ca phân quyền về tên cũ, service Running")
+        assertTrue(management.waitUntil { management.hasCamera(id) }, "Bước $step: bảng còn camera của ca phân quyền")
     }
 
     private fun visiblePipelineRowsExcept(id: String): Map<String?, String> =

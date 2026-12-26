@@ -1,10 +1,10 @@
 package com.nextrobotics.swinefarm.tests.camera
 
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
-import com.nextrobotics.swinefarm.api.client.RecordDeleteClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec.ManagementCamera
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
@@ -16,7 +16,10 @@ import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.tests.support.CameraActionSupport
+import com.nextrobotics.swinefarm.tests.support.DeleteRequest
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.cameraCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -128,15 +131,18 @@ abstract class CameraFlowSupport : CameraActionSupport() {
         return checkpoints.await(request) != null
     }
 
+    /**
+     * Web có thể ghi camera sau khi nút thêm báo hết giờ (PB-082), nên chưa yêu cầu gỡ lần nào thì theo dõi hết [LATE_CREATE] rồi mới coi là chưa tạo.
+     */
     private fun verifyRemoved(fixture: CameraFixture) {
         CameraApiClient(browserToken(), qaOrigin()).use { client ->
-            var record: ManagementCamera? = null
-            management.waitUntil(5_000) {
-                record = findOwned(client, fixture.id)
-                record != null
+            var owned = findOwned(client, fixture.id)
+            if (owned == null && removal == null) {
+                pollApi(management, LATE_CREATE) { findOwned(client, fixture.id).also { owned = it } != null }
+                if (owned == null) log.warn("Hoàn nguyên: sau {} giây API chưa có camera {}. Đã bấm nút thêm thì cần dev kiểm lại và gỡ", LATE_CREATE / 1000, fixture.id)
             }
-            val owned = record ?: return
-            assertTrue(owned.reportedIp == fixture.ip, "Hoàn nguyên: camera mang mã của ca này không đúng IP fixture, chưa yêu cầu gỡ")
+            val record = owned ?: return
+            assertTrue(record.reportedIp == fixture.ip, "Hoàn nguyên: camera mang mã của ca này không đúng IP fixture, chưa yêu cầu gỡ")
             assertTrue(cameraRemoved(fixture), "Hoàn nguyên: camera test còn trên web vì chưa có xác nhận gỡ của dev")
             assertTrue(management.waitUntil(5_000) { findOwned(client, fixture.id) == null }, "Hoàn nguyên: API không còn camera QA")
         }
@@ -155,34 +161,37 @@ abstract class CameraFlowSupport : CameraActionSupport() {
         assertTrue(view.waitUntil { view.visibleRowIds().isNotEmpty() }, "Bước $step: bảng camera của $who có dữ liệu")
         val total = view.tableCount()?.total
         assertNotNull(total, "Bước $step: dòng đếm camera của $who")
-        val controls = view.onSameTab(::DeleteControlsPage)
         val pages = (total - 1) / CameraManagementPage.PAGE_SIZE + 1
         val next = EnvConfig.optional(NEXT_PAGE)
         if (pages > 1 && next == null) block("Bước $step cần dev xác nhận $NEXT_PAGE để xem các trang sau của bảng")
         repeat(if (next == null) 1 else pages) { index ->
             if (index > 0) assertTrue(view.nextCameraPage(next.orEmpty()), "Bước $step: mở trang ${index + 1} của bảng camera")
-            assertEquals(emptyList<String>(), controls.onPage(), "Bước $step: $who không thấy thao tác xóa ở trang ${index + 1}")
+            assertNoDeleteControls(view, step, "$who không thấy thao tác xóa ở trang ${index + 1}")
         }
         if (pages > 1) openList(view, step)
     }
 
     /**
-     * Đường dẫn DELETE dùng để kiểm API từ chối xóa camera [id]. Chỉ trả khi máy là QA, dev xác nhận mất camera cũng không ảnh hưởng,
-     * đường dẫn trỏ đúng một bản ghi và [id] không dùng cho ca khác; thiếu điều kiện nào thì Blocked tại [step], chưa gửi gì.
+     * Trang và hộp đang mở không có điều khiển xóa. Quyền của tài khoản có thể tải sau bảng rồi mới thêm nút (PB-042, PB-091),
+     * nên chờ request của trang xong và theo dõi thêm [LATE_CONTROL]. Trang còn request chưa trả lời thì Blocked, không kết luận là không có nút.
      */
-    protected fun confirmedDeletePath(step: Int, id: String): String {
-        qaOrigin()
-        if (!EnvConfig.boolean(DELETE_DISPOSABLE, false)) blocked(step, "cần $DELETE_DISPOSABLE=true: camera chỉ dùng để thử lệnh xóa")
-        val path = EnvConfig.optional(DELETE_PATH) ?: blocked(step, "cần dev cung cấp $DELETE_PATH")
-        if (!RecordDeleteClient.isRecordPath(path)) blocked(step, "$DELETE_PATH cần có dạng /api/.../{id}")
-        SHARED_CAMERAS.firstOrNull { EnvConfig.optional(it) == id }?.let { blocked(step, "camera để thử lệnh xóa không được trùng $it") }
-        return path
+    protected fun assertNoDeleteControls(view: BasePage, step: Int, what: String) {
+        waitForQuietNetwork(view)
+        val loaded = view.waitUntil { allAnswered("/api/") }
+        assertEquals(emptyList<String>(), view.onSameTab(::DeleteControlsPage).appearingOnPage(LATE_CONTROL), "Bước $step: $what")
+        if (!loaded) blocked(step, "chưa kết luận được \"$what\" vì trang còn request chưa trả lời")
     }
 
-    /** Gửi một lệnh xóa camera [id] bằng [token] sau khi đủ điều kiện của [confirmedDeletePath]. */
-    protected fun sendDelete(step: Int, id: String, token: String): ApiResult {
-        val path = confirmedDeletePath(step, id)
-        return RecordDeleteClient(token, qaOrigin()).use { it.send(path, id) }
+    /**
+     * Lệnh xóa camera khai ở [idKey] bằng [token] của nhóm [who], API phải trả 403. Gọi trước khi ca đổi tên camera, vì phải so tên với API
+     * để chứng minh đúng bản ghi; lệnh chỉ được gửi khi gọi hàm trả về. Thiếu điều kiện thì chỉ hàm đó Blocked, các bước khác của ca vẫn chạy.
+     */
+    protected fun forbiddenDelete(step: Int, idKey: String, who: String, token: String): () -> Unit {
+        val prepared = runCatching {
+            val target = SharedCameras.deleteTarget(step, idKey, DELETE_PATH, cameraResult(step))
+            RefusedDeletes.prepare(step, qaOrigin(), DELETE_DISPOSABLE, browserToken(), listOf(DeleteRequest(who, token, target)), listOf(403))
+        }
+        return { prepared.getOrThrow().sendAll() }
     }
 
     protected fun editFixture(step: Int, forMutation: Boolean = false): ManagementCamera {
@@ -249,15 +258,7 @@ abstract class CameraFlowSupport : CameraActionSupport() {
         const val DELETE_DISPOSABLE = "SF_CAM_DELETE_DISPOSABLE"
         const val DELETE_PATH = "SF_CAM_API_DELETE"
         private const val NEXT_PAGE = "SF_CAM_NEXT_PAGE_EN"
-        private val SHARED_CAMERAS = listOf(
-            "SF_CAMERA_ID", "SF_TEST_CAMERA_ID", "SF_CAM_ONLINE_ID", "SF_CAM_OFFLINE_ID", "SF_CAM_NO_AUTH_ID", "SF_CAM_UNASSIGNED_ID",
-            "SF_CAM_NO_AI_ID", "SF_CAM_NVR_ID", "SF_CAM_EDIT_ID", "SF_CAM_STOPPED_ID", "SF_CAM_CONFIGURED_ID",
-            "SF_CAM_PIPELINE_STOPPED_ID", "SF_CAM_PIPELINE_RUNNING_ID", "SF_CAM_TWO_SERVICES_ID", "SF_CAM_PPE_A_ID", "SF_CAM_PPE_B_ID",
-            "SF_TCWALL_ONLINE_CAMERA_ID", "SF_TCWALL_OFFLINE_CAMERA_ID", "SF_TCWALL_RECOVERY_CAMERA_ID", "SF_TCWALL_PPE_CAMERA_ID",
-            "SF_TCWALL_FACE_CAMERA_ID", "SF_TCWALL_VEHICLE_CAMERA_ID", "SF_TCWALL_PIG_CAMERA_ID", "SF_CPB_CONTINUOUS_CAMERA_ID",
-            "SF_CPB_SPARSE_CAMERA_ID", "SF_CPB_PARTIAL_CAMERA_ID", "SF_TCEVT_CAMERA_2_ID", "SF_TCINS_TC1_EVENT_CAMERA_ID",
-            "SF_TCINS_TC2_EVENT_CAMERA_ID", "SF_TCFACE_CAMERA_ID", "SF_TCFACE_CAPTURE_CAMERA_ID", "SF_TCFMON_CAMERA_ID",
-            "SF_TCROLE_CAMERA_ID", "SF_TCROLE_FACE_CAMERA_ID", "SF_TCCOMPAT_CAMERA_ID",
-        )
+        private const val LATE_CONTROL = 2_000L
+        private const val LATE_CREATE = 60_000L
     }
 }

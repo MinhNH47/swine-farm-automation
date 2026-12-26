@@ -434,27 +434,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun openDelete(cameraId: String, touch: Boolean = false) {
-        val button = cameraRow(cameraId).getByRole(
-            AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE_CAMERA),
-        )
-        button.scrollIntoViewIfNeeded()
-        if (touch) button.tap() else button.click()
-    }
-
-    fun tableScrollsWithinContainer(): Boolean {
-        val table = tables().first()
-        if (!table.isVisible) return false
-        return table.evaluate(
-            """table => {
-                for (let e=table.parentElement; e && e!==document.body; e=e.parentElement) {
-                    if (/^(auto|scroll)$/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) return true;
-                }
-                return false;
-            }""",
-        ) == true
-    }
-
     private fun cameraRow(cameraId: String): Locator =
         page.getByRole(AriaRole.ROW, Page.GetByRoleOptions().setIncludeHidden(true)).filter(Locator.FilterOptions().setHas(
             page.getByText(cameraId, Page.GetByTextOptions().setExact(true))
@@ -488,7 +467,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         const val PAGE_SIZE = 50
         const val TITLE_EN = "Camera Management"
         const val TITLE_VI = "Quản lý camera"
-        const val DELETE_TITLE = "Xoá camera này?"
         private const val TOTAL_LABEL = "Tổng camera"
         private const val TOTAL_LABEL_EN = "Total Cameras"
         private val CAMERA_HEADER = Pattern.compile("^Camera$", Pattern.CASE_INSENSITIVE)

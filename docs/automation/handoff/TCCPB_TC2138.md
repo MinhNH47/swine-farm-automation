@@ -63,6 +63,7 @@ gradlew.bat :tests:test --tests "*PlaybackMarkupTest" --tests "*PlaybackEvidence
 | --- | --- |
 | `build -x test` | Đạt |
 | Bài offline của toàn dự án | 217/217, trong đó 40 bài của TCCPB |
+| Tạm bỏ 8 phép kiểm của R1–R4, R9 rồi chạy lại bài offline | Cả 8 chỗ đều có bài Fail, code đã trả lại |
 | Dry-run TCCPB, kể cả `manual` | 16 mã, không thiếu, dư, trùng so với `tc/TCCPB.md` |
 | Dry-run toàn dự án | 693 bài, 476 mã, không trùng |
 | `:tests:secretScan` | Đạt |
@@ -83,7 +84,7 @@ gradlew.bat :tests:test --tests "*PlaybackMarkupTest" --tests "*PlaybackEvidence
 | 015 | `SF_CPB_FAULT_CAMERA_ID`, `SF_CPB_FAULT_SLOTS`, `SF_CPB_EN_FILE_BROKEN`, `SF_CPB_EN_FILE_EXPIRED` | Ba đoạn thử và chữ của hai thông báo |
 | 016 | `SF_CPB_IP_CAMERA_ID`, `SF_CPB_ANALOG_CAMERA_ID`, `SF_CPB_CLOCK_MARKS`, `SF_CPB_NTP_CONFIRMED`, `SF_HEADLESS=false` | Hai camera đã quay đồng hồ ở 4 mốc, xác nhận đồng bộ giờ |
 
-Thiếu khóa ở một phần thì phần đó Blocked và nêu tên khóa, các phần còn lại vẫn chạy. Phần nào Fail thì ca Fail, không bị Blocked che.
+Thiếu khóa ở một phần thì phần đó Blocked và nêu tên khóa, các phần còn lại vẫn chạy. Riêng 013 kiểm đủ khóa trước khi dọn dữ liệu, thiếu khóa nào thì cả ca Blocked. Phần nào Fail thì ca Fail, không bị Blocked che.
 
 ## TC có ghi dữ liệu lên web
 
@@ -106,7 +107,7 @@ Chưa ghi nhận, vì chưa chạy web. 006 có thể Fail ở bước không c�
 - 012 bước 3: mã 404 chỉ có nghĩa là "bị từ chối" khi dev xác nhận đúng đường dẫn. Test không tự chứng minh được vì không có request đọc tương ứng.
 - 012 bước 1: ba nhóm quyền ngoài System Admin chỉ được xem trang chưa chọn camera, vì chọn camera sẽ đổi không gian làm việc của các tài khoản đó. System Admin được xem lại khi đã chọn camera ở bước 4.
 - 013 dùng `EventEvidenceClient`. Bản đã sửa HTTP/2 (PB-061) nay có trên nhánh này nhờ gộp TCEVT.
-- 013 bước 4: `RefusedDeletes` chỉ chấp nhận đường dẫn khi API trả danh sách JSON có tệp đó. Web chưa có danh sách ở phần trước `{id}` thì bước này Blocked trước khi dọn dữ liệu, xem mục phần dùng chung.
+- 013 bước 4: `RefusedDeletes` chỉ chấp nhận đường dẫn khi API trả danh sách JSON có tệp đó. Web chưa có danh sách ở phần trước `{id}` thì cả ca Blocked trước khi dọn dữ liệu, vì dọn xong không lấy lại được video. Xem mục phần dùng chung.
 - 006: nút lạ trong khung phát, như nút có icon không rõ, thì ca Blocked kèm mô tả nút. Biết công dụng của nút rồi mới sửa danh sách nút hợp lệ hoặc báo lỗi.
 - 014: còn một trường hợp test không thấy được. Người thao tác cắm dây lúc 14:00, ghi giờ 14:01 và API trả Online lúc 14:02 thì thời gian đo ngắn hơn thực tế 1 phút, vì đến 14:01 API vẫn ở trạng thái cũ. Tệp yêu cầu đã nhắc ghi đúng giờ thao tác.
 - 014: nhãn ô chỉ tới phút nên mỗi đầu khoảng được lệch 1 phút, khoảng mất ghi dưới 3 phút thì Blocked. Đồng hồ của người thao tác và máy chạy test cần đồng bộ.
@@ -132,7 +133,7 @@ Review lượt 1: `e3d323f`, kết luận Cần sửa. Expected giữ nguyên.
 | R3 | Sửa | `d17ef05`. So mọi nút trong khung phát với 5 nút điều khiển, 4 tốc độ, toàn màn hình, theo dõi thêm 2 giây. Nút có dấu hiệu tải thì Fail, nút khác thì Blocked kèm icon, tên, vị trí. Ngoài khung phát tìm nút tải và nút không nhận ra được | `findsEveryKindOfDownloadControl` (13 dạng, trong và ngoài khung), `describesPlayerControlsOutsideTheKnownRow`, `knownControlsAndHiddenDownloadsAreNotReported`, `waitsForADownloadButtonThatAppearsLate` |
 | R4 | Sửa | `4cc9e3b`. Chỉ 403, 404, 405 là bị từ chối. Hai request giống nhau thì Blocked. `.env.example` nhắc việc điền ngược | `turnsRecordingBackOnUnlessTheOffRequestWasRefused`, `sameOrReadingRequestsAreNotUsable` |
 | R5 | Sửa | `4cc9e3b`. Bật lại ngay sau phần gửi request, teardown thử lại nếu chưa được | `lostConnectionDuringOffIsTreatedAsAccepted`, `failedRestoreIsRetriedAtTheEnd` |
-| R6 | Sửa | `4cc9e3b`. Khóa `SF_CPB_RECORDING_SWITCH_ALLOWED`, kiểm trước mọi việc khác của bước 3. Bước 1, 2 còn chờ request của trang trả lời xong rồi theo dõi 2 giây (PB-132) | Không có, đọc từ code |
+| R6 | Sửa | `4cc9e3b`. Khóa `SF_CPB_RECORDING_SWITCH_ALLOWED`, kiểm trước mọi việc khác của bước 3. Ngoài ra bước 1 chờ request của trang trả lời xong rồi mới kết luận, bước 1 và 2 theo dõi thêm 2 giây (PB-132) | Không có, đọc từ code |
 | R7 | Sửa | `f70c6cc`. Chỉ nhận 404, 410. Mở thử tệp còn hạn trước khi yêu cầu rút hạn lưu | Phần mở tệp: `opensOnlyFilesThatDecodeAsVideo` |
 | R8 | Sửa | `f70c6cc`. Phần chờ bị lỗi vẫn gửi yêu cầu cắm lại. Dây rút quá ngắn mà API không báo thì Blocked. `signInAgain` chờ màn hình đứng yên 1 giây. Token hết hạn trong lúc chờ thì đăng nhập lại | `replugIsRequestedWhenTheFirstWaitBreaks`, `replugIsRequestedWithoutUnplugConfirmation`, `missingLossIsBlockedOnlyForAShortOutage` |
 | R9 | Sửa | `f70c6cc`. Ghi log một lần cho mỗi nội dung không dùng được, nêu tên tệp và dạng cần có | `unusableConfirmationIsLoggedOnceForEachContent` |

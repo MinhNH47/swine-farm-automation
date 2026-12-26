@@ -268,12 +268,13 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         registration.type(Field.VALID_TO, to)
     }
 
-    /** Bấm Register Vehicle và kiểm danh sách xe không đổi. Xe lưu nhầm không xóa được nên nêu biển số để báo dev. */
+    /** Bấm Register Vehicle và kiểm danh sách xe không đổi. Xe lưu nhầm không xóa được trên web nên nêu id để báo dev gỡ. */
     private fun submitRejected(step: Int, before: ApiResult) {
         writesDuring { registration.pressSubmit() }
+        vehicle.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }
         val known = VehicleWhitelistSpec.vehicles(before).map { it.plate to it.id }
         val added = VehicleWhitelistSpec.vehicles(whitelist(step)).map { it.plate to it.id } - known.toSet()
-        assertTrue(added.isEmpty(), "Bước $step: không được lưu, web đã đăng ký nhầm xe ${added.map { it.first }}")
+        assertTrue(added.isEmpty(), "Bước $step: không được lưu, web đã đăng ký nhầm xe có id ${added.map { it.second }}")
     }
 
     private companion object {

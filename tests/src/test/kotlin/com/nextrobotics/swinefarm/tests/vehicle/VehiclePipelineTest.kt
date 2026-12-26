@@ -83,7 +83,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 2: nút lưu mờ, không bấm được") },
             { assertDevShown("SF_TCVEH_EN_ISOLATION_TEXTS", 2, "nhãn, đơn vị phút và 2 nút") },
         )
-        keepDuration(area, Duration.ISOLATION, original, default) { isolationSeconds(area, 0) }
+        keepDuration(area, Duration.ISOLATION, original, default)
         gate.typeDuration(Duration.ISOLATION, ISOLATION_MINUTES.toString())
         gate.pressSaveDuration(Duration.ISOLATION)
         assertTrue(waitApplied(Duration.ISOLATION, ISOLATION_MINUTES.toString()), "Bước 3: dòng đang áp dụng ghi 45 phút")
@@ -435,12 +435,13 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertTrue(management.waitUntil(OPEN_LIMIT) { management.rowStatus(camera)?.label == ONLINE }, "Bước 2: Camera Management ghi $camera $ONLINE")
         keepStopped(area)
         var connected = false
-        fun reconnect(step: Int) {
-            val at = confirm(step, "camera-reconnected", listOf(camera, "Nối lại dây mạng hoặc bật nguồn camera, xác nhận ngay khi nối xong"))
+        fun reconnect(step: Int, label: String) {
+            val at = confirm(step, label, listOf(camera, "Nối lại dây mạng hoặc bật nguồn camera, xác nhận ngay khi nối xong"))
             connected = true
             assertStatus(management, camera, ONLINE, at, limit, step)
         }
-        onTeardown("$camera có kết nối") { if (!connected) reconnect(0) }
+        // Nhãn khác bước 6: mỗi nhãn chỉ tạo được một tệp ready trong thư mục của TC.
+        onTeardown("$camera có kết nối") { if (!connected) reconnect(0, "camera-reconnected-teardown") }
         val cut = confirm(2, "camera-disconnected", listOf(camera, "Rút dây mạng hoặc tắt nguồn camera, xác nhận ngay khi ngắt xong"))
         assertStatus(management, camera, OFFLINE, cut, OFFLINE_SECONDS, 2)
 
@@ -451,7 +452,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertStartRefused(area, camera)
         assertFalse(isRunning(camera, 5), "Bước 5: API ghi $camera không chạy")
 
-        reconnect(6)
+        reconnect(6, "camera-reconnected")
         vehicle.reload()
         chooseZone(area, 7)
         tickOnly(area, camera)
@@ -479,17 +480,16 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val call = devCall("SF_TCVEH_API_START", 4, mapOf("areaId" to area.areaId, "cameraId" to camera)) ?: return
         val result = issueStart { api { send(call) } }
         assertTrue(result.status in 400..499, "Bước 4: API từ chối bật pipeline, đang trả ${result.status}")
-        val expected = devTexts("SF_TCVEH_API_START_REFUSAL", 4, "mã trả về và chữ báo camera mất kết nối") ?: return
-        if (expected.size != 2) return block("Bước 4 cần SF_TCVEH_API_START_REFUSAL dạng mã|chữ trong response")
+        val (status, reason) = devTexts("SF_TCVEH_API_START_REFUSAL", 4, "mã trả về và chữ báo camera mất kết nối", 2) ?: return
         assertAll(
-            { assertEquals(expected[0], result.status.toString(), "Bước 4: mã từ chối") },
-            { assertTrue(expected[1] in result.body, "Bước 4: response nêu lý do camera mất kết nối") },
+            { assertEquals(status, result.status.toString(), "Bước 4: mã từ chối") },
+            { assertTrue(reason in result.body, "Bước 4: response nêu lý do camera mất kết nối") },
         )
     }
 
     private companion object {
         const val START_ONE = "Start pipeline for zone (1)"
-        const val RECONNECT = "SF_TCVEH_RECONNECT_SECONDS"
+        const val RECONNECT = "SF_CAMERA_RECONNECT_SECONDS"
         const val ONLINE = "Online"
         const val OFFLINE = "Offline"
         const val OFFLINE_SECONDS = 60L

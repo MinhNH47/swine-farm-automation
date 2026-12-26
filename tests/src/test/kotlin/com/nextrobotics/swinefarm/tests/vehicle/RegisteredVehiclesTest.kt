@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Action
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
@@ -8,6 +10,9 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.EditField
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Vehicle
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
+import com.nextrobotics.swinefarm.tests.support.DeleteRequest
+import com.nextrobotics.swinefarm.tests.support.DeleteTarget
+import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -72,21 +77,24 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     @DisplayName("TCVEH_044 Tìm theo biển số, nhà cung cấp, tài xế và kết hợp lọc trạng thái")
     fun TCVEH_044() {
         val fixture = requireVehicle(FLEET_PLATE)
-        if (fixture.vendor != "CP Logistics" || fixture.driver != "Trần Văn Bình") blocked(1, "xe $FLEET_PLATE cần vendor CP Logistics, driver Trần Văn Bình")
+        val driver = requireConfig(FLEET_DRIVER)
+        if (PLATE_PART !in fixture.plate || fixture.vendor != FLEET_VENDOR || fixture.driver != driver) {
+            blocked(1, "xe ở $FLEET_PLATE cần biển có $PLATE_PART, vendor $FLEET_VENDOR, tài xế như $FLEET_DRIVER")
+        }
         openModule()
         openRegistration(SubTab.VEHICLES)
         val all = fleet.rows()
         if (fleet.count()?.total != all.size) blocked(1, "danh sách xe có phân trang, chưa đọc đủ để đối chiếu kết quả lọc")
-        SEARCHES.forEach { text ->
-            fleet.search(text)
+        mapOf("biển số" to PLATE_PART, "nhà cung cấp" to FLEET_VENDOR, "tài xế" to driver).forEach { (what, text) ->
+            fleet.searchFor(text)
             val expected = all.filter { it.matches(text) }
-            assertTrue(expected.any { it.text(Column.PLATE) == FLEET_PLATE }, "Bước 2: \"$text\" khớp xe $FLEET_PLATE")
-            assertFiltered(expected, 2, "tìm \"$text\"")
+            assertTrue(expected.any { it.text(Column.PLATE) == fixture.plate }, "Bước 2: tìm theo $what khớp xe ở $FLEET_PLATE")
+            assertFiltered(expected, 2, "tìm theo $what")
         }
-        fleet.search(SEARCHES.first())
+        fleet.searchFor(PLATE_PART)
         fleet.selectStatus(RegisteredVehiclesPage.DISABLED)
-        assertFiltered(all.filter { it.matches(SEARCHES.first()) && it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED }, 3, "tìm 51D và Disabled")
-        fleet.search("")
+        assertFiltered(all.filter { it.matches(PLATE_PART) && it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED }, 3, "tìm $PLATE_PART và Disabled")
+        fleet.searchFor("")
         fleet.selectStatus(RegisteredVehiclesPage.ACTIVE)
         assertFiltered(all.filter { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }, 4, "lọc Active")
     }
@@ -99,17 +107,18 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         fun shown() = fleet.rows().map { it.text(Column.PLATE) }
         vehicle.waitUntil { shown() == plates && fleet.count()?.shown == plates.size }
         assertAll(
-            { assertEquals(plates, shown(), "Bước $step: xe còn lại khi $what") },
+            { assertTrue(shown() == plates, "Bước $step: các xe còn lại khi $what không khớp dữ liệu trước khi lọc") },
             { assertEquals(plates.size, fleet.count()?.shown, "Bước $step: dòng đếm khi $what") },
         )
     }
 
-    /** Bước 4 gửi request xóa thật: API nhận xóa thì TC Fail và xe Disabled đó không còn. */
+    /** Bước 4 gửi request xóa thật vào xe Disabled ở [DELETE_PLATE]: API nhận xóa thì TC Fail và xe đó không còn. */
     @Test
     @Tag("TCVEH_045") @Tag("NegativeCase")
     @DisplayName("TCVEH_045 Danh sách xe không có thao tác Delete ở xe Active, Disabled; API xóa xe bị từ chối")
     fun TCVEH_045() {
-        requireStatuses(VehicleWhitelistSpec.vehicles(whitelist(1)))
+        val saved = whitelist(1)
+        requireStatuses(VehicleWhitelistSpec.vehicles(saved))
         openModule()
         openRegistration(SubTab.VEHICLES)
         val active = fleet.rows().filter { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }
@@ -122,9 +131,8 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         fleet.selectStatus(RegisteredVehiclesPage.DISABLED)
         assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED } } },
             "Bước 3: lọc Disabled chỉ còn xe Disabled")
-        val disabled = fleet.rows()
-        assertActions(disabled, 3)
-        assertDeleteRefused(disabled.first().text(Column.PLATE))
+        assertActions(fleet.rows(), 3)
+        assertDeleteRefused(saved)
         finishWithBlockers()
     }
 
@@ -134,27 +142,30 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         { assertTrue(rows.none(fleet::offersDelete), "Bước $step: không có nút Delete, icon thùng rác") },
     )
 
-    private fun assertDeleteRefused(plate: String) {
-        val id = requireVehicle(plate).id ?: blocked(4, "API danh sách xe không có id")
-        val call = devCall("SF_TCVEH_API_DELETE", 4, mapOf("id" to id)) ?: return
-        val status = api { send(call) }.status
-        assertAll(
-            { assertTrue(status in DELETE_REFUSALS, "Bước 4: API từ chối xóa xe, đang trả $status") },
-            { assertNotNull(VehicleWhitelistSpec.find(whitelist(4), plate), "Bước 4: API vẫn có xe $plate") },
-        )
+    private fun assertDeleteRefused(saved: ApiResult) {
+        val disposable = requireVehicle(DELETE_PLATE)
+        val id = disposable.id ?: blocked(4, "API danh sách xe không có id")
+        if (disposable.status != "disabled") blocked(4, "xe ở $DELETE_PLATE cần Disabled")
+        val shared = OTHER_PLATES.filter { key -> EnvConfig.optional(key)?.let { VehicleWhitelistSpec.samePlate(it, disposable.plate) } == true }
+        if (shared.isNotEmpty()) blocked(4, "xe ở $DELETE_PLATE trùng xe của ${shared.joinToString()}")
+        val request = DeleteRequest("System Admin xóa xe", tokenOf(), DeleteTarget("SF_TCVEH_API_DELETE", id, saved, listOf(disposable.plate)))
+        val expected = RefusedDeletes.expectedCodes(4, "SF_TCVEH_DELETE_STATUS", 1)
+        RefusedDeletes.prepare(4, qaOrigin(), "SF_TCVEH_DELETE_DISPOSABLE", tokenOf(), listOf(request), expected).sendAll()
+        assertNotNull(VehicleWhitelistSpec.find(whitelist(4), disposable.plate), "Bước 4: API vẫn có xe thử xóa")
         vehicle.reload()
         openRegistration(SubTab.VEHICLES, 4)
-        findVehicle(plate, 4)
+        findVehicle(disposable.plate, 4)
     }
 
     @Test
     @Tag("TCVEH_046") @Tag("HappyCase")
     @DisplayName("TCVEH_046 Hộp Edit có giá trị hiện tại, không sửa được biển số; Cancel và X không lưu")
     fun TCVEH_046() {
-        if (requireVehicle(FLEET_PLATE).status != "active") blocked(1, "xe $FLEET_PLATE cần Active")
+        val saved = requireVehicle(FLEET_PLATE)
+        if (saved.status != "active") blocked(1, "xe ở $FLEET_PLATE cần Active")
         openModule()
         openRegistration(SubTab.VEHICLES)
-        val row = findVehicle(FLEET_PLATE, 1)
+        val row = findVehicle(saved.plate, 1)
         openEdit(row, 2)
         val lines = fleet.editLines()
         val notes = lines.filter { it.endsWith(".") }
@@ -165,10 +176,10 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         assertAll(
             { assertTrue(dialog.isCentered(), "Bước 2: hộp giữa màn hình") },
             { assertTrue(dialog.coversPage(), "Bước 2: nền trang phủ tối") },
-            { assertEquals("Edit vehicle — $FLEET_PLATE", fleet.editTitle(), "Bước 2: tiêu đề") },
-            { assertTrue(fleet.editPlateIsMonospace(FLEET_PLATE), "Bước 2: biển số chữ đơn cách") },
+            { assertTrue(fleet.editTitle() == "Edit vehicle — ${saved.plate}", "Bước 2: tiêu đề ghi Edit vehicle và biển số của xe") },
+            { assertTrue(fleet.editPlateIsMonospace(saved.plate), "Bước 2: biển số chữ đơn cách") },
             { assertDevText("SF_TCVEH_EN_EDIT_NOTES", notes, 2, "ghi chú không sửa được biển số và ghi chú áp dụng") },
-            { EDITED.forEach { (field, column) -> assertEquals(row.text(column), fleet.editValue(field), "Bước 3: ô ${field.en} có giá trị hiện tại") } },
+            { EDITED.forEach { (field, column) -> assertTrue(row.text(column) == fleet.editValue(field), "Bước 3: ô ${field.en} có giá trị hiện tại") } },
             { assertEquals(VehicleRegistrationPage.TYPES_EN, fleet.editOptions(EditField.TYPE), "Bước 3: 6 loại xe") },
             { assertFalse(fleet.hasEditField(EditField.PLATE), "Bước 3: không có ô biển số") },
             { assertFalse(fleet.hasCheckbox(), "Bước 3: không có ô tick hiệu lực") },
@@ -188,7 +199,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         assertAll(
             { assertFalse(dialog.isOpen(), "Bước $step: hộp đóng") },
             { assertEquals(emptyList<String>(), writes, "Bước $step: không gửi request lưu") },
-            { assertEquals(row, fleet.rows().singleOrNull(), "Bước $step: dòng không đổi") },
+            { assertTrue(row == fleet.rows().singleOrNull(), "Bước $step: dòng không đổi") },
         )
     }
 
@@ -202,8 +213,13 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         val REMOVED_COLUMNS = Regex("^farm$|policy|allow(ed)? ?list|white ?list", RegexOption.IGNORE_CASE)
         val DATES = listOf(Column.VALID_FROM, Column.VALID_TO)
         val SEARCHED = listOf(Column.PLATE, Column.VENDOR, Column.DRIVER)
-        val SEARCHES = listOf("51D", "CP Logistics", "Trần Văn Bình")
-        val DELETE_REFUSALS = setOf(403, 404, 405)
+        const val PLATE_PART = "51D"
+        const val FLEET_VENDOR = "CP Logistics"
+        const val FLEET_DRIVER = "SF_TCVEH_FLEET_DRIVER"
+        const val DELETE_PLATE = "SF_TCVEH_DELETE_PLATE"
+
+        /** Xe các TC khác cần, không được dùng để thử lệnh xóa. */
+        val OTHER_PLATES = listOf(FLEET_PLATE, EXPIRED_PLATE, FLOW_PLATE, MOTORBIKE_PLATE)
         val NUMBER = Regex("""\d+""")
         val EDITED = mapOf(
             EditField.VENDOR to Column.VENDOR, EditField.DRIVER to Column.DRIVER, EditField.TYPE to Column.TYPE,

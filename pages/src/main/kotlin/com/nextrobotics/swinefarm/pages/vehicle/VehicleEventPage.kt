@@ -10,7 +10,7 @@ class VehicleEventPage(tab: Page? = null) : PanelPage(tab) {
 
     fun hasField(label: String): Boolean = field(label).isVisible
 
-    fun type(label: String, value: String) = typeInto(field(label), value)
+    fun type(label: String, value: String) = withoutValue("ô $label") { typeInto(field(label), value) }
 
     fun error(label: String): FieldError? = errorOf(field(label))
 

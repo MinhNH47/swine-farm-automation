@@ -73,7 +73,7 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
         control(field).selectOption(SelectOption().setLabel(label))
     }
 
-    fun type(field: Field, value: String) {
+    fun type(field: Field, value: String) = withoutValue("ô ${field.en}") {
         if (field == Field.VALID_FROM || field == Field.VALID_TO) typeDate(control(field), value) else typeInto(control(field), value)
     }
 

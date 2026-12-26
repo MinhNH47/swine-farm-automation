@@ -88,14 +88,14 @@ class VehicleLogTest : VehicleTestSupport() {
         if (checked.isEmpty()) block("Bước 4 cần lượt của xe đã đăng ký ở trang đầu nhật ký")
         assertAll(
             { checked.forEach { (row, registration) ->
-                assertEquals(registration.vendor ?: DASH, row.text(VehicleLogPage.VENDOR), "Bước 4: VENDOR dòng ${row.index + 1}")
-                assertEquals(registration.driver ?: DASH, row.text(VehicleLogPage.DRIVER), "Bước 4: DRIVER dòng ${row.index + 1}")
+                assertTrue(row.text(VehicleLogPage.VENDOR) == (registration.vendor ?: DASH), "Bước 4: VENDOR dòng ${row.index + 1} đúng hồ sơ xe")
+                assertTrue(row.text(VehicleLogPage.DRIVER) == (registration.driver ?: DASH), "Bước 4: DRIVER dòng ${row.index + 1} đúng hồ sơ xe")
                 assertTrue(row.text(VehicleLogPage.VEHICLE).equals(registration.vehicleType?.replace('_', ' '), ignoreCase = true), "Bước 4: VEHICLE dòng ${row.index + 1}")
                 assertTrue(accessLog.iconColor(row, VehicleLogPage.VEHICLE) != null, "Bước 4: icon xe dòng ${row.index + 1}")
                 assertTrue(row.text(VehicleLogPage.GATE).equals(registration.gate?.replace('_', ' '), ignoreCase = true), "Bước 4: GATE dòng ${row.index + 1}")
             } },
             { unknown.forEach { row ->
-                assertEquals(listOf(DASH, DASH), listOf(row.text(VehicleLogPage.VENDOR), row.text(VehicleLogPage.DRIVER)), "Bước 4: VENDOR, DRIVER của xe chưa đăng ký")
+                assertTrue(listOf(VehicleLogPage.VENDOR, VehicleLogPage.DRIVER).all { row.text(it) == DASH }, "Bước 4: VENDOR, DRIVER dòng ${row.index + 1} của xe chưa đăng ký là $DASH")
             } },
         )
         assertAll(

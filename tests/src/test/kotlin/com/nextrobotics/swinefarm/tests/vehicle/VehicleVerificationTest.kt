@@ -78,17 +78,20 @@ class VehicleVerificationTest : VehicleTestSupport() {
     fun TCVEH_002() {
         openModule()
         // Lượt xe có thể đến giữa lúc đọc web và API: chỉ so khi box giống nhau trước và sau khi gọi API.
+        var day = today
         var shown = boxes(1)
         var entries = emptyList<VehicleLogSpec.Entry>()
         val stable = vehicle.waitUntil {
+            day = today
             shown = boxes(1)
             entries = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT) }, 2, "API nhật ký"))
             shown == vehicle.boxValues()
         }
         if (!stable) blocked(2, "có lượt xe đến liên tục, chưa chụp được số ổn định")
+        if (day != today) blocked(2, "qua 00:00 trong lúc đọc nên 5 box đã đếm lại, cần chạy lại")
         if (entries.any { it.date == null }) blocked(2, "chưa nhận ra giờ lượt xe trong response nhật ký")
-        if (entries.size >= LOG_LIMIT && entries.none { it.date?.isBefore(today) == true }) blocked(2, "hôm nay có hơn $LOG_LIMIT lượt, API không trả đủ để đếm")
-        val passes = entries.filter { it.date == today }
+        if (entries.size >= LOG_LIMIT && entries.none { it.date?.isBefore(day) == true }) blocked(2, "hôm nay có hơn $LOG_LIMIT lượt, API không trả đủ để đếm")
+        val passes = entries.filter { it.date == day }
         assertEquals(passes.size, shown[Box.TODAY], "Bước 2: Vehicles Today bằng số lượt hôm nay")
         assertAll(
             { assertEquals(passes.count { it.decision.equals("Approved", ignoreCase = true) }, shown[Box.APPROVED], "Bước 3: Approved Entries") },

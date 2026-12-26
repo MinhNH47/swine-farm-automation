@@ -32,6 +32,8 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     }
     data class Count(val shown: Int, val total: Int)
 
+    fun searchFor(text: String) = withoutValue("ô tìm xe") { search(text) }
+
     /** Lựa chọn của từng ô lọc trên thanh công cụ. */
     fun filters(): List<List<String>> = dropdowns().all().map(::optionTexts)
 
@@ -79,8 +81,8 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     // ── Hộp Edit ──────────────────────────────────────────────────────────────
 
-    fun editPlateIsMonospace(plate: String): Boolean = dialog().getByText(plate).last()
-        .evaluate("e => /mono/i.test(getComputedStyle(e).fontFamily)") == true
+    fun editPlateIsMonospace(plate: String): Boolean =
+        dialog().getByText(plate).last().let { it.isVisible && isMonospace(it) }
 
     fun hasEditField(field: EditField): Boolean = editControl(field).isVisible
 
@@ -90,7 +92,7 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun editOptions(field: EditField): List<String> = optionTexts(editControl(field))
 
-    fun typeEdit(field: EditField, value: String) {
+    fun typeEdit(field: EditField, value: String) = withoutValue("ô ${field.en}") {
         if (field == EditField.VALID_FROM || field == EditField.VALID_TO) typeDate(editControl(field), value)
         else typeInto(editControl(field), value)
     }

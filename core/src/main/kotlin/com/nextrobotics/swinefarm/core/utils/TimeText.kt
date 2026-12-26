@@ -11,11 +11,10 @@ object TimeText {
     val VN_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
     private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
     private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
-    private val LIVE_CLOCK = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 
-    fun vietnamLines(instant: Instant, live: Boolean = false): List<String> {
+    fun vietnamLines(instant: Instant): List<String> {
         val local = instant.atZone(VN_ZONE)
-        return listOf(DATE.format(local), (if (live) LIVE_CLOCK else CLOCK).format(local))
+        return listOf(DATE.format(local), CLOCK.format(local))
     }
 
     /** Giá trị không có offset từ API là giờ địa phương Việt Nam. */

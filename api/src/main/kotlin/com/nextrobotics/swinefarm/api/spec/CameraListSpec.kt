@@ -85,12 +85,6 @@ object CameraListSpec {
         fun hasField(name: String): Boolean = fields.has(name)
     }
 
-    fun matchesRestoreFixture(body: String, id: String, name: String): Boolean {
-        val fields = runCatching { com.google.gson.JsonParser.parseString(body).asJsonObject }.getOrNull() ?: return false
-        return fields.text("cameraId") == id && fields.text("name") == name &&
-            !ResponseSpec.hasKeyMatching(fields, PASSWORD_FIELD)
-    }
-
     /** Dùng trước và sau thao tác ghi. Tránh coi response lỗi hoặc trang thiếu là danh sách rỗng. */
     fun completeManagementList(result: ApiResult): List<ManagementCamera>? {
         val rows = ResponseSpec.rootItems(result.json) ?: return null
@@ -105,6 +99,9 @@ object CameraListSpec {
 
     fun managementItems(result: ApiResult): List<ManagementCamera>? =
         ResponseSpec.rootItems(result.json)?.map(::ManagementCamera)
+
+    /** Camera mang mã [id], API trả mã ở `cameraId` hoặc `id` (PB-024). */
+    fun managementCamera(result: ApiResult, id: String): ManagementCamera? = managementCameras(result).singleOrNull { it.identity == id }
 
     fun containsCredentialValue(result: ApiResult, value: String): Boolean =
         result.json?.let { ResponseSpec.hasValue(it, value) } == true || result.body.contains(value)
@@ -143,17 +140,6 @@ object CameraListSpec {
     /** Danh tính camera trong danh sách. Web test hiện trả mã này ở trường id. */
     fun containsCamera(result: ApiResult, cameraId: String): Boolean =
         ResponseSpec.items(result.json).any { (it.identifier("cameraId") ?: it.identifier("id")) == cameraId }
-
-    fun containsFixture(result: ApiResult, id: String, name: String, ip: String): Boolean =
-        ResponseSpec.items(result.json).any {
-            (it.identifier("cameraId") ?: it.identifier("id")) == id &&
-                (it.text("cameraName") ?: it.text("name")) == name &&
-                (it.text("cameraIp") ?: it.text("ipAddress") ?: it.text("ip")) == ip
-        }
-
-    /** Kiểm riêng contract khi Expected yêu cầu tên trường literal cameraId. */
-    fun containsCameraIdField(result: ApiResult, cameraId: String): Boolean =
-        ResponseSpec.items(result.json).any { it.identifier("cameraId") == cameraId }
 
     private fun JsonObject.identifier(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString

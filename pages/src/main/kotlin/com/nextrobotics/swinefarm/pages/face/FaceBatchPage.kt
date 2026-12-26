@@ -34,9 +34,6 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     fun press(action: Action) = press(actionButton(action))
 
-    fun downloadErrorReport(timeoutMs: Number): List<DownloadedFile> =
-        collectDownloads(timeoutMs) { press(actionButton(Action.ERROR_REPORT)) }
-
     // ── Tải lên ───────────────────────────────────────────────────────────────
 
     /** Chọn [file] ở ô nhận đúng đuôi của nó. */
@@ -70,7 +67,7 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     // ── Kết quả kiểm tra ──────────────────────────────────────────────────────
 
-    /** Banner đỏ có số hồ sơ lỗi trên tổng dạng `3/6`. */
+    /** Banner đỏ có số hồ sơ lỗi trên tổng dạng `3/10`. */
     fun errorBanner(): Frame? = content().locator("[class*='bg-red-50']:visible")
         .filter(Locator.FilterOptions().setHasText(Pattern.compile("\\d+\\s*/\\s*\\d+"))).last().takeIf { it.isVisible }?.let(::frame)
 
@@ -118,17 +115,17 @@ class FaceBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         val TEXTS = listOf(
             UPLOAD_TITLE, "Upload multiple face images and user information to register FaceID profiles in bulk.",
         )
-        val NAMING_RULE = listOf(
-            "File naming rule:", "Set imageFile to the image's path inside the ZIP (for example, face_images/EMP001.jpg).", "The User ID must be unique.",
-        )
+        /** Ví dụ đường dẫn ảnh trong khung quy tắc; câu đầy đủ do dev chốt. */
+        val NAMING_RULE = listOf("imageFile", "face_images/EMP001.jpg")
         val DROP_ZONE = listOf("Drag & drop files here, or browse", ACCEPTS)
         val TEMPLATE_TEXTS = listOf(TEMPLATE_TITLE, "Download the template files to prepare your data correctly before uploading.")
         const val ZIP_NOTE = "Put all face images in one folder → compress the folder into a ZIP → upload the ZIP with your CSV/Excel file."
-        val REQUIRED_COLUMNS = listOf("userId", "fullName", "roleType", "gate", "imageFile")
-        val OPTIONAL_COLUMNS = listOf("description", "validFrom", "validTo", "department", "phone")
-        val COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
-        val REMOVED_COLUMNS = listOf("address", "idNumber")
-        val EXAMPLE_IDS = listOf("EMP001", "DRV002", "VST003")
+        val REQUIRED_COLUMNS = listOf("fullName", "roleType", "imageFile")
+        val OPTIONAL_COLUMNS = listOf("gate", "description", "validFrom", "validTo", "department", "phone")
+        /** Thứ tự cột trong file mẫu và bảng dòng mẫu. */
+        val COLUMNS = listOf("fullName", "roleType", "gate", "imageFile", "description", "validFrom", "validTo", "department", "phone")
+        val REMOVED_COLUMNS = listOf("userId", "address", "idNumber")
+        const val EXAMPLE_ROWS = 3
         /** Dòng chỉ gồm tên cột, một tên hoặc nhiều tên cách nhau bằng dấu phẩy, khoảng trắng. */
         private val COLUMN_LIST = Regex("""[A-Za-z]\w*([,·|\s]+[A-Za-z]\w*)*""")
         private val SECTION_TITLES = listOf(REQUIRED_TITLE, OPTIONAL_TITLE, EXAMPLE_TITLE, UPLOAD_TITLE, TEMPLATE_TITLE)

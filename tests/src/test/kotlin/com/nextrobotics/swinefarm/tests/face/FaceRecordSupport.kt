@@ -6,7 +6,6 @@ import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FaceBatchPage
 import com.nextrobotics.swinefarm.pages.face.FaceBatchPage.Action
@@ -187,24 +186,36 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         return rows.size
     }
 
-    /** So các trường của hồ sơ [userId] trên API; [expected] null là trường phải trống. */
-    protected fun assertSaved(userId: String, expected: Map<ProfileField, String?>, step: Int, role: Role = Role.SYSTEM_ADMIN) {
-        val row = profileRows(step, role).singleOrNull { it.holds(userId) }
-        assertNotNull(row, "Bước $step: API có đúng một hồ sơ $userId")
+    /** So các trường của hồ sơ test [name] trên API; [expected] null là trường phải trống. */
+    protected fun assertSaved(name: String, expected: Map<ProfileField, String?>, step: Int, role: Role = Role.SYSTEM_ADMIN) =
+        assertSaved(mapOf(name to expected), step, role)
+
+    /** Như trên cho nhiều hồ sơ, đọc API một lần. */
+    protected fun assertSaved(profiles: Map<String, Map<ProfileField, String?>>, step: Int, role: Role = Role.SYSTEM_ADMIN) {
+        val rows = profileRows(step, role)
+        val found = profiles.mapValues { (name, _) -> rows.filter { it.holds(name) } }
+        assertEquals(profiles.mapValues { 1 }, found.mapValues { it.value.size }, "Bước $step: số hồ sơ trên API theo từng tên")
         val names = profileNames(step) ?: return
-        val profile = Record(row, names)
-        assertAll(expected.map { (field, value) ->
-            Executable {
-                val actual = profile.text(field)
-                val matches = when {
-                    value == null -> actual == null
-                    field == ProfileField.VALID_FROM || field == ProfileField.VALID_TO -> value == actual || isDate(actual, LocalDate.parse(value, DAY))
-                    field == ProfileField.STATUS || field == ProfileField.ROLE -> isStatus(actual, value)
-                    else -> actual == value
+        assertAll(profiles.flatMap { (name, expected) ->
+            val profile = Record(found.getValue(name).single(), names)
+            expected.map { (field, value) ->
+                Executable {
+                    val actual = profile.text(field)
+                    val matches = when {
+                        value == null -> actual == null
+                        field == ProfileField.VALID_FROM || field == ProfileField.VALID_TO -> value == actual || isDate(actual, LocalDate.parse(value, DAY))
+                        field == ProfileField.STATUS || field == ProfileField.ROLE -> isStatus(actual, value)
+                        else -> actual == value
+                    }
+                    assertTrue(matches, "Bước $step: trường $field của $name cần ${value ?: "trống"}")
                 }
-                assertTrue(matches, "Bước $step: trường $field của $userId cần ${value ?: "trống"}")
             }
         })
+    }
+
+    /** Hồ sơ trên API có trường chứa mã chạy của ca này, kể cả hồ sơ bị lưu thiếu Full Name. */
+    protected fun runProfiles(step: Int): List<JsonObject> = profileRows(step).filter { row ->
+        row.entrySet().any { (_, field) -> field.isJsonPrimitive && code in field.asString }
     }
 
     // ── Danh sách, hộp sửa ────────────────────────────────────────────────────
@@ -226,6 +237,10 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     }
 
     protected fun findNamed(name: String, step: Int): Profile = findNamed(name, listOf(name), step).single()
+
+    protected fun generatedId(row: Profile, step: Int): String = row.text(Column.USER_ID).also {
+        assertTrue(it.isNotEmpty() && it != DASH, "Bước $step: hồ sơ ${row.text(Column.FULL_NAME)} có User ID do hệ thống sinh")
+    }
 
     /** Request đổi Full Name của hồ sơ test [userId]; mẫu thiếu chỗ điền thì không gửi, để không sửa nhầm hồ sơ khác. */
     protected fun renameCall(userId: String, name: String, step: Int): ApiCall? {
@@ -277,16 +292,19 @@ abstract class FaceRecordSupport : FaceTestSupport() {
 
     // ── File hàng loạt ────────────────────────────────────────────────────────
 
-    /** Một dòng của file hàng loạt; [image] null là ảnh không có trong ZIP. */
-    protected class BatchRow(val userId: String, val image: Path?, val gate: String, val role: String = "Employee") {
-        val fullName = "Nguyễn Văn Lô $userId"
-        val imagePath = "face_images/$userId.${image?.fileName?.toString()?.substringAfterLast('.') ?: "jpg"}"
-        val description = "Lô test $userId"
+    /**
+     * Dòng [label] của file hàng loạt, Full Name là "[label] <mã chạy>". Dòng lỗi: [image] null là ảnh không có trong ZIP,
+     * [named] false là để trống Full Name, [to] trước hôm nay là sai thứ tự ngày.
+     */
+    protected inner class BatchRow(label: String, val image: Path?, val gate: String, named: Boolean = true, val to: LocalDate = FAR_DATE) {
+        val fullName = if (named) "$label $code" else ""
+        val from: LocalDate = today
+        val description = "Lô test $label $code"
+        val imagePath = "face_images/$label.${image?.fileName?.toString()?.substringAfterLast('.') ?: "jpg"}"
 
         /** Các ô của dòng theo thứ tự cột của file mẫu. */
-        fun cells(): List<String> = listOf(
-            userId, fullName, role, gate, imagePath, description, DAY.format(LocalDate.now(TimeText.VN_ZONE)), DAY.format(FAR_DATE), DEPARTMENT, PHONE,
-        )
+        fun cells(): List<String> =
+            listOf(fullName, EMPLOYEE, gate, imagePath, description, displayDate(from), displayDate(to), DEPARTMENT, PHONE)
     }
 
     /** [count] ảnh khuôn mặt khác nhau bộ phận QA đã duyệt để test; thiếu ảnh thì Blocked. */
@@ -312,7 +330,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
 
     private fun differentPhotos(photos: List<Path>): List<Path> = photos.distinctBy { Files.readAllBytes(it).contentHashCode() }
 
-    /** Tạo CSV, ZIP của [rows] và chọn ở 2 ô file. Các dòng cùng mã dùng chung ảnh. */
+    /** Tạo CSV, ZIP của [rows] và chọn ở 2 ô file. */
     protected fun attachBatch(name: String, rows: List<BatchRow>, step: Int) {
         val csv = SampleFiles.csv(files, "users_$name.csv", listOf(FaceBatchPage.COLUMNS) + rows.map { it.cells() })
         val zip = SampleFiles.zip(files, "face_images_$name.zip", rows.mapNotNull { row -> row.image?.let { row.imagePath to Files.readAllBytes(it) } }.toMap())
@@ -328,13 +346,13 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         assertTrue(batch.waitForPreview(VALIDATE_LIMIT), "Bước $step: có kết quả kiểm tra trong 30 giây")
     }
 
-    protected fun readyIds(): List<String> = batch.previewRows().filter { it.cells[STATUS_CELL] == READY }.map { it.cells[USER_CELL] }
+    protected fun readyNames(): List<String> = batch.previewRows().filter { it.cells[STATUS_CELL] == READY }.map { it.cells[NAME_CELL] }
 
     /** Trường của dòng đã đăng ký từ file, theo dữ liệu trong [attachBatch]. */
     protected fun savedFields(row: BatchRow): Map<ProfileField, String?> = mapOf(
-        ProfileField.USER_ID to row.userId, ProfileField.FULL_NAME to row.fullName, ProfileField.ROLE to row.role, ProfileField.GATE to row.gate,
+        ProfileField.FULL_NAME to row.fullName, ProfileField.ROLE to EMPLOYEE, ProfileField.GATE to row.gate,
         ProfileField.DESCRIPTION to row.description, ProfileField.DEPARTMENT to DEPARTMENT, ProfileField.PHONE to PHONE,
-        ProfileField.VALID_FROM to displayDate(today), ProfileField.VALID_TO to displayDate(FAR_DATE), ProfileField.STATUS to FaceProfilesPage.ACTIVE,
+        ProfileField.VALID_FROM to displayDate(row.from), ProfileField.VALID_TO to displayDate(row.to), ProfileField.STATUS to FaceProfilesPage.ACTIVE,
     )
 
     protected companion object {
@@ -345,16 +363,17 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         private const val IMAGE_DIR = "SF_TCFACE_IMAGE_DIR"
         private const val API_EDIT = "SF_TCFACE_API_EDIT"
         const val READY = "Ready"
-        /** Vị trí ô trong bảng xem trước: dòng, User ID, họ tên, vai trò, cổng, mô tả, file ảnh, xem trước, trạng thái, lỗi. */
-        const val USER_CELL = 1
-        const val STATUS_CELL = 8
-        const val ERROR_CELL = 9
+        /** Vị trí ô trong bảng xem trước: dòng, họ tên, vai trò, cổng, mô tả, file ảnh, xem trước, trạng thái, lỗi. */
+        const val ROW_CELL = 0
+        const val NAME_CELL = 1
+        const val STATUS_CELL = 7
+        const val ERROR_CELL = 8
         const val REGISTER_COLOR = "#00A63E"
         private const val FIXTURE_PREFIX = "TC"
         private const val DEPARTMENT = "Phòng QA"
         private const val PHONE = "0900000000"
         private const val CAPTURE_LIMIT = 15_000L
         private const val REFUSED_WINDOW = 5_000L
-        private const val VALIDATE_LIMIT = 30_000L
+        const val VALIDATE_LIMIT = 30_000L
     }
 }

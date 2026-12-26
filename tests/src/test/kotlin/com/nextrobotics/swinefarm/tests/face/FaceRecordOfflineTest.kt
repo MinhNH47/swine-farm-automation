@@ -1,11 +1,13 @@
 package com.nextrobotics.swinefarm.tests.face
 
 import com.microsoft.playwright.Page
+import com.nextrobotics.swinefarm.pages.face.FaceBatchPage
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Field
+import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -14,8 +16,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.ZipFile
 
-/** Cách đọc form đăng ký, khối chụp và bảng hồ sơ trên trang tự viết, ở những chỗ đọc sai thì ca vẫn đạt. */
+/** Cách đọc form đăng ký, khối chụp, đăng ký hàng loạt và bảng hồ sơ trên trang tự viết, ở những chỗ đọc sai thì ca vẫn đạt. */
 class FaceRecordOfflineTest {
 
     @Test
@@ -78,6 +84,49 @@ class FaceRecordOfflineTest {
             { assertFalse(profiles.offersDelete(row)) },
             { assertNull(profiles.count(), "chưa có chân bảng thì không coi là 0 hồ sơ") },
         )
+    }
+
+    @Test
+    @DisplayName("Nhóm tên cột của Batch Upload trả cả cột lạ, để thấy cột userId còn sót")
+    fun readsColumnGroups() = screen(
+        "<div><h2>${FaceBatchPage.REQUIRED_TITLE}</h2><p>userId, fullName, roleType</p><p>imageFile</p>" +
+            "<h2>${FaceBatchPage.OPTIONAL_TITLE}</h2><p>gate</p></div>",
+    ) { page ->
+        val batch = FaceBatchPage(page)
+        assertAll(
+            { assertEquals(listOf("userId", "fullName", "roleType", "imageFile"), batch.columnsUnder(FaceBatchPage.REQUIRED_TITLE)) },
+            { assertEquals(listOf("gate"), batch.columnsUnder(FaceBatchPage.OPTIONAL_TITLE)) },
+        )
+    }
+
+    @Test
+    @DisplayName("Bảng xem trước không lẫn với bảng dòng mẫu; đọc đúng màu nhãn và chữ lỗi của từng dòng")
+    fun readsPreview() {
+        val example = "<table><thead><tr><th>fullName</th><th>imageFile</th></tr></thead><tbody><tr><td>A</td><td>a.jpg</td></tr></tbody></table>"
+        screen(example) { assertFalse(FaceBatchPage(it).hasPreview(), "chỉ có bảng dòng mẫu") }
+        fun row(number: Int, name: String, status: String, color: String, error: String) = "<tr>" +
+            listOf("$number", name, "Employee", "", "", "a.jpg", "", "<span style='background:$color'>$status</span>", "<span style='color:#e7000b'>$error</span>")
+                .joinToString("") { "<td>$it</td>" } + "</tr>"
+        val rows = row(1, "B1", "Ready", "#dcfce7", "—") + row(2, "", "Missing name", "#ffe2e2", "Full name is missing")
+        screen("$example<table><thead><tr><th>Row</th></tr></thead><tbody>$rows</tbody></table>") { page ->
+            val batch = FaceBatchPage(page)
+            val wrong = batch.previewRows().last()
+            assertAll(
+                { assertEquals(listOf("B1", ""), batch.previewRows().map { it.cells[1] }) },
+                { assertEquals("Full name is missing", wrong.cells.last()) },
+                { assertTrue(wrong.errorColor.matches("#E7000B")) },
+                { assertEquals(true, batch.previewLabel(1, "Missing name")?.background?.matches("#FFE2E2")) },
+                { assertNull(batch.previewLabel(1, "Ready"), "nhãn của dòng khác") },
+            )
+        }
+    }
+
+    @Test
+    @DisplayName("Tệp ZIP lớn vượt dung lượng đã chọn và vẫn mở được")
+    fun largeZipIsValid(@TempDir folder: Path) {
+        val zip = SampleFiles.largeZip(folder, "large.zip", mapOf("face_images/a.jpg" to byteArrayOf(1, 2, 3)), megabytes = 3)
+        assertTrue(Files.size(zip) > 3L * 1024 * 1024, "dung lượng tệp")
+        ZipFile(zip.toFile()).use { assertEquals(3, it.getInputStream(it.getEntry("face_images/a.jpg")).readAllBytes().size) }
     }
 
     private fun form(extra: String) =

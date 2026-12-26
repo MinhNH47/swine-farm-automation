@@ -10,7 +10,6 @@ import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
-import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Profile
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Field
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.SubTab
@@ -293,14 +292,10 @@ class FaceRegistrationTest : FaceRecordSupport() {
             val shown = listOf(Column.VALID_FROM, Column.VALID_TO, Column.STATUS).map(row::text)
             assertEquals(listOf(DASH, DASH, FaceProfilesPage.ACTIVE), shown, "Bước 5: 2 cột ngày, trạng thái của ${row.text(Column.FULL_NAME)}")
         }
-        rows.zip(ids).forEach { (row, id) ->
-            assertSaved(row.text(Column.FULL_NAME), mapOf(ProfileField.USER_ID to id, ProfileField.VALID_FROM to null, ProfileField.VALID_TO to null), 6)
-        }
+        assertSaved(names.zip(ids).associate { (name, id) ->
+            name to mapOf(ProfileField.USER_ID to id, ProfileField.VALID_FROM to null, ProfileField.VALID_TO to null)
+        }, 6)
         finishWithBlockers()
-    }
-
-    private fun generatedId(row: Profile, step: Int): String = row.text(Column.USER_ID).also {
-        assertTrue(it.isNotEmpty() && it != DASH, "Bước $step: hồ sơ ${row.text(Column.FULL_NAME)} có User ID do hệ thống sinh")
     }
 
     @Test

@@ -66,7 +66,7 @@ class UserAccessTest : AccountTestSupport() {
                 assertAll(
                     { assertTrue(listOf(operator.fullName, operator.email, operator.role) == shown, "Bước 4: hộp sửa có đúng họ tên, email, nhóm của Operator") },
                     { assertEquals(listOf(OPERATOR), offered, "Bước 4: nhóm chọn được ở hộp sửa") },
-                    { assertEquals(before, users.rows(), "Bước 5: bảng không đổi") },
+                    { assertTrue(before == users.rows(), "Bước 5: bảng không đổi") },
                 )
             },
             {

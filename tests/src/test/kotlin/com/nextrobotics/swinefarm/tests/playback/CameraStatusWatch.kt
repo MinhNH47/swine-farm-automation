@@ -7,6 +7,10 @@ internal class CameraStatusWatch(private val read: () -> String?) {
     var lostAt: Instant? = null
         private set
 
+    /** Lần đọc gần nhất còn mất kết nối. Camera Online lại trong khoảng từ đây tới [backAt]. */
+    var lostUntil: Instant? = null
+        private set
+
     /** Lần đầu Online lại, dùng để biết giờ thao tác được ghi có muộn không. */
     var firstBackAt: Instant? = null
         private set
@@ -20,6 +24,7 @@ internal class CameraStatusWatch(private val read: () -> String?) {
         val status = read() ?: return
         if (!status.equals("Online", ignoreCase = true)) {
             lostAt = lostAt ?: now
+            lostUntil = now
             backAt = null
         } else if (lostAt != null) {
             firstBackAt = firstBackAt ?: now

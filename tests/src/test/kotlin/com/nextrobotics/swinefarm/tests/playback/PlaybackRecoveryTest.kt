@@ -67,13 +67,15 @@ class PlaybackRecoveryTest : PlaybackOperatorSupport() {
         val latest = Instant.now() + EdgeRestart.CONFIRM_LIMIT + restart + reconnect + Duration.ofSeconds(SLOT_SECONDS.toLong()) + FINISH_MARGIN
         requireFixture(latest < today.plusDays(1).atStartOfDay(VN_ZONE).toInstant(), 5, "không đủ thời gian trước 0 giờ để chờ đoạn chứa t4 ghi xong")
         val times = EdgeRestart(operator, ServerWatch(::apiAnswers, ::pageOpens), restart).measure()
-        val t3 = times.started
+        val t3 = times.started.latest
 
         signInAgain(6)
         val limit = Duration.between(Instant.now(), t3 + restart + reconnect)
         val t4 = playback.poll(maxOf(limit, Duration.ofSeconds(1))) { Instant.now().takeIf { statusOf(camera, 6).equals(ONLINE, ignoreCase = true) } }
         assertNotNull(t4, "Bước 6: GET /api/cameras?limit=500 trả 200 và camera tự về Online")
         log.info("{} bước 6: t3 {}, web mở lại {}, t4 {}", testId, clock(t3), clock(times.reopened), clock(t4))
+        requireFixture(times.started.within(restart + reconnect, notYet = null, t4) == true, 6,
+            "API trả Online gần lúc hết hạn, sai số của giờ khởi động lại được ghi và nhịp đọc không đủ để kết luận")
         requireGap(t3, t4, 7)
         reopenAfter(camera, t4, 7)
         val shown = shownFrom(t3 - BEFORE, t4, 7)

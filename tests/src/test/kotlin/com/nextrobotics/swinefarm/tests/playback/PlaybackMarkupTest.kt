@@ -77,6 +77,42 @@ class PlaybackMarkupTest {
         }
     }
 
+    /** Nút tốc độ có nhãn riêng và lớp phủ để bấm phát không phải nút thừa; lớp phủ có thuộc tính tải thì vẫn là nút tải. */
+    @Test
+    fun speedLabelsAndTheClickLayerOverTheVideoAreNotExtraControls() {
+        val labelled = PLAYER_ROW.replace("<button>1.5×</button>", """<button aria-label="1.5×" title="Speed 1.5×">1.5×</button>""")
+            .replace("<button>2×</button>", """<button aria-label="Playback speed 2×">2×</button>""")
+        fun layer(tag: String, attributes: String = "", style: String = LAYER) =
+            """<div style="position:relative;height:0;margin-top:-184px"><$tag $attributes style="$style"></$tag></div>"""
+        fun controls(screen: String): DownloadControls {
+            lateinit var seen: DownloadControls
+            withPlayer(screen, labelled) { _, view -> seen = view.downloadControls(WATCH_MS) }
+            return seen
+        }
+        assertAll(
+            { assertEquals(DownloadControls(emptyList(), emptyList()), controls(layer("div"))) },
+            { assertEquals(DownloadControls(emptyList(), emptyList()), controls(layer("button"))) },
+            { assertEquals(1 to 0, controls(layer("a", "href='#' download")).let { it.found.size to it.unsure.size }, "liên kết tải phủ khung video") },
+            { assertEquals(0 to 1, controls(layer("div", style = LAYER.replace("height:180px", "height:60px"))).let { it.found.size to it.unsure.size }, "chỉ phủ một phần") },
+        )
+    }
+
+    /** Playwright chuyển regex sang JavaScript nên tên ô dựng bằng \Q…\E không khớp ô nào. */
+    @Test
+    fun readsHoversAndClicksTheSlotOfTheGivenRange() = withMarkup(
+        """<main><header><div><h1>Camera Playback</h1></div></header><section><h3>Timeline</h3><div>${SLOTS.joinToString("")}</div></section></main>""",
+    ) { page ->
+        val view = CameraPlaybackPage(page)
+        assertAll(
+            { assertEquals("06:30–07:00 · Recorded", view.slot("06:30–07:00").label) },
+            { assertTrue(view.slot("06:30–07:00").style.background.matches("#008000")) },
+            { assertEquals("07:00–07:30", view.slot("07:00–07:30").label, "ô không có chữ sau khung giờ") },
+            { assertEquals("Slot 07:00–07:30", view.hoverSlot("07:00–07:30")) },
+        )
+        view.clickSlot("06:30–07:00")
+        assertEquals("06:30–07:00 · Recorded", page.evaluate("() => window.clicked"))
+    }
+
     @Test
     fun waitsForADownloadButtonThatAppearsLate() = withPlayer("", PLAYER_ROW) { page, view ->
         page.evaluate("() => setTimeout(() => document.querySelector('main').insertAdjacentHTML('beforeend', '<button>Download</button>'), 600)")
@@ -198,6 +234,16 @@ class PlaybackMarkupTest {
                 """<button><svg class="lucide lucide-$it" width="16" height="16"></svg></button>"""
             } + """<span>Speed</span><div role="group"><button>0.5×</button><button>1×</button><button>1.5×</button><button>2×</button></div>
             <button aria-label="Fullscreen"><svg class="lucide lucide-maximize" width="16" height="16"></svg></button>"""
+
+        /** Khung video của trang tự viết rộng 320, cao 180. */
+        const val LAYER = "position:absolute;top:0;left:0;width:320px;height:180px;padding:0;border:0;background:transparent;cursor:pointer"
+
+        /** Ba ô 30 phút, rê chuột vào thì hiện nhãn như thư viện tooltip của web. */
+        val SLOTS = listOf("06:30–07:00 · Recorded", "07:00–07:30", "16:30–17:00 · No recording").map { label ->
+            """<span data-slot="tooltip-trigger" style="display:inline-block" onmouseenter="document.querySelectorAll('[data-slot=tooltip-content]').forEach(e => e.remove());
+                document.body.insertAdjacentHTML('beforeend', '<div data-slot=tooltip-content>Slot ${label.substringBefore(' ')}</div>')">
+                <button aria-label="$label" onclick="window.clicked = this.getAttribute('aria-label')" style="width:30px;height:30px;background:#008000"></button></span>"""
+        }
 
         /** Quay canvas nửa giây để có một tệp video thật mà không cần chép tệp vào repo. */
         const val RECORD_CLIP = """async () => {

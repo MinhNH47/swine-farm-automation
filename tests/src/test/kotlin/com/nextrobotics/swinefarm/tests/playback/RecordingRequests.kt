@@ -4,11 +4,13 @@ import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.core.config.Role
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.slf4j.Logger
 
-/** Request bật, tắt ghi hình mà API phải từ chối với mọi nhóm quyền. [send] gửi một request và trả mã HTTP, `true` là bật. */
-internal class RecordingRequests(private val send: (Role, Boolean) -> Int) {
+/** Request bật, tắt ghi hình của [camera] mà API phải từ chối với mọi nhóm quyền. [send] gửi một request và trả mã HTTP, `true` là bật. */
+internal class RecordingRequests(private val camera: String, private val log: Logger, private val send: (Role, Boolean) -> Int) {
     /** true khi lệnh tắt gần nhất có thể đã được nhận, kể cả khi mất kết nối trước lúc có mã trả về. */
     private var maybeOff = false
+    private val checkCamera = "cần dev kiểm camera $camera còn ghi hình"
 
     /**
      * Gửi lần lượt theo nhóm quyền, bật trước tắt sau: web lỗi mà nhận lệnh bật thì ghi hình không đổi và test dừng trước lệnh tắt.
@@ -17,11 +19,14 @@ internal class RecordingRequests(private val send: (Role, Boolean) -> Int) {
     fun assertRefused(step: Int, codes: List<Int>) {
         try {
             Role.entries.zip(codes).forEach { (role, code) ->
-                assertEquals(code, send(role, true), "Bước $step: API từ chối ${role.name} bật ghi hình")
+                assertCode(code, request(role, true), "Bước $step: API từ chối ${role.name} bật ghi hình")
+                // Tiến trình bị dừng giữa chừng thì hai dòng log này cho biết camera có thể đang ngừng ghi.
+                log.info("Bước {}: gửi lệnh tắt ghi hình camera {} bằng {}. Không có dòng kết quả ngay sau đây thì {}", step, camera, role, checkCamera)
                 maybeOff = true
-                val status = send(role, false)
+                val status = request(role, false)
                 maybeOff = status !in REFUSED
-                assertEquals(code, status, "Bước $step: API từ chối ${role.name} tắt ghi hình")
+                log.info("Bước {}: lệnh tắt ghi hình camera {} bằng {} trả {}", step, camera, role, status)
+                assertCode(code, status, "Bước $step: API từ chối ${role.name} tắt ghi hình")
             }
         } finally {
             // Chưa bật lại được thì lần gọi ở cuối ca thử lại và báo lỗi.
@@ -31,10 +36,19 @@ internal class RecordingRequests(private val send: (Role, Boolean) -> Int) {
 
     fun turnBackOn() {
         if (!maybeOff) return
-        assertTrue(send(Role.SYSTEM_ADMIN, true) in 200..299,
-            "Trả lại: lệnh tắt ghi hình có thể đã được nhận và chưa bật lại được, cần dev bật ghi hình cho camera")
+        val status = request(Role.SYSTEM_ADMIN, true)
+        log.warn("Đã gửi lệnh bật lại ghi hình camera {}, API trả {}, {}", camera, status, checkCamera)
+        assertTrue(status in 200..299, "Trả lại: lệnh tắt ghi hình có thể đã được nhận và chưa bật lại được, cần dev bật ghi hình cho camera $camera")
         maybeOff = false
     }
+
+    /** Không có mã trả về thì request vẫn có thể đã được nhận. */
+    private fun request(role: Role, on: Boolean): Int = runCatching { send(role, on) }
+        .onFailure { log.warn("Request {} ghi hình bằng {} không có trả lời, {}", if (on) "bật" else "tắt", role, checkCamera) }.getOrThrow()
+
+    /** Request nào được nhận cũng cần kiểm camera, kể cả request bật: hai request có thể bị điền ngược trong cấu hình. */
+    private fun assertCode(expected: Int, status: Int, what: String) =
+        assertEquals(expected, status, if (status in REFUSED) what else "$what. Request có thể đã được nhận, $checkCamera")
 
     companion object {
         /** Các mã khác, kể cả 408 và 409, có thể trả về sau khi máy chủ đã nhận lệnh. */

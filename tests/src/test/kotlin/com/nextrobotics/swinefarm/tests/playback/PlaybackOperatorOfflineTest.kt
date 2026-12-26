@@ -13,10 +13,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.opentest4j.TestAbortedException
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -56,6 +52,27 @@ class PlaybackOperatorOfflineTest {
     @Test
     fun unplugTimeWrittenAfterTheLossIsBlocked() = assertBlocked("Bước 1", "trước giờ rút dây") {
         outage(writes = { label, waited -> if (waited > if (label == UNPLUGGED) 1.2 else 0.2) now() else null }, offline = after(0.4), online = after(0.6))
+    }
+
+    /** Đồng hồ của người thao tác nhanh dưới một giây: dùng được, và mốc rút dây lấy lúc API báo mất kết nối. */
+    @Test
+    fun unplugTimeFromASlightlyFastClockIsAccepted() {
+        val times = outage(writes = fastClock, offline = after(0.4), online = after(0.5), clockLead = SECOND)
+        val written = Instant.parse(Files.readString(checkNotNull(ready(UNPLUGGED)).resolveSibling("$UNPLUGGED.confirmed")))
+        assertTrue(times.unplugged < written, "${times.unplugged} phải trước giờ được ghi $written")
+    }
+
+    /** Giờ rút dây đã lộ đồng hồ nhanh thì giờ cắm dây cũng có thể muộn: 1,4 giây đo được có thể là 2,4 giây thật. */
+    @Test
+    fun aFastClockMakesTheReconnectTimeStricter() = assertBlocked("Bước 1", "sai số của giờ ghi") {
+        outage(writes = fastClock, offline = after(0.4), online = after(1.6), clockLead = SECOND)
+    }
+
+    /** API không đọc được từ trước tới sau giờ cắm dây, nên camera có thể đã Online trước giờ đó. */
+    @Test
+    fun changeBetweenTwoReadsAroundThePlugTimeIsBlocked() = assertBlocked("Bước 1", "giờ cắm dây được ghi muộn hơn") {
+        outage(writes = { label, waited -> if (waited > if (label == PLUGGED) 0.6 else 0.2) now() else null },
+            offline = after(0.5), online = after(1.0), unread = { it in 0.2..1.0 })
     }
 
     /** Tệp tới muộn nhưng ghi đúng giờ thao tác thì vẫn dùng được. */
@@ -109,7 +126,23 @@ class PlaybackOperatorOfflineTest {
     @Test
     fun measuresTheRestartFromTheWrittenTime() {
         val times = restart(writes = after(0.2), stops = 0.6, answersAgain = 1.4)
-        assertTrue(times.reopened > times.started && times.reopened <= times.started + RECONNECT)
+        assertAll(
+            { assertEquals(times.started.earliest, times.started.latest, "giờ ghi trước lúc web ngừng thì dùng nguyên") },
+            { assertTrue(times.reopened > times.started.latest && times.reopened <= times.started.latest + RECONNECT) },
+        )
+    }
+
+    @Test
+    fun restartTimeFromASlightlyFastClockIsAccepted() {
+        val times = restart(writes = after(0.8), stops = 0.4, answersAgain = 1.2, clockLead = SECOND)
+        assertTrue(times.started.earliest < times.started.latest && times.started.latest < times.reopened)
+    }
+
+    /** Web ngừng 2,3 giây, hạn 2 giây: tính từ giờ ghi nhanh 0,7 giây thì chỉ còn 1,6 giây, nhưng tính từ lúc web ngừng thì đã quá hạn. */
+    @Test
+    fun aFastClockDoesNotHideASlowRestart() {
+        val failure = assertThrows(AssertionError::class.java) { restart(writes = after(1.0), stops = 0.3, answersAgain = 2.6, clockLead = SECOND) }
+        assertTrue(failure.message.orEmpty().startsWith("Bước 5: web chưa mở lại trong 2 giây"), failure.message)
     }
 
     /** Web ngừng lâu hơn hạn, giờ khởi động lại được ghi khi web sắp mở lại: bản cũ cho đạt. */
@@ -167,25 +200,30 @@ class PlaybackOperatorOfflineTest {
 
     private fun after(seconds: Double) = { waited: Double -> waited > seconds }
 
+    /** Giờ rút dây được ghi sau lúc API báo mất kết nối, giờ cắm dây được ghi trước lúc Online. */
+    private val fastClock = { label: String, waited: Double -> if (waited > if (label == UNPLUGGED) 0.8 else 0.2) now() else null }
+
     /** [offline], [online] nhận số giây từ lúc có yêu cầu rút hoặc cắm dây, trả true khi API đã đổi sang trạng thái đó. */
     private fun outage(
         writes: (String, Double) -> String?, offline: (Double) -> Boolean, online: (Double) -> Boolean,
-        unplugLimit: Duration = Duration.ofSeconds(5), offlineLimit: Duration = Duration.ofMillis(100),
+        unplugLimit: Duration = Duration.ofSeconds(5), offlineLimit: Duration = Duration.ofMillis(100), clockLead: Duration = NO_LEAD,
+        unread: (Double) -> Boolean = { false },
     ): CableOutage.Times {
         Files.list(root).use { runs -> runs.forEach { it.toFile().deleteRecursively() } }
         val status = CameraStatusWatch {
             val plugged = ready(PLUGGED)
+            if (plugged != null && unread(waited(plugged))) return@CameraStatusWatch null
             val isOnline = if (plugged != null) online(waited(plugged)) else ready(UNPLUGGED)?.let { !offline(waited(it)) } ?: true
             if (isOnline) "Online" else "Offline"
         }
-        return operate(writes) { CableOutage(it, status, RECONNECT, unplugLimit, Duration.ofSeconds(5), offlineLimit).measure("CAM-01") }
+        return operate(writes) { CableOutage(it, status, RECONNECT, unplugLimit, Duration.ofSeconds(5), offlineLimit, clockLead).measure("CAM-01") }
     }
 
     /** Web ngừng trả lời từ giây [stops] tới giây [answersAgain] kể từ lúc có yêu cầu khởi động lại. */
-    private fun restart(writes: (Double) -> Boolean, stops: Double, answersAgain: Double): EdgeRestart.Times =
+    private fun restart(writes: (Double) -> Boolean, stops: Double, answersAgain: Double, clockLead: Duration = NO_LEAD): EdgeRestart.Times =
         operate({ _, waited -> if (writes(waited)) now() else null }) { operator ->
             val server = ServerWatch({ ready(RESTARTED)?.let { waited(it) !in stops..answersAgain } ?: true }, { true })
-            EdgeRestart(operator, server, RECONNECT, Duration.ofSeconds(5)).measure()
+            EdgeRestart(operator, server, RECONNECT, Duration.ofSeconds(5), clockLead).measure()
         }
 
     /** Người thao tác làm việc ở luồng riêng: [writes] nhận tên việc và số giây từ lúc có yêu cầu, trả nội dung tệp xác nhận hoặc null. */
@@ -200,7 +238,7 @@ class PlaybackOperatorOfflineTest {
             }, 0, 50, TimeUnit.MILLISECONDS)
             var result: Result<T>? = null
             withMarkup("<main>Camera Playback</main>") { page ->
-                result = runCatching { action(OperatorWatch(CameraPlaybackPage(page), InstallationCheckpoints(root, "OFFLINE"), recorder(), pollMs = 50)) }
+                result = runCatching { action(OperatorWatch(CameraPlaybackPage(page), InstallationCheckpoints(root, "OFFLINE"), capturedLog(warnings, "warn"), pollMs = 50)) }
             }
             return checkNotNull(result).getOrThrow()
         } finally {
@@ -216,16 +254,6 @@ class PlaybackOperatorOfflineTest {
 
     private fun now(): String = Instant.now().toString()
 
-    /** Logger giữ lại dòng cảnh báo; các lời gọi khác chuyển cho logger thật. */
-    private fun recorder(): Logger = Proxy.newProxyInstance(Logger::class.java.classLoader, arrayOf(Logger::class.java)) { _, method, args ->
-        if (method.name == "warn") warnings += args.orEmpty().joinToString(" ")
-        try {
-            method.invoke(LOG, *args.orEmpty())
-        } catch (e: InvocationTargetException) {
-            throw e.targetException
-        }
-    } as Logger
-
     private fun assertBlocked(vararg parts: String, action: () -> Unit) {
         val stopped = assertThrows(TestAbortedException::class.java) { action() }
         assertTrue(parts.all { it in stopped.message.orEmpty() }, stopped.message)
@@ -236,6 +264,9 @@ class PlaybackOperatorOfflineTest {
         const val PLUGGED = "camera-replugged"
         const val RESTARTED = "edge-restarted"
         val RECONNECT: Duration = Duration.ofSeconds(2)
-        val LOG: Logger = LoggerFactory.getLogger(PlaybackOperatorOfflineTest::class.java)
+        val SECOND: Duration = Duration.ofSeconds(1)
+
+        /** Dưới mức muộn của các bài giờ ghi muộn. */
+        val NO_LEAD: Duration = Duration.ofMillis(100)
     }
 }

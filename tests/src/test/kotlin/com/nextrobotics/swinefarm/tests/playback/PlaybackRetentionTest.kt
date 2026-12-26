@@ -3,11 +3,9 @@ package com.nextrobotics.swinefarm.tests.playback
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventEvidenceClient
 import com.nextrobotics.swinefarm.api.client.RecordDeleteClient
-import com.nextrobotics.swinefarm.api.spec.CameraRecordingSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.tests.support.DeleteRequest
-import com.nextrobotics.swinefarm.tests.support.DeleteTarget
 import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,9 +27,9 @@ class PlaybackRetentionTest : PlaybackOperatorSupport() {
     @DisplayName("TCCPB_013 Xác minh video quá hạn lưu tự bị loại bỏ, video còn hạn giữ nguyên và không xóa được trước hạn")
     fun TCCPB_013() {
         val origin = qaOrigin()
-        val expired = fixtureConfig("SF_CPB_FILE_EXPIRED", 2)
-        val retained = fixtureConfig("SF_CPB_FILE_RETAINED", 3)
-        requireFixture(expired.startsWith("/") && expired != retained, 2, "SF_CPB_FILE_EXPIRED cần là đường dẫn trên web test, khác tệp còn hạn")
+        val expired = fixtureConfig(EXPIRED, 2)
+        val retained = fixtureConfig(RETAINED, 3)
+        requireFixture(expired.startsWith("/") && expired != retained, 2, "$EXPIRED cần là đường dẫn trên web test, khác tệp còn hạn")
         val goneCode = EnvConfig.optional(GONE_STATUS).let { if (it == null) 404 else it.toIntOrNull() }
         requireFixture(goneCode in GONE_CODES, 2, "$GONE_STATUS cần là một trong ${GONE_CODES.joinToString()}")
         val refusal = RefusedDeletes.expectedCodes(4, "SF_CPB_DELETE_STATUS", 1)
@@ -43,7 +41,10 @@ class PlaybackRetentionTest : PlaybackOperatorSupport() {
         showRecordings(camera, today, 5)
         val kept = slotsColored(RECORDED).filter(::isFinished)
         requireFixture(kept.isNotEmpty(), 5, "camera cần có ít nhất một đoạn hôm nay đã ghi xong")
-        requireFixture(listOf(expired, retained).all { files.download(it).status == 200 }, 1, "cả hai tệp phải đọc được (200) trước khi dọn dữ liệu")
+        val readable = listOf(EXPIRED to expired, RETAINED to retained).all { (key, path) ->
+            RetainedFile.readInTime(1, "đọc tệp của $key") { files.download(path) }.status == 200
+        }
+        requireFixture(readable, 1, "cả hai tệp phải đọc được (200) trước khi dọn dữ liệu")
         requireFixture(playback.opensVideoFile(retained, FILE_LIMIT_MS), 3, "tệp còn hạn phải mở được thành video trước khi dọn dữ liệu")
 
         runThenRestore({
@@ -102,19 +103,20 @@ class PlaybackRetentionTest : PlaybackOperatorSupport() {
     }
 
     /**
-     * Lệnh DELETE vào đúng tệp còn hạn [retained], được chuẩn bị trước khi dọn dữ liệu. Danh sách bản ghi của camera cho biết giờ bắt đầu của tệp;
+     * Lệnh DELETE vào đúng tệp còn hạn [retained], được chuẩn bị trước khi dọn dữ liệu. Danh sách bản ghi hôm nay cho biết giờ bắt đầu của tệp;
      * [RefusedDeletes] chỉ chấp nhận đường dẫn khi GET phần trước `{id}` cũng trả danh sách có tệp với giờ đó, vì mã 404 cũng là từ chối.
      */
     private fun refusedDelete(camera: CameraFixture, retained: String, expected: List<Int>, origin: String): RefusedDeletes {
         val path = fixtureConfig(DELETE_PATH, 4)
         val file = retained.substringAfterLast('/')
         requireFixture(RecordDeleteClient.isRecordPath(path) && FILE_NAME.matches(file) && path.replace("{id}", file) == retained, 4,
-            "$DELETE_PATH cần dạng /api/.../{id} và trỏ vào đúng tệp của SF_CPB_FILE_RETAINED")
-        val target = listOf(today, today.minusDays(1)).firstNotNullOfOrNull { day ->
-            val known = CameraApiClient(tokenOf()).use { it.recordings(camera.id, day) }
-            CameraRecordingSpec.startOf(known, file)?.let { DeleteTarget(DELETE_PATH, file, known, listOf(it), mapOf("date" to day)) }
-        } ?: blocked(4, "danh sách bản ghi hôm nay và hôm qua của camera không có tệp của SF_CPB_FILE_RETAINED")
-        return RefusedDeletes.prepare(4, origin, DELETE_DISPOSABLE, tokenOf(), listOf(DeleteRequest("System Admin", tokenOf(), target)), expected)
+            "$DELETE_PATH cần dạng /api/.../{id} và trỏ vào đúng tệp của $RETAINED")
+        val day = today
+        val known = CameraApiClient(tokenOf()).use { it.recordings(camera.id, day) }
+        val request = DeleteRequest("System Admin", tokenOf(), RetainedFile.target(DELETE_PATH, file, known, day))
+        return RetainedFile.readInTime(4, "GET ở đường dẫn của $DELETE_PATH để chứng minh đúng tệp") {
+            RefusedDeletes.prepare(4, origin, DELETE_DISPOSABLE, tokenOf(), listOf(request), expected)
+        }
     }
 
     private fun checkRetainedFile(files: EventEvidenceClient, path: String, delete: RefusedDeletes) {
@@ -179,6 +181,8 @@ class PlaybackRetentionTest : PlaybackOperatorSupport() {
     }
 
     companion object {
+        private const val EXPIRED = "SF_CPB_FILE_EXPIRED"
+        private const val RETAINED = "SF_CPB_FILE_RETAINED"
         private const val GONE_STATUS = "SF_CPB_FILE_GONE_STATUS"
         private const val DELETE_PATH = "SF_CPB_API_DELETE_FILE"
         private const val DELETE_DISPOSABLE = "SF_CPB_FILE_DELETE_DISPOSABLE"

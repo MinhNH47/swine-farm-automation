@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.playback
 
+import com.nextrobotics.swinefarm.tests.support.ActionTime
+import com.nextrobotics.swinefarm.tests.support.OPERATOR_CLOCK_LEAD
 import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
@@ -13,6 +15,10 @@ internal class ServerWatch(private val answers: () -> Boolean, private val opens
     /** Lần không trả lời đầu tiên của chuỗi hai lần liên tiếp; một lần lẻ có thể do mạng chập chờn. */
     var stoppedAt: Instant? = null
         private set
+
+    /** Lần thử gần nhất mà web chưa mở lại. */
+    var closedUntil: Instant? = null
+        private set
     var reopenedAt: Instant? = null
         private set
 
@@ -21,7 +27,7 @@ internal class ServerWatch(private val answers: () -> Boolean, private val opens
         // Lấy giờ trước khi hỏi: máy chủ đã dừng thì request có thể treo tới hết hạn mới báo lỗi.
         val now = clock()
         when {
-            stoppedAt != null -> if (answers() && opens()) reopenedAt = clock()
+            stoppedAt != null -> if (answers() && opens()) reopenedAt = clock() else closedUntil = now
             answers() -> missedAt = null
             missedAt == null -> missedAt = now
             else -> stoppedAt = missedAt
@@ -32,17 +38,21 @@ internal class ServerWatch(private val answers: () -> Boolean, private val opens
 /** Người thao tác khởi động lại máy Edge, ở [STEP] của TCCPB_014; web phải tự mở lại trong [limit]. */
 internal class EdgeRestart(
     private val operator: OperatorWatch, private val server: ServerWatch, private val limit: Duration, private val confirmLimit: Duration = CONFIRM_LIMIT,
+    private val clockLead: Duration = OPERATOR_CLOCK_LEAD,
 ) {
-    class Times(val started: Instant, val reopened: Instant)
+    class Times(val started: ActionTime, val reopened: Instant)
 
     fun measure(): Times {
         val request = operator.ask("edge-restarted", STEP, "Khởi động lại máy Edge, ghi giờ bắt đầu khởi động lại. Sau đó không thao tác gì trên máy Edge.")
-        val started = operator.follow(request, confirmLimit, limit, { server.reopenedAt != null }, server::observe)
+        val written = operator.follow(request, confirmLimit, limit, { server.reopenedAt != null }, server::observe)
             ?: blockedAt(STEP, "chưa có xác nhận đã khởi động lại máy Edge")
         val stopped = server.stoppedAt ?: blockedAt(STEP, "không thấy web ngừng trả lời nên chưa có bằng chứng máy Edge đã khởi động lại")
-        if (stopped < started) blockedAt(STEP, "giờ khởi động lại được ghi muộn hơn lúc web ngừng trả lời nên không đo được thời gian")
+        val started = ActionTime.of(written, stopped, clockLead)
+            ?: blockedAt(STEP, "giờ khởi động lại được ghi muộn hơn lúc web ngừng trả lời nên không đo được thời gian")
         val reopened = server.reopenedAt
-        assertTrue(reopened != null && reopened <= started + limit, "Bước $STEP: web chưa mở lại trong ${limit.toSeconds()} giây từ lúc khởi động lại")
+        val inTime = started.within(limit, server.closedUntil, reopened)
+            ?: blockedAt(STEP, "web mở lại gần lúc hết hạn ${limit.toSeconds()} giây, sai số của giờ ghi và nhịp đọc không đủ để kết luận")
+        assertTrue(inTime, "Bước $STEP: web chưa mở lại trong ${limit.toSeconds()} giây từ lúc khởi động lại")
         assertNotNull(reopened)
         return Times(started, reopened)
     }

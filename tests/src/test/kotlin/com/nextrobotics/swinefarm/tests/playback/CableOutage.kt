@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.playback
 
+import com.nextrobotics.swinefarm.tests.support.ActionTime
 import com.nextrobotics.swinefarm.tests.support.CAMERA_OFFLINE_LIMIT
+import com.nextrobotics.swinefarm.tests.support.OPERATOR_CLOCK_LEAD
 import com.nextrobotics.swinefarm.tests.support.blockedAt
 import com.nextrobotics.swinefarm.tests.support.throwFailureFirst
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -15,7 +17,7 @@ import java.time.Instant
 internal class CableOutage(
     private val operator: OperatorWatch, private val watch: CameraStatusWatch, private val reconnect: Duration,
     private val unplugLimit: Duration = Duration.ofMinutes(15), private val replugLimit: Duration = Duration.ofMinutes(30),
-    private val offlineLimit: Duration = CAMERA_OFFLINE_LIMIT,
+    private val offlineLimit: Duration = CAMERA_OFFLINE_LIMIT, private val clockLead: Duration = OPERATOR_CLOCK_LEAD,
 ) {
     class Times(val unplugged: Instant, val plugged: Instant, val back: Instant)
 
@@ -47,14 +49,20 @@ internal class CableOutage(
             blockedAt(STEP, "dây chỉ rút dưới ${offlineLimit.toSeconds()} giây nên API chưa kịp báo mất kết nối")
         }
         assertNotNull(lost, "Bước $STEP: API không báo camera mất kết nối trong lúc rút dây")
-        if (lost < unplugged) blockedAt(STEP, "API đã báo camera mất kết nối trước giờ rút dây được ghi nên không biết khoảng mất ghi bắt đầu lúc nào")
-        if (watch.firstBackAt?.let { it < plugged } == true) {
+        val start = ActionTime.of(unplugged, lost, clockLead)
+            ?: blockedAt(STEP, "API đã báo camera mất kết nối trước giờ rút dây được ghi nên không biết khoảng mất ghi bắt đầu lúc nào")
+        // Camera Online là kết quả đang đo nên không cho giờ cắm dây muộn hơn: ghi muộn vài giây là thời gian kết nối lại ra gần 0.
+        val back = watch.backAt
+        if (watch.firstBackAt?.let { it < plugged } == true || (back != null && watch.lostUntil?.let { it < plugged } == true)) {
             blockedAt(STEP, "giờ cắm dây được ghi muộn hơn lúc API đã trả Online nên không đo được thời gian kết nối lại")
         }
-        val back = watch.backAt
-        assertTrue(back != null && back <= plugged + reconnect, "Bước $STEP: camera chưa về Online trong ${reconnect.toSeconds()} giây từ lúc cắm dây")
+        // Giờ rút dây đã lộ đồng hồ nhanh thì giờ cắm dây cũng có thể muộn như vậy.
+        val plug = ActionTime(if (unplugged > lost) plugged - clockLead else plugged, plugged)
+        val inTime = plug.within(reconnect, watch.lostUntil, back)
+            ?: blockedAt(STEP, "API trả Online gần lúc hết hạn ${reconnect.toSeconds()} giây, sai số của giờ ghi và nhịp đọc không đủ để kết luận")
+        assertTrue(inTime, "Bước $STEP: camera chưa về Online trong ${reconnect.toSeconds()} giây từ lúc cắm dây")
         assertNotNull(back)
-        return Times(unplugged, plugged, back)
+        return Times(start.latest, plugged, back)
     }
 
     private companion object {

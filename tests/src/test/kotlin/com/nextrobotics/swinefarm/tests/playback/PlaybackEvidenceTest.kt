@@ -89,6 +89,7 @@ class PlaybackEvidenceTest {
         (4L..6L).forEach(::step)
         assertAll(
             { assertEquals(start.plusSeconds(1), watch.lostAt) },
+            { assertEquals(start.plusSeconds(4), watch.lostUntil, "lần đọc cuối còn mất kết nối") },
             { assertEquals(start.plusSeconds(3), watch.firstBackAt) },
             { assertEquals(start.plusSeconds(5), watch.backAt) },
         )

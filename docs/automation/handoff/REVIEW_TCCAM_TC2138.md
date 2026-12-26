@@ -228,3 +228,93 @@ Chưa chạy trên web nên chưa có TC lỗi để phân loại, chưa có đi
 2. R11, R12 sửa lượt này hoặc sau khi gộp đều được, báo TCCPB và TCWALL khi có bản mới.
 3. Báo hash mới. Lượt 3 chỉ kiểm phần sửa rồi kết luận.
 4. Trước lần chạy web đầu của 013, 016, 017, 027, 037 vẫn cần hỏi người dùng.
+
+## Lượt 3
+
+Commit: b9153b4 (`455a640`, `c004b38`, `267789b`, `d33b9b1`, `86b3355`), review trên `bb222f2` có code trùng · Ngày: 27/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline
+
+R10 tới R13 đã hết. Còn 3 lỗi Thấp R14, R15, R16, không chặn việc gộp. TCWALL gộp tiếp được. Chưa chạy ca nào trên web, chưa gửi request tới QA. Phần chạy thử thân ca ở bản clone tạm, web giả tại `127.0.0.1`, cấu hình giả.
+
+### Kết quả chạy lượt 3
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 33 lớp offline, `--rerun` | 214/214 Pass, 0 Skip |
+| Dry-run TCCAM | 35 bài, 35 TC_ID, không trùng, thiếu đúng 035, 036 |
+| Dry-run toàn dự án | 690 bài, 476 TC_ID, không trùng |
+| `git diff --check` trên `fbd106b..HEAD` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| Gộp thử với `integration/automation` `ba17d1e` | Chỉ xung đột ở phần đầu `TRANG_THAI.md`, giữ cả hai phần. Code sau khi gộp trùng hoàn toàn với bản đã review nên các kết quả trên vẫn đúng |
+
+Từ lượt 2 tới nay, trong các lớp ca của TCCAM chỉ thân ca 010 và phần dọn vùng PPE của 037 thay đổi.
+
+### Lỗi lượt 2
+
+| Mã | Cách kiểm | Kết quả | Đánh giá |
+| --- | --- | --- | --- |
+| R10 | Web giả đúng TC | Pass, chỉ gửi bật, dừng, khởi động lại. Phần dọn không gửi thêm lệnh | Hết |
+| R10 | Lệnh bật mất 32 giây | Bước 2 Fail. Phần dọn chờ service chạy rồi gửi lệnh dừng, service về "stopped" | Hết |
+| R10 | Như trên, API trả 500 trong 5 giây lúc dọn | Đọc lại cho tới khi được rồi gửi lệnh dừng | Hết |
+| R10 | Khởi động lại mất 38 giây, API trả "stopped" trong lúc đó | Bước 6 Fail. Phần dọn chờ service chạy lại, không gửi thêm lệnh bật. Lệnh `sending` trước Restart có tác dụng | Hết |
+| R11 | Giờ ghi muộn hơn lúc đổi, nằm giữa hai lần đọc | Blocked | Hết |
+| R11 | Camera đổi sau 2,9 giây, hạn 3 giây | Pass. Tệp xác nhận tới sau hạn thì Blocked, không còn Fail sai | Hết |
+| R12 | Đọc code, bài offline có một lần đọc lỗi và có API hỏng tới hết hạn | Lỗi lẻ được bỏ qua, API hỏng tới hết hạn thì báo đúng lỗi đó | Hết. TCCAM_015 chưa dùng hết phần này, xem R14 |
+| R13 | Ảnh chậm ở lần mở hộp đầu tiên lúc dọn | Vùng PPE về như cũ, ca Pass | Hết |
+| R13 | Ảnh chậm ở lần mở hộp để kéo | Phần dọn làm lại, vùng về như cũ, ca Pass | Hết |
+| R13 | Ảnh không bao giờ tải xong | Ca Fail, nêu "chưa đọc được trạng thái", không ghi vùng nào lên camera. Vùng cũ có trong log | Đúng |
+
+**Bước 7 của TCCAM_010.** Đúng TC: đọc API một lần sau bước 6, cần 200, service chạy là "running", service dừng là "stopped". Bản cũ trả lại trạng thái trước rồi mới so, nên bản mới chặt hơn. Expected không bị nới.
+
+**`putBack` ở 016, 017.** Đã chạy lại trên web giả. 016 và 017 đúng TC: Pass. 016 khi API nhận lệnh sửa của Operator: bước 8 Fail, tên cũ được trả lại. 017 khi bật service mất 32 giây: phần dọn chờ service chạy rồi trả tên, không gửi lệnh thừa. Lỗi đọc vẫn được báo Fail khi hết giờ chờ nên không bị che.
+
+**Luồng 037.** Đã chạy hết phần kéo, lưu, đọc lại, kéo về bằng đúng hàm của ca. Chưa chạy trọn ca vì bước 1, 2 cần phiên đếm 10 phút. Phần đó chỉ đọc code.
+
+### Nhịp đọc 2 giây và trường hợp Blocked
+
+Blocked khi camera đổi trạng thái trước lần đọc kế tiếp sau giờ thao tác. Khả năng gặp là khoảng `1 − d/2`, với `d` là số giây từ lúc thao tác tới lúc API đổi. `d` từ khoảng 2 giây trở lên thì không gặp.
+
+- Suy từ TC: hạn Offline là 60 giây, thời gian kết nối lại do dev cung cấp, nên `d` thường là nhiều giây. Chưa có số đo trên web.
+- Người thao tác ghi giờ muộn vài giây thì khoảng này ngắn lại, nên vẫn có lúc gặp.
+- Blocked ở đây là an toàn, chỉ cần rút, cắm lại lần nữa. Không ra Pass hay Fail sai.
+
+Cách sửa nhỏ, không bắt buộc: thêm vào thông báo "hoặc camera đổi trạng thái ngay sau thao tác, hãy chạy lại". Câu hiện tại chỉ nói giờ ghi muộn nên dễ hiểu nhầm là lỗi của người thao tác.
+
+TC ghi gửi request mỗi 5 giây, code đọc mỗi 2 giây. Đọc dày hơn để đo chính xác hơn, không đổi Expected nên không tính là lỗi. Nên ghi vào bàn giao.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R14 | Thấp, không chặn | Logic | `CameraManagementTest.kt:983-987` | Hàm đọc API của TCCAM_015 trả false khi mã khác 200 hoặc danh sách thiếu camera. `CameraRecovery` hiểu false là đã đọc được và camera còn trạng thái cũ, nên phần bỏ qua lỗi đọc không áp dụng cho lỗi HTTP | Hai trường hợp đã dựng lại, đều cần API lỗi đúng lúc. API trả 500 đúng lần đọc lúc hết hạn, camera đã về trước đó: Fail sai. API trả 500 suốt lúc camera đổi trạng thái và giờ ghi muộn hơn lúc đổi: Pass sai. Đổi sang ném lỗi thì cả hai ra Blocked | Ném lỗi khi mã khác 200 hoặc không tìm thấy camera, ví dụ `assertEquals(200, result.status)` rồi `assertNotNull(camera)` |
+| R15 | Thấp, không chặn | Logic | `CameraRecovery.kt:100`, `148-152` | Lần đọc lúc hết hạn luôn được tính đúng mốc hạn, kể cả khi bắt đầu trễ vì lần đọc trước đó bị chậm | Lần đọc ngay trước hạn mất 2,5 giây, camera về trễ hạn 1,3 giây: Pass sai. API trả lời nhanh thì không gặp | Chỉ tính theo mốc hạn khi lần đọc bắt đầu trễ dưới 1 giây. Trễ hơn thì dùng giờ thật, kết quả sẽ là Blocked |
+| R16 | Thấp, không chặn | Code chết | `CameraApiClient.kt:18` | `remove` không còn nơi gọi sau khi gộp TCROLE | Tìm trong toàn dự án | Xóa. Còn hàm này thì ca mới có thể gửi DELETE mà không qua `RefusedDeletes` |
+
+### Bài offline gặp Blocked (`d33b9b1`)
+
+Cách bắt đúng, không che lỗi khác. `assertDoesNotThrow` đổi mọi lỗi thành Fail và giữ lỗi gốc trong thông báo. Bài mong Fail dùng `assertThrows(AssertionError)`, gặp Blocked thì bài Fail vì sai loại lỗi. Bài mong Blocked còn so cả bước và nội dung thông báo.
+
+Làm hỏng 6 phần trên bản clone, bài tương ứng Fail cả 6: giờ thao tác nằm giữa hai lần đọc, đọc lúc hết hạn, bỏ qua lỗi đọc lẻ, `putBack` gặp lỗi đọc, làm lại phần dọn, ghi lệnh cuối. Khi bỏ lần đọc lúc hết hạn, code trả Blocked và bài báo Fail, không còn thành Skipped.
+
+### Phần gộp TCROLE
+
+- `RefusedDeletes`, `SharedCameras`, `RecordIdentity`, `RoleApiTest`, `RoleTestSupport`, `BlockerTest` trùng bản đã review của TCROLE `27cb3d9`.
+- `.env.example` còn một bộ `SF_CAM_API_DELETE`, `SF_CAM_DELETE_STATUS` ở mục TCCAM, không có khóa nào khai hai lần. Chú thích đã nêu TCROLE_002 dùng chung.
+- `SharedCameras` có `SF_TCROLE_DELETE_CAMERA_ID`.
+- TCROLE_002 nay gửi lệnh xóa qua `RefusedDeletes` với camera riêng. Góp ý ở lượt 2 về ca này đã xong.
+
+### Báo cho TCCPB và TCWALL
+
+- `CameraRecovery`: dùng bản `c004b38` trở đi. TCCPB đang có đúng bản này.
+- Hàm đọc API truyền vào `verify` phải ném lỗi khi API trả mã khác 200 hoặc thiếu camera, chỉ trả false khi đọc được và camera còn trạng thái cũ. Lời dặn ở lượt 2 (trả false khi API lỗi) chỉ đúng với bản cũ, nay bỏ.
+- R15 sửa sau thì chép lại tệp, chữ ký không đổi.
+
+### Phân loại TC lỗi, câu hỏi
+
+Chưa chạy trên web nên chưa có TC lỗi để phân loại, chưa có điểm lệch mới được xác nhận. Không có câu hỏi mới. Ba câu của lượt 1 về TCCAM_016, 017, 037 vẫn chờ người phụ trách QA chốt.
+
+### Việc tiếp theo
+
+1. Gộp được vào `integration/automation`, giữ cả hai phần của `TRANG_THAI.md`.
+2. Sửa R14 trước lần chạy TCCAM_015 trên web. R15, R16 sửa cùng lúc nếu tiện.
+3. Trước lần chạy web đầu của 013, 016, 017, 027, 037 vẫn cần hỏi người dùng.

@@ -22,7 +22,6 @@ import com.nextrobotics.swinefarm.tests.user.WrongDataAttempts
 import com.nextrobotics.swinefarm.tests.user.mayHaveCreated
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag

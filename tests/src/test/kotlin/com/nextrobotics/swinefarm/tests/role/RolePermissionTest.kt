@@ -207,6 +207,9 @@ class RolePermissionTest : RolePermissionSupport() {
         fun assertNotCreated(step: Int) =
             assertEquals(null, VehicleWhitelistSpec.find(records.whitelist(step), first)?.plate, "Bước $step: không có xe $first trên server")
 
+        fun assertRegisterOff(step: Int) =
+            permissions.assertApplied(Role.OPERATOR.ordinal, Permission.REGISTER_PROFILES, "false", permissionMatrices(step), step)
+
         val revoked = changePermission(Role.OPERATOR, Permission.REGISTER_PROFILES, on = false, step = 2, openStep = 1)
         var locked = false
         independently(
@@ -219,7 +222,8 @@ class RolePermissionTest : RolePermissionSupport() {
                         assertNotNull(form.submit(), "Bước 3: nút Register Vehicle hiện")
                         assertPageSettled(form, 3)
                         assertStaysLocked(form, "Bước 3: nút Register Vehicle không bấm được") { form.submit()?.enabled == true }
-                        // Nút đã khóa mới bấm thử; request ở bước 5 cũng dùng đúng biển này.
+                        // Xe không xóa được: nút đã khóa và quyền đã tắt ở API thì mới bấm thử. Request ở bước 5 cũng dùng đúng biển này.
+                        assertRegisterOff(3)
                         form.forceSubmit()
                         form.waitUntil(SETTLE) { VehicleWhitelistSpec.find(records.whitelist(3), first) != null }
                         assertNotCreated(3)
@@ -230,8 +234,7 @@ class RolePermissionTest : RolePermissionSupport() {
                     },
                     {
                         val call = confirmedCall("SF_TCROLE_API_REGISTER_VEHICLE", 5, vehicleValues(first), "plate")
-                        // Xe không xóa được: quyền chưa tắt ở API thì không gửi.
-                        permissions.assertApplied(Role.OPERATOR.ordinal, Permission.REGISTER_PROFILES, "false", permissionMatrices(5), 5)
+                        assertRegisterOff(5)
                         assertAll(
                             { assertDenied(ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }, 5, "Operator đăng ký xe $first") },
                             { assertNotCreated(5) },

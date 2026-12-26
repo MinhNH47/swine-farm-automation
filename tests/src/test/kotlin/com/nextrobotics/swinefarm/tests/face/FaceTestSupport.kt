@@ -100,6 +100,9 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun logRows(camera: FaceCamera, limit: Int = Int.MAX_VALUE, page: FaceLogPage = accessLog): List<Row> =
         page.rows().filter { it.text(FaceLogPage.CAMERA) == camera.code }.take(limit)
 
+    /** Cột mã người dùng: chữ do dev chốt nên nhận theo cột duy nhất ngoài các cột đã có tên; null khi không có đúng một cột như vậy. */
+    protected fun userColumn(): String? = accessLog.headers().filterNot { it in FaceLogPage.COLUMNS }.singleOrNull()
+
     /** Tên, giờ, kết quả của lượt; cùng dạng với danh sách nhận dạng gần đây. Lượt không gắn hồ sơ có tên là chuỗi rỗng. */
     protected fun passKey(name: String, clock: String, result: String): List<String> = listOf(if (isNobody(name)) "" else name, clock, result)
 

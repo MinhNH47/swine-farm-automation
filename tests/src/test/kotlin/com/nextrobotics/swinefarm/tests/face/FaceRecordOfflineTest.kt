@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.face
 import com.microsoft.playwright.Page
 import com.nextrobotics.swinefarm.pages.face.FaceBatchPage
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
@@ -12,6 +13,8 @@ import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -129,11 +132,41 @@ class FaceRecordOfflineTest {
         ZipFile(zip.toFile()).use { assertEquals(3, it.getInputStream(it.getEntry("face_images/a.jpg")).readAllBytes().size) }
     }
 
+    @Test
+    @DisplayName("Chỉ bấm nút khóa khi có đúng một nút mang chữ dev cung cấp; không bấm nhầm nút khác trong dòng")
+    fun pressesOnlyTheNamedAction() {
+        fun check(actions: String, name: String, pressed: String?) = screen(table("", actions)) { page ->
+            val profiles = FaceProfilesPage(page)
+            assertEquals(pressed != null, profiles.pressAction(profiles.rows().single(), name), actions)
+            assertEquals(pressed.orEmpty(), page.title(), "nút đã bấm")
+        }
+        fun button(name: String) = "<button title='$name' onclick='document.title=this.title'><svg width='9' height='9'></svg></button>"
+        check(button("Edit") + button("Lock profile"), "Lock profile", "Lock profile")
+        check(button("Edit") + button("Delete"), "Lock profile", null)
+        check(button("Lock profile") + button("Lock profile"), "Lock profile", null)
+    }
+
+    @Test
+    @DisplayName("So nội dung ảnh bằng chứng: ảnh khác thì dấu vân tay khác, không đọc được ảnh thì không kết luận là giống")
+    fun comparesEvidencePhotos() {
+        fun fingerprint(source: String): String? {
+            var found: String? = null
+            withMarkup("<div role='dialog'><img src='$source' width='20' height='20'></div>") { found = FaceLogPage(it).evidenceFingerprint() }
+            return found
+        }
+        assertAll(
+            { assertNotNull(fingerprint(PIXEL)) },
+            { assertEquals(fingerprint(PIXEL), fingerprint(PIXEL)) },
+            { assertNotEquals(fingerprint(PIXEL), fingerprint(OTHER_PIXEL)) },
+            { assertNull(fingerprint("missing.jpg")) },
+        )
+    }
+
     private fun form(extra: String) =
         "<div class='rounded'><h2>PERSON INFORMATION</h2><div><label>Full Name</label><input></div>$extra</div>"
 
-    private fun table(image: String): String {
-        val cells = listOf("AUTO-1", "TC Goc 1", "Employee", "—", "—", image, "—", "—", "Active", "26/12/2026 08:00:00", "<button>Edit</button>")
+    private fun table(image: String, actions: String = "<button>Edit</button>"): String {
+        val cells = listOf("AUTO-1", "TC Goc 1", "Employee", "—", "—", image, "—", "—", "Active", "26/12/2026 08:00:00", actions)
         return "<table><thead><tr><th>USER ID</th></tr></thead><tbody><tr>${cells.joinToString("") { "<td>$it</td>" }}</tr></tbody></table>"
     }
 
@@ -141,7 +174,8 @@ class FaceRecordOfflineTest {
         withMarkup("<main><div><div><h1>FaceID Access Control</h1></div></div>$body</main>", check)
 
     private companion object {
-        /** Ảnh PNG 1×1. */
+        /** Hai ảnh PNG 1×1 khác nội dung. */
+        const val OTHER_PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
         const val PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     }
 }

@@ -4,12 +4,18 @@ import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.events.EventDetailPage
+import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
+import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
+import com.nextrobotics.swinefarm.pages.face.GateDecisionPage
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.function.Executable
 import java.time.Duration
 import java.time.Instant
@@ -19,6 +25,7 @@ import java.time.Instant
  * Tệp `confirmed` ghi mốc người bước vào hình bầu dục, tạo sau khi người đó rời đi. Không gửi MQTT để giả lượt.
  */
 abstract class FacePassSupport : FaceTestSupport() {
+    protected val events = EventsPage()
 
     /** Một điều phải hiện trong 5 giây từ lúc người bước vào; [shown] phải còn sai trước khi người thao tác bắt đầu. */
     protected class Live(val what: String, val shown: () -> Boolean) {
@@ -89,6 +96,55 @@ abstract class FacePassSupport : FaceTestSupport() {
     /** Các event mới nhất của [camera] trên API. */
     protected fun eventsOf(camera: FaceCamera, step: Int): List<JsonObject> =
         rowsOf(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events").filter { EventResponseSpec.camera(it) == camera.code }
+
+    protected fun eventIds(camera: FaceCamera, step: Int): Set<String> = eventsOf(camera, step).mapNotNull(EventResponseSpec::id).toSet()
+
+    /** Event duy nhất của [camera] cùng giờ với [pass] và chưa có trong [old]. */
+    protected fun eventOf(pass: Arrival, camera: FaceCamera, old: Set<String>, step: Int): JsonObject {
+        fun added() = eventsOf(camera, step).filter { EventResponseSpec.id(it) !in old && eventClock(it) == pass.key[1] }
+        face.waitUntil(OPEN_LIMIT) { added().isNotEmpty() }
+        val event = added().singleOrNull()
+        assertNotNull(event, "Bước $step: có đúng một event mới cùng giờ với lượt ${pass.key.last()}")
+        return event
+    }
+
+    /**
+     * Chủ hồ sơ test vào cổng khi Access Log đang mở: thêm 1 lượt Denied, event Critical có trên API trong 5 giây.
+     * API events chỉ được hỏi sau khi thấy lượt mới, vì event có trước lượt thì không phải của lượt này. Trả về lượt và id event.
+     */
+    protected fun deniedPass(camera: FaceCamera, label: String, step: Int): Pair<Arrival, String> {
+        val old = eventIds(camera, step)
+        val log = logScreen(camera)
+        val known = log.keys().toSet()
+        fun critical() = eventsOf(camera, step).any { EventResponseSpec.id(it) !in old && EventResponseSpec.severity(it) == CRITICAL }
+        val pass = arrival(
+            step, label, "Chủ hồ sơ test đứng trong hình bầu dục rồi rời đi", listOf(log),
+            Live("event $CRITICAL trên API") { log.keys().any { it !in known } && critical() },
+        )
+        assertEquals(FaceVerificationPage.DENIED, pass.key.last(), "Bước $step: nhãn của lượt")
+        val event = eventOf(pass, camera, old, step)
+        assertEquals(CRITICAL, EventResponseSpec.severity(event), "Bước $step: mức event của lượt Denied")
+        return pass to (EventResponseSpec.id(event) ?: blocked(step, "API events không trả id"))
+    }
+
+    /** AI Events có event [id] mức Critical, mở ra xem được ảnh bằng chứng. */
+    protected fun assertCriticalEvent(id: String, step: Int) {
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
+        assertTrue(events.waitForRows(), "Bước $step: danh sách AI Events hiện")
+        assertTrue(events.waitUntil { events.hasEventId(id) }, "Bước $step: bảng có event của lượt")
+        assertEquals(listOf(CRITICAL), events.rows().filter { it.id == id }.map { it.values.getOrNull(severityColumn()) }, "Bước $step: mức event trên bảng")
+        assertTrue(events.clickViewById(id), "Bước $step: bấm được icon mắt của event")
+        assertEquals(id, EventDetailPage().waitForDetail(OPEN_LIMIT), "Bước $step: mở đúng chi tiết event")
+        assertTrue(GateDecisionPage().waitForPhoto(), "Bước $step: event có ảnh bằng chứng")
+    }
+
+    protected fun severityColumn(): Int = events.columns().indexOfFirst { it.equals("SEVERITY", ignoreCase = true) }
+
+    /** Từ trang khác về lại FaceID Access Control bằng sidebar. */
+    protected fun returnToModule(step: Int) {
+        navBar.clickMenu(NavBarPage.FACEID_MENU_EN)
+        assertTrue(face.waitForTitle(FaceAccessPage.TITLE_EN, OPEN_LIMIT), "Bước $step: mở lại trang FaceID Access Control")
+    }
 
     protected fun eventClock(event: JsonObject): String = EventResponseSpec.time(event)?.let(TimeText::vietnamLines)?.last().orEmpty()
 

@@ -35,10 +35,8 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun searchHasIcon(): Boolean = hasSearchIcon(search())
 
-    /** Ô tìm rộng hơn dropdown và nút cùng hàng. */
-    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter(), exportButton())
-
-    fun exportHasDownloadIcon(): Boolean = exportButton().locator("svg.lucide-download").isVisible
+    /** Ô tìm rộng hơn dropdown cùng hàng. */
+    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter())
 
     /** Số dropdown phía trên bảng. */
     fun filterCount(): Int = content().locator("select:visible").count()
@@ -77,6 +75,14 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         editButton(profile).locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     fun pressEdit(profile: Profile) = press(editButton(profile))
+
+    /** Bấm nút có chữ hoặc gợi ý [name] trong cột thao tác; false khi không có đúng nút đó. */
+    fun pressAction(profile: Profile, name: String): Boolean {
+        val button = cell(profile, actionsColumn).button(exactly(name))
+        if (button.count() != 1) return false
+        button.click()
+        return true
+    }
 
     /** Chữ gợi ý hiện khi di chuột lên từng nút trong cột thao tác. */
     fun actionHints(profile: Profile): List<String> = cell(profile, actionsColumn).locator("button:visible, a:visible").all().map { button ->

@@ -413,12 +413,6 @@ class FaceRegistrationTest : FaceRecordSupport() {
         finishWithBlockers()
     }
 
-    private fun register(entry: Entry, step: Int, role: Role = Role.SYSTEM_ADMIN) {
-        fillForm(entry, step)
-        captureFace(step)
-        registerNew(entry.fullName, step, role)
-    }
-
     private companion object {
         const val DRIVER = "Driver"
         const val VISITOR = "Visitor"

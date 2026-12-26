@@ -77,6 +77,22 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         )
     }
 
+    /** Dấu vân tay nội dung ảnh trong hộp, để so ảnh mà không lưu ảnh; null khi trang không đọc lại được tệp ảnh. */
+    fun evidenceFingerprint(): String? = viewer().locator("img").first().evaluate(
+        """async image => {
+            try {
+                const response = await fetch(image.currentSrc);
+                if (!response.ok) return null;
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                let hash = 2166136261;
+                for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
+                return bytes.length + ':' + (hash >>> 0);
+            } catch {
+                return null;
+            }
+        }""",
+    ) as String?
+
     // ── Locator ───────────────────────────────────────────────────────────────
 
     /** Tab con nằm dưới thanh tab, khác tab chính có gạch dưới. */

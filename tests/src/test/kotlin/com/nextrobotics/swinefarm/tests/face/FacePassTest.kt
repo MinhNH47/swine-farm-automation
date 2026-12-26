@@ -4,7 +4,6 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.assertNotNull
 /** Khung trực tiếp và kết quả nhận diện với người thật trước camera. */
 @Tag("TCFACE")
 class FacePassTest : FacePassSupport() {
-    private val events = EventsPage()
 
     @Test
     @Tag("TCFACE_009") @Tag("HappyCase")
@@ -128,7 +126,7 @@ class FacePassTest : FacePassSupport() {
         val personC = requireConfig("SF_TCFACE_PERSON_C")
         requireProfile(personC, "đã qua Access Valid To") { dateOf(it.text(ProfileField.VALID_TO))?.isBefore(today) == true }
         val camera = runningCamera()
-        val oldEvents = eventsOf(camera, 1).mapNotNull(EventResponseSpec::id).toSet()
+        val oldEvents = eventIds(camera, 1)
         val screens = listOf(recentScreen(), secondTabLog(camera))
         val masked = arrival(2, "person-a-masked", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", screens)
         assertEquals(FaceVerificationPage.UNKNOWN, masked.key.last(), "Bước 2: người A đeo khẩu trang ra Unknown")
@@ -162,7 +160,7 @@ class FacePassTest : FacePassSupport() {
         assertTrue(events.waitForRows(), "Bước 6: danh sách AI Events hiện")
         val ids = new.mapNotNull(EventResponseSpec::id).toSet()
         val shown = events.rows().filter { it.id in ids }
-        val severity = events.columns().indexOfFirst { it.equals("SEVERITY", ignoreCase = true) }
+        val severity = severityColumn()
         assertAll(
             { assertEquals(expected.size, shown.size, "Bước 6: bảng có 3 event mới của camera") },
             { expected.forEach { (clock, level) ->

@@ -101,7 +101,7 @@ class FaceLogTest : FaceTestSupport() {
         val rows = accessLog.rows()
         assertNewestFirst(rows, 2)
         assertStyle(rows.first(), FaceLogPage.TIME, "#101828", 2)
-        val userColumn = accessLog.headers().filterNot { it in FaceLogPage.COLUMNS }.singleOrNull()
+        val userColumn = userColumn()
 
         val known = findLogRow(3, "lượt của người A") { it.text(FaceLogPage.PERSON) == personA } ?: blocked(3, "cần lượt của người trong $PERSON_A")
         assertEquals(EMPLOYEE, known.text(FaceLogPage.ROLE), "Bước 3: ROLE TYPE của người A")

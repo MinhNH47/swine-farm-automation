@@ -32,7 +32,7 @@ import java.time.LocalDate
  * Đăng ký, tìm và sửa hồ sơ FaceID. Hồ sơ đã tạo không xóa được và User ID do hệ thống sinh, nên hồ sơ test nhận theo Full Name có mã chạy:
  * kiểm trùng trước khi tạo, ghi tên trước khi bấm lưu, cuối ca báo tên cần gỡ, không tự chạy lại.
  */
-abstract class FaceRecordSupport : FaceTestSupport() {
+abstract class FaceRecordSupport : FacePassSupport() {
     protected val registration = FaceRegistrationPage()
     protected val capture = FaceCapturePage()
     protected val batch = FaceBatchPage()
@@ -106,12 +106,6 @@ abstract class FaceRecordSupport : FaceTestSupport() {
 
     // ── Chụp ảnh ──────────────────────────────────────────────────────────────
 
-    /** Chỉ tạo, sửa hồ sơ ở đúng máy chủ QA; ca cần người trước camera chụp thì cần thêm [people]. */
-    protected fun requireRecordRun(people: Boolean) {
-        qaOrigin()
-        if (people) requireCapture()
-    }
-
     protected fun captureCamera(): String = requireConfig("SF_TCFACE_CAPTURE_CAMERA_ID")
 
     /** Nhờ người A đứng trước camera rồi chụp; hồ sơ chưa được lưu ở bước này. */
@@ -171,12 +165,15 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     protected fun JsonObject.holds(value: String): Boolean =
         entrySet().any { (_, field) -> field.isJsonPrimitive && field.asString == value }
 
-    /** Toàn bộ hồ sơ [userId] trên API, để so trước và sau thao tác không được lưu. */
-    protected fun savedJson(userId: String, step: Int): JsonObject {
-        val row = profileRows(step).singleOrNull { it.holds(userId) }
-        assertNotNull(row, "Bước $step: API có đúng một hồ sơ $userId")
+    /** Toàn bộ hồ sơ [name] trên API, để so trước và sau thao tác không được lưu. */
+    protected fun savedJson(name: String, step: Int): JsonObject {
+        val row = profileRows(step).singleOrNull { it.holds(name) }
+        assertNotNull(row, "Bước $step: API có đúng một hồ sơ ${shown(name)}")
         return row
     }
+
+    /** Tên do ca này đặt thì ghi được vào thông báo; tên trong cấu hình có thể là tên người thật. */
+    private fun shown(name: String): String = if (code in name) name else "test đã khai báo"
 
     /** Dừng trước khi tạo nếu một tên trong [names] đã có; trả về số hồ sơ đang có. */
     protected fun requireUnused(vararg names: String): Int {
@@ -186,7 +183,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         return rows.size
     }
 
-    /** So các trường của hồ sơ test [name] trên API; [expected] null là trường phải trống. */
+    /** So các trường của hồ sơ [name] trên API; [expected] null là trường phải trống. */
     protected fun assertSaved(name: String, expected: Map<ProfileField, String?>, step: Int, role: Role = Role.SYSTEM_ADMIN) =
         assertSaved(mapOf(name to expected), step, role)
 
@@ -194,7 +191,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     protected fun assertSaved(profiles: Map<String, Map<ProfileField, String?>>, step: Int, role: Role = Role.SYSTEM_ADMIN) {
         val rows = profileRows(step, role)
         val found = profiles.mapValues { (name, _) -> rows.filter { it.holds(name) } }
-        assertEquals(profiles.mapValues { 1 }, found.mapValues { it.value.size }, "Bước $step: số hồ sơ trên API theo từng tên")
+        assertEquals(emptyMap<String, Int>(), found.mapValues { it.value.size }.filterValues { it != 1 }.mapKeys { shown(it.key) }, "Bước $step: hồ sơ không có đúng một trên API")
         val names = profileNames(step) ?: return
         assertAll(profiles.flatMap { (name, expected) ->
             val profile = Record(found.getValue(name).single(), names)
@@ -207,7 +204,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
                         field == ProfileField.STATUS || field == ProfileField.ROLE -> isStatus(actual, value)
                         else -> actual == value
                     }
-                    assertTrue(matches, "Bước $step: trường $field của $name cần ${value ?: "trống"}")
+                    assertTrue(matches, "Bước $step: trường $field của hồ sơ ${shown(name)} cần ${value ?: "trống"}")
                 }
             }
         })
@@ -218,21 +215,30 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         row.entrySet().any { (_, field) -> field.isJsonPrimitive && code in field.asString }
     }
 
+    protected fun register(entry: Entry, step: Int, role: Role = Role.SYSTEM_ADMIN) {
+        fillForm(entry, step)
+        captureFace(step)
+        registerNew(entry.fullName, step, role)
+    }
+
     // ── Danh sách, hộp sửa ────────────────────────────────────────────────────
 
-    /** Hồ sơ test dành riêng đã có sẵn, dùng thay cho hồ sơ "TCF<mã chạy>" để không tạo thêm hồ sơ không xóa được. */
-    protected fun fixtureProfile(key: String = "SF_TCFACE_PROFILE_ID"): String {
-        val id = requireConfig(key)
-        if (!id.startsWith(FIXTURE_PREFIX)) blocked(1, "hồ sơ của $key cần là hồ sơ test, mã bắt đầu bằng $FIXTURE_PREFIX")
-        if (profileRows(1).count { it.holds(id) } != 1) blocked(1, "cần đúng một hồ sơ $id")
-        return id
+    /** Full Name của hồ sơ test có sẵn khai ở [key], dùng thay cho tạo mới để không thêm hồ sơ không xóa được. */
+    protected fun fixtureName(key: String = "SF_TCFACE_PROFILE_NAME"): String {
+        val name = requireConfig(key)
+        if (!name.startsWith(FIXTURE_PREFIX)) blocked(1, "hồ sơ của $key cần là hồ sơ test, Full Name bắt đầu bằng \"$FIXTURE_PREFIX\"")
+        if (profileRows(1).count { it.holds(name) } != 1) blocked(1, "cần đúng một hồ sơ có Full Name khai ở $key")
+        return name
     }
+
+    /** Chạy [action] rồi chờ bảng hồ sơ tải xong. */
+    protected fun settleProfiles(action: () -> Unit) = settle({ profiles.count() to profiles.rows() }, action)
 
     /** Gõ [text] vào ô tìm và chờ bảng còn đúng các hồ sơ tên [names], không xét thứ tự. */
     protected fun findNamed(text: String, names: List<String>, step: Int): List<Profile> {
         profiles.search(text)
         fun rows() = profiles.rows().sortedBy { it.text(Column.FULL_NAME) }
-        assertTrue(face.waitUntil { rows().map { it.text(Column.FULL_NAME) } == names.sorted() }, "Bước $step: tìm $text còn đúng ${names.size} hồ sơ test")
+        assertTrue(face.waitUntil { rows().map { it.text(Column.FULL_NAME) } == names.sorted() }, "Bước $step: tìm theo tên còn đúng ${names.size} hồ sơ (không in tên)")
         return rows()
     }
 
@@ -257,15 +263,24 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         assertFalse(face.waitUntil(NO_OPEN_WINDOW) { dialog.isOpen() }, "Bước $step: bấm không mở hộp sửa")
     }
 
-    protected fun findProfile(userId: String, step: Int): Profile {
-        profiles.search(userId)
-        assertTrue(face.waitUntil { profiles.rows().map { it.text(Column.USER_ID) } == listOf(userId) }, "Bước $step: tìm $userId còn đúng 1 dòng")
-        return profiles.rows().single()
+    /** Tìm theo User ID khi Full Name có thể đã đổi. */
+    private fun findById(userId: String, step: Int): Profile {
+        settleProfiles { profiles.search(userId) }
+        // Ô tìm so cả Full Name, Description nên bảng có thể còn dòng khác.
+        val row = profiles.rows().singleOrNull { it.text(Column.USER_ID) == userId }
+        assertNotNull(row, "Bước $step: có đúng một hồ sơ User ID $userId")
+        return row
     }
 
     protected fun openEdit(row: Profile, step: Int) {
         profiles.pressEdit(row)
         assertTrue(dialog.waitForOpen(), "Bước $step: hộp sửa mở")
+    }
+
+    /** Chọn chụp ảnh mới trong hộp sửa; mặc định dropdown đang giữ ảnh hiện tại. */
+    protected fun choosePhotoFromCamera(step: Int) {
+        val options = devTexts("SF_TCFACE_EN_PHOTO_OPTIONS", step, "2 lựa chọn: giữ ảnh hiện tại, chụp ảnh từ camera")
+        profiles.choosePhoto(options?.last() ?: profiles.photoOptions().last())
     }
 
     protected fun saveEdit(step: Int) {
@@ -275,14 +290,62 @@ abstract class FaceRecordSupport : FaceTestSupport() {
 
     /** Đăng ký trả các ô [values] của hồ sơ [userId] về như trước khi test sửa. */
     protected fun keepProfile(userId: String, values: Map<FaceProfilesPage.EditField, String>) = onTeardown("hồ sơ $userId") {
-        reopenAsAdmin()
-        openRegistration(SubTab.PROFILES, 0)
-        openEdit(findProfile(userId, 0), 0)
+        reopenProfiles()
+        openEdit(findById(userId, 0), 0)
         values.filter { (field, value) -> profiles.editValue(field) != value }.forEach { (field, value) -> profiles.typeEdit(field, value.asInput()) }
         if (profiles.saveState()?.enabled == true) saveEdit(0) else profiles.closeEdit()
         assertTrue(face.waitUntil { !dialog.isOpen() }, "Trả lại: hộp sửa đóng")
-        openEdit(findProfile(userId, 0), 0)
+        openEdit(findById(userId, 0), 0)
         assertEquals(values, values.mapValues { profiles.editValue(it.key) }, "Trả lại: các ô của $userId")
+    }
+
+    private fun reopenProfiles() {
+        reopenAsAdmin()
+        openRegistration(SubTab.PROFILES, 0)
+    }
+
+    // ── Khóa, kích hoạt lại ───────────────────────────────────────────────────
+
+    /** Chữ của thao tác khóa và kích hoạt lại; thiếu thì Blocked vì không đoán nút nào khóa hồ sơ. */
+    protected fun lockTexts(step: Int): Pair<String, String> {
+        val texts = devTexts(LOCK, step, "chữ hoặc gợi ý của nút khóa|kích hoạt lại") ?: blocked(step, "cần $LOCK để khóa hồ sơ")
+        if (texts.size != 2) blocked(step, "$LOCK cần 2 chữ: khóa|kích hoạt lại")
+        return texts.first() to texts.last()
+    }
+
+    /** Khóa hoặc kích hoạt lại hồ sơ [name] trong danh sách đang mở; dòng còn trong bảng và API xác nhận trạng thái mới. */
+    protected fun setLocked(name: String, locked: Boolean, step: Int) {
+        val (lock, unlock) = lockTexts(step)
+        val wanted = if (locked) FaceProfilesPage.DISABLED else FaceProfilesPage.ACTIVE
+        val row = findNamed(name, step)
+        assertTrue(row.text(Column.STATUS) != wanted, "Bước $step: hồ sơ chưa ở trạng thái $wanted trước khi bấm")
+        assertTrue(profiles.pressAction(row, if (locked) lock else unlock), "Bước $step: có đúng một nút ${if (locked) lock else unlock}")
+        fun changed() = profiles.rows().singleOrNull()?.text(Column.STATUS) == wanted
+        face.waitUntil { dialog.isOpen() || changed() }
+        if (dialog.isOpen()) {
+            val confirm = devTexts(LOCK_CONFIRM, step, "nút đồng ý trong hộp hỏi khi khóa|kích hoạt lại") ?: blocked(step, "cần $LOCK_CONFIRM")
+            dialog.confirmAction(if (locked) confirm.first() else confirm.last())
+        }
+        assertTrue(face.waitUntil(SAVE_LIMIT) { changed() }, "Bước $step: trạng thái đổi sang $wanted, hồ sơ còn trong bảng")
+        // Tìm lại từ đầu để chắc trạng thái đã lưu, không phải chỉ đổi trên màn hình.
+        settleProfiles { profiles.search("") }
+        assertEquals(wanted, findNamed(name, step).text(Column.STATUS), "Bước $step: trạng thái khi tìm lại")
+        assertSaved(name, mapOf(ProfileField.STATUS to wanted), step)
+    }
+
+    /** Đăng ký đưa hồ sơ [name] về Active nếu ca dừng khi hồ sơ đang khóa. */
+    protected fun keepActive(name: String) = onTeardown("hồ sơ của người test về Active") {
+        reopenProfiles()
+        if (findNamed(name, 0).text(Column.STATUS) == FaceProfilesPage.DISABLED) setLocked(name, locked = false, step = 0)
+        assertEquals(FaceProfilesPage.ACTIVE, findNamed(name, 0).text(Column.STATUS), "Trả lại: trạng thái hồ sơ của người test")
+    }
+
+    /** Đăng ký khóa các hồ sơ ca này đã tạo, để người test không còn hồ sơ Active thừa ở cổng. */
+    protected fun lockCreated() = onTeardown("khóa hồ sơ test của ca $code") {
+        reopenProfiles()
+        settleProfiles { profiles.search(code) }
+        profiles.rows().filter { it.text(Column.STATUS) == FaceProfilesPage.ACTIVE }.map { it.text(Column.FULL_NAME) }
+            .forEach { setLocked(it, locked = true, step = 0) }
     }
 
     /** Ô ngày của trình duyệt trả ISO, còn thao tác nhập dùng dd/mm/yyyy. */
@@ -369,11 +432,13 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         const val STATUS_CELL = 7
         const val ERROR_CELL = 8
         const val REGISTER_COLOR = "#00A63E"
-        private const val FIXTURE_PREFIX = "TC"
+        private const val FIXTURE_PREFIX = "TC "
+        private const val LOCK = "SF_TCFACE_EN_LOCK"
+        private const val LOCK_CONFIRM = "SF_TCFACE_EN_LOCK_CONFIRM"
         private const val DEPARTMENT = "Phòng QA"
         private const val PHONE = "0900000000"
         private const val CAPTURE_LIMIT = 15_000L
-        private const val REFUSED_WINDOW = 5_000L
+        const val REFUSED_WINDOW = 5_000L
         const val VALIDATE_LIMIT = 30_000L
     }
 }

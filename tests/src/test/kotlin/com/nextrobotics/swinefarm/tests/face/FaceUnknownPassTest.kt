@@ -80,13 +80,10 @@ class FaceUnknownPassTest : FacePassSupport() {
 
     /** Người A đeo khẩu trang: 1 lượt Unknown và 1 event Medium mới cùng giờ; trả về lượt và id event. */
     private fun maskedPass(camera: FaceCamera, step: Int): Pair<Arrival, String> {
-        val old = eventsOf(camera, step).mapNotNull(EventResponseSpec::id).toSet()
+        val old = eventIds(camera, step)
         val pass = arrival(step, "person-a-masked-$step", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", listOf(recentScreen()))
         assertEquals(FaceVerificationPage.UNKNOWN, pass.key.last(), "Bước $step: người A đeo khẩu trang ra Unknown")
-        fun added() = eventsOf(camera, step).filter { EventResponseSpec.id(it) !in old && eventClock(it) == pass.key[1] }
-        face.waitUntil(OPEN_LIMIT) { added().isNotEmpty() }
-        val event = added().singleOrNull()
-        assertNotNull(event, "Bước $step: có đúng một event mới cùng giờ với lượt Unknown")
+        val event = eventOf(pass, camera, old, step)
         assertEquals(MEDIUM, EventResponseSpec.severity(event), "Bước $step: mức event của lượt Unknown")
         return pass to (EventResponseSpec.id(event) ?: blocked(step, "API events không trả id"))
     }

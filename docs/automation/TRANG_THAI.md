@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · Gộp TCDASH theo Testcases 21:38 (`f9836eb`, review Đạt lượt 2 `5d2fc6d`) vào `integration/automation` tại `4045133`. Build, 117/117 bài offline, dry-run 585 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. TCDASH_040 chờ gộp TCVEH, sửa R15–R17 cùng lượt đó, trước khi chạy 032 trên web.
+
 26/12/2026 · Gộp TCNAV theo Testcases 21:38 (`3ee0efc`, review Đạt lượt 2 `edb8dc7`) vào `integration/automation` tại `e742f41`. Tổng 20 module, 473 TC_ID. Build, 87/87 bài offline, dry-run 555 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn 4 lỗi Thấp R6–R9 ở phần kiểm lệnh xóa dùng chung `RefusedDeletes`, sửa trước khi TCCAM và TCROLE dùng.
 
 25/12/2026 · TCNAV theo Testcases 21:38 trên `sua/tcnav-tc2138` từ `6f9678d`, code `d57c9c1`, `b3ea756`, `b17f1fc`, `cee630e`, `ddb7fcf`, sửa theo review lượt 1 ở `0a82a2a`, `bc164f5`, `3b75e40`, còn 15 ca. Gỡ 013 cũ và 016–019, sửa 004, 006, 009, 012, viết mới 013 (không có thao tác xóa, API từ chối lệnh xóa). Build, 87 bài offline, dry-run 15 mã TCNAV và 555 bài toàn dự án (468 mã), secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 gửi lệnh DELETE nên cần hỏi trước lần chạy đầu. Ca kiểm API từ chối DELETE ở module khác dùng `tests/support/RefusedDeletes`. Xem [TCNAV_TC2138](handoff/TCNAV_TC2138.md).

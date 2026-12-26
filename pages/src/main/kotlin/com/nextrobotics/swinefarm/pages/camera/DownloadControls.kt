@@ -23,7 +23,8 @@ data class DownloadControls(val found: List<String>, val unsure: List<String>) {
             const HINT = word('save|export|share|clip|lưu|xuất|chia sẻ|tải(?![^\\p{L}]+lại)');
             const SPEED = /^\d+(?:\.\d+)?×$/;
             const clean = text => (text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-            const name = e => clean([e.innerText, e.getAttribute('aria-label'), e.title, e.value, e.querySelector('svg title')?.textContent].filter(Boolean).join(' '));
+            const labels = e => [e.innerText, e.getAttribute('aria-label'), e.title, e.value, e.querySelector('svg title')?.textContent].map(clean).filter(Boolean);
+            const name = e => labels(e).join(' ');
             const icon = e => [e, ...e.querySelectorAll('*')].filter(i => i.matches('svg, i, img, use')).map(i => [
                 i.getAttribute('class'), (i.getAttribute('src') || '').split('/').pop(), i.getAttribute('href'), i.getAttribute('data-icon')].join(' ')).join(' ');
             const lucide = e => icon(e).split(/\s+/).filter(c => c.startsWith('lucide-'));
@@ -45,10 +46,19 @@ data class DownloadControls(val found: List<String>, val unsure: List<String>) {
                 // Phần tử bấm được mà không dùng thẻ button; con trỏ được thừa kế nên chỉ lấy phần tử ngoài cùng.
                 const clickable = [...player.querySelectorAll('*')].filter(e => vis(e) && pointer(e) && !pointer(e.parentElement) &&
                     !e.closest(ACTION + ',' + KEEP) && !e.querySelector(ACTION + ',' + KEEP));
+                // Lớp trong suốt phủ gần hết khung video chỉ để bấm phát, tạm dừng.
+                const screen = player.querySelector('video').getBoundingClientRect();
+                const covers = e => {
+                    const box = e.getBoundingClientRect();
+                    const width = Math.min(box.right, screen.right) - Math.max(box.left, screen.left);
+                    const height = Math.min(box.bottom, screen.bottom) - Math.max(box.top, screen.top);
+                    return width >= screen.width * 0.9 && height >= screen.height * 0.9;
+                };
+                const overlay = e => !labels(e).length && !e.querySelector('svg, i, img, use, canvas') && covers(e);
                 const controls = [...actions(player), ...clickable];
                 controls.forEach(e => {
                     if (downloads(e)) found.push(describe(e, 'trong khung phát'));
-                    else if (!SPEED.test(name(e)) && !lucide(e).some(i => allowed.includes(i))) unsure.push(describe(e, 'trong khung phát'));
+                    else if (!overlay(e) && !labels(e).some(l => SPEED.test(l)) && !lucide(e).some(i => allowed.includes(i))) unsure.push(describe(e, 'trong khung phát'));
                 });
                 [...player.querySelectorAll('svg, i')].filter(e => vis(e) && ICON.test(icon(e)) && !controls.some(c => c.contains(e)))
                     .forEach(e => found.push(describe(e, 'trong khung phát')));

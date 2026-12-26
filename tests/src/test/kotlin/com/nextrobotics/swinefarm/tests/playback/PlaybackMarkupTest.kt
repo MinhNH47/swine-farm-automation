@@ -77,6 +77,22 @@ class PlaybackMarkupTest {
         }
     }
 
+    /** Playwright chuyển regex sang JavaScript nên tên ô dựng bằng \Q…\E không khớp ô nào. */
+    @Test
+    fun readsHoversAndClicksTheSlotOfTheGivenRange() = withMarkup(
+        """<main><header><div><h1>Camera Playback</h1></div></header><section><h3>Timeline</h3><div>${SLOTS.joinToString("")}</div></section></main>""",
+    ) { page ->
+        val view = CameraPlaybackPage(page)
+        assertAll(
+            { assertEquals("06:30–07:00 · Recorded", view.slot("06:30–07:00").label) },
+            { assertTrue(view.slot("06:30–07:00").style.background.matches("#008000")) },
+            { assertEquals("07:00–07:30", view.slot("07:00–07:30").label, "ô không có chữ sau khung giờ") },
+            { assertEquals("Slot 07:00–07:30", view.hoverSlot("07:00–07:30")) },
+        )
+        view.clickSlot("06:30–07:00")
+        assertEquals("06:30–07:00 · Recorded", page.evaluate("() => window.clicked"))
+    }
+
     @Test
     fun waitsForADownloadButtonThatAppearsLate() = withPlayer("", PLAYER_ROW) { page, view ->
         page.evaluate("() => setTimeout(() => document.querySelector('main').insertAdjacentHTML('beforeend', '<button>Download</button>'), 600)")
@@ -198,6 +214,13 @@ class PlaybackMarkupTest {
                 """<button><svg class="lucide lucide-$it" width="16" height="16"></svg></button>"""
             } + """<span>Speed</span><div role="group"><button>0.5×</button><button>1×</button><button>1.5×</button><button>2×</button></div>
             <button aria-label="Fullscreen"><svg class="lucide lucide-maximize" width="16" height="16"></svg></button>"""
+
+        /** Ba ô 30 phút, rê chuột vào thì hiện nhãn như thư viện tooltip của web. */
+        val SLOTS = listOf("06:30–07:00 · Recorded", "07:00–07:30", "16:30–17:00 · No recording").map { label ->
+            """<span data-slot="tooltip-trigger" style="display:inline-block" onmouseenter="document.querySelectorAll('[data-slot=tooltip-content]').forEach(e => e.remove());
+                document.body.insertAdjacentHTML('beforeend', '<div data-slot=tooltip-content>Slot ${label.substringBefore(' ')}</div>')">
+                <button aria-label="$label" onclick="window.clicked = this.getAttribute('aria-label')" style="width:30px;height:30px;background:#008000"></button></span>"""
+        }
 
         /** Quay canvas nửa giây để có một tệp video thật mà không cần chép tệp vào repo. */
         const val RECORD_CLIP = """async () => {

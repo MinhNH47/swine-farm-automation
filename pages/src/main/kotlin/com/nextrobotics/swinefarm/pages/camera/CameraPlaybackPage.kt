@@ -11,6 +11,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
@@ -339,7 +340,7 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
     private fun dayButton(day: LocalDate): Locator =
         calendar().locator(DAYS).filter(Locator.FilterOptions().setHasText(Regex("^" + day.dayOfMonth + "$").toPattern()))
     private fun slotButton(range: String): Locator =
-        strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Regex("^" + Regex.escape(range) + "(?: |$)").toPattern()))
+        strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^" + TextMatch.escape(range) + "(?: |$)")))
     private fun control(which: Control): Locator = player().locator("button:has(svg.lucide-" + which.icon + ")").first()
     private fun speedGroup(): Locator = player().getByRole(AriaRole.GROUP).filter(Locator.FilterOptions().setHasText(SPEED_LABEL))
     private fun speedCaption(): Locator = speedGroup().locator("xpath=preceding-sibling::span[1]")

@@ -1,4 +1,5 @@
 # Review TCCPB_TC2138
+Lượt 3: a31583f · Ngày: 27/12/2026 · Kết luận: **đang kiểm**, xem mục [Lượt 3](#lượt-3)
 Lượt 2: 7c93407 · Ngày: 27/12/2026 · Kết luận: **Cần sửa**, xem mục [Lượt 2](#lượt-2)
 Lượt 1: b967144 (code 6d172f9, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
@@ -220,3 +221,21 @@ Chưa chạy web nên chưa có điểm lệch mới. Hai điểm có thể lệ
 2. Sửa R13 hoặc nhận bản sửa từ nhánh chung, thêm bài offline cho 401 không có header.
 3. R14–R18 sửa cùng lượt nếu tiện, hoặc ghi vào bàn giao là việc để sau.
 4. Báo hash mới. Lượt 3 chỉ cần kiểm R12, R13 và phần thay đổi kèm theo.
+
+## Lượt 3
+
+Commit: a31583f (sửa ở b2dfcac, e7856ae, 30aa025, 2628d98, 4443b97, e31b814, 48d9868, gộp f2ad315, chép 3a60805) · Ngày: 27/12/2026 · Kết luận: **đang kiểm**
+
+Chỉ kiểm phần vừa sửa. Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `git diff --check 7c93407 a31583f` | Đạt |
+| `build -x test` | Đạt |
+| Dry-run `-PincludeTags=TCCPB,manual` trên gói `playback` | 16 bài, 16 TC_ID, không trùng |
+| Dry-run toàn dự án | 732 bài, 476 TC_ID, không trùng |
+| Mọi lớp offline, `--rerun` | 256/256 Pass, 0 Skip |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| 11 file chép so với b9153b4 | Giống hệt theo mã blob |

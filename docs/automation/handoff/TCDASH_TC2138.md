@@ -111,4 +111,4 @@ gradlew.bat :tests:test --tests "*tests.dashboard.*"
 | Dry-run module | 41 mã, không trùng, không dư. Thiếu TCDASH_040 như bảng trên. Tên hàm, tag, DisplayName và Scenario Type khớp bản TC |
 | Dry-run toàn dự án | 556 bài, 472 mã, không trùng |
 | `git diff --check`, `:tests:secretScan` | Đạt, 4 khóa |
-| Gộp thử (`git merge-tree`, chưa build bản gộp) | `sua/tccam-tc2138`, `sua/tcevt-tc2138`, `fix/tcveh-tc25` không xung đột. `sua/tcnav-tc2138` và `tcppe` xem mục Khi gộp |
+| Gộp thử (`git merge-tree`, chưa build bản gộp) | Code: chỉ `sua/tcnav-tc2138` và `tcppe` xung đột, xem mục Khi gộp. Tài liệu: xung đột với `sua/tcnav-tc2138`, `sua/tcevt-tc2138` ở chỗ các nhánh cùng thêm mục, giữ cả hai phần |

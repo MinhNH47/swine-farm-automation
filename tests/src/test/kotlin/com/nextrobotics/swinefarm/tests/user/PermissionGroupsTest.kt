@@ -5,6 +5,8 @@ import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.PermissionRow
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Filter
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab as PageTab
+import com.nextrobotics.swinefarm.tests.support.Permission
+import com.nextrobotics.swinefarm.tests.support.PermissionMatrix
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
@@ -79,7 +81,7 @@ class PermissionGroupsTest : UserTestSupport() {
         val accounts = allAccounts()
         assertAll(
             { assertEquals(total, filtered.sum(), "Bước 1: tổng 4 nhóm bằng số ở tab") },
-            { assertEquals(GROUPS_EN, permissionGroups(3).map { it.name }, "Bước 3: API trả đủ 4 nhóm") },
+            { assertEquals(GROUPS_EN, permissionMatrices(3).keys.toList(), "Bước 3: API trả đủ 4 nhóm") },
             { assertEquals(GROUPS_EN.zip(filtered), cards.map { it.name to it.userCount }, "Bước 4: số trên thẻ bằng số dòng nhóm") },
             { assertEquals(GROUPS_EN.map { group -> accounts.count { it.role == group } }, cards.map { it.userCount }, "Bước 4: số trên thẻ bằng API") },
             { assertEquals(total, cards.sumOf { it.userCount ?: 0 }, "Bước 4: tổng 4 thẻ bằng số ở tab") },
@@ -126,7 +128,7 @@ class PermissionGroupsTest : UserTestSupport() {
 
     /** 11 chức năng có thể dùng chung dòng; dòng ngoài 11 chức năng thì chưa có giá trị mặc định để so. */
     private fun assertDefaultMatrix(rows: List<PermissionRow>) {
-        val names = permissionList(VI_PERMISSIONS, 4)
+        val names = permissionList(PermissionMatrix.VI_NAMES, 4)
         fun cells(permission: Permission) = rows.singleOrNull { it.name == names[permission] }?.cells
         independently(
             {
@@ -153,7 +155,7 @@ class PermissionGroupsTest : UserTestSupport() {
 
     private fun assertMatrixMatchesApi(rows: List<PermissionRow>) {
         val api = permissionMatrices(6)
-        val names = permissionList(VI_PERMISSIONS, 6)
+        val names = permissionList(PermissionMatrix.VI_NAMES, 6)
         val apiLevels = devList(PermissionMatrix.API_LEVELS, 6, GROUPS_VI.size)
         val levels = devList(VI_USER_LEVELS, 6, GROUPS_VI.size - 1).zip(apiLevels).toMap()
         val shown = PermissionMatrix.byApiKey(permissionList(PermissionMatrix.API_KEYS, 6)) { permission, group ->
@@ -228,7 +230,7 @@ class PermissionGroupsTest : UserTestSupport() {
                 assertEquals(content, fromColumn, "Bước 6: cùng nội dung với hộp mở từ thẻ")
             },
             {
-                val defaults = permissionList(VI_PERMISSIONS, 3).entries.associate { (permission, name) -> name to permission.allowed[PIGPRO_INDEX] }
+                val defaults = permissionList(PermissionMatrix.VI_NAMES, 3).entries.associate { (permission, name) -> name to permission.allowed[PIGPRO_INDEX] }
                 assertEquals(switches.map { it.name to defaults[it.name] }, switches.map { it.name to it.on }, "Bước 3: công tắc đúng giá trị mặc định của Pigpro")
             },
             ::finishWithBlockers,
@@ -238,11 +240,9 @@ class PermissionGroupsTest : UserTestSupport() {
     private companion object {
         const val EN_LEVELS = "SF_TCUSER_EN_LEVELS"
         const val EN_CARD_ACTIONS = "SF_TCUSER_EN_CARD_ACTIONS"
-        const val VI_PERMISSIONS = "SF_TCUSER_VI_PERMISSIONS"
         const val VI_USER_LEVELS = "SF_TCUSER_VI_USER_LEVELS"
         const val VI_PIGPRO_SCOPE = "SF_TCUSER_VI_PIGPRO_SCOPE"
         const val PIGPRO_SWITCHES = "SF_TCUSER_PIGPRO_SWITCHES"
-        val ADD_EDIT_VI = Regex("""(?iu)thêm.*sửa""")
 
         /** Dòng quyền không được có: xóa camera, tài khoản, dữ liệu đăng ký và tắt loa, đèn. */
         val REMOVED_PERMISSION = Regex("""(?iu)(?<!\p{L})(xóa|xoá|loa|đèn|còi)(?!\p{L})""")

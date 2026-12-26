@@ -45,6 +45,9 @@ internal fun enteredAfterLogin(window: LoginPage, step: Int, limitMs: Long): Boo
     return entered
 }
 
+/** Request tạo bản ghi trả [status] có thể đã tạo xong hay không: chỉ mã 4xx mới chắc là chưa; null là chưa nhận được phản hồi. */
+internal fun mayHaveCreated(status: Int?): Boolean = status !in 400..499
+
 /** Khóa `SF_*_USER` khác [own] đang khai đúng [account]; null khi không có. Đọc mọi khóa đã khai nên tài khoản thêm sau cũng được tính. */
 internal fun loginKeyOf(account: Account, own: String): String? =
     EnvConfig.declaredKeys("_USER").filter { it.startsWith("SF_") && it != own }.sorted().firstOrNull { account.matches(EnvConfig.required(it)) }

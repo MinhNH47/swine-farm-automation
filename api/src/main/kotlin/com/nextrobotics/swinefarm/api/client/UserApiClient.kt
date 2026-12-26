@@ -8,7 +8,7 @@ class UserApiClient(token: String?, targetOrigin: String? = null) : BaseApiClien
     /** `GET /api/users`; đọc kết quả bằng `UserListSpec.directory`. */
     fun list(): ApiResult = get("/api/users")
 
-    /** `GET /api/permission-groups`; đọc kết quả bằng `PermissionGroupSpec.groups`. */
+    /** `GET /api/permission-groups`; đọc kết quả bằng `PermissionGroupSpec.matrices`. */
     fun permissionGroups(): ApiResult = get("/api/permission-groups")
 
     /** Xóa tài khoản [userId] do test tạo; [pathTemplate] là đường dẫn dev xác nhận, có `{userId}`. */

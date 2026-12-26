@@ -186,8 +186,6 @@ class UserAccessTest : AccountTestSupport() {
         const val TARGET_USER = "SF_TCUSER_TARGET_USER"
         const val TARGET_PASS = "SF_TCUSER_TARGET_PASS"
         const val DISPOSABLE = "SF_TCUSER_DELETE_DISPOSABLE"
-        const val DELETE_PATH = "SF_TCUSER_API_DELETE_USER"
-        const val DELETE_STATUS = "SF_TCUSER_DELETE_STATUS"
         const val LOCK_CALL = "SF_TCUSER_API_LOCK_USER"
         const val LOCK_STATUS = "SF_TCUSER_LOCK_STATUS"
     }

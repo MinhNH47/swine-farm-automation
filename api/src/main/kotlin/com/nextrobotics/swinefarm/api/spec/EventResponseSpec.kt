@@ -36,6 +36,10 @@ object EventResponseSpec {
         )
     }
 
+    /** Số nguyên ở các trường [fields], đúng thứ tự; null khi thiếu một trường hoặc giá trị không phải số nguyên. */
+    fun integers(result: ApiResult, fields: List<String>): List<Int>? =
+        event(result)?.let { body -> fields.map { body.integer(it) ?: return null } }
+
     fun event(result: ApiResult): JsonObject? = result.json?.takeIf { it.isJsonObject }?.asJsonObject
     fun camera(event: JsonObject): String? = event.text("cameraId") ?: event.text("camera")
     fun note(event: JsonObject): String? = event.text("note")

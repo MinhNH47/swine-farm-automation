@@ -30,20 +30,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return if (detection.isEmpty() || severity.isEmpty() || time.isEmpty()) null else FirstEvent(detection, severity, time)
     }
 
-    fun timeTextFits(detection: String): Boolean {
-        val cell = column(rowForDetection(detection), TIME) ?: return false
-        if (!cell.isVisible) return false
-        cell.scrollIntoViewIfNeeded()
-        return cell.evaluate(
-            """el => {
-                const b = el.getBoundingClientRect();
-                const range = document.createRange(); range.selectNodeContents(el);
-                return [...range.getClientRects()].every(r => r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1)
-                    && el.scrollWidth <= el.clientWidth + 1;
-            }""",
-        ) == true
-    }
-
     fun usesUnfilteredDefaults(): Boolean {
         val selected = page.locator("select option:checked").allTextContents().map(String::trim)
         return "All Severity" in selected && "All Status" in selected &&

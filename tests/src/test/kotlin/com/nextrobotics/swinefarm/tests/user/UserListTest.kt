@@ -215,7 +215,7 @@ class UserListTest : UserTestSupport() {
         users.resetFilters()
         assertShown(all, "Bước 7: đặt lại")
         assertAll(
-            { assertEquals("", users.searchValue(), "Bước 7: ô tìm trống") },
+            { assertTrue(users.searchValue().isEmpty(), "Bước 7: ô tìm trống") },
             { assertEquals(allGroups, users.selectedFilter(Filter.GROUP), "Bước 7: ô nhóm quyền về lựa chọn tất cả") },
             { assertFalse(users.hasFilter(Filter.STATUS), "Kịch bản: không có ô lọc trạng thái") },
         )

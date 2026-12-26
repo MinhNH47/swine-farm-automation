@@ -104,10 +104,10 @@ class UserLifecycleTest : AccountTestSupport() {
                 form.fill(Field.NAME, newName)
                 form.openGroups()
                 form.chooseGroup(PIGPRO)
+                val pressedAt = System.nanoTime()
                 submitForm()
-                val saved = System.nanoTime()
                 assertDialogClosed(4)
-                assertTrue(observeWithin(users, saved, SAVE_LIMIT) { rowOf(account.email)?.let { it.name == newName && it.group == PIGPRO } == true },
+                assertTrue(observeWithin(users, pressedAt, SAVE_LIMIT) { rowOf(account.email)?.let { it.name == newName && it.group == PIGPRO } == true },
                     "Bước 4: dòng hiện họ tên mới, nhóm Pigpro trong 5 giây")
                 val stored = apiAccount(account.email)
                 assertEquals(listOf(newName, PIGPRO), listOf(stored?.fullName, stored?.role), "Bước 5: họ tên, nhóm trong API")
@@ -173,8 +173,7 @@ class UserLifecycleTest : AccountTestSupport() {
                 assertTrue(rejected.waitUntil(OPEN_LIMIT) { rejected.feedbackVisible(INVALID_LOGIN) }, "Bước 5: mật khẩu cũ bị từ chối với \"$INVALID_LOGIN\"")
                 assertFalse(rejected.hasStoredToken(), "Bước 5: không có phiên mới")
             },
-            // Web nhận mật khẩu mới là đạt, dù vào thẳng hay đòi đổi mật khẩu.
-            { firstLogin(changed, 6) },
+            { enterWith(changed, 6) },
             { assertRemovedByDev(7) },
         )
     }

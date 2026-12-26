@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.pages.user
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
@@ -37,7 +38,16 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
         if (field == Field.GROUP) it.innerText().trim() else it.inputValue()
     }
 
-    fun fill(field: Field, value: String) = control(field).fill(value)
+    fun fill(field: Field, value: String) =
+        if (field == Field.PASSWORD) fillPassword(value) else control(field).fill(value)
+
+    /** Lỗi của Playwright được thay bằng thông báo không kèm giá trị: log thao tác `fill` có thể chứa mật khẩu. */
+    private fun fillPassword(value: String) =
+        try {
+            control(Field.PASSWORD).fill(value)
+        } catch (_: PlaywrightException) {
+            throw IllegalStateException("Không điền được ô mật khẩu của hộp người dùng")
+        }
 
     /** Dòng gợi ý hoặc lỗi dưới ô; rỗng khi không có. */
     fun note(field: Field): String = noteLocator(field).takeIf { it.isVisible }?.innerText()?.trim().orEmpty()

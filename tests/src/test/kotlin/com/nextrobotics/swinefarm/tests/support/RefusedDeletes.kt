@@ -40,6 +40,8 @@ internal class RefusedDeletes private constructor(
     companion object {
         private val REFUSED = setOf(403, 404, 405)
 
+        fun isRefusal(status: Int): Boolean = status in REFUSED
+
         /** [count] mã từ chối trong [key], cách nhau bằng `|`; thiếu, sai số lượng hoặc có mã khác 403, 404, 405 thì Blocked. */
         fun expectedCodes(step: Int, key: String, count: Int): List<Int> {
             val codes = EnvConfig.optional(key)?.split('|')?.map { it.trim().toIntOrNull() }.orEmpty()

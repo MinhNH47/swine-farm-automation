@@ -12,8 +12,6 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
     fun ofService(service: String, zone: String? = null): ApiResult =
         get("/api/cameras", buildMap { zone?.let { put("zone", it) }; put("service", service); put("limit", 200) })
 
-    fun restoreFixture(path: String, body: String): ApiResult = post(path, body)
-
     fun rename(cameraId: String, name: String): ApiResult =
         put("/api/cameras/" + pathSegment(cameraId), mapOf("name" to name))
 

@@ -4,12 +4,12 @@ import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec.Account
+import com.nextrobotics.swinefarm.api.spec.UserListSpec.Directory
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LoginPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.UserRow
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
@@ -45,12 +45,26 @@ abstract class AccountTestSupport : UserTestSupport() {
     private val tracked = linkedMapOf<String, (Account) -> Boolean>()
     private var removalAsked = false
 
+    /** Web lỡ lưu thì hộp đóng. Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. */
+    private val wrongData = WrongDataAttempts { !dialog.isOpen() }
+
     protected fun newAccount() = NewAccount("TC User $caseId", "tcuser$caseId@cpf.co.th")
 
     /** Chỉ tạo tài khoản trên đúng web QA và khi đã bật cờ, vì tài khoản nằm lại tới lúc dev gỡ. */
     protected fun requireAccountRun(step: Int = 1) {
         qaOrigin()
         if (!EnvConfig.boolean(CREATE_ACCOUNTS, false)) blocked(step, "cần $CREATE_ACCOUNTS=true: tài khoản do TC tạo chỉ dev gỡ được")
+    }
+
+    /**
+     * Tài khoản Operator khai ở [key], dành riêng cho phép thử có thể làm hỏng tài khoản nếu web lỗi.
+     * Không có đúng một trong [directory], trùng một tài khoản đăng nhập khác của automation hoặc sai nhóm thì Blocked.
+     */
+    protected fun dedicatedOperator(key: String, directory: Directory?, step: Int): Account {
+        val account = directory?.find(requireConfig(key)) ?: blocked(step, "API không có đúng một tài khoản $key")
+        loginKeyOf(account, key)?.let { blocked(step, "$key đang trùng tài khoản của $it, cần một tài khoản dùng riêng") }
+        if (account.role != OPERATOR) blocked(step, "$key phải thuộc nhóm Operator")
+        return account
     }
 
     // ── Hộp thêm, sửa ─────────────────────────────────────────────────────────
@@ -83,8 +97,8 @@ abstract class AccountTestSupport : UserTestSupport() {
         form.waitUntil { pendingRequests().none { isWrite(it.method, it.path) } }
     }
 
-    /** Web giữ hộp mở và báo lỗi ở ô [field]. */
-    protected fun assertRefused(field: Field, step: Int, reason: String) {
+    /** Web giữ hộp mở và báo lỗi ở ô [field]. Web đã lỡ lưu ở lần trước thì Fail ngay, không bấm. */
+    protected fun assertRefused(field: Field, step: Int, reason: String) = wrongData.press(step) {
         submitForm()
         assertFalse(dialog.waitUntil(CLOSE_WINDOW) { !dialog.isOpen() }, "Bước $step: web không được lưu khi $reason")
         assertInvalid(field, step)
@@ -96,17 +110,12 @@ abstract class AccountTestSupport : UserTestSupport() {
      */
     protected fun refuseEach(field: Field, step: Int, values: Map<String, String>): List<String> {
         val notes = mutableListOf<String>()
-        var accepted = false
         assertAll(values.map { (reason, value) ->
             Executable {
-                if (accepted) return@Executable
+                if (wrongData.stopped) return@Executable
                 form.fill(field, value)
                 assertTrue(holds(field, value), "Bước $step: ô nhận đủ ký tự khi $reason")
-                try {
-                    assertRefused(field, step, reason)
-                } finally {
-                    accepted = !dialog.isOpen()
-                }
+                assertRefused(field, step, reason)
                 notes += form.note(field)
                 assertTrue(holds(field, value), "Bước $step: ô giữ giá trị khi $reason")
             }
@@ -135,8 +144,9 @@ abstract class AccountTestSupport : UserTestSupport() {
     /** Tài khoản [email] trong `GET /api/users`; null khi không có đúng một. */
     protected fun apiAccount(email: String): Account? = allAccounts().singleOrNull { it.matches(email) }
 
-    /** Request thêm tài khoản Operator do dev cung cấp. */
+    /** Request thêm tài khoản Operator do dev cung cấp. Web lỡ nhận thì tài khoản nằm lại như khi tạo trên form, nên cần cùng cờ cho phép. */
     protected fun createByApi(email: String, password: String, token: String, step: Int): ApiResult {
+        requireAccountRun(step)
         val call = confirmedCall(CREATE_CALL, step, mapOf("email" to email, "password" to password), "email", "password")
         track(email)
         return ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }
@@ -165,13 +175,7 @@ abstract class AccountTestSupport : UserTestSupport() {
     protected fun firstLogin(account: Credentials, step: Int): FirstLogin {
         var pressedAt = Instant.now()
         val window = submitLogin(account, step) { pressedAt = Instant.now() }
-        val sidebar = window.onSameTab(::NavBarPage)
-        // Chờ hết giờ để sidebar tải chậm không bị tính là web đang đòi đổi mật khẩu.
-        window.waitUntil(OPEN_LIMIT) { sidebar.isSidebarShown() || window.feedbackVisible(INVALID_LOGIN) }
-        assertFalse(window.feedbackVisible(INVALID_LOGIN), "Bước $step: web phải nhận email và mật khẩu của tài khoản test")
-        val entered = sidebar.isSidebarShown()
-        assertTrue(entered || !window.isSubmitVisible(), "Bước $step: web còn ở form đăng nhập")
-        return FirstLogin(window, pressedAt, entered)
+        return FirstLogin(window, pressedAt, enteredAfterLogin(window, step, OPEN_LIMIT))
     }
 
     protected fun assertPasswordChangeAsked(login: FirstLogin, step: Int) {
@@ -179,7 +183,7 @@ abstract class AccountTestSupport : UserTestSupport() {
         blocked(step, UNKNOWN_CHANGE_SCREEN)
     }
 
-    /** Phiên đang mở của tài khoản test, dùng cho TC cần tài khoản đã vào web trước bước 1. */
+    /** Đăng nhập và phải vào được web; web ra màn khác thì Blocked vì chưa nhận diện được màn đó. */
     protected fun enterWith(account: Credentials, step: Int): LoginPage {
         val login = firstLogin(account, step)
         if (!login.entered) blocked(step, UNKNOWN_CHANGE_SCREEN)
@@ -221,8 +225,7 @@ abstract class AccountTestSupport : UserTestSupport() {
         if (removalAsked) return
         val left = leftovers()
         if (left.isEmpty()) return
-        log.warn("Cần dev gỡ tài khoản test: {}", left.joinToString())
-        EnvConfig.optional(CHECKPOINTS)?.let { InstallationCheckpoints(Path.of(it), testId).request("accounts-to-remove", left) }
+        askDev("accounts-to-remove", "gỡ tài khoản test", left)
     }
 
     private fun isWrite(method: String, path: String): Boolean = method != "GET" && path.startsWith("/api/")
@@ -236,10 +239,8 @@ abstract class AccountTestSupport : UserTestSupport() {
     protected companion object {
         /** Ô đăng nhập cuối của tài khoản chưa đăng nhập lần nào. */
         const val NEVER = "—"
-        const val INVALID_LOGIN = "Invalid username or password."
         private const val UNKNOWN_CHANGE_SCREEN = "chưa có màn đổi mật khẩu khởi tạo để nhận diện, dev cần cung cấp chữ và các ô của màn này"
         private const val CREATE_ACCOUNTS = "SF_TCUSER_CREATE_ACCOUNTS"
-        private const val CHECKPOINTS = "SF_TCUSER_CHECKPOINTS"
         private const val CREATE_CALL = "SF_TCUSER_API_CREATE_OPERATOR"
         private const val SUBMIT_WINDOW = 1_500L
         private const val CLOSE_WINDOW = 1_000L

@@ -14,9 +14,9 @@ import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Icon
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
+import com.nextrobotics.swinefarm.tests.support.assertAddCameraLocked
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -246,11 +246,10 @@ class PermissionChangeTest : UserTestSupport() {
     }
 
     private fun assertAddLocked(view: CameraManagementPage, step: Int) {
-        val wizard = view.onSameTab(::CameraWizardPage)
         assertTrue(view.waitForTitle(CameraManagementPage.TITLE_EN, OPEN_LIMIT), "Bước $step: Camera Management tải lại")
-        assertTrue(view.waitUntil { view.addVisible() }, "Bước $step: nút thêm camera vẫn hiện")
-        view.forceAdd()
-        assertFalse(view.waitUntil(CHOICE_WINDOW) { wizard.isOpen() }, "Bước $step: bấm nút thêm camera không được mở hộp")
+        waitForQuietNetwork(view)
+        assertTrue(view.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }, "Bước $step: request tải trang có phản hồi")
+        assertAddCameraLocked(view, step)
     }
 
     /** Quyền chưa tắt trên API thì request sẽ tạo camera thật và test không gỡ được, nên kiểm trước khi gửi. */
@@ -259,8 +258,9 @@ class PermissionChangeTest : UserTestSupport() {
         val call = confirmedCall(ADD_CAMERA_CALL, 4, mapOf("cameraId" to cameraId), "cameraId")
         val pigpro = permissionMatrices(4).getValue(PIGPRO)
         assertTrue(cameraKeys(4).all { pigpro[it] == "false" }, "Bước 4: quyền camera của Pigpro phải tắt trong API trước khi gửi request")
-        val status = ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }.status
-        assertEquals(403, status, "Bước 4: Pigpro thêm camera $cameraId qua API (được nhận thì cần gỡ camera này)")
+        val report = { askDev("camera-to-remove", "kiểm và gỡ camera test", listOf(cameraId)) }
+        val status = sendRefused({ it == 403 }, report) { ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }.status }
+        assertEquals(403, status, "Bước 4: Pigpro thêm camera $cameraId qua API")
     }
 
     // ── Sửa quyền qua API ─────────────────────────────────────────────────────

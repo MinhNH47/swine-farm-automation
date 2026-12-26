@@ -27,7 +27,7 @@ class NavigationTimeTest : NavScenarioTest() {
     @Test
     @Tag("TCNAV_009")
     @Tag("HappyCase")
-    @DisplayName("TCNAV_009 Hiển thị ngày giờ Việt Nam ở Live, bảng, chi tiết và chuông")
+    @DisplayName("TCNAV_009 Hiển thị ngày dd/mm/yyyy và giờ hh:mm:ss Việt Nam ở khối Live, bảng, chi tiết và chuông")
     fun TCNAV_009() {
         val yesterday = LocalDate.now(TimeText.VN_ZONE).minusDays(1).atTime(15, 7, 9)
         val afternoon = fixture("TCNAV gio 24h", ts = TestDataFactory.vnIso(yesterday.atZone(TimeText.VN_ZONE).toOffsetDateTime()))
@@ -40,8 +40,8 @@ class NavigationTimeTest : NavScenarioTest() {
         dashboard.navigate(DashboardPage.PATH)
         assertTrue(dashboard.waitUntil(ROUTE_TIMEOUT_MS) { dashboard.liveTime(live.detectedObject).isNotEmpty() },
             "Bước 2: khối Critical Events — Live có event vừa publish")
-        assertEquals(timestamp(live, live = true), dashboard.liveTime(live.detectedObject),
-            "Bước 2: Live hiển thị ngày và giờ HH:mm theo giờ Việt Nam")
+        assertEquals(timestamp(live), dashboard.liveTime(live.detectedObject),
+            "Bước 2: Live hiển thị dd/mm/yyyy ở dòng trên và hh:mm:ss ở dòng dưới theo giờ Việt Nam")
 
         events.open()
         awaitFixture(3, afternoon)
@@ -161,8 +161,8 @@ class NavigationTimeTest : NavScenarioTest() {
         }
     }
 
-    private fun timestamp(fixture: EventPayload, live: Boolean = false): List<String> =
-        TimeText.vietnamLines(OffsetDateTime.parse(fixture.ts).toInstant(), live)
+    private fun timestamp(fixture: EventPayload): List<String> =
+        TimeText.vietnamLines(OffsetDateTime.parse(fixture.ts).toInstant())
 
     companion object {
         private const val TOKYO = "Asia/Tokyo"

@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.tests.user
 
-import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.data.fixture.AccountFormData
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
@@ -20,15 +19,19 @@ import org.junit.jupiter.api.assertNotNull
 @Tag("TCUSER")
 class UserCreateTest : AccountTestSupport() {
 
-    /** Lớp phủ của hộp che sidebar nên câu báo ở chế độ VI được kiểm sau bước 5, khi mở lại hộp với cùng dữ liệu. */
+    /**
+     * Email trùng lấy từ một tài khoản Operator dùng riêng, không phải tài khoản Operator dùng chung của automation: web lỡ nhận thì
+     * có hai tài khoản cùng email đó. Lớp phủ của hộp che sidebar nên câu báo ở chế độ VI được kiểm sau bước 5, khi mở lại hộp với cùng dữ liệu.
+     */
     @Test
     @Tag("TCUSER_013") @Tag("NegativeCase")
     @DisplayName("TCUSER_013 Email đã có tài khoản thì báo dưới ô và không tạo, kể cả viết HOA hoặc có khoảng trắng đầu")
     fun TCUSER_013() {
         requireAccountRun()
+        requireConfig(DUPLICATE_USER)
         openUsers()
-        val email = emailOf(Role.OPERATOR)
-        track("họ tên $DUPLICATE_NAME (trùng email với ${Role.OPERATOR.userKey})") { it.fullName == DUPLICATE_NAME }
+        val email = dedicatedOperator(DUPLICATE_USER, userDirectory(), 1).email ?: blocked(1, "API không trả email của $DUPLICATE_USER")
+        track("họ tên $DUPLICATE_NAME (trùng email với $DUPLICATE_USER)") { it.fullName == DUPLICATE_NAME }
         openAddDialog(1)
         fillForm(DUPLICATE_NAME, email, temporaryPassword(), 1)
         independently(
@@ -43,6 +46,7 @@ class UserCreateTest : AccountTestSupport() {
             },
             { if (dialog.isOpen()) cancelDialog(5) },
             {
+                assertEquals(1, allAccounts().count { it.matches(email) }, "Bước 2: web đã tạo tài khoản trùng email nên không thử tiếp ở chế độ VI")
                 changeLanguage(VI, UserManagementPage.TITLE_VI, 2)
                 openAddDialog(2)
                 fillForm(DUPLICATE_NAME, email, temporaryPassword(), 2, GROUPS_VI.last())
@@ -52,7 +56,7 @@ class UserCreateTest : AccountTestSupport() {
             {
                 val accounts = allAccounts()
                 assertAll(
-                    { assertEquals(1, accounts.count { it.matches(email) }, "Bước 6: số tài khoản có email của ${Role.OPERATOR.userKey}") },
+                    { assertEquals(1, accounts.count { it.matches(email) }, "Bước 6: số tài khoản có email của $DUPLICATE_USER") },
                     { assertEquals(0, accounts.count { it.fullName == DUPLICATE_NAME }, "Bước 6: số tài khoản họ tên $DUPLICATE_NAME") },
                 )
             },
@@ -108,6 +112,7 @@ class UserCreateTest : AccountTestSupport() {
             },
             {
                 if (dialog.isOpen()) cancelDialog(3)
+                assertEquals(0, allAccounts().count { it.matches(shortest) }, "Bước 3: web đã tạo tài khoản với mật khẩu sai nên không thử tiếp ở chế độ VI")
                 changeLanguage(VI, UserManagementPage.TITLE_VI, 3)
                 openAddDialog(3)
                 fillForm(PASSWORD_NAME, shortest, AccountFormData.SHORT_PASSWORD, 3, GROUPS_VI.last())
@@ -200,6 +205,7 @@ class UserCreateTest : AccountTestSupport() {
     }
 
     private companion object {
+        const val DUPLICATE_USER = "SF_TCUSER_DUPLICATE_USER"
         const val DUPLICATE_NAME = "TC Dup"
         const val UPPER_NAME = "TC Upper"
         const val PASSWORD_NAME = "TC Pass"

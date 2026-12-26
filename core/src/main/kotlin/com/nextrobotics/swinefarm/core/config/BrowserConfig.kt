@@ -16,13 +16,15 @@ object BrowserConfig {
 
     private val CHROMIUM_ARGS = listOf("--disable-extensions", "--disable-infobars", "--disable-dev-shm-usage")
 
-    fun launchOptions(profile: DeviceProfile): BrowserType.LaunchOptions {
+    fun launchOptions(profile: DeviceProfile, target: BrowserTarget? = null): BrowserType.LaunchOptions {
         val options = BrowserType.LaunchOptions()
             .setHeadless(EnvConfig.headless)
             .setSlowMo(EnvConfig.slowMoMs)
-        if (profile.engine == DeviceProfile.Engine.CHROMIUM) {
-            options.setArgs(CHROMIUM_ARGS)
-            EnvConfig.browserChannel?.let { options.setChannel(it) }
+        if ((target?.engine ?: profile.engine) == DeviceProfile.Engine.CHROMIUM) {
+            options.setArgs(if (target == null) CHROMIUM_ARGS else CHROMIUM_ARGS + "--start-maximized")
+            if (target == null) EnvConfig.browserChannel?.let { options.setChannel(it) }
+            target?.channel?.let { options.setChannel(it) }
+            target?.executable?.let { options.setExecutablePath(it) }
         }
         return options
     }

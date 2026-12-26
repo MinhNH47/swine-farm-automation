@@ -28,7 +28,7 @@ object FaceSpec {
 
     /** null khi response không có danh sách; khác với danh sách rỗng. */
     fun rows(result: ApiResult): List<JsonObject>? {
-        val root = result.json ?: return null
+        val root = result.json?.takeIf { it.isJsonObject || it.isJsonArray } ?: return null
         val holder = if (root.isJsonObject) root.asJsonObject.objectAt("data") ?: root else root
         val hasList = holder.isJsonArray || holder.asJsonObject.entrySet().any { it.value.isJsonArray }
         return if (hasList) ResponseSpec.items(holder) else null

@@ -23,7 +23,7 @@ enum class DeviceProfile(
         390 to 844,
     );
 
-    enum class Engine { CHROMIUM, WEBKIT }
+    enum class Engine { CHROMIUM, WEBKIT, FIREFOX }
 
     /** Viewport dọc; desktop lấy từ `SF_VIEWPORT`. */
     val viewport: Pair<Int, Int> get() = fixedSize ?: EnvConfig.viewport

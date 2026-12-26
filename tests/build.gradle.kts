@@ -30,6 +30,7 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation("org.apache.pdfbox:pdfbox:3.0.6")
     testRuntimeOnly(libs.junit.launcher)
 
     // Playwright + Allure (allure-playwright, allure-junit5)

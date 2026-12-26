@@ -7,6 +7,7 @@ import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.TimeoutError
 import com.nextrobotics.swinefarm.core.base.ServerCheck
 import com.nextrobotics.swinefarm.core.config.BrowserConfig
+import com.nextrobotics.swinefarm.core.config.BrowserTarget
 import com.nextrobotics.swinefarm.core.config.DeviceProfile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.ConsoleCollector
@@ -48,16 +49,28 @@ object DriverManager {
 
     // ── Vòng đời ──────────────────────────────────────────────────────────────
 
-    fun start(profile: DeviceProfile, language: String?, captureSessionArtifacts: Boolean = true, captureVisualArtifacts: Boolean = true) {
+    fun start(
+        profile: DeviceProfile,
+        language: String?,
+        captureSessionArtifacts: Boolean = true,
+        captureVisualArtifacts: Boolean = true,
+        target: BrowserTarget? = null,
+    ) {
         if (holder.get() != null) stop()
         log.debug("Khởi tạo Playwright ({}) cho luồng {}", profile, Thread.currentThread().name)
         val playwright = Playwright.create()
         try {
-            val type = when (profile.engine) {
+            val type = when (target?.engine ?: profile.engine) {
+                DeviceProfile.Engine.FIREFOX -> playwright.firefox()
                 DeviceProfile.Engine.CHROMIUM -> playwright.chromium()
                 DeviceProfile.Engine.WEBKIT -> playwright.webkit()
             }
-            val browser = type.launch(BrowserConfig.launchOptions(profile))
+            val browser = try {
+                type.launch(BrowserConfig.launchOptions(profile, target))
+            } catch (failure: com.microsoft.playwright.PlaywrightException) {
+                if (target == null) throw failure
+                throw org.opentest4j.TestAbortedException("Blocked: không mở được trình duyệt đã chọn")
+            }
             val recordVisuals = captureSessionArtifacts && captureVisualArtifacts
             val context = newContext(browser, profile, language, recordVisuals)
             val session = Session(playwright, browser, profile, language, recordVisuals, context)

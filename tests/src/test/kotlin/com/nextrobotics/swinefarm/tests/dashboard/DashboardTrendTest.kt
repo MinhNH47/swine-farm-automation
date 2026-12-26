@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
+import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.Role
 import java.time.LocalDate
 import java.time.LocalTime
@@ -23,7 +24,7 @@ class DashboardTrendTest : DashboardTestSupport() {
     @DisplayName("TCDASH_013 Giữ khoảng thời gian khi tải lại và đăng nhập lại")
     fun TCDASH_013() {
         val end = duringDay(1)
-        openDashboard()
+        openWeekDashboard()
         val months = monthLabels(end)
         restoreWeekAfter {
             choose(1, DashboardPage.MONTHS, months)
@@ -49,82 +50,52 @@ class DashboardTrendTest : DashboardTestSupport() {
             "Bước ${step + 1}: Không về Dashboard trong 10 giây")
     }
 
-    private fun choose(step: Int, range: String, labels: List<String>) {
-        clearNetwork()
-        dashboard.selectPeriod(range)
-        expectPeriod(step, range, labels)
-        expectRange(step, when (range) {
-            DashboardPage.WEEK -> Range.WEEK
-            DashboardPage.MONTHS -> Range.SIX_MONTHS
-            else -> Range.MONTH
-        })
-        assertNoReload(step)
-    }
-
-    private fun expectPeriod(step: Int, range: String, labels: List<String>) {
-        assertTrue(dashboard.waitUntil(10_000) {
-            dashboard.selectedPeriod() == range && dashboard.chartDates() == labels
-        }, "Bước $step: Bộ lọc và nhãn trục chưa khớp $range")
-    }
-
     @Test
     @Tag("TCDASH_014")
     @Tag("HappyCase")
-    @Tag("partial")
-    @DisplayName("TCDASH_014 Đổi khoảng và kiểm trục của sáu biểu đồ")
+    @DisplayName("TCDASH_014 Bộ lọc thời gian: mặc định 7 days, đúng 3 lựa chọn, 6 biểu đồ đổi theo, các ô của hôm nay và khối Live giữ nguyên")
     fun TCDASH_014() {
         val end = duringDay(1)
-        openDashboard()
-        val labels = allLabels(false)
-        fun snapshot(step: Int): List<String> {
-            assertTrue(dashboard.waitUntil { dashboard.cardValues(labels).all { !it.isNullOrBlank() } },
-                "Bước $step: Chưa có đủ 8 ô")
-            return dashboard.cardValues(labels).map { present(it, "Bước $step: Thiếu giá trị ô") }
-        }
-        val initial = snapshot(1)
+        val account = Credentials(
+            fixture(1, "SF_DASH_NEW_OP_USER", "Cần tài khoản Operator mới tạo, chưa từng mở Dashboard"),
+            fixture(1, "SF_DASH_NEW_OP_PASS", "Cần mật khẩu của tài khoản Operator mới tạo"),
+        )
+        loginPage.open()
+        assertTrue(loginPage.loginAndWait(account) && dashboard.waitForPath(DashboardPage.PATH), "Bước 1: Đăng nhập phải mở Dashboard")
+        val week = dayLabels(end)
+        expectPeriod(1, DashboardPage.WEEK, week)
+        val labels = boxLabels(1)
+        val initial = boxValues(1, labels)
         val live = liveCount(1)
-        expectPeriod(1, DashboardPage.WEEK, dayLabels(end))
-        val options = dashboard.periodOptions()
-        assertTrue(options.distinct().size == 5 && DashboardPage.MONTHS in options && DashboardPage.WEEK in options,
-            "Bước 2: Bộ lọc phải có đủ năm lựa chọn")
-        fun charts(step: Int, labels: List<String>) {
-            DashboardPage.Panel.entries.filterNot { it == DashboardPage.Panel.LIVE }.forEach { item ->
-                assertTrue(dashboard.waitUntil { dashboard.chartDates(item) == labels }, "Bước $step: Sai trục ${item.en}")
-            }
-        }
-        charts(3, dayLabels(end))
-        restoreWeekAfter {
-            choose(5, DashboardPage.MONTHS, monthLabels(end))
-            charts(6, monthLabels(end))
-            val monthly = snapshot(7)
-            for (index in listOf(0, 1, 4, 6, 7)) {
-                assertEquals(initial[index], monthly[index], "Bước 7: ${labels[index]} đổi theo bộ lọc")
-            }
-            assertEquals(live, liveCount(7), "Bước 7: Số Live đổi")
-            for (index in listOf(2, 5)) {
-                assertTrue(monthly[index].replace(",", "").toInt() >= initial[index].replace(",", "").toInt(),
-                    "Bước 7: ${labels[index]} giảm")
-            }
-            val weekPigs = pair(initial[3], 1)
-            val monthPigs = pair(monthly[3], 7)
-            assertTrue(monthPigs.first >= weekPigs.first && monthPigs.second >= weekPigs.second, "Bước 7: Số heo giảm")
-            val note = fixture(7, "SF_DASH_CRITICAL_6M_EN", "Dev xác nhận dòng phụ 6 tháng")
-            assertTrue(dashboard.metricHasNote(labels[2], note), "Bước 7: Sai dòng phụ Critical")
+        assertPeriodOptions(2)
+        val thirty = thirtyDays(2)
+        assertAxes(3, week)
 
-            val thirty = fixture(8, "SF_DASH_30_DAYS_EN", "Cần nhãn 30 ngày EN")
-            val dates = (29L downTo 0L).map { end.minusDays(it).format(DAY_LABEL) }
-            choose(8, thirty, dates)
-            clearNetwork()
-            val reloaded = System.nanoTime()
-            dashboard.reload()
-            expectPeriod(9, thirty, dates)
-            expectRange(9, Range.MONTH)
-            assertTrue(System.nanoTime() - reloaded <= 10_000_000_000L, "Bước 9: F5 quá 10 giây")
-            choose(11, DashboardPage.WEEK, dayLabels(end))
-        }
-        charts(11, dayLabels(end))
-        assertEquals(initial, snapshot(11), "Bước 11: Số liệu chưa trở lại")
-        blocked(10, "Chờ tên trường và nút áp dụng khoảng tùy chỉnh để kiểm 422")
+        choose(5, DashboardPage.MONTHS, monthLabels(end))
+        assertAxes(6, monthLabels(end))
+        val monthly = boxValues(7, labels)
+        assertEquals(initial - Box.PIG, monthly - Box.PIG, "Bước 7: Ô không phụ thuộc khoảng thời gian bị đổi")
+        assertEquals(live, liveCount(7), "Bước 7: Số Live đổi")
+        val weekPigs = pair(initial.getValue(Box.PIG), 1)
+        val monthPigs = pair(monthly.getValue(Box.PIG), 7)
+        assertTrue(monthPigs.first >= weekPigs.first && monthPigs.second >= weekPigs.second, "Bước 7: Số heo 6 tháng nhỏ hơn 7 ngày")
+
+        val dates = (29L downTo 0L).map { end.minusDays(it).format(DAY_LABEL) }
+        choose(8, thirty, dates)
+        val reloaded = System.nanoTime()
+        dashboard.reload()
+        expectPeriod(9, thirty, dates)
+        assertTrue(System.nanoTime() - reloaded <= RELOAD_NANOS, "Bước 9: F5 quá 10 giây")
+
+        choose(10, DashboardPage.WEEK, week)
+        assertAxes(10, week)
+        assertEquals(initial, boxValues(10, labels), "Bước 10: Các ô chưa về giá trị đã ghi")
+        assertNoReload(10)
+        finishWithBlockers()
+    }
+
+    private fun assertAxes(step: Int, labels: List<String>) = DashboardPage.Panel.entries.filterNot { it == DashboardPage.Panel.LIVE }.forEach { item ->
+        assertTrue(dashboard.waitUntil { dashboard.chartDates(item) == labels }, "Bước $step: Sai trục ${item.en}")
     }
 
     @Test
@@ -224,7 +195,7 @@ class DashboardTrendTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_018")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_018 Tự dịch cửa sổ 7 ngày qua 00:00")
+    @DisplayName("TCDASH_018 Qua 00:00 biểu đồ tự dịch cửa sổ 7 ngày và box Total Critical Events chuyển sang đếm ngày mới")
     fun TCDASH_018() {
         val start = now()
         if (start.toLocalTime() !in LocalTime.of(23, 55)..LocalTime.of(23, 58, 59)) {
@@ -233,50 +204,51 @@ class DashboardTrendTest : DashboardTestSupport() {
         mqtt(2, isolated = true)
         val end = start.toLocalDate()
         val next = end.plusDays(1)
-        openDashboard()
+        openWeekDashboard()
         assertLabels(1, end)
         val before = critical(1)
         val oldestRemaining = point(1, 1).total
         clearNetwork()
-        verifyCritical(3, before + 1, publishTimed(2, event("qua dem cu", timestamp = stamp(end.minusDays(6), LocalTime.of(10, 0)))))
+        verifyCritical(3, before + 1, publishTimed(2, event("qua dem cu", timestamp = stamp(end, LocalTime.of(10, 0)))))
         val observeAt = next.atTime(0, 1).atZone(VN).toOffsetDateTime()
         val untilObservation = java.time.Duration.between(now(), observeAt).toMillis().coerceAtLeast(1)
         assertTrue(dashboard.waitUntil(untilObservation + 2_000) { !now().isBefore(observeAt) }, "Bước 4: Chưa quan sát sau 00:01")
         assertNoReload(4)
         assertTrue(dashboard.waitForPath("/"), "Bước 4: Dashboard vẫn đăng nhập")
         assertLabels(5, next)
-        assertEquals(oldestRemaining to 0, point(0, 6).total to point(6, 6).total, "Bước 6: Ngày giữ lại và ngày mới")
-        val current = critical(7)
-        assertTrue(current < before + 1, "Bước 7: Box phải bỏ số ngày rời cửa sổ")
-        verifyCritical(9, current + 1, publishTimed(8, event("qua dem moi")))
+        assertEquals(oldestRemaining to 0, point(0, 6).total to point(6, 6).total, "Bước 6: Tổng của ngày giữ lại và của ngày mới")
+        assertEquals(0, critical(7), "Bước 7: Box phải bỏ event của ngày cũ, ngày mới chưa có event")
+        verifyCritical(9, 1, publishTimed(8, event("qua dem moi")))
         val api = response(10)
-        assertEquals(current + 1, totals(api, 10).critical, "Bước 10: criticalEvents7d")
+        assertCriticalToday(10, 1, api)
         series(api, 10, next)
         assertNoReload(10)
+        val reloaded = System.nanoTime()
         dashboard.reload()
         assertTrue(dashboard.waitUntil(10_000) {
-            dashboard.selectedPeriod() == DashboardPage.WEEK && dashboard.chartDates() == dayLabels(next) && critical() == current + 1
-        }, "Bước 11: F5 giữ đúng nhãn và số")
+            dashboard.selectedPeriod() == DashboardPage.WEEK && dashboard.chartDates() == dayLabels(next) && critical() == 1
+        } && System.nanoTime() - reloaded <= RELOAD_NANOS, "Bước 11: Trong 10 giây sau F5 phải giữ đúng bộ lọc, nhãn trục và số của box")
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_032")
     @Tag("PerformanceCase")
-    @DisplayName("TCDASH_032 Dashboard tự cập nhật event trong 5 giây")
+    @DisplayName("TCDASH_032 Box, khối Live và biểu đồ tự cập nhật event trong 5 giây; tab ẩn không gọi API, quay lại thì cập nhật")
     fun TCDASH_032() {
         mqtt(2, isolated = true)
         val day = duringDay(1)
-        openDashboard()
+        openWeekDashboard()
         val m = critical(1)
         val n = liveCount(1)
         val t = point(6, 1).total
         val mediumBefore = present(dashboard.trendPoint(6)?.severity?.get(MEDIUM), "Bước 1: Thiếu số Medium")
-        clearNetwork()
+        streams.clear()
         val seedTime = now().minusSeconds(2)
         val first = event("realtime 1", timestamp = TestDataFactory.vnIso(seedTime))
         verifyCritical(3, m + 1, publishTimed(2, first))
         assertNoReload(3)
-        val second = event("realtime 2", HIGH, TestDataFactory.vnIso(seedTime.plusSeconds(1)))
+        val second = event("realtime 2", timestamp = TestDataFactory.vnIso(seedTime.plusSeconds(1)))
         assertTrue(observedWithin(publishTimed(4, second)) {
             dashboard.liveCount() == n + 2 && dashboard.liveRows().take(2).let { rows ->
                 rows.size == 2 && second.detectedObject in rows[0] && first.detectedObject in rows[1]
@@ -291,12 +263,13 @@ class DashboardTrendTest : DashboardTestSupport() {
         assertNoReload(7)
         assertEquals(mediumBefore + 1, dashboard.trendPoint(6)?.severity?.get(MEDIUM), "Bước 7: Số Medium")
         val originalTab = dashboard.onSameTab(::DashboardPage)
-        val origin = dashboard.documentStart()
+        val origin = dashboard.documentIdentity()
         openNewTab()
         switchToTab(1)
         try {
             if (!originalTab.waitUntil(2_000) { originalTab.tabHidden() }) blocked(8, "Trình duyệt không đưa tab Dashboard về nền")
-            assertTrue(startedRequests().count { it.type == "eventsource" } <= 1, "Bước 8: Nhiều kết nối SSE")
+            val opened = streams.opened()
+            assertTrue(opened <= 1, "Bước 8: Dashboard đã mở $opened kết nối SSE từ lúc tải trang, tối đa 1")
             val mark = startedRequests().size
             val hiddenAt = System.nanoTime()
             publish(9, event("realtime 4"))
@@ -309,12 +282,13 @@ class DashboardTrendTest : DashboardTestSupport() {
             switchToTab(0)
         }
         verifyCritical(10, m + 3)
-        assertEquals(origin, dashboard.documentStart(), "Bước 10: Dashboard tự tải lại")
+        assertEquals(origin, dashboard.documentIdentity(), "Bước 10: Dashboard tự tải lại")
         assertEquals(t + 4, point(6, 11).total, "Bước 11: Tổng ngày trên UI")
         val api = response(11)
-        assertEquals(m + 3, totals(api, 11).critical, "Bước 11: Box API")
+        assertCriticalToday(11, m + 3, api)
         assertEquals(n + 3, live(api, 11).size, "Bước 11: Live API")
         assertEquals(t + 4, series(api, 11, day).last().total, "Bước 11: Tổng ngày API")
+        finishWithBlockers()
     }
 
     private fun assertLabels(step: Int, end: LocalDate) {
@@ -345,6 +319,7 @@ class DashboardTrendTest : DashboardTestSupport() {
     }
 
     companion object {
+        private const val RELOAD_NANOS = 10_000_000_000L
         private val DAY = Regex("""\b\d{2}/\d{2}\b""")
     }
 }

@@ -36,7 +36,7 @@ class PaletteUxUiTest : EventUxUiSupport() {
         openEvents(1)
         assertTrue(events.waitForRows(), "Pre-condition: AI Events cần ít nhất một dòng")
         assertColor(PAGE_BG, layout.contentBackground(), "Bước 2: nền AI Events")
-        assertMetricSurface(3, EventsPage.NEW_EVENTS)
+        assertMetricSurface(3, EventsPage.RATE_EN)
         assertColor(MAIN_TEXT, layout.titleColor(), "Bước 4: chữ tiêu đề")
         assertColor(SECONDARY_TEXT, layout.subtitleColor(), "Bước 5: chữ phụ đề")
         val table = events.tableColors()

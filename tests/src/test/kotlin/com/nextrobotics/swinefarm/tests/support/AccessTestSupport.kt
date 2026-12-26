@@ -3,7 +3,6 @@ package com.nextrobotics.swinefarm.tests.support
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
@@ -100,9 +99,7 @@ abstract class AccessTestSupport : BlockerTest() {
     /** Quyền Operator phải ở giá trị mặc định; test không tự đổi quyền nhóm. */
     protected fun requireDefaultOperator() {
         credentialsOf(Role.OPERATOR)
-        val groups = PermissionGroupSpec.groups(UserApiClient(tokenOf()).use { it.permissionGroups() })
-        val operator = groups?.firstOrNull { it.name == "Operator" }?.permissions ?: blocked(1, "không đọc được quyền nhóm Operator")
-        if (OPERATOR_DEFAULTS.any { (index, value) -> operator[index] != value }) blocked(1, "quyền nhóm Operator khác mặc định")
+        PermissionMatrix.requireOperatorDefaults(1) { UserApiClient(tokenOf()).use { it.permissionGroups() } }
     }
 
     // ── Chữ do dev cung cấp ───────────────────────────────────────────────────
@@ -189,8 +186,5 @@ abstract class AccessTestSupport : BlockerTest() {
         val UPDATED_TIME = Regex("""\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}""")
         private const val WRITE_WINDOW = 1_000L
         private val DOWNLOAD_REQUEST = Regex("export|download|evidence", RegexOption.IGNORE_CASE)
-
-        /** Vị trí quyền trong `PermissionGroupSpec` → giá trị mặc định của Operator. */
-        private val OPERATOR_DEFAULTS = mapOf(0 to "false", 1 to "false", 3 to "false", 4 to "true")
     }
 }

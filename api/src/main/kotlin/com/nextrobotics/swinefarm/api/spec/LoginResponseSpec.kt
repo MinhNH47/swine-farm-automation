@@ -18,8 +18,9 @@ object LoginResponseSpec {
         """\bFile\s+"[^"\n]+",\s+line\s+\d+""",
         """(?m)^[ \t]*at[ \t]+(?:.*\.\w+:\d+|[\w.$]+\()""",
     ).map(::Regex)
-    private val PASSWORD_KEY = Regex("^(?:password|(?:password|passwd|pwd)[_-]?hash|hashed[_-]?password)$", RegexOption.IGNORE_CASE)
-    private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[$][156y][$]|^pbkdf2[_$:.-]|^scrypt[_$:.-]|^[a-f0-9]{32,}$""", RegexOption.IGNORE_CASE)
+    private val PASSWORD_KEY = Regex("^(?:password|hash|(?:password|passwd|pwd)[_-]?hash|hashed[_-]?password)$", RegexOption.IGNORE_CASE)
+    private val PASSWORD_HASH = Regex("""^[$]2[abyx]?[$]|^[$]argon2|^[$][156y][$]|^pbkdf2[_$:.-]|^scrypt[_$:.-]""", RegexOption.IGNORE_CASE)
+    private val HEX_DIGEST = Regex("^[a-f0-9]{32,}$", RegexOption.IGNORE_CASE)
 
     /** Trường token tìm được: [path] (ví dụ `data.accessToken`) để ghi log, [value] để gọi API; [toString] chỉ in path. */
     class TokenField(val path: String, val value: String) {
@@ -42,6 +43,10 @@ object LoginResponseSpec {
 
     /** Kiểm cả tên trường chứa hash và chuỗi có định dạng hash mật khẩu. */
     fun hasPasswordOrHash(result: ApiResult): Boolean =
+        exposesPassword(result) || ResponseSpec.hasStringMatching(result.json, HEX_DIGEST)
+
+    /** Như [hasPasswordOrHash] nhưng không tính chuỗi hex dài, vì mã tài khoản trong danh sách cũng có thể có dạng đó. */
+    fun exposesPassword(result: ApiResult): Boolean =
         ResponseSpec.hasKeyMatching(result.json, PASSWORD_KEY) || ResponseSpec.hasStringMatching(result.json, PASSWORD_HASH)
 
     /** Trường `detail` (chuỗi) ở gốc phản hồi. */

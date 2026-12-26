@@ -88,18 +88,7 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun logKeys(limit: Int = Int.MAX_VALUE, page: FaceLogPage = accessLog): List<List<String>> =
         page.rows().take(limit).map { listOf(it.text(FaceLogPage.PERSON), it.text(FaceLogPage.TIME), it.text(FaceLogPage.STATUS)) }
 
-    /** Chờ bảng tải xong sau thao tác tìm, lọc: hết request và 2 lần đọc [snapshot] liên tiếp giống nhau. */
-    protected fun settle(snapshot: () -> Any?, action: () -> Unit) {
-        clearNetwork()
-        action()
-        navBar.waitUntil(RELOAD_WINDOW) { startedRequests().any { it.path.startsWith("/api/faceid/") } }
-        waitForQuietNetwork(face)
-        var previous: Any? = null
-        face.waitUntil {
-            val now = snapshot()
-            (now == previous).also { previous = now }
-        }
-    }
+    protected fun settle(snapshot: () -> Any?, action: () -> Unit) = settle(face, "/api/faceid/", snapshot, action)
 
     /** Tên cột trong file xuất viết như tiêu đề bảng. */
     protected fun columnName(text: String): String = text.trim().replace('_', ' ').uppercase()
@@ -270,7 +259,6 @@ abstract class FaceTestSupport : AccessTestSupport() {
         val RESULT_TAGS = mapOf(
             FaceVerificationPage.APPROVED to GREEN_TAG, FaceVerificationPage.DENIED to RED_TAG, FaceVerificationPage.UNKNOWN to GRAY_TAG,
         )
-        private const val RELOAD_WINDOW = 1_500L
         private const val STOP_STABLE = 3_000L
     }
 }

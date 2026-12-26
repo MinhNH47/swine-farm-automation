@@ -38,11 +38,11 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-022] Với Camera Wall, dùng tên/vị trí và trạng thái tile quan sát được trước F5 làm mốc. Thực hiện F5 kể cả khi nguồn đang chờ hoặc lỗi. Sau F5, kiểm danh tính đã quan sát, tile phát có dữ liệu hiển thị, tile offline có tín hiệu UI và tile từng phát phục hồi · Phạm vi: TCNAV_002 · Bằng chứng: R3–R4, khảo sát thấy 17 tile gồm 16 video chưa có khung hình và một tile OFFLINE ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-023] Khi kiểm đổi timezone mà phải giữ phiên, tạo BrowserContext với timezone chỉ định và truyền storage state trong bộ nhớ. Xác nhận UTC offset của browser và reload theo TC · Phạm vi: TCNAV_011 · Bằng chứng: khảo sát 02/12/2026 đổi +07 → +09 → +07 và giữ phiên · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
-- [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: TCNAV_012, 013, 018, 019 · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: API camera, TCNAV_013 (ca TCNAV cũ 012, 013, 018, 019 đã gỡ) · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-026] Kiểm điều kiện lọc theo nút hoặc option thực đang chọn trên UI. Locator date rỗng không đủ để khẳng định đang xem All time · Phạm vi: TCNAV_010 · Bằng chứng: R1, HTML kiểm riêng ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 - [PB-027] Khi Expected nêu vị trí ngày giờ ở bên phải dòng chuông, dùng box của dòng ngày, dòng giờ và mô tả trong cùng mục · Phạm vi: TCNAV_009 · Bằng chứng: R3, kiểm HTML vị trí trái/phải ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
-- [PB-028] Chụp số Tổng camera sau khi đã thấy dữ liệu tải và có dòng fixture. Tránh dùng số 0 trong lúc trang mới vẽ heading · Phạm vi: TCNAV_012–013 · Bằng chứng: lượt sửa 03/12/2026 gặp số đếm 0 → 17 trước Hủy, chờ dữ liệu khắc phục · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-028] Chụp số Tổng camera sau khi đã thấy dữ liệu tải và có dòng fixture. Tránh dùng số 0 trong lúc trang mới vẽ heading · Phạm vi: Camera Management (ca TCNAV cũ 012, 013 đã gỡ) · Bằng chứng: lượt sửa 03/12/2026 gặp số đếm 0 → 17 trước Hủy, chờ dữ liệu khắc phục · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Dữ liệu và MQTT
 
@@ -58,7 +58,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
 
-- [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: TCNAV_016–017 · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: chung (ca TCNAV cũ 016, 017 đã gỡ) · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 - [PB-036] Khi TC yêu cầu kiểm schema trên response F5, bắt GET và đọc body của chính response trình duyệt. Đối chiếu nguyên văn tên khóa trong sheet. Phạm vi TCDASH_001. Bằng chứng lượt nhóm ngày 03/12/2026 GET Dashboard có HTTP 200, KPI lồng trong kpi và tổng heo trong pigInOutTotal. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
@@ -91,7 +91,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Điện thoại
 
-- [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: ca điện thoại (ca TCNAV cũ 016–019 đã gỡ) · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: ca mobile dùng drawer (TCLANG_021–024 cũ đã bỏ khỏi sheet ngày 25/12/2026) · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
@@ -132,7 +132,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Sidebar và đường dẫn sau đăng nhập
 
 - [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI, TCLANG và TCINS. Chỉ tách Camera Wall sang bước riêng sau khi so đủ 12 nhãn. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được. 21/12/2026 · Rin chốt lại 12 mục theo ảnh, 7 chính và 5 ứng dụng. So toàn bộ danh sách, không lọc bỏ bất kỳ mục dư nào trước khi đối chiếu.
-- [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
+- [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, 006 hết phiên thì về trang đang mở lần cuối, 008 mở đường dẫn không tồn tại thì về Dashboard. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 - [PB-056] Khi sheet giới hạn thời gian về trang đăng nhập sau khi đổi tab, bấm logout hoặc F5, lấy mốc trước thao tác và chờ URL với thời gian còn lại. Dùng bộ ghi mạng riêng cho tab cần kiểm theo PB-019. Phạm vi TCLOG_019, 024, 031. Đối chiếu sheet, compile và dry-run ngày 18/12/2026. Kiểm hành vi trên web test còn chờ.
 
 - [PB-057] Khi thử liên tiếp nhiều biến thể đăng nhập trên cùng form, theo dõi dòng lỗi cũ và request phát từ lần submit hiện tại. Dùng thay đổi của chính dòng lỗi cho nhánh xác thực tại trình duyệt và ghép phản hồi với request của lượt hiện tại cho nhánh qua API. Phạm vi TCLOG_009, 011–014, 016. Đối chiếu Testcases ngày 18/12/2026. Hành vi lúc chạy web test còn chờ.
@@ -172,7 +172,7 @@ Edge 22/12/2026 · TCEDG_010 tách kiểm quyền theo role khỏi 12 mục Syst
 
 - [PB-063] Xe đã đăng ký không xóa được. Đọc whitelist trước khi chọn biển, trùng thì lấy đuôi số kế tiếp (`newPlates`), và chỉ đăng ký khi các bước trước đã đạt. Không gọi `DELETE …/whitelist/{id}` để dọn. Phạm vi TCVEH 018, 035, 037, 041, 042. Viết ngày 22/12/2026, chưa chạy trên web.
 
-- [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Phạm vi TCVEH_003, 013–020, 028. Viết ngày 22/12/2026, chưa chạy trên web.
+- [PB-064] Đo "trong 5 giây" từ mốc do dev xác nhận thì kiểm mọi điều kiện trong cùng một lần chờ. Tệp xác nhận đến muộn thì ghi Blocked phần đo, không kết luận Đạt. Các TC dùng chung một xe nên so cả giờ lượt trên UI. Khối không ghi giờ thì điều kiện phải còn sai trước khi phát lượt. Cách này áp cho mọi hàm đo từ mốc do người khác xác nhận: đã hết hạn trước lần nhìn trang đầu tiên thì không kết luận Fail ngay, nhìn thêm vài giây, trang đã đúng là Blocked phần đo, vẫn sai là Fail. Số hoặc tỉ lệ mong đợi trùng với số đang hiện thì Blocked trước khi gửi tín hiệu. Phạm vi TCVEH_003, 013–020, 028, TCDASH_006, 028, 029, 031, 042 (`assertConfirmedWithin`). Viết ngày 22/12/2026, mở rộng ngày 26/12/2026, chưa chạy trên web.
 
 - [PB-069] Hồ sơ FaceID đã đăng ký không xóa được. Ca chỉ đọc hoặc chỉ mở hộp sửa thì dùng hồ sơ test có sẵn, User ID bắt đầu bằng "TC", sai thì Blocked ngay bước 1. Ca phải tạo hồ sơ thì đặt mã theo thời điểm chạy, kiểm mã chưa có trên API trước khi lưu, ghi mã đã tạo vào log, không chạy lại tự động. Phạm vi TCFACE 026–030, 034–036, 038, 040–042, 044. Viết ngày 24/12/2026, chưa chạy trên web.
 
@@ -204,11 +204,11 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 
 ## TCROLE · 24/12/2026
 
-- [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại đủ 6 quyền của 4 nhóm trên API. Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
+- [PB-079] Test đổi quyền của cả nhóm thì đọc quyền trước, khác mặc định là Blocked. Đăng ký việc trả quyền trước lần lưu đầu tiên, trả bằng phiên System Admin riêng, rồi so lại mọi quyền của 4 nhóm trên API (`PermissionEditor`). Đo "trong 5 giây" từ lúc hộp quyền đóng và đọc phiên còn lại trước khi so bảng quyền, nếu không sẽ hết giờ vì chính việc so bảng. Phạm vi TCROLE_005–008, 010, 011, dùng lại được cho TCUSER_026–029. Viết ngày 24/12/2026, chưa chạy trên web.
 
-- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `BlockerTest`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi `tests/role`. Viết ngày 24/12/2026.
 - [PB-089] Mã 429 của `POST /api/auth/login` nghĩa là máy chủ chưa xét tài khoản. Loại 429 trước khi kiểm "bị từ chối 4xx" hoặc "đăng nhập được", kết thúc Blocked đúng bước và đặt trong `independently` để lỗi ở phần khác vẫn Fail. Phạm vi TCLOG. Kiểm trên trang giả ngày 25/12/2026, chưa gặp trên web.
 - [PB-090] Tìm câu SQL hoặc stack trace trong phản hồi JSON thì kiểm cả chuỗi đã giải mã, vì xuống dòng và dấu nháy trong body gốc đã bị escape. Mẫu phải bắt và không được bắt nằm ở `LoginResponseOfflineTest`. Phạm vi TCLOG_026. Viết ngày 25/12/2026.
+- [PB-080] `assertAll` của JUnit đổi Blocked thành Fail. Một TC có phần kiểm được và phần chờ fixture thì dùng `independently` của `BlockerTest`: phần lỗi vẫn báo Fail, chỉ còn phần chờ thì TC là Blocked. Phạm vi các lớp kế thừa `BlockerTest`. Viết ngày 24/12/2026.
 
 ## TCPIG · 24/12/2026
 
@@ -226,7 +226,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 
 ## AI Events khi đo box · 25/12/2026
 
-- [PB-093] Kiểm "box không tăng vì lượt này" thì không so số trước và sau, vì event của camera khác vẫn đến. Đọc danh sách event, box và tổng Resolved, False Positive khi các số đứng yên 5 giây, trước và sau lượt. Box tăng nhiều hơn số event khác vừa đến là Fail. Khi Pre-condition bảo đảm không có event khác, event ở camera hoặc Zone của khu vực từ lúc phát là của lượt, Fail dù không ghi biển số. Event ngoài khu vực hoặc box chưa cộng đủ là Blocked. TC thiếu Pre-condition đó thì đề xuất thêm trên sheet, không suy đoán event là của lượt nào. API có thể trả event Low dù web không hiện, nên lọc Low trước khi kết luận. Phạm vi TCVEH_017, 020, dùng `EventBoard`, `PassScope`. Đã kiểm offline, chưa chạy trên web.
+- [PB-093] Kiểm "box không tăng vì lượt này" thì không so số trước và sau, vì event của camera khác vẫn đến. Đọc danh sách event, box và tổng Resolved, False Positive khi các số đứng yên 5 giây, trước và sau lượt. Box tăng nhiều hơn số event khác vừa đến là Fail. Khi Pre-condition bảo đảm không có event khác, event ở camera hoặc Zone của khu vực từ lúc phát là của lượt, Fail dù không ghi biển số. Event ngoài khu vực hoặc box chưa cộng đủ là Blocked. TC thiếu Pre-condition đó thì đề xuất thêm trên sheet, không suy đoán event là của lượt nào. API có thể trả event Low dù web không hiện, nên lọc Low trước khi kết luận. Phạm vi TCVEH_017, 020, dùng `EventBoard`, `PassScope`. Ca so hai lần đọc cùng một số (TCDASH_003, 019, 035, 036) thì chỉ đọc lại khi hai lần đọc khác nhau hoặc dữ liệu ở API đã đổi, không đọc lại vì lệch số mong đợi, nếu không lỗi thật thành Pass. Dùng `settled`, `comparable`. Đã kiểm offline, chưa chạy trên web.
 
 - [PB-096] Xác nhận của người quan sát phải ghi kết quả (có, không) riêng với giờ, từng thiết bị một dòng. Chỉ nhận một mốc giờ thì lần quan sát không đạt có thể ra Đạt. Nhận từ khóa có dấu lẫn không dấu, tệp sai dạng thì cảnh báo ngay để người ghi sửa. Phạm vi TCINS_008, dùng `AlarmReport`. Đã kiểm offline ngày 25/12/2026.
 
@@ -239,3 +239,56 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Chạy Gradle · 25/12/2026
 
 - [PB-097] Không đặt biến shell tên `TMP`, `TEMP`, `TMPDIR` khi gọi Gradle. JVM lấy biến này làm thư mục tạm nên bài dùng file tạm sẽ Fail với "Failed to create default temp directory". Xác nhận bài hết lỗi bằng `--rerun`, vì lượt lấy từ cache không chạy lại test.
+
+## TCCOMPAT · 25/12/2026
+
+- [PB-099] Chọn engine trước launch. Khi dùng binary riêng bỏ channel mặc định. Ghi build Windows từ máy, không suy từ UA, tách giả lập và máy thật. Không gộp tổ hợp chưa chạy vào Pass.
+
+## TCSEC · 24/12/2026
+
+- [PB-081] Kiểm token bị sửa thì phải có bằng chứng token gốc còn dùng được trong cùng lượt, nếu không 401 có thể chỉ do phiên hết hạn. Giá trị nhóm quyền giả lấy từ token System Admin thật để đúng cách web ghi. Token bỏ chữ ký không được `ApiResult.maskSecrets` nhận ra nên không đưa vào log hay thông báo lỗi. Phạm vi TCSEC_001. Viết ngày 24/12/2026, chưa chạy trên web.
+- [PB-082] Ca kiểm "phải bị từ chối" vẫn cần dọn dữ liệu, vì web lỗi có thể nhận request. Đăng ký hoàn nguyên trước khi gửi, dọn ngay khi mã trả về khác mã từ chối, rồi đọc lại API. Kiểm dạng của request hủy, trả lại và các mã cần dùng trước khi gửi, thiếu thì Blocked. Request hết giờ ở client vẫn có thể được web ghi sau đó, nên phần dọn phải theo dõi thêm một khoảng, không đọc một lần rồi kết luận. Chỉ dọn bản ghi mang dấu riêng của lượt chạy (mã lô, email), không dọn theo mã trong response vì có thể là bản ghi thật. Phạm vi TCSEC_001, 002. Viết ngày 24/12/2026.
+- [PB-083] Kiểm chuỗi chèn vào tham số thì gọi sạch ngay trước lượt thử và so tập mã bản ghi, không chỉ so tổng. Ô tìm phải có dữ liệu trước khi nhập, bảng rỗng từ đầu không chứng minh được gì. Chờ response của request tìm kiếm, mạng yên 1 giây chưa đủ, và bảng phải giữ nguyên một khoảng sau response. Phạm vi TCSEC_005. Viết ngày 24/12/2026.
+
+## Phần dùng chung · 25/12/2026
+
+- [PB-098] TC chỉ cần một box bất kỳ thì chọn box có nhãn chốt trong TC, không chọn nhãn còn chờ dev. Khi web bỏ một nhãn, tìm nhãn đó ở mọi module, vì ca thuộc nhóm Không đổi vẫn có thể đang dùng. Phạm vi EventsPage, TCUXUI_026. Phát hiện khi bỏ box "New Events" ngày 25/12/2026, chưa chạy trên web.
+
+## TCNAV · 25/12/2026
+
+- [PB-100] Kiểm "trang không có nút xóa" thì chờ bảng có dòng và request tải trang chạy xong rồi mới đọc, dùng `DeleteControlsPage` cho cả icon, nút, liên kết và lựa chọn trong danh sách. Hàm đọc phải có bài offline chứng minh thấy được từng loại, và chỉ trả loại điều khiển để thông báo lỗi không in dữ liệu của dòng. Phạm vi TCNAV_013, dùng được cho mọi module. Đã kiểm offline, chưa chạy web.
+- [PB-101] Ca gửi DELETE để kiểm API từ chối thì dùng `RefusedDeletes` (`tests/support`). Mã 404 cũng xuất hiện khi đường dẫn gõ sai hoặc đảo loại, nên trước lệnh đầu tiên phải GET để chứng minh đường dẫn dẫn tới đúng bản ghi thử, so cả trường chứa mã lẫn giá trị riêng vì event có nhắc mã camera và hai loại có thể trùng mã số. Kiểm mọi khóa cấu hình, kể cả khóa chứa mã mong đợi, trước khi gửi. Dừng ở mã đầu tiên ngoài 403, 404, 405, rồi vẫn đọc lại giao diện và API. Xem thêm PB-082. Phạm vi TCNAV_013, TCCAM_013, 016, 017, TCROLE_002. Bằng chứng: review 26/12/2026 cho thấy đường dẫn sai làm ca Pass, bài offline với server giả giữ lại các trường hợp này.
+- [PB-102] Khi tiêu đề hộp nằm trong Expected thì mở `ConfirmDialogPage()` không truyền tiêu đề và so tiêu đề ở bước riêng. Truyền tiêu đề thì sai chữ bị báo thành "hộp không mở". Kiểm "bấm ngoài không đóng hộp" cần theo dõi khoảng 1 giây, vì hộp đang đóng vẫn còn hiện trong lúc chạy hiệu ứng. Phạm vi TCNAV_012. Viết ngày 25/12/2026, chưa chạy web.
+
+## TCDASH · 26/12/2026
+
+- [PB-110] Cột có giá trị 0 của Recharts vẫn có lớp `.recharts-bar-rectangle` nhưng không có `path.recharts-rectangle`. Đếm số cột thì đếm lớp, đo chiều cao mới đọc path. Phạm vi DashboardPage, TCDASH_027. Kiểm bằng DashboardMarkupTest trên tài liệu giả lập ngày 26/12/2026, chưa chạy trên web.
+- [PB-111] Biểu đồ trống khác biểu đồ toàn số 0. Kiểm "chưa có dữ liệu" phải nhận ra 3 trạng thái: không vẽ gì, vẽ đường ở 0, hiện "NaN%". Mốc không có lượt phải trống, không nhận 0%. Phạm vi TCDASH_029, 034.
+- [PB-112] Số liệu biểu đồ có tên trường do dev cung cấp thì khai một khóa dạng đường dẫn mảng|trường mốc|trường số liệu, tìm theo ngày hoặc tháng của mốc. Hai phần tử cùng khớp một mốc thì trả null, không lấy phần tử đầu. Phạm vi DashboardSpec.SeriesFields, SF_DASH_*_SERIES.
+- [PB-113] TC đo thời gian cập nhật ở tab khác thì lấy mốc ngay trước khi bấm xác nhận, rồi mới chuyển tab. Lấy mốc sau khi chuyển tab làm giới hạn 5 giây dài thêm. Phạm vi TCDASH_039.
+- [PB-114] Kiểm giới hạn "tối đa 50 dòng mới nhất" thì cho ts của từng event cách nhau 1 giây, nếu không thứ tự giữa các event cùng giây không xác định và ca Fail sai. Phạm vi TCDASH_038.
+- [PB-130] Kiểm số kết nối SSE thì đếm từ lúc tải trang. Kết nối mở lúc tải trang không gửi lại request, nên `clearNetwork()` ở giữa làm mất bản ghi và ca Pass khi web mở 2 kết nối. Dùng `StreamCounter`. Phạm vi TCDASH_032. Đã kiểm offline ngày 26/12/2026, chưa chạy trên web.
+
+## TCEVT · 25/12/2026
+
+- [PB-105] Box đếm theo ngày thì khóa ngày Việt Nam ở đầu ca, qua 00:00 là Blocked. Khi chưa biết tham số lọc ngày của API, đếm trên toàn danh sách theo giờ phát hiện rồi tính công thức, không đoán tên tham số. Tỷ lệ một chữ số thập phân có thể trùng trước và sau thao tác: vẫn so giá trị, chỉ phần "box đổi" là Blocked. Số cuối cũng có thể trùng số box đang hiện từ đầu ca, nên trước thao tác cuối phải thấy box đang đúng số của lúc đó, nếu không box đứng yên vẫn đạt. Cách này dùng cho mọi giá trị chờ cập nhật tự động, kể cả Status của dòng ở tab khác. Phạm vi TCEVT_003, 004, 013, 016, 029, dùng `closedToday`, `watchRate`, `rateMoves`. Đã kiểm offline phần so box ngày 26/12/2026, chưa chạy trên web.
+- [PB-106] Loa, đèn cần kiểm cả lúc tắt và số lần bật thì người quan sát ghi từng khoảng bật và tắt của mỗi thiết bị, không chỉ giờ bật. So với mốc của test đã bỏ phần lẻ của giây, vì giờ ghi tay chỉ tới giây. Đọc xong kết quả lượt trước mới phát lượt sau, thiết bị bật từ trước lượt là Blocked. Lúc tắt phải có hạn muộn nhất sau thao tác, nếu không thiết bị tự tắt vì lý do khác vẫn đạt. Khoảng cần đo ngắn vài giây như loa thì tệp thiếu phần mười giây không được nhận. Phạm vi TCEVT_032, 033, 036, 037, dùng `AlarmLog`. Bổ sung cho PB-096. Đã kiểm offline ngày 26/12/2026.
+- [PB-107] Kiểm lưu không thành công thì chặn mọi request khác GET của bản ghi và xác nhận có request bị chặn, nếu không ca vẫn đạt khi nút không làm gì. Theo dõi đủ 5 giây rồi mới đọc trạng thái, vì web có thể đổi trước rồi hoàn lại. Chữ thành công và chữ lỗi của lần lưu trước phải biến mất trước lần lưu sau thì mới tính là web báo cho lần này. Phạm vi TCEVT_038, dùng `EventDetailPage.setSavesBlocked`, `observeSave`. Đã kiểm offline ngày 26/12/2026.
+- [PB-108] Tách phần chung từ hàm có sẵn của page object thì không thêm kiểm `isVisible` vào đường cũ. `evaluate` đang tự chờ phần tử, thêm kiểm này làm hàm trả null ngay và ca khác lỗi chập chờn. Đặt kiểm ở hàm mới. Phạm vi chung, gặp ở `BellPanel.dotColor`. Phát hiện khi tự rà diff ngày 25/12/2026.
+- [PB-109] Kiểm "không có nút X" thì so danh sách nút trước và sau khi điều kiện xảy ra, có nút mới là Fail. Tìm theo từ khóa chỉ là lớp phụ vì nút mang tên khác sẽ lọt. Chờ API yên trước khi đọc, bỏ số và mã bản ghi khỏi tên nút, nút chỉ có icon cũng phải vào danh sách. Nút có ngày giờ là dòng dữ liệu, không xét từ khóa vì mô tả có thể trùng. Nút đóng của thông báo nổi thì bấm rồi theo dõi hậu quả, tên nút không đủ để kết luận. Phạm vi TCEVT_033, dùng `EventsPage.controls`, `alarmControls`, `closeNotices`. Đã kiểm offline ngày 26/12/2026.
+
+## TCUSER · 26/12/2026
+
+- [PB-125] Bản ghi test tạo ra mà web không xóa được thì đăng ký dấu nhận biết trước khi bấm tạo, chỉ tạo đúng số TC yêu cầu, và cuối ca nhờ dev gỡ. Dấu nhận biết gồm cả giá trị mà web lỡ nhận nhầm, ví dụ họ tên khi email là dữ liệu sai. Ca dừng giữa chừng vẫn phải báo danh sách cần gỡ. `RunId` chung cho cả lượt chạy nên nhiều ca cùng mẫu email sẽ trùng nhau, dùng mã riêng từng ca. Phạm vi TCUSER_006, 013–016, 018, 020, 021, dùng `AccountTestSupport`. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-126] Thử lần lượt dữ liệu sai trên form tạo thì kiểm ô có giữ đủ ký tự trước khi bấm. Ô có `maxlength=32` cắt mật khẩu 33 ký tự thành mật khẩu đúng quy tắc và web tạo bản ghi thật. Web lỡ nhận một giá trị thì dừng, không thử các giá trị sau, kể cả ở phần kiểm chữ VI phía sau (`WrongDataAttempts`). Điền mật khẩu thì thay lỗi của Playwright, vì log của `fill` có nguyên giá trị. Thông báo lỗi nêu lý do sai, không nêu mật khẩu. Phạm vi TCUSER_013–015. Đã kiểm việc cắt ký tự bằng bài offline, chưa chạy web.
+- [PB-127] Kiểm "phải đổi mật khẩu khởi tạo" thì chờ hết giờ mở trang rồi mới kết luận chưa vào web, vì sidebar tải chậm trông giống màn đổi mật khẩu. Vào thẳng web là Fail, màn lạ là Blocked. Các bước sau không cần màn này thì vẫn chạy tiếp. Phạm vi TCUSER_006, 016, 018, cùng cách với TCLOG_033. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-128] Request ngoài DELETE mà API phải từ chối (khóa tài khoản) cũng có thể ra 404 vì gõ sai đường dẫn. Chỉ gửi khi đường dẫn trùng hoặc nằm dưới đường dẫn đã chứng minh bằng `RefusedDeletes.prepare`, và gửi sau khi lệnh xóa đã bị từ chối. Dừng ở mã đầu tiên ngoài 403, 404, 405. Tài khoản đích phải khác mọi khóa `SF_*_USER` đã khai (`dedicatedOperator`), không chỉ 4 nhóm chính. Xem thêm PB-101. Phạm vi TCUSER_008, 013, 019. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-129] Bảng quyền có thể gộp nhiều chức năng vào một dòng, nên khai tên dòng và khóa API theo thứ tự 11 chức năng của TC, dùng chung dòng thì lặp tên. Trước lần lưu quyền đầu tiên, đọc toàn bộ ma trận làm mốc, đăng ký trả quyền và mở sẵn phiên trả quyền. Request tạo dữ liệu bằng tài khoản vừa bị tắt quyền chỉ gửi sau khi API báo quyền đã tắt. Kiểm nút bị khóa sau F5 thì chờ trang tải xong và theo dõi nút giữ khóa rồi mới bấm (`assertAddCameraLocked`), vì nút cũng khóa tạm khi trang còn chờ quyền. Bổ sung cho PB-079. Phạm vi TCUSER_024–029, dùng `PermissionMatrix`. Viết ngày 26/12/2026, chưa chạy web.
+
+## TCROLE · 26/12/2026
+
+- [PB-133] Đổi quyền nhóm trên giao diện thì dùng `BlockerTest.permissionEditor`, không viết lại phần trả quyền. Công tắc và mức quản lý người dùng được trả theo vị trí, vì ca đổi quyền ở chế độ VI để đọc chữ của TC còn phiên trả quyền ở EN. Chờ lần lưu cuối ghi xong rồi mới so: hộp đóng trước khi máy chủ ghi xong thì đọc ngay vẫn thấy quyền đúng. Nhóm mà ca không mở bị lệch thì chỉ báo từng ô, không tự sửa. Bổ sung cho PB-079, PB-129. Phạm vi TCROLE_005–011, TCUSER_026–029. Đã kiểm offline ngày 26/12/2026, chưa chạy web.
+- [PB-134] Trước khi kết luận "không có nút" hoặc "nút khóa" sau F5, gọi `assertPageSettled`: trang còn chờ quyền cũng chưa hiện hoặc đang khóa nút. TC chỉ ghi "bấm không mở hộp" thì không đòi thêm dấu hiệu khóa (`assertAddCameraOpensNothing`), và hộp nào mở ra cũng là lỗi, không chỉ hộp có tiêu đề đã biết. Phạm vi TCROLE_005–008, 010–012, TCUSER_028. Đã kiểm offline ngày 26/12/2026.
+- [PB-135] Request tạo bản ghi phải bị từ chối: chỉ mã 4xx mới chắc là chưa tạo, 5xx, 3xx hoặc mất kết nối thì coi như đã tạo và không gửi request tạo nào sau đó (`mayHaveCreated`, `WrongDataAttempts`). Dựng đủ request, token, khóa của mọi bước rồi mới gửi request đầu tiên. Request giống nhau gửi lại ở bước sau thì chỉ gửi khi lần trước đã chắc bị từ chối. Bổ sung cho PB-125, PB-126. Phạm vi TCROLE_004, 009. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-136] Ca vừa đổi tên vừa thử lệnh xóa trên cùng một bản ghi thì gọi `RefusedDeletes.prepare` trước lần đổi tên đầu tiên, vì tên là dấu nhận biết để chứng minh đường dẫn, rồi mới `sendAll` ở đúng bước của TC. Phạm vi TCROLE_002. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-137] Kiểm nút bật pipeline đang khóa thì bấm rồi theo dõi hết thời gian khởi động tối đa: pipeline đang khởi động vẫn trả "chưa chạy" nên theo dõi ngắn hơn sẽ đạt sai. Đăng ký tắt pipeline trước lần bấm. Phạm vi TCROLE_008, cùng cách với TCFACE. Viết ngày 26/12/2026, chưa chạy web.

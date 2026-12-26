@@ -10,9 +10,29 @@ Tra theo kịch bản và kết quả mong đợi cùng với TC_ID. Cột A tr�
 
 Kết quả lưu dưới mã TCUXUI_029, 030, 033, 034, 035 trong bảng dưới là của mã cũ. TCUXUI_033 cũ nay là 029, TCUXUI_036 cũ nay là 030. Kịch bản mobile của 029, 030, 034, 035 cũ đã bỏ khỏi sheet, không gán kết quả của chúng cho TCUXUI_029, 030 hiện tại.
 
+## Mã TCEVT đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCEVT_032, 033 trong bảng dưới là của hai ca mobile đã bỏ khỏi sheet, không gán cho TCEVT_032, 033 hiện tại (loa, đèn tại phòng bảo vệ). TCEVT_001–005, 013, 016, 020–023, 027, 029 đổi Steps hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử. TCEVT_034 đổi Expected của event 181 ngày. TCEVT_035–038 là mã mới.
+
 ## Mã TCLANG đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
+
+## Mã TCNAV đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của các ca đã bỏ khỏi Testcases, không gán cho TCNAV_013 hiện tại (không có thao tác xóa, API từ chối lệnh xóa). TCNAV_012 nay kiểm hộp khởi động lại dịch vụ AI thay cho hộp xóa camera. TCNAV_004, 006 đổi sang Farm Manager, 006 đổi trang đích sau khi đăng nhập lại, 009 đổi giờ ở khối Live. Kết quả cũ của 004, 006, 009, 012 chỉ giữ làm lịch sử. TCNAV_005, 008 chỉ thêm bước MFA ở Pre-condition. Dấu vân tay của 001, 002, 003, 007, 010, 011, 014, 015 không đổi.
+
+## Mã TCDASH đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là của ca đã bỏ khỏi sheet hoặc đã đổi mã, không gán cho TCDASH_029, 037–040 hiện tại. TCDASH_041 cũ (khối Live có đúng 1 event) nay là 037. TCDASH_041 hiện tại là ca hai ô thời gian trung bình, chưa có kết quả. TCDASH_042 là ca mới. 25 ca khác đổi Steps, Data input hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử, xem [bàn giao](../handoff/TCDASH_TC2138.md).
+
+## Mã TCUSER đổi ngày 25/12/2026
+
+TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TCUSER_019 cũ (hộp xác nhận xóa) và 020 cũ (xóa người dùng) đã bỏ khỏi Testcases. 019 hiện tại kiểm web không có chức năng khóa, xóa tài khoản, 020 hiện tại kiểm đổi mật khẩu làm hết phiên cũ. 030, 031 cũ (điện thoại) đã bỏ.
+
+## Mã TCROLE đổi ngày 25/12/2026
+
+TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
 
 ## REQ-RESULTS-20261211-100823
 

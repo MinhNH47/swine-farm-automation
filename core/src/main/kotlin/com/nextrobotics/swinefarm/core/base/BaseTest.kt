@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.core.base
 import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.Page
 import com.nextrobotics.swinefarm.core.config.BrowserConfig
+import com.nextrobotics.swinefarm.core.config.BrowserTarget
 import com.nextrobotics.swinefarm.core.config.DeviceProfile
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.driver.DriverManager
@@ -85,11 +86,14 @@ abstract class BaseTest {
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
         ServerCheck.reset()
+        val target = browserTarget(profile)
         serverUrl?.let { ServerCheck.verify(testId, it) }
-        DriverManager.start(profile, language, captureSessionArtifacts, captureVisualArtifacts)
+        DriverManager.start(profile, language, captureSessionArtifacts, captureVisualArtifacts, target)
     }
 
     /** TC nhiều máy chủ kiểm từng địa chỉ khi chọn trại. */
+    protected open fun browserTarget(profile: DeviceProfile): BrowserTarget? = null
+
     protected open val serverUrl: String? get() = EnvConfig.baseUrl
 
     /** Tắt ảnh lỗi, ảnh trong trace và video cho test có thể hiện dữ liệu nhạy cảm. */
@@ -130,6 +134,8 @@ abstract class BaseTest {
 
     /** Request đã phát đi (kể cả khi response chưa về), theo thứ tự. */
     protected fun startedRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.startedRequests()
+
+    protected fun pendingRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.pendingRequests()
 
     /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
     protected fun basicChallengeInSession(): Boolean = DriverManager.session.network.basicChallenge

@@ -521,6 +521,11 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
             ) == true
         }
 
+    /** Tên các khóa Local Storage; có [holding] thì chỉ lấy khóa mà tên hoặc giá trị khớp. Không trả giá trị. */
+    fun localStorageKeys(holding: Regex? = null): List<String> =
+        (page.evaluate("() => Object.entries(localStorage)") as List<*>).map { entry -> (entry as List<*>).map(Any?::toString) }
+            .filter { entry -> holding == null || entry.any(holding::containsMatchIn) }.map { it.first() }
+
     fun addressContains(value: String): Boolean = containsSecret(page.url(), value)
 
     /** Chỉ lưu cờ vi phạm. Không trả URL, body, header hay console có thể chứa mật khẩu. */

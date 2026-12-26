@@ -124,7 +124,7 @@ class VehiclePassTest : VehiclePassSupport() {
     fun TCVEH_015() {
         val area = flowGate()
         val before = openFlow(area)
-        val pass = pass(area, flowPlate(), 2, "pass", "$MISSED_BACK; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng",
+        val pass = pass(area, flowPlate(), 2, "pass", "$NOT_WASHED; dừng sau bước rửa sơ bộ. Xác nhận lúc phiên đóng",
             boxesUp(before, 4, Box.DENIED, Box.VIOLATIONS), recentStep = 4)
         assertStep(Step.PREWASH, Outcome.FAILED, 3)
         assertPending(Step.DISINFECTION, 3)
@@ -197,7 +197,7 @@ class VehiclePassTest : VehiclePassSupport() {
         returnToGate(area, 6)
 
         val before = boxes(6)
-        val bad = pass(area, plate, 6, "pass-2", "$MISSED_SIDE. Xác nhận lúc phiên đóng",
+        val bad = pass(area, plate, 6, "pass-2", "$NOT_WASHED. Xác nhận lúc phiên đóng",
             boxesUp(before, 7, Box.DENIED, Box.VIOLATIONS), sameVehicle = true)
         assertStep(Step.PREWASH, Outcome.FAILED, 7)
         assertCompliance("Failed", 7)

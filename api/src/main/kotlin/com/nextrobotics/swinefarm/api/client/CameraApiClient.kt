@@ -6,9 +6,11 @@ import java.time.LocalDate
 
 class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiClient(token, targetOrigin) {
     /** GET /api/cameras */
-    fun list(limit: Int = 500): ApiResult = get("/api/cameras", mapOf("limit" to limit))
+    fun list(limit: Int = LIST_LIMIT): ApiResult = get("/api/cameras", mapOf("limit" to limit))
 
-    fun restoreFixture(path: String, body: String): ApiResult = post(path, body)
+    /** GET /api/cameras, lọc theo service và khu vực; [zone] null là mọi khu vực */
+    fun ofService(service: String, zone: String? = null): ApiResult =
+        get("/api/cameras", buildMap { zone?.let { put("zone", it) }; put("service", service); put("limit", 200) })
 
     fun rename(cameraId: String, name: String): ApiResult =
         put("/api/cameras/" + pathSegment(cameraId), mapOf("name" to name))
@@ -27,4 +29,9 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
 
     fun recordings(cameraId: String, date: LocalDate): ApiResult =
         get("/api/cameras/${pathSegment(cameraId)}/recordings", mapOf("date" to date))
+
+    companion object {
+        /** Số camera tối đa của một lần đọc danh sách. */
+        const val LIST_LIMIT = 500
+    }
 }

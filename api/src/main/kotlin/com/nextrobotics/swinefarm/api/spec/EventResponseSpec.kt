@@ -11,7 +11,6 @@ import java.time.format.DateTimeParseException
 
 object EventResponseSpec {
     data class EventList(val items: List<JsonObject>, val total: Int, val limit: Int, val offset: Int)
-    data class Summary(val newEvents: Int, val criticalEvents: Int, val warningEvents: Int, val falsePositiveRate: Double?)
 
     fun list(result: ApiResult): EventList? {
         val root = event(result) ?: return null
@@ -25,16 +24,9 @@ object EventResponseSpec {
         )
     }
 
-    fun summary(result: ApiResult): Summary? {
-        val root = event(result) ?: return null
-        val rate = root.get("falsePositiveRate") ?: return null
-        return Summary(
-            root.integer("newEvents") ?: return null,
-            root.integer("criticalEvents") ?: return null,
-            root.integer("warningEvents") ?: return null,
-            if (rate.isJsonNull) null else root.number("falsePositiveRate") ?: return null,
-        )
-    }
+    /** Số nguyên ở các trường [fields], đúng thứ tự; null khi thiếu một trường hoặc giá trị không phải số nguyên. */
+    fun integers(result: ApiResult, fields: List<String>): List<Int>? =
+        event(result)?.let { body -> fields.map { body.integer(it) ?: return null } }
 
     fun event(result: ApiResult): JsonObject? = result.json?.takeIf { it.isJsonObject }?.asJsonObject
     fun camera(event: JsonObject): String? = event.text("cameraId") ?: event.text("camera")

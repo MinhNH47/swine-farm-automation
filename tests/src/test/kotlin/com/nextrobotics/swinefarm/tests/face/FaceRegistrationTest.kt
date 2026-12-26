@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.fail
+import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -301,6 +303,47 @@ class FaceRegistrationTest : FaceRecordSupport() {
         assertTrue(it.isNotEmpty() && it != DASH, "Bước $step: hồ sơ ${row.text(Column.FULL_NAME)} có User ID do hệ thống sinh")
     }
 
+    @Test
+    @Tag("TCFACE_028") @Tag("NegativeCase")
+    @DisplayName("TCFACE_028 Tải lên ảnh mờ, tối, đeo kính râm, nghiêng, che mặt đều bị chặn lưu và nêu lý do; ảnh đạt thì đăng ký được")
+    fun TCFACE_028() {
+        requireCreation(people = false)
+        val photos = approvedPhotos(BAD_PHOTOS + GOOD_PHOTO)
+        val name = "TC Anh $code"
+        val before = requireUnused(name)
+        openModule()
+        openRegistration()
+        fillForm(Entry(name, EMPLOYEE), 1)
+        assertRegisterLocked(1)
+        assertTrue(capture.acceptsUpload(), "Bước 2: khối chụp có cách tải ảnh lên")
+        val reasons = photos.dropLast(1).map { photo -> refusalOf(photo, 2).also { assertRegisterLocked(2) } }
+        assertEquals(BAD_PHOTOS.size, reasons.distinct().size, "Bước 2: mỗi loại ảnh có lý do riêng, đang là $reasons")
+        assertDevText("SF_TCFACE_EN_PHOTO_REJECTED", reasons, 2, "lý do từ chối: mờ, thiếu sáng, đeo kính, góc mặt, che mặt")
+        assertNotSaved(name, before, 3)
+        assertRegisterLocked(3)
+
+        capture.upload(photos.last())
+        assertTrue(face.waitUntil(CAPTURE_RESULT) { registration.submit()?.enabled == true }, "Bước 4: ảnh đạt, Register FaceID bấm được")
+        assertNull(capture.problem(), "Bước 4: không còn lý do từ chối")
+        registerNew(name, 4)
+        openSubTab(SubTab.PROFILES, 5)
+        val row = findNamed(name, 5)
+        assertAll(
+            { assertEquals(FaceProfilesPage.ACTIVE, row.text(Column.STATUS), "Bước 5: trạng thái $name") },
+            { assertTrue(face.waitUntil { profiles.hasFaceImage(row) }, "Bước 5: cột FACE IMAGE có ảnh") },
+        )
+        finishWithBlockers()
+    }
+
+    /** Lý do web từ chối [photo]. Mỗi ảnh một lý do nên chữ còn giống ảnh trước nghĩa là web chưa xét ảnh này. */
+    private fun refusalOf(photo: Path, step: Int): String {
+        val previous = capture.problem()
+        var reason: String? = null
+        capture.upload(photo)
+        face.waitUntil(CAPTURE_RESULT) { reason = capture.problem(); reason != null && reason != previous }
+        return reason?.takeIf { it != previous } ?: fail("Bước $step: web chưa từ chối ${photo.fileName} với lý do riêng")
+    }
+
     /** Dev tạm dừng dịch vụ FaceID ở môi trường QA dành riêng; test không tự dừng hay bật dịch vụ. */
     @Test
     @Tag("TCFACE_029") @Tag("RecoveryCase")
@@ -386,6 +429,9 @@ class FaceRegistrationTest : FaceRecordSupport() {
         const val VISITOR = "Visitor"
         const val FULL_NAME = "Nguyễn Văn An"
         const val GOOD_FACE = "#00C950"
+        /** Cùng thứ tự với lý do trong SF_TCFACE_EN_PHOTO_REJECTED. */
+        val BAD_PHOTOS = listOf("anh_mo", "anh_toi", "anh_kinh_ram", "anh_nghieng", "anh_che_mat")
+        const val GOOD_PHOTO = "anh_dat"
         const val CAPTURE_RESULT = 15_000L
         const val ERROR_LIMIT = 30_000L
         /** 0.2 trên thang 0–255, sai số 2. */

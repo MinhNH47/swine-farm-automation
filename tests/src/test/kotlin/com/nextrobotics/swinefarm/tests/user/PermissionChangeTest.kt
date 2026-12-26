@@ -115,7 +115,7 @@ class PermissionChangeTest : UserTestSupport() {
             {
                 view.reload()
                 assertAddLocked(view, 3)
-                assertEquals(token, browserToken(pigpro), "Bước 3: phiên cũ còn dùng được, không phải đăng nhập lại")
+                assertTrue(token == browserToken(pigpro), "Bước 3: phiên cũ còn dùng được, không phải đăng nhập lại")
             },
             { assertAddCameraRefused(editor, token) },
             {

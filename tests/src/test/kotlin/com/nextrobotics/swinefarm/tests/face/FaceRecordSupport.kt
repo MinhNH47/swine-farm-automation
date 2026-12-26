@@ -162,10 +162,6 @@ abstract class FaceRecordSupport : FacePassSupport() {
         assertEquals(values.associateWith { 1 }, found, "Bước $step: số hồ sơ đã lưu theo từng tên")
     }
 
-    /** Hồ sơ có trường bằng đúng [value]; so giá trị nên không cần biết tên trường. */
-    protected fun JsonObject.holds(value: String): Boolean =
-        entrySet().any { (_, field) -> field.isJsonPrimitive && field.asString == value }
-
     /** Toàn bộ hồ sơ [name] trên API, để so trước và sau thao tác không được lưu. */
     protected fun savedJson(name: String, step: Int): JsonObject {
         val row = profileRows(step).singleOrNull { it.holds(name) }
@@ -191,12 +187,13 @@ abstract class FaceRecordSupport : FacePassSupport() {
     /** Như trên cho nhiều hồ sơ, đọc API một lần. */
     protected fun assertSaved(profiles: Map<String, Map<ProfileField, String?>>, step: Int, role: Role = Role.SYSTEM_ADMIN) {
         val rows = profileRows(step, role)
-        val found = profiles.mapValues { (name, _) -> rows.filter { it.holds(name) } }
-        assertEquals(emptyMap<String, Int>(), found.mapValues { it.value.size }.filterValues { it != 1 }.mapKeys { shown(it.key) }, "Bước $step: hồ sơ không có đúng một trên API")
+        assertEquals(emptyMap<String, Int>(), SavedProfiles.notSingle(rows, profiles.keys).mapKeys { shown(it.key) }, "Bước $step: hồ sơ không có đúng một trên API")
         val names = profileNames(step) ?: return
+        val blank = profiles.values.flatMap { it.filterValues { value -> value == null }.keys }.toSet()
+        val absent = SavedProfiles.absentFields(rows, names, blank)
         assertAll(profiles.flatMap { (name, expected) ->
-            val profile = Record(found.getValue(name).single(), names)
-            expected.map { (field, value) ->
+            val profile = Record(rows.single { it.holds(name) }, names)
+            expected.filterNot { (field, value) -> value == null && field in absent }.map { (field, value) ->
                 Executable {
                     val actual = profile.text(field)
                     val matches = when {
@@ -209,6 +206,7 @@ abstract class FaceRecordSupport : FacePassSupport() {
                 }
             }
         })
+        if (absent.isNotEmpty()) block("Bước $step chưa kết luận được $absent để trống: không hồ sơ nào trong API có trường này, kiểm lại SF_TCFACE_PROFILE_FIELDS")
     }
 
     /** Hồ sơ trên API có trường chứa mã chạy của ca này, kể cả hồ sơ bị lưu thiếu Full Name. */

@@ -297,7 +297,7 @@ class FaceProfilesTest : FaceRecordSupport() {
             profiles.saveEdit()
             assertTrue(face.waitUntil { profiles.editError(field) != null }, "Bước $step: ô ${field.name} báo lỗi tại ô")
             // Hồ sơ có thể được ghi chậm nên theo dõi thêm sau khi web báo lỗi; mất tên cũng là đã đổi.
-            val changed = face.waitUntil(REFUSED_WINDOW) { profileRows(step).singleOrNull { it.holds(name) } != original }
+            val changed = face.waitUntil(REFUSED_WINDOW) { SavedProfiles.changed(original, profileRows(step), name) }
             assertFalse(changed, "Bước $step: không lưu, hồ sơ giữ nguyên mọi trường")
             assertTrue(dialog.isOpen(), "Bước $step: hộp còn mở")
         }

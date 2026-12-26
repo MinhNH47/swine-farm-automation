@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.face
 
+import com.google.gson.JsonObject
 import com.microsoft.playwright.Page
+import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.pages.face.FaceBatchPage
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
@@ -130,6 +132,46 @@ class FaceRecordOfflineTest {
         val zip = SampleFiles.largeZip(folder, "large.zip", mapOf("face_images/a.jpg" to byteArrayOf(1, 2, 3)), megabytes = 3)
         assertTrue(Files.size(zip) > 3L * 1024 * 1024, "dung lượng tệp")
         ZipFile(zip.toFile()).use { assertEquals(3, it.getInputStream(it.getEntry("face_images/a.jpg")).readAllBytes().size) }
+    }
+
+    @Test
+    @DisplayName("Hồ sơ lưu thất bại hoặc lưu trùng đều bị thấy; tên chỉ giống một phần không tính là đã lưu")
+    fun seesFailedAndDoubleSaves() {
+        val saved = profile("TC An 1")
+        assertAll(
+            { assertEquals(emptyMap<String, Int>(), SavedProfiles.notSingle(listOf(saved, profile("TC An 12")), listOf("TC An 1"))) },
+            { assertEquals(mapOf("TC An 1" to 0), SavedProfiles.notSingle(listOf(profile("TC An 12")), listOf("TC An 1"))) },
+            { assertEquals(mapOf("TC An 1" to 2), SavedProfiles.notSingle(listOf(saved, saved), listOf("TC An 1"))) },
+        )
+    }
+
+    @Test
+    @DisplayName("Web báo lỗi mà vẫn lưu: hồ sơ đổi một trường, mất tên hoặc bị nhân đôi đều là đã đổi")
+    fun seesRefusedEditThatWasSaved() {
+        val before = profile("TC An 1")
+        fun changed(vararg rows: JsonObject) = SavedProfiles.changed(before, rows.toList(), "TC An 1")
+        assertAll(
+            { assertFalse(changed(profile("TC An 1"), profile("TC Khác"))) },
+            { assertTrue(changed(profile("TC An 1", validTo = null))) },
+            { assertTrue(changed(profile(""))) },
+            { assertTrue(changed()) },
+            { assertTrue(changed(before, profile("TC An 1"))) },
+        )
+    }
+
+    @Test
+    @DisplayName("Tên trường khai sai không được đọc thành trường để trống")
+    fun wrongFieldNameIsNotBlank() {
+        val rows = listOf(profile("TC An 1", validTo = null))
+        fun absent(name: String) = SavedProfiles.absentFields(rows, mapOf(ProfileField.VALID_TO to name), listOf(ProfileField.VALID_TO))
+        assertEquals(emptyList<ProfileField>(), absent("validTo"))
+        assertEquals(listOf(ProfileField.VALID_TO), absent("valid_to"))
+    }
+
+    private fun profile(name: String, validTo: String? = "2027-12-31") = JsonObject().apply {
+        addProperty("id", 7)
+        addProperty("fullName", name)
+        addProperty("validTo", validTo)
     }
 
     @Test

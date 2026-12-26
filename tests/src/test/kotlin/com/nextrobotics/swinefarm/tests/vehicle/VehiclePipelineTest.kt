@@ -376,6 +376,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         chooseZone(area, 2)
         tickOnly(area, camera)
         assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(camera) }, "Bước 2: ô video phát")
+        assertPageSettled(vehicle, 3)
         // Save vốn mờ khi giá trị chưa đổi, nên đổi số trước nếu ô cho nhập.
         val editable = gate.duration(Duration.DISINFECTION)?.editable == true
         if (editable) gate.typeDuration(Duration.DISINFECTION, FORBIDDEN_MINUTES.toString())

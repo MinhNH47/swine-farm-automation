@@ -8,7 +8,6 @@ import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
-import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
@@ -17,7 +16,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.Field
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -161,30 +159,17 @@ class VehicleDecisionTest : VehiclePassSupport() {
         onTeardown("hồ sơ xe test ở trạng thái khóa") {
             fun list() = readForRestore { api { whitelist() } }
             fun saved() = list()?.let { VehicleWhitelistSpec.find(it, plate) }
+            fun locked(): Boolean? = saved()?.let { it.status == LOCKED_STATUS }
             if (!vehicle.waitUntil { saved() != null }) {
                 assertNotNull(list(), "Trả lại: chưa đọc được danh sách xe để biết xe test đã tạo chưa")
-            } else if (saved()?.status != LOCKED_STATUS) {
+            } else if (!stays(::locked)) {
                 reopenModule()
                 setLock(plate, RegisteredVehiclesPage.DISABLED, 0)
+                assertTrue(returned(::locked), "Trả lại: hồ sơ xe test chưa về trạng thái khóa")
             }
         }
         registerVehicles(listOf(plate), 1) { registration.pressSubmit() }
         setLock(plate, RegisteredVehiclesPage.DISABLED, 1)
-    }
-
-    /** Khóa hoặc mở khóa hồ sơ ở Registered Vehicles cho tới khi dòng ghi [status]. */
-    private fun setLock(plate: String, status: String, step: Int) {
-        openRegistration(SubTab.VEHICLES, step)
-        val row = findVehicle(plate, step)
-        if (row.text(Column.STATUS) == status) return
-        assertEquals(true, fleet.lock(row)?.enabled, "Bước $step: thao tác khóa hồ sơ bấm được")
-        fleet.pressLock(row)
-        if (vehicle.waitUntil(DIALOG_WINDOW) { dialog.isOpen() }) {
-            val actions = requireConfig(LOCK_CONFIRM).split('|').map(String::trim)
-            if (actions.size != 2) blocked(step, "$LOCK_CONFIRM cần chữ nút khóa và chữ nút mở khóa")
-            dialog.confirmAction(if (status == RegisteredVehiclesPage.DISABLED) actions.first() else actions.last())
-        }
-        assertTrue(vehicle.waitUntil { fleet.rows().singleOrNull { it.text(Column.PLATE) == plate }?.text(Column.STATUS) == status }, "Bước $step: hồ sơ xe test về $status")
     }
 
     @Test
@@ -330,8 +315,6 @@ class VehicleDecisionTest : VehiclePassSupport() {
         const val CRITICAL = "Critical"
         const val LOCKED_SCENARIO = "Xe đã đăng ký còn hạn, không phun. Xác nhận lúc phiên đóng"
         const val LOCKED_STATUS = "disabled"
-        const val LOCK_CONFIRM = "SF_TCVEH_EN_LOCK_CONFIRM"
-        const val DIALOG_WINDOW = 1_000L
         const val OLD_DISINFECTION = 1
         const val OLD_ISOLATION = 2
         const val NEW_DISINFECTION = 2

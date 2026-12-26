@@ -12,6 +12,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
+import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
@@ -115,6 +116,21 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun openEdit(row: RegisteredVehiclesPage.Vehicle, step: Int) {
         fleet.openAction(row, RegisteredVehiclesPage.Action.EDIT)
         assertTrue(dialog.waitForOpen(), "Bước $step: hộp Edit mở")
+    }
+
+    /** Khóa hoặc mở khóa hồ sơ ở Registered Vehicles cho tới khi dòng ghi [status]. */
+    protected fun setLock(plate: String, status: String, step: Int) {
+        openRegistration(SubTab.VEHICLES, step)
+        val row = findVehicle(plate, step)
+        if (row.text(Column.STATUS) == status) return
+        assertEquals(true, fleet.lock(row)?.enabled, "Bước $step: thao tác khóa hồ sơ bấm được")
+        fleet.pressLock(row)
+        if (vehicle.waitUntil(DIALOG_WINDOW) { dialog.isOpen() }) {
+            val actions = requireConfig(LOCK_CONFIRM).split('|').map(String::trim)
+            if (actions.size != 2) blocked(step, "$LOCK_CONFIRM cần chữ nút khóa và chữ nút mở khóa")
+            dialog.confirmAction(if (status == RegisteredVehiclesPage.DISABLED) actions.first() else actions.last())
+        }
+        assertTrue(vehicle.waitUntil { fleet.rows().singleOrNull { it.text(Column.PLATE) == plate }?.text(Column.STATUS) == status }, "Bước $step: hồ sơ xe về $status")
     }
 
     // ── API ───────────────────────────────────────────────────────────────────
@@ -370,5 +386,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         const val FADED = 0.6
         private const val ISOLATION_FIELD = "SF_TCVEH_ISOLATION_FIELD"
         private const val STABLE_WINDOW = 3_000L
+        private const val LOCK_CONFIRM = "SF_TCVEH_EN_LOCK_CONFIRM"
+        private const val DIALOG_WINDOW = 1_000L
     }
 }

@@ -282,7 +282,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Thẻ [kind] có đúng 1 dòng kết quả cho cả xe. */
     protected fun assertSingleOutcome(kind: Step, step: Int) {
         val texts = outcomeTexts(step) ?: return
-        val results = gate.step(kind)?.lines.orEmpty().filter { line -> texts.any { it in line } }
+        val results = gate.step(kind)?.lines.orEmpty().filter { it in texts }
         assertEquals(1, results.size, "Bước $step: ${kind.name} có 1 kết quả chung, không tách theo mặt xe, đang là $results")
     }
 

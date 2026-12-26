@@ -149,7 +149,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         openModule()
         openRegistration(SubTab.BATCH)
         validate(file.path, 1)
-        assertEquals(file.valid, readyPlates(), "Bước 1: 6 dòng Ready")
+        assertTrue(readyPlates() == file.valid, "Bước 1: đúng 6 dòng đầu của tệp là Ready")
         assertEquals(file.rejected.size, batch.previewRows().count { it.cells[STATUS] != READY }, "Bước 1: 4 dòng lỗi")
         assertEquals("Register Valid Records (6)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 2: nút đăng ký")
         val before = VehicleWhitelistSpec.vehicles(whitelist(2)).map { it.plate }.toSet()
@@ -360,15 +360,14 @@ class VehicleRecordTest : VehicleTestSupport() {
 
     /** TC không yêu cầu trả xe về Expired: chỉ cố trả để lần chạy sau dùng lại, web không cho lưu ngày đã qua thì ghi log. */
     private fun expireAgain(plate: String, validTo: String) {
+        fun expired(): Boolean? = readForRestore { api { whitelist() } }?.let { VehicleWhitelistSpec.find(it, plate) }?.expired(today)
+        if (stays(::expired)) return
         reopenModule()
         openRegistration(SubTab.VEHICLES, 0)
-        val row = findVehicle(plate, 0)
-        if (row.text(Column.VALID_TO) == validTo) return
-        openEdit(row, 0)
+        openEdit(findVehicle(plate, 0), 0)
         fleet.typeEdit(EditField.VALID_TO, validTo)
         fleet.saveEdit()
-        fun expired() = readForRestore { api { whitelist() } }?.let { VehicleWhitelistSpec.find(it, plate) }?.expired(today) == true
-        if (!vehicle.waitUntil { expired() }) log.warn("Xe ở {} chưa về Expired, cần xe Expired khác cho lần chạy sau", EXPIRED_PLATE)
+        if (!returned(::expired)) log.warn("Xe ở {} chưa về Expired, cần xe Expired khác cho lần chạy sau", EXPIRED_PLATE)
     }
 
     @Test
@@ -447,6 +446,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         openModule(Role.OPERATOR)
         openRegistration(SubTab.VEHICLES)
         val row = findVehicle(original.plate, 1)
+        assertPageSettled(vehicle, 2)
         val edit = fleet.action(row, Action.EDIT)
         val lock = fleet.lock(row)
         assertAll(
@@ -455,6 +455,14 @@ class VehicleRecordTest : VehicleTestSupport() {
             { assertTrue(edit?.enabled != true, "Bước 3: bút ẩn hoặc không bấm được") },
             { assertTrue(lock?.enabled != true, "Bước 3: khóa hồ sơ ẩn hoặc không bấm được") },
         )
+        onTeardown("hồ sơ của xe ở $FLEET_PLATE ở trạng thái Active") {
+            fun active(): Boolean? = readForRestore { api { whitelist() } }?.let { VehicleWhitelistSpec.find(it, original.plate) }?.let { it.status == original.status }
+            if (!stays(::active)) {
+                reopenModule()
+                setLock(original.plate, RegisteredVehiclesPage.ACTIVE, 0)
+                assertTrue(returned(::active), "Trả lại: xe ở $FLEET_PLATE chưa về Active")
+            }
+        }
         val writes = writesDuring {
             if (edit != null) fleet.forceAction(row, Action.EDIT)
             if (lock != null) fleet.pressLock(row)

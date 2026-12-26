@@ -28,6 +28,7 @@ class VehicleLogTest : VehicleTestSupport() {
         val before = boxes(1)
         val tabs = vehicle.tabs().map { it.text }
         openLog()
+        assertPageSettled(vehicle, 2)
         val headers = accessLog.headers()
         val badge = accessLog.badgeText()
         assertNotNull(badge, "Bước 2: có badge số lượt")
@@ -185,6 +186,7 @@ class VehicleLogTest : VehicleTestSupport() {
         requireDefaultOperator()
         openModule(Role.OPERATOR)
         openLog()
+        assertPageSettled(vehicle, 1)
         val row = accessLog.rows().firstOrNull { it.text(VehicleLogPage.EVIDENCE) in listOf("Video", "Photo") } ?: blocked(1, "cần lượt có bằng chứng ở trang đầu nhật ký")
         assertTrue(accessLog.openEvidence(row), "Bước 2: hộp bằng chứng mở")
         assertTrue(accessLog.waitForEvidenceContent(), "Bước 2: xem được ảnh hoặc video")

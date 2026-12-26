@@ -36,6 +36,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         requireStatuses(saved)
         openModule()
         openRegistration(SubTab.VEHICLES)
+        assertPageSettled(vehicle, 2)
         val rows = fleet.rows()
         val count = fleet.count()
         assertNotNull(count, "Bước 5: có dòng đếm số đang hiện / tổng")
@@ -121,6 +122,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         requireStatuses(VehicleWhitelistSpec.vehicles(saved))
         openModule()
         openRegistration(SubTab.VEHICLES)
+        assertPageSettled(vehicle, 2)
         val active = fleet.rows().filter { it.text(Column.STATUS) == RegisteredVehiclesPage.ACTIVE }
         if (active.isEmpty()) blocked(2, "cần xe Active ở trang đầu danh sách")
         assertAll(
@@ -187,11 +189,25 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
             { assertTrue(dialog.cancelHasBorder(), "Bước 3: Cancel có viền") },
             { assertColor(BLUE, save.paint.background, "Bước 3: nền Save") },
         )
+        keepDriver(saved)
         fleet.typeEdit(EditField.DRIVER, "Tài xế $runId")
         assertClosedUnchanged(row, 4) { dialog.cancel() }
         openEdit(row, 5)
         assertClosedUnchanged(row, 5) { fleet.closeEdit() }
         finishWithBlockers()
+    }
+
+    /** Phòng khi web lưu nhầm lúc bấm Cancel hoặc X. */
+    private fun keepDriver(saved: VehicleWhitelistSpec.Vehicle) = onTeardown("tài xế của xe ở $FLEET_PLATE") {
+        fun restored(): Boolean? = readForRestore { api { whitelist() } }?.let { VehicleWhitelistSpec.find(it, saved.plate) }?.let { it.driver == saved.driver }
+        if (!stays(::restored)) {
+            reopenModule()
+            openRegistration(SubTab.VEHICLES, 0)
+            openEdit(findVehicle(saved.plate, 0), 0)
+            fleet.typeEdit(EditField.DRIVER, saved.driver.orEmpty())
+            fleet.saveEdit()
+            assertTrue(returned(::restored), "Trả lại: tài xế của xe ở $FLEET_PLATE chưa về ban đầu")
+        }
     }
 
     private fun assertClosedUnchanged(row: Vehicle, step: Int, close: () -> Unit) {

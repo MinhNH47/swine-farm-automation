@@ -84,19 +84,19 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         assertTrue(opened, "Bước $step: tab con ${tab.en} mở")
     }
 
-    protected fun chooseZone(gate: Gate, step: Int = 1) {
-        assertTrue(this.gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
-        assertTrue(showZone(gate), "Bước $step: danh sách camera của khu vực hiện")
+    protected fun chooseZone(gate: Gate, step: Int = 1, view: VehicleGatePage = this.gate) {
+        assertTrue(view.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước $step: khối thiết lập hiện")
+        assertTrue(showZone(gate, view), "Bước $step: danh sách camera của khu vực hiện")
     }
 
     /** Khu vực đang chạy thì web tự mở lại và khóa ô Zone, nên chờ khôi phục trước rồi mới chọn. */
-    protected fun showZone(gate: Gate): Boolean {
-        if (stopped(gate) != true) vehicle.waitUntil(OPEN_LIMIT) { this.gate.selectedZone() == gate.zone }
-        if (this.gate.selectedZone() != gate.zone) {
-            if (!vehicle.waitUntil(OPEN_LIMIT) { this.gate.zoneCanBeChanged() }) return false
-            this.gate.chooseZone(gate.zone)
+    protected fun showZone(gate: Gate, view: VehicleGatePage = this.gate): Boolean {
+        if (stopped(gate) != true) view.waitUntil(OPEN_LIMIT) { view.selectedZone() == gate.zone }
+        if (view.selectedZone() != gate.zone) {
+            if (!view.waitUntil(OPEN_LIMIT) { view.zoneCanBeChanged() }) return false
+            view.chooseZone(gate.zone)
         }
-        return this.gate.waitForCameras(gate.cameras.size)
+        return view.waitForCameras(gate.cameras.size)
     }
 
     /** Bỏ tick mọi camera rồi chỉ tick [codes]. */
@@ -155,10 +155,10 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun waitApplied(kind: Duration, value: String, view: VehicleGatePage = gate): Boolean =
         view.waitUntil { view.duration(kind)?.let { isApplied(it, value) } == true }
 
-    /** Lưu cả 2 thời gian (phút) của [area] ở [view], rồi kiểm dòng đang áp dụng và số giây trên API. */
+    /** Lưu 2 thời gian (phút) của [area] ở [view], rồi kiểm dòng đang áp dụng và số giây trên API. Giá trị đang đúng sẵn thì nút lưu mờ nên không bấm. */
     protected fun saveTimes(area: Gate, step: Int, disinfection: Int, isolation: Int, view: VehicleGatePage = gate) {
-        saveDuration(view, Duration.DISINFECTION, disinfection, "Bước $step")
-        saveDuration(view, Duration.ISOLATION, isolation, "Bước $step")
+        if (disinfectionSeconds(area, step) != disinfection * 60) saveDuration(view, Duration.DISINFECTION, disinfection, "Bước $step")
+        if (isolationSeconds(area, step) != isolation * 60) saveDuration(view, Duration.ISOLATION, isolation, "Bước $step")
         assertAll(
             { assertTrue(waitApplied(Duration.DISINFECTION, formatted(disinfection * 60), view), "Bước $step: dòng đang áp dụng ghi khử trùng $disinfection phút") },
             { assertTrue(waitApplied(Duration.ISOLATION, isolation.toString(), view), "Bước $step: dòng đang áp dụng ghi cách ly $isolation phút") },

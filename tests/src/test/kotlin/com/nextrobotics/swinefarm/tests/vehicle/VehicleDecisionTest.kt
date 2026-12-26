@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -35,6 +37,7 @@ import java.time.format.DateTimeFormatter
 class VehicleDecisionTest : VehiclePassSupport() {
     private val detail = EventDetailPage()
     private val review = VehicleEventPage()
+    private val dashboard = DashboardPage()
 
     @Test
     @Tag("TCVEH_029") @Tag("E2ECase")
@@ -207,6 +210,58 @@ class VehicleDecisionTest : VehiclePassSupport() {
     }
 
     @Test
+    @Tag("TCVEH_061") @Tag("E2ECase")
+    @DisplayName("TCVEH_061 Không đủ điều kiện quan sát rửa xe: rửa sơ bộ và quyết định Unknown, event Medium, không tính là không đạt")
+    fun TCVEH_061() {
+        val area = flowGate()
+        val plate = flowPlate()
+        openFlow(area)
+        val day = today
+        val violations = biosecurityViolations(1)
+        returnToGate(area, 2)
+        val before = boxCounts(2)
+        val pass = pass(area, plate, 3, "pass", "$OTHERS_STOPPED. $WASH_UNSEEN; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly",
+            plateShows(plate, 3), boxesUp(before, 4, Box.TODAY))
+        assertStep(Step.PREWASH, Outcome.UNDETERMINED, 3)
+        assertStep(Step.DISINFECTION, Outcome.PASSED, 3)
+        assertStep(Step.ISOLATION, Outcome.PASSED, 3)
+        assertBoxesKept(before, 4, Box.APPROVED, Box.DENIED, Box.VIOLATIONS)
+        val row = topRow(area, pass, 5)
+        assertRow(row, 5, mapOf(VehicleLogPage.DECISION to UNKNOWN))
+        assertReason(row, Reason.WASH_UNOBSERVED, 5)
+        assertEvent(pass, 6, MEDIUM)
+        assertNoCritical(pass, 6)
+        if (violations != null) assertViolationsKept(violations, day, pass)
+        val entry = entryOf(area, pass, 8, LATEST_ROWS)
+        assertApiDecision(entry, UNKNOWN, 8)
+        assertApiOutcomes(entry, 8, Outcome.UNDETERMINED)
+        finishWithBlockers()
+    }
+
+    /** Số ở ô vi phạm an toàn sinh học hôm nay của Dashboard; null khi dev chưa cung cấp nhãn ô. */
+    private fun biosecurityViolations(step: Int): Int? {
+        val label = devTexts("SF_DASH_BIOSECURITY_EN", step, "nhãn ô vi phạm an toàn sinh học ở Dashboard", 1)?.single() ?: return null
+        navBar.clickMenu(DASHBOARD)
+        assertTrue(dashboard.waitForPath(DashboardPage.PATH, OPEN_LIMIT) && layout.waitForTitle(), "Bước $step: Dashboard mở")
+        assertPageSettled(dashboard, step)
+        fun shown() = dashboard.metrics(listOf(label)).single()?.replace(",", "")?.toIntOrNull()?.takeIf { it >= 0 }
+        dashboard.waitUntil { shown() != null }
+        val value = shown()
+        assertNotNull(value, "Bước $step: ô $label ghi số nguyên từ 0 trở lên")
+        return value
+    }
+
+    /** Ô này đếm cả vi phạm ngoài lượt xe, nên số đổi khi có event khác thì chưa kết luận được. */
+    private fun assertViolationsKept(before: Int, day: LocalDate, pass: Pass) {
+        val after = biosecurityViolations(7)
+        if (day != today) return blockNewDay(7)
+        val scope = scopeOf(pass.area, pass)
+        val others = foreignEvents(pass.since, 7, setOf(CRITICAL, "High", MEDIUM), scope::owns)
+        if (after != before && others.isNotEmpty()) return block("Bước 7 " + EventBoard.otherEventNote(others))
+        assertEquals(before, after, "Bước 7: ô vi phạm an toàn sinh học hôm nay không đổi")
+    }
+
+    @Test
     @Tag("TCVEH_056") @Tag("AccuracyAcceptanceCase")
     @DisplayName("TCVEH_056 Quyết định đúng ở 4 trường hợp: đạt đủ Approved, chưa đăng ký Denied, khử trùng thiếu Denied, không đọc được biển Unknown")
     fun TCVEH_056() {
@@ -268,6 +323,7 @@ class VehicleDecisionTest : VehiclePassSupport() {
     }.toList()
 
     private companion object {
+        const val DASHBOARD = "Dashboard"
         const val UNKNOWN = "Unknown"
         const val DENIED = "Denied"
         const val MEDIUM = "Medium"

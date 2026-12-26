@@ -31,6 +31,7 @@ internal object SharedCameras {
     /** Khóa chứa nhiều mã camera cách nhau bằng `|`. */
     private val ID_LIST_KEYS = listOf(
         "SF_TCVEH_SETUP_CAMERAS", "SF_TCVEH_GATE_CAMERAS", "SF_TCVEH_MULTI_CAMERAS", "SF_TCVEH_FLOW_CAMERAS",
+        "SF_TCVEH_TST_CAMERAS", "SF_TCVEH_EXIT_CAMERAS",
     )
 
     /** Khóa chứa tên camera. */

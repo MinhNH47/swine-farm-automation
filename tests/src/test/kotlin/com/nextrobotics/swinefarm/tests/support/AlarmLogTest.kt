@@ -122,6 +122,24 @@ class AlarmLogTest {
     }
 
     @Test
+    fun deviceIsCountedOnlyWhenItSwitchesOnInsideTheWindow() {
+        val log = log("21:14:32.4 -> 21:14:36.0", "21:14:20 -> van-bat")
+        assertEquals(listOf("loa"), log.switchedOn(published), "đèn đã sáng từ trước")
+        assertEquals(listOf("loa", "den"), log.switchedOn(at("21:14:20")))
+        assertEquals(emptyList<String>(), log.switchedOn(published, at("21:14:32")), "đúng mốc cuối là ngoài khoảng")
+        assertEquals(listOf("loa"), log.switchedOn(published, at("21:14:33")))
+        assertEquals(emptyList<String>(), log("khong-bat", "khong-bat").switchedOn(published))
+    }
+
+    @Test
+    fun lightMustStayOnWithoutABreak() {
+        assertTrue(log("khong-bat", "21:14:33 -> van-bat").litThrough(at("21:15:30")))
+        assertTrue(log("khong-bat", "21:14:33 -> 21:15:30").litThrough(at("21:15:30")))
+        assertFalse(log("khong-bat", "21:14:33 -> 21:15:00, 21:15:10 -> van-bat").litThrough(at("21:15:30")))
+        assertFalse(log("khong-bat", "khong-bat").litThrough(at("21:15:30")))
+    }
+
+    @Test
     fun periodCoversItsOwnEnds() {
         val period = log("21:14:32.0 -> 21:14:36.0", "khong-bat").siren.single()
         assertTrue(period.covers(at("21:14:32")) && period.covers(at("21:14:36")))

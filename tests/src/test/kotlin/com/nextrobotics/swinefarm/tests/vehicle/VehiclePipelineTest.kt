@@ -8,6 +8,7 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog.Type
@@ -413,6 +414,86 @@ class VehiclePipelineTest : VehicleTestSupport() {
         finishWithBlockers()
     }
 
+    /** Cửa sổ của Farm Manager, Pigpro mở sẵn trước bước 1; mỗi phần sau bước 2 kiểm riêng để lỗi ở vai này không che vai kia. */
+    @Test
+    @Tag("TCVEH_062") @Tag("SecurityPermissionCase")
+    @DisplayName("TCVEH_062 Operator không đổi được thời gian cách ly trên web và API; Farm Manager, Pigpro đổi được thời gian khử trùng và cách ly")
+    fun TCVEH_062() {
+        requireDefaultPermissions()
+        credentialsOf(Role.OPERATOR)
+        val area = gateOf(GateSet.THREE_CAMERAS)
+        val disinfection = wholeMinutes(disinfectionSeconds(area, 1), 1)
+        val isolation = wholeMinutes(isolationSeconds(area, 1), 1)
+        val used = listOf(MANAGER_TIMES, PIGPRO_TIMES)
+        if (disinfection in used.map { it.first } || isolation in used.map { it.second } + FORBIDDEN_ISOLATION) {
+            blocked(1, "khu vực đang đặt khử trùng $disinfection phút, cách ly $isolation phút, trùng giá trị ở Data input nên không phân biệt được lệnh lưu")
+        }
+        val default = isolationDefault()
+        val manager = openWindow(Role.FARM_MANAGER, area)
+        val pigpro = openWindow(Role.PIGPRO, area)
+        openModule(Role.OPERATOR)
+        chooseZone(area)
+        assertPageSettled(vehicle, 1)
+        assertAll(
+            { assertTrue(waitApplied(Duration.DISINFECTION, formatted(disinfection * 60)), "Bước 1: khối khử trùng ghi $disinfection phút") },
+            { assertTrue(waitApplied(Duration.ISOLATION, "$isolation"), "Bước 1: khối cách ly ghi $isolation phút") },
+        )
+        // Nút lưu vốn mờ khi giá trị chưa đổi, nên đổi số trước nếu ô cho nhập.
+        mapOf(Duration.DISINFECTION to PIGPRO_TIMES.first, Duration.ISOLATION to FORBIDDEN_ISOLATION).forEach { (kind, minutes) ->
+            if (requireDuration(kind, 1).editable) gate.typeDuration(kind, "$minutes")
+            val block = requireDuration(kind, 1)
+            assertAll(listOf("lưu" to block.save, "dùng mặc định" to block.useDefault).map { (name, state) -> Executable {
+                assertNotNull(state, "Bước 1: nút $name của ${kind.name} hiện")
+                assertTrue(state.dimmed && !state.enabled, "Bước 1: nút $name của ${kind.name} mờ, không bấm được")
+            } })
+        }
+        keepDisinfection(area, disinfection)
+        keepDuration(area, Duration.ISOLATION, isolation, default)
+        val writes = writesDuring {
+            gate.pressSaveDuration(Duration.ISOLATION)
+            gate.pressDefaultDuration(Duration.ISOLATION)
+        }
+        assertAll(
+            { assertEquals(emptyList<String>(), writes, "Bước 2: bấm nút không gửi request") },
+            { assertTrue(waitApplied(Duration.ISOLATION, "$isolation"), "Bước 2: khối cách ly vẫn ghi $isolation phút") },
+        )
+        independently(
+            {
+                val values = mapOf("areaId" to area.areaId, "minutes" to "$FORBIDDEN_ISOLATION", "seconds" to "${FORBIDDEN_ISOLATION * 60}")
+                assertForbidden(confirmedCall("SF_TCVEH_API_SAVE_ISOLATION", 3, values, "areaId"), 3, "API lưu thời gian cách ly")
+            },
+            { assertEquals(isolation * 60, isolationSeconds(area, 4, Role.OPERATOR), "Bước 4: thời gian cách ly giữ nguyên") },
+            { saveAllowed(area, 5, MANAGER_TIMES.first, MANAGER_TIMES.second, manager) },
+            {
+                pigpro.reload()
+                chooseZone(area, 6, pigpro)
+                saveAllowed(area, 6, PIGPRO_TIMES.first, PIGPRO_TIMES.second, pigpro)
+                val seconds = disinfectionSeconds(area, 7, Role.OPERATOR) to isolationSeconds(area, 7, Role.OPERATOR)
+                assertEquals(PIGPRO_TIMES.first * 60 to PIGPRO_TIMES.second * 60, seconds, "Bước 7: số giây khử trùng, cách ly đọc bằng token Operator")
+                saveAllowed(area, 8, disinfection, isolation, pigpro)
+            },
+        )
+        finishWithBlockers()
+    }
+
+    private fun openWindow(role: Role, area: Gate): VehicleGatePage {
+        val tab = newSecondSession(role)
+        val view = VehicleGatePage(tab)
+        view.setViewport(1440, 900)
+        view.navigate(VehicleAccessPage.PATH)
+        assertTrue(VehicleAccessPage(tab).waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT), "Bước 1: cửa sổ ${role.name} mở Vehicle Access Control")
+        chooseZone(area, 1, view)
+        return view
+    }
+
+    /** Lưu cả 2 thời gian và mọi request lưu đều được chấp nhận, không lỗi quyền. */
+    private fun saveAllowed(area: Gate, step: Int, disinfection: Int, isolation: Int, view: VehicleGatePage) {
+        clearNetwork()
+        saveTimes(area, step, disinfection, isolation, view)
+        val answers = apiCalls().filter { it.method != "GET" }
+        assertTrue(answers.isNotEmpty() && answers.all { it.status in 200..299 }, "Bước $step: lưu thành công, không lỗi quyền: $answers")
+    }
+
     /** Người thao tác ngắt và nối lại camera đầu của khu vực GATE; teardown luôn yêu cầu nối lại. */
     @Test
     @Tag("TCVEH_058") @Tag("NegativeCase") @Tag("partial")
@@ -495,6 +576,11 @@ class VehiclePipelineTest : VehicleTestSupport() {
         const val OFFLINE_SECONDS = 60L
         const val NEW_MINUTES = 1
         const val FORBIDDEN_MINUTES = 2
+
+        /** TCVEH_062: phút cách ly trong request của Operator; phút khử trùng và cách ly Farm Manager, Pigpro lần lượt lưu. */
+        const val FORBIDDEN_ISOLATION = 7
+        val MANAGER_TIMES = 2 to 4
+        val PIGPRO_TIMES = 5 to 6
         const val ISOLATION_MINUTES = 45
         const val REJECT_WINDOW = 1_000L
         const val DRAG = 20.0

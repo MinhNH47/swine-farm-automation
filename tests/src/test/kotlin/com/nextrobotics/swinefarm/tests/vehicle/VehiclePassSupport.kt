@@ -267,14 +267,15 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     /** Thẻ [kind] có đủ [times]; trạng thái theo chữ dev cung cấp, không đạt thì có chữ đỏ. */
     protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String) {
-        vehicle.waitUntil { gate.step(kind)?.lines?.let { lines -> times.all { time -> lines.any { time in it } } } == true }
+        val text = textOf(outcome, step)
+        vehicle.waitUntil { gate.step(kind)?.lines?.let { lines -> (text == null || text in lines) && times.all { time -> lines.any { time in it } } } == true }
         val state = gate.step(kind)
         assertNotNull(state, "Bước $step: có thẻ ${kind.name}")
         assertAll(
             { times.forEach { time -> assertTrue(state.lines.any { time in it }, "Bước $step: ${kind.name} ghi $time, đang là ${state.lines}") } },
             { assertEquals(outcome == Outcome.FAILED, state.colors.values.any(CssColor.Rgba::isRed), "Bước $step: chữ đỏ ở ${kind.name}") },
             { if (outcome != Outcome.FAILED) assertTrue(state.lines.none { it.contains("Failed", ignoreCase = true) }, "Bước $step: ${kind.name} không ghi Failed, đang là ${state.lines}") },
-            { textOf(outcome, step)?.let { assertTrue(it in state.lines, "Bước $step: trạng thái ${kind.name} là $it, đang là ${state.lines}") } },
+            { if (text != null) assertTrue(text in state.lines, "Bước $step: trạng thái ${kind.name} là $text, đang là ${state.lines}") },
         )
     }
 
@@ -310,7 +311,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertEquals(boxes.associateWith(before::get), boxes.associateWith(now::get), "Bước $step: các box không đổi vì lượt này")
     }
 
-    private fun blockNewDay(step: Int) = block("Bước $step qua 00:00 trong lúc chạy nên 5 box đã đếm lại, cần chạy lại trong một ngày")
+    protected fun blockNewDay(step: Int) = block("Bước $step qua 00:00 trong lúc chạy nên các số đếm theo ngày đã về 0, cần chạy lại trong một ngày")
 
     /** Khối biển số hiện [plate]. */
     protected fun plateShows(plate: String, step: Int) =
@@ -331,6 +332,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     private fun apiEvents(step: Int): List<JsonObject> =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
+
+    /** Event mức [severities] có giờ từ [since] mà [own] không nhận là của lượt đang kiểm. */
+    protected fun foreignEvents(since: Instant, step: Int, severities: Set<String>, own: (JsonObject) -> Boolean): List<JsonObject> =
+        apiEvents(step).filter { EventResponseSpec.severity(it) in severities && EventResponseSpec.time(it)?.isBefore(since) == false && !own(it) }
 
     /** Event của lượt, tìm theo mốc giờ và biển số (giả định nội dung event có biển); lượt không đọc được biển thì tìm theo khu vực. */
     protected fun eventsOf(pass: Pass, step: Int): List<JsonObject> {
@@ -430,6 +435,12 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun unreadBadge(step: Int): Int {
         val text = layout.bellBadgeText() ?: return 0
         return text.toIntOrNull() ?: blocked(step, "số chuông đang là $text, không đo được mức tăng 1")
+    }
+
+    /** Để trôi tới [end], trang vẫn nhận sự kiện trong lúc chờ. */
+    protected fun pauseUntil(end: Instant) {
+        val left = Elapsed.between(Instant.now(), end).toMillis()
+        if (left > 0) vehicle.waitUntil(left + OPEN_LIMIT) { Instant.now() >= end }
     }
 
     protected fun returnToGate(area: Gate, step: Int) {

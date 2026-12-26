@@ -22,6 +22,14 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
     fun early(since: Instant): List<String> =
         listOf(SIREN to siren, LIGHT to light).filter { (_, periods) -> periods.any { it.on < since.wholeSecond() } }.map { it.first }
 
+    /** Thiết bị bật kể từ [from], trước [until] nếu có. */
+    fun switchedOn(from: Instant, until: Instant? = null): List<String> =
+        listOf(SIREN to siren, LIGHT to light)
+            .filter { (_, periods) -> periods.any { it.on >= from.wholeSecond() && (until == null || it.on < until.wholeSecond()) } }.map { it.first }
+
+    /** Đèn sáng một mạch từ lần bật đầu tới ít nhất [time]. */
+    fun litThrough(time: Instant): Boolean = light.firstOrNull()?.covers(time) == true
+
     /** null khi loa phát trong [limit] kể từ [since]. */
     fun sirenStart(since: Instant, limit: Duration = START_LIMIT): String? = lateStart(siren, since, limit)
 

@@ -7,6 +7,8 @@ import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.BellPanel
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.readMetricValue
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
@@ -234,7 +236,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun codeLink(row: Locator): Locator =
         row.getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(EVENT_CODE))
 
-
     data class RowFields(val severity: String, val type: String, val zone: String, val status: String)
 
     data class Colors(val background: CssColor.Rgba, val text: CssColor.Rgba)
@@ -368,6 +369,21 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun filterIconClasses(name: String): Set<String> {
         val icon = filterButton(name).locator("svg").first()
         return if (icon.isVisible) icon.getAttribute("class").orEmpty().split(' ').toSet() else emptySet()
+    }
+
+    /** Một nút trên trang. [text] gồm chữ, title, aria-label; [icon] là tên icon; [shape] để phân biệt nút không có cả hai. */
+    class Control(val text: String, val icon: String, private val shape: String) {
+        /** Tên để so giữa hai thời điểm: bỏ số trên chuông, ngày giờ, mã event vì chúng tự đổi. */
+        val name: String get() = when {
+            text.isEmpty() -> icon.ifEmpty { "nút không tên $shape" }
+            else -> text.replace(CHANGING, " ").replace(SPACES, " ").trim().ifEmpty { "số trang" }
+        }
+        val description: String get() = listOf(text, icon).filter(String::isNotEmpty).joinToString(" ").ifEmpty { name }
+
+        private companion object {
+            val CHANGING = Regex("""EVT-[A-Za-z0-9-]+|\d+\+?""")
+            val SPACES = Regex("""\s+""")
+        }
     }
 
     data class ColumnStyle(val background: CssColor.Rgba, val color: CssColor.Rgba, val uppercase: Boolean)
@@ -533,13 +549,31 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             ?.evaluateAll("els => els.map(e => e.getAttribute('class') || '')")
             .let { it as? List<*> }.orEmpty().map { it.toString() }
 
-    /** Nút, liên kết hoặc công tắc về loa, đèn trên cả trang, gồm header, sidebar và hộp chuông. Bỏ qua link tới event vì chữ là nội dung event. */
-    fun alarmControls(): List<String> = (page.locator(CONTROLS).evaluateAll(
-        """(controls, pattern) => controls.filter(e => e.getClientRects().length).map(e => [e.innerText, e.title, e.getAttribute('aria-label'),
-            ...[...e.querySelectorAll('svg')].flatMap(icon => [...icon.classList].filter(name => name.startsWith('lucide-')))]
-            .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()).filter(text => new RegExp(pattern, 'i').test(text))""",
-        ALARM_CONTROL,
-    ) as List<*>).map(Any?::toString)
+    /**
+     * Nút, liên kết, công tắc và mục menu đang hiện trên cả trang, gồm header, sidebar và hộp chuông.
+     * Bỏ qua link tới event vì chữ là nội dung event.
+     */
+    fun controls(): List<Control> = (page.locator(CONTROLS).evaluateAll(
+        """controls => controls.filter(e => e.getClientRects().length).map(e => {
+            const join = parts => [...new Set(parts.filter(Boolean).map(part => part.replace(/\s+/g, ' ').trim()))].join(' ').trim();
+            const icons = [...e.querySelectorAll('svg')];
+            const images = [...e.querySelectorAll('img')];
+            return [
+                join([e.innerText, e.title, e.getAttribute('aria-label'), ...images.map(image => image.alt)]),
+                join(icons.flatMap(icon => [...icon.classList].filter(name => name.startsWith('lucide-')))),
+                join(icons.flatMap(icon => [...icon.querySelectorAll('path')].map(path => path.getAttribute('d')))) || e.className,
+            ];
+        })""",
+    ) as List<*>).map { fields -> (fields as List<*>).map(Any?::toString).let { (text, icon, shape) -> Control(text, icon, shape) } }
+
+    /**
+     * Nút hoặc mục về loa, đèn đang hiện: nút không có trong [usual] (tên các nút lúc đèn tắt), và nút có chữ hay icon nói về loa, đèn.
+     * Nút mang nội dung của event [marker] chỉ xét theo chữ, vì dòng của event mới luôn là nút mới.
+     */
+    fun alarmControls(usual: Set<String>, marker: String): List<String> = controls().filter { control ->
+        val added = marker !in control.text && control.name !in usual && control.name !in EVENT_CONTROLS
+        added || ALARM_TEXT.containsMatchIn(control.text.replace(marker, "")) || ALARM_ICON.containsMatchIn(control.icon)
+    }.map { it.description }
 
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
@@ -612,7 +646,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         }""",
     ) == true
 
-
     private fun table(): Locator = page.getByRole(AriaRole.TABLE).first()
 
     private fun bulkButton(name: String): Locator = filterButton(name)
@@ -652,8 +685,15 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
         private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")
         private const val CONTROLS = "button, a:not([href^='/events/']), input[type=checkbox], [role=switch], [role=menuitem], [role=button]"
-        private const val ALARM_CONTROL =
-            """siren|buzzer|speaker|strobe|beacon|alarm|\bmute\b|silence|\blights?\b(?! (mode|theme))|lucide-(volume|bell-off|lightbulb|lamp)|đèn|còi|tắt loa"""
+        private val ALARM_TEXT = Regex(
+            """siren|buzzer|speaker|strobe|beacon|alarm|\balerts?\b|\bsounds?\b|\b(un)?mute\b|\bhorn\b|silence|""" +
+                """\blights?\b(?! (mode|theme))|đèn|còi|\bloa\b|cảnh báo|báo động(?! giả)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val ALARM_ICON = Regex("lucide-(siren|volume|megaphone|bell-off|lightbulb|lamp)")
+
+        /** Nút của danh sách event, có thể chưa hiện khi chưa có event nào. */
+        private val EVENT_CONTROLS = setOf(RESOLVED, MARK_FALSE_POSITIVE, BellPanel.FOOTER_EN, DashboardPage.DETAILS)
         private val EVENT_CODE = Pattern.compile("^EVT-[A-Za-z0-9-]+$")
         const val DISABLED_OPACITY = 0.4
         private const val EVENT_ID = "Event ID"

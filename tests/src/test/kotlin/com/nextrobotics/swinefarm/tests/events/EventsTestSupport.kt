@@ -12,6 +12,7 @@ import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.ClosedToday
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
@@ -32,15 +33,6 @@ import java.util.Locale
 
 @Tag("TCEVT")
 abstract class EventsTestSupport : BlockerTest() {
-
-    /** Số event hôm nay đã đóng, theo từng Status. */
-    protected data class ClosedToday(val resolved: Int, val falsePositive: Int) {
-        /** Chữ box "False Positive Rate" phải hiện. */
-        val rate: String get() = if (resolved + falsePositive == 0) DASH
-            else String.format(Locale.ROOT, "%.1f%%", 100.0 * falsePositive / (resolved + falsePositive))
-
-        fun plus(resolved: Int, falsePositive: Int) = ClosedToday(this.resolved + resolved, this.falsePositive + falsePositive)
-    }
 
     protected val events = EventsPage()
     protected val detail = EventDetailPage()
@@ -266,11 +258,17 @@ abstract class EventsTestSupport : BlockerTest() {
 
     /** Đếm trên toàn danh sách của API, không dùng tham số lọc ngày. */
     protected fun closedToday(step: Int): ClosedToday {
-        fun count(status: String) = allServerItems(step, "status" to status).count { event ->
-            val time = EventResponseSpec.time(event) ?: blocked(step, "event $status trong API không có giờ đọc được")
-            time.atZone(TimeText.VN_ZONE).toLocalDate() == startedOn
-        }
+        fun count(status: String) = ClosedToday.count(shownItems(step, status), startedOn)
+            ?: blocked(step, "event $status trong API không có giờ đọc được")
         return ClosedToday(count(RESOLVED), count(FALSE_POSITIVE)).also { requireSameDay(step) }
+    }
+
+    /** Event có [status] mà web hiện. API trả thêm mức Low thì ghi log riêng, để số lệch không bị hiểu nhầm là sai công thức. */
+    private fun shownItems(step: Int, status: String, vararg filter: Pair<String, Any>): List<JsonObject> {
+        val items = allServerItems(step, "status" to status, *filter)
+        val shown = ClosedToday.shown(items)
+        if (shown.size < items.size) log.warn("Bước {}: GET /api/events trả {} event {} mức Low, không tính vào box", step, items.size - shown.size, status)
+        return shown
     }
 
     /** false khi số event đã đóng hôm nay làm tỷ lệ [from] và [to] trùng nhau, lúc đó ghi blocker vì không thấy được box đổi. */
@@ -280,7 +278,7 @@ abstract class EventsTestSupport : BlockerTest() {
         return false
     }
 
-    /** `total` của 2 request theo Status, lọc từ 00:00 hôm nay bằng tham số dev cung cấp; chưa có thì ghi blocker và trả null. */
+    /** Số event của 2 request theo Status, lọc từ 00:00 hôm nay bằng tham số dev cung cấp; chưa có thì ghi blocker và trả null. */
     protected fun filteredToday(step: Int): ClosedToday? {
         val template = EnvConfig.optional(TODAY_QUERY_KEY)
         if (template == null) {
@@ -291,8 +289,8 @@ abstract class EventsTestSupport : BlockerTest() {
         val filter = template.replace("{from}", midnight).split('&')
             .map { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
         needs(step, filter.all { (name, value) -> name.isNotEmpty() && value.isNotEmpty() }, "$TODAY_QUERY_KEY sai dạng tham_số={from}")
-        fun total(status: String) = list(step, "status" to status, "limit" to 1, *filter.toTypedArray()).total
-        return ClosedToday(total(RESOLVED), total(FALSE_POSITIVE))
+        fun count(status: String) = shownItems(step, status, *filter.toTypedArray()).size
+        return ClosedToday(count(RESOLVED), count(FALSE_POSITIVE))
     }
 
     // ── Chi tiết, đổi Status ──────────────────────────────────────────────────
@@ -359,7 +357,7 @@ abstract class EventsTestSupport : BlockerTest() {
         const val ORANGE = "#F54900"
         const val GREEN = "#00A63E"
         const val GRAY = "#99A1AF"
-        const val DASH = "—"
+        const val DASH = ClosedToday.NO_RATE
         const val BOX_LIMIT = 5_000L
         const val BOXES_EN_KEY = "SF_TCEVT_BOXES_EN"
         private const val SUMMARY_FIELDS_KEY = "SF_TCEVT_SUMMARY_FIELDS"

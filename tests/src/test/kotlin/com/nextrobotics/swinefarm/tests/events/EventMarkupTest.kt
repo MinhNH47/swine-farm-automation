@@ -15,14 +15,66 @@ class EventMarkupTest {
     @Test
     fun alarmControlsAreFoundByTextOrIcon() {
         val usual = """<header><button title="Event Violations"><svg class="lucide lucide-bell-ring"></svg>3</button>
-            <button>Light mode</button></header><button title="Mark as False Positive"></button>
+            <button>Light mode</button></header><a href="/events"><svg class="lucide lucide-triangle-alert"></svg>AI Events</a>
+            <button title="Mark as False Positive"></button><button>Báo động giả</button><button>Download</button>
             <a href="/events/EVT-2">Turn off siren đèn</a><button style="display:none">Mute siren</button>"""
-        withEventMarkup(usual) { assertEquals(emptyList<String>(), EventsPage(it).alarmControls()) }
-        withEventMarkup("""$usual<button>Turn off
-            siren</button><a href="/alarm" title="Tắt đèn">x</a><button><svg class="lucide lucide-volume-x"></svg></button>
-            <button role="switch" aria-label="Guard room lights"></button>""") {
-            assertEquals(listOf("Turn off siren", "x Tắt đèn", "lucide-volume-x", "Guard room lights"), EventsPage(it).alarmControls())
+        val names = controlNames(usual)
+        assertEquals(emptyList<String>(), alarmControls(usual, names))
+        val named = listOf("Turn off siren", "Tắt đèn", "Guard room lights", "Turn off alert", "Stop alert", "Stop sound", "Unmute",
+            "Horn", "Tắt cảnh báo", "Dừng báo động", "Dừng loa")
+        val markup = usual + named.joinToString("") { "<button>$it</button>" } +
+            """<button><svg class="lucide lucide-volume-x"></svg></button><button><svg class="lucide lucide-megaphone-off"></svg></button>
+            <a href="/alarm" title="Tắt đèn">x</a><button role="switch" aria-label="Guard room lights"></button>"""
+        // Nút có sẵn cả lúc đèn tắt thì chỉ còn nhận được theo chữ hoặc icon
+        assertEquals(named + listOf("lucide-volume-x", "lucide-megaphone-off", "x Tắt đèn", "Guard room lights"),
+            alarmControls(markup, controlNames(markup)))
+    }
+
+    @Test
+    fun controlsAddedWhileTheLightIsOnAreFound() {
+        fun page(bell: String, rows: String) = """<header><button title="Event Violations">$bell</button></header>
+            <button><svg><path d="M1 1h2"></path></svg></button><input type="checkbox" class="row">$rows"""
+        val usual = controlNames(page("", """<button aria-label="Select EVT-20261225-A1">EVT-20261225-A1</button><button>1</button>"""))
+        val row = """<button>TCEVT den 1 20261226 Critical 21:14:30</button><button aria-label="Select EVT-20261226-B7">EVT-20261226-B7</button>
+            <input type="checkbox" class="row"><button title="Resolved"></button><button>2</button><a href="/events">View All Events</a>"""
+        assertEquals(emptyList<String>(), alarmControls(page("12", row), usual))
+        val added = """<button>Turn off warning</button><button>Tắt âm</button><button><svg><path d="M9 9h9"></path></svg></button>
+            <button class="off"></button><button>Turn off alarm of TCEVT den 1 20261226</button>"""
+        assertEquals(listOf("Turn off warning", "Tắt âm", "nút không tên M9 9h9", "nút không tên off", "Turn off alarm of TCEVT den 1 20261226"),
+            alarmControls(page("99+", row + added), usual))
+    }
+
+    private fun controlNames(html: String): Set<String> {
+        var names = emptySet<String>()
+        withEventMarkup(html) { page -> names = EventsPage(page).controls().map { it.name }.toSet() }
+        return names
+    }
+
+    private fun alarmControls(html: String, usual: Set<String>): List<String> {
+        var found = emptyList<String>()
+        withEventMarkup(html) { found = EventsPage(it).alarmControls(usual, "TCEVT den 1 20261226") }
+        return found
+    }
+
+    @Test
+    fun saveReportIgnoresTheTextOfTheEarlierSave() {
+        // Chữ báo của lần lưu trước tắt sau [hide] ms. Nút Play hiện chữ của lần lưu này trong 300 ms.
+        fun report(earlier: String, hide: Int, now: String, limit: Int = 1_500): Pair<Boolean?, Boolean?> {
+            var result: Pair<Boolean?, Boolean?>? = null
+            withEventMarkup("""<p>$earlier</p><script>
+                setTimeout(() => document.querySelector('p').remove(), $hide);
+                const save = () => {
+                    document.body.insertAdjacentHTML('beforeend', '<div>$now</div>');
+                    setTimeout(() => document.querySelector('div').remove(), 300);
+                };</script>""") { page ->
+                result = EventDetailPage(page).observeSave(limit, "Cannot save") { page.evaluate("save()") }.let { it.succeeded to it.failed }
+            }
+            return checkNotNull(result)
         }
+        assertEquals(false to true, report("Note saved", 700, "Cannot save"))
+        assertEquals(true to false, report("Cannot save", 700, "Note saved"))
+        assertEquals(null to true, report("Note saved", 60_000, "Cannot save", 500))
+        assertEquals(false to null, report("Cannot save", 60_000, "Working", 500))
     }
 
     @Test
@@ -67,7 +119,11 @@ class EventMarkupTest {
         withEventMarkup("""<button title="Download clip"></button><p>AI Confidence</p>""") {
             assertTrue(EventDetailPage(it).downloadControlVisible() && EventDetailPage(it).confidenceVisible())
         }
-        withEventMarkup("""<a href="/clip.mp4" download>Clip</a>""") { assertTrue(EventDetailPage(it).downloadControlVisible()) }
+        listOf(
+            """<a href="/clip.mp4" download>Clip</a>""",
+            """<button><svg class="lucide lucide-download" width="16" height="16"></svg></button>""",
+            """<a href="/clip.mp4"><svg class="lucide lucide-download" width="16" height="16"></svg></a>""",
+        ).forEach { html -> withEventMarkup(html) { assertTrue(EventDetailPage(it).downloadControlVisible(), html) } }
     }
 
     @Test

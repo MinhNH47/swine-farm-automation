@@ -262,7 +262,8 @@ class EventDetailTest : EventsTestSupport() {
         openList(2)
         expectRows(2, seed)
         val rate = events.falsePositiveRate(false)
-        val expected = closedToday(2).plus(resolved = 1, falsePositive = 0)
+        val before = closedToday(2)
+        val expected = before.plus(resolved = 1, falsePositive = 0)
         val originalDocument = events.documentIdentity()
         val id = requiredValue(events.rowId(seed.marker), "Bước 2: mã fixture")
         val second = EventDetailPage(openNewTab())
@@ -287,8 +288,10 @@ class EventDetailTest : EventsTestSupport() {
             "Bước 7: trong 5 giây dòng thành Resolved và box từ $rate thành ${expected.rate}, " +
                 "đang là ${events.status(seed.marker)} và ${events.falsePositiveRate(false)}"
         }
+        rateMoves(7, before, expected)
         assertEquals(originalDocument, events.documentIdentity(), "Bước 7: không tải lại tab")
         assertEquals(RESOLVED, EventResponseSpec.status(byId(8, id)), "Bước 8: trạng thái trong API")
+        finishWithBlockers()
     }
 
     @Test
@@ -425,22 +428,16 @@ class EventDetailTest : EventsTestSupport() {
 
     /** Request lưu do [save] gửi phải bị chặn. Web báo [error] trong 5 giây và không báo thành công lần nào. */
     private fun failSave(step: Int, error: String?, save: () -> Unit) {
-        // Chữ báo của lần lưu trước còn hiện thì không biết web có báo cho lần này không
-        val distinct = error == null || detail.waitUntil(BOX_LIMIT) { !detail.hasText(error) }
-        clearNetwork()
-        save()
-        var succeeded = false
-        var reported = false
-        detail.waitUntil(BOX_LIMIT) {
-            succeeded = succeeded || detail.successVisible()
-            reported = reported || error != null && detail.hasText(error)
-            false
+        val (succeeded, failed) = detail.observeSave(BOX_LIMIT, error) {
+            clearNetwork()
+            save()
         }
         assertTrue(apiCalls().any { it.status == -1 && it.method != "GET" && it.path.startsWith("/api/events/") },
             "Bước $step: web gửi request lưu và request bị chặn")
-        assertFalse(succeeded, "Bước $step: web không báo thành công")
-        if (!distinct) block("Bước $step chưa phân biệt được chữ báo lỗi vì chữ của lần lưu trước vẫn hiện")
-        else if (error != null) assertTrue(reported, "Bước $step: web báo $error")
+        if (succeeded == null) block("Bước $step chưa biết web có báo thành công không vì chữ báo thành công của lần lưu trước vẫn hiện")
+        else assertFalse(succeeded, "Bước $step: web không báo thành công")
+        if (failed == null) block("Bước $step chưa phân biệt được chữ báo lỗi vì chữ của lần lưu trước vẫn hiện")
+        else if (error != null) assertTrue(failed, "Bước $step: web báo $error")
     }
 
     private fun assertKeptEvidence(id: String, files: EventEvidenceClient, image: String, video: String) {

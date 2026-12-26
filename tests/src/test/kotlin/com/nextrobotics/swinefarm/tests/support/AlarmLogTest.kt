@@ -73,8 +73,32 @@ class AlarmLogTest {
         fun until(light: String) = log("khong-bat", light).lightUntil(handled)
         assertNull(until("21:14:33 -> 21:15:48"))
         assertEquals("tắt trước đó 8 giây", until("21:14:33 -> 21:15:40"))
+        assertEquals("tắt trước đó 1 giây", until("21:14:33 -> 21:15:47"))
         assertEquals("vẫn sáng", until("21:14:33 -> van-bat"))
         assertEquals("sáng 2 lượt", until("21:14:33 -> 21:15:00, 21:15:10 -> 21:15:50"))
+    }
+
+    @Test
+    fun lightThatGoesOffTooLateIsReported() {
+        val handled = at("21:15:40")
+        fun until(off: String) = log("khong-bat", "21:14:33 -> $off").lightUntil(handled)
+        assertNull(until("21:15:50"))
+        assertEquals("tắt sau 11 giây", until("21:15:51"))
+        assertEquals("tắt sau 500 giây", until("21:24:00"))
+    }
+
+    @Test
+    fun tenthsCountForTheSirenLengthOnly() {
+        fun turn(siren: String) = log(siren, "khong-bat")
+        assertEquals("phát 5.9 giây", turn("21:14:32.0 -> 21:14:37.9").sirenOnce())
+        assertEquals("phát 2.1 giây", turn("21:14:32.9 -> 21:14:35.0").sirenOnce())
+        assertNull(turn("21:14:32.4 -> 21:14:37.4").sirenOnce())
+        // Giờ publish chỉ có tới giây nên loa phát ở 35.4 vẫn trong 5 giây
+        val late = turn("21:14:35.4 -> 21:14:39.0")
+        assertNull(late.sirenStart(published))
+        assertEquals("bật sau 6 giây", turn("21:14:36.1 -> 21:14:39.5").sirenStart(published))
+        assertTrue(late.siren.single().covers(at("21:14:35")))
+        assertNull(AlarmLog.parse("loa = 21:14:32,4 -> 21:14:36,5\nden = khong-bat", day, now))
     }
 
     @Test

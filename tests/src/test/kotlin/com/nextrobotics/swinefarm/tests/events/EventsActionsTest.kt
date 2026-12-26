@@ -37,13 +37,14 @@ class EventsActionsTest : EventsTestSupport() {
         val resolveStarted = System.nanoTime()
         changeRow(5, a, RESOLVED)
         assertHolds(5, "box 1", n, resolveStarted) { boxNumbers()?.first() }
-        val rate = events.summaryValues().last()
         val closed = closedToday(6)
+        val expected = closed.plus(resolved = 0, falsePositive = 1)
         val falseStarted = System.nanoTime()
         changeRow(6, b, FALSE_POSITIVE)
-        if (rateMoves(6, closed, closed.plus(resolved = 0, falsePositive = 1))) {
-            awaitMetrics(6, falseStarted) { boxNumbers(it) != null && it.last() != rate }
-        }
+        val updated = observeWithin(events, falseStarted, BOX_LIMIT) { events.falsePositiveRate(false) == expected.rate }
+        requireSameDay(6)
+        assertTrue(updated, "Bước 6: box là ${expected.rate} trong 5 giây, đang là ${events.falsePositiveRate(false)}")
+        rateMoves(6, closed, expected)
         assertHolds(6, "box 1", n, falseStarted) { boxNumbers()?.first() }
         assertEquals(total, count(6).total, "Bước 6: tổng danh sách không đổi")
         assertEventStatus(7, a, RESOLVED)

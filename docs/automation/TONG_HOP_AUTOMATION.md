@@ -84,7 +84,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCNAV · Điều hướng | `TCNAV_001–019` | 19 | `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCLANG · Ngôn ngữ | `TCLANG_001–021` | 21 | [Đối chiếu sheet 25/12](handoff/TCLANG_TC25.md) trên fix/tclang-tc25, code `7f71036`, `d7089fc`, `13e9d49`, `992e25d`, dry-run 21 mã, review lượt 3 `5276b55` Đạt, tích hợp 25/12/2026 · `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
 | TCDASH · Dashboard | `TCDASH_001–041` | 41 | `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
-| TCEVT · AI Events | `TCEVT_001–038` | 38 | `sua/tcevt-tc2138` · [Bàn giao](handoff/TCEVT_TC2138.md) · code `428fbeb`, 5 ca manual, chờ review, chưa chạy trên web. Bản 001–034 cũ `82930b5` đã tích hợp ở `c538d4f` | Chưa |
+| TCEVT · AI Events | `TCEVT_001–038` | 38 | `sua/tcevt-tc2138` · [Bàn giao](handoff/TCEVT_TC2138.md) · code `b4e1d03`, 5 ca manual, chờ review lượt 2, chưa chạy trên web. Bản 001–034 cũ `82930b5` đã tích hợp ở `c538d4f` | Chưa |
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–017` | 17 | `fix/tcwall-complete23` · code `7aa896d` · [review](handoff/REVIEW_WALL_COMPLETE23.md) Đạt lượt 3 `5dad464`. Bản 13 ca trước đó `3990df2`, review `38fd92a` | Có |
 | TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Có |

@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.pages.face
 
+import com.microsoft.playwright.Locator
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,3 +31,32 @@ data class Zone(val x: Double, val y: Double, val w: Double, val h: Double) {
 }
 
 data class Point(val x: Double, val y: Double)
+
+/** Vùng nhiều cạnh đang vẽ: [corners] tính theo tỉ lệ 0–1 của khung vẽ [frame], để so được giữa hai lần mở hộp hoặc hai hộp có kích thước khác nhau. */
+data class DrawnZone(val frame: Zone, val corners: List<Point>) {
+    fun onScreen(corner: Point) = Point(frame.x + frame.w * corner.x, frame.y + frame.h * corner.y)
+
+    fun withCorner(from: Point, to: Point) = copy(corners = corners.map { if (it == from) to else it })
+
+    /** true khi hai vùng có cùng số đỉnh và mỗi đỉnh có một đỉnh cách nó không quá [pixels], tính trên khung của vùng này. */
+    fun matches(other: DrawnZone, pixels: Double): Boolean {
+        fun near(a: Point, b: Point) = hypot((a.x - b.x) * frame.w, (a.y - b.y) * frame.h) <= pixels
+        return corners.size == other.corners.size && corners.all { a -> other.corners.any { near(a, it) } } &&
+            other.corners.all { b -> corners.any { near(it, b) } }
+    }
+}
+
+/** null khi khung vẽ chưa có kích thước hoặc vùng chưa đủ 3 đỉnh. */
+internal fun Locator.drawnZone(): DrawnZone? {
+    val values = (evaluate(DRAWN_ZONE) as? List<*>)?.map { (it as Number).toDouble() } ?: return null
+    return DrawnZone(Zone.from(values.take(4)), values.drop(4).chunked(2) { Point(it[0], it[1]) })
+}
+
+private const val DRAWN_ZONE = """polygon => {
+    const frame = polygon.ownerSVGElement.getBoundingClientRect(), matrix = polygon.getScreenCTM();
+    if (!matrix || !frame.width || !frame.height || polygon.points.numberOfItems < 3) return null;
+    return [frame.x, frame.y, frame.width, frame.height].concat([...polygon.points].flatMap(point => {
+        const p = point.matrixTransform(matrix);
+        return [(p.x - frame.x) / frame.width, (p.y - frame.y) / frame.height];
+    }));
+}"""

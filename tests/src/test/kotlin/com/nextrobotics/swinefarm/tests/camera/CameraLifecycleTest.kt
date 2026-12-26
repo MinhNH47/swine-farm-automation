@@ -477,8 +477,6 @@ class CameraLifecycleTest : CameraFlowSupport() {
         return camera
     }
 
-    private fun cameraList() = CameraApiClient(browserToken()).use { it.list() }
-
     private fun currentCameras(): List<ManagementCamera>? = readForRestore(::cameraList)?.let(CameraListSpec::managementCameras)
 
     private fun openPermissionRow(id: String, step: Int) {

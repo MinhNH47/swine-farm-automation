@@ -12,9 +12,11 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
 import com.nextrobotics.swinefarm.pages.common.CompatibilityPage
+import com.nextrobotics.swinefarm.pages.face.DrawnZone
 import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage
+import com.nextrobotics.swinefarm.tests.support.settled
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,9 +25,9 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
-import kotlin.math.hypot
 
 /** Một camera chạy hai dịch vụ AI, nhiều camera chung một dịch vụ. Ca này chạy phiên đếm, sửa vùng PPE, dừng và bật pipeline thật rồi trả lại. */
 @Tag("TCCAM")
@@ -50,6 +52,8 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         val timeField = EnvConfig.optional(PPE_LOG_TIME) ?: blocked(1, "cần dev cung cấp $PPE_LOG_TIME để đọc nhật ký PPE")
         val camera = fixture(TWO_SERVICES, 1, PPE, PIG_COUNTING)
         val countingZone = countingZone(openPig(camera, 1), 1)
+        val ppeZone = readZone(openPpeZone(camera, 1), 1)
+        if (ppeZone.matches(countingZone, TOLERANCE)) blocked(1, "$TWO_SERVICES cần có vùng đếm heo và vùng PPE khác nhau")
         val pig = openPig(camera, 1)
         startPpe(camera)
         val batch = "TCCAM$runId"
@@ -70,8 +74,8 @@ class CameraTwoServicesTest : CameraFlowSupport() {
             },
         )
         endSession(pig, camera, batch, 2)
-        movePpeCorner(camera)
-        assertEquals(countingZone, countingZone(openPig(camera, 2), 2), "Bước 2: vùng đếm heo giữ nguyên sau khi sửa vùng PPE")
+        movePpeCorner(camera, ppeZone)
+        assertTrue(countingZone.matches(countingZone(openPig(camera, 2), 2), TOLERANCE), "Bước 2: vùng đếm heo giữ nguyên sau khi sửa vùng PPE")
     }
 
     private fun openPig(camera: Fixture, step: Int): PigCountingPage {
@@ -90,16 +94,16 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         return pig
     }
 
-    /** Các đỉnh vùng đếm heo đọc ở hộp vùng đếm. */
-    private fun countingZone(pig: PigCountingPage, step: Int): String {
+    /** Vùng đếm heo đọc ở hộp vùng đếm. */
+    private fun countingZone(pig: PigCountingPage, step: Int): DrawnZone {
         if (pig.visible(PigCountingPage.RUNNING)) blocked(step, "$TWO_SERVICES đang có phiên đếm")
         pig.press(COUNTING_ZONE)
         assertTrue(pig.waitUntil { pig.dialogOpen() }, "Bước $step: hộp vùng đếm heo mở")
-        val vertices = pig.vertices()
-        assertNotNull(vertices, "Bước $step: camera đã có vùng đếm heo")
+        val zone = pig.settled(ZONE_STILL, OPEN_LIMIT, pig::dialogPhotoLoaded, pig::drawnZone)
+        assertNotNull(zone, "Bước $step: ảnh và vùng đếm heo trong hộp tải xong, đứng yên")
         pig.press(CLOSE)
         assertTrue(pig.waitUntil { !pig.dialogOpen() }, "Bước $step: hộp vùng đếm heo đóng")
-        return vertices
+        return zone
     }
 
     private fun startPpe(camera: Fixture) {
@@ -110,10 +114,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         val target = pipelineTarget(camera.record, PPE, 1)
         val stopped = requireConfig(STOPPED_LABEL)
         onTeardown("pipeline PPE của $TWO_SERVICES") {
-            if (records(2).state(camera.id, PPE) != STOPPED) {
-                openRow(camera, 2)
-                command(management, target, PipelineAction.STOP, 10_000, RUNNING_LABEL, stopped, 2)
-            }
+            restorePipeline(management, target, STOPPED, stopped, 2, ::cameraList) { openRow(camera, 2) }
         }
         command(management, target, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 1)
     }
@@ -123,9 +124,10 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         pig.fill(PigCountingPage.EXPECTED, "50")
         pig.choose(PigCountingPage.DIRECTION, PigCountingPage.INBOUND)
         assertTrue(pig.waitUntil { pig.enabled(PigCountingPage.START) }, "Bước 1: nút Start bật khi đã nhập đủ")
-        onTeardown("phiên đếm của ca này") {
-            if (sessionRunning(batch, 2)) endSession(openPig(camera, 2), camera, batch, 2)
+        onTeardown(sessionOf(batch)) {
+            putBack(management, sessionOf(batch), STOPPED, OPEN_LIMIT, 2, { sessionState(batch) }) { endSession(openPig(camera, 2), camera, batch, 2) }
         }
+        sending(sessionOf(batch), RUNNING, OPEN_LIMIT)
         pig.press(PigCountingPage.START)
         assertTrue(pig.waitUntil { pig.visible(PigCountingPage.RUNNING) && sessionRunning(batch, 1) }, "Bước 1: phiên đếm heo chạy")
         assertTrue(pig.waitUntil(30_000) { bothRunning(camera, batch) }, "Bước 1: hai dịch vụ cùng ở trạng thái đang chạy")
@@ -139,9 +141,16 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         assertTrue(pig.waitUntil { pig.dialogOpen() } && pig.dialogText().let { batch in it && camera.id in it }, "Bước $step: hộp Reset của đúng phiên")
         pig.typeCode(batch)
         assertTrue(pig.waitUntil { pig.canConfirm() }, "Bước $step: nút xác nhận bật khi gõ đúng mã lô")
+        sending(sessionOf(batch), STOPPED, OPEN_LIMIT)
         pig.accept()
         assertTrue(pig.waitUntil { !pig.dialogOpen() && !sessionRunning(batch, step) }, "Bước $step: phiên đếm đã dừng")
     }
+
+    private fun sessionOf(batch: String) = "phiên đếm $batch"
+
+    /** null khi chưa đọc được API. */
+    private fun sessionState(batch: String): String? = readForRestore { PigCountingApiClient(tokenOf()).use { it.sessions(0) } }
+        ?.let { PigCountingSpec.batchSessions(it, batch) }?.let { list -> if (list.any { it.stopped == false }) RUNNING else STOPPED }
 
     private fun sessionRunning(batch: String, step: Int): Boolean {
         val result = PigCountingApiClient(tokenOf()).use { it.sessions(0) }
@@ -162,44 +171,60 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         return (CameraActivitySpec.times(result, timeField) ?: blocked(1, "$PPE_LOG_TIME không đọc được thời điểm trong nhật ký PPE")).maxOrNull()
     }
 
-    /** Kéo đỉnh trái nhất của vùng PPE sang phải rồi lưu; cuối ca kéo về chỗ cũ. */
-    private fun movePpeCorner(camera: Fixture) {
-        val before = corners(openPpeZone(camera))
-        val corner = before.minBy(Point::x)
-        val moved = Point(corner.x + CORNER_SHIFT, corner.y)
-        onTeardown("vùng PPE của $TWO_SERVICES") {
-            if (!samePoints(before, corners(openPpeZone(camera)))) {
-                assertTrue(samePoints(before, dragCorner(camera, moved, corner)), "Bước 2: vùng PPE về vị trí ban đầu")
+    /**
+     * Kéo đỉnh trái nhất của vùng PPE sang phải rồi lưu, cuối ca kéo về chỗ cũ. [before] đọc ở bước 1; đọc lại mà khác thì không sửa,
+     * vì không biết chắc vùng cũ thì bước trả lại có thể ghi vùng sai lên camera thật.
+     */
+    private fun movePpeCorner(camera: Fixture, before: DrawnZone) {
+        if (!readZone(openPpeZone(camera, 2), 2).matches(before, TOLERANCE)) blocked(2, "hai lần đọc vùng PPE của $TWO_SERVICES ra khác nhau, không sửa vùng")
+        val corner = before.corners.minBy(Point::x)
+        val after = before.withCorner(corner, Point(corner.x + CORNER_SHIFT / before.frame.w, corner.y))
+        log.info("Vùng PPE ban đầu của {}, theo tỉ lệ khung vẽ: {}", TWO_SERVICES, before.corners)
+        fun saved(): String = readZone(openPpeZone(camera, 2), 2).let { zone ->
+            when {
+                zone.matches(before, TOLERANCE) -> OLD_ZONE
+                zone.matches(after, TOLERANCE) -> MOVED_ZONE
+                else -> "vùng lạ"
             }
         }
-        assertTrue(dragCorner(camera, corner, moved).any { distance(it, moved) <= TOLERANCE }, "Bước 2: vùng PPE mới đã lưu")
+        onTeardown("vùng PPE của $TWO_SERVICES") {
+            putBack(management, PPE_ZONE, OLD_ZONE, OPEN_LIMIT, 2, ::saved) { redraw(camera, after, before, OLD_ZONE) }
+        }
+        redraw(camera, before, after, MOVED_ZONE)
+        assertEquals(MOVED_ZONE, saved(), "Bước 2: vùng PPE mới đã lưu")
     }
 
-    /** Kéo đỉnh gần [from] nhất tới [to], lưu, rồi mở lại hộp ở tab mới để đọc vùng đã lưu. */
-    private fun dragCorner(camera: Fixture, from: Point, to: Point): List<Point> {
-        val editor = openPpeZone(camera)
-        editor.photo.drag(corners(editor).minBy { distance(it, from) }, to, touch = false) {}
+    /**
+     * Kéo một đỉnh để vùng [from] thành [to], là [state], rồi lưu. Hộp phải đang có đúng [from] và ngay trước khi lưu có đúng [to];
+     * lệch thì dừng, chưa ghi gì lên camera.
+     */
+    private fun redraw(camera: Fixture, from: DrawnZone, to: DrawnZone, state: String) {
+        val editor = openPpeZone(camera, 2)
+        val current = readZone(editor, 2)
+        assertTrue(current.matches(from, TOLERANCE), "Bước 2: vùng PPE trong hộp khác vùng đã đọc nên không lưu, cần xem lại vùng ban đầu ghi trong log")
+        editor.photo.drag(current.onScreen(from.corners.first { it !in to.corners }), current.onScreen(to.corners.first { it !in from.corners }), touch = false) {}
+        assertTrue(readZone(editor, 2).matches(to, TOLERANCE), "Bước 2: kéo một đỉnh thì chỉ đỉnh đó tới chỗ mới, chưa lưu")
+        sending(PPE_ZONE, state, OPEN_LIMIT)
         settle(editor, "/api/", editor::shape) { editor.click(ActiveZonePage.SAVE) }
-        return corners(openPpeZone(camera))
     }
 
-    private fun openPpeZone(camera: Fixture): ActiveZonePage {
+    /** Đọc khi ảnh đã tải xong và vùng đứng yên: ảnh tới sau làm khung đổi kích thước, tọa độ đọc trước đó sẽ sai. */
+    private fun readZone(editor: ActiveZonePage, step: Int): DrawnZone {
+        val zone = editor.settled(ZONE_STILL, OPEN_LIMIT, editor.photo::loaded, editor::drawnZone)
+        assertNotNull(zone, "Bước $step: ảnh và vùng PPE trong hộp tải xong, đứng yên")
+        return zone
+    }
+
+    private fun openPpeZone(camera: Fixture, step: Int): ActiveZonePage {
         openNewTab()
         val ppe = CompatibilityPage()
         ppe.navigate(PPE_PATH)
-        assertTrue(ppe.selectPpe(camera.zone, camera.label), "Bước 2: trang PPE Compliance có ${camera.key} trong danh sách camera Online")
+        assertTrue(ppe.selectPpe(camera.zone, camera.label), "Bước $step: trang PPE Compliance có ${camera.key} trong danh sách camera Online")
         ppe.press(PPE_ZONE)
-        return ActiveZonePage().also { editor ->
-            assertTrue(editor.waitUntil { editor.count() >= 3 }, "Bước 2: hộp vùng PPE mở và có vùng đã vẽ")
+        return ActiveZonePage(PPE_ZONE).also { editor ->
+            assertTrue(editor.waitUntil { editor.count() >= 3 }, "Bước $step: hộp vùng PPE mở và có vùng đã vẽ")
         }
     }
-
-    private fun corners(editor: ActiveZonePage): List<Point> = (0 until editor.count()).map(editor::center)
-
-    private fun distance(a: Point, b: Point): Double = hypot(a.x - b.x, a.y - b.y)
-
-    private fun samePoints(expected: List<Point>, actual: List<Point>): Boolean =
-        expected.size == actual.size && expected.all { point -> actual.any { distance(it, point) <= TOLERANCE } }
 
     // ── Bước 3 tới 5 ──────────────────────────────────────────────────────────
 
@@ -217,10 +242,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         openRow(first, 3)
         openRow(second, 3)
         onTeardown("pipeline PPE của $CAMERA_A") {
-            if (records(5).state(first.id, PPE) != RUNNING) {
-                openRow(first, 5)
-                command(management, targetA, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 5)
-            }
+            restorePipeline(management, targetA, RUNNING, stopped, 5, ::cameraList) { openRow(first, 5) }
         }
         command(management, targetA, PipelineAction.STOP, 10_000, RUNNING_LABEL, stopped, 3)
         assertKeepsProcessing(frames, targetB, 3)
@@ -256,9 +278,8 @@ class CameraTwoServicesTest : CameraFlowSupport() {
 
     private fun assertKeepsProcessing(frames: ApiCall?, target: PipelineTarget, step: Int) {
         if (frames != null) {
-            val before = frameTime(frames, step)
-            assertNotNull(before, "Bước $step: thời điểm xử lý khung hình của $CAMERA_B")
-            assertTrue(management.waitUntil { frameTime(frames, step)?.isAfter(before) == true }, "Bước $step: $CAMERA_B tự xử lý tiếp khung hình mới")
+            val progress = FrameProgress(FRAME_GAP, FRAME_ADVANCES)
+            assertTrue(pollApi(management, FRAME_LIMIT) { progress.observe(frameTime(frames, step)) }, "Bước $step: $CAMERA_B tự xử lý tiếp khung hình mới")
         }
         assertTrue(management.serviceHasStatus(target, RUNNING_LABEL), "Bước $step: pipeline của $CAMERA_B vẫn Running")
     }
@@ -299,5 +320,11 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         const val CHECK_SECONDS = 10L
         const val CORNER_SHIFT = 40.0
         const val TOLERANCE = 3.0
+        const val ZONE_STILL = 1_000L
+        const val OLD_ZONE = "vùng ban đầu"
+        const val MOVED_ZONE = "vùng đã sửa"
+        const val FRAME_ADVANCES = 2
+        const val FRAME_LIMIT = 20_000L
+        val FRAME_GAP: Duration = Duration.ofSeconds(3)
     }
 }

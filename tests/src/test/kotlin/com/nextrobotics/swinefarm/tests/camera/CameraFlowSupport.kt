@@ -53,6 +53,9 @@ abstract class CameraFlowSupport : CameraActionSupport() {
         return result
     }
 
+    /** Danh sách camera cho bước trả lại, dùng với `readForRestore` nên chưa kiểm mã trả về. */
+    protected fun cameraList(): ApiResult = CameraApiClient(browserToken()).use { it.list() }
+
     protected fun records(step: Int, login: LoginPage = admin): List<ManagementCamera> =
         CameraListSpec.managementCameras(cameraResult(step, login))
 

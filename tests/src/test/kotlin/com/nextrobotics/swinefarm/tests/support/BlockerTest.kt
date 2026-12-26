@@ -3,11 +3,13 @@ package com.nextrobotics.swinefarm.tests.support
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec.Group
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.LoginPage
+import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,6 +31,9 @@ abstract class BlockerTest : AppTest() {
 
     private val blockers = mutableListOf<String>()
     private val restores = ArrayDeque<Restore>()
+
+    /** Phiên System Admin riêng để trả dữ liệu, không phụ thuộc trang mà ca đang dừng. */
+    protected val restoreWindow: LoginPage by lazy { LoginPage(newSecondSession(Role.SYSTEM_ADMIN)).also { it.setViewport(1440, 900) } }
 
     /** So [actual] với biến [key] (các chữ cách nhau bằng `|`). Biến còn trống thì ghi blocker, TC kết thúc ở [finishWithBlockers]. */
     protected fun assertDevText(key: String, actual: List<String>, step: Int, what: String) {
@@ -124,20 +129,48 @@ abstract class BlockerTest : AppTest() {
             null
         }
 
-    protected fun permissionGroups(step: Int): List<Group> {
+    // ── Quyền nhóm ────────────────────────────────────────────────────────────
+
+    /** Đúng [size] giá trị do dev cung cấp trong [key], cách nhau bằng `|`; thiếu hoặc sai số lượng thì Blocked. */
+    protected fun devList(key: String, step: Int, size: Int): List<String> = devValues(key, step, size)
+
+    /** Giá trị của 11 chức năng trong [key]. */
+    internal fun permissionList(key: String, step: Int): Map<Permission, String> = PermissionMatrix.values(key, step)
+
+    /** Mọi quyền của 4 nhóm theo khóa API. */
+    protected fun permissionMatrices(step: Int): Map<String, Map<String, String>> {
         val response = UserApiClient(tokenOf(), apiOrigin).use { it.permissionGroups() }
         assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
-        val groups = PermissionGroupSpec.groups(response)
-        assertNotNull(groups, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
-        return groups
+        val matrices = PermissionGroupSpec.matrices(response)
+        assertNotNull(matrices, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
+        return matrices
     }
 
     /** Mọi nhóm phải ở quyền mặc định trước khi chạy; khác thì Blocked, không tự sửa. Trả quyền đang có. */
-    protected fun requireDefaultPermissions(): List<Group> {
-        val groups = permissionGroups(1)
-        val wrong = DefaultPermissions.mismatches(groups)
-        if (wrong.isNotEmpty()) blocked(1, "quyền nhóm khác mặc định: ${wrong.joinToString()}")
-        return groups
+    protected fun requireDefaultPermissions(): Map<String, Map<String, String>> = defaultPermissions(1)
+
+    private fun defaultPermissions(step: Int): Map<String, Map<String, String>> {
+        val defaults = PermissionMatrix.defaults(permissionList(PermissionMatrix.API_KEYS, step), devList(PermissionMatrix.API_LEVELS, step, PermissionGroupsPage.GROUPS_EN.size))
+        val current = permissionMatrices(step)
+        val wrong = PermissionMatrix.differences(defaults, current)
+        if (wrong.isNotEmpty()) blocked(step, "quyền nhóm khác mặc định: ${wrong.joinToString()}")
+        return current
+    }
+
+    /**
+     * Bộ đổi quyền nhóm trên [view]. Chỉ có khi đúng web QA, đã bật cờ cho phép và 4 nhóm đang ở mặc định, vì quyền áp cho mọi tài khoản của nhóm.
+     * [namesKey] là khóa chứa tên các dòng quyền ở ngôn ngữ mà [view] đang hiện.
+     */
+    internal fun permissionEditor(view: PermissionGroupsPage, step: Int, namesKey: String = PermissionMatrix.EN_NAMES): PermissionEditor {
+        qaOrigin()
+        if (!EnvConfig.boolean(PERMISSION_CHANGE, false)) blocked(step, "cần $PERMISSION_CHANGE=true: đổi quyền ảnh hưởng mọi tài khoản của nhóm")
+        val keys = permissionList(PermissionMatrix.API_KEYS, step)
+        return PermissionEditor(view, defaultPermissions(step), keys, { permissionList(namesKey, step) }, object : PermissionSession {
+            override fun read() = readForRestore { UserApiClient(tokenOf(), qaOrigin()).use { it.permissionGroups() } }?.let(PermissionGroupSpec::matrices)
+            override fun onTeardown(name: String, action: () -> Unit) = this@BlockerTest.onTeardown(name, action)
+            override fun restorePage() = restoreWindow
+            override fun openRestoreGroups() = openPermissionGroups(restoreWindow, "Trả lại")
+        })
     }
 
     /** Chờ bảng của [view] tải xong sau thao tác tìm, lọc: mọi request tới [apiPrefix] đã có response và [snapshot] giữ nguyên [STABLE] ms. */
@@ -163,6 +196,15 @@ abstract class BlockerTest : AppTest() {
     protected fun allAnswered(apiPrefix: String): Boolean =
         pendingRequests().none { it.path.startsWith(apiPrefix) }
 
+    /**
+     * Trang ở tab của [view] đã tải xong: request đã yên và mọi request `/api` có phản hồi. Gọi trước khi kết luận một nút bị khóa
+     * hoặc không có, vì trang đang chờ quyền cũng khóa nút.
+     */
+    protected fun assertPageSettled(view: BasePage, step: Int) {
+        waitForQuietNetwork(view)
+        assertTrue(view.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }, "Bước $step: request tải trang có phản hồi")
+    }
+
     /** Chờ request đang chạy từ lúc mở trang xong để không tính nhầm cho thao tác sắp kiểm. */
     protected fun waitForQuietNetwork(view: BasePage): Boolean = view.waitUntil {
         val previous = startedApiRequests().lastOrNull()
@@ -181,6 +223,7 @@ abstract class BlockerTest : AppTest() {
         const val OPEN_LIMIT = 10_000L
         val FAR_DATE: LocalDate = LocalDate.of(2027, 12, 31)
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        private const val PERMISSION_CHANGE = "SF_TCUSER_PERMISSION_CHANGE"
         private const val NETWORK_IDLE = 1_000L
         private const val NETWORK_WINDOW = 1_500L
         private const val RELOAD_WINDOW = 1_500L

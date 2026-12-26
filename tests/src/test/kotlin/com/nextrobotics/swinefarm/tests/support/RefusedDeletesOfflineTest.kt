@@ -24,6 +24,8 @@ class RefusedDeletesOfflineTest {
     private val lists = mutableMapOf(CAMERAS to CAMERA_LIST, USERS to USER_LIST, EVENTS to EVENT_LIST)
     private val details = mutableMapOf<String, String>()
     private val deleteStatus = mutableMapOf<String, Int>()
+    private val config = OfflineConfig()
+    private var listStatus = 200
     private lateinit var server: HttpServer
 
     @BeforeEach
@@ -36,21 +38,26 @@ class RefusedDeletesOfflineTest {
             val status = when {
                 exchange.requestMethod == "DELETE" -> deleteStatus[path] ?: 404
                 body == null -> 404
+                path in lists -> listStatus
                 else -> 200
             }
             val bytes = body.orEmpty().toByteArray()
-            exchange.sendResponseHeaders(status, if (status == 200 && bytes.isNotEmpty()) bytes.size.toLong() else -1)
-            if (status == 200 && bytes.isNotEmpty()) exchange.responseBody.write(bytes)
+            val hasBody = exchange.requestMethod == "GET" && bytes.isNotEmpty()
+            exchange.sendResponseHeaders(status, if (hasBody) bytes.size.toLong() else -1)
+            if (hasBody) exchange.responseBody.write(bytes)
             exchange.close()
         }
         server.start()
-        configure(DISPOSABLE to "true", CAMERA_PATH to "$CAMERAS/{id}", USER_PATH to "$USERS/{id}", CODES to "404|404")
+        config.set(
+            QA_ORIGIN to origin(), WEB_URL to origin(),
+            DISPOSABLE to "true", CAMERA_PATH to "$CAMERAS/{id}", USER_PATH to "$USERS/{id}", CODES to "404|404",
+        )
     }
 
     @AfterEach
     fun stop() {
         server.stop(0)
-        listOf(DISPOSABLE, CAMERA_PATH, USER_PATH, CODES).forEach(System::clearProperty)
+        config.restore()
     }
 
     @Test
@@ -61,7 +68,7 @@ class RefusedDeletesOfflineTest {
 
     @Test
     fun oneRecordCanBeTriedWithSeveralTokens() {
-        configure(CODES to "403|403|403")
+        config.set(CODES to "403|403|403")
         deleteStatus["$CAMERAS/CAM-01"] = 403
         val target = camera().target
         run(*listOf("admin", "manager", "operator").map { DeleteRequest(it, "$it-token", target) }.toTypedArray())
@@ -71,13 +78,13 @@ class RefusedDeletesOfflineTest {
     @Test
     fun mistypedPathSendsNothing() {
         deleteStatus["$CAMERAS/CAM-01"] = 204
-        configure(CAMERA_PATH to "/api/camera/{id}")
+        config.set(CAMERA_PATH to "/api/camera/{id}")
         assertBlocked(CAMERA_PATH, camera(), user())
     }
 
     @Test
     fun swappedPathsSendNothing() {
-        configure(CAMERA_PATH to "$USERS/{id}", USER_PATH to "$CAMERAS/{id}")
+        config.set(CAMERA_PATH to "$USERS/{id}", USER_PATH to "$CAMERAS/{id}")
         assertBlocked("$CAMERA_PATH, $USER_PATH", camera(), user())
     }
 
@@ -86,14 +93,56 @@ class RefusedDeletesOfflineTest {
         lists[CAMERAS] = CAMERA_LIST.replace("CAM-01", "7")
         details["$CAMERAS/7"] = """{"id":"7","name":"Gate 1","serial":"SN-1","owner":{"id":7,"email":"a@farm.test"}}"""
         details["$USERS/7"] = """{"id":7,"email":"a@farm.test"}"""
-        configure(CAMERA_PATH to "$USERS/{id}", USER_PATH to "$CAMERAS/{id}")
+        config.set(CAMERA_PATH to "$USERS/{id}", USER_PATH to "$CAMERAS/{id}")
         assertBlocked("$CAMERA_PATH, $USER_PATH", camera(id = "7"), user())
     }
 
     @Test
     fun recordsThatOnlyMentionTheIdDoNotProveThePath() {
-        configure(CAMERA_PATH to "$EVENTS/{id}")
+        config.set(CAMERA_PATH to "$EVENTS/{id}")
         assertBlocked(CAMERA_PATH, camera(), user())
+    }
+
+    /** Event nhắc mã và tên camera ở cùng trường với API camera, nhưng trường `id` là mã của event. */
+    @Test
+    fun recordsWithAnotherIdDoNotProveThePath() {
+        lists[EVENTS] = """{"items":[{"id":"E9","cameraId":"C9","cameraName":"Cam 9"}],"total":1}"""
+        config.set(CAMERA_PATH to "$EVENTS/{id}")
+        fun request(known: String) = DeleteRequest("camera", "admin-token", DeleteTarget(CAMERA_PATH, "C9", ApiResult(200, known), listOf("Cam 9")))
+        assertBlocked(CAMERA_PATH, request("""[{"cameraId":"C9","name":"Cam 9"}]"""), user())
+        assertBlocked(CAMERA_PATH, request("""[{"id":31,"cameraId":"C9","name":"Cam 9"}]"""), user())
+    }
+
+    @Test
+    fun recordWithSeparateInternalIdIsStillRecognised() {
+        lists[CAMERAS] = """{"items":[{"id":31,"cameraId":"C9","name":"Cam 9"}],"total":1}"""
+        val known = ApiResult(200, lists.getValue(CAMERAS))
+        run(DeleteRequest("camera", "admin-token", DeleteTarget(CAMERA_PATH, "C9", known, listOf("Cam 9"))), user())
+        assertEquals(2, deletes().size)
+    }
+
+    @Test
+    fun twoKindsCannotShareOnePath() {
+        lists["/api/records"] = """[{"id":"CAM-01","name":"Gate 1","serial":"SN-1"},{"id":7,"email":"a@farm.test"}]"""
+        config.set(CAMERA_PATH to "/api/records/{id}", USER_PATH to "/api/records/{id}")
+        assertBlocked("$CAMERA_PATH, $USER_PATH", camera(), user())
+    }
+
+    @Test
+    fun errorAnswerWithTheRecordDoesNotProveThePath() {
+        listStatus = 500
+        assertBlocked(CAMERA_PATH, camera(), user())
+    }
+
+    @Test
+    fun onlyTheConfirmedServerReceivesDeletes() {
+        val other = origin(port = server.address.port + 1)
+        listOf(QA_ORIGIN, WEB_URL).forEach { key ->
+            config.set(key to other)
+            assertBlocked(key, camera(), user())
+            assertEquals(0, calls.size, "$key: chưa gọi API")
+            config.set(key to origin())
+        }
     }
 
     @Test
@@ -119,16 +168,16 @@ class RefusedDeletesOfflineTest {
     @Test
     fun missingConfigurationSendsNothing() {
         fun blocked(key: String, value: String?) {
-            configure(key to value)
+            config.set(key to value)
             assertBlocked(key, camera(), user())
             assertEquals(0, calls.size, "$key: chưa gọi API")
         }
         blocked(CODES, null)
         listOf("404", "404|404|404", "404|200", "404|500", "404|", "404,404").forEach { blocked(CODES, it) }
-        configure(CODES to "404|405")
+        config.set(CODES to "404|405")
         blocked(DISPOSABLE, "false")
         blocked(DISPOSABLE, null)
-        configure(DISPOSABLE to "true")
+        config.set(DISPOSABLE to "true")
         blocked(USER_PATH, null)
         listOf(USERS, "/api/{id}", "$USERS/{id}?all=1").forEach { blocked(USER_PATH, it) }
     }
@@ -150,16 +199,18 @@ class RefusedDeletesOfflineTest {
 
     @Test
     fun refusalCodeMustMatchTheConfirmedOne() {
-        configure(CODES to "404|403")
+        config.set(CODES to "404|403")
         assertThrows(AssertionError::class.java) { run(camera(), user()) }
         assertEquals(2, deletes().size)
     }
 
     private fun run(vararg requests: DeleteRequest) {
-        val origin = URI("http", null, server.address.address.hostAddress, server.address.port, null, null, null).toString()
         val expected = RefusedDeletes.expectedCodes(3, CODES, requests.size)
-        RefusedDeletes.prepare(3, origin, DISPOSABLE, "read-token", requests.toList(), expected).sendAll()
+        RefusedDeletes.prepare(3, origin(), DISPOSABLE, "read-token", requests.toList(), expected).sendAll()
     }
+
+    private fun origin(port: Int = server.address.port): String =
+        URI("http", null, server.address.address.hostAddress, port, null, null, null).toString()
 
     private fun assertBlocked(key: String, vararg requests: DeleteRequest) {
         val stopped = assertThrows(TestAbortedException::class.java) { run(*requests) }
@@ -176,11 +227,9 @@ class RefusedDeletesOfflineTest {
 
     private fun user() = DeleteRequest("tài khoản", "admin-token", DeleteTarget(USER_PATH, "7", ApiResult(200, USER_LIST), listOf("a@farm.test")))
 
-    private fun configure(vararg values: Pair<String, String?>) = values.forEach { (key, value) ->
-        if (value == null) System.clearProperty(key) else System.setProperty(key, value)
-    }
-
     private companion object {
+        const val QA_ORIGIN = "SF_CAM_QA_ORIGIN"
+        const val WEB_URL = "SF_URL"
         const val DISPOSABLE = "OFFLINE_DELETE_DISPOSABLE"
         const val CAMERA_PATH = "OFFLINE_DELETE_CAMERA_PATH"
         const val USER_PATH = "OFFLINE_DELETE_USER_PATH"

@@ -1,5 +1,7 @@
 # Review TCNAV_TC2138
-Commit: 529f419 (nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
+Lượt 2: 3ee0efc · Ngày: 26/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline, xem [Lượt 2](#lượt-2)
+
+Lượt 1: 529f419 (nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
 Đọc diff và Testcases trước, đọc bàn giao sau. TC lấy từ `tc/TCNAV.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA. Hai lỗi phải sửa đều ở TCNAV_013: ca có thể Pass khi API vẫn cho xóa, và có thể gửi đủ 5 lệnh DELETE rồi mới báo thiếu cấu hình. 14 ca còn lại không có lỗi mức Cao hoặc Trung bình.
 
@@ -97,3 +99,115 @@ Không có, vì chưa chạy trên web. Bàn giao nêu ba điểm web có khả 
 1. Phiên viết TCNAV sửa R1, R2, thêm bài offline. Nên sửa luôn R3 vì cùng một chỗ.
 2. R4, R5 sửa cùng lượt hoặc ghi lý do để lại.
 3. Review lượt 2 trên commit mới. Chưa chạy TCNAV_013 trên web trước khi R1, R2 xong.
+
+## Lượt 2
+
+Commit: 3ee0efc (`0a82a2a`, `bc164f5`, `3b75e40`, `3ee0efc`) · Ngày: 26/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline
+
+R1 tới R5 đã hết. Còn 4 lỗi mức Thấp, không chặn việc gộp. Nên sửa R6, R7, R8 trước khi TCCAM_013, 016, 017 và TCROLE_002 dùng `RefusedDeletes`, vì ba lỗi này nằm ở phần gửi lệnh xóa. Vẫn chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+### Kết quả chạy lượt 2
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 18 lớp offline, `--rerun` | 87/87 Pass, 0 Skip |
+| Dry-run TCNAV | 15 ca, 15 mã, không trùng |
+| Dry-run toàn dự án | 555 bài, 468 TC_ID, không trùng mã |
+| `git diff --check` trên `529f419..3ee0efc` và `6f9678d..3ee0efc` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+### Lỗi lượt 1
+
+Đã tái hiện trên bản clone tạm, server giả ở `127.0.0.1`, tài khoản giả. Chạy `checkDeleteRequests` tới trước bước đọc giao diện, rồi chạy riêng chuỗi `target`, `prepare`, `sendAll` của ca.
+
+| Mã | Tình huống | DELETE đã gửi | Kết quả | Đánh giá |
+| --- | --- | --- | --- | --- |
+| R1 | Gõ sai đường dẫn camera, đường dẫn thật trả 204 | 0 | Blocked, nêu đúng khóa | Hết |
+| R1 | Đảo đường dẫn camera và tài khoản, cả hai trả 204 | 0 | Blocked, nêu đúng hai khóa | Hết |
+| R1 | Camera trỏ sang `/api/events/{id}`, API camera có trường `id` | 0 | Blocked | Hết |
+| R2 | Thiếu `SF_TCNAV_DELETE_STATUS`, thiếu một mã, có mã 200 | 0 | Blocked, chưa gọi API | Hết |
+| R3 | Lệnh đầu trả 204, 307, 401, 500 hoặc đứt mạng | 1 | Fail, dừng ngay | Hết |
+| R3 | Lệnh thứ ba trả 500 | 3 | Fail, dừng ngay | Hết |
+| R4 | Chỉ có "TÁC ĐỘNG", "Tác động:", "Đang chạy" | | Không được tính là câu hậu quả | Hết |
+| R5 | `RecordPath` dùng chung cho hai client | | `UserApiClient` giữ thông báo và mẫu cũ, `SecurityHelperOfflineTest` Pass | Hết |
+
+Các điều kiện cũ vẫn chặn đủ, 0 lệnh: thiếu hoặc tắt cờ bỏ được, thiếu máy QA, máy QA khác `SF_URL`, mã không có trong API, camera dùng chung.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R6 | Thấp | Logic | `RefusedDeletes.kt:75-80`, `RecordIdentity.kt:22-25`, `NavigationDeleteTest.kt:218` | Danh sách loại khác vẫn được nhận là bằng chứng khi dòng của nó có cùng trường chứa mã và cùng giá trị riêng. Phép kiểm 5 đường dẫn khác nhau đã bị bỏ. Camera thiếu IP thì giá trị riêng chỉ còn tên mà test không báo. Xếp Thấp vì cần đủ bốn điều kiện: khóa camera trỏ nhầm sang event, API camera chỉ trả `cameraId` không trả `id`, camera không có IP, event có tên camera ở cấp ngoài cùng | Camera `{"cameraId":"C9","name":"Cam 9"}`, event `{"id":"E9","cameraId":"C9","cameraName":"Cam 9"}`, khóa camera là `/api/events/{id}`: gửi 5 lệnh, bước 3 Pass. Thêm IP cho camera thì Blocked | Trong `prepare`, Blocked khi hai khóa khác nhau có cùng đường dẫn. Trong `matches`, loại dòng có trường `id` khác mã đang tìm. Camera thiếu tên hoặc IP thì Blocked |
+| R7 | Thấp | Logic | `NavigationDeleteTest.kt:241-265` | `faceTarget` lấy trang đầu tiên có đúng một dòng chứa mã ở bất kỳ trường nào. Bản trước tìm trên mọi trang rồi mới yêu cầu duy nhất. Mã trùng giá trị trường khác thì ca đọc nhầm hồ sơ ở bước 4, hồ sơ bị gửi lệnh xóa không được kiểm | Mã 7 ở trang 2, trang 1 có một hồ sơ mang cổng 7: ca lấy hồ sơ của trang 1, gửi lệnh vào `/7`, bước 3 Pass | Ưu tiên dòng có trường `id` bằng mã. Không có trường `id` thì yêu cầu duy nhất trên mọi trang |
+| R8 | Thấp | Luồng | `RefusedDeletes.kt:56-72` | `prepare` nhận `origin` bất kỳ. Chú thích của lớp ghi mọi điều kiện được kiểm trong `prepare`, nhưng máy QA chỉ được kiểm khi nơi gọi lấy từ `qaOrigin()`. TCNAV_013 đang gọi đúng. Ca mới truyền nhầm thì token và lệnh DELETE sang máy khác | Gọi `prepare` với địa chỉ của server giả thứ hai: 4 lệnh DELETE tới server đó | Trong `prepare`, Blocked khi `origin` khác `SF_CAM_QA_ORIGIN` hoặc `SF_URL`. Bài offline đặt hai khóa này theo server giả |
+| R9 | Thấp | Tài liệu | `TCNAV_TC2138.md:75` | Bàn giao ghi `SF_TCFACE_PROFILE_FIELDS` là tên trường User ID. Code nay cần đủ 11 tên trường, thiếu thì cả bước 3 Blocked | Khai một tên trường: Blocked "cần 11 tên trường" | Ghi rõ đủ 11 tên theo thứ tự trong `.env.example` |
+
+### `RefusedDeletes` khi module khác dùng
+
+**Đường gửi DELETE.** `sendAll` chỉ gọi được từ kết quả của `prepare`. Trong `prepare` không có đường nào bỏ qua cờ bỏ được, dạng đường dẫn, mã từ chối hay bước chứng minh. Còn hai chỗ hở là R6 và R8.
+
+**GET để chứng minh.** Chỉ gửi GET danh sách và GET một bản ghi, không đi theo chuyển hướng, không gửi body. Cách này chỉ an toàn khi API không ghi dữ liệu lúc nhận GET.
+
+**Lộ thông tin.** Đã tìm token và mật khẩu giả trong toàn bộ log và thông báo của lượt thử, kể cả khi đứt mạng: không có. Thông báo chỉ nêu tên khóa, loại bản ghi, mã HTTP, đường dẫn. Đường dẫn có mã bản ghi.
+
+**API hợp lệ mà vẫn Blocked.** Cả bốn trường hợp đều gửi 0 lệnh:
+
+| Trường hợp | Cách tránh |
+| --- | --- |
+| `known` lấy trước khi ca đổi tên camera, tên mới không khớp | TCCAM_017, TCROLE_002 đổi tên trước bước xóa. Gọi `prepare` trước khi đổi tên, tới bước xóa mới gọi `sendAll`, hoặc đọc lại `known` ngay trước `prepare` |
+| Danh sách phân trang không có bản ghi và API không có GET một bản ghi | Truyền `listQuery`, với camera là `limit=500` |
+| Chi tiết bọc trong `data` và lớp ngoài có trường `id` riêng | Hiếm. Gặp thì sửa `isDetailIn` để xét thêm lớp trong |
+| Event không có tiêu đề | Chọn event thử có tiêu đề |
+
+**Việc nơi gọi phải tự làm.** Lấy `origin` từ `qaOrigin()`, chặn camera dùng chung (`SHARED_CAMERAS`), và đặt lệnh trong `independently` hoặc có bước trả lại dữ liệu, vì `prepare` dừng ca ngay khi Blocked.
+
+**Bài offline.** Đã làm hỏng từng phần trên bản clone:
+
+| Phần làm hỏng | Kết quả |
+| --- | --- |
+| Bỏ bước chứng minh đường dẫn | 5 bài Fail |
+| Bỏ phần dừng khi gặp mã lạ | 1 bài Fail |
+| Bỏ kiểm cờ bỏ được | 1 bài Fail |
+| Bỏ kiểm số lượng mã từ chối | 1 bài Fail |
+| Bỏ so giá trị riêng | 1 bài Fail |
+| Bỏ so trường chứa mã | 1 bài Fail |
+| Bỏ so nhãn, hoặc hạ ngưỡng 5 tiếng xuống 2 | 1 bài Fail mỗi lần |
+| Bỏ điều kiện GET danh sách trả 200 | Vẫn Pass, chưa có bài giữ điều kiện này |
+
+### Ngưỡng 5 tiếng của câu hậu quả
+
+Chấp nhận được trong lúc chờ Q100. Theo TCEDG, hộp của dịch vụ AI chỉ có tiêu đề, tên container, câu cảnh báo, dòng hướng dẫn gõ tên và hai nút. Bốn loại chữ ngoài câu cảnh báo đều bị loại, nên với hộp này ca chỉ Pass khi có thêm một câu.
+
+| Khả năng | Ví dụ đã thử |
+| --- | --- |
+| Fail sai: câu dưới 5 tiếng | "Mất AI khoảng 30s." |
+| Fail sai: câu có tên container | "ai_camera_ppe sẽ dừng xử lý khoảng 30 giây." |
+| Pass sai: dòng ghép nhiều nhãn | "Dịch vụ AI · Đang chạy · 3 ngày" |
+| Pass sai: câu không nói về hậu quả | "Bạn có chắc muốn khởi động lại?" |
+
+Câu tiếng Anh trong TCEDG dài 11 từ, bản dịch đủ nghĩa khó ngắn hơn 5 tiếng. Khi Q100 có câu trả lời thì so nguyên văn và bỏ `isConsequence`.
+
+### Thay đổi ngoài R1 tới R5
+
+Không có thay đổi nào ngoài phạm vi sửa. Ba điểm đi kèm R1 cần biết:
+
+- Cách đọc 5 bản ghi trong `NavigationDeleteTest` được viết lại để lấy giá trị riêng. Phần này sinh ra R7.
+- Phép kiểm 5 đường dẫn khác nhau bị bỏ, xem R6.
+- Bước 3 nay báo lỗi ở lệnh sai đầu tiên, không gom. Đúng với việc dừng gửi.
+
+Các ca khác của TCNAV không đổi. `.env.example` chỉ đổi chú thích.
+
+### Khi gộp
+
+Đã gộp thử 3ee0efc với tccam (403da02), tcveh (fe696bc), tcevt (b4e1d03), tcdash (9afb370), tccpb (3b872c8). Cây gộp biên dịch qua cả phần test.
+
+- `sua/tccam-tc2138`: `RecordDeleteClient.kt` xung đột vì hai bên cùng tạo file. Lấy bản của TCNAV, code TCCAM vẫn biên dịch. `sendDelete` của TCCAM gửi thẳng, chưa qua `RefusedDeletes`, nên R1 còn tồn tại ở đó cho tới khi chuyển sang hàm chung.
+- `sua/tcdash-tc2138`: `CameraListSpec.kt` như lượt 1.
+- Còn lại là xung đột tài liệu, giữ cả hai phần.
+
+### Việc tiếp theo
+
+1. Sửa R6, R7, R8, R9, kèm bài offline cho R6 và R8. Phần này nhỏ, có thể làm trước khi gộp hoặc cùng lúc chuyển TCCAM.
+2. TCCAM_013, 016, 017 và TCROLE_002 chuyển sang `RefusedDeletes` trước lần chạy đầu trên web.
+3. Hỏi người dùng trước lần chạy đầu của TCNAV_013.

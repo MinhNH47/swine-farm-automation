@@ -55,7 +55,7 @@ class NetworkRecorder {
             val start = RequestStart(request.method(), pathOf(request.url()), request.resourceType())
             pending[request] = start
             // Tải lại trang thì kết nối của trang cũ đóng theo
-            if (request.isNavigationRequest && request.frame().parentFrame() == null) streams.values.removeIf { it == page }
+            if (start.type == "document" && request.frame().parentFrame() == null) streams.values.removeIf { it == page }
             if (start.type == "eventsource") streams[request] = page
             if (start.type in FETCH_TYPES && start.path.startsWith("/api")) {
                 pendingApi += request

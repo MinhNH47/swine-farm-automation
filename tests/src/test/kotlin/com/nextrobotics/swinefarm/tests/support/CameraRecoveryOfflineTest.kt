@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.support
 
 import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -93,26 +92,70 @@ class CameraRecoveryOfflineTest {
         assertTrue(failure.message.orEmpty().startsWith("Bước 6: API chưa trả Online trong 2 giây"), failure.message)
     }
 
-    /** Lỗi đọc API không làm mất bước chờ người thao tác, và được báo thay cho Blocked. */
+    /** API trả Offline lúc 0,3 giây, người thao tác ghi giờ 0,6 giây, lần đọc kế tiếp ở 1 giây mới thấy: thời gian 0,4 giây là sai. */
     @Test
-    fun apiErrorIsReportedAfterTheOperatorIsDone() {
+    fun changeBetweenTwoReadsIsNotMeasured() {
+        val operator = Operator(root) { label, waited -> if (waited > if (label == UNPLUGGED) 0.6 else 0.2) now() else null }
+        assertBlocked("Bước 3", "ghi muộn hơn") { verify(operator, pollMs = 1_000) { online, waited -> waited > if (online) 1.3 else 0.3 } }
+    }
+
+    /** Hạn 2 giây kết thúc ở khoảng 2,2 giây, camera về lúc 1,8 giây, nhịp đọc kế tiếp là 3 giây: vẫn đúng hạn. */
+    @Test
+    fun readsOnceMoreWhenTheLimitEnds() {
         val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
-        var reads = 0
+        verify(operator, pollMs = 1_500) { _, waited -> waited > 1.8 }
+    }
+
+    @Test
+    fun lateFileDoesNotHideASlowRecovery() {
+        val failure = assertThrows(AssertionError::class.java) { verify(lateOperator()) { online, waited -> waited > if (online) 3.0 else 0.6 } }
+        assertTrue(failure.message.orEmpty().startsWith("Bước 6: API chưa trả Online trong 2 giây"), failure.message)
+    }
+
+    /** Hai lần đọc lúc 1,5 và 3 giây nằm hai bên hạn 2,2 giây: không biết camera về trước hay sau hạn. */
+    @Test
+    fun changeAroundTheLimitIsNotConcluded() {
+        assertBlocked("Bước 6", "quanh lúc hết hạn") { verify(lateOperator(), pollMs = 1_500) { _, waited -> waited > 1.8 } }
+    }
+
+    /** Thao tác lúc 0,2 giây, ghi đúng giờ đó nhưng tệp tới sau hạn. */
+    private fun lateOperator(): Operator {
+        val acted = mutableMapOf<String, String>()
+        return Operator(root) { label, waited ->
+            if (waited > 0.2) acted.getOrPut(label, ::now)
+            acted[label]?.takeIf { waited > 3.3 }
+        }
+    }
+
+    @Test
+    fun oneFailedReadIsIgnored() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val reads = mutableMapOf<Boolean, Int>()
+        verify(operator) { online, waited ->
+            if (reads.merge(online, 1, Int::plus) == 3) throw AssertionError("API trả 500")
+            waited > 0.8
+        }
+        assertTrue(reads.values.all { it > 3 }, "đọc tiếp sau lần lỗi")
+    }
+
+    /** API hỏng tới hết hạn thì báo đúng lỗi đó, sau khi đã chờ người thao tác xong. */
+    @Test
+    fun lastingApiErrorIsReported() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
         val failure = assertThrows(AssertionError::class.java) {
             verify(operator) { online, waited ->
-                if (!online && ++reads == 3) throw AssertionError("API trả 500")
-                online && waited > 0.6
+                if (online && waited > 0.4) throw AssertionError("API trả 500")
+                !online && waited > 0.6
             }
         }
-        assertAll(
-            { assertEquals("API trả 500", failure.message) },
-            { assertTrue(operator.ready(REPLUGGED) != null, "đã yêu cầu cắm lại") },
-        )
+        assertEquals("API trả 500", failure.message)
     }
 
     /** [reached] cho biết API đã trả trạng thái chờ hay chưa, theo số giây từ lúc gửi yêu cầu của phần đó. */
-    private fun verify(operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), reached: (Boolean, Double) -> Boolean) = withMarkup("<main>Camera</main>") {
-        val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs = 50, confirmLimit)
+    private fun verify(
+        operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), pollMs: Long = 50, reached: (Boolean, Double) -> Boolean,
+    ) = withMarkup("<main>Camera</main>") {
+        val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs, confirmLimit)
         operator.during {
             recovery.verify({ online ->
                 val ready = operator.ready(if (online) REPLUGGED else UNPLUGGED)

@@ -41,10 +41,11 @@ internal fun throwFailureFirst(problems: List<Throwable>) {
  * Người thao tác rút rồi cắm lại dây mạng của camera [details]. API phải đổi trạng thái đúng hạn tính từ lúc thao tác,
  * giao diện theo kịp trong 5 giây và không tải lại trang. Số bước theo TCCAM_015, TCWALL_014: rút ở bước 2, cắm lại ở bước 5.
  * API được đọc mỗi [pollMs] ngay từ lúc gửi yêu cầu, không đợi xác nhận, để biết camera đổi trạng thái trước hay sau giờ được ghi.
+ * Camera đổi trạng thái trong khoảng giữa hai lần đọc liền nhau. Khoảng đó chứa giờ thao tác hoặc chứa lúc hết hạn thì không đo được, Blocked.
  */
 internal class CameraRecovery(
     private val view: BasePage, private val checkpoints: InstallationCheckpoints, private val details: List<String>, private val log: Logger,
-    private val pollMs: Long = 5_000, private val confirmLimit: Duration = Duration.ofMinutes(10),
+    private val pollMs: Long = 2_000, private val confirmLimit: Duration = Duration.ofMinutes(10),
 ) {
     private val reconnectLimit = cameraReconnectLimit(6)
 
@@ -88,42 +89,75 @@ internal class CameraRecovery(
         if (!hasConfirmation()) view.waitUntil(millisUntil(giveUp)) { hasConfirmation() }
         val since = confirmed
         if (since != null && watch.changedAt == null) {
-            val budget = Duration.between(Instant.now(), since + phase.limit).toMillis()
-            if (budget > 0) view.waitUntil(budget) { watch.observe() || watch.failure != null }
+            watchUntil(since + phase.limit, watch)
             checkPageOnce()
         }
         throwFailureFirst(listOfNotNull(runCatching { checkTime(phase, since, watch) }.exceptionOrNull(), pageProblem))
     }
 
-    /** Thời gian thực tế ghi vào log để điền Actual result. */
-    private fun checkTime(phase: Phase, since: Instant?, watch: ApiWatch) {
-        watch.failure?.let { throw it }
-        if (since == null) blockedAt(phase.step, phase.missing)
-        val changed = watch.changedAt
-        if (changed != null && changed < since) {
-            blockedAt(phase.step + 1, "giờ thao tác được ghi muộn hơn lúc API đã trả ${phase.state} nên không đo được thời gian")
-        }
-        val took = changed?.let { Duration.between(since, it) }
-        assertTrue(took != null && took <= phase.limit, "Bước ${phase.step + 1}: API chưa trả ${phase.state} trong ${phase.limit.seconds} giây")
-        log.info("Bước {}: API trả {} sau {} giây, giới hạn {} giây", phase.step + 1, phase.state, took?.seconds, phase.limit.seconds)
+    private fun watchUntil(deadline: Instant, watch: ApiWatch) {
+        val budget = Duration.between(Instant.now(), deadline).toMillis()
+        if (budget > 0 && !view.waitUntil(budget) { watch.observe() }) watch.read(deadline)
+        // Lần đọc lúc hết hạn gặp lỗi, hoặc xác nhận tới sau hạn: đọc thêm vài nhịp để biết API đang trả gì.
+        view.waitUntil(pollMs * EXTRA_READS) { watch.observe() || watch.isOldAt(deadline) }
     }
 
-    /** Lần đầu API trả trạng thái mới. Lỗi khi đọc API được giữ lại để vẫn chờ người thao tác xong rồi mới báo. */
+    /** Thời gian thực tế ghi vào log để điền Actual result. */
+    private fun checkTime(phase: Phase, since: Instant?, watch: ApiWatch) {
+        val changed = watch.changedAt
+        val old = watch.oldAt
+        if (since == null) {
+            if (changed == null && old == null) watch.failure?.let { throw it }
+            blockedAt(phase.step, phase.missing)
+        }
+        if (changed == null) watch.failure?.let { throw it }
+        val deadline = since + phase.limit
+        if (changed != null && (old == null || since > old)) {
+            blockedAt(phase.step + 1, "giờ thao tác được ghi muộn hơn lần cuối API còn trạng thái cũ, không đo được thời gian chuyển ${phase.state}")
+        }
+        assertTrue(changed != null && !watch.isOldAt(deadline), "Bước ${phase.step + 1}: API chưa trả ${phase.state} trong ${phase.limit.seconds} giây")
+        if (changed == null || changed > deadline) {
+            blockedAt(phase.step + 1, "API trả ${phase.state} quanh lúc hết hạn ${phase.limit.seconds} giây, không có lần đọc nào đúng lúc đó để kết luận")
+        }
+        log.info("Bước {}: API trả {} sau {} giây, giới hạn {} giây", phase.step + 1, phase.state, Duration.between(since, changed).seconds, phase.limit.seconds)
+    }
+
+    /**
+     * API đổi trạng thái trong khoảng từ [oldAt] tới [changedAt]. Một lần đọc lỗi thì bỏ qua và đọc tiếp;
+     * [failure] là lỗi của lần đọc gần nhất, null khi lần đó đọc được.
+     */
     private inner class ApiWatch(private val matches: () -> Boolean) {
+        /** Lúc bắt đầu lần đọc cuối còn thấy trạng thái cũ. */
+        var oldAt: Instant? = null
+            private set
+
+        /** Lúc có kết quả của lần đọc đầu tiên thấy trạng thái mới. */
         var changedAt: Instant? = null
             private set
         var failure: Throwable? = null
             private set
         private var next = System.nanoTime()
 
-        /** true khi API đã trả trạng thái mới. */
+        /** Đọc khi tới nhịp, trả true khi API đã trả trạng thái mới. */
         fun observe(): Boolean {
-            if (changedAt == null && failure == null && System.nanoTime() >= next) {
-                runCatching(matches).onSuccess { if (it) changedAt = Instant.now() }.onFailure { failure = it }
-                next = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(pollMs)
-            }
+            if (changedAt == null && System.nanoTime() >= next) read()
             return changedAt != null
         }
+
+        /** [countedAs] là mốc tính cho lần đọc lúc hết hạn, vì lần đọc đó luôn bắt đầu trễ hơn hạn một chút. */
+        fun read(countedAs: Instant? = null) {
+            val started = countedAs ?: Instant.now()
+            runCatching(matches).onSuccess { reached ->
+                failure = null
+                if (reached) changedAt = countedAs ?: Instant.now() else oldAt = started
+            }.onFailure {
+                if (failure == null) log.warn("Chưa đọc được trạng thái camera, sẽ đọc lại: {}", it.message)
+                failure = it
+            }
+            next = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(pollMs)
+        }
+
+        fun isOldAt(time: Instant): Boolean = oldAt?.let { it >= time } == true
     }
 
     /** Tối thiểu 1 vì 0 là chờ không giới hạn. */
@@ -131,6 +165,7 @@ internal class CameraRecovery(
 
     private companion object {
         const val UI_LIMIT_MS = 5_000L
+        const val EXTRA_READS = 3
         const val WRITE_TIME = "Ghi giờ đúng lúc rút hoặc cắm dây, không ghi giờ lúc tạo tệp confirmed."
     }
 }

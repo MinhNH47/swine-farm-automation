@@ -1,161 +1,66 @@
 package com.nextrobotics.swinefarm.tests.role
 
-import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec.Group
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.pages.common.LoginPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
+import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Companion.GROUPS_EN
-import com.nextrobotics.swinefarm.pages.user.UserManagementPage
-import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
-import org.junit.jupiter.api.Assertions.assertAll
+import com.nextrobotics.swinefarm.tests.support.Permission
+import com.nextrobotics.swinefarm.tests.support.PermissionEditor
+import com.nextrobotics.swinefarm.tests.support.openPermissionGroups
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.assertNotNull
 
 /**
- * Đổi quyền của cả nhóm trên giao diện System Admin ở phiên chính rồi trả lại.
+ * Đổi quyền của cả nhóm trên giao diện System Admin ở phiên chính rồi trả lại ([PermissionEditor]).
  * Mọi người đang dùng tài khoản nhóm đó trên QA đều bị ảnh hưởng nên các test này chạy riêng, tuần tự (PB-035).
  */
 abstract class RolePermissionSupport : RoleTestSupport() {
 
-    /** Công tắc quyền; [row] là vị trí ở bảng quyền, trùng thứ tự `PermissionGroupSpec.KEYS`. */
-    protected enum class Permission(val row: Int) { EVENT(0), CAMERA(1), AI(3), REGISTRATION(4) }
-
-    /** Lần lưu quyền: [savedAt] là lúc hộp đóng (System.nanoTime), [before] là bảng quyền trước khi lưu. */
-    protected class Change(val savedAt: Long, val before: List<List<String>>, val role: Role, val permission: Permission, val on: Boolean)
+    /** Lần lưu quyền; [before] là bảng quyền trên trang trước khi lưu. */
+    internal class Change(val role: Role, val permission: Permission, val on: Boolean, val before: Map<String, List<Cell>>)
 
     private val groups = PermissionGroupsPage()
-    private var baseline = emptyList<Group>()
 
-    /** Giá trị mà lần bấm lưu gần nhất đang ghi: nhóm, vị trí quyền, giá trị. */
-    private var lastSave: Triple<String, Int, String>? = null
+    /** Có sau [openGroups], tức là sau khi mọi điều kiện ghi quyền đã đủ. */
+    internal lateinit var permissions: PermissionEditor
+        private set
 
-    /** Kiểm đúng máy chủ QA và quyền mặc định, đăng nhập System Admin và mở tab nhóm quyền ở phiên chính. */
-    protected fun openPermissionGroups() {
-        qaOrigin()
-        baseline = requireDefaultPermissions()
+    /** Kiểm đủ điều kiện đổi [permission], đăng nhập System Admin và mở tab nhóm quyền ở phiên chính. */
+    internal fun openGroups(permission: Permission, step: Int) {
+        permissions = permissionEditor(groups, step).also { it.nameOf(permission) }
         loginAs()
         loginPage.setViewport(1440, 900)
-        openGroups(loginPage, groups, 1)
+        openPermissionGroups(loginPage, "Bước $step")
+        assertEquals(GROUPS_EN, groups.cards().map { it.name }, "Bước $step: thứ tự 4 thẻ nhóm")
     }
 
-    /**
-     * Mở hộp sửa quyền ở bước [openStep], gạt đúng một công tắc rồi lưu ở bước [step].
-     * Việc trả quyền được đăng ký trước lần lưu đầu tiên.
-     */
-    protected fun changePermission(role: Role, permission: Permission, on: Boolean, step: Int, openStep: Int = step): Change {
-        val before = matrix(groups)
-        val name = groups.permissionRows()[permission.row].name
-        openEditor(groups, role, openStep)
-        assertEquals(!on, switchOn(groups, name), "Bước $openStep: trạng thái ban đầu của công tắc $name")
-        groups.toggle(name)
-        assertTrue(groups.waitUntil { switchOn(groups, name) == on }, "Bước $step: công tắc $name đổi sang ${if (on) "bật" else "tắt"}")
-        if (lastSave == null) {
-            log.info("Bắt đầu đổi quyền nhóm {}", GROUPS_EN[role.ordinal])
-            onTeardown("quyền 4 nhóm về mặc định", ::restorePermissions)
-        }
-        lastSave = Triple(GROUPS_EN[role.ordinal], permission.row, on.toString())
-        groups.save()
-        assertTrue(groups.waitUntil(OPEN_LIMIT) { !groups.dialogOpen() }, "Bước $step: hộp quyền đóng sau khi lưu")
-        return Change(System.nanoTime(), before, role, permission, on)
+    /** Mở hộp sửa quyền ở bước [openStep], gạt công tắc của [permission] rồi lưu ở bước [step]. [opened] kiểm hộp trước khi gạt. */
+    internal fun changePermission(role: Role, permission: Permission, on: Boolean, step: Int, openStep: Int = step, opened: () -> Unit = {}): Change {
+        val before = permissions.matrix()
+        permissions.open(role.ordinal, openStep)
+        permissions.assertSwitch(permission, !on, openStep)
+        opened()
+        permissions.set(permission, on, step)
+        permissions.save(step)
+        return Change(role, permission, on, before)
     }
 
     /** Bảng quyền đổi đúng một ô của [change], các ô khác giữ nguyên. */
-    protected fun assertOnlyChanged(change: Change, step: Int) {
-        val expected = change.before.mapIndexed { row, cells ->
-            cells.mapIndexed { column, cell -> if (row == change.permission.row && column == change.role.ordinal) change.on.toString() else cell }
-        }
-        groups.waitUntil { matrix(groups) == expected }
-        assertEquals(expected, matrix(groups), "Bước $step: bảng quyền chỉ đổi ô ${change.permission} của ${GROUPS_EN[change.role.ordinal]}")
-    }
+    internal fun assertOnlyChanged(change: Change, step: Int) =
+        permissions.assertOnlyChanged(change.before, change.role.ordinal, change.permission, change.on, step)
 
-    /** `GET /api/permission-groups` trả đủ 6 quyền của 4 nhóm như trước khi test đổi. */
+    /** `GET /api/permission-groups` trả đủ quyền của 4 nhóm như trước khi test đổi. */
     protected fun assertPermissionsRestored(step: Int) =
-        assertEquals(emptyList<String>(), differences(permissionGroups(step)), "Bước $step: quyền các nhóm về mặc định")
+        assertEquals(emptyList<String>(), permissions.offBaseline(permissionMatrices(step)), "Bước $step: quyền 4 nhóm về mặc định")
 
-    private fun openGroups(window: LoginPage, view: PermissionGroupsPage, step: Int) {
-        val users = window.onSameTab(::UserManagementPage)
-        window.onSameTab(::NavBarPage).clickMenu(NavBarPage.USER_MANAGEMENT_EN)
-        assertTrue(users.waitForTitle(UserManagementPage.TITLE_EN, OPEN_LIMIT), "Bước $step: mở User Management")
-        users.openTab(Tab.GROUPS)
-        assertTrue(view.waitForGroups(OPEN_LIMIT), "Bước $step: tab Permission Groups hiện các thẻ nhóm")
-        assertEquals(GROUPS_EN, view.cards().map { it.name }, "Bước $step: thứ tự 4 thẻ nhóm")
-    }
-
-    private fun openEditor(view: PermissionGroupsPage, role: Role, step: Int) {
-        view.clickCardAction(role.ordinal)
-        assertTrue(view.waitUntil(OPEN_LIMIT) { view.dialogOpen() }, "Bước $step: hộp chỉnh sửa quyền mở")
-        assertTrue(view.dialogTitle().endsWith(GROUPS_EN[role.ordinal]), "Bước $step: hộp quyền của ${GROUPS_EN[role.ordinal]}")
-    }
-
-    private fun switchOn(view: PermissionGroupsPage, name: String): Boolean? = view.switches().singleOrNull { it.name == name }?.on
-
-    private fun matrix(view: PermissionGroupsPage): List<List<String>> =
-        view.permissionRows().map { row -> row.cells.map { it.allowed?.toString() ?: it.text } }
-
-    // ── Hoàn nguyên ───────────────────────────────────────────────────────────
-
-    /** Quyền đang khác mốc ban đầu, dạng "nhóm / quyền: đang … cần …". */
-    private fun differences(groups: List<Group>): List<String> {
-        val current = groups.associateBy { it.name }
-        return baseline.flatMap { group ->
-            val now = current[group.name]?.permissions
-            PermissionGroupSpec.KEYS.indices.filter { now?.get(it) != group.permissions[it] }
-                .map { "${group.name} / ${PermissionGroupSpec.KEYS[it]}: đang ${now?.get(it)}, cần ${group.permissions[it]}" }
-        }
-    }
-
-    /** Quyền hiện tại; null khi API chưa trả được, để phần trả quyền còn thử tiếp. */
-    private fun readGroups(): List<Group>? =
-        readForRestore { UserApiClient(tokenOf()).use { it.permissionGroups() } }?.let(PermissionGroupSpec::groups)
-
-    /**
-     * Trả từng công tắc bằng phiên System Admin riêng rồi đọc lại API. Không sửa quyền nào ngoài các ô đang lệch.
-     * Chỉ dùng [restoreWindow]: trang của test có thể đã hỏng. Phần nào lỗi thì các phần sau vẫn chạy.
-     */
-    private fun restorePermissions() {
-        // Chỉ bỏ qua phần sửa khi đã đọc được là đúng; đọc lỗi thì coi như còn lệch.
-        var clean = false
-        assertAll(
-            {
-                // Lần lưu cuối có thể còn đang chạy khi test dừng giữa chừng: chờ nó ghi xong rồi mới đọc.
-                lastSave?.let { (group, key, value) ->
-                    restoreWindow.waitUntil { readGroups()?.singleOrNull { it.name == group }?.permissions?.get(key) == value }
-                }
-                clean = readGroups()?.let(::differences)?.isEmpty() == true
-            },
-            { if (!clean) resetOnScreen() },
-            {
-                restoreWindow.waitUntil { readGroups()?.let(::differences)?.isEmpty() == true }
-                val groups = readGroups()
-                assertNotNull(groups, "Trả lại: không đọc lại được quyền nhóm, cần kiểm và trả bằng tay về: $baseline")
-                assertEquals(emptyList<String>(), differences(groups), "Trả lại: quyền nhóm còn lệch, cần sửa bằng tay")
-            },
-        )
-        log.info("Đã trả quyền 4 nhóm về mốc ban đầu")
-    }
-
-    private fun resetOnScreen() {
-        val view = restoreWindow.onSameTab(::PermissionGroupsPage)
-        openGroups(restoreWindow, view, 0)
-        val names = view.permissionRows().map { it.name }
-        val shown = matrix(view)
-        Role.entries.forEach { role ->
-            val wanted = baseline.single { it.name == GROUPS_EN[role.ordinal] }.permissions
-            val wrong = Permission.entries.filter { shown[it.row][role.ordinal] != wanted[it.row] }
-            if (wrong.isEmpty()) return@forEach
-            openEditor(view, role, 0)
-            wrong.forEach { if (switchOn(view, names[it.row]) != wanted[it.row].toBoolean()) view.toggle(names[it.row]) }
-            view.save()
-            assertTrue(view.waitUntil(OPEN_LIMIT) { !view.dialogOpen() }, "Trả lại: hộp quyền của ${GROUPS_EN[role.ordinal]} đóng sau khi lưu")
-        }
-    }
-
-    protected companion object {
-        /** Quyền mới phải áp cho phiên đang mở trong 5 giây kể từ lúc hộp quyền lưu xong. */
-        const val APPLY_LIMIT = 5_000L
-    }
+    /** Tên các công tắc trong hộp đang mở. */
+    protected fun switchNames(): List<String> = groups.switches().map { it.name }
 }
+
+/**
+ * Công tắc riêng cho camera, pipeline hoặc vùng AI trong [shown], ngoài các công tắc đã biết của 11 chức năng ([known]).
+ * Công tắc đã biết có thể nhắc tới AI mà không phải quyền camera, ví dụ xử lý sự kiện AI.
+ */
+internal fun separateCameraSwitches(shown: List<String>, known: Collection<String>): List<String> =
+    shown.filter { it !in known && CAMERA_OR_AI.containsMatchIn(it) }
+
+private val CAMERA_OR_AI = Regex("""(?iu)camera|pipeline|algorithm|roi|zone|(?<!\p{L})AI(?!\p{L})""")

@@ -12,7 +12,6 @@ import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineAction
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarget
-import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
@@ -36,9 +35,6 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /** Camera QA cố định và service đang chạy của nó; [name] là tên trước khi test đổi. */
     protected class ServiceCamera(val id: String, val name: String, val target: PipelineTarget)
-
-    /** Phiên System Admin riêng để hoàn nguyên, không phụ thuộc trang mà test đang dừng. */
-    protected val restoreWindow: LoginPage by lazy { window(Role.SYSTEM_ADMIN) }
 
     /** Trạng thái mà lệnh dừng, bật cuối cùng đang đưa service tới; null khi chưa có lệnh nào được nhận. */
     private var expectedState: String? = null
@@ -95,8 +91,9 @@ abstract class RoleTestSupport : CameraActionSupport() {
         return detail
     }
 
-    /** Dòng của [seed] chỉ có icon mắt, status New. Chờ thêm một nhịp để nút hiện muộn không bị bỏ sót. */
+    /** Dòng của [seed] chỉ có icon mắt, status New. Chờ trang tải xong và thêm một nhịp để nút hiện muộn không bị bỏ sót. */
     protected fun assertNoStatusIcons(view: EventsPage, seed: Seed, step: Int) {
+        assertPageSettled(view, step)
         view.waitUntil(SETTLE) { view.rowActionNames(seed.marker) != listOf(VIEW_EVIDENCE) }
         assertAll(
             { assertEquals(listOf(VIEW_EVIDENCE), view.rowActionNames(seed.marker), "Bước $step: cột Actions chỉ có icon mắt") },
@@ -106,6 +103,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
 
     /** Khối thao tác không có hai nút đổi Status. */
     protected fun assertNoStatusButtons(detail: EventDetailPage, step: Int) {
+        assertPageSettled(detail, step)
         detail.waitUntil(SETTLE) { detail.actionNames().any(STATUS_BUTTONS::contains) }
         assertEquals(emptyList<String>(), detail.actionNames().filter(STATUS_BUTTONS::contains), "Bước $step: không có nút đổi Status")
     }
@@ -117,14 +115,25 @@ abstract class RoleTestSupport : CameraActionSupport() {
         qaOrigin()
         val id = requireConfig("SF_TCROLE_CAMERA_ID")
         val service = requireConfig("SF_TCROLE_SERVICE")
-        val record = cameras(1).singleOrNull { it.identity == id } ?: blocked(1, "cần camera $id có trong GET /api/cameras")
-        val name = record.name ?: blocked(1, "camera $id phải có tên")
-        if (name.startsWith(TEST_NAME)) blocked(1, "tên camera $id còn của lượt chạy trước, trả lại tên gốc trước khi chạy")
-        if (!record.reportedStatus.equals(ONLINE, true)) blocked(1, "camera $id phải Online")
+        val record = onlineCamera(cameras(1), id)
+        val name = originalName(record)
         if (record.pipelines?.count { it.service == service } != 1) blocked(1, "camera $id phải có đúng một service $service")
         val camera = ServiceCamera(id, name, pipelineTarget(record, service, 1))
         requireRunning(camera, 1)
         return camera
+    }
+
+    protected fun onlineCamera(cameras: List<ManagementCamera>, id: String): ManagementCamera {
+        val record = cameras.singleOrNull { it.identity == id } ?: blocked(1, "cần camera $id có trong GET /api/cameras")
+        if (!record.reportedStatus.equals(ONLINE, true)) blocked(1, "camera $id phải Online")
+        return record
+    }
+
+    /** Tên của camera trước khi test đổi; còn mang tên của lượt chạy trước thì không biết phải trả về tên nào. */
+    protected fun originalName(record: ManagementCamera): String {
+        val name = record.name ?: blocked(1, "camera ${record.identity} phải có tên")
+        if (name.startsWith(TEST_NAME)) blocked(1, "tên camera ${record.identity} còn của lượt chạy trước, trả lại tên gốc trước khi chạy")
+        return name
     }
 
     protected fun cameras(step: Int, token: String = tokenOf()): List<ManagementCamera> {
@@ -135,8 +144,8 @@ abstract class RoleTestSupport : CameraActionSupport() {
         return list
     }
 
-    protected fun cameraName(camera: ServiceCamera, step: Int, token: String = tokenOf()): String? =
-        cameras(step, token).singleOrNull { it.identity == camera.id }?.name
+    protected fun cameraName(id: String, step: Int, token: String = tokenOf()): String? =
+        cameras(step, token).singleOrNull { it.identity == id }?.name
 
     protected fun serviceState(camera: ServiceCamera, step: Int, token: String = tokenOf()): String? =
         cameras(step, token).state(camera.id, camera.target.service)
@@ -169,8 +178,8 @@ abstract class RoleTestSupport : CameraActionSupport() {
         return commandByApi(RUNNING) { ConfiguredApiClient(token).use { it.send(call) } }
     }
 
-    protected fun renameByApi(camera: ServiceCamera, name: String, token: String): ApiResult =
-        CameraApiClient(token, qaOrigin()).use { it.rename(camera.id, name) }
+    protected fun renameByApi(id: String, name: String, token: String): ApiResult =
+        CameraApiClient(token, qaOrigin()).use { it.rename(id, name) }
 
     /** Bấm nút dừng hoặc bật service trên [view] và chờ nhãn, bộ nút đổi theo. */
     protected fun pressService(view: CameraManagementPage, camera: ServiceCamera, action: PipelineAction, step: Int) {
@@ -187,6 +196,7 @@ abstract class RoleTestSupport : CameraActionSupport() {
     /** Nút dừng hiện, khóa suốt một nhịp chứ không chỉ lúc đang tải; bấm vào thì service vẫn chạy trên giao diện và API. */
     protected fun assertStopLocked(view: CameraManagementPage, camera: ServiceCamera, step: Int, press: Boolean = true) {
         assertTrue(view.waitUntil(OPEN_LIMIT) { view.serviceHasStatus(camera.target, RUNNING_LABEL) }, "Bước $step: nhãn service là $RUNNING_LABEL")
+        assertPageSettled(view, step)
         assertStaysLocked(view, "Bước $step: nút dừng không bấm được") {
             view.serviceHasStatus(camera.target, RUNNING_LABEL) && view.serviceActionEnabled(camera.target, RUNNING_LABEL, PipelineAction.STOP)
         }
@@ -212,19 +222,11 @@ abstract class RoleTestSupport : CameraActionSupport() {
     protected fun assertStaysLocked(view: BasePage, message: String, enabled: () -> Boolean) =
         assertFalse(view.waitUntil(SETTLE, enabled), message)
 
-    /** Nút thêm camera phải hiện (ẩn là Fail) và bấm vào không mở hộp. */
-    protected fun assertAddLocked(view: CameraManagementPage, step: Int) {
-        val wizard = view.onSameTab(::CameraWizardPage)
-        assertTrue(view.addVisible(), "Bước $step: nút thêm camera hiện")
-        view.forceAdd()
-        assertFalse(view.waitUntil(SETTLE) { wizard.isOpen() || view.dialogOpen() }, "Bước $step: không mở hộp thêm camera")
-    }
-
     // ── Hoàn nguyên ───────────────────────────────────────────────────────────
 
-    protected fun keepCameraName(camera: ServiceCamera) = onTeardown("tên camera ${camera.id}") {
-        if (cameraName(camera, 0) != camera.name) renameByApi(camera, camera.name, tokenOf())
-        assertEquals(camera.name, cameraName(camera, 0), "Trả lại: tên camera ${camera.id}")
+    protected fun keepCameraName(id: String, name: String) = onTeardown("tên camera $id") {
+        if (cameraName(id, 0) != name) renameByApi(id, name, tokenOf())
+        assertEquals(name, cameraName(id, 0), "Trả lại: tên camera $id")
     }
 
     /** Bật lại service trên giao diện của System Admin khi test để nó dừng. Gọi nhiều lần chỉ đăng ký một lần. */

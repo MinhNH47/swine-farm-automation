@@ -38,11 +38,11 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 - [PB-022] Với Camera Wall, dùng tên/vị trí và trạng thái tile quan sát được trước F5 làm mốc. Thực hiện F5 kể cả khi nguồn đang chờ hoặc lỗi. Sau F5, kiểm danh tính đã quan sát, tile phát có dữ liệu hiển thị, tile offline có tín hiệu UI và tile từng phát phục hồi · Phạm vi: TCNAV_002 · Bằng chứng: R3–R4, khảo sát thấy 17 tile gồm 16 video chưa có khung hình và một tile OFFLINE ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-023] Khi kiểm đổi timezone mà phải giữ phiên, tạo BrowserContext với timezone chỉ định và truyền storage state trong bộ nhớ. Xác nhận UTC offset của browser và reload theo TC · Phạm vi: TCNAV_011 · Bằng chứng: khảo sát 02/12/2026 đổi +07 → +09 → +07 và giữ phiên · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
-- [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: TCNAV_012, 013, 018, 019 · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-024] Với danh sách camera, API web test trả mã nghiệp vụ ở `items[].id`. So danh tính theo field quan sát được và kiểm riêng contract `cameraId` khi Expected nêu đúng tên trường · Phạm vi: API camera, TCNAV_013 (ca TCNAV cũ 012, 013, 018, 019 đã gỡ) · Bằng chứng: GET 200 ngày 02/12/2026, giá trị id trùng camera test · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-026] Kiểm điều kiện lọc theo nút hoặc option thực đang chọn trên UI. Locator date rỗng không đủ để khẳng định đang xem All time · Phạm vi: TCNAV_010 · Bằng chứng: R1, HTML kiểm riêng ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 - [PB-027] Khi Expected nêu vị trí ngày giờ ở bên phải dòng chuông, dùng box của dòng ngày, dòng giờ và mô tả trong cùng mục · Phạm vi: TCNAV_009 · Bằng chứng: R3, kiểm HTML vị trí trái/phải ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
-- [PB-028] Chụp số Tổng camera sau khi đã thấy dữ liệu tải và có dòng fixture. Tránh dùng số 0 trong lúc trang mới vẽ heading · Phạm vi: TCNAV_012–013 · Bằng chứng: lượt sửa 03/12/2026 gặp số đếm 0 → 17 trước Hủy, chờ dữ liệu khắc phục · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-028] Chụp số Tổng camera sau khi đã thấy dữ liệu tải và có dòng fixture. Tránh dùng số 0 trong lúc trang mới vẽ heading · Phạm vi: Camera Management (ca TCNAV cũ 012, 013 đã gỡ) · Bằng chứng: lượt sửa 03/12/2026 gặp số đếm 0 → 17 trước Hủy, chờ dữ liệu khắc phục · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 ## Dữ liệu và MQTT
 
@@ -58,7 +58,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 - [PB-018] Gọi API qua `BaseApiClient`: lỗi mạng (không có response) đổi thành `IllegalStateException` chỉ nêu method và path, vì thông báo gốc của Playwright có thể kèm header `Authorization`; test không bọc thêm `try/catch` · Phạm vi: api, tests · Bằng chứng: chưa có lần lỗi thật (thiết kế 02/12/2026, gộp 2 chỗ bọc riêng trong LoginSessionTest) · Có ích: 0 · Có hại: 0 · Cập nhật: 02/12/2026
 
-- [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: TCNAV_016–017 · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
+- [PB-029] Khi Expected yêu cầu items[0], đọc đúng key items, giữ nguyên chỉ số và kiểm kiểu của phần tử ở vị trí đó · Phạm vi: chung (ca TCNAV cũ 016, 017 đã gỡ) · Bằng chứng: R2, mẫu JSON mảng data và items[0] null ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
 - [PB-036] Khi TC yêu cầu kiểm schema trên response F5, bắt GET và đọc body của chính response trình duyệt. Đối chiếu nguyên văn tên khóa trong sheet. Phạm vi TCDASH_001. Bằng chứng lượt nhóm ngày 03/12/2026 GET Dashboard có HTTP 200, KPI lồng trong kpi và tổng heo trong pigInOutTotal. Có ích 1. Có hại 0. Cập nhật 03/12/2026.
 
@@ -91,7 +91,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 
 ## Điện thoại
 
-- [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: TCNAV_016–019 · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
+- [PB-025] Khi đăng nhập mobile, chờ header thay cho chờ sidebar vì drawer ẩn mặc định. Khảo sát viewport thực và thao tác tap trên từng engine · Phạm vi: ca điện thoại (ca TCNAV cũ 016–019 đã gỡ) · Bằng chứng: Chromium/WebKit 390×844 và 844×390, tap mở menu và thao tác Hủy đã chạy ngày 02/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 02/12/2026
 
 - [PB-033] Tìm khung sidebar mobile bằng navigation và nút đăng xuất trong drawer. Nút thu gọn dùng để tìm sidebar desktop · Phạm vi: ca mobile dùng drawer (TCLANG_021–024 cũ đã bỏ khỏi sheet ngày 25/12/2026) · Bằng chứng: locator desktop không thấy công tắc trong drawer; dùng locator mobile thấy đủ EN/VI trên Chromium và WebKit ngày 03/12/2026 · Có ích: 1 · Có hại: 0 · Cập nhật: 03/12/2026
 
@@ -132,7 +132,7 @@ Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · C
 ## Sidebar và đường dẫn sau đăng nhập
 
 - [PB-042] Khi đổi danh sách sidebar, rà cả chỗ cắt nhóm và chỗ chọn một màn hình theo vị trí. Dùng tên để mở đích cụ thể. Chờ User Management hiện sau khi tải quyền rồi so đủ danh sách thực tế. Phạm vi TCUXUI, TCLANG và TCINS. Chỉ tách Camera Wall sang bước riêng sau khi so đủ 12 nhãn. Lượt 08/12/2026 vẫn thấy AI Model Library ở web test, dù 12 route trong sheet mở được. 21/12/2026 · Rin chốt lại 12 mục theo ảnh, 7 chính và 5 ứng dụng. So toàn bộ danh sách, không lọc bỏ bất kỳ mục dư nào trước khi đối chiếu.
-- [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, còn 006 và 008 kiểm Dashboard theo sheet của từng ca. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
+- [PB-043] Chờ đúng URL đích và dấu hiệu nội dung sau khi gửi form đăng nhập, trong cùng mốc 10 giây. TCNAV_004 và 005 quay về route đã yêu cầu, 006 hết phiên thì về trang đang mở lần cuối, 008 mở đường dẫn không tồn tại thì về Dashboard. Lượt 08/12/2026 xác nhận 004 quay về bảng camera, 005 chờ camera cho event Seed.
 - [PB-056] Khi sheet giới hạn thời gian về trang đăng nhập sau khi đổi tab, bấm logout hoặc F5, lấy mốc trước thao tác và chờ URL với thời gian còn lại. Dùng bộ ghi mạng riêng cho tab cần kiểm theo PB-019. Phạm vi TCLOG_019, 024, 031. Đối chiếu sheet, compile và dry-run ngày 18/12/2026. Kiểm hành vi trên web test còn chờ.
 
 - [PB-057] Khi thử liên tiếp nhiều biến thể đăng nhập trên cùng form, theo dõi dòng lỗi cũ và request phát từ lần submit hiện tại. Dùng thay đổi của chính dòng lỗi cho nhánh xác thực tại trình duyệt và ghép phản hồi với request của lượt hiện tại cho nhánh qua API. Phạm vi TCLOG_009, 011–014, 016. Đối chiếu Testcases ngày 18/12/2026. Hành vi lúc chạy web test còn chờ.
@@ -261,3 +261,9 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-117] Chứng minh dịch vụ còn xử lý thì so thời điểm mới với thời điểm đọc trước đó từ cùng máy chủ, không so với đồng hồ máy chạy test. Kéo vùng thì mở lại ở tab mới để đọc vùng đã lưu, đăng ký trả vùng cũ trước khi kéo. Phạm vi TCCAM_037. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-118] Thời gian camera tự kết nối lại do dev cung cấp ở `SF_CAMERA_RECONNECT_SECONDS`. Đọc khóa trước khi rút dây hoặc đổi IP, vì thiếu khóa sau đó thì camera nằm ở trạng thái mất kết nối. Đã rút dây thì luôn yêu cầu cắm lại, kể cả khi phần Offline lỗi. Dùng `CameraRecovery`. Phạm vi TCCAM_015, 033. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-119] Dữ liệu mẫu của bài offline cũng không viết IP hay URL, `secretScan` sẽ báo lỗi. Bài không kiểm địa chỉ thì dùng trường khác, ví dụ nhà cung cấp. Gặp ở `CameraHelperTest` ngày 26/12/2026.
+
+## TCNAV · 25/12/2026
+
+- [PB-100] Kiểm "trang không có nút xóa" thì chờ bảng có dòng và request tải trang chạy xong rồi mới đọc, dùng `DeleteControlsPage` cho cả icon, nút, liên kết và lựa chọn trong danh sách. Hàm đọc phải có bài offline chứng minh thấy được từng loại, và chỉ trả loại điều khiển để thông báo lỗi không in dữ liệu của dòng. Phạm vi TCNAV_013, dùng được cho mọi module. Đã kiểm offline, chưa chạy web.
+- [PB-101] Ca gửi DELETE để kiểm API từ chối thì dùng `RefusedDeletes` (`tests/support`). Mã 404 cũng xuất hiện khi đường dẫn gõ sai hoặc đảo loại, nên trước lệnh đầu tiên phải GET để chứng minh đường dẫn dẫn tới đúng bản ghi thử, so cả trường chứa mã lẫn giá trị riêng vì event có nhắc mã camera và hai loại có thể trùng mã số. Kiểm mọi khóa cấu hình, kể cả khóa chứa mã mong đợi, trước khi gửi. Dừng ở mã đầu tiên ngoài 403, 404, 405, rồi vẫn đọc lại giao diện và API. Xem thêm PB-082. Phạm vi TCNAV_013, TCCAM_013, 016, 017, TCROLE_002. Bằng chứng: review 26/12/2026 cho thấy đường dẫn sai làm ca Pass, bài offline với server giả giữ lại các trường hợp này.
+- [PB-102] Khi tiêu đề hộp nằm trong Expected thì mở `ConfirmDialogPage()` không truyền tiêu đề và so tiêu đề ở bước riêng. Truyền tiêu đề thì sai chữ bị báo thành "hộp không mở". Kiểm "bấm ngoài không đóng hộp" cần theo dõi khoảng 1 giây, vì hộp đang đóng vẫn còn hiện trong lúc chạy hiệu ứng. Phạm vi TCNAV_012. Viết ngày 25/12/2026, chưa chạy web.

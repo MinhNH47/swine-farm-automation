@@ -1,0 +1,137 @@
+package com.nextrobotics.swinefarm.tests.support
+
+import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.opentest4j.TestAbortedException
+import org.slf4j.LoggerFactory
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Camera và người thao tác giả, trang tự viết. Điều phải giữ: chỉ tính thời gian từ giờ thao tác khi API còn ở trạng thái cũ tới đúng giờ đó. */
+class CameraRecoveryOfflineTest {
+    /** Người thao tác làm việc ở luồng riêng: [writes] nhận tên việc và số giây từ lúc có tệp ready, trả nội dung tệp confirmed hoặc null khi chưa ghi. */
+    private class Operator(private val root: Path, private val writes: (String, Double) -> String?) {
+        fun during(action: () -> Unit) {
+            val worker = Executors.newSingleThreadScheduledExecutor()
+            try {
+                worker.scheduleWithFixedDelay(::work, 0, 50, TimeUnit.MILLISECONDS)
+                action()
+            } finally {
+                worker.shutdownNow()
+            }
+        }
+
+        private fun work() = REQUESTS.forEach { label ->
+            val ready = ready(label) ?: return@forEach
+            val confirmed = ready.resolveSibling("$label.confirmed")
+            if (!Files.exists(confirmed)) writes(label, secondsSince(ready))?.let { Files.writeString(confirmed, it) }
+        }
+
+        fun ready(label: String): Path? = Files.walk(root).use { files -> files.filter { it.fileName.toString() == "$label.ready" }.findFirst().orElse(null) }
+
+        fun secondsSince(ready: Path): Double =
+            Duration.between(Instant.parse(Files.readAllLines(ready).first()), Instant.now()).toMillis() / 1000.0
+    }
+
+    @TempDir
+    lateinit var root: Path
+    private val config = OfflineConfig()
+
+    @BeforeEach
+    fun configure() = config.set("SF_CAMERA_RECONNECT_SECONDS" to "2")
+
+    @AfterEach
+    fun restore() = config.restore()
+
+    @Test
+    fun measuresFromTheWrittenTime() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.3) now() else null }
+        verify(operator) { online, waited -> waited > if (online) 1.0 else 0.8 }
+        assertTrue(Files.readAllLines(operator.ready(REPLUGGED) ?: root).last().startsWith("Ghi giờ đúng lúc"))
+    }
+
+    /** Tệp xác nhận tới sau khi API đã đổi nhưng ghi đúng giờ thao tác. */
+    @Test
+    fun acceptsALateFileWithTheRealTime() {
+        val acted = mutableMapOf<String, String>()
+        val operator = Operator(root) { label, waited ->
+            if (waited > 0.3) acted.getOrPut(label, ::now)
+            acted[label]?.takeIf { waited > 1.5 }
+        }
+        verify(operator) { _, waited -> waited > 0.8 }
+    }
+
+    /** API trả Online ngay từ lúc yêu cầu cắm lại, người thao tác ghi giờ sau đó: thời gian đo ra gần 0 giây là sai. */
+    @Test
+    fun timeWrittenAfterTheChangeIsNotMeasured() {
+        val operator = Operator(root) { label, waited -> if (waited > if (label == REPLUGGED) 1.0 else 0.2) now() else null }
+        assertBlocked("Bước 6", "ghi muộn hơn") { verify(operator) { online, waited -> online || waited > 0.6 } }
+    }
+
+    @Test
+    fun replugIsRequestedEvenWithoutUnplugConfirmation() {
+        val operator = Operator(root) { label, waited -> if (label == REPLUGGED && waited > 0.2) now() else "đã rút".takeIf { label == UNPLUGGED } }
+        assertBlocked("Bước 2", "chưa có xác nhận đã rút") { verify(operator, Duration.ofSeconds(1)) { online, waited -> online && waited > 0.6 } }
+        assertTrue(operator.ready(REPLUGGED) != null, "đã yêu cầu cắm lại")
+    }
+
+    @Test
+    fun slowRecoveryFails() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val failure = assertThrows(AssertionError::class.java) { verify(operator) { online, waited -> waited > if (online) 3.0 else 0.6 } }
+        assertTrue(failure.message.orEmpty().startsWith("Bước 6: API chưa trả Online trong 2 giây"), failure.message)
+    }
+
+    /** Lỗi đọc API không làm mất bước chờ người thao tác, và được báo thay cho Blocked. */
+    @Test
+    fun apiErrorIsReportedAfterTheOperatorIsDone() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        var reads = 0
+        val failure = assertThrows(AssertionError::class.java) {
+            verify(operator) { online, waited ->
+                if (!online && ++reads == 3) throw AssertionError("API trả 500")
+                online && waited > 0.6
+            }
+        }
+        assertAll(
+            { assertEquals("API trả 500", failure.message) },
+            { assertTrue(operator.ready(REPLUGGED) != null, "đã yêu cầu cắm lại") },
+        )
+    }
+
+    /** [reached] cho biết API đã trả trạng thái chờ hay chưa, theo số giây từ lúc gửi yêu cầu của phần đó. */
+    private fun verify(operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), reached: (Boolean, Double) -> Boolean) = withMarkup("<main>Camera</main>") {
+        val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs = 50, confirmLimit)
+        operator.during {
+            recovery.verify({ online ->
+                val ready = operator.ready(if (online) REPLUGGED else UNPLUGGED)
+                ready != null && reached(online, operator.secondsSince(ready))
+            }, { true })
+        }
+    }
+
+    private fun assertBlocked(vararg parts: String, action: () -> Unit) {
+        val stopped = assertThrows(TestAbortedException::class.java) { action() }
+        assertTrue(parts.all { it in stopped.message.orEmpty() }, stopped.message)
+    }
+
+    private fun now(): String = Instant.now().toString()
+
+    private companion object {
+        const val UNPLUGGED = "camera-disconnected"
+        const val REPLUGGED = "camera-reconnected"
+        val REQUESTS = listOf(UNPLUGGED, REPLUGGED)
+        val LOG = LoggerFactory.getLogger(CameraRecoveryOfflineTest::class.java)
+    }
+}

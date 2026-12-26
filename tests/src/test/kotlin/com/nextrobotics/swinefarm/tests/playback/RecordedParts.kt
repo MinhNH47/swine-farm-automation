@@ -35,6 +35,15 @@ internal object RecordedParts {
         "phần sau khi camera Online không có bản ghi".takeIf { !shown.covers(back + TOLERANCE, until) },
     )
 
+    /**
+     * true khi [reopened] chỉ kịp [limit] nhờ giờ khởi động lại được ghi [started]: bản ghi trong [parts] đã dừng trước đó và
+     * tính từ lúc dừng thì quá hạn. Bản ghi dừng sớm có thể do mất đoạn cuối, cũng có thể do giờ được ghi muộn, nên không kết luận được.
+     */
+    fun dependsOnWrittenTime(parts: List<Interval>, started: Instant, reopened: Instant, limit: Duration): Boolean {
+        val last = parts.filter { it.start < started }.maxOfOrNull { minOf(it.end, started) } ?: return true
+        return last < started - TOLERANCE && reopened > last + limit
+    }
+
     private fun interval(day: LocalDate, match: MatchResult): Interval {
         val (startHour, startMinute, endHour, endMinute) = match.destructured
         fun at(hour: String, minute: String) = day.atStartOfDay(VN_ZONE).plusMinutes(hour.toLong() * 60 + minute.toLong()).toInstant()

@@ -1,11 +1,15 @@
 package com.nextrobotics.swinefarm.tests.playback
 
+import com.nextrobotics.swinefarm.api.spec.CameraRecordingSpec
 import com.nextrobotics.swinefarm.api.spec.CameraRecordingSpec.Coverage
 import com.nextrobotics.swinefarm.api.spec.CameraRecordingSpec.Interval
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -48,6 +52,30 @@ class PlaybackEvidenceTest {
         )
     }
 
+    /** Web mở lại 11:12, hạn 10 phút. Giờ khởi động lại ghi 11:05 chỉ hợp lệ khi bản ghi còn tới lúc đó. */
+    @Test
+    fun restartTimeIsDoubtedWhenRecordingStoppedEarlier() {
+        fun doubted(vararg shown: Interval, reopened: String = "11:12") =
+            RecordedParts.dependsOnWrittenTime(shown.toList(), at("11:05"), at(reopened), Duration.ofMinutes(10))
+        assertAll(
+            { assertTrue(doubted(part("10:30", "11:00"), part("11:00", "11:01"), part("11:13", "11:30"))) },
+            { assertFalse(doubted(part("10:30", "11:00"), part("11:00", "11:04"), part("11:13", "11:30"))) },
+            { assertFalse(doubted(part("10:30", "11:01"), part("11:13", "11:30"), reopened = "11:10")) },
+            { assertTrue(doubted(part("11:13", "11:30")), "không có bản ghi nào trước giờ khởi động lại") },
+        )
+    }
+
+    @Test
+    fun findsTheStartOfTheSegmentThatOwnsTheFile() {
+        val result = ApiResult(200, """{"segments":[{"id":"a.mp4","start":"2026-12-26T06:00:00+07:00"},{"id":"b.mp4","start":"2026-12-26T06:30:00+07:00","previous":"a.mp4"}]}""")
+        assertAll(
+            { assertEquals("2026-12-26T06:30:00+07:00", CameraRecordingSpec.startOf(result, "b.mp4")) },
+            { assertNull(CameraRecordingSpec.startOf(result, "a.mp4"), "hai đoạn cùng nhắc một tệp thì không biết đoạn nào") },
+            { assertNull(CameraRecordingSpec.startOf(result, "c.mp4")) },
+            { assertNull(CameraRecordingSpec.startOf(ApiResult(200, "not json"), "a.mp4")) },
+        )
+    }
+
     @Test
     fun remembersTheLastTimeTheCameraCameBack() {
         val states = ArrayDeque(listOf("Online", "offline", null, "Online", "Offline", "ONLINE", "online"))
@@ -59,7 +87,11 @@ class PlaybackEvidenceTest {
         (1L..3L).forEach(::step)
         assertEquals(start.plusSeconds(3), watch.backAt)
         (4L..6L).forEach(::step)
-        assertAll({ assertEquals(start.plusSeconds(1), watch.lostAt) }, { assertEquals(start.plusSeconds(5), watch.backAt) })
+        assertAll(
+            { assertEquals(start.plusSeconds(1), watch.lostAt) },
+            { assertEquals(start.plusSeconds(3), watch.firstBackAt) },
+            { assertEquals(start.plusSeconds(5), watch.backAt) },
+        )
     }
 
     @Test

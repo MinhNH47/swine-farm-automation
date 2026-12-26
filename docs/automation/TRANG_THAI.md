@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCDASH theo Testcases 21:38 trên `sua/tcdash-tc2138`, code `b855012`, `6420ccb`, `883351b`, `1ed7590`. Còn 41/42 ca: gỡ 5 ca cũ, đổi mã 041 → 037, sửa 25 ca, kiểm chuẩn bị 013, viết mới 029, 038, 039, 041, 042. TCDASH_040 chờ gộp `fix/tcveh-tc25`. Build, 84 bài offline, dry-run 556 bài (472 ca có TC_ID) và secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. Xem [bàn giao](handoff/TCDASH_TC2138.md).
+
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 
 25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
@@ -202,6 +204,9 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
+| `DashboardMobileTest`, `DashboardPage.metricLayoutFits`, `panelsFit`, `panelsOutsideViewport`, `chartLabelsFit`, `pigTooltip`, `LiveRow.fits`, `MOBILE_TIME_VI`, `TEXT_FITS`, tham số `touch` của `clickLiveDetails`, `clickLiveRow`, `trendPoint`, `chartTooltip`, `mobile` của `openDashboard` (xóa 26/12/2026) | — | Sheet bỏ 4 ca mobile TCDASH_037–040 cũ. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
+| `DashboardPage.cardValues`, `cameraTotal`, `documentStart`, `reloadOverview`, `pigYTicks`, `trendLineCount`, `DashboardSpec.Totals`, `totals`, `cameraHealth`, `pigHistory` (xóa 26/12/2026) | — | Thay bằng `metrics` theo nhãn ô, `BasePage.documentIdentity`, `yTicks(panel)` và `DashboardSpec.valuesAt` |
+| `CameraWizardPage.deleteCreatedCamera`, `DELETE`, `DELETE_CONFIRM`, `CameraListSpec.containsFixture`, khóa `SF_DASH_PPE_EN`, `SF_DASH_CRITICAL_6M_EN` (xóa 26/12/2026) | — | Web không có thao tác xóa camera. TCDASH_033 chờ dev gỡ camera qua tệp checkpoint |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

@@ -253,3 +253,11 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Phần dùng chung · 25/12/2026
 
 - [PB-098] TC chỉ cần một box bất kỳ thì chọn box có nhãn chốt trong TC, không chọn nhãn còn chờ dev. Khi web bỏ một nhãn, tìm nhãn đó ở mọi module, vì ca thuộc nhóm Không đổi vẫn có thể đang dùng. Phạm vi EventsPage, TCUXUI_026. Phát hiện khi bỏ box "New Events" ngày 25/12/2026, chưa chạy trên web.
+
+## TCDASH · 26/12/2026
+
+- [PB-110] Cột có giá trị 0 của Recharts vẫn có lớp `.recharts-bar-rectangle` nhưng không có `path.recharts-rectangle`. Đếm số cột thì đếm lớp, đo chiều cao mới đọc path. Phạm vi DashboardPage, TCDASH_027. Kiểm bằng DashboardMarkupTest trên tài liệu giả lập ngày 26/12/2026, chưa chạy trên web.
+- [PB-111] Biểu đồ trống khác biểu đồ toàn số 0. Kiểm "chưa có dữ liệu" phải nhận ra 3 trạng thái: không vẽ gì, vẽ đường ở 0, hiện "NaN%". Mốc không có lượt phải trống, không nhận 0%. Phạm vi TCDASH_029, 034.
+- [PB-112] Số liệu biểu đồ có tên trường do dev cung cấp thì khai một khóa dạng đường dẫn mảng|trường mốc|trường số liệu, tìm theo ngày hoặc tháng của mốc. Hai phần tử cùng khớp một mốc thì trả null, không lấy phần tử đầu. Phạm vi DashboardSpec.SeriesFields, SF_DASH_*_SERIES.
+- [PB-113] TC đo thời gian cập nhật ở tab khác thì lấy mốc ngay trước khi bấm xác nhận, rồi mới chuyển tab. Lấy mốc sau khi chuyển tab làm giới hạn 5 giây dài thêm. Phạm vi TCDASH_039.
+- [PB-114] Kiểm giới hạn "tối đa 50 dòng mới nhất" thì cho ts của từng event cách nhau 1 giây, nếu không thứ tự giữa các event cùng giây không xác định và ca Fail sai. Phạm vi TCDASH_038.

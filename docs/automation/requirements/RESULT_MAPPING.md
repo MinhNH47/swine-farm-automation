@@ -14,6 +14,10 @@ Kết quả lưu dưới mã TCUXUI_029, 030, 033, 034, 035 trong bảng dưới
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
 
+## Mã TCDASH đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là của ca đã bỏ khỏi sheet hoặc đã đổi mã, không gán cho TCDASH_029, 037–040 hiện tại. TCDASH_041 cũ (khối Live có đúng 1 event) nay là 037. TCDASH_041 hiện tại là ca hai ô thời gian trung bình, chưa có kết quả. TCDASH_042 là ca mới. 25 ca khác đổi Steps, Data input hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử, xem [bàn giao](../handoff/TCDASH_TC2138.md).
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

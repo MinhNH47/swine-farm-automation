@@ -7,6 +7,8 @@ import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.pages.common.BellPanel
+import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.readMetricValue
 import com.nextrobotics.swinefarm.pages.common.visibleLines
 import java.util.regex.Pattern
@@ -86,20 +88,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         readMetricValue(page.getByText(if (vietnamese) RATE_VI else RATE_EN, Page.GetByTextOptions().setExact(true)).first())
 
     fun summaryValues(): List<String> = summaryHeadings().allInnerTexts().map(String::trim)
-
-    fun summaryLabelsFit(): Boolean = summaryHeadings().evaluateAll(
-        """headings => headings.length === 4 && headings.every(value => {
-            const box = value.closest('[class*=rounded]') || value.parentElement;
-            const label = [...box.querySelectorAll('p,span')].find(e => e !== value && !e.children.length && /[A-Za-zÀ-ỹ]/.test(e.innerText));
-            if (!label) return false;
-            const b = box.getBoundingClientRect(), v = value.getBoundingClientRect();
-            const range = document.createRange(); range.selectNodeContents(label);
-            const rects = [...range.getClientRects()].filter(r => r.width && r.height);
-            return rects.length > 0 && rects.every(r => r.left >= b.left - 1 && r.right <= b.right + 1 &&
-                r.top >= b.top - 1 && r.bottom <= b.bottom + 1 &&
-                (r.bottom <= v.top + 1 || r.top >= v.bottom - 1 || r.right <= v.left + 1 || r.left >= v.right - 1));
-        })""",
-    ) == true
 
     private fun summaryHeadings(): Locator = page.getByRole(AriaRole.HEADING)
         .filter(Locator.FilterOptions().setHasText(SUMMARY_VALUE)).filter(Locator.FilterOptions().setVisible(true))
@@ -234,7 +222,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     private fun codeLink(row: Locator): Locator =
         row.getByRole(AriaRole.LINK, Locator.GetByRoleOptions().setName(EVENT_CODE))
 
-
     data class RowFields(val severity: String, val type: String, val zone: String, val status: String)
 
     data class Colors(val background: CssColor.Rgba, val text: CssColor.Rgba)
@@ -368,6 +355,32 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun filterIconClasses(name: String): Set<String> {
         val icon = filterButton(name).locator("svg").first()
         return if (icon.isVisible) icon.getAttribute("class").orEmpty().split(' ').toSet() else emptySet()
+    }
+
+    /**
+     * Một nút trên trang. [text] gồm chữ, title, aria-label; [icon] là tên icon; [shape] để phân biệt nút không có cả hai.
+     * [inNotice] là nút nằm trong thông báo nổi.
+     */
+    class Control(val text: String, val icon: String, private val shape: String, private val inNotice: Boolean) {
+        /** Tên để so giữa hai thời điểm: bỏ số trên chuông, ngày giờ, mã event vì chúng tự đổi. */
+        val name: String get() = when {
+            text.isEmpty() -> icon.ifEmpty { "nút không tên $shape" }
+            else -> text.replace(CHANGING, " ").replace(SPACES, " ").trim().ifEmpty { "số trang" }
+        }
+        val description: String get() = listOf(text, icon).filter(String::isNotEmpty).joinToString(" ").ifEmpty { name }
+
+        /** Nút chỉ để đóng thông báo nổi. Có tắt luôn đèn hay không thì phải bấm mới biết. */
+        val closesNotice: Boolean get() = inNotice && if (text.isEmpty()) icon == "lucide-x" else CLOSE.matches(text)
+
+        /** Nút mang giờ hoặc ngày là dòng event, chữ của nó là nội dung event. */
+        val isEventRow: Boolean get() = EVENT_TIME.containsMatchIn(text)
+
+        private companion object {
+            val CLOSE = Regex("""(?:[×✕x] )?(?:close|dismiss|đóng)(?: (?:toast|notification|thông báo))?|[×✕x]""", RegexOption.IGNORE_CASE)
+            val EVENT_TIME = Regex("""\d{1,2}:\d{2}:\d{2}|\d{1,2}/\d{1,2}/\d{4}""")
+            val CHANGING = Regex("""EVT-[A-Za-z0-9-]+|\d+\+?""")
+            val SPACES = Regex("""\s+""")
+        }
     }
 
     data class ColumnStyle(val background: CssColor.Rgba, val color: CssColor.Rgba, val uppercase: Boolean)
@@ -527,6 +540,45 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             "els => els.map(e => e.title || e.getAttribute('aria-label') || e.innerText.trim())",
         ).let { it as? List<*> }.orEmpty().map { it.toString() }
 
+    /** Lớp CSS của từng icon ở cột Actions, từ trái sang phải. */
+    fun actionIconClasses(marker: String): List<String> =
+        column(rowForDetection(marker), setOf("ACTIONS"))?.locator("button:visible svg, a:visible svg")
+            ?.evaluateAll("els => els.map(e => e.getAttribute('class') || '')")
+            .let { it as? List<*> }.orEmpty().map { it.toString() }
+
+    /**
+     * Nút, liên kết, công tắc và mục menu đang hiện trên cả trang, gồm header, sidebar và hộp chuông.
+     * Bỏ qua link tới event vì chữ là nội dung event.
+     */
+    fun controls(): List<Control> =
+        (page.locator(CONTROLS).evaluateAll("controls => controls.filter(e => e.getClientRects().length).map($READ_CONTROL)") as List<*>)
+            .map(::control)
+
+    private fun control(fields: Any?): Control {
+        val (text, icon, shape) = (fields as List<*>).map(Any?::toString)
+        return Control(text, icon, shape, inNotice = fields.last() == true)
+    }
+
+    /**
+     * Nút hoặc mục về loa, đèn đang hiện: nút không có trong [usual] (tên các nút lúc đèn tắt), và nút có chữ hay icon nói về loa, đèn.
+     * Nút mang nội dung của event [marker] chỉ xét theo chữ, vì dòng của event mới luôn là nút mới. Dòng event thì không xét chữ và icon.
+     * Nút đóng thông báo nổi không tính là nút mới, bấm bằng [closeNotices] để biết có tắt đèn không.
+     */
+    fun alarmControls(usual: Set<String>, marker: String): List<String> = controls().filter { control ->
+        val added = marker !in control.text && control.name !in usual && control.name !in EVENT_CONTROLS && !control.closesNotice
+        val named = ALARM_TEXT.containsMatchIn(control.text.replace(marker, "")) || ALARM_ICON.containsMatchIn(control.icon)
+        added || named && !control.isEventRow
+    }.map { it.description }
+
+    /** Bấm đóng các thông báo nổi đang hiện. false khi không có thông báo nào. */
+    fun closeNotices(): Boolean {
+        // Giữ đúng phần tử đã đọc, vì thông báo có thể tự đóng giữa chừng làm vị trí các nút còn lại đổi
+        val buttons = page.locator(NOTICE).locator(CONTROLS).elementHandles()
+            .filter { it.isVisible && control(it.evaluate(READ_CONTROL)).closesNotice }
+        buttons.forEach { it.evaluate("button => button.click()") }
+        return buttons.isNotEmpty()
+    }
+
     fun falsePositiveButtonState(marker: String): ButtonState = stateOf(button(rowForDetection(marker), MARK_FALSE_POSITIVE))
 
     fun attemptDisabledRowAction(marker: String, name: String) = clickPointer(button(rowForDetection(marker), name))
@@ -598,9 +650,6 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         }""",
     ) == true
 
-    fun tapResolved(marker: String) = button(rowForDetection(marker), RESOLVED).tap()
-    fun tapEventCode(marker: String) = codeLink(rowForDetection(marker)).tap()
-
     private fun table(): Locator = page.getByRole(AriaRole.TABLE).first()
 
     private fun bulkButton(name: String): Locator = filterButton(name)
@@ -626,7 +675,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         const val FALSE_POSITIVE = "False Positive"
         private const val MARK_FALSE_POSITIVE = "Mark as False Positive"
         const val RATE_EN = "False Positive Rate"
-        private const val RATE_VI = "Tỷ lệ báo động giả"
+        const val RATE_VI = "Tỷ lệ báo động giả"
         private const val ALL_TIME = "All time"
         private const val RECENT = "Most recent"
         private const val FIRST_PAGE = "First page"
@@ -639,6 +688,28 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         private val STATUS = setOf("STATUS", "TRẠNG THÁI")
         private val DETECTION = setOf("DETECTED", "PHÁT HIỆN")
         private val SEVERITY = setOf("SEVERITY", "MỨC ĐỘ")
+        private const val CONTROLS = "button, a:not([href^='/events/']), input[type=checkbox], [role=switch], [role=menuitem], [role=button]"
+        private const val NOTICE = "[role=status], [role=alert], [aria-live=polite], [aria-live=assertive], [class*='toast' i]"
+        private const val READ_CONTROL = """e => {
+            const join = parts => [...new Set(parts.filter(Boolean).map(part => part.replace(/\s+/g, ' ').trim()))].join(' ').trim();
+            const icons = [...e.querySelectorAll('svg')];
+            const images = [...e.querySelectorAll('img')];
+            return [
+                join([e.innerText, e.title, e.getAttribute('aria-label'), ...images.map(image => image.alt)]),
+                join(icons.flatMap(icon => [...icon.classList].filter(name => name.startsWith('lucide-')))),
+                join(icons.flatMap(icon => [...icon.querySelectorAll('path')].map(path => path.getAttribute('d')))) || e.className,
+                !!e.closest("$NOTICE"),
+            ];
+        }"""
+        private val ALARM_TEXT = Regex(
+            """siren|buzzer|speaker|strobe|beacon|alarm|\balerts?\b|\bwarnings?\b|\backnowledge\b|\bsounds?\b|\b(un)?mute\b|\bhorn\b|""" +
+                """silence|\blights?\b(?! (mode|theme))|đèn|còi|\bloa\b|tắt âm|cảnh báo|báo động(?! giả)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val ALARM_ICON = Regex("lucide-(siren|volume|megaphone|bell-off|lightbulb|lamp)")
+
+        /** Nút của danh sách event, có thể chưa hiện khi chưa có event nào. */
+        private val EVENT_CONTROLS = setOf(RESOLVED, MARK_FALSE_POSITIVE, BellPanel.FOOTER_EN, DashboardPage.DETAILS)
         private val EVENT_CODE = Pattern.compile("^EVT-[A-Za-z0-9-]+$")
         const val DISABLED_OPACITY = 0.4
         private const val EVENT_ID = "Event ID"

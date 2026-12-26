@@ -14,7 +14,11 @@ class EventEvidenceClient(private val token: String) {
     data class Download(val status: Int, val type: String, val bytes: Long)
 
     private val origin = URI.create(EnvConfig.baseUrl)
-    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+
+    // Web test không trả lời request http có kèm Upgrade: h2c (PB-061).
+    private val client = HttpClient.newBuilder()
+        .version(if (origin.scheme == "http") HttpClient.Version.HTTP_1_1 else HttpClient.Version.HTTP_2)
+        .followRedirects(HttpClient.Redirect.NEVER).build()
 
     private fun endpoint(value: String): URI {
         val uri = runCatching { origin.resolve(value) }.getOrNull()

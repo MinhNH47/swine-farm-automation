@@ -71,7 +71,7 @@ class EdgeResourceTest : EdgeScenario() {
             assertTrue(leftOf(gauge.label, gauge.percent) && gauge.hasBar, "Bước 5: ${metric.en} có phần trăm bên phải và thanh")
         }
         CHARTS.forEach { (name, color) -> assertColor(color, edge.resourceChartColor(name), "Bước 6: màu đường $name") }
-        assertEdgeSettled(7)
+        assertPageSettled(edge, 7)
         assertEquals(emptyList<String>(), edge.exportControls(), "Bước 7: không có nút xuất số liệu")
         finishWithBlockers()
     }

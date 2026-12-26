@@ -217,7 +217,6 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(edge.stoppedListIsEmpty(), "Bước 1: khối không có dòng dịch vụ")
         val start = requireConfig("SF_EDGE_START_EN")
         val stopped = requireConfig("SF_EDGE_STOPPED_EN")
-        val running = requireConfig(RUNNING_KEY)
         val exit = exitCode()
         val stop = stopPpe(2, FINISHED_AT)
         refreshTab(Tab.OVERVIEW, 3)
@@ -227,14 +226,14 @@ class EdgeOverviewTest : EdgeScenario() {
         val detail = shown.lines().firstOrNull { STOP_CLOCK.containsMatchIn(it) }.orEmpty()
         assertTrue(exit.containsMatchIn(detail), "Bước 3: dòng chi tiết có giờ dừng và mã thoát")
         if (stop.isLate) block("Bước 3 giờ dừng được ghi muộn nên chưa đối chiếu được với giờ trên web")
-        else assertTrue(CLOCK_MINUTES.format(stop.start) in detail, "Bước 3: giờ dừng khớp giờ đã ghi")
+        else assertTrue(CLOCK_MINUTES.format(stop.writtenOnEdge) in detail, "Bước 3: giờ dừng khớp giờ đã ghi")
         assertColor("#FEF3C6", edge.stoppedBadgeColor(), "Bước 4: nền nhãn số")
         assertColor("#155DFC", edge.stoppedActionColor(start), "Bước 4: nền nút khởi động")
         openWithin(Tab.SERVICES, 5) { edge.viewServices() }
         selectTab(Tab.OVERVIEW, 6)
         edge.clickStoppedAction(start)
         confirmPpe(6, start, typed = 7)
-        assertTrue(waitForState(RESTART_LIMIT) { ppeState()?.status == running }, "Bước 8: PPE chạy lại trong 60 giây")
+        assertTrue(waitForState(RESTART_LIMIT, ppe::restored), "Bước 8: PPE chạy lại trong 60 giây")
         refreshTab(Tab.OVERVIEW, 8)
         verifyAllRunning(8)
         finishWithBlockers()
@@ -356,7 +355,7 @@ class EdgeOverviewTest : EdgeScenario() {
     @UiLanguage("vi")
     @Tag("TCEDG_007")
     @Tag("RecoveryCase")
-    @DisplayName("TCEDG_007 — Giữ dữ liệu cũ khi mất mạng và phục hồi Tổng quan qua Thử lại")
+    @DisplayName("TCEDG_007 — Giữ dữ liệu cũ khi mất mạng, tự phục hồi trong 10 giây khi có mạng lại")
     fun TCEDG_007() {
         openOverview(vi = true)
         val prior = loaded(1)
@@ -399,9 +398,12 @@ class EdgeOverviewTest : EdgeScenario() {
         assertNotNull(token, "Bước 1: đã đăng nhập")
         requireIsolated(2)
         if (overviewStatus() != 200) blocked(2, "cần $OVERVIEW_API trả 200 trước khi giả lập lỗi")
-        restoreByOperator("OVERVIEW_RESTORED", "Bảo đảm $OVERVIEW_API trả dữ liệu bình thường.", { overviewStatus() != 200 }) { overviewStatus() == 200 }
+        // Đã xác nhận đổi thì phải nhờ trả lại, vì API có thể đổi chậm hơn giờ ghi
+        var mocked = false
+        restoreByOperator("OVERVIEW_RESTORED", "Bảo đảm $OVERVIEW_API trả dữ liệu bình thường.",
+            { mocked || overviewStatus() != 200 }) { overviewStatus() == 200 }
         clearNetwork()
-        val broken = operate(2, "OVERVIEW_500", listOf("Cho $OVERVIEW_API trả 500.", MOCK_TIME), ::overviewStatus, FirstSeen { edge.overviewError() })
+        val broken = operate(2, "OVERVIEW_500", listOf("Cho $OVERVIEW_API trả 500.", MOCK_TIME), ::overviewStatus, FirstSeen { edge.overviewError() }) { mocked = true }
         assertShown(2, broken, 10, "tab hiện hộp lỗi")
         val detail = errorCard(2, 500, before)
         val response = EdgeSystemApiClient(token).use { it.overview() }
@@ -418,6 +420,7 @@ class EdgeOverviewTest : EdgeScenario() {
             FirstSeen { !edge.overviewError() && edge.overviewDataVisible() })
         assertShown(5, normal, 10, "hộp lỗi tự mất, tab hiện lại dữ liệu")
         recovered(5, 10_000, before.time)
+        mocked = false
         clearNetwork()
         edge.setLocalStorageItem("cpf_token", INVALID_TOKEN)
         var errorShown = false

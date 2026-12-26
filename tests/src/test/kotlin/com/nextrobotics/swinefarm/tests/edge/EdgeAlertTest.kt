@@ -35,8 +35,7 @@ class EdgeAlertTest : EdgeScenario() {
     @DisplayName("TCEDG_017 — Dịch vụ PPE gặp sự cố thì có cảnh báo High, tự khởi động lại và pipeline chạy như trước")
     fun TCEDG_017() {
         openOverview()
-        val hostname = edge.infoValues().firstOrNull().orEmpty()
-        fun dockerRun(step: Int) = EdgeDockerReference.run(hostname, EdgeDockerReference.Container.PPE)
+        fun dockerRun(step: Int) = EdgeDockerReference.run(edgeHost, EdgeDockerReference.Container.PPE)
             ?: blocked(step, "cần đọc docker inspect của $PPE_ID đúng máy Edge qua ${EdgeDockerReference.SSH_ALIAS_KEY}")
         selectTab(Tab.SERVICES, 1)
         assertEquals(RUNNING, services.rowData(PPE).status, "Bước 1: PPE đang Running")
@@ -50,11 +49,11 @@ class EdgeAlertTest : EdgeScenario() {
         val started = ppeState()?.startedAt
         val running = requireConfig(RUNNING_KEY)
         val pace = Pace()
-        val crash = operate(2, "PPE_CRASHED", listOf(
+        val crash = operatePpe(2, "PPE_CRASHED", listOf(
             "Làm tiến trình chính của $PPE_ID dừng đột ngột theo cách dev cung cấp. Không dùng docker stop, docker restart, docker start, không bấm Restart trên web.",
             FINISHED_AT,
-        ), ::ppeState, FirstSeen {
-            pace.due() && ppeState()?.let { it.status == running && it.startedAt != started } == true && services.rowData(PPE).status == RUNNING
+        ), FirstSeen {
+            pace.due() && ppeState()?.let { it.status == running && it.startedAt != started } == true && services.rowOrNull(PPE)?.status == RUNNING
         })
         assertShown(3, crash, seconds, "dòng PPE tự về Running")
         val limit = Duration.ofSeconds(seconds)
@@ -63,9 +62,9 @@ class EdgeAlertTest : EdgeScenario() {
         assertEquals(RUNNING, services.rowData(PPE).status, "Bước 3: PPE vẫn Running khi hết thời gian theo dõi")
         independently(
             {
-                assertTrue(edge.waitUntil(OPEN_LIMIT, watch::shown), "Bước 4: chuông có dòng của sự cố")
+                assertTrue(waitWeb(OPEN_LIMIT, watch::shown), "Bước 4: chuông có dòng của sự cố")
                 verifyBellDot(4, watch)
-                verifyInbox(4, watch, crash.start, limit)
+                verifyInbox(4, watch, crash.startOnEdge, limit)
             },
             {
                 closeBell()
@@ -82,8 +81,8 @@ class EdgeAlertTest : EdgeScenario() {
             },
             { assertEquals(PipelineState.RUNNING, pipeline(camera, 6), "Bước 6: pipeline PPE chạy như trước sự cố") },
             {
-                val since = alertsSince(6, watch.known, setOf(name))
-                assertTrue(since.alerts.any { it.severity == EdgeAlert.HIGH }, "Bước 6: danh sách event có event High của sự cố")
+                val raised = alertsSince(6, watch.known, setOf(name)).hasHigh ?: blocked(6, TOO_MANY_EVENTS)
+                assertTrue(raised, "Bước 6: danh sách event có event High của sự cố")
             },
         )
         finishWithBlockers()
@@ -104,6 +103,7 @@ class EdgeAlertTest : EdgeScenario() {
         val seconds = positive("SF_EDGE_ALERT_SECONDS", 1)
         val gpuName = requireConfig("SF_EDGE_GPU_ALERT_EN")
         val diskName = requireConfig("SF_EDGE_DISK_ALERT_EN")
+        if (gpuName.equals(diskName, ignoreCase = true)) blocked(1, "cần tên khác nhau ở SF_EDGE_GPU_ALERT_EN và SF_EDGE_DISK_ALERT_EN để phân biệt hai cảnh báo")
         val disk = DISKS[requireConfig(DISK_KEY)] ?: blocked(1, "$DISK_KEY phải là ${DISKS.keys.joinToString(" hoặc ")}")
         val high = before.filter { (tile, value) -> value >= limits.getValue(tile) }.keys
         if (high.isNotEmpty()) blocked(1, "cần ${high.joinToString { it.en }} dưới ngưỡng trước khi giả lập")
@@ -112,15 +112,14 @@ class EdgeAlertTest : EdgeScenario() {
 
         requireIsolated(2)
         var simulating = false
-        restoreByOperator("SIMULATION_CLEARED", "Bỏ mọi giả lập GPU và ổ đĩa.", { simulating }) {
+        restoreByOperator("SIMULATION_CLEARED", "Bỏ mọi giả lập GPU và ổ đĩa.", { simulating || requestPending }) {
             edge.navigate(EdgeDevicesPage.PATH)
             edge.waitForTab(Tab.OVERVIEW) && limits.keys.none { over(it, limits) != false }
         }
-        simulating = true
-        val gpuUp = operate(2, "GPU_SIMULATED", listOf("Giả lập GPU vượt $gpuLimit%.", SIMULATION_TIME), { over(Metric.GPU, limits) }, FirstSeen(gpu::shown))
+        val gpuUp = operate(2, "GPU_SIMULATED", listOf("Giả lập GPU vượt $gpuLimit%.", SIMULATION_TIME), { over(Metric.GPU, limits) }, FirstSeen(gpu::shown)) { simulating = true }
         assertShown(3, gpuUp, seconds, "chuông có dòng cảnh báo GPU")
         verifyBellDot(3, gpu)
-        verifyInbox(3, gpu, gpuUp.start, Duration.ofSeconds(seconds))
+        verifyInbox(3, gpu, gpuUp.startOnEdge, Duration.ofSeconds(seconds))
 
         openFromMenu(4)
         val diskAlert = AlertWatch(known + gpu.seen(3).id, diskName)
@@ -133,7 +132,7 @@ class EdgeAlertTest : EdgeScenario() {
             { assertEquals(false, over(Metric.GPU, limits), "Bước 4: ô GPU về dưới ngưỡng") },
             { assertEquals(true, over(disk, limits), "Bước 4: ô ${disk.en} vượt ngưỡng") },
         )
-        verifyInbox(5, diskAlert, diskUp.start, Duration.ofSeconds(seconds))
+        verifyInbox(5, diskAlert, diskUp.startOnEdge, Duration.ofSeconds(seconds))
 
         openFromMenu(6)
         operate(6, "DISK_CLEARED", listOf("Bỏ giả lập ổ đĩa.", "Giờ cần ghi: lúc bỏ giả lập."), { over(disk, limits) })
@@ -145,7 +144,7 @@ class EdgeAlertTest : EdgeScenario() {
         val since = alertsSince(7, known, setOf(gpuName, diskName))
         val raised = listOf(gpu, diskAlert).map { it.seen(7).id }
         assertEquals(emptyList<EdgeAlert>(), since.alerts.filter { it.id !in raised }, "Bước 7: không sinh thêm cảnh báo GPU, ổ đĩa")
-        if (!since.complete) block("Bước 7 có hơn $EVENT_LIMIT event trong lúc chạy nên danh sách không lùi tới lúc bắt đầu")
+        if (!since.complete) block("Bước 7 $TOO_MANY_EVENTS")
         else assertEquals(raised.toSet(), since.alerts.filter { it.severity == EdgeAlert.HIGH }.map { it.id }.toSet(), "Bước 7: đúng 2 event High của GPU và ổ đĩa")
         finishWithBlockers()
     }
@@ -221,12 +220,13 @@ class EdgeAlertTest : EdgeScenario() {
         return VehicleGateSpec.pipelineState(result)
     }
 
-    /** null khi ô chưa có phần trăm. */
-    private fun over(tile: Metric, limits: Map<Metric, Long>): Boolean? =
-        PERCENT.find(edge.metric(tile).value)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.let { it >= limits.getValue(tile) }
+    /** null khi tab Overview chưa hiện số liệu hoặc ô chưa có phần trăm. */
+    private fun over(tile: Metric, limits: Map<Metric, Long>): Boolean? = if (!edge.overviewDataVisible()) null
+        else PERCENT.find(edge.metric(tile).value)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.let { it >= limits.getValue(tile) }
 
     private companion object {
         const val EVENT_LIMIT = 50
+        const val TOO_MANY_EVENTS = "có hơn $EVENT_LIMIT event trong lúc chạy nên danh sách không lùi tới lúc bắt đầu"
         const val QUIET_SECONDS = 120L
         const val BELL_PACE = 2_000L
         const val BELL_LOAD = 1_500L

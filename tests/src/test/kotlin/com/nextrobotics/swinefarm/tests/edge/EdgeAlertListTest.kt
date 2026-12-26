@@ -48,12 +48,24 @@ class EdgeAlertListTest {
     }
 
     @Test
+    @DisplayName("Không thấy cảnh báo High trong danh sách thiếu thì chưa kết luận là web không báo")
+    fun incompleteListGivesNoVerdict() {
+        val full = (1..3).map { alert("$it", "Camera Offline") }
+        assertAll(
+            { assertNull(AlertsSince(full, setOf("0"), setOf(GPU), 3).hasHigh, "danh sách đầy, không còn event cũ") },
+            { assertEquals(false, AlertsSince(full, setOf("1"), setOf(GPU), 3).hasHigh, "đủ danh sách mà không có") },
+            { assertEquals(false, AlertsSince(listOf(alert("4", GPU, "Medium")), setOf("0"), setOf(GPU), 50).hasHigh, "có nhưng khác mức") },
+            { assertEquals(true, AlertsSince(full + alert("4", GPU), setOf("0"), setOf(GPU), 4).hasHigh, "đã thấy thì không cần đủ danh sách") },
+        )
+    }
+
+    @Test
     @DisplayName("Giờ của event khớp giờ sự cố trong giới hạn")
     fun matchesIncidentTime() {
         fun matches(time: Instant?) = alert("1", GPU).copy(time = time).matchesTime(START, Duration.ofSeconds(60))
         assertAll(
             { assertTrue(matches(START.plusSeconds(60)), "đúng hạn") },
-            { assertTrue(matches(START.minusSeconds(30)), "đồng hồ lệch, giờ ghi tới phút") },
+            { assertTrue(matches(START.minusSeconds(30)), "giờ chỉ ghi tới phút") },
             { assertFalse(matches(START.plusSeconds(61)), "quá hạn") },
             { assertFalse(matches(START.minusSeconds(61)), "event của lần trước") },
             { assertFalse(matches(null), "event không có giờ") },

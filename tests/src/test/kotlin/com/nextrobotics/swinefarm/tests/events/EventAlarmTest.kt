@@ -4,12 +4,12 @@ import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.common.EventBellPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.AlarmLog
+import com.nextrobotics.swinefarm.tests.support.AlarmLog.Companion.LIGHT_OFF_LIMIT
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
@@ -43,7 +43,7 @@ class EventAlarmTest : EventsTestSupport() {
         val camera = config(1, "SF_TEST_CAMERA_ID", "Cần camera test riêng, rút được dây mạng")
         isolatedFeed(1)
         openList(1)
-        needs(1, cameraStatus(1, camera) == ONLINE, "Cần camera test đang Online")
+        needs(1, cameraOnline(1, camera), "Cần camera test đang Online")
         val known = offlineEvents(1, camera)
         observerReady(1)
         var pluggedAt: Instant? = null
@@ -53,6 +53,18 @@ class EventAlarmTest : EventsTestSupport() {
             pluggedAt = awaitOperator(6, "cam-lai-day-mang", "Cắm lại dây mạng của camera $camera, ghi giờ cắm vào tệp confirmed, ví dụ 2026-12-16T21:14:32+07:00.")
         }
         independently(
+            // Kiểm trước khi chờ tệp quan sát, vì hạn 60 giây tính từ lúc cắm lại
+            {
+                val from = pluggedAt ?: blocked(6, "chưa có xác nhận đã cắm lại dây mạng")
+                val end = from.plus(RECOVERY)
+                var checkedAt = 0L
+                val online = events.waitUntil(maxOf(1L, Duration.between(Instant.now(), end).toMillis())) {
+                    val due = System.nanoTime() - checkedAt >= API_INTERVAL
+                    if (due) checkedAt = System.nanoTime()
+                    due && cameraOnline(6, camera)
+                }
+                assertTrue(online || cameraOnline(6, camera), "Bước 6: camera test tự về Online trong 60 giây sau khi cắm lại")
+            },
             {
                 val log = readLog(2, loss.report)
                 assertAll(
@@ -61,17 +73,6 @@ class EventAlarmTest : EventsTestSupport() {
                     { assertNull(log.lightUntil(loss.openedAt), "Bước 4: đèn sáng tới khi mở event rồi tắt") },
                 )
                 requireFresh(2, log, loss.cutAt)
-            },
-            {
-                val from = pluggedAt ?: blocked(6, "chưa có xác nhận đã cắm lại dây mạng")
-                val end = from.plus(RECOVERY)
-                var checkedAt = 0L
-                val online = events.waitUntil(maxOf(1L, Duration.between(Instant.now(), end).toMillis())) {
-                    val due = System.nanoTime() - checkedAt >= API_INTERVAL
-                    if (due) checkedAt = System.nanoTime()
-                    due && cameraStatus(6, camera) == ONLINE
-                }
-                assertTrue(online || cameraStatus(6, camera) == ONLINE, "Bước 6: camera test tự về Online trong 60 giây sau khi cắm lại")
             },
         )
     }
@@ -108,16 +109,23 @@ class EventAlarmTest : EventsTestSupport() {
         openList(1, Role.OPERATOR)
         val manager = EventsPage(newSecondSession(Role.FARM_MANAGER)).open()
         assertTrue(manager.heading(), "Bước 1: cửa sổ Farm Manager mở AI Events")
+        broker(1)
         observerReady(1)
+        val usual = controlsWithLightOff(1)
         val seeds = mutableListOf<Seed>()
         independently(
             {
                 val seed = publish(1, "den 1", camera, CRITICAL).also(seeds::add)
                 val id = seededId(seed, 1)
                 pauseUntil(seed.time.plus(ALARM_WATCH))
-                assertNoAlarmControl(2)
-                val openedAt = openAlarmEvent(3, id)
-                assertTurn("den-1", seed, openedAt, watched = 1, handled = 3)
+                // Bước 2 lỗi thì vẫn mở event, để đèn tắt trước lượt sau
+                independently(
+                    { assertNoAlarmControl(2, usual, seed.marker) },
+                    {
+                        val openedAt = openAlarmEvent(3, id)
+                        assertTurn("den-1", seed, openedAt, watched = 1, handled = 3)
+                    },
+                )
             },
             {
                 val seed = publish(4, "den 2", camera, CRITICAL).also(seeds::add)
@@ -126,7 +134,7 @@ class EventAlarmTest : EventsTestSupport() {
                 val handledAt = Instant.now()
                 manager.changeStatus(seed.marker, RESOLVED)
                 assertTrue(manager.waitForStatus(seed.marker, RESOLVED), "Bước 5: Status của dòng đổi sang Resolved")
-                pauseUntil(handledAt.plus(LIGHT_OFF_WATCH))
+                pauseUntil(handledAt.plus(LIGHT_OFF_LIMIT))
                 assertTurn("den-2", seed, handledAt, watched = 4, handled = 5)
             },
             {
@@ -134,6 +142,7 @@ class EventAlarmTest : EventsTestSupport() {
                 assertEquals(listOf(NEW, RESOLVED), statuses(6, seeds, Role.OPERATOR), "Bước 6: Status của 2 event trong API")
             },
         )
+        finishWithBlockers()
     }
 
     @Test
@@ -146,6 +155,7 @@ class EventAlarmTest : EventsTestSupport() {
         isolatedFeed(1)
         val camera = officeCamera(1)
         openList(1)
+        broker(1)
         observerReady(1)
         fun loudTurn(name: String, severity: String, published: Int, watched: Int, opened: Int, extra: Duration = Duration.ZERO) {
             val seed = publish(published, "loa den $name", camera, severity)
@@ -180,6 +190,7 @@ class EventAlarmTest : EventsTestSupport() {
         isolatedFeed(1)
         val camera = officeCamera(1)
         openList(1)
+        broker(1)
         observerReady(1)
         val first = publish(1, "gop 1", camera, CRITICAL)
         // Event 1 vào API là lúc hệ thống đã xử lý xong và loa bắt đầu phát
@@ -209,7 +220,7 @@ class EventAlarmTest : EventsTestSupport() {
     private fun observerReady(step: Int) {
         operatorDone(step, "san-sang-quan-sat",
             "Đứng tại phòng bảo vệ, kiểm loa và đèn đang tắt. Đồng hồ chỉnh khớp máy chạy test.",
-            "Từ lúc xác nhận, ghi mọi lần loa phát, đèn sáng kèm giờ. Sau mỗi lượt có tệp ready mới hướng dẫn cách ghi kết quả.",
+            "Từ lúc xác nhận, ghi mọi lần loa phát, đèn sáng kèm giờ, loa ghi tới 0,1 giây. Sau mỗi lượt có tệp ready mới hướng dẫn cách ghi kết quả.",
             "Ghi giờ hiện tại vào tệp confirmed, ví dụ 2026-12-16T21:14:32+07:00.")
     }
 
@@ -245,30 +256,41 @@ class EventAlarmTest : EventsTestSupport() {
 
     // ── Web và API ────────────────────────────────────────────────────────────
 
-    /** Mở chi tiết event đang báo, giữ trang 10 giây cho người quan sát ghi giờ đèn tắt. Trả thời điểm bắt đầu mở. */
+    /** Mở chi tiết event đang báo, giữ trang hết hạn đèn phải tắt để người quan sát ghi giờ. Trả thời điểm bắt đầu mở. */
     private fun openAlarmEvent(step: Int, id: String): Instant {
         val openedAt = Instant.now()
         openDetail(step, id)
-        pauseUntil(openedAt.plus(LIGHT_OFF_WATCH))
+        pauseUntil(openedAt.plus(LIGHT_OFF_LIMIT))
         assertTrue(detail.statusIs(NEW), "Bước $step: Status vẫn là New sau khi mở xem")
         return openedAt
     }
 
-    private fun assertNoAlarmControl(step: Int) {
-        fun check(view: BasePage, place: String) {
-            view.waitUntil(CONTROL_WATCH) { events.alarmControls().isNotEmpty() }
-            assertEquals(emptyList<String>(), events.alarmControls(), "Bước $step: nút hoặc mục về loa, đèn ở $place")
-        }
+    /** Mở lần lượt các nơi TC nêu. [check] nhận tên nơi đang mở và kết quả chờ dữ liệu của nơi đó tải xong. */
+    private fun eachAlarmPlace(step: Int, check: (place: String, loaded: Boolean) -> Unit) {
         val bell = EventBellPage()
         assertTrue(bell.open(), "Bước $step: mở hộp chuông")
-        check(bell, "header, AI Events và hộp chuông")
+        check("header, AI Events và hộp chuông", waitForApiQuiet(OPEN_LIMIT))
         bell.toggle()
         navBar.clickMenu(DASHBOARD)
         assertTrue(layout.waitForTitle(), "Bước $step: mở Dashboard")
-        check(layout, DASHBOARD)
+        check(DASHBOARD, waitForApiQuiet(OPEN_LIMIT))
         navBar.clickMenu(EVENTS_MENU)
-        assertTrue(events.waitForRows(), "Bước $step: mở lại AI Events")
-        check(events, EVENTS_MENU)
+        assertTrue(events.waitForPath(EventsPage.PATH, OPEN_LIMIT) && events.heading(), "Bước $step: mở lại AI Events")
+        check(EVENTS_MENU, waitForApiQuiet(OPEN_LIMIT))
+    }
+
+    /** Tên các nút ở từng nơi lúc đèn đang tắt, để so với lúc đèn sáng. */
+    private fun controlsWithLightOff(step: Int): Map<String, Set<String>> = buildMap {
+        eachAlarmPlace(step) { place, loaded ->
+            needs(step, loaded, "$place chưa tải xong dữ liệu nên chưa có đủ danh sách nút lúc đèn tắt")
+            put(place, events.controls().map { it.name }.toSet())
+        }
+    }
+
+    private fun assertNoAlarmControl(step: Int, usual: Map<String, Set<String>>, marker: String) = eachAlarmPlace(step) { place, loaded ->
+        assertEquals(emptyList<String>(), events.alarmControls(usual.getValue(place), marker),
+            "Bước $step: nút mới hiện khi đèn sáng, nút về loa hoặc đèn ở $place")
+        if (!loaded) block("Bước $step chưa kiểm được hết nút ở $place vì dữ liệu chưa tải xong sau 10 giây")
     }
 
     /** Payload của các TC loa, đèn dùng khu vực "Văn phòng" cho camera đang có trên web. */
@@ -284,23 +306,21 @@ class EventAlarmTest : EventsTestSupport() {
         .filter { EventResponseSpec.type(it) == CAMERA_OFFLINE && EventResponseSpec.camera(it) == camera }
         .map { requiredValue(EventResponseSpec.id(it), "Bước $step: event có mã") }.toSet()
 
-    private fun cameraStatus(step: Int, id: String): String? {
+    private fun cameraOnline(step: Int, id: String): Boolean {
         val result = CameraApiClient(tokenOf()).use { it.list() }
         assertEquals(200, result.status, "Bước $step: GET danh sách camera")
-        return CameraListSpec.cameras(result).singleOrNull { it.identity == id }?.status
+        return CameraListSpec.managementCameras(result).singleOrNull { it.identity == id }?.reportedStatus.equals(ONLINE, true)
     }
 
     private companion object {
         const val DASHBOARD = "Dashboard"
         const val OFFICE = "Văn phòng"
         const val ONLINE = "Online"
-        const val CONTROL_WATCH = 1_500L
         const val REPORT_LIMIT = 600_000L
         val API_INTERVAL = TimeUnit.SECONDS.toNanos(5)
 
         /** Đủ cho loa bật trong 5 giây rồi tự tắt trong 5 giây. */
         val ALARM_WATCH: Duration = Duration.ofSeconds(10)
-        val LIGHT_OFF_WATCH: Duration = Duration.ofSeconds(10)
         val LOSS_WATCH: Duration = Duration.ofSeconds(70)
         val RECOVERY: Duration = Duration.ofSeconds(60)
     }

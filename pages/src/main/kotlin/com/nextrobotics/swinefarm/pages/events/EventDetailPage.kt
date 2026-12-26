@@ -182,6 +182,26 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     fun successVisible(): Boolean = page.getByText(SUCCESS).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
+    /** Web báo gì sau một lần lưu; null khi chữ báo của lần lưu trước vẫn hiện nên không phân biệt được. */
+    data class SaveReport(val succeeded: Boolean?, val failed: Boolean?)
+
+    /** Chờ chữ báo của lần lưu trước tắt, gọi [save], rồi theo dõi đủ [limitMs] xem web báo thành công hay báo [error]. */
+    fun observeSave(limitMs: Number, error: String?, save: () -> Unit): SaveReport {
+        fun errorVisible() = error != null && hasText(error)
+        waitUntil(limitMs) { !successVisible() && !errorVisible() }
+        val oldSuccess = successVisible()
+        val oldError = errorVisible()
+        save()
+        var succeeded = false
+        var failed = false
+        waitUntil(limitMs) {
+            succeeded = succeeded || successVisible()
+            failed = failed || errorVisible()
+            false
+        }
+        return SaveReport(succeeded.takeUnless { oldSuccess }, failed.takeUnless { oldError })
+    }
+
     fun durationText(): String? = evidence().getByText(DURATION).first().visibleText()
     fun playAvailable(): Boolean = playButton().isVisible
     fun play() = playButton().click()
@@ -219,6 +239,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun downloadControlVisible(): Boolean =
         page.locator("a[download]").or(page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DOWNLOAD)))
             .or(page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DOWNLOAD)))
+            .or(page.locator("button:has(svg.lucide-download), a:has(svg.lucide-download)"))
             .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
     fun evidenceShows(text: String): Boolean = evidence().getByText(text, Locator.GetByTextOptions().setExact(true))

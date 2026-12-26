@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -75,6 +76,12 @@ class EventSituationTest : EventsTestSupport() {
     }
 
     private fun play(step: Int, situation: Situation) {
+        // Đã yêu cầu ngắt thì luôn yêu cầu nối lại, kể cả khi ca Fail giữa chừng
+        if (situation == CAMERA_LOSS) onTeardown("nối lại camera của tình huống ${situation.number}") {
+            assertNotNull(awaitOperator(step, "noi-lai-camera",
+                "Nối lại camera đã ngắt ở tình huống ${situation.number}, ghi giờ nối vào tệp confirmed, ví dụ 2026-12-16T21:14:32+07:00."),
+                "Trả lại: chưa có xác nhận đã nối lại camera ngắt ở tình huống ${situation.number}")
+        }
         operatorDone(step, "tinh-huong-${situation.number}", "Phát tình huống ${situation.number}: ${situation.text}.")
     }
 
@@ -111,11 +118,12 @@ class EventSituationTest : EventsTestSupport() {
         const val LOW_WATCH = 10_000L
         val LOG_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
 
+        val CAMERA_LOSS = Situation(3, "ngắt kết nối 1 camera")
         val LEVELS = listOf(
             CRITICAL to listOf(
                 Situation(1, "xe phun khử trùng thiếu thời gian"),
                 Situation(2, "người lạ thấy rõ mặt ở camera Face Monitoring"),
-                Situation(3, "ngắt kết nối 1 camera"),
+                CAMERA_LOSS,
             ),
             HIGH to listOf(
                 Situation(4, "người mặc thiếu ủng"),

@@ -14,7 +14,8 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
 
     /** [off] là null khi lúc ghi thiết bị vẫn còn bật. */
     data class Period(val on: Instant, val off: Instant?) {
-        fun covers(time: Instant): Boolean = time >= on && (off == null || time <= off)
+        fun covers(time: Instant): Boolean =
+            time.wholeSecond() >= on.wholeSecond() && (off == null || time.wholeSecond() <= off.wholeSecond())
     }
 
     /** Thiết bị đã bật từ trước [since]: không biết do event nào, lượt quan sát phải làm lại. */
@@ -34,17 +35,21 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
         return if (lasted in SIREN_LENGTH) null else "phát ${seconds(lasted)} giây"
     }
 
-    /** null khi đèn sáng một mạch tới lúc web mở hoặc xử lý event ([handled]) rồi tắt. */
+    /** null khi đèn sáng một mạch tới lúc web mở hoặc xử lý event ([handled]) rồi tắt trong [LIGHT_OFF_LIMIT]. */
     fun lightUntil(handled: Instant): String? {
         val period = light.singleOrNull() ?: return "sáng ${light.size} lượt"
         val off = period.off ?: return "vẫn sáng"
-        val early = Duration.between(off, handled.wholeSecond())
-        return if (early.isPositive) "tắt trước đó ${seconds(early)} giây" else null
+        val delay = Duration.between(handled.wholeSecond(), off.wholeSecond())
+        return when {
+            delay.isNegative -> "tắt trước đó ${seconds(delay.negated())} giây"
+            delay > LIGHT_OFF_LIMIT -> "tắt sau ${seconds(delay)} giây"
+            else -> null
+        }
     }
 
     private fun lateStart(periods: List<Period>, since: Instant, limit: Duration): String? {
         val first = periods.firstOrNull() ?: return "không bật"
-        val delay = Duration.between(since.wholeSecond(), first.on)
+        val delay = Duration.between(since.wholeSecond(), first.on.wholeSecond())
         return if (delay > limit) "bật sau ${seconds(delay)} giây" else null
     }
 
@@ -55,14 +60,20 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
         private const val STILL_ON = "van-bat"
         private const val ARROW = "->"
         private val START_LIMIT: Duration = Duration.ofSeconds(5)
-        private val SIREN_LENGTH = Duration.ofSeconds(3)..Duration.ofSeconds(5)
+
+        /** Độ lệch cho phép do người bấm giờ. TC chưa cho lệch nên đang là 0. */
+        private val SIREN_TOLERANCE: Duration = Duration.ZERO
+        private val SIREN_LENGTH = (Duration.ofSeconds(3) - SIREN_TOLERANCE)..(Duration.ofSeconds(5) + SIREN_TOLERANCE)
+
+        /** Hạn đèn tắt sau khi web mở hoặc xử lý event. TC chưa ghi số nên tạm dùng 10 giây, đổi hạn thì sửa ở đây. */
+        val LIGHT_OFF_LIMIT: Duration = Duration.ofSeconds(10)
         private val CLOCK = Regex("""\d{2}:\d{2}:\d{2}(\.\d+)?""")
 
         /** Hướng dẫn gửi kèm tệp ready cho người đứng tại phòng bảo vệ. */
         val NOTE = listOf(
             "Ghi tệp confirmed đúng 2 dòng cho lượt vừa quan sát, giờ theo đồng hồ chỉnh khớp máy chạy test:",
-            "$SIREN = <giờ phát> $ARROW <giờ tắt>, ví dụ $SIREN = 21:14:32 $ARROW 21:14:36",
-            "$LIGHT = <giờ sáng> $ARROW <giờ tắt>, còn sáng lúc ghi thì viết $STILL_ON thay cho giờ tắt",
+            "$SIREN = <giờ phát> $ARROW <giờ tắt>, ghi tới 0,1 giây và dùng dấu chấm, ví dụ $SIREN = 21:14:32.4 $ARROW 21:14:36.5",
+            "$LIGHT = <giờ sáng> $ARROW <giờ tắt>, ghi tới giây, còn sáng lúc ghi thì viết $STILL_ON thay cho giờ tắt",
             "Bật lại nhiều lần thì ghi đủ các lần, cách nhau bằng dấu phẩy. Không bật lần nào thì ghi $NEVER.",
         )
 
@@ -102,7 +113,7 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
         private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "").lowercase().replace('đ', 'd').trim().replace(Regex("[\\s-]+"), "-")
 
-        /** Giờ do người ghi chỉ tới giây nên so với mốc đã bỏ phần lẻ. */
+        /** Giờ publish và giờ đèn chỉ tới giây nên hai mốc được so sau khi bỏ phần lẻ. Riêng độ dài của loa tính cả phần lẻ. */
         private fun Instant.wholeSecond(): Instant = truncatedTo(ChronoUnit.SECONDS)
 
         private fun seconds(time: Duration): String = (time.toMillis() / 1000.0).toBigDecimal().stripTrailingZeros().toPlainString()

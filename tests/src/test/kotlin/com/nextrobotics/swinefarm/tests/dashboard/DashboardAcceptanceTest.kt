@@ -25,12 +25,11 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
@@ -61,16 +60,23 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         openWeekDashboard()
         assertEquals(names, dashboard.chartDates(Panel.BIO), "Bước 1: Bảy mốc của biểu đồ Biosecurity")
         val before = vehicleLog(2, day)
-        val expected = listOf(SPRAY, ISOLATION).map { stage ->
-            tally(before, stage, day..day) + Tally(VehiclePass.entries.count { it.outcomes[stage] == true }, VehiclePass.entries.count { it.outcomes[stage] == false })
+        val current = listOf(SPRAY, ISOLATION).map { tally(before, it, day..day) }
+        val expected = listOf(SPRAY, ISOLATION).mapIndexed { index, stage ->
+            current[index] + Tally(VehiclePass.entries.count { it.outcomes[stage] == true }, VehiclePass.entries.count { it.outcomes[stage] == false })
+        }
+        val rates = expected.map { it.rate(decimals) }
+        fun shownRates(): List<String?>? = tooltip(Panel.BIO, 6, names.last())?.let { text -> lines.map { figure(text, it)?.replace(" ", "") } }
+        if (current.any { it.total > 0 }) dashboard.waitUntil { shownRates() != null }
+        val unchanged = unchangedRates(current, expected, decimals, shownRates()).map(lines::get)
+        if (unchanged.isNotEmpty()) {
+            blocked(3, "tỉ lệ ${unchanged.joinToString()} của hôm nay đã bằng tỉ lệ mong đợi trước khi giả lập, cần thêm lượt khác để thấy biểu đồ cập nhật")
         }
         val since = Instant.now().truncatedTo(ChronoUnit.SECONDS)
-        val started = signal(checkpoints, "vehicle-passes", 3, VehiclePass.entries.zip(plates) { pass, plate -> "${pass.name}: $plate, ${pass.plan}" })
         clearNetwork()
-        val rates = expected.map { it.rate(decimals) }
-        assertTrue(observedWithin(started, UPDATE_LIMIT) {
-            tooltip(Panel.BIO, 6, names.last())?.let { text -> lines.map { figure(text, it)?.replace(" ", "") } } == rates.map { "$it%" }
-        }, "Bước 4: Tỉ lệ khử trùng, cách ly hôm nay chưa thành $rates trong 60 giây")
+        val started = signal(checkpoints, "vehicle-passes", 3, VehiclePass.entries.zip(plates) { pass, plate -> "${pass.name}: $plate, ${pass.plan}" })
+        assertConfirmedWithin(4, started, UPDATE_LIMIT, "Tỉ lệ khử trùng, cách ly hôm nay chưa thành $rates trong 60 giây") {
+            shownRates() == rates.map { "$it%" }
+        }
         assertNoReload(4)
 
         val after = vehicleLog(5, day)
@@ -97,6 +103,7 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
             }
             pass to entry.single()
         }.toMap()
+        assertNotEquals(values[2], passes.getValue(VehiclePass.G).value(fields[SPRAY]), "Bước 8: Kết quả khử trùng của lượt G phải là Unknown, không phải không áp dụng")
         assertVehicleRows(8, passes, day)
 
         val api = response(9)
@@ -173,15 +180,16 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
             "Camera Face Monitoring: người A có hồ sơ Active, người B chưa đăng ký, người C có hồ sơ và đeo khẩu trang, lần lượt từng người",
             "Camera FaceID: người A",
         ))
-        assertTrue(observedWithin(started, UPDATE_LIMIT) { counts(Panel.FACE, FACE_LABELS, names, 6) == expected },
-            "Bước 3: Cột hôm nay chưa thành $expected trong 60 giây")
+        assertConfirmedWithin(3, started, UPDATE_LIMIT, "Cột hôm nay chưa thành $expected trong 60 giây") {
+            counts(Panel.FACE, FACE_LABELS, names, 6) == expected
+        }
         assertNoReload(3)
         val colors = dashboard.legendColors(Panel.FACE)
         val (approved, denied, unknown) = FACE_LABELS.map { present(colors[it], "Bước 4: Thiếu chú thích $it") }
         assertTrue(approved.g > maxOf(approved.r, approved.b) && denied.isRed && unknown.r > unknown.g && unknown.g > unknown.b,
             "Bước 4: Approved xanh, Denied đỏ, Unknown cam")
         val total = names.indices.sumOf { tooltipCounts(4, Panel.FACE, FACE_LABELS, names, it)[1] }
-        assertShownFigures(4, Panel.FACE, "Tổng số lượt Denied", listOf(grouped(total)))
+        assertDeniedTotal(4, total)
 
         val monitored = monitoringPasses(6, since)
         val entered = faceIdPasses(6, since)
@@ -205,14 +213,13 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         finishWithBlockers()
     }
 
-    private data class Tally(val passed: Int, val failed: Int) {
-        val total get() = passed + failed
-
-        operator fun plus(other: Tally) = Tally(passed + other.passed, failed + other.failed)
-
-        /** Phần trăm lượt đạt; null khi chưa có lượt nào. */
-        fun rate(decimals: Int): String? =
-            if (total == 0) null else BigDecimal(passed * 100L).divide(BigDecimal(total), decimals, RoundingMode.HALF_UP).toPlainString()
+    /** Tổng lượt Denied hiện cạnh chữ Denied. Có số đúng ở chỗ khác trong khối thì ghi blocker, vì chưa biết đó có phải tổng Denied không. */
+    private fun assertDeniedTotal(step: Int, total: Int) {
+        fun shown() = numberOfLabel(dashboard.textOutsideChart(Panel.FACE), DENIED, grouped(total))
+        dashboard.waitUntil { shown() == ShownNumber.RIGHT }
+        val result = shown()
+        assertTrue(result != ShownNumber.WRONG, "Bước $step: Tổng số lượt Denied kèm biểu đồ phải là ${grouped(total)}, khối đang hiện ${dashboard.textOutsideChart(Panel.FACE)}")
+        if (result == ShownNumber.UNCLEAR) block("Bước $step cần dev chỉ rõ chỗ hiện tổng Denied: có số ${grouped(total)} trong khối nhưng không chắc là số cạnh chữ Denied")
     }
 
     /** Lượt xe của TC; [outcomes] theo thứ tự rửa xe, khử trùng, cách ly, null là bước không có kết quả Đạt hay Không đạt. */
@@ -256,15 +263,21 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         listOf(VehiclePass.E, VehiclePass.F).forEach {
             assertEquals("Not Performed", shown.getValue(it)[VehicleLogPage.COMPLIANCE], "Bước $step: COMPLIANCE của lượt ${it.name}")
         }
-        assertTrue(shown.getValue(VehiclePass.G).values.any { "Unknown" in it }, "Bước $step: Lượt G có kết quả khử trùng Unknown")
-        val columns = devTexts(step, "SF_TCVEH_EN_LOG_EXTRA", "tên cột kết quả rửa xe, cách ly, người quyết định", 3) ?: return
+        val spray = devText(step, "SF_DASH_BIO_SPRAY_COLUMN", "tên cột kết quả khử trùng ở Access Log")
+        if (spray != null) assertCells(step, VehiclePass.G, shown.getValue(VehiclePass.G), mapOf(spray to UNKNOWN))
+        val extra = devTexts(step, "SF_TCVEH_EN_LOG_EXTRA", "tên cột kết quả rửa xe, cách ly, người quyết định", 3)
         val outcomes = devTexts(step, "SF_TCVEH_EN_OUTCOMES", "chữ đạt, không đạt, không áp dụng", 3) ?: return
-        val expected = mapOf(VehiclePass.A to listOf(true, true), VehiclePass.B to listOf(true, false), VehiclePass.C to listOf(true))
-        expected.forEach { (pass, results) ->
-            assertEquals(results.map { outcomes[if (it) 0 else 1] }, columns.take(results.size).map { shown.getValue(pass)[it] },
-                "Bước $step: Rửa xe, cách ly của lượt ${pass.name}")
+        val columns = listOf(extra?.get(0), spray, extra?.get(1))
+        listOf(VehiclePass.A, VehiclePass.B, VehiclePass.C).forEach { pass ->
+            val expected = columns.zip(pass.outcomes.toList()).mapNotNull { (column, passed) ->
+                if (column == null || passed == null) null else column to outcomes[if (passed) 0 else 1]
+            }.toMap()
+            assertCells(step, pass, shown.getValue(pass), expected)
         }
     }
+
+    private fun assertCells(step: Int, pass: VehiclePass, row: Map<String, String>, expected: Map<String, String>) =
+        assertEquals(emptyList<String>(), cellMismatches(row, expected), "Bước $step: Kết quả từng bước của lượt ${pass.name} ở Access Log")
 
     /** Các dòng ngày [day] của bảng nhật ký (mới nhất trước), đọc hết các trang có ngày này; tên cột viết hoa. */
     private fun dayRows(step: Int, table: AccessLogPage, day: LocalDate): List<Map<String, String>> {
@@ -332,6 +345,8 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         present(counts(panel, labels, names, index), "Bước $step: Tooltip ${panel.en} mốc ${names[index]} thiếu ${labels.joinToString()}")
 
     companion object {
+        private const val DENIED = "Denied"
+        private const val UNKNOWN = "Unknown"
         private const val SPRAY = 1
         private const val ISOLATION = 2
         private const val LOG_PAGE = 200

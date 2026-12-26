@@ -113,26 +113,31 @@ class DashboardOverviewTest : DashboardTestSupport() {
         dashboard.waitUntil(IDLE_NETWORK_MS) { false }
         val periodic = startedRequests().filter { it.method == "GET" && it.path.startsWith("/api/") }
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
-        val enValues = boxValues(1, boxLabels(1))
-        val enCount = liveCount(1)
-        val enNumbers = chartNumbers()
-        val enDates = dashboard.chartDates()
-        clearNetwork()
-        AutoCloseable { navBar.switchLanguage("EN") }.use {
-            navBar.switchLanguage("VI")
-            dashboard.waitUntil(LANGUAGE_NETWORK_MS) { false }
-            val languageRequests = startedRequests().filter { it.path.startsWith("/api/") }
-            val viValues = boxValues(9, assertCopy(VI_STEPS, critical, high))
-            val expected = enValues.mapValues { (box, value) -> if (box in TIME_BOXES) value.replace('.', ',') else value }
-            assertAll(
-                { assertEquals(expected.filterKeys(viValues::containsKey), viValues.filterKeys(expected::containsKey), "Bước 9: Giá trị các ô") },
-                { assertEquals(enCount, dashboard.liveCount(true), "Bước 9: Số đếm Live") },
-                { assertEquals(enNumbers, chartNumbers(true), "Bước 9: Các số trên biểu đồ") },
-                { assertEquals(enDates, dashboard.chartDates(languageVi = true), "Bước 9: Ngày trục hoành") },
-                { assertTrue(languageRequests.all { it in periodic } && languageRequests.distinct().size == languageRequests.size,
-                    "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
-            )
-        }
+        val enLabels = boxLabels(1)
+        val stray = mutableListOf<String>()
+        val reading = comparable(LANGUAGE_ROUNDS) {
+            val source = sourceData(1)
+            val en = steady(1) { figures(1, enLabels, false) }
+            clearNetwork()
+            AutoCloseable { navBar.switchLanguage("EN") }.use {
+                navBar.switchLanguage("VI")
+                dashboard.waitUntil(LANGUAGE_NETWORK_MS) { false }
+                stray += startedRequests().filter { it.path.startsWith("/api/") }.groupingBy { it }.eachCount()
+                    .filter { (request, count) -> request !in periodic || count > 1 }.keys.map { "${it.method} ${it.path}" }
+                val vi = figures(9, assertCopy(VI_STEPS, critical, high), true)
+                val expected = en.boxes.filterKeys(vi.boxes::containsKey)
+                    .mapValues { (box, value) -> if (box in TIME_BOXES) value.replace('.', ',') else value }
+                Reading(en.copy(boxes = expected), vi.copy(boxes = vi.boxes.filterKeys(en.boxes::containsKey)), sourceData(9) != source)
+            }
+        } ?: blocked(9, "số liệu đổi ở cả $LANGUAGE_ROUNDS lượt đọc, cần lượt chạy không có nguồn event khác")
+        val (en, vi) = reading
+        assertAll(
+            { assertEquals(en.boxes, vi.boxes, "Bước 9: Giá trị các ô") },
+            { assertEquals(en.live, vi.live, "Bước 9: Số đếm Live") },
+            { assertEquals(en.charts, vi.charts, "Bước 9: Các số trên biểu đồ") },
+            { assertEquals(en.dates, vi.dates, "Bước 9: Ngày trục hoành") },
+            { assertEquals(emptyList<String>(), stray, "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
+        )
         assertTrue(dashboard.waitUntil { dashboard.subtitle() && dashboard.metrics()[0] != null }, "Bước 11: Dashboard phải trở về EN")
         finishWithBlockers()
     }
@@ -284,6 +289,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
         openDashboard()
         val labels = boxLabels(1)
         val names = labels.values.toList()
+        val source = sourceData(1)
         val initial = boxValues(1, labels)
         if (initial.any { (box, value) -> box in FIRST_BOXES && value.any(Char::isDigit) && value.none { it in '1'..'9' } }) {
             blocked(1, "Cần 4 ô đầu khác 0: có camera, event Critical trong ngày và phiên đếm heo trong 7 ngày")
@@ -314,9 +320,13 @@ class DashboardOverviewTest : DashboardTestSupport() {
             assertTrue(dashboard.waitUntil { apiCalls().any { it.path == DashboardApiClient.PATH && it.method == "GET" && it.status == 200 } },
                 "Bước 9: Chưa có GET Dashboard 200 sau khi bấm Thử lại")
             assertTrue(dashboard.waitUntil {
-                !dashboard.canRetry(retry) && (message == null || !layout.contentHasText(message)) &&
-                    names.zip(dashboard.metrics(names)).toMap() == labels.entries.associate { (box, name) -> name to initial[box] }
-            }, "Bước 9: Lỗi chưa biến mất hoặc các ô chưa về giá trị đã ghi")
+                !dashboard.canRetry(retry) && (message == null || !layout.contentHasText(message)) && dashboard.metrics(names).none { it == null }
+            }, "Bước 9: Lỗi chưa biến mất hoặc các ô chưa hiện lại giá trị")
+            fun shown() = labels.keys.zip(dashboard.metrics(names)).toMap()
+            dashboard.waitUntil { shown() == initial }
+            val restored = comparable(1) { Reading<Map<Box, String?>>(initial, shown(), sourceData(9) != source) }
+            if (restored == null) block("Bước 9 cần lượt chạy không có nguồn event khác: dữ liệu ở API đã đổi so với lúc ghi giá trị các ô")
+            else assertEquals(restored.expected, restored.actual, "Bước 9: Các ô chưa về giá trị đã ghi")
             assertTrue(dashboard.remainingChartsVisible() && dashboard.hasStackedTrend() && dashboard.panelBoxes().all { it != null } &&
                 !dashboard.showsEmptyData() && dashboard.liveRows().isNotEmpty(), "Bước 9: Biểu đồ hoặc khối Live chưa hiện lại dữ liệu")
             assertNoReload(9)
@@ -347,11 +357,10 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertFalse(layout.showsAccessDenied(), "Bước 2: Trang báo không có quyền")
         highTitle(2)?.let { assertTrue(dashboard.highBox(it) != null, "Bước 2: Operator thiếu Bảng Sự kiện High") }
         assertSeedRows(3, seed)
-        val values = metrics(5)
+        val token = present(dashboard.localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }, "Bước 4: cpf_token phải có giá trị")
+        val (values, result) = steady(5, { (boxes, api) -> Triple(boxes, totals(api, 5), live(api, 5).size) }) { metrics(5) to response(5, token) }
         dashboard.clickLiveRow(seed.detectedObject)
         val id = present(EventDetailPage().waitForDetail(), "Bước 3: Chưa mở chi tiết event")
-        val token = present(dashboard.localStorageItem("cpf_token")?.takeIf { it.isNotBlank() }, "Bước 4: cpf_token phải có giá trị")
-        val result = response(5, token)
         assertTrue(live(result, 5).any { ResponseSpec.hasValue(it, id) && ResponseSpec.hasValue(it, seed.detectedObject) }, "Bước 3: Chi tiết mở sai event")
         val counts = totals(result, 5)
         val (active, total) = pair(values[0], 5)
@@ -361,6 +370,18 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertUnauthorized(6, null)
         assertUnauthorized(7, INVALID_TOKEN)
         finishWithBlockers()
+    }
+
+    /** Mọi số của Dashboard ở một ngôn ngữ. */
+    private data class Figures(val boxes: Map<Box, String>, val live: Int, val charts: List<List<String>>, val dates: List<String>)
+
+    private fun figures(step: Int, labels: Map<Box, String>, vi: Boolean) = Figures(
+        boxValues(step, labels), present(dashboard.liveCount(vi), "Bước $step: Thiếu dòng đếm Live"), chartNumbers(vi), dashboard.chartDates(languageVi = vi),
+    )
+
+    /** Dữ liệu ở API để biết có nguồn khác làm đổi số trong lúc chạy hay không. */
+    private fun sourceData(step: Int): List<Any?> = response(step).let {
+        listOf(DashboardSpec.cameraTotals(it), DashboardSpec.live(it)?.size, DashboardSpec.trend(it), DashboardSpec.pigCounts(it))
     }
 
     private fun aligned(left: BoundingBox?, right: BoundingBox?): Boolean = left != null && right != null && leftOf(left, right) && near(left.y, right.y)
@@ -508,7 +529,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertEquals(emptyList<String>(), texts.filterNot { dashboard.sectionHas(panel, it, vi) }, "Bước $step: ${panel.en} thiếu chữ")
 
     /** Mọi số đang hiện trong 6 biểu đồ, theo thứ tự đọc. */
-    private fun chartNumbers(vi: Boolean = false): List<List<String>> =
+    private fun chartNumbers(vi: Boolean): List<List<String>> =
         CHARTS.map { item -> NUMBER.findAll(dashboard.panelText(item, vi).joinToString(" ")).map { it.value }.toList() }
 
     private fun assertCameraSummary(step: Int, total: Int, active: Int) {
@@ -544,6 +565,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
         private const val WALL_MENU = "Camera Wall"
         private const val IDLE_NETWORK_MS = 10_000
         private const val LANGUAGE_NETWORK_MS = 1_500
+        private const val LANGUAGE_ROUNDS = 3
         private const val INVALID_TOKEN = "abc.invalid.token"
         private val INVALID_METRICS = setOf("0", "0/0", "NaN", "undefined")
         private val VI_COPY = listOf(

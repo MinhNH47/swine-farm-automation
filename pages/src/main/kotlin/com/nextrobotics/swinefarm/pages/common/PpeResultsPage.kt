@@ -2,7 +2,10 @@ package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Page
 
-/** Phần của trang PPE Compliance dùng để đối chiếu với Dashboard. Locator theo mô tả của TC, chưa đối chiếu với DOM thật. */
+/**
+ * Bản tạm: phần của trang PPE Compliance dùng để đối chiếu với Dashboard. Khi có page của module PPE thì thay bằng page đó,
+ * cách thay ghi ở `docs/automation/handoff/TCDASH_TC2138.md`. Locator theo mô tả của TC, chưa đối chiếu với DOM thật.
+ */
 class PpeResultsPage(tab: Page? = null) : AccessLogPage(tab) {
     override val evidenceColumn = "EVIDENCE"
 

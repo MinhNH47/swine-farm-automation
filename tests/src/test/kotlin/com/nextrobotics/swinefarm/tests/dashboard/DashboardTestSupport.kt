@@ -50,6 +50,9 @@ abstract class DashboardTestSupport : BlockerTest() {
     protected val layout = LayoutPage()
     protected val events = EventsPage()
 
+    /** Dùng `streams.clear()` thay cho `clearNetwork()` khi TC có đếm kết nối SSE. */
+    internal val streams = StreamCounter({ startedRequests().map { it.type } }, { clearNetwork() })
+
     protected fun monthLabels(end: LocalDate) = (5L downTo 0L).map { end.minusMonths(it).format(MONTH) }
 
     protected fun openDashboard(role: Role = Role.SYSTEM_ADMIN) {
@@ -96,7 +99,7 @@ abstract class DashboardTestSupport : BlockerTest() {
 
     private fun selectWeek() {
         if (dashboard.selectedPeriod() == DashboardPage.WEEK) return
-        clearNetwork()
+        streams.clear()
         dashboard.selectPeriod(DashboardPage.WEEK)
         expectRange(0, DashboardApiClient.Range.WEEK)
         assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.WEEK && dashboard.chartDates().size == 7 },
@@ -312,6 +315,24 @@ abstract class DashboardTestSupport : BlockerTest() {
         }
     }
 
+    /**
+     * [condition] phải đúng trong [limitMs] kể từ [startedAt], là mốc do dev hoặc kỹ thuật xác nhận.
+     * Xác nhận tới muộn mà trang đã đúng thì ghi blocker vì không đo được thời hạn; trang vẫn sai thì Fail.
+     */
+    protected fun assertConfirmedWithin(step: Int, startedAt: Long, limitMs: Long, message: String, condition: () -> Boolean) {
+        val timing = timing(startedAt, limitMs, LIVE_LIMIT, { budget, check -> dashboard.waitUntil(budget, check) }, condition = condition)
+        assertTrue(timing != Timing.MISSED, "Bước $step: $message")
+        if (timing == Timing.UNMEASURED) block("Bước $step chưa đo được thời hạn ${limitMs / 1_000} giây vì xác nhận tới muộn, cần chạy lại")
+    }
+
+    /**
+     * Số liệu đứng yên qua hai lần đọc liền nhau, để event của nguồn khác tới giữa hai lần đọc không làm TC Fail sai (PB-093).
+     * Chỉ so `key` của hai lần đọc với nhau, không so với số mong đợi.
+     */
+    protected fun <T : Any> steady(step: Int, key: (T) -> Any? = { it }, read: () -> T): T =
+        settled(STEADY_READS, { dashboard.waitUntil(LIVE_LIMIT) { false } }, key, read)
+            ?: blocked(step, "số liệu vẫn đổi sau $STEADY_READS lần đọc, cần lượt chạy không có nguồn event khác")
+
     protected fun status(step: Int, event: EventPayload, expected: String) {
         navBar.clickMenu(EVENTS_MENU)
         assertTrue(events.waitForPath(EventsPage.PATH), "Bước $step: Chưa mở AI Events")
@@ -388,6 +409,7 @@ abstract class DashboardTestSupport : BlockerTest() {
         const val EVENTS_MENU = "AI Events"
         const val LIVE_LIMIT = 5_000L
         const val UPDATE_LIMIT = 60_000L
+        private const val STEADY_READS = 6
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DAY_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
         val DATE_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")

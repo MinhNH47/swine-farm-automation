@@ -117,11 +117,14 @@ class DashboardEventsTest : DashboardTestSupport() {
         publish(1, *seeds)
         openDashboard()
         assertSeedRows(2, *seeds)
-        val n = liveCount(2)
         assertTrue(dashboard.liveDotColor().isRed && dashboard.sectionHas(Panel.LIVE, DashboardPage.DETAILS), "Bước 2: Chấm đỏ và link chi tiết")
         if (dashboard.liveScrollable()) assertTrue(dashboard.scrollLiveToBottom(), "Bước 3: Cuộn tới dòng cuối")
-        assertEquals(n, dashboard.liveRows().size, "Bước 3: Số dòng Live")
-        assertLiveApi(4, n, present = seeds.toList())
+        val (n, rows, api) = steady(4, { (count, rows, api) -> listOf(count, rows, api.size) }) {
+            Triple(liveCount(2), dashboard.liveRows().size, live(response(4), 4))
+        }
+        assertEquals(n, rows, "Bước 3: Số dòng Live")
+        assertEquals(n, api.size, "Bước 4: Số phần tử criticalEvents")
+        assertTrue(seeds.all { DashboardSpec.containsEvent(api, it.detectedObject) }, "Bước 4: criticalEvents thiếu event vừa gửi")
         dashboard.clickLiveDetails()
         assertTrue(events.waitForPath(EventsPage.PATH) && navBar.menuBackground(EVENTS_MENU).matches(NavBarPage.ACTIVE_BG),
             "Bước 5: AI Events mở và menu có nền xanh")

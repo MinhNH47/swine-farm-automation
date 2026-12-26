@@ -39,11 +39,13 @@ class EventsActionsTest : EventsTestSupport() {
         assertHolds(5, "box 1", n, resolveStarted) { boxNumbers()?.first() }
         val closed = closedToday(6)
         val expected = closed.plus(resolved = 0, falsePositive = 1)
-        val falseStarted = System.nanoTime()
-        changeRow(6, b, FALSE_POSITIVE)
-        val updated = observeWithin(events, falseStarted, BOX_LIMIT) { events.falsePositiveRate(false) == expected.rate }
+        var falseStarted = 0L
+        val rateProblem = watchRate(closed, expected) {
+            falseStarted = System.nanoTime()
+            changeRow(6, b, FALSE_POSITIVE)
+        }
         requireSameDay(6)
-        assertTrue(updated, "Bước 6: box là ${expected.rate} trong 5 giây, đang là ${events.falsePositiveRate(false)}")
+        assertNull(rateProblem, "Bước 6: box tỷ lệ")
         rateMoves(6, closed, expected)
         assertHolds(6, "box 1", n, falseStarted) { boxNumbers()?.first() }
         assertEquals(total, count(6).total, "Bước 6: tổng danh sách không đổi")
@@ -128,6 +130,7 @@ class EventsActionsTest : EventsTestSupport() {
         expectRows(2, *seeds.toTypedArray())
         val rate = events.falsePositiveRate(false)
         val before = closedToday(2)
+        val middle = before.plus(resolved = 2, falsePositive = 0)
         val expected = before.plus(resolved = 2, falsePositive = 2)
         val network = observeCurrentTab()
         assertTrue(events.bulkActionsStayDisabled(), "Bước 2: hai nút mờ và không có tác dụng")
@@ -140,12 +143,13 @@ class EventsActionsTest : EventsTestSupport() {
         selectOwned(5, seeds.drop(2))
         assertBulkEnabled(5)
         val originalDocument = events.documentIdentity()
-        val changeStarted = System.nanoTime()
-        events.bulkChange(MARK_FALSE_POSITIVE)
-        assertTrue(seeds.drop(2).all { events.waitForStatus(it.marker, FALSE_POSITIVE) }, "Bước 6: hai fixture thành False Positive")
-        val updated = observeWithin(events, changeStarted, BOX_LIMIT) { events.falsePositiveRate(false) == expected.rate }
+        val rateProblem = watchRate(middle, expected) {
+            events.bulkChange(MARK_FALSE_POSITIVE)
+            assertTrue(seeds.drop(2).all { events.waitForStatus(it.marker, FALSE_POSITIVE) }, "Bước 6: hai fixture thành False Positive")
+        }
         assertEquals(expected, closedToday(7), "Bước 7: số Resolved, False Positive hôm nay")
-        assertTrue(updated, "Bước 7: box là ${expected.rate} trong 5 giây, đang là ${events.falsePositiveRate(false)}")
+        assertNull(rateProblem, "Bước 7: box tỷ lệ")
+        rateMoves(7, middle, expected)
         if (rateMoves(7, before, expected)) assertNotEquals(rate, expected.rate, "Bước 7: box đổi khác lúc đầu")
         assertEquals(originalDocument, events.documentIdentity(), "Bước 7: box cập nhật không tải lại trang")
         val api = firstPage(8)

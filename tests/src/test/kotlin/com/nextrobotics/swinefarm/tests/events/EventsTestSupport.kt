@@ -18,6 +18,7 @@ import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.Seed
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.eventConfig
+import com.nextrobotics.swinefarm.tests.support.rateProblem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -270,6 +271,10 @@ abstract class EventsTestSupport : BlockerTest() {
         if (shown.size < items.size) log.warn("Bước {}: GET /api/events trả {} event {} mức Low, không tính vào box", step, items.size - shown.size, status)
         return shown
     }
+
+    /** Lỗi của box tỷ lệ quanh lần đổi Status cuối [change]: phải đang đúng [from] trước, thành [to] trong 5 giây sau. null khi đúng. */
+    protected fun watchRate(from: ClosedToday, to: ClosedToday, change: () -> Unit): String? =
+        rateProblem(from, to, { events.falsePositiveRate(false) }, { started, shown -> observeWithin(events, started, BOX_LIMIT, shown) }, change)
 
     /** false khi số event đã đóng hôm nay làm tỷ lệ [from] và [to] trùng nhau, lúc đó ghi blocker vì không thấy được box đổi. */
     protected fun rateMoves(step: Int, from: ClosedToday, to: ClosedToday): Boolean {

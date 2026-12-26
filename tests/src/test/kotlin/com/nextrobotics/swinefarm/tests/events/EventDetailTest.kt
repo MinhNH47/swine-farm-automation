@@ -261,8 +261,8 @@ class EventDetailTest : EventsTestSupport() {
         val seed = publish(1, "doi o chi tiet", camera(1), HIGH, DISINFECTION)
         openList(2)
         expectRows(2, seed)
-        val rate = events.falsePositiveRate(false)
         val before = closedToday(2)
+        val middle = before.plus(resolved = 0, falsePositive = 1)
         val expected = before.plus(resolved = 1, falsePositive = 0)
         val originalDocument = events.documentIdentity()
         val id = requiredValue(events.rowId(seed.marker), "Bước 2: mã fixture")
@@ -278,17 +278,20 @@ class EventDetailTest : EventsTestSupport() {
         changeDetail(5, FALSE_POSITIVE, FALSE_POSITIVE, second)
         assertTrue(second.actionColors(FALSE_POSITIVE).background.a > 0 && !second.actionDisabled(RESOLVE) &&
             !second.resetToNewVisible(), "Bước 5: màu trạng thái hiện tại và Resolve được")
-        changeDetail(6, RESOLVE, RESOLVED, second)
+        // Từ bước 3 tab 1 đã có thể hiện Resolved và đúng tỷ lệ cuối, nên phải thấy tab 1 theo kịp bước 5 trước khi bấm lại Resolve
         switchToTab(0)
-        val updated = events.waitUntil(BOX_LIMIT) {
-            events.status(seed.marker) == RESOLVED && events.falsePositiveRate(false) == expected.rate
+        assertTrue(events.waitForStatus(seed.marker, FALSE_POSITIVE), "Bước 5: dòng ở tab 1 thành False Positive")
+        val rateProblem = watchRate(middle, expected) {
+            switchToTab(1)
+            val resolvedAt = System.nanoTime()
+            changeDetail(6, RESOLVE, RESOLVED, second)
+            switchToTab(0)
+            assertTrue(observeWithin(events, resolvedAt, BOX_LIMIT) { events.status(seed.marker) == RESOLVED },
+                "Bước 7: dòng ở tab 1 thành Resolved trong 5 giây")
         }
         assertEquals(expected, closedToday(7), "Bước 7: số Resolved, False Positive hôm nay")
-        assertTrue(updated) {
-            "Bước 7: trong 5 giây dòng thành Resolved và box từ $rate thành ${expected.rate}, " +
-                "đang là ${events.status(seed.marker)} và ${events.falsePositiveRate(false)}"
-        }
-        rateMoves(7, before, expected)
+        assertNull(rateProblem, "Bước 7: box tỷ lệ ở tab 1")
+        rateMoves(7, middle, expected)
         assertEquals(originalDocument, events.documentIdentity(), "Bước 7: không tải lại tab")
         assertEquals(RESOLVED, EventResponseSpec.status(byId(8, id)), "Bước 8: trạng thái trong API")
         finishWithBlockers()

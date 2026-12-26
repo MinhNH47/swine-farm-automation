@@ -28,3 +28,27 @@ data class ClosedToday(val resolved: Int, val falsePositive: Int) {
         }
     }
 }
+
+/**
+ * Lỗi của box "False Positive Rate" quanh lần đổi Status cuối [change], null khi box đúng.
+ * Box phải đang đúng [from] rồi mới đổi sang [to]: box đứng yên có thể trùng sẵn với [to].
+ * [observe] chờ điều kiện trong hạn của TC, tính từ mốc `System.nanoTime()` được truyền vào.
+ */
+internal fun rateProblem(
+    from: ClosedToday,
+    to: ClosedToday,
+    read: () -> String?,
+    observe: (started: Long, condition: () -> Boolean) -> Boolean,
+    change: () -> Unit,
+): String? {
+    val ready = observe(System.nanoTime()) { read() == from.rate }
+    val before = read()
+    val started = System.nanoTime()
+    change()
+    val updated = observe(started) { read() == to.rate }
+    return when {
+        !ready -> "trước lần đổi Status cuối đang là $before, cần ${from.rate}"
+        !updated -> "sau 5 giây đang là ${read()}, cần ${to.rate}"
+        else -> null
+    }
+}

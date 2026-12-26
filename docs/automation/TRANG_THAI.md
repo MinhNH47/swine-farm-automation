@@ -1,5 +1,9 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · Gộp TCNAV theo Testcases 21:38 (`3ee0efc`, review Đạt lượt 2 `edb8dc7`) vào `integration/automation` tại `e742f41`. Tổng 20 module, 473 TC_ID. Build, 87/87 bài offline, dry-run 555 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn 4 lỗi Thấp R6–R9 ở phần kiểm lệnh xóa dùng chung `RefusedDeletes`, sửa trước khi TCCAM và TCROLE dùng.
+
+25/12/2026 · TCNAV theo Testcases 21:38 trên `sua/tcnav-tc2138` từ `6f9678d`, code `d57c9c1`, `b3ea756`, `b17f1fc`, `cee630e`, `ddb7fcf`, sửa theo review lượt 1 ở `0a82a2a`, `bc164f5`, `3b75e40`, còn 15 ca. Gỡ 013 cũ và 016–019, sửa 004, 006, 009, 012, viết mới 013 (không có thao tác xóa, API từ chối lệnh xóa). Build, 87 bài offline, dry-run 15 mã TCNAV và 555 bài toàn dự án (468 mã), secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 gửi lệnh DELETE nên cần hỏi trước lần chạy đầu. Ca kiểm API từ chối DELETE ở module khác dùng `tests/support/RefusedDeletes`. Xem [TCNAV_TC2138](handoff/TCNAV_TC2138.md).
+
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 
 25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
@@ -45,13 +49,13 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 - Mỗi yêu cầu viết automation cho một module có hai agent theo AGENTS.md.
 - TCLOG có 32 TC theo Testcases live ngày 18/12/2026. Sau review `f8e1808`, nhánh `fix/tclog-live` đã sửa luồng dùng lại form, kiểm nội dung khi hết phiên và dò body đăng nhập trong Console. Review `8eac9fa` của `bc05594` Đạt phần sửa vòng 2. Cả 30 ca mặc định Fail do không kết nối được máy chủ sau 3 lần. Chưa kiểm được nghiệp vụ. TCLOG_026 còn R2, TCLOG_032 còn phần Chrome Password Manager kiểm tay. [Bàn giao TCLOG](handoff/TCLOG_LIVE_18.md)
 - Rà chất lượng code toàn project ngày 02/12/2026: gộp code trùng (token, danh sách user, đọc JSON, nhóm màu, hình học), xóa code chết, bỏ URL viết cứng, thêm bước quét lộ mật khẩu `:tests:secretScan` tự chạy sau mỗi lần test. Quy tắc cho mọi module sau: `AGENTS.md`, mục "Bảo mật" và "Chất lượng code".
-- TCNAV có 19 TC theo sheet ngày 02/12/2026. Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
+- TCNAV còn 15 TC theo Testcases 21:38 ngày 25/12/2026, xem [TCNAV_TC2138](handoff/TCNAV_TC2138.md). Trạng thái cũ của bản 19 TC theo sheet ngày 02/12/2026: Nhóm 1 (`TCNAV_001–008`, điều hướng desktop) đã review Đạt. Nhóm 2–4 (`TCNAV_009–019`, thời gian, xác nhận thao tác, mobile) đã có test, xử lý R1–R6 của lượt review đầu và chờ xác minh độc lập. 013 và 015 bàn giao với phần tự động còn chờ fixture/API.
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
 - TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Bản sửa 08/12 duyệt 12 trang và các tab ứng dụng trong 019–020. Phần kiểm bằng mắt vẫn theo sheet.
 - TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
-- 26/12/2026 · TCEVT theo bản 21:38 ở nhánh `sua/tcevt-tc2138`, code `b4e1d03`: 38 mã, sửa 14, viết mới 032, 033, 035–038, 5 ca `manual`. Review lượt 1 `aa8ff74` cần sửa, đã sửa R1–R12, R6 còn chờ Q109. Dry-run đủ 38 mã, 92 bài offline đạt, chưa chạy web, chờ review lượt 2. [Bàn giao](handoff/TCEVT_TC2138.md)
+- 26/12/2026 · TCEVT theo bản 21:38 ở nhánh `sua/tcevt-tc2138`, code `b0c2e4d`: 38 mã, sửa 14, viết mới 032, 033, 035–038, 5 ca `manual`. Review lượt 2 `3b2d6c6` cần sửa, đã sửa R13–R19 và phần còn lại của R6, độ lệch bấm giờ còn chờ Q109. Dry-run đủ 38 mã, 115 bài offline đạt, chưa chạy web, chờ review lượt 3. [Bàn giao](handoff/TCEVT_TC2138.md)
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
 - TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 - 23/12/2026 · `fix/tcwall-complete23` bổ sung TCWALL_008–010, 015 và rà đủ 13 ca cũ theo Testcases dòng 227–243. Cả 17 ca **Chưa chạy**. Thử nghiệm QA cần fixture phần cứng có Edge, phiên cô lập, endpoint bằng chứng PPE Low/Pig Counting và nhãn EN do dev xác nhận. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md)
@@ -77,7 +81,7 @@ Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module*
 | TCNAV | 19 | tcnav |
 | TCLANG | 24 | tclang |
 | TCDASH | 36 | tcdash |
-| TCEVT | 38 | `sua/tcevt-tc2138` `b4e1d03`, chờ review lượt 2 và gộp. Bản trước `tcevt` · merge `ae7117a` |
+| TCEVT | 38 | `sua/tcevt-tc2138` `b0c2e4d`, chờ review lượt 3 và gộp. Bản trước `tcevt` · merge `ae7117a` |
 | TCCPB | 13 | `tccpb` · merge `036942c` |
 | TCWALL | 7 | `tcwall` · `e632dd0` |
 | TCCAM | 8 | `tccam` · `2771083` |
@@ -204,6 +208,9 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
+| `NavigationMobileTest`, `NavBarPage.mobileSidebarOverlaysContent`, `NotFoundPage.scrollToDashboardControl`, `isDashboardControlTappable`, `tapDashboard`, `layoutFitsHorizontally`, `ConfirmDialogPage.controlsCanBePressed`, `controlsAreReachable`, `NavEventSpec.firstItem`, `EventsPage.timeTextFits` (xóa 25/12/2026) | — | Testcases bỏ 4 ca điện thoại của TCNAV. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
+| `CameraApiClient.restoreFixture`, `CameraListSpec.matchesRestoreFixture`, `containsCameraIdField`, `ConfirmDialogPage.actionColor`, `NavScenarioTest.requireVisibleRoute`, khóa `SF_NAV_RESTORE_*`, `SF_NAV_DISPOSABLE_CAMERA_ID` (xóa 25/12/2026) | — | Chỉ TCNAV_012, 013 cũ (hộp xóa camera, xóa rồi khôi phục) dùng |
+| Tham số `live` của `TimeText.vietnamLines`, `LIVE_CLOCK` (xóa 25/12/2026) | — | Khối Live hiện giờ có giây như các chỗ khác |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

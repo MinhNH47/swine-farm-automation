@@ -24,7 +24,7 @@ class CameraWizardTest : CameraFlowSupport() {
 
     @Test
     @Tag("TCCAM_018") @Tag("HappyCase")
-    @DisplayName("TCCAM_018 Hộp thêm camera và thanh năm bước")
+    @DisplayName("TCCAM_018 Hộp thêm camera, thanh năm bước và khu vực đang có của trại")
     fun TCCAM_018() {
         openManagement()
         val initialZones = management.filterOptions(Filter.ZONE).drop(1)
@@ -79,7 +79,7 @@ class CameraWizardTest : CameraFlowSupport() {
                     fields.getOrNull(4)?.type == "text" && fields.getOrNull(7)?.tag == "TEXTAREA",
                     "Bước 4: khu vực là dropdown, nhà cung cấp là ô chữ và mô tả nhiều dòng")
             },
-            { assertEquals(expectedZones.toSet(), wizard.zoneOptions().toSet(), "Bước 5: danh sách khu vực mặc định") },
+            { assertEquals(expectedZones.toSet(), wizard.zoneOptions().toSet(), "Bước 5: danh sách là các khu vực đang có của trại") },
             { assertEquals(initialZones.toSet(), wizard.zoneOptions().toSet(), "Bước 5: danh sách khớp thanh lọc") },
             {
                 management.clickEdgeDisplay()

@@ -97,8 +97,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         visibleText(cell(row, Column.CAMERA).locator(":scope > div > div > div").nth(1))
     }
 
-    fun visibleCameraRow(id: String): List<String> = cameraRow(id).locator("td:visible").allInnerTexts()
-
     fun columnText(column: Column): List<String> = tableRows().all().map { cell(it, column).innerText().trim() }
 
     fun cameraCell(id: String, column: Column): String? = visibleText(cell(cameraRow(id), column))
@@ -261,9 +259,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun addVisible(): Boolean = addButton().isVisible
 
-    fun deleteVisibleInActions(): Boolean =
-        tableRows().locator("td:last-child button:has(svg[class*='lucide-trash']):visible").first().isVisible
-
     fun pipelineControls(id: String) = pipeline(id).locator("button:visible").all().map(::iconName)
     fun pipelineBadges(id: String, label: String) = pipeline(id)
         .getByText(label, Locator.GetByTextOptions().setExact(true)).all().filter { it.isVisible }.map(::badge)
@@ -307,19 +302,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun closeDetails() = closeIcon().click()
 
     fun dialogTitle(): String? = visibleText(dialog().getByRole(AriaRole.HEADING))
-
-    fun deleteDialogMessage(): String? {
-        val current = dialog()
-        if (!current.isVisible) return null
-        return current.evaluate(
-            """el => {
-                const descriptionId = el.getAttribute('aria-describedby');
-                return (descriptionId ? document.getElementById(descriptionId) : el.querySelector('p'))?.innerText.trim() || null;
-            }""",
-        ) as String?
-    }
-
-    fun dialogButtons(): List<String> = dialog().getByRole(AriaRole.BUTTON).allInnerTexts().map(String::trim)
 
     private fun tableRows(): Locator = tables().first().locator("tbody tr:has(td:nth-child(2)):visible")
 
@@ -488,7 +470,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     fun deleteStyle(): ButtonStyle = style(confirmButton())
 
     fun confirmDelete() = confirmButton().click()
-    fun cancelDelete() = cancelButton().click()
 
     private fun style(button: Locator): ButtonStyle {
         val icon = button.locator("svg").first()
@@ -501,9 +482,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     private fun dialog(): Locator = page.getByRole(AriaRole.DIALOG).or(page.getByRole(AriaRole.ALERTDIALOG))
 
     private fun confirmButton(): Locator = dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE_CAMERA))
-
-    private fun cancelButton(): Locator =
-        dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(CANCEL))
 
     companion object {
         const val PATH = "/camera-management"
@@ -521,7 +499,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         )
         private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*[\d,.]+(?:\s+cameras?)?|[\d,.]+\s+cameras?)$""", Pattern.CASE_INSENSITIVE)
-        private val CANCEL = Pattern.compile("^(?:Cancel|Hủy)$")
         private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)(?:\s+cameras?)?""", RegexOption.IGNORE_CASE)
         private val ADDRESS_WITH_PORT = Regex("""^(?:\[[^\]]+]|[^:\s]+):\d+""")
         private val EXPORT_CONTROL = Pattern.compile("Export|Download|[Xx]uất|[Tt]ải xuống", Pattern.CASE_INSENSITIVE)

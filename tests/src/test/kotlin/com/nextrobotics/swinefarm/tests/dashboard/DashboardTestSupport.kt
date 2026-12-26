@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.data.factory.TestDataFactory
 import com.nextrobotics.swinefarm.data.model.EventPayload
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
+import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +28,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 abstract class DashboardTestSupport : BlockerTest() {
     /** Nhãn 8 ô ở hàng 1 theo thứ tự của TC. Chỗ ghi tên biến `SF_…` là chữ chờ dev chốt. */
@@ -109,6 +112,57 @@ abstract class DashboardTestSupport : BlockerTest() {
         assertTrue(options.containsAll(known), "Bước $step: Bộ lọc $options thiếu một trong các lựa chọn $known")
     }
 
+    /** Chữ của lựa chọn 30 ngày do dev chốt, nên lấy lựa chọn còn lại của bộ lọc. */
+    protected fun thirtyDays(step: Int): String = present(
+        dashboard.periodOptions().singleOrNull { it != DashboardPage.WEEK && it != DashboardPage.MONTHS },
+        "Bước $step: Bộ lọc thiếu lựa chọn 30 ngày",
+    )
+
+    /** Đổi bộ lọc sang [range]: đúng tham số request, trục của [panel] thành [labels], trang không tải lại. */
+    protected fun choose(step: Int, range: String, labels: List<String>, panel: Panel = Panel.TREND) {
+        clearNetwork()
+        dashboard.selectPeriod(range)
+        expectPeriod(step, range, labels, panel)
+        expectRange(step, when (range) {
+            DashboardPage.WEEK -> DashboardApiClient.Range.WEEK
+            DashboardPage.MONTHS -> DashboardApiClient.Range.SIX_MONTHS
+            else -> DashboardApiClient.Range.MONTH
+        })
+        assertNoReload(step)
+    }
+
+    protected fun expectPeriod(step: Int, range: String, labels: List<String>, panel: Panel = Panel.TREND) {
+        assertTrue(dashboard.waitUntil(10_000) { dashboard.selectedPeriod() == range && dashboard.chartDates(panel) == labels },
+            "Bước $step: Bộ lọc và nhãn trục chưa khớp $range")
+    }
+
+    /** Tiêu đề khối đúng chữ và không còn đuôi khoảng thời gian của bản cũ. */
+    protected fun assertTitles(step: Int, items: List<Panel>, vi: Boolean = false) = items.forEach { item ->
+        val lines = dashboard.panelTitleLines(item, vi)
+        assertEquals(if (vi) item.vi else item.en, lines.firstOrNull(), "Bước $step: Tiêu đề biểu đồ")
+        assertTrue(lines.none { line -> OLD_TAILS.any { line.contains(it, ignoreCase = true) } }, "Bước $step: Tiêu đề ${item.en} còn đuôi khoảng thời gian: $lines")
+    }
+
+    /** Chữ của tooltip tại mốc [label]; null khi tooltip chưa hiện hoặc đang ở mốc khác. */
+    protected fun tooltip(panel: Panel, index: Int, label: String): String? =
+        dashboard.chartTooltip(panel, index).joinToString(" ").takeIf { label in it }
+
+    /** Số liệu đứng ngay sau nhãn [name] trong [text]; null khi không có. */
+    protected fun figure(text: String, name: String): String? =
+        Regex("""(?:^|\s)${Regex.escape(name)}\s*:?\s*([\d.,]+\s?%?|[—–-])(?=\s|$)""", RegexOption.IGNORE_CASE)
+            .find(text)?.groupValues?.get(1)
+
+    protected fun count(text: String, name: String): Int? = figure(text, name)?.replace(",", "")?.toIntOrNull()
+
+    /** Các số hiện cạnh biểu đồ, ngoài vùng vẽ, có đủ [expected] đứng liền nhau theo thứ tự. */
+    protected fun assertShownFigures(step: Int, panel: Panel, what: String, expected: List<String>) {
+        fun shown() = dashboard.textOutsideChart(panel).flatMap { text -> FIGURE.findAll(text).map { it.value.replace(" ", "") } }
+        assertTrue(dashboard.waitUntil { shown().windowed(expected.size).any { it == expected } },
+            "Bước $step: $what kèm biểu đồ ${panel.en} là ${shown()}, cần $expected")
+    }
+
+    protected fun grouped(value: Int): String = String.format(Locale.US, "%,d", value)
+
     /** Dòng phụ của box Total Critical Events nêu số của hôm nay. */
     protected fun assertTodayNote(step: Int, vi: Boolean = false) {
         val note = devText(step, if (vi) "SF_DASH_TODAY_NOTE_VI" else "SF_DASH_TODAY_NOTE_EN", "dòng phụ nêu số của hôm nay") ?: return
@@ -151,11 +205,17 @@ abstract class DashboardTestSupport : BlockerTest() {
         }
     }
 
-    /** Số tại trường do dev đặt tên trong [key] phải bằng [expected]; chưa có tên trường thì ghi blocker. */
-    protected fun assertDevNumber(step: Int, key: String, what: String, expected: Number, result: ApiResult) {
-        val field = devText(step, key, "tên trường $what") ?: return
-        val actual = present(DashboardSpec.number(result, field), "Bước $step: API thiếu $what tại $field")
-        assertEquals(0, BigDecimal(expected.toString()).compareTo(actual), "Bước $step: $what qua API là $actual, cần $expected")
+    protected fun assertDevNumber(step: Int, key: String, what: String, expected: Number, result: ApiResult) =
+        assertDevNumbers(step, key, what, listOf(expected), result)
+
+    /**
+     * Số tại các trường do dev đặt tên trong [key] phải bằng [expected]; chưa có tên trường thì ghi blocker.
+     * [decimals]: số chữ số thập phân trang đang hiện, để so với API trả số chưa làm tròn.
+     */
+    protected fun assertDevNumbers(step: Int, key: String, what: String, expected: List<Number>, result: ApiResult, decimals: Int? = null) {
+        val fields = devTexts(step, key, "tên trường $what", expected.size) ?: return
+        val actual = fields.map { present(DashboardSpec.number(result, it), "Bước $step: API thiếu $what tại $it") }
+        assertEquals(expected.map { plain(it) }, actual.map { plain(it, decimals) }, "Bước $step: $what qua API")
     }
 
     /** Trường do dev đặt tên trong [key] phải có mặt và là null; chưa có tên trường thì ghi blocker. */
@@ -165,14 +225,19 @@ abstract class DashboardTestSupport : BlockerTest() {
     }
 
     /** Số liệu mốc [label] của biểu đồ [what] ở API phải bằng [expected], null là chưa có dữ liệu; chưa có tên trường thì ghi blocker. */
-    protected fun assertSeriesPoint(step: Int, key: String, what: String, label: String, expected: List<Number?>, result: ApiResult) {
+    protected fun assertSeriesPoint(
+        step: Int, key: String, what: String, label: String, expected: List<Number?>, result: ApiResult, decimals: Int? = null,
+    ) {
         val text = devText(step, key, "mảng, mốc và ${expected.size} trường số liệu của $what, cách nhau bằng |") ?: return
         val fields = DashboardSpec.SeriesFields.parse(text, expected.size) ?: blocked(step, "$key cần ${expected.size + 2} tên cách nhau bằng |")
         val actual = present(DashboardSpec.valuesAt(result, fields, label), "Bước $step: API thiếu mốc $label của $what")
-        assertEquals(expected.map(::plain), actual.map(::plain), "Bước $step: $what tại mốc $label qua API")
+        assertEquals(expected.map { plain(it) }, actual.map { plain(it, decimals) }, "Bước $step: $what tại mốc $label qua API")
     }
 
-    private fun plain(value: Number?): String? = value?.let { BigDecimal(it.toString()).stripTrailingZeros().toPlainString() }
+    private fun plain(value: Number?, decimals: Int? = null): String? {
+        val exact = BigDecimal((value ?: return null).toString())
+        return (if (decimals == null) exact else exact.setScale(decimals, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
+    }
 
     protected fun assertCriticalToday(step: Int, expected: Int, result: ApiResult = response(step)) =
         assertDevNumber(step, "SF_DASH_CRITICAL_TODAY_FIELD", "số event Critical trong ngày", expected, result)
@@ -322,10 +387,13 @@ abstract class DashboardTestSupport : BlockerTest() {
         const val DASH_MENU = "Dashboard"
         const val EVENTS_MENU = "AI Events"
         const val LIVE_LIMIT = 5_000L
+        const val UPDATE_LIMIT = 60_000L
         val VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         val DAY_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
         val DATE_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         val TIME_LABEL: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+        private val OLD_TAILS = listOf("24h", "Last 7 Days", "Last 10 Sessions", "7 days", "7 ngày qua", "10 lần gần nhất")
+        private val FIGURE = Regex("""\d+(?:[.,]\d+)*\s?%?""")
         private val PAIR = Regex("""([\d,]+) / ([\d,]+)""")
     }
 }

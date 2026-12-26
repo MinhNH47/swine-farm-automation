@@ -3,7 +3,9 @@ package com.nextrobotics.swinefarm.api.spec
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -25,6 +27,9 @@ object DashboardSpec {
             }
         }
     }
+
+    /** Một lượt trong nhật ký của module AI. */
+    data class Pass(val at: Instant, val result: String)
 
     data class Trend(val date: String, val total: Int, val breakdown: Map<String, Int>)
 
@@ -54,6 +59,11 @@ object DashboardSpec {
             val value = row.at(name) ?: return null
             if (value.isJsonNull) null else value.decimal() ?: return null
         }
+    }
+
+    /** Các lượt trong nhật ký theo 2 tên trường dev cung cấp; null khi không có danh sách hoặc có lượt chưa đọc được giờ. */
+    fun passes(result: ApiResult, timeField: String, resultField: String): List<Pass>? = FaceSpec.rows(result)?.map {
+        Pass(it.text(timeField)?.let(TimeText::parseInstant) ?: return null, it.text(resultField).orEmpty())
     }
 
     private fun labelsOf(mark: String?): Set<String> {
@@ -101,11 +111,6 @@ object DashboardSpec {
     fun containsEvent(events: List<JsonObject>, detection: String): Boolean =
         events.any { ResponseSpec.hasValue(it, detection) }
 
-    fun cameraHealth(result: ApiResult): Map<String, Int>? =
-        objects(result, "cameraHealth")?.associate {
-            (it.text("status") ?: return null).lowercase() to (it.intAt("count") ?: return null)
-        }
-
     fun trend(result: ApiResult): List<Trend>? = objects(result, "eventTrend7d")?.map { point ->
         Trend(
             point.text("date") ?: return null,
@@ -113,8 +118,6 @@ object DashboardSpec {
             breakdown(point.get("breakdown")) ?: return null,
         )
     }
-
-    fun pigHistory(result: ApiResult): List<JsonObject>? = objects(result, "pigInOutHistory")
 
     private fun breakdown(element: JsonElement?): Map<String, Int>? {
         if (element?.isJsonObject == true) {

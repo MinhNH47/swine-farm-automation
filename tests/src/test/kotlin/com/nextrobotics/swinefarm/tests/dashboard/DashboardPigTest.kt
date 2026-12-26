@@ -1,21 +1,21 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.nextrobotics.swinefarm.api.client.DashboardApiClient.Range
 import com.nextrobotics.swinefarm.api.client.PigCountingApiClient
 import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
-import com.nextrobotics.swinefarm.api.client.DashboardApiClient.Range
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.pages.common.DashboardPage.Panel
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.time.LocalDate
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.nio.file.Path
-import java.util.Locale
+import java.time.LocalDate
 
 @Tag("TCDASH")
 class DashboardPigTest : DashboardTestSupport() {
@@ -45,7 +45,7 @@ class DashboardPigTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_011")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_011 Chỉ cộng phiên đã lưu theo ngày kết thúc")
+    @DisplayName("TCDASH_011 Chỉ cộng phiên đã dừng và lưu theo ngày kết thúc, không cộng phiên đang chạy")
     fun TCDASH_011() {
         val day = duringDay(1)
         val savedField = savedField(2)
@@ -54,7 +54,7 @@ class DashboardPigTest : DashboardTestSupport() {
         if (ids.size != 4 || ids.toSet().size != 4 || ids.any(String::isBlank)) {
             blocked(2, "Cần đúng bốn mã phiên S1–S4")
         }
-        openDashboard()
+        openWeekDashboard()
         val value = pair(metrics(1)[3], 1)
         val (rows, api) = historyAndSessions(2, savedField, 6)
         val seeds = ids.map { id -> api.firstOrNull { it.id == id } ?: blocked(2, "Thiếu phiên S1–S4 đã giao trong API") }
@@ -65,9 +65,9 @@ class DashboardPigTest : DashboardTestSupport() {
             !s2.saved || s2.direction != IN || vietnamDay(s2) != old ||
             !s3.saved || s3.direction != OUT || vietnamDay(s3) != first ||
             s3.start.atZoneSameInstant(VN).toLocalDate() != old ||
-            s4.saved || s4.direction != OUT || (s4.stop != null && vietnamDay(s4) != day) ||
+            s4.saved || s4.direction != OUT || s4.stop != null || s4.start.atZoneSameInstant(VN).toLocalDate() != day ||
             seeds.any { it.count == 0 } || seeds.map { it.count }.distinct().size != 4) {
-            blocked(2, "Dev chuẩn bị S1, S2, S3, S4 đúng ngày kết thúc, chiều, trạng thái lưu và AI Count theo sheet")
+            blocked(2, "Dev chuẩn bị S1, S2, S3 đã lưu đúng ngày kết thúc và chiều, S4 đang chạy, AI Count khác nhau và khác 0 theo sheet")
         }
         assertHistoryRows(rows, seeds, 2)
         val week = savedInWeek(api, day)
@@ -101,114 +101,135 @@ class DashboardPigTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_027")
     @Tag("HappyCase")
-    @Tag("partial")
-    @DisplayName("TCDASH_027 Tổng AI Count theo chiều, ngày và tháng kết thúc")
+    @DisplayName("TCDASH_027 Biểu đồ heo và tổng nhập, xuất cộng AI Count của phiên đã lưu theo ngày, tháng kết thúc; không tính phiên Cancelled")
     fun TCDASH_027() {
         val day = duringDay(1)
-        val saved = sessions(1, savedField(1)).filter { it.saved }
-        val daily = saved.groupBy { vietnamDay(it) }
-        val monthly = saved.filter { vietnamDay(it)?.withDayOfMonth(1) == day.withDayOfMonth(1) }
+        val all = allSessions(1, savedField(1), fixture(1, "SF_DASH_PIG_STATUS_FIELD", "Cần tên trường trạng thái phiên đếm"))
+        val saved = all.filter { (session, status) -> session.saved && !status.equals(CANCELLED, ignoreCase = true) }.keys.toList()
         val days = (6L downTo 0L).map { day.minusDays(it) }
-        val withData = days.firstOrNull { it in daily } ?: blocked(1, "Cần ngày có phiên đã lưu")
-        val empty = days.firstOrNull { it !in daily } ?: blocked(1, "Cần ngày không có phiên")
-        openDashboard()
+        val daily = saved.groupBy(::vietnamDay)
+        val inWeek = savedInWeek(saved, day)
+        val cancelledInWeek = all.any { (session, status) ->
+            status.equals(CANCELLED, ignoreCase = true) && session.count != 0 && vietnamDay(session) in days
+        }
+        if (inWeek.size < 3 || !inWeek.map { it.direction }.containsAll(DIRECTIONS) || inWeek.distinctBy(::vietnamDay).size < 2 ||
+            days.all { it in daily } || !cancelledInWeek) {
+            blocked(1, "Dev chuẩn bị trong 7 ngày ít nhất 3 phiên đã lưu đủ 2 chiều ở 2 ngày, 1 ngày trống và 1 phiên Cancelled có AI Count khác 0")
+        }
+        val firstMonth = day.withDayOfMonth(1).minusMonths(5)
+        val inHalfYear = saved.filter { session -> vietnamDay(session)?.let { it in firstMonth..day } == true }
+        val inMonth = inHalfYear.filter { session -> vietnamDay(session)?.let { it >= day.withDayOfMonth(1) } == true }
+        openWeekDashboard()
 
-        assertTrue(dashboard.sectionHas(Panel.PIG, "In") && dashboard.sectionHas(Panel.PIG, "Out"), "Bước 2: Chú thích In và Out")
+        assertTitles(2, listOf(Panel.PIG))
         val colors = dashboard.legendColors(Panel.PIG)
-        val inColor = present(colors["In"], "Bước 2: Thiếu màu In")
-        val outColor = present(colors["Out"], "Bước 2: Thiếu màu Out")
+        val inColor = present(colors["In"], "Bước 2: Thiếu chú thích In")
+        val outColor = present(colors["Out"], "Bước 2: Thiếu chú thích Out")
         assertTrue((inColor.isBlue || inColor.g > maxOf(inColor.r, inColor.b)) &&
             outColor.r > outColor.g && outColor.g > outColor.b, "Bước 2: Chú thích In xanh, Out cam")
         val months = monthLabels(day)
         val week = dayLabels(day)
+        lateinit var monthPoint: Pair<Int, Int>
         restoreWeekAfter {
-            selectPigPeriod(3, DashboardPage.MONTHS, months)
-            assertTrue(dashboard.pigYTicks().isNotEmpty() && dashboard.pigYTicks().all {
-                it.replace(",", "").toIntOrNull()?.let { n -> n >= 0 } == true
-            }, "Bước 3: Vạch trục tung")
-            assertEquals(12, dashboard.pigBarCount(), "Bước 3: Sáu cặp cột")
-            assertEquals(sumDirections(monthly), pigPoint(4, 5, months.last(), monthly.size), "Bước 4: Tổng tháng")
-            selectPigPeriod(5, DashboardPage.WEEK, week)
+            choose(3, DashboardPage.MONTHS, months, Panel.PIG)
+            assertTrue(dashboard.yTicks(Panel.PIG).let { ticks ->
+                ticks.isNotEmpty() && ticks.all { it.replace(",", "").toIntOrNull()?.let { n -> n >= 0 } == true }
+            }, "Bước 3: Vạch trục tung phải là số nguyên không âm")
+            assertEquals(6, dashboard.pigPairs(), "Bước 3: Sáu cặp cột In, Out cạnh nhau")
+            assertShownFigures(3, Panel.PIG, TOTALS, sumDirections(inHalfYear).toList().map(::grouped))
+            monthPoint = pigPoint(4, 5, months.last(), inMonth.size)
+            assertEquals(sumDirections(inMonth), monthPoint, "Bước 4: Tổng tháng")
         }
+        assertEquals(week, dashboard.chartDates(Panel.PIG), "Bước 5: Bảy mốc ngày")
+        assertShownFigures(5, Panel.PIG, TOTALS, sumDirections(inWeek).toList().map(::grouped))
+        val withData = days.last { it in daily }
         val index = days.indexOf(withData)
         val sessions = daily.getValue(withData)
-        val expected = pigPoint(6, index, week[index], sessions.size)
-        assertEquals(sumDirections(sessions), expected, "Bước 6: Tổng ngày")
-        val missing = days.indexOf(empty)
+        val dayPoint = pigPoint(6, index, week[index], sessions.size)
+        assertEquals(sumDirections(sessions), dayPoint, "Bước 6: Tổng ngày")
+        val missing = days.indexOfFirst { it !in daily }
         assertEquals(0 to 0, pigPoint(7, missing, week[missing]), "Bước 7: Ngày không có phiên")
-        val rows = assertHistoryRows(openHistory(8, 8), sessions, 8)
-        assertEquals(expected, renderedTotals(rows), "Bước 8: Tổng Counting History")
-        response(9)
-        blocked(9, "Chờ trường API theo mốc và bộ lọc ngày Counting History")
+        val rows = openHistory(8, 8)
+        val shown = history.records().filter { DATE_LABEL.format(withData) in it[STOP_COLUMN] && it[STATUS_COLUMN] != CANCELLED }.map { it.first() }
+        assertEquals(dayPoint, renderedTotals(rows.filter { it.id in shown }), "Bước 8: Tổng AI Count của ngày ở Counting History")
+        assertSeriesPoint(9, PIG_SERIES, Panel.PIG.en, week[index], dayPoint.toList(), response(9))
+        assertSeriesPoint(9, PIG_SERIES, Panel.PIG.en, months.last(), monthPoint.toList(), response(9, range = Range.SIX_MONTHS))
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_028")
     @Tag("EdgeCase")
-    @Tag("partial")
-    @DisplayName("TCDASH_028 Lưu phiên và cập nhật tổng ngày, tháng không tải lại")
+    @DisplayName("TCDASH_028 Phiên vừa dừng được cộng vào cột hôm nay, tháng này và box trong 60 giây; phiên đang chạy không được cộng")
     fun TCDASH_028() {
         val day = duringDay(1)
         val savedField = savedField(1)
+        val nextId = fixture(1, "SF_DASH_PIG_NEXT_ID", "Dev cấp mã phiên đang chạy, AI Count khác 0")
+        val checkpoints = InstallationCheckpoints(Path.of(fixture(3, "SF_DASH_CHECKPOINTS", "Dev xác nhận dừng phiên trong 10 phút")), testId)
         val before = sessions(1, savedField)
-        val nextId = fixture(1, "SF_DASH_PIG_NEXT_ID", "Dev xác nhận mã phiên chưa lưu")
-        if (before.none { it.id == nextId && !it.saved }) blocked(1, "Cần phiên chưa lưu trong baseline")
-        openDashboard()
+        if (before.none { it.id == nextId && it.stop == null && !it.saved && it.count > 0 }) blocked(1, "Cần phiên đang chạy có AI Count khác 0")
+        openWeekDashboard()
         val week = dayLabels(day)
-        selectPigPeriod(1, DashboardPage.WEEK, week)
         val daily = pigPoint(1, 6, week.last())
-        assertEquals(sumDirections(before.filter { it.saved && vietnamDay(it) == day }), daily, "Bước 1: Tổng hôm nay")
-        assertEquals(sumDirections(savedInWeek(before, day)), pair(metrics(1)[3], 1), "Bước 1: Tổng 7 ngày")
+        assertEquals(sumDirections(before.filter { it.saved && vietnamDay(it) == day }), daily, "Bước 1: Tổng hôm nay không có phiên đang chạy")
+        assertEquals(sumDirections(savedInWeek(before, day)), pair(metrics(1)[3], 1), "Bước 1: Tổng 7 ngày không có phiên đang chạy")
         val months = monthLabels(day)
         restoreWeekAfter {
-            selectPigPeriod(2, DashboardPage.MONTHS, months)
+            choose(2, DashboardPage.MONTHS, months, Panel.PIG)
             val monthly = pigPoint(2, 5, months.last())
-            val baseline = pair(metrics(2)[3], 2)
-            val directory = fixture(3, "SF_DASH_CHECKPOINTS", "Dev xác nhận lưu phiên trong 10 phút")
-            val checkpoints = InstallationCheckpoints(Path.of(directory), testId)
-            clearNetwork()
-            val started = signal(checkpoints, "pig-save", 3)
-            val new = present(sessions(3, savedField).singleOrNull { it.id == nextId && it.saved },
-                "Bước 3: Thiếu phiên đã lưu sau xác nhận")
-
-            assertTrue(new.count > 0 && new.direction in DIRECTIONS && vietnamDay(new) == day, "Bước 3: Sai fixture phiên")
-            fun increment(value: Pair<Int, Int>) = if (new.direction == IN) value.first + new.count to value.second
-                else value.first to value.second + new.count
-            assertTrue(observedWithin(started, 5_000) {
-                dashboard.metrics()[3]?.let { pair(it, 4) } == increment(baseline) &&
-                    pigPoint(4, 5, months.last()) == increment(monthly)
-            }, "Bước 4: Tổng tháng hoặc ô heo chưa tăng đúng trong 5 giây")
+            val box = pair(metrics(2)[3], 2)
+            val started = signal(checkpoints, "pig-stop", 3, listOf(nextId))
+            val stopped = present(sessions(3, savedField).singleOrNull { it.id == nextId && it.saved }, "Bước 3: Phiên đã dừng phải tự lưu")
+            assertTrue(stopped.count > 0 && stopped.direction in DIRECTIONS, "Bước 3: Chiều và AI Count của phiên")
+            fun plus(value: Pair<Int, Int>) =
+                if (stopped.direction == IN) value.first + stopped.count to value.second else value.first to value.second + stopped.count
+            assertTrue(observedWithin(started, UPDATE_LIMIT) {
+                dashboard.metrics()[3] == plus(box).let { "${grouped(it.first)} / ${grouped(it.second)}" } &&
+                    pigCounts(5, months.last()) == plus(monthly)
+            }, "Bước 4: Cột tháng này hoặc box chưa tăng đúng AI Count trong 60 giây")
             assertNoReload(4)
-            selectPigPeriod(5, DashboardPage.WEEK, week)
-            assertEquals(increment(daily), pigPoint(5, 6, week.last()), "Bước 5: Sai tổng hôm nay")
-            assertTrue(sessions(6, savedField).any { it.id == nextId && it.saved && vietnamDay(it) == day },
-                "Bước 6: Phiên đã lưu kết thúc hôm nay")
+            choose(5, DashboardPage.WEEK, week, Panel.PIG)
+            val updated = pigPoint(5, 6, week.last())
+            assertEquals(plus(daily), updated, "Bước 5: Tổng hôm nay")
+            assertEquals(day, vietnamDay(stopped), "Bước 6: Giờ kết thúc của phiên thuộc ngày chạy")
+            assertSeriesPoint(7, PIG_SERIES, Panel.PIG.en, week.last(), updated.toList(), response(7))
+            assertSeriesPoint(7, PIG_SERIES, Panel.PIG.en, months.last(), plus(monthly).toList(), response(7, range = Range.SIX_MONTHS))
         }
-        response(7)
-        response(7, range = Range.SIX_MONTHS)
-        blocked(7, "Chờ trường API đếm heo theo ngày và tháng")
-    }
-
-    private fun selectPigPeriod(step: Int, label: String, ticks: List<String>) {
-        clearNetwork()
-        if (dashboard.selectedPeriod() != label) dashboard.selectPeriod(label)
-        assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == label && dashboard.chartDates(Panel.PIG) == ticks },
-            "Bước $step: Sai khoảng hoặc mốc Pig In / Out")
-        assertNoReload(step)
+        finishWithBlockers()
     }
 
     private fun pigPoint(step: Int, index: Int, label: String, sessions: Int? = null): Pair<Int, Int> {
-        val text = dashboard.chartTooltip(Panel.PIG, index).joinToString(" ")
-        assertTrue(text.contains(label), "Bước $step: Tooltip thiếu mốc $label")
-        fun number(name: String): Int {
-            val pattern = Regex("""\b$name\s*:?\s*([\d,]+)\b""", RegexOption.IGNORE_CASE)
-            val raw = present(pattern.find(text)?.groupValues?.get(1), "Bước $step: Thiếu $name")
-            val value = raw.replace(",", "").toInt()
-            assertEquals(String.format(Locale.US, "%,d", value), raw, "Bước $step: Định dạng $name")
-            return value
+        val text = present(tooltip(Panel.PIG, index, label), "Bước $step: Tooltip thiếu mốc $label")
+        val (input, output) = listOf("In", "Out").map { name ->
+            val value = present(count(text, name), "Bước $step: Tooltip thiếu $name")
+            assertEquals(grouped(value), figure(text, name), "Bước $step: Dấu ngăn nghìn của $name")
+            value
         }
-        if (sessions != null) assertEquals(sessions, number("sessions?"), "Bước $step: Số phiên")
-        return number(IN) to number(OUT)
+        if (sessions != null) assertEquals(sessions, count(text, "Sessions") ?: count(text, "Session"), "Bước $step: Số phiên trong tooltip")
+        return input to output
+    }
+
+    /** Số In, Out đang hiện ở tooltip; null khi tooltip chưa sẵn sàng, dùng trong vòng chờ. */
+    private fun pigCounts(index: Int, label: String): Pair<Int, Int>? {
+        val text = tooltip(Panel.PIG, index, label) ?: return null
+        return (count(text, "In") ?: return null) to (count(text, "Out") ?: return null)
+    }
+
+    /** Mọi phiên trên server kèm trạng thái, đọc theo trang 200 dòng. */
+    private fun allSessions(step: Int, savedField: String, statusField: String): Map<PigCountingSpec.Session, String?> {
+        val found = linkedMapOf<PigCountingSpec.Session, String?>()
+        PigCountingApiClient(tokenOf()).use { api ->
+            do {
+                val known = found.size
+                val result = api.sessions(known)
+                assertEquals(200, result.status, "Bước $step: GET /api/pig-counting/sessions?limit=200")
+                val page = present(PigCountingSpec.sessions(result, savedField), "Bước $step: Danh sách phiên không khớp schema xác nhận")
+                page.associateWithTo(found) { PigCountingSpec.status(result, it.id, statusField) }
+                val total = ResponseSpec.total(result.json) ?: found.size
+                if (found.size < total && found.size == known) blocked(step, "API sessions chưa trả đủ $total phiên theo offset")
+            } while (found.size < total)
+        }
+        return found
     }
 
     private fun savedField(step: Int): String =
@@ -258,6 +279,11 @@ class DashboardPigTest : DashboardTestSupport() {
     companion object {
         private const val IN = "in"
         private const val OUT = "out"
+        private const val CANCELLED = "Cancelled"
+        private const val PIG_SERIES = "SF_DASH_PIG_SERIES"
+        private const val STOP_COLUMN = 5
+        private const val STATUS_COLUMN = 9
+        private const val TOTALS = "Tổng nhập, tổng xuất"
         private const val PIG_MENU = "Pig Counting"
         private const val PIG_TITLE = "Pig Counting Application"
         private val DIRECTIONS = listOf(IN, OUT)

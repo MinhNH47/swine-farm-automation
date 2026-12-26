@@ -50,24 +50,6 @@ class DashboardTrendTest : DashboardTestSupport() {
             "Bước ${step + 1}: Không về Dashboard trong 10 giây")
     }
 
-    private fun choose(step: Int, range: String, labels: List<String>) {
-        clearNetwork()
-        dashboard.selectPeriod(range)
-        expectPeriod(step, range, labels)
-        expectRange(step, when (range) {
-            DashboardPage.WEEK -> Range.WEEK
-            DashboardPage.MONTHS -> Range.SIX_MONTHS
-            else -> Range.MONTH
-        })
-        assertNoReload(step)
-    }
-
-    private fun expectPeriod(step: Int, range: String, labels: List<String>) {
-        assertTrue(dashboard.waitUntil(10_000) {
-            dashboard.selectedPeriod() == range && dashboard.chartDates() == labels
-        }, "Bước $step: Bộ lọc và nhãn trục chưa khớp $range")
-    }
-
     @Test
     @Tag("TCDASH_014")
     @Tag("HappyCase")
@@ -86,7 +68,7 @@ class DashboardTrendTest : DashboardTestSupport() {
         val initial = boxValues(1, labels)
         val live = liveCount(1)
         assertPeriodOptions(2)
-        val thirty = dashboard.periodOptions().single { it != DashboardPage.WEEK && it != DashboardPage.MONTHS }
+        val thirty = thirtyDays(2)
         assertAxes(3, week)
 
         choose(5, DashboardPage.MONTHS, monthLabels(end))

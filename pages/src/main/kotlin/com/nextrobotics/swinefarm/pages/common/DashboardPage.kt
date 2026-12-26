@@ -105,7 +105,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun hasHealthArea(): Boolean = panel(Panel.HEALTH).locator(".recharts-area").count() > 0
 
-    fun hasStackedTrend(): Boolean = trendLineCount() == 0 && stacked(Panel.TREND)
+    fun hasStackedTrend(): Boolean = panel(Panel.TREND).locator(".recharts-line-curve").count() == 0 && stacked(Panel.TREND)
 
     private fun stacked(item: Panel): Boolean = panel(item).evaluate(
         """e => {
@@ -123,8 +123,22 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     fun chartDates(panel: Panel = Panel.TREND, languageVi: Boolean = false): List<String> =
         panel(panel, languageVi).locator(X_TICKS).allTextContents()
 
-    fun pigYTicks(): List<String> =
-        panel(Panel.PIG).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
+    fun yTicks(item: Panel): List<String> =
+        panel(item).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
+
+    /** Số mốc có đủ 2 cột In, Out đứng cạnh nhau, tính cả cột bằng 0; null khi thiếu cột hoặc 2 cột chồng lên nhau. */
+    fun pigPairs(): Int? = (panel(Panel.PIG).evaluate(
+        """e => {
+            const series = [...e.querySelectorAll('.recharts-bar')]
+                .map(s => [...s.querySelectorAll('.recharts-bar-rectangle')].map(b => b.getBoundingClientRect()));
+            if (series.length !== 2 || series[0].length !== series[1].length) return null;
+            const overlap = series[0].some((a, i) => {
+                const b = series[1][i];
+                return a.height > 0 && b.height > 0 && a.left < b.right - 1 && b.left < a.right - 1;
+            });
+            return overlap ? null : series[0].length;
+        }"""
+    ) as? Number)?.toInt()
 
     fun legendColors(item: Panel): Map<String, CssColor.Rgba> =
         panel(item).locator(".recharts-legend-item").all().associate { item ->
@@ -163,8 +177,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         }""",
         index,
     ) as? Number)?.toDouble()
-
-    fun trendLineCount(): Int = panel(Panel.TREND).locator(".recharts-line-curve").count()
 
     fun pigBarCount(): Int = panel(Panel.PIG).locator(BARS).count()
 

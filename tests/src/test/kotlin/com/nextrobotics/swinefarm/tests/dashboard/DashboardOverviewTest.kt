@@ -383,12 +383,6 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertTrue(overlapping.isEmpty(), "$what chồng lên nhau")
     }
 
-    private fun assertTitles(step: Int, items: List<Panel>, vi: Boolean = false) = items.forEach { item ->
-        val lines = dashboard.panelTitleLines(item, vi)
-        assertEquals(if (vi) item.vi else item.en, lines.firstOrNull(), "Bước $step: Tiêu đề biểu đồ")
-        assertTrue(lines.none { line -> OLD_TAILS.any { line.contains(it, ignoreCase = true) } }, "Bước $step: Tiêu đề ${item.en} còn đuôi khoảng thời gian: $lines")
-    }
-
     private fun assertDashboardReload() {
         val range = when (dashboard.selectedPeriod()) {
             DashboardPage.WEEK -> DashboardApiClient.Range.WEEK
@@ -543,7 +537,6 @@ class DashboardOverviewTest : DashboardTestSupport() {
         private val SECONDS_EN = Regex("""\d+\.\d{2} s|[-—–]""")
         private val EN_STEPS = CopySteps(false, title = 1, options = 2, boxes = 3, trend = 4, live = 5, rows = 6, camera = 7, pig = 8, others = 9)
         private val VI_STEPS = CopySteps(true, title = 3, options = 5, boxes = 4, trend = 5, live = 5, rows = 6, camera = 7, pig = 7, others = 8)
-        private val OLD_TAILS = listOf("24h", "Last 7 Days", "Last 10 Sessions", "7 days", "7 ngày qua", "10 lần gần nhất")
         private val ZERO_RATE = Regex("""(?<![\d.,])0(?:[.,]0+)?\s*%|NaN""")
         private val NUMBER = Regex("""\d[\d.,/]*""")
         private val UPTIME = Regex("""(?<![\d.,])(\d{1,3}\.\d)%""")

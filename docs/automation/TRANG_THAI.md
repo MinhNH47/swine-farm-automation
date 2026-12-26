@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCUSER theo Testcases 21:38 trên `sua/tcuser-tc2138` từ `6f9678d`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, đủ 29 ca. Gỡ 019 cũ, sửa 001–005, 007, 011, 024, 025, viết mới 006, 008, 013–021, 026–029. Build, bài offline, dry-run và secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 7 ca tạo tài khoản mà web không xóa được, 026–029 đụng quyền của cả nhóm, 008 và 019 gửi lệnh xóa, khóa: đều cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md).
+
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 
 25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
@@ -61,7 +63,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCINS_001–011 đã tích hợp từ `tcins` ở `9f7aceb`, theo Testcases dòng 29–39 ngày 16/12/2026. Compile và Secret scan đạt. Cả package và tag chọn 11 ca. Web test có 009 Fail về nhãn nhóm quyền trên thẻ (bước 5, 9) và 007 Blocked chờ allowlist/camera. Các ca còn lại chờ hai môi trường chính thức, hợp đồng API và phối hợp trại. Review lượt 2 xác nhận R1–R5 đã sửa, kết luận Đạt trên `310b06f`. Báo cáo review ở `322cfc8`. [Bàn giao Installation & Setup](handoff/TCINS_001_011.md), [Review TCINS](handoff/REVIEW_TCINS_001_011.md)
 
-- TCUSER đợt 1 có 15/31 ca tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. Còn 006, 008, 013–018, 020, 021, 026–031. [Bàn giao TCUSER](handoff/TCUSER_001_031.md)
+- TCUSER có 29 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md). Bản đợt 1 theo sheet cũ có 15/31 ca, tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. [Bàn giao đợt 1](handoff/TCUSER_001_031.md)
 
 - TCVEH có code 52/52 ca, tích hợp ngày 23/12/2026. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
 
@@ -202,6 +204,7 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
+| `UserManagementPage.Action.DELETE`, `pressEscape`, `UserDialogTest.assertKept`, 6 dòng quyền viết cứng trong `PermissionGroupsTest`, `PermissionRow.descriptionColor`, khóa `SF_TCUSER_EN_LOCKED`, `SF_TCUSER_VI_ADMIN_USERS` (xóa 26/12/2026) | — | Web không còn chức năng xóa, khóa tài khoản và bảng quyền đổi sang 11 chức năng. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

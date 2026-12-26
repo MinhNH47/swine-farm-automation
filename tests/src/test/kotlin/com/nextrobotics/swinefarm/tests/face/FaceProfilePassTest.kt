@@ -176,7 +176,6 @@ class FaceProfilePassTest : FaceRecordSupport() {
             setLocked(existing, locked = true, step = 1)
         }
         openSubTab(SubTab.MANUAL, 1)
-        lockCreated()
         register(Entry(name, EMPLOYEE, firstGate(1)), 1)
     }
 

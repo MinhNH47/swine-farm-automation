@@ -61,6 +61,7 @@ abstract class FaceRecordSupport : FacePassSupport() {
                 EnvConfig.optional(checkpointKey)?.let { requestAction("profiles-to-remove", created.toList()) }
             }
         }
+        if (people && EnvConfig.optional(LOCK) != null) lockCreated()
     }
 
     protected fun requireCapture() {
@@ -340,8 +341,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
         assertEquals(FaceProfilesPage.ACTIVE, findNamed(name, 0).text(Column.STATUS), "Trả lại: trạng thái hồ sơ của người test")
     }
 
-    /** Đăng ký khóa các hồ sơ ca này đã tạo, để người test không còn hồ sơ Active thừa ở cổng. */
-    protected fun lockCreated() = onTeardown("khóa hồ sơ test của ca $code") {
+    /** Đăng ký khóa các hồ sơ ca này đã tạo bằng ảnh người test, để ca qua cổng sau không nhận người đó theo hồ sơ thừa. */
+    private fun lockCreated() = onTeardown("khóa hồ sơ test của ca $code") {
+        if (created.isEmpty()) return@onTeardown
         reopenProfiles()
         settleProfiles { profiles.search(code) }
         profiles.rows().filter { it.text(Column.STATUS) == FaceProfilesPage.ACTIVE }.map { it.text(Column.FULL_NAME) }

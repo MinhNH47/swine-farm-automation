@@ -157,14 +157,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             r.bottom > 0 && r.top < innerHeight && s.visibility !== 'hidden';
     })""") == true
 
-    fun mobileSidebarOverlaysContent(): Boolean {
-        val sidebar = mobileSidebar() ?: return false
-        return sidebar.evaluate("""e => {
-            const r = e.getBoundingClientRect();
-            return Math.abs(r.left) <= 1 && r.right > 1 && r.width < innerWidth;
-        }""") == true
-    }
-
     /** Màu nền của mục [name]; mục đang mở là `#155DFC`. */
     fun menuBackground(name: String): CssColor.Rgba = colorOf(menuItem(name), "background-color")
 
@@ -390,13 +382,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     private fun mobileMenu(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))
         .or(page.locator("button:has(svg.lucide-menu)")).first()
-
-    private fun mobileSidebar(): Locator? = DomProbe.mark(nav(), """e => {
-        for (let p = e; p; p = p.parentElement) {
-            if (/fixed|absolute/.test(getComputedStyle(p).position) && p.getBoundingClientRect().width < innerWidth) return p;
-        }
-        return null;
-    }""")
 
     private fun menuLinks(): Locator = nav().getByRole(AriaRole.LINK)
 

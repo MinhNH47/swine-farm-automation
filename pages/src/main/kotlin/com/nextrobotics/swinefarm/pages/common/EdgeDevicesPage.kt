@@ -40,12 +40,7 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     data class TabStyle(val text: CssColor.Rgba, val underline: CssColor.Rgba, val thickness: Double, val lineStyle: String)
     data class Gauge(val value: String, val details: String, val hasBar: Boolean)
     data class DiskMetadata(val label: String, val device: String, val mount: String, val purpose: String)
-    data class GaugeColors(
-        val value: CssColor.Rgba,
-        val bar: CssColor.Rgba,
-        val track: CssColor.Rgba,
-        val border: CssColor.Rgba,
-    )
+    data class DiskGauge(val label: BoundingBox?, val percent: BoundingBox?, val hasBar: Boolean)
 
     fun select(tab: Tab) = tabButton(tab).click()
 
@@ -264,13 +259,19 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun diskText(metric: Metric): String = disk(metric).allInnerTexts().singleOrNull().orEmpty().trim()
-    fun diskColors(metric: Metric): GaugeColors {
+    fun diskGauge(metric: Metric): DiskGauge {
         val disk = disk(metric)
-        return gaugeColors(disk, disk.locator("span").filter(Locator.FilterOptions().setHasText(PERCENT)).first())
+        return DiskGauge(boxOf(disk.locator("p").first()),
+            boxOf(disk.locator("span").filter(Locator.FilterOptions().setHasText(PERCENT)).first()), bar(disk).isVisible)
     }
 
-    fun exportVisible(): Boolean = root().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions()
-        .setName(Pattern.compile("export|xuất số liệu", Pattern.CASE_INSENSITIVE))).all().any { it.isVisible }
+    /** Tên các nút, liên kết đang hiện trong trang có vẻ để xuất hoặc tải số liệu, kể cả nút chỉ có icon. */
+    fun exportControls(): List<String> = (root().locator("button, a, [role=button], [role=menuitem]").evaluateAll(
+        """nodes => nodes.filter(e => e.getClientRects().length > 0).map(e => [
+            e.innerText, e.title, e.getAttribute('aria-label'), e.hasAttribute('download') ? 'download' : '',
+            ...[...e.querySelectorAll('svg')].map(s => s.getAttribute('class')),
+        ].filter(Boolean).join(' ').trim())""",
+    ) as List<*>).map(Any?::toString).filter(EXPORT::containsMatchIn)
 
     private fun loadingText() = root().getByText("Đang tải…", Locator.GetByTextOptions().setExact(true))
     private fun skeletons() = root().locator("[class*='animate-pulse']:visible, [data-slot='skeleton']:visible")
@@ -373,12 +374,7 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
             Locator.FilterOptions().setHasText(Pattern.compile("^${TextMatch.escape(metric.en)}(?:\\s|\\(|$)")),
         )))
     private fun label(metric: Metric): Pattern = Pattern.compile("^(${metric.en}|${metric.vi})$")
-    private fun bar(scope: Locator): Locator = track(scope).locator(":scope > div")
-    private fun track(scope: Locator): Locator = scope.locator("div.rounded-full:has(> div.rounded-full)")
-    private fun gaugeColors(scope: Locator, value: Locator): GaugeColors = GaugeColors(
-        colorOf(value, "color"), colorOf(bar(scope), "background-color"), colorOf(track(scope), "background-color"),
-        colorOf(scope, "border-top-color"),
-    )
+    private fun bar(scope: Locator): Locator = scope.locator("div.rounded-full > div.rounded-full")
 
     companion object {
         const val PATH = "/edge-devices"
@@ -388,6 +384,7 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
         private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
         private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US)
         private val PERCENT = Pattern.compile("^\\d+(?:[.,]\\d+)?%$")
+        private val EXPORT = Regex("""export|download|csv|excel|xlsx|xuất|tải (?:về|xuống)""", RegexOption.IGNORE_CASE)
         /** Tiêu đề EN, VI. */
         private val STOPPED_TITLE = "Services not running" to "Dịch vụ không chạy"
         private val DISKS_TITLE = "Disks" to "Ổ đĩa"

@@ -1,46 +1,58 @@
 package com.nextrobotics.swinefarm.tests.edge
 
 import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
+import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Metric
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage.Tab
 import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertNotNull
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
-import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import org.junit.jupiter.api.fail
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.min
 
 @Tag("TCEDG")
-abstract class EdgeScenario : AppTest() {
+abstract class EdgeScenario : BlockerTest() {
     protected val edge = EdgeDevicesPage()
     protected val services = EdgeServicesPage()
 
     // The app can display credentials before masking. Disable every browser artifact for this module.
     final override val captureSessionArtifacts = false
 
-    protected fun openOverview(vi: Boolean = false) {
-        val role = Role.SYSTEM_ADMIN
-        if (!EnvConfig.hasCredentials(role)) blocked(1, "cần tài khoản ${role.name} được cấp cho web test")
+    protected fun openOverview(vi: Boolean = false, role: Role = Role.SYSTEM_ADMIN, step: Int = 1) {
+        if (!EnvConfig.hasCredentials(role)) blocked(step, "cần tài khoản ${role.name} được cấp cho web test")
         loginAs(role)
-        val menu = if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN
-        assertTrue(navBar.waitUntil(10_000) { navBar.menuIsAvailable(menu) }, "Bước 1: sidebar có mục $menu với quyền ${role.name}")
-        openWithin(Tab.OVERVIEW, 1) { navBar.clickMenu(menu) }
+        openFromMenu(step, if (vi) EdgeServicesPage.MENU_VI else EdgeDevicesPage.MENU_EN, role)
+    }
+
+    protected fun openFromMenu(step: Int, menu: String = EdgeDevicesPage.MENU_EN, role: Role = Role.SYSTEM_ADMIN) {
+        assertTrue(navBar.waitUntil(10_000) { navBar.menuIsAvailable(menu) }, "Bước $step: sidebar có mục $menu với quyền ${role.name}")
+        openWithin(Tab.OVERVIEW, step) { navBar.clickMenu(menu) }
+    }
+
+    /** Trang đã yên và mọi request `/api` có phản hồi. Gọi trước khi kết luận trang không có một nút. */
+    protected fun assertEdgeSettled(step: Int) {
+        waitForQuietNetwork(edge)
+        assertTrue(edge.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }, "Bước $step: request tải trang có phản hồi")
     }
 
     protected fun verifyConfiguredRole(role: Role, step: Int) {
@@ -153,40 +165,120 @@ abstract class EdgeScenario : AppTest() {
     internal fun referenceNumber(reference: EdgeReference, field: String, step: Int): Double =
         reference.number(field) ?: blocked(step, "mẫu đối chứng thiếu trường số $field")
 
-    private val checkpoints by lazy {
+    private val operator by lazy {
         val root = Path.of(requireConfig("SF_EDGE_CHECKPOINT_DIR"))
-        if (!Files.isDirectory(root)) blocked(1, "Thiếu thư mục phối hợp Edge")
-        InstallationCheckpoints(root, testId)
+        if (!Files.isDirectory(root)) blocked(1, "SF_EDGE_CHECKPOINT_DIR chưa phải thư mục có sẵn")
+        EdgeOperator(InstallationCheckpoints(root, testId), { limit, done -> edge.waitUntil(limit.toMillis(), done) })
     }
 
-    protected fun checkpoint(step: Int, label: String): Instant {
-        if (EnvConfig.optional("SF_EDGE_ISOLATED_CASE") != testId) blocked(step, ISOLATED)
-        val request = checkpoints.request(label)
-        log.info("{} bước {} đợi xác nhận {}", testId, step, request.label)
-        return checkpoints.await(request) ?: blocked(step, "Chưa nhận xác nhận mới cho $label")
+    private val system by lazy { EdgeSystemApiClient(tokenOf()) }
+    private var ppeKept = false
+
+    /** Thao tác làm đổi dịch vụ hay tài nguyên của máy Edge chỉ chạy khi được đồng ý cho đúng TC này, trên đúng web QA. */
+    protected fun requireIsolated(step: Int) {
+        if (EnvConfig.optional(ISOLATED_KEY) != testId) {
+            blocked(step, "cần $ISOLATED_KEY=$testId, xác nhận máy Edge đang test không phục vụ trại trong lúc chạy")
+        }
+        qaOrigin()
     }
 
-    protected fun confirmPpe(step: Int, action: String): Instant {
+    /**
+     * Nhờ người thao tác làm [label] trên máy Edge. Trong lúc chờ vẫn đọc [state] và tìm [shown] trên web,
+     * nên thay đổi xảy ra trước khi có tệp xác nhận vẫn được thấy.
+     */
+    internal fun operate(step: Int, label: String, details: List<String>, state: () -> Any?, shown: FirstSeen? = null): OperatorStep {
+        requireIsolated(step)
+        if (operator.unanswered) blocked(step, "người thao tác chưa trả lời yêu cầu trước nên không nhờ tiếp $label")
+        val change = StateWatch(state() ?: blocked(step, "chưa đọc được trạng thái trước khi nhờ $label"), state)
+        shown?.check()
+        if (shown?.at != null) blocked(step, "web đã ở trạng thái cần kiểm trước khi nhờ $label")
+        val pace = Pace(WEB_PACE)
+        val written = operator.ask(label, details) {
+            change.check()
+            if (pace.due()) shown?.check()
+        } ?: blocked(step, "chưa nhận xác nhận dùng được cho $label")
+        return OperatorStep(written, change, shown)
+    }
+
+    /** Dấu hiệu gắn với [operated] phải thấy trên web trong [limitSeconds] giây. Giờ ghi muộn thì phần đo thời gian là chưa kiểm được. */
+    internal fun assertShown(step: Int, operated: OperatorStep, limitSeconds: Long, what: String) {
+        val limit = Duration.ofSeconds(limitSeconds)
+        val pace = Pace(WEB_PACE)
+        edge.waitUntil(limit.toMillis() + CHECK_SLACK) {
+            if (pace.due()) operated.check()
+            operated.shownAt != null || Instant.now() > operated.start + limit
+        }
+        when (operated.timing(limit)) {
+            Timing.TOO_LATE -> fail("Bước $step: $what trong $limitSeconds giây")
+            Timing.UNMEASURED -> block("Bước $step giờ thao tác được ghi muộn hơn lúc web đổi trạng thái nên chưa đo được: $what")
+            Timing.IN_TIME -> Unit
+        }
+    }
+
+    /**
+     * Đăng ký nhờ người thao tác trả lại trước khi máy Edge bị đổi. Chạy cả khi TC Fail hoặc Blocked giữa chừng;
+     * [needed] sai thì không nhờ, [restored] kiểm máy đã về trạng thái đầu.
+     */
+    protected fun restoreByOperator(label: String, instruction: String, needed: () -> Boolean, restored: () -> Boolean) {
+        // Mở trước để lúc trả lại không còn bị chặn vì thiếu cấu hình
+        val keeper = operator
+        // Việc đăng ký trước chạy sau, nên kết nối này còn mở trong lúc trả lại
+        onTeardown("đóng kết nối đọc trạng thái Edge", system::close)
+        onTeardown(label) { assertTrue(keeper.restore(label, instruction, needed, restored), "máy Edge chưa về trạng thái đầu, cần làm tay: $instruction") }
+    }
+
+    /** Gọi trước mọi thao tác có thể làm PPE dừng hoặc khởi động lại. */
+    protected fun keepPpeRunning(step: Int) {
+        requireIsolated(step)
+        if (ppeKept) return
+        val running = requireConfig(RUNNING_KEY)
+        requireConfig(STATUS_KEY)
+        val restored = { ppeState()?.status == running }
+        // Dịch vụ đang tự khởi động lại thì chờ nó xong trước khi nhờ người thao tác
+        restoreByOperator("PPE_RESTORED", "Bảo đảm $PPE_ID đang chạy: docker start $PPE_ID.", { !waitForState(RESTART_LIMIT, restored) }, restored)
+        ppeKept = true
+    }
+
+    /** Chờ trạng thái đọc qua API, mỗi giây hỏi một lần. */
+    protected fun waitForState(limitMs: Long, reached: () -> Boolean): Boolean {
+        val pace = Pace()
+        return edge.waitUntil(limitMs) { pace.due() && reached() }
+    }
+
+    /** PPE trong API danh sách dịch vụ; null khi chưa đọc được. */
+    internal fun ppeState(): PpeState? {
+        val result = readForRestore(system::services) ?: return null
+        val startedAt = EdgeSystemSpec.services(result)?.singleOrNull { it.id == PPE_ID }?.startedAt ?: return null
+        return PpeState(startedAt, EdgeSystemSpec.status(result, PPE_ID, requireConfig(STATUS_KEY)) ?: return null)
+    }
+
+    /** Mã trả về của API Tổng quan; null khi mất kết nối. */
+    protected fun overviewStatus(): Int? = runCatching { system.overview().status }.getOrNull()
+
+    /** Dừng PPE sau khi đã đăng ký bật lại; [time] nêu giờ người thao tác cần ghi. */
+    internal fun stopPpe(step: Int, time: String, shown: FirstSeen? = null): OperatorStep {
+        keepPpeRunning(step)
+        return operate(step, "PPE_STOPPED", listOf("Chạy docker stop $PPE_ID.", time), ::ppeState, shown)
+    }
+
+    protected fun exitCode(): Regex = exitCodePattern(requireConfig("SF_EDGE_PPE_EXIT_CODE"))
+
+    /** Hộp xác nhận mở ở [step], gõ tên ở [typed], đóng ở [closed]. Trả thời điểm bấm [action]. */
+    protected fun confirmPpe(step: Int, action: String, typed: Int = step, closed: Int = typed): Instant {
         val dialog = ConfirmDialogPage()
         assertTrue(dialog.waitForOpen() && dialog.content().any { PPE in it } && dialog.inputValue().isEmpty() &&
-            !dialog.actionEnabled(action), "Bước $step: xác nhận PPE và khóa nút trước khi gõ")
+            !dialog.actionEnabled(action) && dialog.actionLooksDisabled(action), "Bước $step: hộp xác nhận của PPE, ô trống, nút mờ và bị khóa")
         dialog.fillConfirmation(PPE_ID)
         assertTrue(dialog.actionEnabled(action) && dialog.content().none { it.startsWith("Not matched") },
-            "Bước ${step + 1}: tên khớp, nút bật")
+            "Bước $typed: tên khớp, nút bật")
         val clicked = Instant.now()
         dialog.confirmAction(action)
-        assertTrue(edge.waitUntil { !dialog.isOpen() }, "Bước $step: hộp xác nhận đóng")
+        assertTrue(edge.waitUntil { !dialog.isOpen() }, "Bước $closed: hộp xác nhận đóng")
         return clicked
     }
 
-    protected fun blocked(step: Int, condition: String): Nothing = abort("Blocked · Bước $step: $condition")
-
     protected companion object {
-        const val RED_NUMBER = "#E7000B"
-        const val RED_BAR = "#FB2C36"
         const val RED_BORDER = "#FFC9C9"
-        const val GREEN_NUMBER = "#00A63E"
-        const val GREEN_BAR = "#00C950"
         const val PPE = "Tuân thủ PPE"
         const val PPE_ID = "ai_camera_ppe"
         const val FACE_ID = "Kiểm soát FaceID"
@@ -195,9 +287,25 @@ abstract class EdgeScenario : AppTest() {
         const val POSTGRES_ID = "ai_camera_postgres"
         const val RUNNING = "Running"
         const val RESTART = "Restart"
-        const val ISOLATED = "Rin xác nhận và cho phép thao tác trên fixture Edge cô lập"
-        const val DISK_THRESHOLD = 85.0
+        const val STATUS_KEY = "SF_EDGE_STATUS_FIELD"
+        const val RUNNING_KEY = "SF_EDGE_RUNNING_VALUE"
+        const val FINISHED_AT = "Giờ cần ghi: kết quả lệnh docker inspect -f '{{.State.FinishedAt}}' $PPE_ID."
+        const val COMMAND_TIME = "Giờ cần ghi: lúc bắt đầu chạy lệnh đó."
         const val SECONDS_PER_DAY = 86_400
+        const val RESTART_LIMIT = 60_000L
+        val CLOCK_MINUTES: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(TimeText.VN_ZONE)
+        val EMPTY_VALUES = setOf("", "—", "0", "NaN")
         val PERCENT = Regex("""([+-]?\d+(?:[.,]\d+)?)\s*%""")
+        private const val ISOLATED_KEY = "SF_EDGE_ISOLATED_CASE"
+        private const val WEB_PACE = 200L
+        private const val CHECK_SLACK = 5_000L
     }
 }
+
+internal data class PpeState(val startedAt: String, val status: String)
+
+/** Xanh lá, cho TC chỉ nêu tên màu. */
+internal val CssColor.Rgba.isGreen: Boolean get() = a > 0 && !isGray && g > r && g > b
+
+/** Mã thoát [code] đứng riêng trong chữ hiển thị, không lẫn với giờ hh:mm hay số khác. */
+internal fun exitCodePattern(code: String): Regex = Regex("""(?<![\d:])${Regex.escape(code)}(?![\d:])""")

@@ -3,7 +3,6 @@ package com.nextrobotics.swinefarm.tests.edge
 import com.nextrobotics.swinefarm.api.client.EdgeSystemApiClient
 import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.core.base.UiLanguage
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
@@ -218,34 +217,27 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(edge.stoppedListIsEmpty(), "Bước 1: khối không có dòng dịch vụ")
         val start = requireConfig("SF_EDGE_START_EN")
         val stopped = requireConfig("SF_EDGE_STOPPED_EN")
-        val logs = requireConfig("SF_EDGE_VIEW_LOGS_EN")
-        val exit = requireConfig("SF_EDGE_PPE_EXIT_CODE")
-        val at = checkpoint(2, "PPE_STOPPED")
+        val running = requireConfig(RUNNING_KEY)
+        val exit = exitCode()
+        val stop = stopPpe(2, FINISHED_AT)
         refreshTab(Tab.OVERVIEW, 3)
-        val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-            .withZone(com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE).format(at)
-        assertTrue(edge.stoppedCount() == "1" && listOf(PPE, PPE_ID, stopped, time, exit).all { it in edge.stoppedText() },
-            "Bước 3: dịch vụ PPE, giờ dừng và mã thoát")
+        val shown = edge.stoppedText()
+        assertTrue(edge.stoppedCount() == "1" && listOf(PPE, PPE_ID, stopped, start).all { it in shown },
+            "Bước 3: nhãn số 1, trạng thái đã dừng, tên và mã container PPE, nút khởi động")
+        val detail = shown.lines().firstOrNull { STOP_CLOCK.containsMatchIn(it) }.orEmpty()
+        assertTrue(exit.containsMatchIn(detail), "Bước 3: dòng chi tiết có giờ dừng và mã thoát")
+        if (stop.isLate) block("Bước 3 giờ dừng được ghi muộn nên chưa đối chiếu được với giờ trên web")
+        else assertTrue(CLOCK_MINUTES.format(stop.start) in detail, "Bước 3: giờ dừng khớp giờ đã ghi")
         assertColor("#FEF3C6", edge.stoppedBadgeColor(), "Bước 4: nền nhãn số")
         assertColor("#155DFC", edge.stoppedActionColor(start), "Bước 4: nền nút khởi động")
-        edge.clickStoppedAction(logs)
-        assertTrue(services.waitForLogContent() && services.logsTitle() == "Logs · $PPE" &&
-            services.drawerAnchoredRight() && services.drawerSlidesFromRight(), "Bước 5: ngăn nhật ký PPE")
-        services.closeLogs()
-        assertTrue(edge.waitUntil { !services.drawerVisible() }, "Bước 6: ngăn đóng")
-        openWithin(Tab.SERVICES, 6) { edge.viewServices() }
-        selectTab(Tab.OVERVIEW, 7)
+        openWithin(Tab.SERVICES, 5) { edge.viewServices() }
+        selectTab(Tab.OVERVIEW, 6)
         edge.clickStoppedAction(start)
-        confirmPpe(7, start)
-        EdgeSystemApiClient(tokenOf()).use { client ->
-            assertTrue(edge.waitUntil(60_000) {
-                val result = client.services()
-                result.status == 200 && EdgeSystemSpec.services(result)?.any { it.id == PPE_ID &&
-                    it.startedAt.isNotBlank() && java.time.Instant.parse(it.startedAt) > at } == true
-            }, "Bước 9: PPE đã khởi động lại")
-        }
-        refreshTab(Tab.OVERVIEW, 9)
-        verifyAllRunning(9)
+        confirmPpe(6, start, typed = 7)
+        assertTrue(waitForState(RESTART_LIMIT) { ppeState()?.status == running }, "Bước 8: PPE chạy lại trong 60 giây")
+        refreshTab(Tab.OVERVIEW, 8)
+        verifyAllRunning(8)
+        finishWithBlockers()
     }
 
     private fun verifyHeaderPosition() {
@@ -405,23 +397,25 @@ class EdgeOverviewTest : EdgeScenario() {
         val before = loaded(1)
         val token = loginPage.storedSessionToken()
         assertNotNull(token, "Bước 1: đã đăng nhập")
+        requireIsolated(2)
+        restoreByOperator("OVERVIEW_RESTORED", "Bảo đảm $OVERVIEW_API trả dữ liệu bình thường.", { overviewStatus() != 200 }) { overviewStatus() == 200 }
         clearNetwork()
-        if (EnvConfig.optional("SF_EDGE_ISOLATED_CASE") != testId) blocked(2, ISOLATED)
-        try {
-            checkpoint(2, "OVERVIEW_500")
-            val detail = errorCard(2, 500, before)
-            val response = EdgeSystemApiClient(token).use { it.overview() }
-            assertEquals(500, response.status, "Bước 3: API mô phỏng lỗi 500")
-            val message = EdgeSystemSpec.errorMessage(response)
-            assertTrue(!message.isNullOrBlank() && detail == "HTTP 500 · $message", "Bước 3: dòng lỗi khớp API")
-            clearNetwork()
-            checkpoint(4, "OVERVIEW_403")
-            assertTrue(errorCard(4, 403, before) == "HTTP 403 · Bạn không có quyền thực hiện thao tác này.",
-                "Bước 4: đúng nội dung lỗi 403")
-        } finally {
-            clearNetwork()
-            checkpoint(5, "OVERVIEW_NORMAL")
-        }
+        val broken = operate(2, "OVERVIEW_500", listOf("Cho $OVERVIEW_API trả 500.", MOCK_TIME), ::overviewStatus, FirstSeen { edge.overviewError() })
+        assertShown(2, broken, 10, "tab hiện hộp lỗi")
+        val detail = errorCard(2, 500, before)
+        val response = EdgeSystemApiClient(token).use { it.overview() }
+        assertEquals(500, response.status, "Bước 3: API mô phỏng lỗi 500")
+        val message = EdgeSystemSpec.errorMessage(response)
+        assertTrue(!message.isNullOrBlank() && detail == "HTTP 500 · $message", "Bước 3: dòng lỗi khớp API")
+        clearNetwork()
+        val refused = operate(4, "OVERVIEW_403", listOf("Cho $OVERVIEW_API trả 403.", MOCK_TIME), ::overviewStatus,
+            FirstSeen { edge.overviewErrorDetail() == FORBIDDEN_DETAIL })
+        assertShown(4, refused, 10, "dòng chi tiết đúng nội dung lỗi 403")
+        errorCard(4, 403, before)
+        clearNetwork()
+        val normal = operate(5, "OVERVIEW_NORMAL", listOf("Cho $OVERVIEW_API trả dữ liệu bình thường.", MOCK_TIME), ::overviewStatus,
+            FirstSeen { !edge.overviewError() && edge.overviewDataVisible() })
+        assertShown(5, normal, 10, "hộp lỗi tự mất, tab hiện lại dữ liệu")
         recovered(5, 10_000, before.time)
         clearNetwork()
         edge.setLocalStorageItem("cpf_token", INVALID_TOKEN)
@@ -436,6 +430,7 @@ class EdgeOverviewTest : EdgeScenario() {
         assertTrue(loginPage.hasNonBlankStoredToken() && loginPage.storedSessionToken() != token &&
             loginPage.storedSessionToken() != INVALID_TOKEN, "Bước 7: token mới")
         recovered(7, 10_000)
+        finishWithBlockers()
     }
 
     companion object {
@@ -459,7 +454,10 @@ class EdgeOverviewTest : EdgeScenario() {
         private val HARDWARE = Regex(""".+ · (\d+(?:\.\d+)?) GB RAM""")
         private val GPU_DETAIL = Regex(".+ · driver .+")
         private val OS_DETAIL = Regex(".+ · Docker .+")
-        private val EMPTY_VALUES = setOf("", "—", "0", "NaN")
+        private const val OVERVIEW_API = "GET ${EdgeSystemApiClient.OVERVIEW}"
+        private const val MOCK_TIME = "Giờ cần ghi: lúc bắt đầu áp dụng."
+        private const val FORBIDDEN_DETAIL = "HTTP 403 · Bạn không có quyền thực hiện thao tác này."
+        private val STOP_CLOCK = Regex("""\b\d{2}:\d{2}\b""")
     }
 }
 

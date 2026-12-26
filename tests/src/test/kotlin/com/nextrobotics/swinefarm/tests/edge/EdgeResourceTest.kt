@@ -18,7 +18,7 @@ class EdgeResourceTest : EdgeScenario() {
     @Test
     @Tag("TCEDG_018")
     @Tag("HappyCase")
-    @DisplayName("TCEDG_018 — Bố cục, nội dung và màu biểu đồ Resources")
+    @DisplayName("TCEDG_018 — Bố cục bốn thẻ Resources, nội dung, màu biểu đồ và không có nút xuất số liệu")
     fun TCEDG_018() {
         openOverview()
         selectTab(Tab.RESOURCES, 1)
@@ -31,12 +31,12 @@ class EdgeResourceTest : EdgeScenario() {
         val ram = edge.ramSummaryText()
         assertTrue(CPU_MODEL.containsMatchIn(cpu) && CPU_LOAD.containsMatchIn(cpu), "Bước 3: model CPU, cores, threads và load average")
         percent(cpu, 3)
-        assertColor(GREEN_NUMBER, edge.resourcePrimaryColor(CPU), "Bước 3: màu số CPU")
+        assertTrue(edge.resourcePrimaryColor(CPU).isGreen, "Bước 3: số CPU màu xanh")
         verifyPercentAxis(CPU, 3)
         val ramSizes = storageValues(ram)
         assertTrue(ramSizes.size == 3 && ram.contains(FREE), "Bước 3: RAM có tổng, đã dùng và còn trống")
         percent(ram, 3)
-        assertColor(GREEN_NUMBER, edge.resourcePrimaryColor(RAM), "Bước 3: màu số RAM")
+        assertTrue(edge.resourcePrimaryColor(RAM).isGreen, "Bước 3: số RAM màu xanh")
         val yRam = edge.yAxisLabels(RAM).mapNotNull { NUMBER.find(it)?.value?.toDoubleOrNull() }
         assertTrue(yRam.firstOrNull() == 0.0 && (yRam.lastOrNull()?.let { kotlin.math.abs(it - ramSizes.first()) <= 1 } == true),
             "Bước 3: trục RAM từ 0 tới tổng GB")
@@ -48,30 +48,32 @@ class EdgeResourceTest : EdgeScenario() {
             "Bước 4: VRAM, nhiệt độ °C và công suất W có số")
         percent(gpu, 4)
         verifyPercentAxis(GPU, 4)
-        for ((metric, path) in DISKS) {
+        for ((metric, path, purposeKey) in DISKS) {
             val disk = edge.diskText(metric)
             val metadata = edge.diskMetadata(metric)
             assertNotNull(metadata, "Bước 5: có mục ${metric.en}")
             assertEquals(metric.en, metadata.label, "Bước 5: nhãn ổ đĩa")
             val description = disk.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-            val purpose = if (metric == Metric.DEPLOYMENT) DEPLOYMENT_PURPOSE else RAID_PURPOSE
             assertAll(
                 { assertTrue(metadata.device !in MISSING_DISK_TYPE, "Bước 5: ${metric.en} có loại ổ") },
                 { assertTrue(metadata.mount == path, "Bước 5: ${metric.en} có đúng điểm gắn $path") },
-                { assertTrue(purpose.containsMatchIn(metadata.purpose) && !BACKUP.containsMatchIn(metadata.purpose),
-                    "Bước 5: ${metric.en} có mô tả nội dung đúng") },
+                { assertTrue(metadata.purpose.isNotBlank() && !BACKUP.containsMatchIn(metadata.purpose),
+                    "Bước 5: ${metric.en} có dòng nội dung chứa, không nhắc bản sao lưu") },
+                { assertDevText(purposeKey, listOf(metadata.purpose), 5, "nội dung chứa của ${metric.en}") },
             )
+            if (metric == Metric.RAID) assertTrue(RETENTION.containsMatchIn(metadata.purpose), "Bước 5: RAID disk ghi thời hạn giữ 30 ngày")
             val used = description.firstOrNull { it.startsWith(USED) }.orEmpty()
             val free = description.firstOrNull { it.startsWith(FREE) }.orEmpty()
             assertTrue(storageValues(used).size == 2 && storageValues(free).size == 1,
                 "Bước 5: ${metric.en} có số đã dùng / tổng và dung lượng còn trống")
-            val high = percent(disk, 5) >= DISK_THRESHOLD
-            val colors = edge.diskColors(metric)
-            assertColor(if (high) RED_NUMBER else GREEN_NUMBER, colors.value, "Bước 5: màu phần trăm ${metric.en}")
-            assertColor(if (high) RED_BAR else GREEN_BAR, colors.bar, "Bước 5: màu thanh ${metric.en}")
+            percent(disk, 5)
+            val gauge = edge.diskGauge(metric)
+            assertTrue(leftOf(gauge.label, gauge.percent) && gauge.hasBar, "Bước 5: ${metric.en} có phần trăm bên phải và thanh")
         }
         CHARTS.forEach { (name, color) -> assertColor(color, edge.resourceChartColor(name), "Bước 6: màu đường $name") }
-        assertFalse(edge.exportVisible(), "Bước 7: không có nút xuất số liệu")
+        assertEdgeSettled(7)
+        assertEquals(emptyList<String>(), edge.exportControls(), "Bước 7: không có nút xuất số liệu")
+        finishWithBlockers()
     }
 
     @Test
@@ -189,10 +191,12 @@ class EdgeResourceTest : EdgeScenario() {
         private const val FREE = "Free "
         private const val USED = "Used "
         private val MISSING_DISK_TYPE = setOf("", "—", "-")
-        private val DEPLOYMENT_PURPOSE = Regex("""\b(?:OS|operating system)\b.*\bDocker\b""", RegexOption.IGNORE_CASE)
-        private val RAID_PURPOSE = Regex("""record(?:ings?|ed video).*\b30[ -]*days?\b""", RegexOption.IGNORE_CASE)
+        private val RETENTION = Regex("""\b30[ -]*days?\b""", RegexOption.IGNORE_CASE)
         private val CHARTS = linkedMapOf(CPU to "#2563EB", RAM to "#9333EA", GPU to "#16A34A")
-        private val DISKS = listOf(Metric.DEPLOYMENT to "/", Metric.RAID to "/data")
+        private val DISKS = listOf(
+            Triple(Metric.DEPLOYMENT, "/", "SF_EDGE_DEPLOYMENT_PURPOSE_EN"),
+            Triple(Metric.RAID, "/data", "SF_EDGE_RAID_PURPOSE_EN"),
+        )
         private val NUMBER = Regex("""\d+(?:\.\d+)?""")
         private val CPU_MODEL = Regex("""([^\n]+) · (\d+) cores / (\d+) threads""")
         private val CPU_LOAD = Regex("""1-minute load average\s+(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)

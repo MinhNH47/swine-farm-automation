@@ -7,7 +7,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
-class EdgeServicesPage : BasePage() {
+class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
     data class Row(
         val identity: List<String>,
         val status: String,
@@ -17,7 +17,7 @@ class EdgeServicesPage : BasePage() {
         val ram: String,
     )
 
-    fun openServices() = EdgeDevicesPage().select(EdgeDevicesPage.Tab.SERVICES)
+    fun openServices() = onSameTab(::EdgeDevicesPage).select(EdgeDevicesPage.Tab.SERVICES)
 
     fun hasRunningService(service: String): Boolean =
         row(service).getByText(RUNNING, Locator.GetByTextOptions().setExact(true)).isVisible
@@ -45,15 +45,17 @@ class EdgeServicesPage : BasePage() {
     fun identityColor(service: String): CssColor.Rgba = colorOf(row(service).locator("td p.font-mono"), "color")
     private fun statusBadge(service: String) = row(service).locator("td").nth(1).locator(":scope > span")
     fun statusBorder(service: String): CssColor.Rgba = colorOf(statusBadge(service), "border-top-color")
-    fun stoppedDotIsRed(service: String): Boolean = statusBadge(service).locator("span:visible, i:visible")
-        .all().any { colorOf(it, "background-color").isRed }
+    fun stoppedDotIsRed(service: String): Boolean = dotColors(service).any { it.isRed }
+
+    /** Màu nền các phần tử con đang hiện của nhãn trạng thái, gồm chấm tròn trước chữ. */
+    fun dotColors(service: String): List<CssColor.Rgba> = statusBadge(service).locator("span:visible, i:visible")
+        .all().map { colorOf(it, "background-color") }
 
     fun spinnerRunning(service: String): Boolean = statusBadge(service).evaluate(
         """e => [...e.querySelectorAll('svg, [class*="spin"]')].some(icon =>
             icon.getBoundingClientRect().width > 0 && icon.getAnimations().some(a => a.playState === 'running'))"""
     ) == true
 
-    fun logsEnabled(service: String): Boolean = serviceAction(service, LOGS_LABEL).isEnabled
     fun restartDimmed(service: String): Boolean = serviceAction(service, RESTART_LABEL)
         .evaluate("e => Number(getComputedStyle(e).opacity) < 1") == true
 
@@ -65,32 +67,12 @@ class EdgeServicesPage : BasePage() {
     private fun startButton(service: String, label: String) = row(service).getByRole(
         AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true),
     )
+    fun startVisible(service: String, label: String): Boolean = startButton(service, label).isVisible
     fun startColor(service: String, label: String): CssColor.Rgba = colorOf(startButton(service, label), "color")
     fun clickStart(service: String, label: String) = startButton(service, label).click()
 
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled
-    fun logsVisible(service: String): Boolean = serviceAction(service, LOGS_LABEL).isVisible
-
-    fun drawerVisible(): Boolean = drawer().isVisible
-    fun waitForLogContent(): Boolean = waitUntil(10_000) { drawerVisible() && logLines().isNotEmpty() }
-    fun logsTitle(): String = drawer().getByRole(AriaRole.HEADING).innerText().trim()
-    fun drawerAnchoredRight(): Boolean = drawer().evaluate("""e => {
-        const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-        return s.position === 'fixed' && Math.abs(b.right - innerWidth) <= 2 && b.height >= innerHeight - 2;
-    }""") == true
-    fun drawerSlidesFromRight(): Boolean = drawer().evaluate("e => e.className.includes('slide-in-from-right')") == true
-
-    // Read individual rendered rows. A timestamp inside a message belongs to that row.
-    fun logLines(): List<String> {
-        val region = logRegion()
-        if (!region.isVisible) return emptyList()
-        val rows = region.locator(":scope > div, :scope > li")
-        if (rows.count() > 0) return rows.allInnerTexts().map(String::trim)
-        return region.innerText().trimEnd('\r', '\n').takeIf(String::isNotEmpty)?.lines().orEmpty()
-    }
-
-    fun closeLogs() = closeButton().click()
 
     fun dialogWarningColors(text: String): Triple<CssColor.Rgba, CssColor.Rgba, CssColor.Rgba> {
         val warning = confirmation().getByText(text, Locator.GetByTextOptions().setExact(true))
@@ -121,9 +103,6 @@ class EdgeServicesPage : BasePage() {
         row(service).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(action))
     private fun confirmation(): Locator = page.getByRole(AriaRole.ALERTDIALOG).or(page.getByRole(AriaRole.DIALOG)).filter(Locator.FilterOptions().setVisible(true))
     private fun confirmationInput(): Locator = confirmation().getByRole(AriaRole.TEXTBOX)
-    private fun drawer(): Locator = page.getByRole(AriaRole.DIALOG, Page.GetByRoleOptions().setName(LOG_TITLE))
-    private fun logRegion(): Locator = drawer().locator("div.overflow-auto.font-mono")
-    private fun closeButton(): Locator = drawer().locator("button").filter(Locator.FilterOptions().setHasText(CLOSE))
 
     companion object {
         const val MENU_VI = "Thiết bị Edge"
@@ -134,8 +113,5 @@ class EdgeServicesPage : BasePage() {
         private val RUNNING_SUMMARY = Pattern.compile("^\\d+ running(?:\\s|$)")
         private val WHITESPACE = Regex("\\s+")
         private val RESTART_LABEL = Pattern.compile("^(Restart|Khởi động lại)(\\s|$)")
-        private val LOGS_LABEL = Pattern.compile("^(View logs|Xem nhật ký)(\\s|$)")
-        private val LOG_TITLE = Pattern.compile("^Logs · ")
-        private val CLOSE = Pattern.compile("^Close$")
     }
 }

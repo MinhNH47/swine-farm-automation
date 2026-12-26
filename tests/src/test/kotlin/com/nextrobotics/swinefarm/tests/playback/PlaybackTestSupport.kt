@@ -10,7 +10,7 @@ import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Control
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Companion.WORKSPACE_PATH
-import com.nextrobotics.swinefarm.tests.support.AppTest
+import com.nextrobotics.swinefarm.tests.support.CameraActionSupport
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -28,10 +28,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
-abstract class PlaybackTestSupport : AppTest() {
+abstract class PlaybackTestSupport : CameraActionSupport() {
     protected val playback = CameraPlaybackPage()
     protected val runTime: ZonedDateTime by lazy { ZonedDateTime.now(VN_ZONE) }
-    protected val today: LocalDate get() = runTime.toLocalDate()
     override val captureSessionArtifacts = false
 
     private data class WorkspaceSelection(val cameraId: String?, val date: LocalDate)
@@ -139,13 +138,12 @@ abstract class PlaybackTestSupport : AppTest() {
     }
 
     protected fun continuousCamera(step: Int = 1): CameraFixture {
-        val id = fixtureConfig("SF_CPB_CONTINUOUS_CAMERA_ID", step)
+        val id = fixtureConfig(CONTINUOUS_CAMERA, step)
         return CameraApiClient(tokenOf()).use { api ->
             val camera = cameraFixture(api, id, step, online = true)
-            val finished = runTime.withMinute(runTime.minute / 30 * 30).withSecond(0).withNano(0).toInstant()
             for (date in listOf(today.minusDays(2), today.minusDays(1), today)) {
                 val start = dayStart(date)
-                val end = minOf(dayStart(date.plusDays(1)), finished)
+                val end = minOf(dayStart(date.plusDays(1)), finishedSlots)
                 val coverage = recordings(api, camera, date, step)
                 requireFixture(end > start && coverage.covers(start, end), step,
                     "backend chưa xác nhận ghi liên tục đến hết các ô đã qua trong ba ngày, thiếu dữ liệu ngày ${dateLabel(date)}")
@@ -177,12 +175,11 @@ abstract class PlaybackTestSupport : AppTest() {
             val partialStart = at(today, 11, 0)
             val activeStart = at(today, 11, 10)
             val activeEnd = at(today, 11, 30)
-            val finished = runTime.withMinute(runTime.minute / 30 * 30).withSecond(0).withNano(0).toInstant()
             val required = listOf(
                 dayStart(today) to absentStart,
                 at(today, 10, 30) to partialStart,
                 activeStart to activeEnd,
-            ) + if (finished > activeEnd) listOf(activeEnd to finished) else emptyList()
+            ) + if (finishedSlots > activeEnd) listOf(activeEnd to finishedSlots) else emptyList()
             requireFixture(!coverage.intersects(absentStart, at(today, 10, 30)) &&
                 !coverage.intersects(partialStart, activeStart) &&
                 required.all { (start, end) -> coverage.covers(start, end) }, step,
@@ -190,6 +187,17 @@ abstract class PlaybackTestSupport : AppTest() {
             camera
         }
     }
+
+    /** Giờ kết thúc của ô 30 phút gần nhất đã ghi xong, tính tại lúc bắt đầu chạy. */
+    protected val finishedSlots: Instant
+        get() = runTime.withMinute(runTime.minute / 30 * 30).withSecond(0).withNano(0).toInstant()
+
+    /** Camera có mã ở khóa [key], đang Online theo API. */
+    protected fun configuredCamera(key: String, step: Int): CameraFixture =
+        CameraApiClient(tokenOf()).use { cameraFixture(it, fixtureConfig(key, step), step, online = true) }
+
+    protected fun recordedThrough(camera: CameraFixture, date: LocalDate, step: Int): CameraRecordingSpec.Coverage =
+        CameraApiClient(tokenOf()).use { recordings(it, camera, date, step) }
 
     protected fun chooseCamera(camera: CameraFixture, step: Int, assertLabel: Boolean = false) {
         rememberWorkspace(step)
@@ -243,6 +251,41 @@ abstract class PlaybackTestSupport : AppTest() {
     protected fun awaitSlots(step: Int) =
         assertTrue(playback.waitUntil { playback.slotCount() == 48 }, "Bước $step: hiện 48 ô nửa giờ")
 
+    /** Mở trang rồi chọn [camera] và [day]. */
+    protected fun showRecordings(camera: CameraFixture, day: LocalDate, step: Int) {
+        playback.open()
+        selectRecordings(camera, day, step)
+    }
+
+    /** Chọn [camera] và [day] trên trang đang mở, chờ bản ghi của ngày đó tải xong. */
+    protected fun selectRecordings(camera: CameraFixture, day: LocalDate, step: Int) {
+        assertTrue(playback.waitForHeading(), "Bước $step: mở Camera Playback")
+        settle(playback, RECORDINGS_API, { playback.slots() }) { chooseCamera(camera, step) }
+        showDay(day, step)
+    }
+
+    /** Chuyển sang [day]. Chờ request bản ghi của ngày mới xong, vì ô của ngày cũ còn hiện trong lúc tải. */
+    protected fun showDay(day: LocalDate, step: Int) {
+        if (playback.selectedDate() != day) {
+            navigateCalendarTo(day)
+            settle(playback, RECORDINGS_API, { playback.slots() }) { playback.selectDay(day) }
+        }
+        assertDate(step, day)
+        awaitSlots(step)
+    }
+
+    /** Khung giờ của các ô đang có màu [color]. */
+    protected fun slotsColored(color: String): Set<String> =
+        playback.slots().filter { it.style.background.matches(color) }.map { it.label.substringBefore(" · ") }.toSet()
+
+    protected fun slotRange(index: Int): String {
+        fun boundary(halfHours: Int) = "%02d:%02d".format(halfHours / 2, halfHours % 2 * 30)
+        return boundary(index) + "–" + boundary(index + 1)
+    }
+
+    /** Ô nửa giờ chứa [time]. */
+    protected fun slotOf(time: LocalTime): String = slotRange(time.toSecondOfDay() / SLOT_SECONDS)
+
     protected fun recordingCountPattern(step: Int): Regex {
         val label = englishLabel("RECORDING_COUNT", step).split("{count}")
         requireFixture(label.size == 2, step, "SF_CPB_EN_RECORDING_COUNT cần đúng một chỗ giữ số {count}")
@@ -277,6 +320,18 @@ abstract class PlaybackTestSupport : AppTest() {
         val elapsed = Duration.ofNanos(System.nanoTime() - startNanos)
         assertTrue(running && elapsed <= Duration.ofSeconds(10), "Bước $step: video hiện khung hình và chạy trong tối đa 10 giây")
         log.info("{} bước {} video chạy sau {} ms", testId, step, elapsed.toMillis())
+    }
+
+    /** Kéo thanh tiến độ của ô đang phát [range] tới [target]; giờ ở góc phải vào [accepted] và video chạy trong tối đa 10 giây. */
+    protected fun dragTo(step: Int, range: String, target: LocalDateTime, accepted: ClosedRange<LocalDateTime>) {
+        val slotStart = target.toLocalDate().atTime(LocalTime.parse(range.substringBefore('–')))
+        val started = System.nanoTime()
+        playback.dragProgress(Duration.between(slotStart, target).toSeconds() / SLOT_SECONDS.toDouble())
+        val reached = observeWithin(playback, started, START_LIMIT_MS) { overlayTime()?.let { it in accepted } == true }
+        val remaining = START_LIMIT_MS - Duration.ofNanos(System.nanoTime() - started).toMillis()
+        assertTrue(reached && remaining > 0 && playback.waitForProgress(null, remaining),
+            "Bước $step: kéo tới ${target.format(CLOCK_DATE)}, video phát trong tối đa 10 giây với giờ ở góc từ " +
+                "${accepted.start.format(CLOCK)} tới ${accepted.endInclusive.format(CLOCK)}")
     }
 
     protected fun overlayTime(): LocalDateTime? = playback.overlayClock()?.text?.let { clock ->
@@ -387,6 +442,10 @@ abstract class PlaybackTestSupport : AppTest() {
         const val PRIMARY_SLOT = "06:30–07:00"
         const val NO_RECORDINGS_EN = "No recordings for this camera on this day."
         const val NO_RECORDINGS_VI = "Camera này không có bản ghi trong ngày đã chọn."
+        const val CONTINUOUS_CAMERA = "SF_CPB_CONTINUOUS_CAMERA_ID"
+        const val SLOT_SECONDS = 1_800
+        private const val RECORDINGS_API = "/api/cameras"
+        private const val START_LIMIT_MS = 10_000L
         private val WORKSPACE_WRITES = setOf("PUT", "PATCH", "POST")
     }
 }

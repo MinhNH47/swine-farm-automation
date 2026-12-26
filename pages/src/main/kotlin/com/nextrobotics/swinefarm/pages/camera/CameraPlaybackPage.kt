@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.pages.camera
 
 import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Mouse
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Response
 import com.microsoft.playwright.options.AriaRole
@@ -102,6 +103,16 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
 
     fun playerHeading(): String? = text(player().locator("xpath=./div[1]").locator("span").first())
     fun playerMessage(): String? = text(screen().locator("p").first())
+
+    /** Chữ đang hiện trong khung phát, bỏ giờ, tốc độ và chữ báo đang tải; null khi không có thông báo. Kiểm lại vùng đọc khi chạy lần đầu. */
+    fun playerNotice(): String? = text(playerArea())?.lines()?.map(String::trim)
+        ?.filterNot { it.isEmpty() || VIDEO_CLOCK.matcher(it).matches() || SPEED_LABEL.matcher(it).matches() || LOADING.matcher(it).find() }
+        ?.joinToString("\n")?.takeIf(String::isNotEmpty)
+
+    fun loadingVisible(): Boolean =
+        playerArea().locator(SPINNER).filter(Locator.FilterOptions().setVisible(true)).first().isVisible ||
+            text(playerArea())?.let { LOADING.matcher(it).find() } == true
+
     fun playIconVisible(): Boolean = screen().locator("svg.lucide-circle-play").isVisible
     fun controlsVisible(): Boolean = control(Control.PLAY).isVisible || control(Control.PAUSE).isVisible
     fun progressVisible(): Boolean = progress().isVisible
@@ -173,12 +184,58 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun clickProgress(fraction: Double) {
+        val (x, y) = progressPoint(fraction) ?: return
+        page.mouse().click(x, y)
+    }
+
+    /** Giữ nút trượt ở vị trí đang phát, kéo tới [fraction] của ô rồi thả. */
+    fun dragProgress(fraction: Double) {
+        val current = progress().evaluate("""e => {
+            const read = (own, aria) => Number(e.getAttribute(aria) ?? e[own] ?? NaN);
+            const min = read('min', 'aria-valuemin') || 0, max = read('max', 'aria-valuemax'), now = Number(e.value ?? e.getAttribute('aria-valuenow'));
+            return max > min && Number.isFinite(now) ? (now - min) / (max - min) : 0;
+        }""") as Number
+        val (fromX, y) = progressPoint(current.toDouble()) ?: return
+        val (toX, _) = progressPoint(fraction) ?: return
+        page.mouse().move(fromX, y)
+        page.mouse().down()
+        page.mouse().move(toX, y, Mouse.MoveOptions().setSteps(10))
+        page.mouse().up()
+    }
+
+    private fun progressPoint(fraction: Double): Pair<Double, Double>? {
         val bar = progress()
         bar.scrollIntoViewIfNeeded()
-        val box = bar.boundingBox() ?: return
+        val box = bar.boundingBox() ?: return null
         val inset = box.height / 2
-        page.mouse().click(box.x + inset + fraction * (box.width - 2 * inset), box.y + box.height / 2)
+        return box.x + inset + fraction * (box.width - 2 * inset) to box.y + box.height / 2
     }
+
+    /** Tải tệp video cùng máy chủ bằng phiên đang đăng nhập và giải mã khung hình đầu. Tệp chỉ nằm trong bộ nhớ của tab. */
+    fun opensVideoFile(path: String, timeoutMs: Long): Boolean = page.evaluate("""async ([path, limit]) => {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), limit);
+        let url = null;
+        try {
+            const headers = {Authorization: 'Bearer ' + localStorage.getItem('cpf_token')};
+            const response = await fetch(path, {headers, signal: stop.signal});
+            if (!response.ok) return false;
+            url = URL.createObjectURL(await response.blob());
+            const video = document.createElement('video');
+            video.muted = true;
+            return await new Promise(resolve => {
+                stop.signal.addEventListener('abort', () => resolve(false));
+                video.onerror = () => resolve(false);
+                video.onloadeddata = () => resolve(video.videoWidth > 0 && video.videoHeight > 0);
+                video.src = url;
+            });
+        } catch (e) {
+            return false;
+        } finally {
+            clearTimeout(timer);
+            if (url) URL.revokeObjectURL(url);
+        }
+    }""", listOf(path, timeoutMs.toDouble())) == true
 
     fun clickControl(which: Control) = click(control(which))
     fun clickSeekControl(which: Control): Double? {
@@ -258,6 +315,11 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
     private fun date(): Locator = root().locator("section:has(.rdp)")
     private fun player(): Locator = root().locator("div.overflow-hidden:has(video)").last()
     private fun screen(): Locator = player().locator("video").locator("xpath=..")
+
+    /** Khung phát kể cả khi web gỡ thẻ video lúc báo lỗi: khi đó lấy khối ngay trên Dòng thời gian. */
+    private fun playerArea(): Locator =
+        if (screen().isVisible) screen() else timeline().locator("xpath=preceding-sibling::*[1]")
+
     private fun timeline(): Locator = root().locator("section").filter(Locator.FilterOptions().setHas(
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(TIMELINE_TITLE)),
     ))
@@ -324,6 +386,8 @@ class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
         private val TIMELINE_TITLE = Pattern.compile("timeline|dòng thời gian", Pattern.CASE_INSENSITIVE)
         private val RECORDING = Pattern.compile("save recordings?|recording (?:on|off)|lưu bản ghi|ghi hình", Pattern.CASE_INSENSITIVE)
         private val FARM_NAME = Pattern.compile("^(?:Farm|Trang trại|Trại)$", Pattern.CASE_INSENSITIVE)
+        private const val SPINNER = "[class*=animate-spin], [role=progressbar], svg[class*=lucide-loader]"
+        private val LOADING = Pattern.compile("^(?:loading|buffering|đang tải)", Pattern.CASE_INSENSITIVE or Pattern.MULTILINE or Pattern.UNICODE_CASE)
         private const val DOWNLOAD_ICON = "[download], :is(button, a, [role=button]):has(svg[class*=lucide-download], svg[class*=arrow-down-to-line])"
         private val DOWNLOAD = Pattern.compile("download|save clip|tải (?:xuống|về|clip|video)|lưu clip", Pattern.CASE_INSENSITIVE)
         private val CLOCK = Regex("""\b\d{2}:\d{2}\b""")

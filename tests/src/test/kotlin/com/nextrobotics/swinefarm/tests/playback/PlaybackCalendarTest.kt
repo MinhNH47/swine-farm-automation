@@ -206,11 +206,6 @@ class PlaybackCalendarTest : PlaybackTestSupport() {
             "Bước $step: vị trí vạch đúng tỉ lệ giờ địa phương trong ngày")
     }
 
-    private fun slotRange(index: Int): String {
-        fun boundary(halfHours: Int) = "%02d:%02d".format(halfHours / 2, halfHours % 2 * 30)
-        return boundary(index) + "–" + boundary(index + 1)
-    }
-
     companion object {
         private const val EMPTY_DAY_SLOT = "08:00–08:30"
     }

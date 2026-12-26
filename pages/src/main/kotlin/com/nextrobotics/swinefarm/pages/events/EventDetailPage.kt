@@ -172,6 +172,36 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun fillNote(text: String) = editor().fill(text)
     fun noteBorderColor() = colorOf(editor(), "border-color")
 
+    /** Chặn mọi request ghi tới `/api/events/`, request đọc vẫn đi bình thường. */
+    fun setSavesBlocked(blocked: Boolean) {
+        if (!blocked) return page.unroute(EVENT_ROUTE)
+        page.route(EVENT_ROUTE) { route ->
+            if (route.request().method() == "GET") route.fallback() else route.abort("internetdisconnected")
+        }
+    }
+
+    fun successVisible(): Boolean = page.getByText(SUCCESS).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    /** Web báo gì sau một lần lưu; null khi chữ báo của lần lưu trước vẫn hiện nên không phân biệt được. */
+    data class SaveReport(val succeeded: Boolean?, val failed: Boolean?)
+
+    /** Chờ chữ báo của lần lưu trước tắt, gọi [save], rồi theo dõi đủ [limitMs] xem web báo thành công hay báo [error]. */
+    fun observeSave(limitMs: Number, error: String?, save: () -> Unit): SaveReport {
+        fun errorVisible() = error != null && hasText(error)
+        waitUntil(limitMs) { !successVisible() && !errorVisible() }
+        val oldSuccess = successVisible()
+        val oldError = errorVisible()
+        save()
+        var succeeded = false
+        var failed = false
+        waitUntil(limitMs) {
+            succeeded = succeeded || successVisible()
+            failed = failed || errorVisible()
+            false
+        }
+        return SaveReport(succeeded.takeUnless { oldSuccess }, failed.takeUnless { oldError })
+    }
+
     fun durationText(): String? = evidence().getByText(DURATION).first().visibleText()
     fun playAvailable(): Boolean = playButton().isVisible
     fun play() = playButton().click()
@@ -201,6 +231,19 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     fun analysisValue(label: String): String? = page.getByText(label, Page.GetByTextOptions().setExact(true))
         .filter(Locator.FilterOptions().setVisible(true)).first().locator("xpath=following-sibling::*[1]").visibleText()
+
+    fun confidenceVisible(): Boolean = page.getByText(CONFIDENCE)
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    /** Nút hoặc liên kết tải clip ở trang chi tiết; không tính menu có sẵn của trình phát trong trình duyệt. */
+    fun downloadControlVisible(): Boolean =
+        page.locator("a[download]").or(page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DOWNLOAD)))
+            .or(page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(DOWNLOAD)))
+            .or(page.locator("button:has(svg.lucide-download), a:has(svg.lucide-download)"))
+            .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
+
+    fun evidenceShows(text: String): Boolean = evidence().getByText(text, Locator.GetByTextOptions().setExact(true))
+        .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
     fun technicalErrorVisible(): Boolean = page.getByText(TECHNICAL_ERROR)
         .filter(Locator.FilterOptions().setVisible(true)).first().isVisible
@@ -237,44 +280,6 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         }
     }
 
-    fun contentFitsViewport(): Boolean = page.evaluate(
-        """() => {
-            const source = document.querySelector('.aspect-video');
-            if (!source) return false;
-            const containers = [source, ...[...document.querySelectorAll('h3')].map(e => e.parentElement)];
-            const rects = containers.map(e => e.getBoundingClientRect());
-            if (rects.some(r => r.width <= 0 || r.left < -1 || r.right > innerWidth + 1)) return false;
-            return containers.every(box => [...box.querySelectorAll('p, h3, span, button')].every(e => {
-                const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
-                return !r.width || (r.left >= b.left - 1 && r.right <= b.right + 1);
-            }));
-        }""",
-    ) == true
-
-    fun textDoesNotOverlap(): Boolean = page.evaluate(
-        """() => {
-            const panels = [...document.querySelectorAll('h3')].map(heading => heading.parentElement);
-            if (panels.length < 3) return false;
-            const rectangles = [];
-            for (const panel of new Set(panels)) {
-                const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
-                while (walker.nextNode()) {
-                    const node = walker.currentNode;
-                    if (!node.textContent.trim() || getComputedStyle(node.parentElement).visibility === 'hidden') continue;
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    for (const rect of range.getClientRects()) {
-                        if (rect.width > 0 && rect.height > 0) rectangles.push(rect);
-                    }
-                }
-            }
-            return rectangles.length > 0 && rectangles.every((a, index) =>
-                rectangles.slice(index + 1).every(b =>
-                    Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 2 ||
-                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 2));
-        }""",
-    ) == true
-
     private fun Locator.visibleText(): String? = if (isVisible) innerText().trim() else null
 
     private fun evidence(): Locator = page.locator(".aspect-video").first()
@@ -299,7 +304,11 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         private val EVIDENCE_RESOURCES = setOf("media", "fetch", "xhr", "other")
         private val DURATION = Pattern.compile("Duration|Thời lượng", Pattern.CASE_INSENSITIVE)
         private val TECHNICAL_ERROR = Pattern.compile("TypeError|ReferenceError|Internal Server Error|stack trace", Pattern.CASE_INSENSITIVE)
+        private val CONFIDENCE = Pattern.compile("confidence|độ tin cậy", Pattern.CASE_INSENSITIVE)
+        private val DOWNLOAD = Pattern.compile("download|tải clip|tải video|tải xuống|tải về", Pattern.CASE_INSENSITIVE)
         private val MISSING_EVENT = Pattern.compile("Event not found|Không tìm thấy sự kiện", Pattern.CASE_INSENSITIVE)
+        private val EVENT_ROUTE = Pattern.compile("/api/events/[^?]+")
+        private val SUCCESS = Pattern.compile("\\bsuccess|^\\s*(?:note )?saved[.!]?\\s*$|thành công", Pattern.CASE_INSENSITIVE)
         private val EMPTY_NOTE = Pattern.compile("No notes?(?: yet| added)?|Chưa có ghi chú", Pattern.CASE_INSENSITIVE)
 
         private val EVENT_HEADING = Pattern.compile("^Event EVT-[A-Za-z0-9-]+$")

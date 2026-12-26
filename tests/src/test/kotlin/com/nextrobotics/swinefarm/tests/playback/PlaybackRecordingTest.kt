@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.playback
 
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
@@ -34,18 +35,26 @@ class PlaybackRecordingTest : PlaybackTestSupport() {
         independently(*pages.toTypedArray(), ::checkAddDialog, ::checkEditDialog, ::checkRecordingRequests, ::checkRecordedHours)
     }
 
-    /** Chờ danh sách camera tải xong và mạng yên rồi mới kết luận là không có. */
+    /**
+     * Quyền của tài khoản có thể tải sau trang rồi mới thêm điều khiển, nên chờ request của trang xong rồi theo dõi thêm một lúc.
+     * Trang còn request chưa trả lời thì Blocked, không kết luận là không có.
+     */
     private fun assertNoRecordingControl(step: Int, role: Role, view: CameraPlaybackPage) {
         view.open()
         assertTrue(view.waitForHeading() && view.waitUntil { view.cameraChoicesLoaded() }, "Bước $step: ${role.name} mở Camera Playback")
         waitForQuietNetwork(view)
+        val loaded = view.waitUntil { allAnswered("/api/") }
         assertPageWithoutRecordingControl(step, role, view)
+        requireFixture(loaded, step, "trang của ${role.name} còn request chưa trả lời nên chưa kết luận được là không có điều khiển ghi hình")
     }
 
-    private fun assertPageWithoutRecordingControl(step: Int, role: Role, view: CameraPlaybackPage) = assertAll(
-        { assertEquals(emptyList<String>(), view.onSameTab(::RecordingControlsPage).onPage(), "Bước $step: ${role.name} không thấy điều khiển ghi hình") },
-        { assertFalse(view.hasRecordingControl(), "Bước $step: ${role.name} không thấy công tắc hoặc khối lưu bản ghi") },
-    )
+    private fun assertPageWithoutRecordingControl(step: Int, role: Role, view: CameraPlaybackPage) {
+        val controls = view.onSameTab(::RecordingControlsPage).appearingOnPage(LATE_CONTROL_MS)
+        assertAll(
+            { assertEquals(emptyList<String>(), controls, "Bước $step: ${role.name} không thấy điều khiển ghi hình") },
+            { assertFalse(view.hasRecordingControl(), "Bước $step: ${role.name} không thấy công tắc hoặc khối lưu bản ghi") },
+        )
+    }
 
     private fun checkAddDialog() {
         val address = fixtureConfig("SF_CAM_EMPTY_IP", 2)
@@ -84,39 +93,27 @@ class PlaybackRecordingTest : PlaybackTestSupport() {
         val found = Step.entries.associate { step ->
             if (step != Step.INFO) next(wizard, step, 2)
             fill(step)
-            step.title to controls.onPage()
+            step.title to controls.appearingOnPage(LATE_CONTROL_MS)
         }.filterValues { it.isNotEmpty() }
         closeEditor(wizard, 2)
         assertEquals(emptyMap<String, List<String>>(), found, "Bước 2: $dialog không có công tắc ghi hình hoặc lưu bản ghi ở bước nào")
     }
 
-    /**
-     * Request bật gửi trước request tắt: web lỗi mà nhận lệnh bật thì ghi hình không đổi, và test dừng trước khi gửi lệnh tắt.
-     * Lệnh tắt không bị từ chối rõ ràng thì cuối ca gửi lại lệnh bật.
-     */
     private fun checkRecordingRequests() {
+        requireFixture(EnvConfig.boolean(SWITCH_ALLOWED, false), 3,
+            "đặt $SWITCH_ALLOWED=true khi dev đồng ý gửi 8 request bật, tắt ghi hình vào camera ghi 1")
         val origin = qaOrigin()
         val codes = RefusedDeletes.expectedCodes(3, "SF_CPB_RECORDING_STATUS", Role.entries.size)
         val camera = mapOf("cameraId" to configuredCamera(CONTINUOUS_CAMERA, 3).id)
         val turnOn = confirmedCall("SF_CPB_API_RECORDING_ON", 3, camera, "cameraId")
         val turnOff = confirmedCall("SF_CPB_API_RECORDING_OFF", 3, camera, "cameraId")
-        if (listOf(turnOn, turnOff).any { it.method == "GET" }) blocked(3, "request bật, tắt ghi hình không dùng method GET")
+        RecordingRequests.problemWith(turnOn, turnOff)?.let { blocked(3, it) }
         val tokens = Role.entries.associateWith(::tokenOf)
-        fun send(role: Role, turningOn: Boolean): Int =
+        val requests = RecordingRequests { role, turningOn ->
             ConfiguredApiClient(tokens.getValue(role), origin).use { it.send(if (turningOn) turnOn else turnOff) }.status
-
-        var maybeOff = false
-        onTeardown("bật lại ghi hình của camera ghi 1") {
-            if (maybeOff) assertTrue(send(Role.SYSTEM_ADMIN, turningOn = true) in 200..299,
-                "Trả lại: lệnh tắt ghi hình có thể đã được nhận và chưa bật lại được, cần dev bật ghi hình cho camera")
         }
-        Role.entries.zip(codes).forEach { (role, code) ->
-            assertEquals(code, send(role, turningOn = true), "Bước 3: API từ chối ${role.name} bật ghi hình")
-            maybeOff = true
-            val status = send(role, turningOn = false)
-            maybeOff = status !in 400..499
-            assertEquals(code, status, "Bước 3: API từ chối ${role.name} tắt ghi hình")
-        }
+        onTeardown("bật lại ghi hình của camera ghi 1", requests::turnBackOn)
+        requests.assertRefused(3, codes)
     }
 
     private fun checkRecordedHours() {
@@ -162,6 +159,7 @@ class PlaybackRecordingTest : PlaybackTestSupport() {
     companion object {
         private const val SECOND_CAMERA = "SF_CPB_SECOND_CAMERA_ID"
         private const val RECORDING_START = "SF_CPB_RECORDING_START"
+        private const val SWITCH_ALLOWED = "SF_CPB_RECORDING_SWITCH_ALLOWED"
         private const val NO_AUTH = "No Auth"
         private const val HOURS = 72L
         private const val SLOTS = 144

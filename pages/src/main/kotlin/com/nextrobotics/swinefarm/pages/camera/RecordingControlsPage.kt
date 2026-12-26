@@ -12,6 +12,13 @@ class RecordingControlsPage(tab: Page? = null) : BasePage(tab) {
 
     fun onPage(): List<String> = (page.evaluate(FIND) as List<*>).map(Any?::toString)
 
+    /** Điều khiển ghi hình hiện ra ở bất kỳ lúc nào trong [windowMs]; rỗng khi hết khoảng này vẫn không có. */
+    fun appearingOnPage(windowMs: Long): List<String> {
+        var found = emptyList<String>()
+        waitUntil(windowMs) { onPage().also { found = it }.isNotEmpty() }
+        return found
+    }
+
     companion object {
         const val SWITCH = "công tắc ghi hình"
         const val FIELD = "ô chọn ghi hình"

@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.playback
 
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -25,17 +24,17 @@ class PlaybackClockTest : PlaybackOperatorSupport() {
     fun TCCPB_016() {
         requireFixture(!EnvConfig.headless, 1, "đặt SF_HEADLESS=false để người kiểm đọc được đồng hồ trong hình")
         requireFixture(EnvConfig.boolean("SF_CPB_NTP_CONFIRMED", false), 1, "dev xác nhận máy Edge, camera và đầu ghi đã đồng bộ NTP bằng SF_CPB_NTP_CONFIRMED=true")
-        val checkpoints = checkpoints(2)
+        val operator = operator(2)
         val marks = marks()
         login()
         val offsets = linkedMapOf<String, Long>()
-        independently(*marks.map { mark -> { offsets[mark.name] = compare(mark, checkpoints) } }.toTypedArray())
+        independently(*marks.map { mark -> { offsets[mark.name] = compare(mark, operator) } }.toTypedArray())
         // Bước 6: tới đây cả 4 mốc đều có độ lệch trong giới hạn, mốc thiếu hoặc vượt đã dừng ca ở bước của nó.
         log.info("{} bước 6: độ lệch theo giây {}", testId, offsets)
     }
 
     /** Phát tới mốc, dừng hình, chờ người kiểm ghi giờ trên đồng hồ. Trả độ lệch tính bằng giây. */
-    private fun compare(mark: Mark, checkpoints: InstallationCheckpoints): Long {
+    private fun compare(mark: Mark, operator: OperatorWatch): Long {
         showRecordings(mark.camera, mark.time.toLocalDate(), mark.step)
         val range = slotOf(mark.time.toLocalTime())
         assertColor(RECORDED, playback.slot(range).style.background, "Bước ${mark.step}: ô $range có bản ghi")
@@ -46,11 +45,10 @@ class PlaybackClockTest : PlaybackOperatorSupport() {
         val shown = overlayTime()
         assertNotNull(shown, "Bước ${mark.compareStep}: đọc giờ ở góc video")
 
-        val request = checkpoints.request("clock-${mark.name}", listOf(
+        val request = operator.send("clock-${mark.name}", mark.compareStep, listOf(
             "Mốc ${mark.name}, camera ${mark.camera.id}: video đang dừng, giờ ở góc ${shown.format(CLOCK_DATE)}.", ClockReading.NOTE))
-        log.info("{} bước {}: chờ kết quả đọc đồng hồ {}", testId, mark.compareStep, request.label)
         var reported: String? = null
-        val reading = poll(ACTION_LIMIT) {
+        val reading = playback.poll(ACTION_LIMIT) {
             ClockReading.read(request) { text -> if (text != reported) log.warn("{}: tệp kết quả sai dạng: {}", testId, text).also { reported = text } }
         } ?: blocked(mark.compareStep, "chưa có kết quả đọc đồng hồ ở mốc ${mark.name}")
         assertTrue(playback.video()?.paused == true && overlayTime() == shown, "Bước ${mark.compareStep}: video vẫn dừng ở khung hình đã đọc")

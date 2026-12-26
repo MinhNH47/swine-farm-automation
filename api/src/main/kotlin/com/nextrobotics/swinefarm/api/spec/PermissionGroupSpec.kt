@@ -15,6 +15,13 @@ object PermissionGroupSpec {
         Group(name, KEYS.map { key -> matrix.get(key)?.takeIf { it.isJsonPrimitive }?.asString ?: return null })
     }.takeIf { it.isNotEmpty() }
 
+    /** Mọi quyền trong `matrix` của từng nhóm, theo đúng khóa API trả; null khi thiếu tên nhóm hoặc `matrix`. */
+    fun matrices(result: ApiResult): Map<String, Map<String, String>>? = ResponseSpec.items(result.json).associate { group ->
+        val name = group.text("name") ?: return null
+        val matrix = group.objectAt("matrix") ?: return null
+        name to matrix.entrySet().associate { (key, value) -> key to (if (value.isJsonPrimitive) value.asString else value.toString()) }
+    }.takeIf { it.isNotEmpty() }
+
     const val USER_MANAGEMENT_NONE = "none"
     const val USER_MANAGEMENT_ADD = "add"
     const val USER_MANAGEMENT_ADD_DELETE = "addDelete"

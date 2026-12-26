@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.playback
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Route
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
+import com.nextrobotics.swinefarm.pages.camera.DownloadControls
 import com.nextrobotics.swinefarm.pages.camera.RecordingControlsPage
 import com.nextrobotics.swinefarm.pages.camera.RecordingControlsPage.Companion.BUTTON
 import com.nextrobotics.swinefarm.pages.camera.RecordingControlsPage.Companion.FIELD
@@ -24,23 +25,62 @@ class PlaybackMarkupTest {
     @Test
     fun findsEveryKindOfDownloadControl() {
         val controls = listOf(
-            """<button><svg class="lucide lucide-download" width="16" height="16"></svg></button>""",
-            """<button aria-label="Download clip">x</button><button aria-label="Download clip">y</button>""",
+            icon("lucide lucide-download"), icon("lucide lucide-file-down"), icon("lucide lucide-cloud-download"), icon("lucide lucide-hard-drive-download"),
+            icon("lucide lucide-arrow-down-to-line"),
+            """<button aria-label="Download clip">x</button>""",
             """<a href="#" download>Clip</a>""",
             """<a href="#">Tải về</a>""",
             """<div role="button">Save clip</div>""",
+            "<button>Save video</button>", "<button>Export clip</button>", "<button>Tải đoạn này</button>",
+            """<ul><li role="menuitem">Download clip</li></ul>""",
         )
-        assertAll(controls.map { html -> Executable { withPlayback(html) { assertTrue(it.downloadVisible(), html) } } })
+        assertAll(controls.flatMap { html ->
+            listOf(
+                Executable { withPlayback(html) { assertEquals(1 to 0, it.downloadControls(WATCH_MS).let { all -> all.found.size to all.unsure.size }, "ngoài khung phát: $html") } },
+                Executable { withPlayer("", PLAYER_ROW + html) { _, it ->
+                    assertEquals(1 to 0, it.downloadControls(WATCH_MS).let { all -> all.found.size to all.unsure.size }, "trong khung phát: $html")
+                } },
+            )
+        })
+    }
+
+    /** Nút không rõ dùng làm gì thì không được bỏ sót, cũng không kết luận là nút tải. */
+    @Test
+    fun describesPlayerControlsOutsideTheKnownRow() {
+        val extra = mapOf(
+            icon("") to "icon không rõ",
+            icon("lucide lucide-ellipsis-vertical") to "icon lucide-ellipsis-vertical",
+            """<div style="cursor:pointer"><svg class="lucide lucide-share" width="16" height="16"></svg></div>""" to "icon lucide-share",
+            """<button aria-label="More options">x</button>""" to "More options",
+        )
+        assertAll(extra.map { (html, description) ->
+            Executable {
+                withPlayer("", PLAYER_ROW + html) { _, view ->
+                    val controls = view.downloadControls(WATCH_MS)
+                    assertEquals(emptyList<String>(), controls.found, html)
+                    assertTrue(controls.unsure.singleOrNull()?.contains(description) == true, "$html: ${controls.unsure}")
+                }
+            }
+        })
+        withPlayback(icon("")) { assertTrue(it.downloadControls(WATCH_MS).unsure.single().startsWith("ngoài khung phát: button"), "nút không tên ngoài khung phát") }
     }
 
     @Test
-    fun ignoresOtherControlsAndHiddenDownloads() {
-        withPlayback(
-            """
-            <button aria-label="Fullscreen"><svg class="lucide lucide-maximize" width="16" height="16"></svg></button>
-            <button style="display:none">Download</button><p>Loading video, download is not offered</p>
-            """,
-        ) { assertFalse(it.downloadVisible()) }
+    fun knownControlsAndHiddenDownloadsAreNotReported() {
+        val outside = """
+            <div class="rdp"><button name="next-month"><svg width="16" height="16"></svg></button></div>
+            <select><option>Export gate</option></select><div data-slot="tooltip-trigger"><button aria-label="06:30–07:00 · Recorded clip"></button></div>
+            <button aria-label="Pick a date"><svg class="lucide lucide-calendar" width="16" height="16"></svg></button><button>Tải lại</button>
+            <button style="display:none">Download</button><p>Loading video, download is not offered</p>"""
+        withPlayer("""<span class="absolute">26/12/2026 06:30:05</span><svg class="lucide lucide-circle-play" width="16" height="16"></svg>""", PLAYER_ROW, outside) { _, view ->
+            assertEquals(DownloadControls(emptyList(), emptyList()), view.downloadControls(WATCH_MS))
+        }
+    }
+
+    @Test
+    fun waitsForADownloadButtonThatAppearsLate() = withPlayer("", PLAYER_ROW) { page, view ->
+        page.evaluate("() => setTimeout(() => document.querySelector('main').insertAdjacentHTML('beforeend', '<button>Download</button>'), 600)")
+        assertEquals(1, view.downloadControls(3_000).found.size)
     }
 
     @Test
@@ -133,9 +173,11 @@ class PlaybackMarkupTest {
     private fun Route.answer(status: Int, type: String, body: ByteArray) =
         fulfill(Route.FulfillOptions().setStatus(status).setContentType(type).setBodyBytes(body))
 
-    private fun withPlayer(screen: String, controls: String = "", check: (Page, CameraPlaybackPage) -> Unit) = withMarkup(
+    private fun icon(classes: String) = """<button><svg class="$classes" width="16" height="16"></svg></button>"""
+
+    private fun withPlayer(screen: String, controls: String = "", outside: String = "", check: (Page, CameraPlaybackPage) -> Unit) = withMarkup(
         """<style>[hidden]{display:none}.absolute{position:absolute}.overflow-hidden{overflow:hidden}</style>
-           <main><header><div><h1>Camera Playback</h1></div></header>
+           <main><header><div><h1>Camera Playback</h1></div></header>$outside
            <div class="overflow-hidden"><div><video width="320" height="180"></video>$screen</div><div>$controls</div></div></main>""",
     ) { check(it, CameraPlaybackPage(it)) }
 
@@ -146,7 +188,16 @@ class PlaybackMarkupTest {
     ) { check(CameraPlaybackPage(it)) }
 
     private companion object {
+        /** Playwright coi hạn 0 là không có hạn, nên lấy một khoảng ngắn. */
+        const val WATCH_MS = 100L
         const val SPINNER = """<svg class="lucide lucide-loader-circle animate-spin" width="16" height="16"></svg>"""
+
+        /** Đủ thanh tiến độ, 5 nút điều khiển, 4 tốc độ và nút toàn màn hình như TCCPB_006 liệt kê. */
+        val PLAYER_ROW = """<div style="cursor:pointer"><input type="range"><span>06:30</span></div>""" +
+            listOf("skip-back", "rotate-ccw", "pause", "rotate-cw", "skip-forward").joinToString("") {
+                """<button><svg class="lucide lucide-$it" width="16" height="16"></svg></button>"""
+            } + """<span>Speed</span><div role="group"><button>0.5×</button><button>1×</button><button>1.5×</button><button>2×</button></div>
+            <button aria-label="Fullscreen"><svg class="lucide lucide-maximize" width="16" height="16"></svg></button>"""
 
         /** Quay canvas nửa giây để có một tệp video thật mà không cần chép tệp vào repo. */
         const val RECORD_CLIP = """async () => {

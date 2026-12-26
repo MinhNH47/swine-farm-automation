@@ -63,6 +63,10 @@ object PigCountingSpec {
             )
         }
 
+    /** Trạng thái đọc ở [statusField] của phiên có mã phiên hoặc mã lô [key]; null khi không có đúng 1 phiên hoặc thiếu trường. */
+    fun status(result: ApiResult, key: String, statusField: String): String? =
+        ResponseSpec.items(result.json).singleOrNull { ResponseSpec.hasValue(it, key) }?.text(statusField)
+
     private fun parseTime(value: String): OffsetDateTime? =
         runCatching { OffsetDateTime.parse(value) }.getOrNull()
 }

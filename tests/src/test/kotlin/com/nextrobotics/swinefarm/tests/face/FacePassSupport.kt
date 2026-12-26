@@ -54,6 +54,13 @@ abstract class FacePassSupport : FaceTestSupport() {
         assertTrue(face.waitUntil(startLimit()) { isRunning(camera, step) }, "Bước $step: pipeline chạy")
     }
 
+    protected fun stopPipeline(camera: FaceCamera, step: Int) {
+        verification.press(Button.STOP)
+        val stopped = face.waitUntil(startLimit()) { verification.runningFrame() == null && verification.button(Button.START)?.enabled == true }
+        assertTrue(stopped, "Bước $step: khung xanh không còn, Start Pipeline bấm được")
+        assertEquals(false, isRunning(camera, step), "Bước $step: API báo pipeline đã tắt")
+    }
+
     protected fun recentScreen() = Screen("Danh sách nhận dạng gần đây") { verification.recentRows().map { passKey(it.name, it.time, it.badge) } }
 
     /** Access Log mở ở tab thứ hai trước khi có lượt, để thấy lượt của [camera] ở cả 2 màn hình cùng lúc. */

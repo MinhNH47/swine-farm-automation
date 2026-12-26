@@ -25,8 +25,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /**
  * Đăng ký, tìm và sửa hồ sơ FaceID. Hồ sơ đã tạo không xóa được: mã dùng thời điểm bắt đầu TC, kiểm trùng trước khi tạo,
@@ -211,13 +209,7 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     /** Ô ngày của trình duyệt trả ISO, còn thao tác nhập dùng dd/mm/yyyy. */
     private fun String.asInput(): String = runCatching { displayDate(LocalDate.parse(this)) }.getOrDefault(this)
 
-    /** LAST UPDATED nằm giữa [since] và hiện tại, cho lệch đồng hồ máy chủ 1 phút. */
-    protected fun assertUpdated(row: Profile, since: Instant, step: Int) {
-        val text = row.text(Column.UPDATED)
-        assertTrue(text.matches(UPDATED_TIME), "Bước $step: LAST UPDATED dạng dd/mm/yyyy hh:mm:ss")
-        val time = LocalDateTime.parse(text, UPDATED).atZone(TimeText.VN_ZONE).toInstant()
-        assertTrue(time >= since.minusSeconds(CLOCK_SKEW) && time <= Instant.now().plusSeconds(CLOCK_SKEW), "Bước $step: LAST UPDATED là lúc vừa lưu, đang là $text")
-    }
+    protected fun assertUpdated(row: Profile, since: Instant, step: Int) = assertJustNow(row.text(Column.UPDATED), since, step, "LAST UPDATED")
 
     // ── File hàng loạt ────────────────────────────────────────────────────────
 
@@ -277,14 +269,11 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         const val USER_CELL = 1
         const val STATUS_CELL = 8
         const val ERROR_CELL = 9
-        const val SAVE_LIMIT = 10_000L
         const val REGISTER_COLOR = "#00A63E"
-        val UPDATED: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
         private const val FIXTURE_PREFIX = "TC"
         private const val DEPARTMENT = "Phòng QA"
         private const val PHONE = "0900000000"
         private const val CAPTURE_LIMIT = 15_000L
         private const val VALIDATE_LIMIT = 30_000L
-        private const val CLOCK_SKEW = 60L
     }
 }

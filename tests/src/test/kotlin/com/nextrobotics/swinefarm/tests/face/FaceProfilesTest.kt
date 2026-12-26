@@ -329,7 +329,7 @@ class FaceProfilesTest : FaceRecordSupport() {
         if (validTo != displayDate(today.minusDays(1))) blocked(1, "hồ sơ $userId cần Access Valid To là hôm qua")
         assertEquals(FaceProfilesPage.EXPIRED, row.text(Column.STATUS), "Bước 2: trạng thái $userId")
         // Trạng thái Expired chỉ chứng minh hệ thống tự chuyển khi hồ sơ không bị sửa từ lúc ngày hiệu lực kết thúc.
-        val updated = LocalDateTime.parse(row.text(Column.UPDATED), UPDATED).atZone(TimeText.VN_ZONE)
+        val updated = LocalDateTime.parse(row.text(Column.UPDATED), DAY_TIME).atZone(TimeText.VN_ZONE)
         if (updated.toLocalDate() == today) block("Bước 2 thấy Expired nhưng hồ sơ vừa sửa hôm nay: chưa chứng minh được việc tự chuyển khi qua ngày")
         openEdit(row, 3)
         keepProfile(userId, mapOf(EditField.VALID_TO to profiles.editValue(EditField.VALID_TO)))

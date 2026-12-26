@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.assertNotNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -175,6 +176,13 @@ abstract class FaceTestSupport : AccessTestSupport() {
     /** Tên người của lượt trên API; rỗng khi lượt không gắn hồ sơ. */
     protected fun personOf(entry: Record<LogField>): String = entry.text(LogField.PERSON)?.takeUnless(::isNobody).orEmpty()
 
+    /** [text] ghi thời điểm dd/mm/yyyy hh:mm:ss nằm giữa [since] và hiện tại, cho lệch đồng hồ máy chủ 1 phút. */
+    protected fun assertJustNow(text: String, since: Instant, step: Int, what: String) {
+        assertTrue(text.matches(UPDATED_TIME), "Bước $step: $what dạng dd/mm/yyyy hh:mm:ss")
+        val time = LocalDateTime.parse(text, DAY_TIME).atZone(TimeText.VN_ZONE).toInstant()
+        assertTrue(time >= since.minusSeconds(CLOCK_SKEW) && time <= Instant.now().plusSeconds(CLOCK_SKEW), "Bước $step: $what là lúc vừa lưu, đang là $text")
+    }
+
     protected fun isStatus(actual: String?, expected: String): Boolean = actual.equals(expected, ignoreCase = true)
 
     /** So dữ liệu có thể là tên, số điện thoại hoặc đường dẫn ảnh của người thật: khi lệch không in giá trị. */
@@ -315,6 +323,9 @@ abstract class FaceTestSupport : AccessTestSupport() {
         const val MASKED = "Wearing a face mask"
         const val EXPIRED = "FaceID expired"
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        const val SAVE_LIMIT = 10_000L
+        val DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
+        private const val CLOCK_SKEW = 60L
         const val HEADER_BACKGROUND = "#F9FAFB"
         const val NO_OPEN_WINDOW = 2_000L
         const val PLAIN_TEXT = "#4A5565"

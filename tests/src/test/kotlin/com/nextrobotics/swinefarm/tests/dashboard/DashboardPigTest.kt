@@ -152,6 +152,7 @@ class DashboardPigTest : DashboardTestSupport() {
         assertEquals(0 to 0, pigPoint(7, missing, week[missing]), "Bước 7: Ngày không có phiên")
         val rows = openHistory(8, 8)
         val shown = history.records().filter { DATE_LABEL.format(withData) in it[STOP_COLUMN] && it[STATUS_COLUMN] != CANCELLED }.map { it.first() }
+        assertHistoryRows(rows, sessions.filter { it.id in shown }, 8)
         if (history.hasNext() && !shown.containsAll(sessions.map { it.id })) {
             block("Bước 8 cần đọc trang sau của Counting History: trang đầu chưa có đủ phiên ngày ${week[index]}")
         } else {

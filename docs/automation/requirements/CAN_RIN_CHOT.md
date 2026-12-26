@@ -241,6 +241,7 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q116** | TCUSER_002 | Bước 2 còn ô "Tất cả trạng thái", trong khi 001 và 004 ghi không có ô này. | Bỏ ô này khỏi 002. Hiện web không có ô thì ca Blocked. | □ |
 | **Q117** | TCUSER_013 | Dùng email của tài khoản Operator dùng chung để thử trùng. Web lỡ nhận thì có 2 tài khoản cùng email đó. | Dùng một tài khoản Operator riêng làm email trùng. | □ |
 | **Q118** | TCUSER_006, 016, 018, 020, 021 | Màn đổi mật khẩu khởi tạo có chữ, ô và nút nào? | Dev cung cấp. Chưa có thì các ca này Blocked khi web mở màn đó. | □ |
+| **Q119** | TCEVT_014 | Bước 8 chỉ đọc API một lần ở cuối, nên không biết lần đổi sang False Positive ở bước 4 có được lưu. | Thêm vào bước 4: gửi request ở Data input, API trả status False Positive. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

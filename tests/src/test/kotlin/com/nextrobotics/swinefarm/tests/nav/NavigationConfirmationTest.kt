@@ -46,7 +46,9 @@ class NavigationConfirmationTest : NavScenarioTest() {
             "Blocked: $AI_SERVICE và $AI_CONTAINER phải thuộc cùng một dòng")
         val initial = listedService(readServices(1), container, 1)
         assumeTrue(initial.group == EdgeSystemSpec.ServiceGroup.AI, "Blocked: $AI_CONTAINER phải là container của dịch vụ AI")
-        val uptime = edge.rowData(service).uptime
+        val row = edge.rowData(service)
+        val uptime = row.uptime
+        val labels = listOf(question, service, restart, CANCEL, IMPACT, MISMATCH, row.status) + row.identity + uptime + edge.groupLabels()
         assertEquals(2, uptime.size, "Bước 1: cột thời gian chạy có dòng thời điểm bắt đầu")
         val shownStart = uptime.last()
 
@@ -63,7 +65,7 @@ class NavigationConfirmationTest : NavScenarioTest() {
             val content = dialog.content()
             assertAll(
                 { assertTrue(question in content, "Bước 3: tiêu đề là câu hỏi khởi động lại đúng dịch vụ") },
-                { assertTrue(content.any { isConsequence(it, container, setOf(question, service, restart, CANCEL)) },
+                { assertTrue(content.any { isConsequence(it, container, labels) },
                     "Bước 3: có câu nêu hậu quả") },
                 { assertTrue(edge.confirmationInputVisible() && content.any { container in it }, "Bước 3: có ô gõ tên container") },
                 { assertTrue(content.any { CANCEL in it }, "Bước 3: nút hủy ghi $CANCEL") },
@@ -249,10 +251,6 @@ class NavigationConfirmationTest : NavScenarioTest() {
         { assertEquals(start, edge.rowData(service).uptime.last(), "Bước $step: thời điểm bắt đầu vẫn là S0") },
     )
 
-    /** Câu nêu hậu quả: không phải tiêu đề, nút, câu hướng dẫn gõ tên container hay dòng báo chưa khớp. */
-    private fun isConsequence(line: String, container: String, labels: Set<String>): Boolean =
-        ' ' in line && line !in labels && line != MISMATCH && container !in line && !line.startsWith(TYPE_PROMPT)
-
     private fun assertMismatch(step: Int, dialog: ConfirmDialogPage) {
         assertAll(
             { assertFalse(dialog.actionEnabled(EdgeServicesPage.RESTART), "Bước $step: nút restart vẫn vô hiệu") },
@@ -262,6 +260,13 @@ class NavigationConfirmationTest : NavScenarioTest() {
     }
 
     companion object {
+        /** Câu nêu hậu quả: đủ dài để là một câu, không phải câu hướng dẫn gõ tên container và không phải một trong [labels] (tiêu đề, nút, trạng thái, tên nhóm). */
+        internal fun isConsequence(line: String, container: String, labels: List<String>): Boolean {
+            val text = line.trim().trimEnd(':')
+            return text.split(' ').size >= SENTENCE_WORDS && labels.none { it.equals(text, ignoreCase = true) } &&
+                container !in text && !text.startsWith(TYPE_PROMPT)
+        }
+
         private const val AI_SERVICE = "SF_TCNAV_AI_SERVICE"
         private const val AI_CONTAINER = "SF_TCNAV_AI_CONTAINER"
         private const val TEST_SERVICE = "SF_TEST_EDGE_SERVICE_NAME"
@@ -270,6 +275,7 @@ class NavigationConfirmationTest : NavScenarioTest() {
         private const val RUNNING_VALUE = "SF_EDGE_RUNNING_VALUE"
         private const val CANCEL = "Huỷ"
         private const val TYPE_PROMPT = "Để xác nhận"
+        private const val SENTENCE_WORDS = 5
         private const val CLOSE_WATCH_MS = 1_000L
         private val START_TEXT = DateTimeFormatter.ofPattern("dd-MM-uuuu HH:mm").withZone(TimeText.VN_ZONE)
         private const val STATUS_TIMEOUT_MS = 3_000L

@@ -9,7 +9,7 @@ TC lấy từ `tc/TCFACE.md` bản 21:38 ngày 25/12, không đọc lại sheet.
 | --- | --- | --- |
 | 1. Nhật ký và lượt qua cổng | 001–021, 042, 043, 045, 046 | Đã đọc xong |
 | 2. Đăng ký thủ công | 022–030 | Đã đọc xong |
-| 3. Đăng ký hàng loạt | 031–036 | Chờ ghi |
+| 3. Đăng ký hàng loạt | 031–036 | Đã đọc xong |
 | 4. Danh sách hồ sơ | 037–041, 044 | Chờ ghi |
 
 ## Kết quả chạy
@@ -34,3 +34,11 @@ R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1
 | R4 | Trung bình | Luồng | `FaceZones.kt:35`, `FaceWithoutZoneTest.kt:32-48, 69-73` | TCFACE_046 coi mọi response thiếu cả 4 trường là "chưa có vùng", nên khai sai `SF_TCFACE_ROI_FIELDS` cũng ra "chưa có vùng" và ca vẽ đè lên vùng có thật. Lúc trả lại, ca so "không đọc được" với "không đọc được", thấy bằng nhau nên không nhờ dev xóa. Vùng ô nhỏ ở bước 1 cũng chỉ ghi Blocked rồi vẽ đè | Đã thử phần đọc: camera có vùng 10%, 10%, 30%, 40%, khai sai tên trường thì `readIfSaved` trả null. Theo code, bước 6 Fail sau khi đã lưu vùng test, phần trả lại không báo gì | Đọc vùng của `SF_TCFACE_CAMERA_ID` trước để chứng minh tên trường đúng; hai camera phải khác nhau; API trả vùng ô nhỏ thì vẫn kiểm bước 2–5 rồi dừng trước khi vẽ |
 | R5 | Trung bình | Bảo mật | `RegisteredListPage.kt` (`search`), gọi từ `FaceProfilePassTest.kt:90, 98, 118` | 043, 045 điền họ tên người A vào ô tìm bằng `fill`. Lỗi Playwright có kèm giá trị đang điền, rồi vào JUnit XML và Allure | Ô tìm có trên trang nhưng đang bị khóa: thông báo lỗi của `findNamed` chứa nguyên tên đang tìm | Thay lỗi Playwright bằng câu không kèm giá trị, như `LoginPage.fillPassword`. Thêm bài offline |
 | R7 | Thấp, không chặn gộp | Luồng | `FaceRegistrationTest.kt:410` | 030 gửi request đổi tên mà không đăng ký trả lại và không ghi tên mới vào danh sách cần gỡ. Bàn giao ghi "044, 030: web lỡ nhận thì trả lại tên cũ" nhưng chỉ 044 làm vậy | Web nhận request của Operator: ca Fail đúng, nhưng danh sách nhờ dev gỡ ghi "TC Goc", tên này không còn trên web | Gọi `keepProfile` trước khi gửi như `FaceProfilesTest.kt:360`, hoặc `mayCreate` tên mới |
+
+## Các điểm được giao xem kỹ
+
+**Dữ liệu cá nhân.** Không thấy tên người, mã nhân viên hay ảnh thật trong code, tài liệu, commit; repo không có tệp ảnh nào. Lớp TCFACE tắt ảnh, video, trace. Tên người test và thư mục ảnh lấy từ cấu hình, ảnh của 033 do test sinh, ZIP ảnh của 034–036 nằm ở thư mục tạm của JUnit. Thông báo so sánh không in tên người test. Chỗ còn hở là R5.
+
+**20 hồ sơ.** Đúng số TC yêu cầu: 026 1, 027 2, 028 1, 029 1, 030 2, 035 10, 036 2, 045 1. TC gắn mã chạy vào tên từng hồ sơ nên không dùng chung được giữa các ca. Cờ `CREATE_PROFILES` được kiểm ở dòng đầu của mọi ca tạo hồ sơ, tên ghi vào danh sách cần gỡ trước khi bấm lưu. Web lỡ nhận dữ liệu sai thì 025 và 035 dừng ở phép so đầu tiên, không gửi lại. Phần khóa cuối ca là R1, R3.
+
+**031–036.** Đủ bước, dữ liệu và Expected. 033, 034 không bấm Upload và đọc API theo mã chạy để chắc không có hồ sơ nào được lưu. 035 so số box với mốc đọc trước và so từng trường của 10 hồ sơ trên API.

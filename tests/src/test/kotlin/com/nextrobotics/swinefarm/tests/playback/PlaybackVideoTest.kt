@@ -60,7 +60,7 @@ class PlaybackVideoTest : PlaybackTestSupport() {
     @Test
     @Tag("TCCPB_006")
     @Tag("HappyCase")
-    @DisplayName("TCCPB_006 Xác minh pause, resume, tốc độ, chuyển đoạn và toàn màn hình")
+    @DisplayName("TCCPB_006 Xác minh tạm dừng, phát tiếp, 4 tốc độ, đoạn sau, đoạn trước, toàn màn hình, thoát bằng Esc, không có nút tải clip")
     fun TCCPB_006() {
         prepareMorning()
         playSlot(PRIMARY_SLOT, 1)
@@ -73,7 +73,7 @@ class PlaybackVideoTest : PlaybackTestSupport() {
                 "Bước 2: nút tua/phát, đồng hồ, nhãn và nút tốc độ, nút toàn màn hình cùng hàng dưới thanh tiến độ và theo đúng thứ tự") },
             { assertTrue(playback.progressClock()?.endsWith(" / 07:00:00") == true, "Bước 2: giờ của thanh tiến độ") },
             { assertEquals(SPEEDS.keys.toList(), playback.speedStyles().keys.toList(), "Bước 2: bốn mức tốc độ") },
-            { assertTrue(playback.downloadVisible(), "Bước 2: System Admin có nút tải clip") },
+            { assertFalse(playback.downloadVisible(), "Bước 2: không có nút tải clip") },
             { assertColor(BLUE, playback.pauseStyle().background, "Bước 3: nền nút pause") },
             { assertTrue(playback.pauseIsRound(), "Bước 3: nút pause tròn") },
         )
@@ -106,22 +106,17 @@ class PlaybackVideoTest : PlaybackTestSupport() {
         startsWithinTenSeconds(9, PREVIOUS_SLOT) { playback.clickControl(Control.PREVIOUS) }
         assertSegment(9, today, PREVIOUS_SLOT, LocalTime.of(6, 0))
 
-        val clip = playback.inspectDownloadedClip()
-        assertEquals(1, clip.downloads, "Bước 10: đúng một tệp tải về")
-        assertTrue(clip.decoded, "Bước 10: mở và giải mã được video")
         val normal = playback.videoBox()
-        assertNotNull(normal, "Bước 11: lưu hình học khung phát")
+        assertNotNull(normal, "Bước 10: lưu hình học khung phát")
         playback.clickControl(Control.FULLSCREEN)
-        assertTrue(playback.waitUntil { playback.videoIsFullscreen() }, "Bước 11: video phủ toàn màn hình")
+        assertTrue(playback.waitUntil { playback.videoIsFullscreen() }, "Bước 10: video phủ toàn màn hình")
         playback.escapeFullscreen()
         assertTrue(playback.waitUntil {
             !playback.videoIsFullscreen() && playback.videoBox()?.let {
                 near(it.width, normal.width) && near(it.height, normal.height)
             } == true
-        }, "Bước 12: nhấn Esc, video về kích thước khung phát")
-        assertNoConsoleErrors(12)
-        requireFixture(clip.sameFrame == true, 10,
-            "Cần xác minh hình đoạn 06:00–06:30 vì chưa đối chiếu được chính xác khung hình đã tải")
+        }, "Bước 11: nhấn Esc, video về kích thước khung phát")
+        assertNoConsoleErrors(11)
         assertEquals(englishLabel("SPEED", 2), speedLabel, "Bước 2: nhãn tốc độ EN")
     }
 

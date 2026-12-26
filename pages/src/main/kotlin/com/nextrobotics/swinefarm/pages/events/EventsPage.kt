@@ -561,13 +561,15 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     /**
      * Nút hoặc mục về loa, đèn đang hiện: nút không có trong [usual] (tên các nút lúc đèn tắt), và nút có chữ hay icon nói về loa, đèn.
-     * Nút mang nội dung của event [marker] chỉ xét theo chữ, vì dòng của event mới luôn là nút mới. Dòng event thì không xét chữ và icon.
+     * Nút mang nội dung của event [marker] xét theo chữ còn lại sau khi bỏ [marker], vì dòng của event đó luôn là nút mới và có giờ.
+     * Dòng của event khác thì không xét chữ và icon.
      * Nút đóng thông báo nổi không tính là nút mới, bấm bằng [closeNotices] để biết có tắt đèn không.
      */
     fun alarmControls(usual: Set<String>, marker: String): List<String> = controls().filter { control ->
-        val added = marker !in control.text && control.name !in usual && control.name !in EVENT_CONTROLS && !control.closesNotice
-        val named = ALARM_TEXT.containsMatchIn(control.text.replace(marker, "")) || ALARM_ICON.containsMatchIn(control.icon)
-        added || named && !control.isEventRow
+        val ofEvent = marker in control.text
+        val added = !ofEvent && control.name !in usual && control.name !in EVENT_CONTROLS && !control.closesNotice
+        val named = (ofEvent || !control.isEventRow) && ALARM_TEXT.containsMatchIn(control.text.replace(marker, ""))
+        added || named || !control.isEventRow && ALARM_ICON.containsMatchIn(control.icon)
     }.map { it.description }
 
     /** Bấm đóng các thông báo nổi đang hiện. false khi không có thông báo nào. */

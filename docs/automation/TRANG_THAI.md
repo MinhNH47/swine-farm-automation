@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · Gộp TCEVT (`3d1f2b7`, review Đạt lượt 3 `cecda03`) tại `f9eb0d5` và TCUSER (`cbdde69`, review Đạt lượt 2 `4ccc8b7`) tại `9026ef6` vào `integration/automation`. Bản gộp TCEVT: 145/145 bài offline, dry-run 612 bài. Bản gộp TCUSER: 161/161 bài offline, dry-run 638 bài (477 mã, không trùng). Build và secretScan đạt cả hai. Chưa chạy web. Còn lỗi Thấp TCEVT R20–R22, TCUSER R11–R14, sửa trước lần chạy web đầu.
+
 26/12/2026 · TCUSER theo Testcases 21:38 trên `sua/tcuser-tc2138` từ `6f9678d`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, đủ 29 ca. Gỡ 019 cũ, sửa 001–005, 007, 011, 024, 025, viết mới 006, 008, 013–021, 026–029. Đã gộp `integration/automation` `4356d5c` ở `d28519b`, sửa R1–R10 của review lượt 1 (`b6345b4`) ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`. Build, bài offline, dry-run và secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 chờ Q117: cần tài khoản Operator riêng ở `SF_TCUSER_DUPLICATE_USER`. 7 ca tạo tài khoản mà web không xóa được, 026–029 đụng quyền của cả nhóm, 008 và 019 gửi lệnh xóa, khóa: đều cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md).
 
 26/12/2026 · Gộp TCDASH theo Testcases 21:38 (`f9836eb`, review Đạt lượt 2 `5d2fc6d`) vào `integration/automation` tại `4045133`. Build, 117/117 bài offline, dry-run 585 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. TCDASH_040 chờ gộp TCVEH, sửa R15–R17 cùng lượt đó, trước khi chạy 032 trên web.

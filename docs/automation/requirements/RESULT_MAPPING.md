@@ -34,6 +34,10 @@ TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TC
 
 TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
 
+## Mã TCFMON đổi ngày 25/12/2026
+
+TCFMON chưa chạy trên web nên chưa có kết quả nào để chuyển. Bốn mã 018, 021, 024, 025 nay là ca khác. 018 cũ (đổi ngày, lọc camera và Loại) và 021 cũ (xuất hơn một trăm lượt) đã bỏ khỏi Testcases, 024, 025 cũ là hai ca điện thoại. 018 hiện tại kiểm phân trang và badge, 021 kiểm đủ lượt qua mọi trang, 024 kiểm người có hồ sơ hết hạn hoặc bị khóa, 025 kiểm người lạ đứng lâu trong vùng. 003, 005, 007–009, 013, 016, 017, 020, 022, 023 giữ mã, đổi Steps, Data input hoặc Expected. 10 ca còn lại không đổi.
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

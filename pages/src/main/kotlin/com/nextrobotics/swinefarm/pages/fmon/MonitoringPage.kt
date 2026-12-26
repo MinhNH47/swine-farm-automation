@@ -48,7 +48,6 @@ class MonitoringVideoPage : FaceScreenPage(null) {
     override fun area(): Locator = content().locator("video:visible").first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
     private fun recentTitle() = content().getByText(exactly(RECENT)).first()
     private fun refreshButton() = content().button(exactly("Refresh"))
-    fun recentBelow() = recentTitle().isVisible && recentTitle().boundingBox().y >= area().boundingBox().y + area().boundingBox().height
     fun refresh(path: String) = sentRequest(path) { refreshButton().click() }
     fun pulse() = colorOf(recentTitle().locator("xpath=..").locator("svg.lucide-activity"), "color")
     fun refreshColor() = colorOf(refreshButton().locator("svg"), "color")

@@ -30,11 +30,6 @@ class MonitoringLogPage : AccessLogPage(null) {
     ) == true
     fun tryEye(row: Row) = press(eye(row).locator("xpath=ancestor::button[1]"))
     fun viewerVisible() = viewer().isVisible
-    fun fits() = viewer().evaluate("""e=>{let b=e.getBoundingClientRect();return b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight}""") == true
-    fun scrollOffset() = table().evaluate(
-        """t=>{for(let p=t.parentElement;p&&p!==document.body;p=p.parentElement)
-            if(/auto|scroll/.test(getComputedStyle(p).overflowX))return p.scrollLeft;return 0}"""
-    ) as Number
 
     companion object {
         val COLUMNS = "TIME PERSON TYPE CAMERA GATE RESULT REASON EVIDENCE".split(" ")

@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.COLUMNS
-import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
-import com.nextrobotics.swinefarm.tests.support.TableFile
 import java.time.LocalDate
 import com.nextrobotics.swinefarm.core.utils.TimeText
 
@@ -113,42 +111,6 @@ class AccessLogTest : MonitoringSupport() {
         return rows
     }
 
-    private fun compareVisible(expected: List<MonitoringSpec.Entry>, step: Int) {
-        assertTrue(table.waitUntil {
-            val visible = table.rows()
-            table.badge() == expected.size && visible.size <= expected.size && (visible.isNotEmpty() || expected.isEmpty()) &&
-                visible.zip(expected).all { (row, entry) -> row.key() == entry.key() && row.text("CAMERA") == entry.camera }
-        }, "Bước $step: badge theo toàn bộ lượt và từng dòng hiện đúng thứ tự")
-    }
-
-    @Test
-    @Tag("TCFMON_018") @Tag("HappyCase")
-    @DisplayName("TCFMON_018 Giữ camera và Loại người lạ khi đổi sang hôm qua")
-    fun TCFMON_018() {
-        logView()
-        assertEquals(today.toString(), table.day(), "Bước 2: hôm nay")
-        assertEquals(numbers(2).first(), table.badge(), "Bước 2: badge")
-        val current = dayEntries(today, 2)
-        if (current.map { it.camera }.distinct().size < 2) blocked(2, "cần hai camera")
-        compareVisible(current, 2)
-        val chosen = current.filter { it.camera == code }
-        if (chosen.none { it.type == types.last() }) blocked(3, "thiếu lượt người lạ tại camera hôm nay")
-        filterCamera(3)
-        compareVisible(chosen, 3)
-        val camera = table.selected(CAMERA)
-        table.choose(TYPE, types.last())
-        fun filtered() = table.rows().let { rows ->
-            rows.isNotEmpty() && rows.all { it.text("TYPE") == types.last() && it.text("CAMERA") == code }
-        }
-        assertTrue(table.waitUntil { filtered() }, "Bước 4: chỉ người lạ tại camera")
-        compareVisible(chosen.filter { it.type == types.last() }, 4)
-        change(today.minusDays(1), 5)
-        assertTrue(table.selected(CAMERA) == camera && table.selected(TYPE) == types.last(), "Bước 5: giữ hai lọc")
-        val yesterday = dayEntries(today.minusDays(1), 6, camera = true).filter { it.type == types.last() }
-        if (yesterday.isEmpty()) blocked(6, "cần lượt người lạ cùng camera hôm qua để xác minh bộ lọc")
-        compareVisible(yesterday, 6)
-    }
-
     @Test
     @Tag("TCFMON_020") @Tag("HappyCase")
     @DisplayName("TCFMON_020 Xem và tải ảnh Unknown, kiểm lượt không có ảnh")
@@ -173,36 +135,6 @@ class AccessLogTest : MonitoringSupport() {
         table.tryEye(missing)
         assertTrue(!table.waitUntil(1000) { table.viewerVisible() }, "Bước 6: không mở hộp")
         blocked(3, "chưa đo kiểu chữ và màu các icon hộp, cần xác nhận lượt thiếu ảnh qua API")
-    }
-
-    private fun exported(step: Int): List<List<String>> {
-        val file = table.pressExport(OPEN_LIMIT).singleOrNull()
-        assertTrue(file != null, "Bước $step: một tệp")
-        val lines = file?.let { runCatching { TableFile.rows(it) }.getOrNull() }
-        assertTrue(lines != null && lines.firstOrNull()?.map { it.trim().uppercase() } == COLUMNS, "Bước $step: header khớp")
-        return lines.orEmpty().drop(1)
-    }
-
-    @Test
-    @Tag("TCFMON_021") @Tag("HappyCase")
-    @DisplayName("TCFMON_021 Xuất hơn một trăm lượt và ngày rỗng")
-    fun TCFMON_021() {
-        logView()
-        val total = table.badge() ?: blocked(1, "thiếu badge")
-        if (total <= 100) blocked(1, "cần hơn 100 lượt")
-        val rows = exported(2)
-        assertEquals(total, rows.size, "Bước 2: đủ số dòng")
-        assertTrue(rows.all { it.size == COLUMNS.size && it.first().contains(displayDate(today)) &&
-            TIME.matches(it.first().substringAfterLast(' ')) }, "Bước 2: ngày và giờ")
-        if (person.none { it.code > 127 }) blocked(2, "cần tên có dấu")
-        assertTrue(rows.any { it[1] == person }, "Bước 2: giữ dấu tiếng Việt")
-        change(LocalDate.of(2026, 1, 1))
-        assertTrue(table.badge() == 0 && exported(3).isEmpty(), "Bước 3: chỉ có header")
-        val source = dayEntries(today, 2)
-        val expected = source.map { listOf(CLOCK.format(it.at), it.person, it.type, it.camera, it.result) }
-        val actual = rows.map { listOf(it[0].substringAfterLast(' '), it[1], it[2], it[3], it[5]) }
-        assertTrue(expected.groupingBy { it }.eachCount() == actual.groupingBy { it }.eachCount(),
-            "Bước 2: số lần từng lượt xuất hiện kể cả sau dòng 100")
     }
 
     @Test
@@ -246,7 +178,6 @@ class AccessLogTest : MonitoringSupport() {
     }
 
     private companion object {
-        const val TYPE = "Type"
         val TIME = Regex("""(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d""")
     }
 }

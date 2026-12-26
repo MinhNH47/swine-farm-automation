@@ -95,35 +95,10 @@ class CameraPlaybackPage : BasePage() {
     fun nextMonthDisabled(): Boolean = monthButton(true).isDisabled
     fun changeMonth(next: Boolean, attemptDisabled: Boolean = false) = click(monthButton(next), force = attemptDisabled)
     fun selectDay(day: LocalDate, attemptDisabled: Boolean = false) = click(dayButton(day), force = attemptDisabled)
-    fun tapToday(day: LocalDate) {
-        click(todayButton(day), touch = true)
-    }
-
-    fun selectWorkspaceDay(day: LocalDate, today: LocalDate) {
-        if (calendar().isVisible) {
-            selectDay(day)
-        } else {
-            val button = if (day == today) todayButton(day) else date().getByRole(
-                AriaRole.BUTTON, Locator.GetByRoleOptions().setName(day.format(SHORT_DATE)).setExact(true),
-            )
-            click(button, touch = true)
-        }
-    }
-
-    fun todayStyle(day: LocalDate): Style = style(todayButton(day))
-    fun todaySelected(day: LocalDate): Boolean = todayButton(day).let {
-        it.getAttribute("aria-selected") == "true" || it.getAttribute("aria-pressed") == "true"
-    }
     fun day(day: LocalDate): Day = readDay(dayButton(day))
     fun monthDays(): List<Day> = calendar().locator(DAYS).all().map(::readDay)
 
     fun blocks(): Blocks = Blocks(boxOf(camera()), boxOf(date()), boxOf(player()), boxOf(timeline()))
-    fun horizontallyFits(): Boolean = !hasHorizontalScroll() && listOf(player(), timeline()).all { block ->
-        block.evaluate("""e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth;
-        }""") == true
-    }
 
     fun playerHeading(): String? = text(player().locator("xpath=./div[1]").locator("span").first())
     fun playerMessage(): String? = text(screen().locator("p").first())
@@ -191,8 +166,7 @@ class CameraPlaybackPage : BasePage() {
     fun slots(): List<Slot> = strip().locator(SLOT_BUTTON).all().map(::readSlot)
     fun slotCount(): Int = strip().locator(SLOT_BUTTON).count()
     fun slot(range: String): Slot = readSlot(slotButton(range))
-    fun clickSlot(range: String, touch: Boolean = false, attemptDisabled: Boolean = false) =
-        click(slotButton(range), touch, attemptDisabled)
+    fun clickSlot(range: String, attemptDisabled: Boolean = false) = click(slotButton(range), force = attemptDisabled)
     fun hoverSlot(range: String): String? {
         slotButton(range).locator("xpath=..").hover()
         val tooltip = page.locator("[data-slot=tooltip-content]:visible").last()
@@ -252,7 +226,7 @@ class CameraPlaybackPage : BasePage() {
         page.mouse().click(box.x + inset + fraction * (box.width - 2 * inset), box.y + box.height / 2)
     }
 
-    fun clickControl(which: Control, touch: Boolean = false) = click(control(which), touch)
+    fun clickControl(which: Control) = click(control(which))
     fun clickSeekControl(which: Control): Double? {
         val button = control(which)
         button.evaluate("""e => {
@@ -341,10 +315,6 @@ class CameraPlaybackPage : BasePage() {
     private fun monthButton(next: Boolean): Locator = calendar().locator(if (next) "button[name=next-month]" else "button[name=previous-month]")
     private fun dayButton(day: LocalDate): Locator =
         calendar().locator(DAYS).filter(Locator.FilterOptions().setHasText(Regex("^" + day.dayOfMonth + "$").toPattern()))
-    private fun todayButton(day: LocalDate): Locator =
-        if (calendar().isVisible) dayButton(day) else date().getByRole(
-            AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Today").setExact(true),
-        )
     private fun slotButton(range: String): Locator =
         strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Regex("^" + Regex.escape(range) + "(?: |$)").toPattern()))
     private fun control(which: Control): Locator = player().locator("button:has(svg.lucide-" + which.icon + ")").first()
@@ -386,10 +356,8 @@ class CameraPlaybackPage : BasePage() {
 
     private fun text(locator: Locator): String? = locator.takeIf { it.isVisible }?.innerText()?.trim()
 
-    private fun click(locator: Locator, touch: Boolean = false, force: Boolean = false) {
-        if (touch) locator.tap(Locator.TapOptions().setTimeout(10_000.0))
-        else locator.click(Locator.ClickOptions().setForce(force).setTimeout(10_000.0))
-    }
+    private fun click(locator: Locator, force: Boolean = false) =
+        locator.click(Locator.ClickOptions().setForce(force).setTimeout(10_000.0))
 
     companion object {
         const val PATH = "/playback"
@@ -397,7 +365,6 @@ class CameraPlaybackPage : BasePage() {
         const val TITLE_EN = "Camera Playback"
         const val TITLE_VI = "Xem lại camera"
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-        private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM")
         private val DATE_VALUE = Regex("""\d{2}/\d{2}/\d{4}""")
         private val HEADINGS = Regex("^(?:$TITLE_EN|$TITLE_VI)$").toPattern()
         private val TIMELINE_TITLE = Pattern.compile("timeline|dòng thời gian", Pattern.CASE_INSENSITIVE)

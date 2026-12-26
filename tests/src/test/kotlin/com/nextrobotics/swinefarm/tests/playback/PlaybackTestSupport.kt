@@ -10,7 +10,6 @@ import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Control
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage.Companion.WORKSPACE_PATH
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,7 +30,6 @@ import kotlin.math.abs
 
 abstract class PlaybackTestSupport : AppTest() {
     protected val playback = CameraPlaybackPage()
-    protected val layout = LayoutPage()
     protected val runTime: ZonedDateTime by lazy { ZonedDateTime.now(VN_ZONE) }
     protected val today: LocalDate get() = runTime.toLocalDate()
     override val captureSessionArtifacts = false
@@ -45,13 +43,12 @@ abstract class PlaybackTestSupport : AppTest() {
 
     protected data class SparseFixture(val camera: CameraFixture, val emptyDay: LocalDate, val recordedDay: LocalDate)
 
-    protected fun login(mobile: Boolean = false) {
+    protected fun login() {
         val role = Role.SYSTEM_ADMIN
         fixtureConfig("SF_URL", 1)
         requireFixture(EnvConfig.hasCredentials(role), 1, "cần thông tin System Admin")
-        if (!mobile) requireFixture(EnvConfig.viewport == (1440 to 900), 1, "đặt SF_VIEWPORT=1440x900")
-        loginAs(waitForSidebar = !mobile)
-        if (mobile) assertTrue(layout.waitForMobileMenu(), "Bước 1: header có nút mở sidebar")
+        requireFixture(EnvConfig.viewport == (1440 to 900), 1, "đặt SF_VIEWPORT=1440x900")
+        loginAs()
         clearNetwork()
         playback.observeWorkspace()
     }
@@ -93,8 +90,8 @@ abstract class PlaybackTestSupport : AppTest() {
         if (!changedDate && !changedCamera) return
         val mark = apiCalls().size
         if (changedDate) {
-            if (playback.calendarVisible()) navigateCalendarTo(original.date)
-            playback.selectWorkspaceDay(original.date, today)
+            navigateCalendarTo(original.date)
+            playback.selectDay(original.date)
         }
         if (changedCamera) {
             val id = original.cameraId
@@ -262,9 +259,9 @@ abstract class PlaybackTestSupport : AppTest() {
         assertFalse(playback.controlsVisible() || playback.progressVisible(), "Bước $step: chưa có điều khiển và thanh tiến độ")
     }
 
-    protected fun playSlot(range: String, step: Int, touch: Boolean = false) {
+    protected fun playSlot(range: String, step: Int) {
         assertTrue(playback.slot(range).enabled, "Bước $step: ô $range bấm được")
-        startsWithinTenSeconds(step) { playback.clickSlot(range, touch) }
+        startsWithinTenSeconds(step) { playback.clickSlot(range) }
     }
 
     protected fun startsWithinTenSeconds(step: Int, range: String? = null, click: () -> Unit) {
@@ -320,8 +317,8 @@ abstract class PlaybackTestSupport : AppTest() {
             "Bước $step: đồng hồ UTC+7 tiến một giây mỗi giây trong $seconds giây")
     }
 
-    protected fun pauseAndObserve(step: Int, withProgress: Boolean = false, mobile: Boolean = false) {
-        playback.clickControl(Control.PAUSE, touch = mobile)
+    protected fun pauseAndObserve(step: Int, withProgress: Boolean = false) {
+        playback.clickControl(Control.PAUSE)
         assertTrue(playback.waitUntil { playback.video()?.paused == true }, "Bước $step: video pause")
         assertPausedStable(step, withProgress)
     }

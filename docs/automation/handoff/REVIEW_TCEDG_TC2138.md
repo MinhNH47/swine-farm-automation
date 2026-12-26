@@ -1,5 +1,7 @@
 # Review TCEDG_TC2138
-Code `4640eb4`, `3f7d281`, `6dbf9d3`, bàn giao `0353904` (nền `e03a20d`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
+Lượt 2: `b633ac1` · Ngày: 27/12/2026 · Kết luận: **Đạt** ở mức code và kiểm offline, xem [Lượt 2](#lượt-2)
+
+Lượt 1: code `4640eb4`, `3f7d281`, `6dbf9d3`, bàn giao `0353904` (nền `e03a20d`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
 
 TC lấy từ `tc/TCEDG.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA, chưa thao tác trên máy Edge. Có 3 lỗi Trung bình (R1–R3) cần sửa trước khi gộp, 8 lỗi Thấp (R4–R11) không chặn gộp. Không có lỗi Cao.
 
@@ -70,3 +72,78 @@ Chưa chạy web nên không có điểm mới. Ba điểm trong bàn giao (010 
 | --- | --- | --- |
 | TCEDG_013 | Bước 3 tính 10 giây từ lúc chạy `docker stop`. Lệnh này có thể chờ tới 10 giây để tiến trình cũ dừng, cộng thêm chu kỳ gọi lại 10 giây của web thì web làm đúng vẫn có thể trễ | Tính từ lúc dịch vụ dừng hẳn (`State.FinishedAt`) như 009, 012 |
 | TCEDG_017, 020 | Ba câu trong bàn giao: bằng ngưỡng có tính là vượt, hạn để cảnh báo hiện ở 017, độ lệch giờ cho phép của event | Đồng ý đề xuất trong bàn giao |
+
+## Lượt 2
+
+Code `817b8c6`, `ae13878`, `a615744`, bàn giao `b633ac1`, nền đã gộp `integration/automation` `ba17d1e` ở `99e3ff3`. Kết luận: **Đạt**. R1–R11 đã hết, riêng R8 còn một nhánh ở R14. Có 5 lỗi mới, đều mức Thấp và **không chặn gộp**. Vẫn chưa chạy ca nào trên web, chưa gửi request tới QA, chưa mở SSH tới máy nào.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 35 lớp offline | 222/222 Pass, 0 Skip |
+| Dry-run TCEDG, gồm `manual` | 20 ca, 20 mã, không trùng |
+| Dry-run toàn dự án | 692 bài, 470 TC_ID, không trùng mã. 017, 020 là `manual` nên không được thu |
+| `git diff --check` trên `ba17d1e..b633ac1` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| Gộp thử với `sua/tccpb-tc2138` `a31583f` | Không xung đột. Build đạt, 40/40 bài offline của TCEDG và `SharedCameras` đạt |
+
+Các phép thử dưới đây chạy trên bản clone tạm (đã xóa), với máy chủ giả ở 127.0.0.1 và một script thay cho `ssh`: R1, R2, đóng trang giữa lúc chờ, hỏi giờ, R12, R13 và phần kết quả của R14. Các mục còn lại kết luận từ đọc code và bài offline của phiên viết.
+
+### R1–R11
+
+| Mã | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| R1 | Đã hết | Chạy lại API chậm 25 giây: ca Fail ở mốc 10 giây, bước trả lại chờ thêm 60 giây, tạo `PPE_RESTORED.ready` và chỉ đạt khi API báo lần chạy mới. Chạy lại request lỡ được nhận rồi dịch vụ dừng sau 4 giây: cũng có tệp nhờ |
+| R2 | Đã hết | Chạy lại dòng PPE biến mất sau 1,5 giây, tệp ghi ở giây thứ 6: ca Fail ở bước 5 sau 16 giây, không còn Blocked. Kết quả vẫn đúng khi cố ý dùng hàm đọc có chờ (31 giây) |
+| R3 | Đã hết | Edge nhanh 2 giây hay chậm 3 giây cho cùng kết quả. Thông báo Fail có giờ ghi, giờ API đổi, giờ web đổi và độ lệch |
+| R4 | Đã hết | Vòng chờ ném lỗi thì yêu cầu vẫn được tính là đang treo và có tệp báo hủy |
+| R5 | Đã hết | Không đọc được trạng thái trước request thì không gửi. Không đọc được sau request thì Blocked |
+| R6 | Đã hết | Có bài offline với dòng ở vị trí 1500 px |
+| R7 | Đã hết | Danh sách thiếu mà chưa thấy cảnh báo thì Blocked |
+| R8 | Đã hết phần đã nêu | Blocked trước khi nhờ thì không còn chờ và không thành Fail. Hai tên trùng thì Blocked ở bước 1. Còn R14 |
+| R9 | Đã hết | 009, 012 so với đúng giờ `FinishedAt` đã ghi |
+| R10 | Đã hết | Vàng chanh, xanh ngọc, nền rất nhạt, đen đều bị loại |
+| R11 | Đã hết | DisplayName của 007 nêu tự phục hồi trong 10 giây |
+
+### Các điểm được giao xem kỹ
+
+**`docker restart` thay cho `docker start`.** Lệnh này chỉ có trong yêu cầu trả lại ở cuối ca. Bước 7 của 012 vẫn dùng `docker start` như TC. Không đổi bước, thời hạn hay Expected của ca nào. Ca đạt bình thường thì PPE đã ở lần chạy mới nên không ai được nhờ thêm. Có nhờ thừa khi cú bấm Restart hoặc request không có tác dụng và PPE vẫn chạy lần cũ, xem R12. Lúc đó ca đã Fail, và test không phân biệt được với API chậm nên nhờ là đúng hướng an toàn.
+
+**Vòng chờ.** `waitThrough` có mốc kết thúc cố định, mỗi lượt chờ lại chỉ dùng phần còn lại và tối thiểu 1 mili giây. Đã thử đóng trang giữa lúc chờ: lỗi được ném ra sau 1 giây, không chờ hết 10 phút, có tệp báo hủy. Theo code, mất kết nối máy chủ cũng dừng ngay vì lỗi không bị bắt.
+
+**Hỏi giờ qua SSH.**
+- Đúng một lệnh cố định: `hostname && read -r _ && date +%s%3N`, chỉ đọc. Có `BatchMode=yes`, `StrictHostKeyChecking=yes`, `ConnectTimeout=5`.
+- Alias phải khớp toàn bộ mẫu chữ, số, dấu chấm, gạch. Đã thử `-oProxyCommand=…`, có khoảng trắng, `;`, `$(…)`, xuống dòng, `user@host`: không tiến trình nào được mở.
+- Treo trước hoặc sau dòng tên máy thì bị ngắt ở giây thứ 12. Tiến trình đã đóng trong mọi trường hợp: đúng, sai máy, trả lời chậm, thoát lỗi, treo.
+- Đo một lần là đủ. Ca dài nhất khoảng 45 phút, đồng hồ máy trôi chưa tới 0,3 giây, cộng sai số đo tối đa 0,5 giây vẫn dưới mức chừa 1 giây.
+
+**Blocked khi thiếu alias.** Hợp lý với 009, 012, 013 vì TC đã yêu cầu tài khoản SSH. Với 008, 020 thì quá điều kiện của TC, xem R16. Ca dừng trước khi nhờ thao tác nên máy Edge không bị đổi.
+
+**Ba thay đổi ngoài review.** 015 bước 3 theo dõi 20 giây chặt hơn cũ, vẫn đối chiếu API và docker như TC. 009 bước 8 chờ lần chạy mới, vẫn trong 60 giây. `assertPageSettled` giống hệt `assertEdgeSettled` cũ.
+
+**`InstallationCheckpoints.confirmation`.** Tham số mới mặc định giữ nguyên giờ. TCINS gọi qua `await`, TCWALL gọi không tham số, nên hành vi không đổi. Kết luận này từ đọc code các nơi gọi.
+
+### Lỗi mới, không chặn gộp
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R12 | Thấp | Luồng | `EdgeOperator.kt:177`, `EdgeScenario.kt:269` | Tệp nhờ trả lại có hai câu ngược nhau. Dòng đầu cho phép chỉ ghi giờ kiểm lại khi máy đã ở trạng thái đầu, dòng sau yêu cầu `docker restart`. Người thao tác thấy PPE đang chạy sẽ làm theo dòng đầu, nhưng test chỉ chấp nhận lần chạy mới | Đã thử: PPE vẫn chạy lần cũ, chỉ ghi giờ. Sau 2 phút báo "máy Edge chưa về trạng thái đầu" dù dịch vụ đang chạy | Với PPE, ghi rõ phải chạy `docker restart` kể cả khi dịch vụ đang chạy, bỏ câu cho phép chỉ kiểm lại. Tệp chỉ để báo hủy thì ngược lại, không nêu lệnh khởi động lại |
+| R13 | Thấp | Logic | `EdgeOperator.kt:131`, `:170` | Độ lệch giờ chỉ được đưa vào `EdgeOperator` khi gọi `ask`. Ca 010 và 015 không gọi `ask`, nên giờ trong `PPE_RESTORED.confirmed` không được đổi. Đồng hồ Edge chậm hơn khoảng thời gian thao tác thì giờ đúng vẫn bị loại | Đã thử: Edge chậm 60 giây, tệp ghi ngay: không được nhận. Khi chạy thật là chờ hết 10 phút rồi báo chưa trả lại | 015 truyền độ lệch đã đo. 010 không cần đo thời gian, nên lúc trả lại chỉ cần có tệp với giờ hợp lệ rồi kiểm trạng thái |
+| R14 | Thấp | Luồng | `EdgeAlertTest.kt:115` | Ở 020, yêu cầu giả lập hết 10 phút không ai trả lời thì test nhờ bỏ giả lập và chờ thêm 10 phút, rồi ca Blocked thành Fail ở "Trả lại môi trường". 008 và các ca PPE trong cùng tình huống chỉ để tệp báo hủy và giữ Blocked. Bàn giao có nêu là chủ ý | Không có người trực khi chạy 020. Đã thử riêng phần kết quả: ca Blocked mà bước trả lại lỗi thì JUnit báo Fail | Ba ô đang dưới ngưỡng thì chỉ để tệp báo hủy như 008 |
+| R15 | Thấp | Luồng | `ServiceKeeper.kt:29`, `EdgeServiceTest.kt:345-347` | Farm Manager hoặc Pigpro bấm Restart mà không có tác dụng thì PPE vẫn là lần chạy cũ. Bước 7 của 010 chờ 60 giây rồi Blocked với lý do "cần đọc được ai_camera_ppe đang chạy qua API", dù API đọc được và dịch vụ đang chạy. Ca vẫn Fail nhờ bước 2 hoặc 3, nhưng quyền của Operator không được kiểm | Web nhận cú bấm của Pigpro nhưng không khởi động lại | Tách lý do: đang chờ lần chạy mới sau lần bấm trước. Hoặc cho gửi khi trạng thái đứng yên đủ 20 giây |
+| R16 | Thấp | Luồng | `EdgeScenario.kt:194-199`, `:209` | 008 và 020 bắt buộc có `SF_EDGE_SSH_ALIAS`, trong khi điều kiện của hai TC này không có tài khoản SSH. Hiện không có cách chạy khác | Khai đủ mọi khóa trừ alias: hai ca dừng ở bước 2 | 008 lấy mốc là lúc API Tổng quan đổi mã, vì đó chính là thứ dev giả lập. 020 dùng `ActionTime` của TCCPB sau khi gộp. Hoặc bổ sung SSH vào điều kiện của TC, xem mục Cần chốt |
+
+### Gộp nhánh
+
+- `SharedCameras.ID_KEYS` đã có `SF_EDGE_PPE_CAMERA_ID`.
+- Sau khi gộp TCCPB nên gộp `EdgeOperator` với `OperatorWatch`, `ClockOffset` với `ActionTime` theo cách bàn giao nêu. Không cần làm trước khi gộp.
+
+### Cần người dùng chốt
+
+| TC_ID | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| TCEDG_008, 020 | TC không có tài khoản SSH vào máy Edge, nhưng giờ dev ghi theo đồng hồ máy đó. Có bổ sung SSH vào điều kiện không | Bổ sung một dòng "tài khoản SSH đọc giờ máy Edge" như các ca 009, 012, 013. Alias này cũng đã cần cho 014, 015, 017 |
+
+Bốn câu còn lại (013 theo Q124, 017, 020) giữ như bàn giao.

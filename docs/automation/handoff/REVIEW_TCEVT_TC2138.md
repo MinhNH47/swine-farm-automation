@@ -1,4 +1,6 @@
 # Review TCEVT_TC2138
+Lượt 3: 3d1f2b7 (code b0c2e4d) · Ngày: 26/12/2026 · Kết luận: **Đạt**, còn R20 đến R22 mức Thấp, không chặn gộp. Xem [Lượt 3](#lượt-3)
+
 Lượt 2: 669cbae (code b4e1d03) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**, còn R13, R14. Xem [Lượt 2](#lượt-2)
 
 Lượt 1: adcffb7 (code 428fbeb, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
@@ -219,3 +221,102 @@ Không có câu mới ngoài mốc bắt đầu tính hạn đèn tắt, gộp v
 ### Việc tiếp theo
 
 Sửa R13, R14, kèm R15 đến R19 vì đều ngắn. Lượt 3 chỉ cần kiểm phần sửa này.
+
+## Lượt 3
+
+Commit: 3d1f2b7 (code b0c2e4d) · So với 0a8066d · Kết luận: **Đạt**
+
+R13 đến R19 và phần còn lại của R6 đã hết. Không còn lỗi Cao hoặc Trung bình. Ba mục mới R20, R21, R22 đều mức Thấp, không chặn gộp.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 21 lớp offline, `--rerun` | 115/115 Pass, 0 Skip. `LanguageMarkupTest.bothSolidIsReported` Pass ngay lần đầu |
+| Dry-run TCEVT kèm `manual` | 38 bài, 38 mã, không trùng |
+| Dry-run toàn dự án | 582 bài, 467 mã, không trùng |
+| `git diff --check` trên `0a8066d..3d1f2b7` | Đạt |
+| DisplayName, tag của 38 ca so với `tc/TCEVT.md` | Khớp 38/38 |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+Các ca cần web chạy trên bản clone tạm với trang giả ở 127.0.0.1 như lượt 2. Bản clone chỉ thay phần đăng nhập, lấy token, gửi MQTT, giờ chờ người thao tác. Riêng TCEVT_032 rút thời gian theo dõi sau khi rút dây từ 70 còn 12 giây. Không có request nào tới QA. Đã xóa bản clone, không còn tiến trình nào chạy.
+
+Làm hỏng 9 chỗ vừa sửa trên bản clone, 8 chỗ có bài offline Fail. Chỗ lọt là R22.
+
+### Kiểm R13 đến R19, R6
+
+| Mã | Kết quả | Cách kiểm |
+| --- | --- | --- |
+| R13 | Hết | 1 Resolved, 1 False Positive. Box đứng yên ở 50.0%: 013 Fail, "đang là 50.0%, cần 33.3%". Box đúng: Pass |
+| R14 | Hết | 1 Resolved, 2 False Positive, có `SF_TCEVT_TODAY_QUERY`. Box đứng yên ở 66.7%: 004 Fail, "cần 60.0%". Box đúng: Pass, kể cả khi hôm nay chưa đóng event nào |
+| R15 | Hết | Dashboard có dòng cũ "TCEVT loa den C …" dạng `button`: 033 Pass. Còn R20 |
+| R16 | Hết | Thông báo có nút Close, đóng xong đèn vẫn sáng: 033 Pass. Nút Close làm đèn tắt: Fail, "tắt trước đó 11 giây". Thêm nút "Turn off warning": Fail, nêu tên nút ở cả ba nơi |
+| R17 | Hết | Camera về sau 70 giây, tệp gửi sau 75 giây: 032 Blocked ở bước 6, nêu đúng lý do |
+| R18 | Hết | Loa phát 0,7 giây sau publish, khai độ trễ 1.2: 037 Pass. Dòng log ghi độ trễ có ở mỗi lượt báo |
+| R19 | Hết | Đổi sang UTC thì `onlyEventsOfTheVietnamDayAreCounted` Fail |
+| R6 | Hết phần code | `loa` thiếu phần mười giây ở một hoặc cả hai đầu đều không được nhận. Độ lệch cho phép vẫn chờ Q109 |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Tình huống sai | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R20 | Thấp, không chặn gộp | Logic | `pages/EventsPage.kt:568`–`570` | Nút mới có đủ mã event của lượt và giờ hoặc ngày thì lọt cả hai lớp: có mã nên không tính là nút mới, có giờ nên bị coi là dòng event | Lúc đèn sáng hiện nút "Turn off alarm TCEVT den 1 … 26/12/2026 21:14:30". Đã chạy `alarmControls`: danh sách rỗng | Nút có mã event của lượt vẫn xét chữ sau khi bỏ mã, dù có giờ. Đã thử: bắt được nút trên, dòng event mới không bị báo nhầm, 10 bài `EventMarkupTest` vẫn Pass |
+| R21 | Thấp, không chặn gộp | Logic | `events/EventsActionsTest.kt:71`, `77` | TCEVT_014 chỉ đọc API ở bước 8. Kết quả mong đợi là Resolved, trùng với Status đã lưu từ bước 2 | Web hiện "False Positive" rồi "Resolved" nhưng máy chủ không lưu bước 4, hoặc không lưu cả bước 4 và 6. Đã chạy: Pass cả hai | Sau bước 4 thêm `assertEventStatus(4, seed, FALSE_POSITIVE)`. Đã thử: không lưu thì Fail ở bước 4, lưu đúng thì Pass |
+| R22 | Thấp, không chặn gộp | Bài offline | `events/EventMarkupTest.kt:71`–`79` | `noticesAreClosedWithoutTouchingOtherControls` không phát hiện việc bấm nhầm nút khác trong cùng thông báo, vì nút View ở bài này bấm vào không có hậu quả | Bỏ phần lọc `closesNotice` trong `closeNotices`, bài vẫn Pass | Cho nút View cùng `onclick` xóa trang như nút Close nằm ngoài thông báo |
+
+### Nút tắt loa, đèn có kèm giờ hoặc ngày
+
+| Nút | `alarmControls` |
+| --- | --- |
+| Mới hiện, có giờ, không có mã event | Bắt được, vì là nút mới |
+| Mới hiện, có mã event, không có giờ | Bắt được, vì có từ khóa |
+| Mới hiện, có cả mã event và giờ | Lọt, R20 |
+| Có sẵn từ lúc đèn tắt, kèm ngày, ví dụ "Mute siren 25/12/2026" | Lọt. Chữ không phân biệt được với dòng event cũ, nên chấp nhận |
+| Có sẵn từ lúc đèn tắt, không có giờ | Bắt được |
+
+Mẫu giờ `hh:mm:ss` và ngày `dd/mm/yyyy` khớp dạng TC quy định cho dòng event ở TCDASH và TCEVT.
+
+### TCEVT_014
+
+| Bước | Expected | Code |
+| --- | --- | --- |
+| 2, 4, 6 | Status đổi | Đọc Status của dòng trên bảng, không đọc API |
+| 3 | Tick opacity 0.4, bấm không đổi, không có PATCH | Đủ |
+| 5 | X opacity 0.4, bấm không đổi | Đủ |
+| 7 | Không có mục trả về New | Tìm chữ "Reset" ở cột Actions và mục "Reset to New" ở menu chuột phải |
+| 8 | API 200, Resolved | Đủ, nhưng không cho biết bước 4 và 6 có được lưu |
+
+Code làm đúng chữ của TC, người chạy tay theo TC cũng không thấy lỗi này. Để mức Thấp vì hai phần của tình huống đã có ca khác kiểm: 013 đọc API sau khi bấm tick và X ở bảng, 029 kiểm Resolved, False Positive, Resolved ở trang chi tiết bằng tab thứ hai và API. Trường hợp còn hở chỉ là bấm ở bảng trên event đã đóng mà không lưu. Chỉ bước 6 không lưu thì ca đã Fail đúng ở bước 8.
+
+### Thay đổi ngoài danh sách
+
+| Chỗ sửa | Kết quả |
+| --- | --- |
+| 016 bước 7 | Đúng TC. 1 Resolved, 2 False Positive, box đúng: Pass. Box đứng yên: Fail. Tỷ lệ đầu và cuối trùng nhau thì Blocked như thiết kế |
+| 029 bước 5, 7 | Kiểm thêm dòng ở tab 1 sau bước 5, thuộc phần "danh sách và box ở tab khác cập nhật không cần F5" của kịch bản. Box đúng: Pass. Box đứng yên: Fail. Hạn 5 giây nay tính từ lúc bấm Resolve ở bước 6, chặt hơn mốc chuyển tab ở bước 7 nhưng cùng cách tính với 013 và 004 |
+| 003 bước 7 | Blocked khi mọi event hôm nay đều khớp bộ lọc. Đúng, vì lúc đó box theo ngày và theo bộ lọc ra cùng số. Đọc code, chưa chạy trên trang giả |
+| 032 bước 1 | Đúng Expected "Camera test mất kết nối". API vẫn báo Online: Fail ở bước 1, vẫn yêu cầu cắm lại dây |
+| `SF_TCEVT_SIREN_DELAY_SECONDS` | Chỉ đổi giờ publish event 2, không đổi điều kiện Pass. Khai sai dạng hoặc ngoài 0 đến 5 thì Blocked. Không khai thì giữ cách cũ |
+
+Expected không bị nới ở ca nào. So với 0a8066d, thân ca chỉ đổi ở 003, 004, 013, 016, 029, 032, 033, 037. DisplayName và tag giữ nguyên. Commit đúng quy định, không có URL, mật khẩu.
+
+### Gộp với `integration/automation`
+
+`integration/automation` nay ở `4356d5c`, đã có TCDASH. Gộp thử với 3d1f2b7: xung đột ở `PLAYBOOK.md` và `TONG_HOP_AUTOMATION.md`, giữ cả hai phần. File code không xung đột. Bản gộp thử biên dịch đạt, 28 bài offline của TCEVT và 30 bài của TCDASH Pass. PB-105 đến PB-109 không trùng mã.
+
+Nhánh `sua/tccam-tc2138` (fbd106b), `sua/tccpb-tc2138` (f3958da), `sua/tcuser-tc2138` (cbdde69) cũng chỉ xung đột ở hai file tài liệu đó, chưa biên dịch bản gộp.
+
+### Cần xem trên web
+
+Như lượt 2: dòng Live ở Dashboard là `a` hay `button`, có thông báo nổi khi event tới không, Dashboard có lúc nào yên API 1 giây không.
+
+### Câu hỏi
+
+| TC_ID | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| TCEVT_014 | Bước 8 chỉ đọc API một lần ở cuối, nên không biết lần đổi sang False Positive có được lưu | Thêm vào bước 4: gửi request ở Data input, API trả status False Positive |
+
+### Việc tiếp theo
+
+Gộp được. R20, R21, R22 mỗi mục sửa một hai dòng, nên làm cùng lượt sửa TCEVT kế tiếp, trước lần chạy web đầu tiên của 014 và 033.

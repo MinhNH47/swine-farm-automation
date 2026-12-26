@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+26/12/2026 · TCCPB theo Testcases 21:38 ngày 25/12 trên `sua/tccpb-tc2138` từ `6f9678d`, code `044410e`, `3b872c8`, `32badfc`, `6d172f9`, còn 16 ca. Gỡ 012, 013 cũ (điện thoại), sửa 006 (không còn tải clip), viết mới 012 (ghi hình liên tục, không ai bật tắt được), 013 (hạn lưu), 014 (tự ghi lại), 015 (tệp hỏng, hết hạn), 016 (giờ trên video). 013–016 gắn `manual`. Build, 84 bài offline, dry-run 16 mã TCCPB và 555 bài toàn dự án (471 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 012–015 đổi dữ liệu hoặc môi trường nên cần hỏi trước lần chạy đầu. Xem [TCCPB_TC2138](handoff/TCCPB_TC2138.md).
+
 25/12/2026 · Cập nhật code theo bản Testcases 21:38 (557 TC), tag trước khi sửa `truoc-cap-nhat-tc-2512`. Đã gộp vào `integration/automation`: TCCOMPAT 8 ca (`19e9628`, review Đạt `d827e95`), TCSEC 4 ca (`37b3bd6`, review Đạt lượt 3) và phần dùng chung [NEN_CHUNG](handoff/NEN_CHUNG_TC2138.md) (`a414db7`, review Đạt `f49fd3a`). Tổng 20 module, 477 TC_ID. Build, 70 bài offline, dry-run 542 bài (472 ca có TC_ID) và secretScan đạt, chưa chạy web. Tiếp theo: TCNAV, TCEVT.
 
 25/12/2026 · Phần dùng chung theo Testcases 21:38 trên `fix/nen-chung-tc2138`, code `a414db7`: rửa xe 1 kết quả chung cho mỗi lượt, payload event chỉ nhận 4 mức, bỏ box "New Events" ở `EventsPage`. TCUXUI_026 đo box "False Positive Rate". Dry-run 542 bài, 472 mã, offline 70/70. Chưa chạy web, chờ review. Việc để lại cho module ở [NEN_CHUNG_TC2138](handoff/NEN_CHUNG_TC2138.md).
@@ -49,7 +51,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 - TCDASH_001–036 có test trên nhánh tcdash (baseline TCNAV 56b5a14). Compile đạt. Lượt code cuối lúc 15:01–15:03 ngày 03/12/2026 có 0 Pass, 6 Fail, 0 Skip và 30 Blocked. Kiểm riêng 024 lúc 14:57–14:58 chỉ còn lệch thứ tự nhóm. Secret scan đạt. Tiến độ đối chiếu độc lập và điều kiện fixture ở handoff/TCDASH_001_036.md và báo cáo review.
 - TCLANG có 24 test trên Testcases dòng 126–149, chia ba nhóm chạy độc lập. Cần fixture MQTT cho 002, 013–016 và camera tên pha Việt/Anh cho 018. Bản sửa 08/12 duyệt 12 trang và các tab ứng dụng trong 019–020. Phần kiểm bằng mắt vẫn theo sheet.
-- TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
+- TCCPB có 16 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCCPB_TC2138](handoff/TCCPB_TC2138.md). Trạng thái cũ của bản 13 ca: TCCPB_001–013 đã tích hợp từ `tccpb`, theo Testcases dòng 236–248 ngày 08/12/2026. Các profile chạy có desktop, Android Chromium và iOS WebKit. [Bàn giao TCCPB](handoff/TCCPB_001_013.md)
 
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
 - TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
@@ -105,7 +107,7 @@ Smoke bản gộp 22:34:47–22:35:25 GMT+7 ngày 03/12/2026 có 6 Pass và 2 Fa
 - Thư viện ghim (`gradle/libs.versions.toml`): Kotlin 2.3.21, Playwright 1.60.0, JUnit 6.1.0, HiveMQ 1.4.2, Gson 2.14.0, Allure Java 2.35.2, Allure report 2.46.2 (plugin 4.3.1), slf4j 2.0.18, logback 1.5.34. JDK 25.
 - Lệnh hay dùng:
   - Cả module: `gradlew.bat :tests:test -PincludeTags=TCUXUI` hoặc `gradlew.bat :tests:test -PincludeTags=TCNAV`.
-  - Camera Playback: `gradlew.bat :tests:test -PincludeTags=TCCPB` hoặc `gradlew.bat :tests:test --tests "com.nextrobotics.swinefarm.tests.playback.*"`.
+  - Camera Playback: `gradlew.bat :tests:test -PincludeTags=TCCPB` (không gồm 013–016 vì gắn `manual`) hoặc `gradlew.bat :tests:test --tests "com.nextrobotics.swinefarm.tests.playback.*"`.
   - 1 TC: `gradlew.bat :tests:test --tests "*LayoutUxUiTest.TCUXUI_002" -PSF_HEADLESS=false`
   - Chạy lại khi code không đổi: thêm `--rerun`
   - Report: `gradlew.bat :tests:allureReport` → `tests/build/reports/allure-report/allureReport/index.html`
@@ -202,6 +204,8 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `LanguageMobileTest`, `NavBarPage.tapLanguage`, `tapLogout`, `scrollToAccountCard`, `isAccountCardInViewport`, `LayoutPage.isMobileMenuVisible`, `visibleControlTextFits`, `visibleHeadingFits`, `filterAndActionLayoutFits`, `EventBellPage.fitsHorizontally`, `DashboardPage.metricLabelsClearOfValues` (xóa 25/12/2026) | — | Sheet bỏ 4 ca mobile của TCLANG. Bản cũ: `git show 1486aaa:<đường dẫn file>` |
 | Tham số `touch` của `EventBellPage.open`, `toggle`, `LayoutPage.clickBell`, `LoginPage.switchLanguage`, `allowWrapping` của `NavBarPage.menuItemsClipped` (xóa 25/12/2026) | — | Chỉ ca mobile đã xóa của TCLANG dùng. Bản cũ: `git show 1fc7de4:<đường dẫn file>` |
 | `EventsPage.NEW_EVENTS`, `VehiclePassSupport.MISSED_SIDE`, `MISSED_BACK` (xóa 25/12/2026) | — | Web không còn box "New Events". Rửa xe chấm 1 kết quả chung, dùng `NOT_WASHED` |
+| `PlaybackMobileTest`, `CameraPlaybackPage.tapToday`, `selectWorkspaceDay`, `todayStyle`, `todaySelected`, `horizontallyFits`, tham số `touch` của `clickSlot`, `clickControl`, tham số `mobile` của `PlaybackTestSupport.login`, `pauseAndObserve` (xóa 26/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCCPB. Bản cũ: `git show 6f9678d:<đường dẫn file>` |
+| `CameraPlaybackPage.inspectDownloadedClip`, `Clip` (xóa 26/12/2026) | — | TCCPB_006 không còn bước tải clip, khung phát không có nút tải xuống |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

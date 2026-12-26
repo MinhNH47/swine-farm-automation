@@ -253,3 +253,11 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 ## Phần dùng chung · 25/12/2026
 
 - [PB-098] TC chỉ cần một box bất kỳ thì chọn box có nhãn chốt trong TC, không chọn nhãn còn chờ dev. Khi web bỏ một nhãn, tìm nhãn đó ở mọi module, vì ca thuộc nhóm Không đổi vẫn có thể đang dùng. Phạm vi EventsPage, TCUXUI_026. Phát hiện khi bỏ box "New Events" ngày 25/12/2026, chưa chạy trên web.
+
+## TCCPB · 26/12/2026
+
+- [PB-120] Chờ lâu trong lúc máy chủ có thể đang khởi động lại thì dùng `PlaybackOperatorSupport.poll`, tự dừng ở hạn. `BasePage.waitUntil` hết giờ sẽ gọi `ServerCheck` và báo mất kết nối, làm ca dừng trước khi kiểm được web có mở lại không. Phạm vi TCCPB_014, dùng được cho ca khởi động lại máy Edge. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-121] Gửi cặp request bật, tắt để kiểm API từ chối thì gửi chiều không gây hại trước (bật), dừng ở request đầu tiên không bị từ chối đúng mã, và chỉ gửi lệnh trả lại khi chiều gây hại có thể đã được nhận. Lấy đủ token và kiểm đủ khóa trước request đầu tiên, xem thêm PB-116. Phạm vi TCCPB_012. Viết ngày 26/12/2026, chưa chạy web.
+- [PB-122] Bước trả lại môi trường do người làm thì chạy trong thân ca bằng `runThenRestore`, không đặt vào `onTeardown`. Teardown gom bằng `assertAll` nên thiếu xác nhận sẽ thành Fail thay vì Blocked. Lỗi thật của các bước trước vẫn được báo trước. Phạm vi TCCPB_013, 015. Đọc từ code ngày 26/12/2026.
+- [PB-123] Tìm điều khiển theo chữ trên trang (ghi hình, tải xuống) thì viết bài offline cho từng cách dựng nhãn. Bài offline ngày 26/12/2026 đã chỉ ra hàm bỏ sót nhãn nằm ở thẻ cha, nút chỉ có `title`, và nhận nhầm tên lựa chọn trong `select` là nhãn của ô. Ô của Dòng thời gian có chữ "Recorded" nên phải loại theo dạng khung giờ. Dùng `RecordingControlsPage`. Phạm vi TCCPB_012.
+- [PB-124] Truyền số vào `evaluate` của Playwright Java thì đổi `Long` sang `Double` hoặc `Int`. `Long` báo "Unsupported type of argument" lúc chạy, compile không thấy. Cần tệp video cho bài offline thì quay canvas bằng `MediaRecorder` ngay trong trang, không chép tệp vào repo. Gặp ở `CameraPlaybackPage.opensVideoFile` ngày 26/12/2026.

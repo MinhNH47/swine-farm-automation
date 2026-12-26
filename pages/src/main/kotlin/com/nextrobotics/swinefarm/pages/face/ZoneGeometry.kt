@@ -6,6 +6,8 @@ import kotlin.math.min
 /** CSS px cho ảnh và phần tử, % cho miền được lưu. */
 data class Zone(val x: Double, val y: Double, val w: Double, val h: Double) {
     val values get() = listOf(x, y, w, h)
+    /** Vùng theo % phủ cả khung hình: camera chưa vẽ vùng riêng. */
+    val isFullFrame get() = x <= 0.5 && y <= 0.5 && w >= 99.0 && h >= 99.0
     val center get() = Point(x + w / 2, y + h / 2)
     val corner get() = Point(x + w, y + h)
     val grips get() = listOf(x, center.x, x + w).flatMap { u ->

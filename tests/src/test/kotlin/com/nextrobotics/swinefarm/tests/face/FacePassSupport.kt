@@ -1,5 +1,11 @@
 package com.nextrobotics.swinefarm.tests.face
 
+import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.api.client.EventApiClient
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,13 +43,47 @@ abstract class FacePassSupport : FaceTestSupport() {
         chooseCamera(camera)
         val running = isRunning(camera, 1)
         keepPipeline(camera, running)
-        if (!running) {
-            assertTrue(face.waitUntil { verification.button(Button.START)?.enabled == true }, "Bước 1: Start Pipeline bấm được")
-            issueStart { verification.press(Button.START) }
-            assertTrue(face.waitUntil(startLimit()) { isRunning(camera, 1) }, "Bước 1: pipeline chạy")
-        }
+        if (!running) startPipeline(camera, 1)
         return camera
     }
+
+    /** Bật pipeline của camera đang chọn; test đã đăng ký trả lại bằng [keepPipeline] trước đó. */
+    protected fun startPipeline(camera: FaceCamera, step: Int) {
+        assertTrue(face.waitUntil { verification.button(Button.START)?.enabled == true }, "Bước $step: Start Pipeline bấm được")
+        issueStart { verification.press(Button.START) }
+        assertTrue(face.waitUntil(startLimit()) { isRunning(camera, step) }, "Bước $step: pipeline chạy")
+    }
+
+    protected fun recentScreen() = Screen("Danh sách nhận dạng gần đây") { verification.recentRows().map { passKey(it.name, it.time, it.badge) } }
+
+    /** Access Log mở ở tab thứ hai trước khi có lượt, để thấy lượt của [camera] ở cả 2 màn hình cùng lúc. */
+    protected fun secondTabLog(camera: FaceCamera): Screen {
+        val tab = openNewTab()
+        switchToTab(0)
+        val access = FaceAccessPage(tab)
+        val log = FaceLogPage(tab)
+        access.navigate(FaceAccessPage.PATH)
+        assertTrue(access.waitForTitle(FaceAccessPage.TITLE_EN, OPEN_LIMIT), "Bước 1: trang mở ở tab thứ hai")
+        openLog(1, log, access)
+        return logScreen(camera, log)
+    }
+
+    protected fun logScreen(camera: FaceCamera, log: FaceLogPage = accessLog) = Screen("Access Log") { logRows(camera, page = log).map(::passKey) }
+
+    /** Người A đeo khẩu trang, người chưa đăng ký: nhãn [result], không ghi tên hồ sơ nào. */
+    protected fun assertNobodyPass(pass: Arrival, result: String, step: Int) {
+        assertEquals(result, pass.key.last(), "Bước $step: nhãn của lượt")
+        assertNobody(pass.key.first(), step, "lượt $result")
+    }
+
+    protected fun assertPersonPass(pass: Arrival, name: String, result: String, step: Int) =
+        assertSame(listOf(name, result), listOf(pass.key.first(), pass.key.last()), "Bước $step: tên hồ sơ, nhãn $result")
+
+    /** Các event mới nhất của [camera] trên API. */
+    protected fun eventsOf(camera: FaceCamera, step: Int): List<JsonObject> =
+        rowsOf(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events").filter { EventResponseSpec.camera(it) == camera.code }
+
+    protected fun eventClock(event: JsonObject): String = EventResponseSpec.time(event)?.let(TimeText::vietnamLines)?.last().orEmpty()
 
     /** Nhờ người thao tác theo [instruction], gọi [observe] liên tục tới khi có tệp xác nhận; trả về mốc người bước vào. */
     protected fun awaitPerson(step: Int, label: String, instruction: String, observe: () -> Unit): Instant {
@@ -80,6 +120,9 @@ abstract class FacePassSupport : FaceTestSupport() {
 
     protected companion object {
         const val LIVE_LIMIT = 5_000L
+        const val MEDIUM = "Medium"
+        const val CRITICAL = "Critical"
+        private const val EVENT_LIMIT = 50
         private const val REPEAT_WINDOW = 5_000L
         private val OBSERVE_EVERY: Duration = Duration.ofMillis(200)
         private val WAIT_FOR_PERSON: Duration = Duration.ofMinutes(10)

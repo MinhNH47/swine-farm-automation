@@ -27,6 +27,15 @@ internal object FaceZones {
             ?: blockedAt(step, "thiếu đường dẫn hoặc đơn vị vùng hợp lệ trong GET face-roi"))
     }
 
+    /** Như [read], trả null khi response không có cả bốn trường của vùng: camera chưa lưu vùng nào. */
+    fun readIfSaved(camera: String, token: String, step: Int): Zone? {
+        val paths = fields(step).map { "." + it.removePrefix(".") }
+        val result = CameraApiClient(token).use { it.faceRoi(camera) }
+        assertEquals(200, result.status, "Bước $step: GET face-roi trả 200")
+        if (paths.none(FaceRoiSpec.numbers(result)::containsKey)) return null
+        return Zone.from(FaceRoiSpec.percentages(result, fields(step), scale(step)) ?: blockedAt(step, "GET face-roi trả vùng thiếu trường hoặc sai đơn vị"))
+    }
+
     /** Request lưu [target] cho đúng [camera]; mẫu không khớp vùng đích thì Blocked, không gửi. */
     fun saveCall(camera: String, target: Zone, step: Int): ApiCall {
         val unit = scale(step)

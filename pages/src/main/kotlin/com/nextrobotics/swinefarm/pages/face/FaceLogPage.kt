@@ -4,70 +4,44 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
-import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage
 import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.RowCount
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.regex.Pattern
 
-/** Tab Access Log: thanh lọc, bảng lượt ra vào và hộp ảnh bằng chứng. */
+/** Tab Access Log: tab con, bảng lượt ra vào và hộp ảnh bằng chứng. */
 class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
-    data class EvidenceBox(val centered: Boolean, val titleBold: Boolean, val path: String, val pathStyle: CellStyle, val iconColors: List<CssColor.Rgba>)
+    /** [buttons] là số nút và liên kết đang hiện trong hộp. */
+    data class EvidenceBox(
+        val centered: Boolean, val titleBold: Boolean, val path: String, val pathStyle: CellStyle, val closeColor: CssColor.Rgba?, val buttons: Int,
+    )
 
     override val evidenceColumn = EVIDENCE
 
-    // ── Thanh lọc ─────────────────────────────────────────────────────────────
+    // ── Phía trên bảng ────────────────────────────────────────────────────────
 
     fun subTabs(): List<Pair<String, Paint>> = subTabButtons().all().map { it.innerText().trim() to paintOf(it) }
 
     fun hasTabNamed(name: String): Boolean = content().button(Pattern.compile(name, Pattern.CASE_INSENSITIVE)).first().isVisible
 
-    fun searchPlaceholder(): String? = search().getAttribute("placeholder")
-
-    fun searchHasIcon(): Boolean = hasSearchIcon(search())
-
-    fun searchText(): String = search().inputValue()
+    fun hasSearch(): Boolean = search().isVisible
 
     fun search(text: String) = search().fill(text)
-
-    /** Ô tìm rộng hơn tổng các bộ lọc và nút cùng hàng. */
-    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter(), exportButton())
-
-    fun funnelColor(): CssColor.Rgba? =
-        content().locator("svg.lucide-funnel:visible, svg.lucide-filter:visible").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
-
-    fun statusOptions(): List<String> = optionTexts(statusFilter())
-
-    fun selectedStatus(): String = shownValue(statusFilter())
-
-    fun selectStatus(label: String) {
-        statusFilter().selectOption(SelectOption().setLabel(label))
-    }
-
-    /** Ngày đang lọc; null khi không có ô lọc ngày hoặc ô chưa có ngày. */
-    fun date(): LocalDate? {
-        val input = dateFilter()
-        if (!input.isVisible) return null
-        val text = input.inputValue().trim()
-        return listOf(DateTimeFormatter.ISO_LOCAL_DATE, VN_DATE).firstNotNullOfOrNull { runCatching { LocalDate.parse(text, it) }.getOrNull() }
-    }
-
-    fun chooseDate(date: LocalDate) {
-        typeDate(dateFilter(), VN_DATE.format(date))
-        dateFilter().press("Enter")
-    }
 
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
     fun timeHeaderHasIcon(): Boolean =
         table().getByRole(AriaRole.COLUMNHEADER).filter(having("svg[class*='lucide-clock']")).first().innerText().trim() == TIME
 
-    fun style(row: Row, column: String): CellStyle? = cellStyle(cell(row, column).getByText(row.first(column), Locator.GetByTextOptions().setExact(true)).first())
+    /** Kiểu chữ của từng dòng chữ trong ô. */
+    fun styles(row: Row, column: String): List<CellStyle?> =
+        row.lines(column).map { line -> cellStyle(cell(row, column).getByText(line, Locator.GetByTextOptions().setExact(true)).first()) }
 
     /** Độ dày viền và bo góc của nhãn trạng thái. */
     fun statusLabelIsOutlined(row: Row): Boolean = isOutlined(cell(row, STATUS).getByText(exactly(row.first(STATUS))).first())
@@ -98,7 +72,8 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         return EvidenceBox(
             centered, (title.evaluate("e => Number(getComputedStyle(e).fontWeight)") as Number).toInt() >= 600,
             path.innerText().trim(), CellStyle(colorOf(path, "color"), isMonospace(path)),
-            listOf("svg.lucide-download", "svg.lucide-x").map { colorOf(viewer().locator(it).first(), "color") },
+            viewer().locator("svg.lucide-x").first().takeIf { it.isVisible }?.let { colorOf(it, "color") },
+            viewer().locator("button:visible, a[href]:visible, a[download]:visible").count(),
         )
     }
 
@@ -110,10 +85,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         .filter(visible())
 
     private fun search(): Locator = content().locator("input[type=text]:visible, input[type=search]:visible").first()
-
-    private fun statusFilter(): Locator = content().locator("select:visible").filter(Locator.FilterOptions().setHasText("Approved")).first()
-
-    private fun dateFilter(): Locator = content().locator("input[type=date]:visible, input[placeholder*='dd/mm' i]:visible").first()
 
     private fun footer(): Locator = content().getByText(COUNT).filter(visible()).last()
 
@@ -127,12 +98,25 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         const val REASON = "REASON"
         const val EVIDENCE = "EVIDENCE"
         val COLUMNS = listOf(TIME, PERSON, ROLE, GATE, CAMERA, STATUS, REASON, EVIDENCE)
-        const val ALL = "All"
         const val PHOTO = "Photo"
-        const val PLACEHOLDER = "Search person, gate, camera…"
-        private val VN_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        const val PAGE_SIZE = 50
         private val COUNT = Pattern.compile("^\\s*Showing\\s+[\\d,]+\\s+of\\s+[\\d,]+\\s+records\\s*$")
         private val ROW_BADGE = Pattern.compile("^\\s*\\d[\\d,.]*\\s+(entries|entry|records|rows)\\s*$", Pattern.CASE_INSENSITIVE)
         private val FILE_PATH = Pattern.compile("^\\s*\\S+/\\S+\\.jpe?g\\s*$", Pattern.CASE_INSENSITIVE)
+        private val CLOCK = Regex("""\d{2}:\d{2}:\d{2}""")
+        private val DATE = Regex("""\d{2}/\d{2}/\d{4}""")
+        private val MOMENT = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
+
+        /** Ngày và giờ của lượt; null khi ô TIME không ghi đúng một ngày dd/mm/yyyy và một giờ hh:mm:ss. */
+        fun moment(row: Row): LocalDateTime? {
+            val parts = row.text(TIME).split(' ').filter(String::isNotEmpty)
+            if (parts.size != 2) return null
+            val date = parts.singleOrNull(DATE::matches) ?: return null
+            val clock = parts.singleOrNull(CLOCK::matches) ?: return null
+            return runCatching { LocalDateTime.parse("$date $clock", MOMENT) }.getOrNull()
+        }
+
+        /** Phần giờ của lượt, để ghép với màn hình chỉ ghi giờ. */
+        fun clock(row: Row): String = CLOCK.find(row.text(TIME))?.value.orEmpty()
     }
 }

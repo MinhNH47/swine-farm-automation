@@ -38,9 +38,6 @@ abstract class FaceRecordSupport : FaceTestSupport() {
     protected val batch = FaceBatchPage()
     protected val profiles = FaceProfilesPage()
 
-    /** <mã chạy> của Testcases: thời điểm bắt đầu TC, khác nhau giữa các TC của một lượt chạy. */
-    protected val code: String = LocalDateTime.now(TimeText.VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-
     private var captures = 0
 
     /** Dữ liệu nhập ở form thủ công; null là để trống. */
@@ -282,7 +279,6 @@ abstract class FaceRecordSupport : FaceTestSupport() {
         const val ERROR_CELL = 9
         const val SAVE_LIMIT = 10_000L
         const val REGISTER_COLOR = "#00A63E"
-        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
         val UPDATED: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
         private const val FIXTURE_PREFIX = "TC"
         private const val DEPARTMENT = "Phòng QA"

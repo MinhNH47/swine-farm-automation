@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+27/12/2026 · TCVEH theo Testcases 21:38 trên `fix/tcveh-tc25` từ `14eb3e2`, đã gộp `integration/automation` `ba17d1e` ở `a6438a9`, code `b1caa1b`, `7c91245`, `fca6ded`, `fe696bc`, `3d383cd`, `4604967`, `52efb60`, `6302145`, có 61/62 ca (054 chờ BA). Sửa 003, 013–018, 020, 028, viết mới 059–062. Bốn commit đầu cập nhật 001–058 theo sheet 25/12: thay 029, 048, 049, 051, 052, viết mới 053, 055–058. Build, 195/195 bài offline, dry-run 61 mã TCVEH (2 ca `manual`) và 679 bài toàn dự án (484 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 059 còn bước 4, 6 vì chưa biết mở lượt xe ở màn nào thì đèn tắt. Ca có lượt xe cần dev phát, 059, 060 bật loa và đèn thật, 045 gửi một lệnh xóa: hỏi trước lần chạy đầu. TCDASH_040 làm tiếp sau khi nhánh này được gộp. Xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md).
+
 27/12/2026 · Gộp TCROLE theo Testcases 21:38 (`27cb3d9`, review Đạt lượt 1 `775a690`) vào `integration/automation` tại `81dcb9f`. Build, 187/187 bài offline, dry-run 664 bài (477 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R1–R4 mức Thấp, sửa trước lần chạy web đầu của TCROLE_005–011, TCUSER_026–029. TCROLE_008 chờ Q55 mới chạy web.
 
 26/12/2026 · TCROLE theo Testcases 21:38 trên `sua/tcrole-tc2138` từ `cbdde69`, đã gộp `integration/automation` `e03a20d` ở `ad1a248`, code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`, đủ 13 ca. Gỡ 014, 015 cũ, sửa 002, 005–008, 010, 011, 013, đổi tiêu đề 003, viết mới 004, 009. Phần quyền nay dùng chung một bộ: `PermissionMatrix` (11 chức năng) và `PermissionEditor` ở `tests/support`, bỏ bộ 6 quyền cũ. `requireDefaultOperator` cần khóa `SF_TCUSER_API_PERMISSIONS`, nên các ca kiểm quyền Operator của TCFACE, TCFMON, TCFPZ, TCVEH, TCPPE Blocked khi chưa khai. Build, 187/187 bài offline, dry-run 13 mã TCROLE và 664 bài toàn dự án (477 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 004, 009 tạo tài khoản, 005–011 đổi quyền cả nhóm, 002 và 004 gửi lệnh xóa: cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCROLE_TC2138](handoff/TCROLE_TC2138.md).
@@ -80,7 +82,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCUSER có 29 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md). Bản đợt 1 theo sheet cũ có 15/31 ca, tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. [Bàn giao đợt 1](handoff/TCUSER_001_031.md)
 
-- TCVEH có code 52/52 ca, tích hợp ngày 23/12/2026. Compile, dry-run và secretScan đạt, chưa chạy ca nào trên web. Chờ dev cung cấp khu vực, request, chữ EN/VI và phát lượt xe cho đợt 4. [Bàn giao TCVEH](handoff/TCVEH_001_052.md)
+- TCVEH có code 61/62 ca theo Testcases 21:38 ngày 25/12/2026 trên `fix/tcveh-tc25`, chờ review, xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md). Bản 52 ca theo sheet cũ đã tích hợp ngày 23/12/2026, chưa chạy ca nào trên web. [Bàn giao cũ](handoff/TCVEH_001_052.md)
 
 ### Phạm vi bản tích hợp
 
@@ -230,6 +232,8 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `RoleScreenTest.TCROLE_014`, `TCROLE_015` (xóa 26/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCROLE. Bản cũ: `git show cbdde69:<đường dẫn file>` |
 | `DefaultPermissions`, `PermissionGroupSpec.groups`, `KEYS`, `USER_MANAGEMENT_*`, `BlockerTest.permissionGroups`, `AccessTestSupport.OPERATOR_DEFAULTS`, `Permission`, `Change.savedAt`, `APPLY_LIMIT` của `RolePermissionSupport` (xóa 26/12/2026) | — | Bộ 6 quyền cũ. Dùng `PermissionMatrix`, `PermissionEditor`, `BlockerTest.permissionMatrices` |
 | `RoleTestSupport.assertAddLocked` (xóa 26/12/2026) | — | Nút tải chậm cũng tính là khóa. Dùng `assertAddCameraLocked`, `assertAddCameraOpensNothing` |
+| `VehicleMobileTest`, `VehicleLogPage.exportIsRightOfTitle`, phần Export và tải bằng chứng của `VehicleLogTest`, `RegisteredVehiclesPage.Filter`, `filterOptions`, `selectFilter`, cột `POLICY`, `EditField.NOTE`, `VehicleRegistrationPage.Field.POLICY`, `VehicleWhitelistSpec.accessPolicy`, `VehicleZoneDialog.Type.ALGORITHM` (xóa 27/12/2026) | — | Testcases bỏ ca điện thoại, Export, chính sách ra vào của TCVEH, vùng thuật toán tách thành 3 loại vùng. Bản cũ: `git show ba17d1e:<đường dẫn file>` |
+| Khóa `SF_TCVEH_EMPTY_ENV`, `SF_TCVEH_CSV_POLICIES`, `SF_TCVEH_API_EVIDENCE`, `SF_TCVEH_API_LIST_EXPORT`, `SF_TCVEH_API_LOG_EXPORT`, `SF_TCVEH_EN_NO_VEHICLE_ZONE`, `SF_TCVEH_EN_GATE_POLICY`, `SF_TCVEH_EN_LOG_FILTERS`, `SF_TCVEH_EN_MANUAL_PLATE`, `SF_TCVEH_EN_POLICIES`, `SF_TCVEH_EN_ZONE_DIALOG`, `SF_TCVEH_EN_ZONE_LEGEND` (xóa 27/12/2026) | — | Không ca TCVEH nào còn đọc |
 | `EventResponseSpec.Summary`, `summary` (xóa 26/12/2026) | — | Tên trường box đã đổi theo ngày. Dùng `integers` với `SF_TCEVT_SUMMARY_FIELDS` và `falsePositiveRate` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |

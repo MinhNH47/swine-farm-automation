@@ -17,7 +17,7 @@ Nhánh `fix/tc25-ins-dash-cpb-veh` · code `b5bff04`, `1a8306e`, `6b95724` · re
 |TCCPB|010|Ngày còn hạn cùng tháng hiện tại là hợp lệ|
 |TCVEH|017, 020|4 box ở AI Events không tăng vì lượt đạt|
 |TCVEH|002, 018|"Unknown Plates" đếm biển không đọc được, không đếm biển chưa đăng ký|
-|TCVEH|029|Chưa sửa. Code còn là kịch bản Export đã bỏ, Testcases nay là lượt xe biển mờ|
+|TCVEH|029|Đã viết lại theo kịch bản lượt xe biển mờ trên `fix/tcveh-tc25`, chờ review|
 
 ## Camera Wall trên `fix/tcwall-complete23` · 23/12/2026
 
@@ -93,7 +93,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–029` | 29 | [Theo Testcases 21:38 ngày 25/12](handoff/TCUSER_TC2138.md) đã gộp vào `integration/automation`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, dry-run 29 mã (4 ca `manual`). Review lượt 1 `b6345b4` Cần sửa, đã sửa ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`, [review Đạt lượt 2](handoff/REVIEW_TCUSER_TC2138.md) `4ccc8b7`, chưa chạy web. Bản 15 ca trước đó: [bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Bản 15 ca: có. Bản 29 ca: chưa |
-| TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |
+| TCVEH · Vehicle Access Control | `TCVEH_001–053, 055–062` | 61 | [Theo Testcases 21:38 ngày 25/12](handoff/TCVEH_TC2138.md) trên `fix/tcveh-tc25`, code `b1caa1b`, `7c91245`, `fca6ded`, `fe696bc`, `3d383cd`, `4604967`, `52efb60`, `6302145`, dry-run 61 mã (2 ca `manual`), 054 chờ BA, chờ review, chưa chạy trên web. Bản 001–052 cũ `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07` đã tích hợp | Chưa |
 | TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · code `7232c08` · [review](handoff/REVIEW_TCFACE_001_046.md) Đạt lượt 6 `fc42190` cho `c7db0a6`, còn R29, R33 mức Thấp xem lại ở lần chạy 033 đầu tiên. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Có |
 | TCFPZ · Face placement zone | `TCFPZ_001–012` | 12 | `tcfpz` nền 84e26f6 · [Bàn giao](handoff/TCFPZ_001_012.md) · 3 partial, 3/3 offline, dry-run 12/417, secretScan đạt, code `76d1262`, review `23c5f8c` Đạt offline. QA 24/12/2026 12:25 ICT · 0 Pass, 0 Fail, 12 Blocked. Camera FaceID riêng nhưng pipeline chung 9 camera, thiếu người thử và hợp đồng ghi | Có |
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | `tcfmon` nền 1ffaa52 · [Bàn giao](handoff/TCFMON_001_025.md) · 16 partial, 4/4 offline, dry-run 25 mã trên 29 bài package, 446 toàn bộ. QA chưa chạy. Code 6d5f3f1 đã sửa R1–R4, [review vòng 2](handoff/REVIEW_TCFMON_001_025.md) 06fbf05 Đạt offline, secretScan đạt | Có |

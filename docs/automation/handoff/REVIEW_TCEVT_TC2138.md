@@ -1,5 +1,7 @@
 # Review TCEVT_TC2138
-Commit: adcffb7 (code 428fbeb, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
+Lượt 2: 669cbae (code b4e1d03) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**, còn R13, R14. Xem [Lượt 2](#lượt-2)
+
+Lượt 1: adcffb7 (code 428fbeb, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
 Đọc diff và `tc/TCEVT.md` trước, đọc bàn giao sau. Chưa chạy ca nào trên web, chưa gửi request tới QA. Không có lỗi mức Cao. Năm lỗi Trung bình R1 đến R5 cần sửa trước khi gộp: bốn lỗi làm ca Pass khi web sai, một lỗi làm ca Fail khi web đúng.
 
@@ -109,3 +111,111 @@ Bốn câu trong bàn giao hợp lý. Đề xuất cho câu đèn tắt: TC ghi 
 ## Việc tiếp theo
 
 Sửa R1 đến R5 trước, làm R7 đến R10 cùng lượt vì sửa ngắn. R6, R11, R12 sửa được thì sửa, chưa sửa thì ghi lý do vào bàn giao. Gửi commit mới để kiểm lượt 2.
+
+## Lượt 2
+
+Commit: 669cbae (code b4e1d03) · So với adcffb7 · Kết luận: **Cần sửa**
+
+R1 đến R12 đã sửa đúng lỗi đã nêu, R6 còn chờ Q109. Còn hai lỗi Trung bình cùng một kiểu: box "False Positive Rate" đứng yên mà ca vẫn Pass. R13 phát sinh từ cách sửa R10, đề xuất ở lượt 1 thiếu trường hợp này. R14 có từ bản trước, lượt 1 bỏ sót.
+
+### Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 18 lớp offline, `--rerun` | 92/92 Pass, 0 Skip |
+| Dry-run TCEVT kèm `manual` | 38 bài, 38 mã, không trùng |
+| Dry-run toàn dự án | 563 bài, 471 mã, không trùng |
+| `git diff --check` trên `adcffb7..669cbae` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+Các ca cần web được chạy thêm trên bản clone tạm với một trang giả ở 127.0.0.1. Bản clone chỉ thay phần đăng nhập, lấy token, gửi MQTT và giờ chờ người thao tác, thân các ca TCEVT giữ nguyên. Trang giả đóng luôn vai người thao tác: đọc tệp ready, ghi tệp confirmed. Không có request nào tới QA. Đã xóa bản clone.
+
+Làm hỏng 8 chỗ vừa sửa trên bản clone, 7 chỗ có bài offline Fail. Chỗ lọt là R19.
+
+### Kiểm R1 đến R12
+
+| Mã | Kết quả | Cách kiểm |
+| --- | --- | --- |
+| R1 | Hết | Tắt sau 10 giây đạt, sau 11 giây báo "tắt sau 11 giây". Đổi hạn thành 11 thì bài offline Fail |
+| R2 | Hết | Trang giả hiện nút "Turn off warning" lúc đèn sáng: 033 Fail ở bước 2, in đúng tên nút, vẫn mở event để đèn tắt và chạy tiếp lượt 2. Còn R15, R16 |
+| R3 | Hết | Bỏ phần chờ chữ cũ thì `saveReportIgnoresTheTextOfTheEarlierSave` Fail |
+| R4 | Hết | Trang giả có 1 Resolved, 0 False Positive, box đứng yên: 029 Blocked "0.0% cả trước và sau". 100.0% sang 50.0%: box đúng thì Pass, box đứng yên thì Fail |
+| R5 | Hết | Nút và liên kết chỉ có icon đều bị bắt |
+| R6 | Một phần | Ghi tới 0,1 giây thì 2,1 và 5,9 giây đều Fail. Tệp ghi `32 -> 37` không có phần lẻ vẫn được nhận, nên người quan sát quên phần lẻ thì sai số cũ còn nguyên. Nên bắt buộc phần lẻ ở dòng `loa` |
+| R7 | Hết | Ở 033, 036, 037, broker kết nối trước khi có tệp `san-sang-quan-sat.ready` |
+| R8 | Hết | Camera về sau 75 giây, tệp quan sát gửi muộn 60 giây: 032 Fail ở bước 6. Còn R17 |
+| R9 | Hết | API trả `cameraStatus: online` thì 032 chạy đủ và Pass |
+| R10 | Hết lỗi cũ, thêm R13 | Tỷ lệ 66.7% phải thành 60.0% mà box đứng yên thì 013 Fail |
+| R11 | Hết | Bỏ phần lọc Low thì `lowEventsAreLeftOut` Fail |
+| R12 | Hết | 035 Fail ở nhóm High: vẫn có yêu cầu nối lại camera. Fail ở tình huống 1, chưa ngắt camera: không có yêu cầu. Người thao tác không xác nhận thì ca vẫn kết thúc, giữ lỗi chính |
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Tình huống sai | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R13 | Trung bình | Logic | `events/EventsActionsTest.kt:40`–`47` | TCEVT_013 bước 6 chỉ chờ box bằng tỷ lệ đúng. `rateMoves` so hai tỷ lệ tính từ API, không so số box đang hiện trước lúc bấm X | Hôm nay có 1 Resolved, 1 False Positive. Box đứng yên ở 50.0% suốt ca, tỷ lệ đúng sau bước 6 cũng là 50.0%. Đã chạy: bản mới Pass, bản adcffb7 Fail. Gặp ngay khi chạy lại riêng ca này lần thứ hai trong ngày | Sau dòng 41 thêm kiểm box đang là `closed.rate`. Bước 5 đã chờ 5 giây nên box phải nhận xong lần bấm tick. Đã thử: box đứng yên thì Fail, box đúng thì Pass |
+| R14 | Trung bình | Logic | `events/EventsListTest.kt:210`–`217` | TCEVT_004 cùng kiểu R13. `rateMoves` so tỷ lệ ở giữa bước 5 với tỷ lệ cuối, không so với box lúc đầu | Hôm nay có 1 Resolved, 2 False Positive. Box đứng yên ở 66.7%, tỷ lệ đúng cuối ca cũng là 66.7% (2 và 4). Đã chạy với `SF_TCEVT_TODAY_QUERY` có giá trị: Pass. Gặp ngay ở lần chạy riêng thứ hai trong ngày | Trước lần bấm X cuối, chờ box bằng `before.plus(resolved = 1, falsePositive = 1).rate` trong 5 giây. Đã thử: box đứng yên thì Fail, box đúng thì Pass |
+| R15 | Thấp | Chạy | `pages/EventsPage.kt:573`–`576`, `688` | Lớp từ khóa xét cả dòng event cũ khi dòng đó là nút. Từ khóa `loa`, `alert`, `cảnh báo` mới thêm dễ trùng mô tả event. `DashboardPage` nhận dòng Live là `a`, `button` hoặc `cursor-pointer`, chưa biết web dùng loại nào | Dashboard có dòng cũ "TCEVT loa den C …" của TCEVT_036 ở dạng `button`. Đã chạy: 033 Fail ở Dashboard dù web không có nút tắt đèn. Dòng dạng `a` tới `/events/` thì không bị | Nút có giờ `hh:mm:ss` hoặc ngày `dd/mm/yyyy` trong chữ là dòng event, bỏ qua lớp từ khóa. Vẫn giữ phần so nút mới |
+| R16 | Thấp | Chạy | `pages/EventsPage.kt:573`, `events/EventAlarmTest.kt:123` | Thông báo nổi có nút đóng làm 033 Fail nhầm | Đã chạy: "Close lucide-x" bị tính là nút mới | Xem mục dưới |
+| R17 | Thấp | Logic | `events/EventAlarmTest.kt:58`–`66` | TCEVT_032 bước 6: người thao tác ghi tệp muộn hơn 60 giây sau lúc cắm thì code chỉ đọc trạng thái hiện tại | Cắm lại, camera về sau 70 giây, tệp ghi sau 75 giây. Đã chạy: Pass với câu "trong 60 giây" | Đọc được tệp khi đã quá 60 giây kể từ lúc cắm thì Blocked. `verifyCameraRecovery` trong `AppTest` cũng không cho Pass ở trường hợp này |
+| R18 | Thấp | Chạy | `events/EventAlarmTest.kt:195`–`198`, `215` | TCEVT_037 publish event 2 ngay khi event 1 vào API, coi lúc đó loa đã phát. Loa phát chậm hơn API thì ca Blocked, chạy lại vẫn vậy | Trang giả cho loa phát 0,7 giây sau khi event vào API: Blocked "không đến đúng lúc loa đang phát" | Đo độ trễ của loa ở lượt chạy TCEVT_036 rồi chờ thêm đúng khoảng đó trước khi publish event 2. Bỏ câu "cần chạy lại" nếu chưa đổi thời điểm publish |
+| R19 | Thấp | Bài offline | `support/ClosedTodayTest.kt:23`–`28` | Bài kiểm ngày Việt Nam không phát hiện sai múi giờ | Đổi `VN_ZONE` thành UTC, bài vẫn Pass vì cả hai cách đều đếm được 2 | Bỏ mốc `17:00:00Z`: giờ Việt Nam đếm 2, UTC đếm 1 |
+
+### Nút đóng của thông báo nổi ở TCEVT_033
+
+Chưa có tài liệu nào ghi web tự hiện thông báo nổi khi event tới, nên đây là rủi ro, chưa phải lỗi đã gặp. Khi có, tên nút không đủ để kết luận: "Close" có thể chỉ đóng thông báo, cũng có thể tắt luôn đèn. Người quan sát đang ghi giờ đèn tắt nên dùng kết quả đó để phân biệt:
+
+1. Nút nằm trong thông báo (`role=status`, `role=alert`, `aria-live`, lớp `toast`) và mang tên Close, Dismiss, Đóng, × hoặc chỉ có icon `lucide-x`: bấm đóng, chờ hết `LIGHT_OFF_LIMIT`, rồi mới mở event ở bước 3.
+2. Mọi nút mới khác, kể cả nút khác trong cùng thông báo: Fail như đang làm.
+3. Bấm đóng mà đèn tắt thì `lightUntil` báo tắt trước lúc mở event, ca Fail.
+
+Đã thử trên trang giả:
+
+| Trang giả | Kết quả |
+| --- | --- |
+| Thông báo có nút Close, bấm đóng thì đèn vẫn sáng | Pass |
+| Nút Close làm đèn tắt | Fail, "tắt trước đó 18 giây" |
+| Có thông báo và có nút "Turn off warning" | Fail, in tên nút |
+
+Hai việc nhỏ cùng chỗ:
+
+- Nút không mang từ khóa mà có sẵn cả lúc đèn tắt vẫn lọt, ví dụ "Tắt âm", "Turn off warning", "Acknowledge". Thêm `warning`, `acknowledge`, `tắt âm` vào `ALARM_TEXT`.
+- Bước 2 dừng ở nơi đầu tiên có nút lạ, Dashboard không được xét. Gom kết quả của cả ba nơi rồi mới so.
+
+### R1, R6: hằng số chờ Q101, Q109
+
+Mỗi số chỉ có một chỗ. Hạn 10 giây ở `AlarmLog.LIGHT_OFF_LIMIT`, thời gian giữ trang của 033, 036, 037, 032 đọc lại hằng này. Độ lệch 0 ở `AlarmLog.SIREN_TOLERANCE`. `ALARM_WATCH` cũng là 10 giây nhưng là thời gian chờ loa phát rồi tắt, không phải hạn này. `AlarmLogTest` ghi giá trị mẫu theo hạn 10 giây, đổi hằng thì sửa bài này.
+
+Hạn đèn tắt tính từ lúc bắt đầu mở trang, trang được phép tải tới 10 giây. Khi Q101 chốt 5 giây thì cần chốt luôn mốc bắt đầu: lúc bấm mở hay lúc trang đã hiện.
+
+### Thay đổi ngoài R1–R12
+
+- Không có. Phần sửa nằm trong 12 file Kotlin và 4 file tài liệu của TCEVT. Thân ca chỉ đổi ở 013, 029, 032, 033, 036, 037. DisplayName và tag của 38 ca giữ nguyên.
+- Expected không bị nới. Giờ bật loa, đèn nay so theo giây chẵn vì giờ publish chỉ có tới giây, nên loa bật sau 5,9 giây vẫn tính là trong 5 giây. Trước đó tệp chỉ yêu cầu ghi tới giây nên kết quả như nhau. Muốn chặt hơn thì giữ thêm giờ publish có phần lẻ trong `Seed`.
+- `filteredToday` đếm phần tử thay cho đọc `total`. `allServerItems` đã so số phần tử với `total` nên không bỏ kiểm nào.
+- Commit đúng quy định, không có URL, mật khẩu, mã yêu cầu.
+
+### Gộp với nhánh khác
+
+Không nhánh nào xung đột ở file code. PB-105 đến PB-109 không trùng mã với nhánh nào trong bảng.
+
+| Nhánh | Kết quả |
+| --- | --- |
+| `integration/automation` (a61dbeb, đã có TCNAV) | Xung đột ở `PLAYBOOK.md`, giữ cả hai phần. Bản gộp thử biên dịch đạt |
+| `sua/tcdash-tc2138` (f9836eb), `sua/tccpb-tc2138` (b967144) | Xung đột ở `PLAYBOOK.md`, `TONG_HOP_AUTOMATION.md`. Chưa biên dịch bản gộp |
+| `sua/tccam-tc2138` (403da02) | Xung đột ở `PLAYBOOK.md`. Chưa biên dịch bản gộp |
+| `sua/tcuser-tc2138` (556965f) | Không xung đột. Chưa biên dịch bản gộp |
+
+### Cần xem trên web
+
+- Dòng Live ở Dashboard là `a` hay `button`, có thông báo nổi khi event tới không.
+- Dashboard có gọi API liên tục không. Nếu không lúc nào yên 1 giây thì 033 Blocked ngay từ bước 1.
+
+### Câu hỏi
+
+Không có câu mới ngoài mốc bắt đầu tính hạn đèn tắt, gộp vào Q101: đề xuất tính từ lúc trang chi tiết hiện hoặc Status của dòng đổi.
+
+### Việc tiếp theo
+
+Sửa R13, R14, kèm R15 đến R19 vì đều ngắn. Lượt 3 chỉ cần kiểm phần sửa này.

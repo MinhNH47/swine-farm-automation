@@ -2,12 +2,15 @@ package com.nextrobotics.swinefarm.tests.face
 
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.EventApiClient
+import com.nextrobotics.swinefarm.api.client.FaceApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
@@ -68,7 +71,29 @@ abstract class FacePassSupport : FaceTestSupport() {
         assertEquals(false, isRunning(camera, step), "Bước $step: API báo pipeline đã tắt")
     }
 
-    protected fun recentScreen() = Screen("Danh sách nhận dạng gần đây") { verification.recentRows().map { passKey(it.name, it.time, it.badge) } }
+    /** Danh sách của tab Face Verification đang mở. Chờ tải xong trước, để lượt cũ hiện muộn không bị tính là lượt mới. */
+    protected fun recentScreen(step: Int = 1): Screen {
+        waitForQuietNetwork(face)
+        if (!face.waitUntil { allAnswered(FaceApiClient.ACCESS_LOG) }) blocked(step, "danh sách nhận dạng gần đây chưa tải xong")
+        return Screen("Danh sách nhận dạng gần đây") { verification.recentRows().map { passKey(it.name, it.time, it.badge) } }
+    }
+
+    /** Về tab Face Verification của [camera] đang chạy sau khi xem tab khác. */
+    protected fun returnToCamera(camera: FaceCamera, step: Int): Screen {
+        face.openTab(Tab.VERIFICATION)
+        chooseCamera(camera, step)
+        return recentScreen(step)
+    }
+
+    /** Dòng Access Log của lượt [pass]. */
+    protected fun rowOf(pass: Arrival, camera: FaceCamera, step: Int): Row {
+        openLog(step)
+        fun row() = logRows(camera).firstOrNull { passKey(it) == pass.key }
+        face.waitUntil { row() != null }
+        val row = row()
+        assertNotNull(row, "Bước $step: Access Log có lượt vừa phát sinh")
+        return row
+    }
 
     /** Access Log mở ở tab thứ hai trước khi có lượt, để thấy lượt của [camera] ở cả 2 màn hình cùng lúc. */
     protected fun secondTabLog(camera: FaceCamera): Screen {
@@ -109,17 +134,17 @@ abstract class FacePassSupport : FaceTestSupport() {
     }
 
     /**
-     * Chủ hồ sơ test vào cổng khi Access Log đang mở: thêm 1 lượt Denied, event Critical có trên API trong 5 giây.
+     * Chủ hồ sơ test vào cổng khi tab Face Verification đang mở: thêm 1 lượt Denied, event Critical có trên API trong 5 giây.
      * API events chỉ được hỏi sau khi thấy lượt mới, vì event có trước lượt thì không phải của lượt này. Trả về lượt và id event.
      */
     protected fun deniedPass(camera: FaceCamera, label: String, step: Int): Pair<Arrival, String> {
         val old = eventIds(camera, step)
-        val log = logScreen(camera)
-        val known = log.keys().toSet()
+        val recent = returnToCamera(camera, step)
+        val known = recent.keys().toSet()
         fun critical() = eventsOf(camera, step).any { EventResponseSpec.id(it) !in old && EventResponseSpec.severity(it) == CRITICAL }
         val pass = arrival(
-            step, label, "Chủ hồ sơ test đứng trong hình bầu dục rồi rời đi", listOf(log),
-            Live("event $CRITICAL trên API") { log.keys().any { it !in known } && critical() },
+            step, label, "Chủ hồ sơ test đứng trong hình bầu dục rồi rời đi", listOf(recent),
+            Live("event $CRITICAL trên API") { recent.keys().any { it !in known } && critical() },
         )
         assertEquals(FaceVerificationPage.DENIED, pass.key.last(), "Bước $step: nhãn của lượt")
         val event = eventOf(pass, camera, old, step)

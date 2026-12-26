@@ -38,7 +38,6 @@ class FaceProfilePassTest : FaceRecordSupport() {
 
         val expired = findNamed(name, 2)
         assertEquals(listOf(yesterday, FaceProfilesPage.EXPIRED), listOf(expired.text(Column.VALID_TO), expired.text(Column.STATUS)), "Bước 2: Access Valid To, trạng thái")
-        openLog(3)
         val (denied, event) = deniedPass(camera, "person-h-expired", 3)
         assertPersonPass(denied, name, FaceVerificationPage.DENIED, 3)
         assertCriticalEvent(event, 4)
@@ -56,8 +55,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
         assertEquals(displayDate(FAR_DATE), renewed.text(Column.VALID_TO), "Bước 6: Access Valid To")
         assertUpdated(renewed, since, 6)
 
-        openLog(7)
-        val approved = arrival(7, "person-h-renewed", "Người H đứng lại trong hình bầu dục rồi rời đi", listOf(logScreen(camera)))
+        val approved = arrival(7, "person-h-renewed", "Người H đứng lại trong hình bầu dục rồi rời đi", listOf(returnToCamera(camera, 7)))
         assertPersonPass(approved, name, FaceVerificationPage.APPROVED, 7)
         assertSaved(name, mapOf(ProfileField.STATUS to FaceProfilesPage.ACTIVE, ProfileField.VALID_TO to displayDate(FAR_DATE)), 8)
         finishWithBlockers()
@@ -91,24 +89,18 @@ class FaceProfilePassTest : FaceRecordSupport() {
         keepActive(personA)
         setLocked(personA, locked = true, step = 1)
 
-        openLog(2)
         val (denied, event) = deniedPass(camera, "person-a-locked", 2)
-        val row = rowOf(denied, camera)
-        assertNotNull(row, "Bước 2: Access Log có lượt vừa bị từ chối")
-        assertDevText("SF_TCFACE_EN_REASON_LOCKED", listOf(row.text(FaceLogPage.REASON)), 2, "lý do hồ sơ đã khóa")
+        assertDevText("SF_TCFACE_EN_REASON_LOCKED", listOf(rowOf(denied, camera, 2).text(FaceLogPage.REASON)), 2, "lý do hồ sơ đã khóa")
         assertCriticalEvent(event, 3)
 
         returnToModule(4)
         openRegistration(SubTab.PROFILES, 4)
         setLocked(personA, locked = false, step = 4)
-        openLog(5)
-        val approved = arrival(5, "person-a-unlocked", "Người A đứng lại trong hình bầu dục rồi rời đi", listOf(logScreen(camera)))
+        val approved = arrival(5, "person-a-unlocked", "Người A đứng lại trong hình bầu dục rồi rời đi", listOf(returnToCamera(camera, 5)))
         assertPersonPass(approved, personA, FaceVerificationPage.APPROVED, 5)
         assertSaved(personA, mapOf(ProfileField.STATUS to FaceProfilesPage.ACTIVE), 6)
         finishWithBlockers()
     }
-
-    private fun rowOf(pass: Arrival, camera: FaceCamera): Row? = logRows(camera).firstOrNull { passKey(it) == pass.key }
 
     /** Ca tự tạo hồ sơ "TC Cu" bằng ảnh chụp người A, đổi tên rồi khóa lại ở bước cuối; hồ sơ sẵn có của người A tạm khóa trong lúc chạy. */
     @Test
@@ -125,11 +117,9 @@ class FaceProfilePassTest : FaceRecordSupport() {
         val camera = runningCamera()
         prepareOnlyProfile(personA, oldName)
 
-        openLog(1)
-        val first = arrival(1, "person-a-old-name", "Người A đứng trong hình bầu dục rồi rời đi", listOf(logScreen(camera)))
+        val first = arrival(1, "person-a-old-name", "Người A đứng trong hình bầu dục rồi rời đi", listOf(returnToCamera(camera, 1)))
         assertPersonPass(first, oldName, FaceVerificationPage.APPROVED, 1)
-        val row = rowOf(first, camera)
-        assertNotNull(row, "Bước 2: Access Log có lượt vừa phát sinh")
+        val row = rowOf(first, camera, 2)
         val userColumn = userColumn()
         assertNotNull(userColumn, "Bước 2: bảng có một cột mã người dùng")
         assertEquals(oldName, row.text(FaceLogPage.PERSON), "Bước 2: PERSON của lượt")
@@ -158,8 +148,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
         assertEquals(columns.map(row::text), columns.map(kept::text), "Bước 5: giờ, PERSON, mã người dùng của lượt cũ")
         assertSamePhoto(photo, readEvidence(kept, 6), 6)
 
-        openLog(7)
-        val second = arrival(7, "person-a-new-name", "Người A đứng lại trong hình bầu dục rồi rời đi", listOf(logScreen(camera)))
+        val second = arrival(7, "person-a-new-name", "Người A đứng lại trong hình bầu dục rồi rời đi", listOf(returnToCamera(camera, 7)))
         assertPersonPass(second, newName, FaceVerificationPage.APPROVED, 7)
         assertLogNames(camera, listOf(second, first), 8)
 

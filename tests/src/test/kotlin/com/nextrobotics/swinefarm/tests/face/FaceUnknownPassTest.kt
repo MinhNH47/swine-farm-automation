@@ -58,7 +58,7 @@ class FaceUnknownPassTest : FacePassSupport() {
         assertReasonRequired(guard, firstEvent, 2)
         decide(guard, firstEvent, Choice.APPROVE, reason, 3)
 
-        val approved = arrival(4, "person-a", "Người A bỏ khẩu trang, đứng lại trong hình bầu dục rồi rời đi", listOf(recentScreen()))
+        val approved = arrival(4, "person-a", "Người A bỏ khẩu trang, đứng lại trong hình bầu dục rồi rời đi", listOf(recentScreen(4)))
         assertPersonPass(approved, personA, FaceVerificationPage.APPROVED, 4)
 
         val (second, secondEvent) = maskedPass(camera, 5)
@@ -81,7 +81,7 @@ class FaceUnknownPassTest : FacePassSupport() {
     /** Người A đeo khẩu trang: 1 lượt Unknown và 1 event Medium mới cùng giờ; trả về lượt và id event. */
     private fun maskedPass(camera: FaceCamera, step: Int): Pair<Arrival, String> {
         val old = eventIds(camera, step)
-        val pass = arrival(step, "person-a-masked-$step", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", listOf(recentScreen()))
+        val pass = arrival(step, "person-a-masked-$step", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", listOf(recentScreen(step)))
         assertEquals(FaceVerificationPage.UNKNOWN, pass.key.last(), "Bước $step: người A đeo khẩu trang ra Unknown")
         val event = eventOf(pass, camera, old, step)
         assertEquals(MEDIUM, EventResponseSpec.severity(event), "Bước $step: mức event của lượt Unknown")

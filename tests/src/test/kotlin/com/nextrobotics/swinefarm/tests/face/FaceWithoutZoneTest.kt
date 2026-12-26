@@ -37,7 +37,7 @@ class FaceWithoutZoneTest : FacePassSupport() {
         chooseCamera(camera, 2)
         keepPipeline(camera, running = false)
         start(camera, 2)
-        val screens = listOf(recentScreen())
+        val screens = listOf(recentScreen(2))
         fun approvedAt(step: Int, label: String, instruction: String) =
             assertPersonPass(arrival(step, label, instruction, screens), personA, FaceVerificationPage.APPROVED, step)
         approvedAt(3, "left-edge", "Người A đứng sát mép trái khung hình 5 giây rồi ra khỏi khung hình")

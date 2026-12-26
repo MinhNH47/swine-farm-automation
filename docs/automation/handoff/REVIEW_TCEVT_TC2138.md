@@ -73,13 +73,13 @@ Hai việc nhỏ làm cùng lúc: `EventsPage.kt` còn hai dòng trống liền 
 
 ## Gộp với nhánh khác
 
-Gộp thử trên bản clone tạm. Bản gộp TCEVT với TCNAV, TCDASH, TCCAM biên dịch đạt.
+Gộp thử trên bản clone tạm. Bản gộp TCEVT với TCNAV, TCDASH, TCCAM ở các hash trong bảng biên dịch đạt. Hai nhánh TCDASH, TCCAM còn đang có commit mới.
 
 | Nhánh | Kết quả |
 | --- | --- |
 | `sua/tcnav-tc2138` (529f419) | Xung đột ở `PLAYBOOK.md`: hai bên cùng thêm vào cuối file, mã không trùng (PB-100 đến 102, PB-105 đến 108), giữ cả hai. `EventsPage.kt` tự gộp được. `NavigationMobileTest` bị gỡ, không ảnh hưởng TCEVT |
-| `sua/tcdash-tc2138` (6420ccb) | Không xung đột với TCEVT |
-| `sua/tccam-tc2138` (8cc8d2a) | Không xung đột với TCEVT |
+| `sua/tcdash-tc2138` (6420ccb) | Không xung đột với TCEVT. Từ 9afb370 xung đột ở `PLAYBOOK.md`, `TONG_HOP_AUTOMATION.md`, code vẫn tự gộp được |
+| `sua/tccam-tc2138` (8cc8d2a) | Không xung đột với TCEVT. Từ 403da02 xung đột ở `PLAYBOOK.md`, code vẫn tự gộp được |
 | `fix/tcveh-tc25` (fe696bc) | Không xung đột. Bản gộp không còn chỗ gọi hàm đã xóa |
 | `tcppe` (30a0dd7) | Xung đột ở `.env.example`, `FacePlacementZonePage.kt`, `VehicleTestSupport.kt` và tài liệu. Các file Kotlin này TCEVT không sửa, là lệch sẵn giữa `tcppe` và nhánh tích hợp. `LanguageMobileTest` trên `tcppe` còn gọi `summaryLabelsFit`: bản gộp tự gỡ file này, nếu người gộp giữ lại thì build lỗi |
 

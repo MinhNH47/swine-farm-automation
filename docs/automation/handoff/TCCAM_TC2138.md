@@ -2,7 +2,7 @@
 
 Ngày: 26/12/2026 · Mốc TC: 21:38 ngày 25/12/2026 · Dòng sheet: 255–291 (TCCAM_NNN ở dòng NNN + 254)
 
-Nhánh `sua/tccam-tc2138` từ `integration/automation` `6f9678d`. Code `8cc8d2a`, `2550cb1`, `545e41d`. Chưa chạy trên web, chờ review, chưa tích hợp.
+Nhánh `sua/tccam-tc2138` từ `integration/automation` `6f9678d`. Code `8cc8d2a`, `2550cb1`, `545e41d`. Gộp `integration/automation` `a61dbeb` (đã có TCNAV) ở `09756a9`. Sửa sau review lượt 1 (`a998cc7`) ở `b059227`, `9a41e0d`, `3af60e1`, `2f3def3`. Chưa chạy trên web, chờ review lượt 2, chưa tích hợp.
 
 ## Testcase
 
@@ -30,21 +30,35 @@ Nhánh `sua/tccam-tc2138` từ `integration/automation` `6f9678d`. Code `8cc8d2a
 ## File đã thêm hoặc sửa
 
 - `tests/camera/CameraDeleteTest.kt`, `CameraTwoServicesTest.kt`: 013, 037.
-- `tests/camera/CameraHelperTest.kt`: 4 bài offline cho hàm mới.
-- `tests/camera/CameraFlowSupport.kt`: `withOwnedCamera` nhờ dev gỡ camera qua thư mục `SF_CAMERA_CHECKPOINTS`, thêm `cameraRemoved`, `assertNoDelete`, `confirmedDeletePath`, `sendDelete`.
-- `tests/support/CameraRecovery.kt` (dùng chung, file mới): các bước rút, cắm mạng của TCCAM_015 và TCWALL_014, `cameraReconnectLimit`, `cameraCheckpoints`.
+- `tests/camera/FrameProgress.kt`: 037 cần khung hình mới hai lần, mỗi lần cách ít nhất 3 giây.
+- `tests/camera/CameraHelperTest.kt` (8 bài), `CameraZoneOfflineTest.kt` (5 bài): bài offline của TCCAM.
+- `tests/camera/CameraFlowSupport.kt`: `withOwnedCamera` nhờ dev gỡ camera qua thư mục `SF_CAMERA_CHECKPOINTS`, thêm `cameraRemoved`, `assertNoDelete`, `assertNoDeleteControls`, `forbiddenDelete`.
+- `pages/face/ZoneGeometry.kt` (`DrawnZone`), `FacePlacementZonePage`, `ActiveZonePage` (thêm tham số tiêu đề hộp, mặc định như cũ), `PigCountingPage` (`drawnZone`, `dialogPhotoLoaded`): đọc vùng vẽ theo tỉ lệ của khung.
 - `api/client/CameraApiClient.kt`: thêm `ppeLog`. `api/spec/CameraActivitySpec.kt`: đọc thời điểm trong nhật ký PPE và trong API khung hình. `CameraListSpec.ManagementCamera.settings`: thông tin khai báo để so trước và sau.
-- `api/client/RecordDeleteClient.kt`, `pages/common/DeleteControlsPage.kt`: chép nguyên từ `sua/tcnav-tc2138`, trùng từng byte nên gộp không xung đột. Bài offline của hai file ở nhánh đó.
+- `pages/common/DeleteControlsPage.kt` (của TCNAV): thêm `appearingOnPage`, theo dõi trang trong một khoảng thời gian. Hàm cũ không đổi.
 - `.env.example`: khóa ở mục dưới. Bỏ `SF_CAM_EN_DELETE_TITLE`, `SF_CAM_EN_DELETE_IRREVERSIBLE`.
 - Hàm chết đã xóa: xem mục 6 của `TRANG_THAI.md`.
 
-`CameraApiClient.remove` giữ nguyên vì TCROLE_002 bước 6 dùng. TCCAM_013, 016, 017 gửi qua `RecordDeleteClient` với đường dẫn dev cung cấp, vì đoán sai đường dẫn cũng ra 404 và ca sẽ đạt nhầm.
+`CameraApiClient.remove` giữ nguyên vì TCROLE_002 bước 6 dùng. TCCAM_013, 016, 017 gửi qua `RefusedDeletes` với đường dẫn dev cung cấp, vì đoán sai đường dẫn cũng ra 404 và ca sẽ đạt nhầm.
+
+## Phần dùng chung sửa ở lượt này
+
+| File | Nội dung | Nơi dùng |
+| --- | --- | --- |
+| `tests/support/SharedCameras.kt` (mới) | Danh sách khóa camera các ca đang khai: khóa một mã, khóa danh sách tách theo dấu `\|`, khóa theo tên. `keyOf` cho biết khóa nào đang dùng camera, `deleteTarget` dựng camera thử lệnh xóa. Module thêm khóa camera mới thì thêm vào đây, bài offline đọc `.env.example` sẽ báo khi quên | TCCAM_013, 016, 017, TCNAV_013, TCWALL_014 |
+| `tests/support/RefusedDeletes.kt` | `prepare` Blocked khi máy đích khác `SF_CAM_QA_ORIGIN` hoặc `SF_URL`, khi hai loại có cùng đường dẫn | TCCAM, TCNAV_013 |
+| `api/spec/RecordIdentity.kt` | Dòng có trường `id` khác `id` của bản ghi thử thì không được tính. `find` ưu tiên trường `id` trên mọi trang | `RefusedDeletes`, TCNAV_013 |
+| `tests/support/StateRestore.kt` (mới), `CameraActionSupport.kt` | `sending` ghi lại lệnh cuối cùng của ca, `putBack` và `restorePipeline` chờ lệnh đó có kết quả rồi mới so, gửi lệnh trả lại và chờ API xác nhận | TCCAM_016, 017, 037. TCROLE kế thừa lớp này nhưng hành vi không đổi |
+| `tests/support/CameraRecovery.kt` (mới ở lượt 1) | Rút, cắm mạng của TCCAM_015. Đọc API mỗi 5 giây từ lúc gửi yêu cầu. `cameraReconnectLimit`, `cameraCheckpoints`, `throwFailureFirst` giữ chữ ký | TCCAM_015, sau này TCCPB_014, TCWALL_014 |
+| `tests/support/Settled.kt` (mới) | `settled`: chỉ trả giá trị khi đã sẵn sàng và đứng yên | TCCAM_037 |
+| `tests/support/OfflineConfig.kt` (mới) | Đặt khóa cấu hình cho bài offline rồi trả lại | Bài offline |
+| `tests/wall/CameraWallTest.kt` | TCWALL_014 lấy danh sách camera từ `SharedCameras`, bỏ danh sách riêng. Nay Blocked cả khi camera trùng `SF_CPB_RECOVERY_CAMERA_ID` | TCWALL_014 |
 
 ## Lệnh chạy
 
 ```
 gradlew.bat :tests:test -PincludeTags=TCCAM
-gradlew.bat :tests:test --tests "*CameraHelperTest"
+gradlew.bat :tests:test --tests "*CameraHelperTest" --tests "*CameraZoneOfflineTest" --tests "*CameraRecoveryOfflineTest" --tests "*SharedCamerasOfflineTest"
 ```
 
 ## Còn thiếu để chạy
@@ -54,17 +68,17 @@ Khóa của các ca không đổi giữ như [CAM_COMPLETE22](CAM_COMPLETE22.md)
 | TC_ID | Khóa cấu hình | Nội dung |
 | --- | --- | --- |
 | 002, 013 | `SF_CAM_NEXT_PAGE_VI`, `SF_CAM_NEXT_PAGE_EN` | Nhãn nút trang sau, chỉ cần khi bảng có hơn 50 camera |
-| 015, 027 | `SF_CAMERA_CHECKPOINTS` | Thư mục nhận xác nhận của người rút dây mạng và của dev gỡ camera |
+| 015, 027 | `SF_CAMERA_CHECKPOINTS` | Thư mục nhận xác nhận của người rút dây mạng và của dev gỡ camera. Rút, cắm dây thì ghi giờ đúng lúc rút, cắm |
 | 015, 033 | `SF_CAMERA_RECONNECT_SECONDS` | Thời gian tối đa để camera tự kết nối lại |
 | 013, 016, 017 | `SF_CAM_API_DELETE`, `SF_CAM_DELETE_DISPOSABLE`, `SF_CAM_QA_ORIGIN` | Đường dẫn DELETE, xác nhận camera thử bỏ được, đúng máy QA |
-| 013 | `SF_CAM_DELETE_CAMERA_ID`, `SF_CAM_DELETE_STATUS` | Camera Offline để thử lệnh xóa, mã từ chối của 4 nhóm |
+| 013 | `SF_CAM_DELETE_CAMERA_ID`, `SF_CAM_DELETE_STATUS` | Camera Offline để thử lệnh xóa, có tên và IP trong API, không khai ở khóa camera nào khác. Mã từ chối của 4 nhóm |
 | 013 | Tài khoản Farm Manager, Pigpro, Operator | Thiếu một nhóm thì không gửi lệnh xóa nào |
-| 016, 017 | `SF_CAM_PERMISSION_ID` | Camera Online, Pig Counting đang chạy, không dùng cho ca khác |
-| 037 | `SF_CAM_TWO_SERVICES_CONFIRMED`, `SF_CAM_TWO_SERVICES_ID`, `SF_CAM_PPE_A_ID`, `SF_CAM_PPE_B_ID`, `SF_CAM_EN_STOPPED` | Ba camera và xác nhận được điều khiển, có heo và người đi qua trong 10 phút |
+| 016, 017 | `SF_CAM_PERMISSION_ID` | Camera Online, Pig Counting đang chạy, có tên và IP trong API, không khai ở khóa camera nào khác |
+| 037 | `SF_CAM_TWO_SERVICES_CONFIRMED`, `SF_CAM_TWO_SERVICES_ID`, `SF_CAM_PPE_A_ID`, `SF_CAM_PPE_B_ID`, `SF_CAM_EN_STOPPED` | Ba camera và xác nhận được điều khiển, có heo và người đi qua trong 10 phút. Camera hai dịch vụ có vùng đếm heo và vùng PPE khác nhau |
 | 037 | `SF_CAM_PPE_LOG_TIME_FIELD` | Tên trường thời điểm trong nhật ký PPE |
 | 037 | `SF_CAM_API_FRAME_TIME`, `SF_CAM_FRAME_TIME_PATH` | Cách xem thời điểm xử lý khung hình gần nhất |
 
-Thiếu khóa của bước 3 thì TCCAM_013 vẫn kiểm bước 1, 2 cho cả 4 nhóm và Fail nếu thấy nút xóa. Thiếu khóa khung hình thì TCCAM_037 vẫn chạy các phần khác rồi kết thúc Blocked.
+Thiếu khóa của bước 3 thì TCCAM_013 vẫn kiểm bước 1, 2 cho cả 4 nhóm và Fail nếu thấy nút xóa. Trang đầu không có camera Offline thì chỉ bước 2 Blocked. Thiếu khóa khung hình thì TCCAM_037 vẫn chạy các phần khác rồi kết thúc Blocked.
 
 ## TC có ghi dữ liệu lên web
 
@@ -73,8 +87,8 @@ Thiếu khóa của bước 3 thì TCCAM_013 vẫn kiểm bước 1, 2 cho cả 
 | 013 | Gửi 4 lệnh DELETE vào một camera. Đúng TC thì API từ chối hết. Web lỗi thì camera mất thật | Không tạo lại được. Chỉ dùng camera thử, dừng gửi ngay khi một lệnh được nhận |
 | 016, 017 | Gửi 1 lệnh DELETE vào camera thử. 016 thử sửa, dừng bằng Operator. 017 đổi tên, dừng rồi bật service | Trả tên và service. DELETE được nhận thì không trả lại được |
 | 027 | Thêm 1 camera test | Dev gỡ khỏi dữ liệu. Chưa gỡ thì ca không đạt và camera còn trên web |
-| 037 | Chạy phiên đếm 10 phút, sửa vùng PPE, dừng và bật pipeline PPE | Reset phiên, kéo vùng về chỗ cũ (lệch tối đa 3 px), bật lại pipeline |
-| 010, 030, 031, 033 | Như bản cũ: điều khiển service, sửa camera riêng | Code hoàn nguyên không đổi |
+| 037 | Chạy phiên đếm 10 phút, sửa vùng PPE, dừng và bật pipeline PPE | Reset phiên, kéo vùng về chỗ cũ (lệch tối đa 3 px), bật lại pipeline. Vùng đang lưu khác cả vùng cũ lẫn vùng đã sửa thì không ghi, Fail và nhờ xem lại vùng cũ trong log |
+| 010, 030, 031, 033 | Như bản cũ: điều khiển service, sửa camera riêng | Code hoàn nguyên không đổi. 010 còn đọc API một lần rồi quyết định, giống lỗi R3. Ca thuộc nhóm Không đổi nên chưa sửa, có thể đổi sang `restorePipeline` |
 
 Cần hỏi người dùng trước lần chạy đầu của 013, 016, 017, 027, 037.
 
@@ -90,31 +104,37 @@ Chưa chạy web nên chưa có lệch mới được xác nhận. Điểm có k
 | Lệnh | Kết quả |
 | --- | --- |
 | `build -x test` | Đạt |
-| 16 lớp offline | 74/74 Pass (trước 70, thêm 4) |
+| 22 lớp offline | 116/116 Pass (sau khi gộp TCNAV là 91, lượt 2 thêm 25) |
 | Dry-run TCCAM | 35 ca, không trùng. So với 37 mã của `tc/TCCAM.md` chỉ thiếu 035, 036 |
-| Dry-run toàn dự án | 545 bài, 471 mã, không trùng (trước 542 bài, 472 mã; gỡ 3, thêm 2 ca và 4 bài offline) |
+| Dry-run TCNAV | 15 ca, đủ 15 mã |
+| Dry-run toàn dự án | 583 bài, 467 mã, không trùng |
+| Bỏ lần lượt 9 phần: kiểm máy đích, trùng đường dẫn, trường `id`, tách khóa danh sách, chờ lệnh cuối, giờ ghi muộn, luôn yêu cầu cắm lại, chờ ảnh, hai lần khung hình mới | Bài offline tương ứng Fail cả 9 lần, đã trả lại |
+| So 25 ca Không đổi với `6f9678d` | Thân hàm giống hệt |
 | `git diff --check`, `:tests:secretScan` | Đạt, 4 khóa |
 
 ## Muốn reviewer soi kỹ
 
-- 013: mã 404 cũng xuất hiện khi sai đường dẫn. Code đọc camera trong API trước khi gửi, còn đường dẫn đúng hay sai thì dựa vào dev.
+- 013: `RefusedDeletes` chứng minh đường dẫn bằng GET. Trường hợp không phát hiện được: API có hai đường dẫn cùng đọc được camera, dev đưa đường dẫn không phải của lệnh xóa.
 - 013: lấy đủ 4 token rồi mới gửi. Bước 4 so `settings`, bỏ trạng thái và pipeline vì hai phần này tự đổi.
-- 013: `SHARED_CAMERAS` chặn camera đang khai báo cho ca khác. Các khóa chứa danh sách camera (TCVEH) hoặc tên camera (TCINS, TCPIG) chưa nằm trong đó.
+- 013, 016, 017: chỉ kết luận không có nút xóa khi mạng đã yên, mọi request `/api/` đã có trả lời và theo dõi thêm 2 giây. Còn request treo thì Blocked. Web thêm nút sau khoảng đó thì không thấy.
+- 015: giờ được ghi muộn nhưng vẫn trước lúc API đổi thì test không phát hiện được. Tệp ready và `.env.example` đã nhắc ghi giờ lúc rút, cắm.
+- 016, 017: đường dẫn được chứng minh trước khi 017 đổi tên camera, vì tên là giá trị riêng dùng để chứng minh.
 - 016: ca thuộc nhóm Không đổi nhưng đổi nguồn camera. So lại từng Expected với TC.
 - 027: đổi hoàn nguyên từ DELETE sang nhờ dev. Hết thời gian chờ thì bước 9 Blocked và phần dọn Fail, vì camera còn trên web.
 - 037: "chạy liên tục" kiểm mỗi 10 giây trong 10 phút qua API, dừng ngắn hơn khoảng đó có thể không thấy.
-- 037: nhật ký PPE so với lượt mới nhất trước khi chạy, thời điểm khung hình so với lần đọc trước, nên không phụ thuộc đồng hồ máy chạy test.
-- 037: vùng PPE đọc theo vị trí đỉnh trên màn hình. Phiên đếm kết thúc bằng Reset nên thành "Cancelled".
+- 037: nhật ký PPE so với lượt mới nhất trước khi chạy, thời điểm khung hình so với lần đọc trước, nên không phụ thuộc đồng hồ máy chạy test. Bước 3, 4 chờ khung hình mới hai lần, tối đa 20 giây.
+- 037: vùng vẽ đọc theo tỉ lệ của khung, sau khi ảnh tải xong và đứng yên 1 giây. Hai lần đọc vùng PPE khác nhau thì Blocked, không sửa vùng. Phiên đếm kết thúc bằng Reset nên thành "Cancelled".
 
 ## Phần của module khác
 
 | Module | Việc |
 | --- | --- |
-| TCWALL_014 | Chuyển từ `AppTest.verifyCameraRecovery` sang `CameraRecovery`, rồi xóa hàm cũ. TCCAM không còn dùng |
+| TCWALL_014 | Chuyển từ `AppTest.verifyCameraRecovery` sang `CameraRecovery`, rồi xóa hàm cũ. TCCAM không còn dùng. R4, R6 đã sửa nên chuyển được. Camera phải khác `SF_CPB_RECOVERY_CAMERA_ID` |
 | TCWALL_015 | Bước 6 còn xóa qua giao diện bằng `openDeleteById`, `deleteStyle`, `confirmDelete`. Đổi sang `cameraRemoved` rồi xóa ba hàm này. Ca này nay cần `SF_CAMERA_CHECKPOINTS` vì dùng `withOwnedCamera` |
-| TCDASH | Dùng chung khóa `SF_CAMERA_RECONNECT_SECONDS`. Hai nhánh cùng thêm khóa này vào `.env.example`, khi gộp giữ một dòng |
-| TCNAV | Gộp xong thì `CameraManagementPage.openDelete`, `DELETE_TITLE`, `tableScrollsWithinContainer` không còn nơi gọi, xóa lúc gộp |
-| TCPPE | Nhánh `tcppe` có `PpeApiClient`. Gộp xong thì thay `CameraApiClient.ppeLog` bằng hàm của nhánh đó |
+| TCDASH | Đã có trên `integration/automation` `4356d5c`, sau lần gộp của nhánh này. Gộp thử: xung đột ở `.env.example` (chú thích của `SF_CAMERA_CHECKPOINTS`) và dòng đầu `TRANG_THAI.md`, giữ cả hai phần. Khóa `SF_CAMERA_RECONNECT_SECONDS` còn một dòng. Khóa camera của TCDASH đã có trong `SharedCameras` |
+| TCNAV | Đã gộp. `CameraManagementPage.openDelete`, `DELETE_TITLE`, `tableScrollsWithinContainer` không còn nơi gọi nên đã xóa |
+| TCCPB | 6 khóa camera `SF_CPB_*` đã có trong `SharedCameras`. TCCPB_014 dùng được `CameraRecovery` |
+| TCPPE | Nhánh `tcppe` có `PpeApiClient`, gộp xong thì thay `CameraApiClient.ppeLog` bằng hàm của nhánh đó. `ActiveZonePage`, `FacePlacementZonePage` cũng được nhánh đó thêm tham số tiêu đề: ở đây `FacePlacementZonePage(tab, heading)` để không hỏng nơi gọi cũ |
 
 ## Câu hỏi
 
@@ -128,3 +148,14 @@ Chưa chạy web nên chưa có lệch mới được xác nhận. Điểm có k
 
 | Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
 | --- | --- | --- |
+| K1 | Sửa | `9a41e0d`. Ba ca gửi qua `RefusedDeletes`, GET để chứng minh đường dẫn trước lệnh đầu. 013 là một bản ghi với 4 token, danh sách đọc với `limit=500`. 016, 017 mong đợi 403. 017 chứng minh đường dẫn trước khi đổi tên |
+| K2 | Sửa | `9a41e0d`. Đọc `SF_CAM_DELETE_STATUS` trước khi gửi, dừng ở mã đầu tiên ngoài 403, 404, 405 |
+| R1 | Sửa | `b059227`. `SharedCameras` có đủ khóa trong bảng của review, 6 khóa `SF_CPB_*`, khóa của `tcppe` và TCDASH. Khóa của TCPIG là mã camera nên nằm ở nhóm một mã |
+| R2 | Sửa | `9a41e0d`. Chờ mạng yên, mọi request có trả lời, theo dõi thêm 2 giây. Chưa đủ điều kiện thì Blocked |
+| R3 | Sửa | `9a41e0d` (016, 017), `2f3def3` (037). Chờ lệnh cuối có kết quả, trả lại rồi chờ API xác nhận. Không về được thì Fail |
+| R4 | Sửa | `3af60e1`. Đọc API trong lúc chờ xác nhận. API đổi trước giờ được ghi thì Blocked |
+| R5 | Sửa | `2f3def3`. Đọc vùng khi ảnh đã tải xong và đứng yên, đọc hai lần. Không chắc vùng cũ thì không lưu |
+| R6 | Sửa | `3af60e1`. Đã yêu cầu rút thì luôn yêu cầu cắm lại, rồi mới báo lỗi hoặc Blocked của bước 2 |
+| R7 | Sửa | `9a41e0d`. Kiểm icon ở các dòng trước, thiếu camera Offline chỉ chặn bước 2 |
+| R8 | Sửa | `9a41e0d`. Theo dõi 60 giây khi chưa ai được yêu cầu gỡ, ghi mã camera vào log |
+| R9 | Sửa | `2f3def3`. Hai lần khung hình mới cách nhau ít nhất 3 giây. Hai vùng giống nhau thì Blocked ở bước 1 |

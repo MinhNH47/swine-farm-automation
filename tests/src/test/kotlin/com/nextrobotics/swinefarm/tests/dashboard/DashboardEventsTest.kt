@@ -30,31 +30,42 @@ class DashboardEventsTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_007")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_007 Box chỉ đếm Critical và High")
+    @DisplayName("TCDASH_007 Box Total Critical Events chỉ đếm event Critical trong ngày, không đổi theo bộ lọc và khớp API")
     fun TCDASH_007() {
         mqtt(2, isolated = true)
-        openDashboard()
+        val day = duringDay(1)
+        openWeekDashboard()
         val baseline = critical(1)
-        assertTrue(dashboard.metricHasNote(DashboardPage.LABELS[2], "last 7 days"), "Bước 1: Thiếu dòng phụ last 7 days")
+        assertTodayNote(1)
         clearNetwork()
         publish(2, event("box Medium", MEDIUM), event("box Low", LOW))
         assertStableCritical(3, baseline)
         verifyCritical(5, baseline + 1, publishTimed(4, event("box Critical")))
-        verifyCritical(7, baseline + 2, publishTimed(6, event("box High", HIGH)))
+        publish(6, event("box High", HIGH))
+        assertStableCritical(7, baseline + 1)
         assertNoReload(7)
-        assertEquals(baseline + 2, totals(response(8), 8).critical, "Bước 8: criticalEvents7d")
+        assertCriticalToday(8, baseline + 1)
+        restoreWeekAfter {
+            clearNetwork()
+            dashboard.selectPeriod(DashboardPage.MONTHS)
+            expectRange(9, DashboardApiClient.Range.SIX_MONTHS)
+            assertTrue(dashboard.waitUntil { dashboard.chartDates() == monthLabels(day) }, "Bước 9: Trang chưa đổi sang 6 months")
+            assertEquals(baseline + 1, critical(9), "Bước 9: Số của hôm nay đổi theo bộ lọc")
+        }
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_008")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_008 Box đếm Resolved và loại False Positive")
+    @DisplayName("TCDASH_008 Box Total Critical Events đếm event New, Resolved và loại False Positive")
     fun TCDASH_008() {
         mqtt(2, isolated = true)
+        duringDay(1)
         openDashboard()
         val baseline = critical(1)
         val a = event("status A")
-        val b = event("status B", HIGH)
+        val b = event("status B")
         clearNetwork()
         verifyCritical(3, baseline + 2, publishTimed(2, a, b))
         assertNoReload(3)
@@ -65,33 +76,35 @@ class DashboardEventsTest : DashboardTestSupport() {
         backToDashboard(7)
         verifyCritical(7, baseline + 1)
         assertNoReload(7)
-        assertEquals(baseline + 1, totals(response(8), 8).critical, "Bước 8: criticalEvents7d")
+        assertCriticalToday(8, baseline + 1)
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_009")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_009 Biên cửa sổ 7 ngày theo giờ Việt Nam")
+    @DisplayName("TCDASH_009 Box Total Critical Events tính ngày hôm nay theo giờ Việt Nam")
     fun TCDASH_009() {
         mqtt(2, isolated = true)
         val day = duringDay(1)
         openDashboard()
         val baseline = critical(1)
-        val older = day.minusDays(7)
-        val b = event("7 ngay B", timestamp = stamp(older, LocalTime.of(23, 59, 30)))
-        val a = event("7 ngay A", timestamp = stamp(older.plusDays(1), LocalTime.of(0, 0, 30)))
-        val c = event("7 ngay C", HIGH, "${older}T17:00:30Z")
+        val yesterday = day.minusDays(1)
+        val b = event("hom nay B", timestamp = stamp(yesterday, LocalTime.of(23, 59, 30)))
+        val a = event("hom nay A", timestamp = stamp(day, LocalTime.of(0, 0, 30)))
+        val c = event("hom nay C", timestamp = "${yesterday}T17:00:30Z")
         clearNetwork()
         publish(2, b)
         assertStableCritical(3, baseline)
         verifyCritical(5, baseline + 1, publishTimed(4, a))
         verifyCritical(7, baseline + 2, publishTimed(6, c))
         assertNoReload(7)
-        assertEquals(baseline + 2, totals(response(8), 8).critical, "Bước 8: criticalEvents7d")
+        assertCriticalToday(8, baseline + 2)
         navBar.clickMenu(EVENTS_MENU)
         assertTrue(events.chooseAllTime(), "Bước 9: Thiếu bộ lọc All time")
         val detections = setOf(a.detectedObject, b.detectedObject, c.detectedObject)
         assertEquals(detections, events.findTimes(detections).keys, "Bước 9: Cả ba event phải tồn tại")
+        finishWithBlockers()
     }
 
     @Test
@@ -100,15 +113,18 @@ class DashboardEventsTest : DashboardTestSupport() {
     @DisplayName("TCDASH_019 Dòng đếm Live và link AI Events không lọc")
     fun TCDASH_019() {
         mqtt(1)
-        val seeds = arrayOf(event("head 1"), event("head 2", HIGH))
+        val seeds = arrayOf(event("head 1"), event("head 2"))
         publish(1, *seeds)
         openDashboard()
         assertSeedRows(2, *seeds)
-        val n = liveCount(2)
         assertTrue(dashboard.liveDotColor().isRed && dashboard.sectionHas(Panel.LIVE, DashboardPage.DETAILS), "Bước 2: Chấm đỏ và link chi tiết")
         if (dashboard.liveScrollable()) assertTrue(dashboard.scrollLiveToBottom(), "Bước 3: Cuộn tới dòng cuối")
-        assertEquals(n, dashboard.liveRows().size, "Bước 3: Số dòng Live")
-        assertLiveApi(4, n, present = seeds.toList())
+        val (n, rows, api) = steady(4, { (count, rows, api) -> listOf(count, rows, api.size) }) {
+            Triple(liveCount(2), dashboard.liveRows().size, live(response(4), 4))
+        }
+        assertEquals(n, rows, "Bước 3: Số dòng Live")
+        assertEquals(n, api.size, "Bước 4: Số phần tử criticalEvents")
+        assertTrue(seeds.all { DashboardSpec.containsEvent(api, it.detectedObject) }, "Bước 4: criticalEvents thiếu event vừa gửi")
         dashboard.clickLiveDetails()
         assertTrue(events.waitForPath(EventsPage.PATH) && navBar.menuBackground(EVENTS_MENU).matches(NavBarPage.ACTIVE_BG),
             "Bước 5: AI Events mở và menu có nền xanh")
@@ -119,7 +135,6 @@ class DashboardEventsTest : DashboardTestSupport() {
         val yesterday = now().toInstant().minus(24, ChronoUnit.HOURS)
         val expected = listOfNotNull(
             samples.firstOrNull { it.severity.equals(MEDIUM, true) },
-            samples.firstOrNull { it.severity.equals(LOW, true) },
             samples.firstOrNull { it.time?.isBefore(yesterday) == true },
         ).map { it.detection }.toSet()
         if (expected.isNotEmpty()) {
@@ -130,52 +145,58 @@ class DashboardEventsTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_020")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_020 Live lọc mức, trạng thái và xếp mới nhất trước")
+    @DisplayName("TCDASH_020 Live chỉ hiện event Critical có Status New, mới nhất ở trên; event High hiện ở Bảng Sự kiện High")
     fun TCDASH_020() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
         val low = event("live Low", LOW)
         val medium = event("live Medium", MEDIUM)
-        clearNetwork()
-        publish(2, low, medium)
-        assertFalse(dashboard.waitUntil(10_000) {
-            dashboard.liveCount() != n || listOf(low, medium).any { dashboard.liveRow(it.detectedObject) != null }
-        }, "Bước 3: Live đổi bởi Low hoặc Medium")
         val high = event("live High", HIGH)
-        publish(4, high)
-        val nextPublish = System.nanoTime() + 5_000_000_000
-        dashboard.waitUntil(5_000) { System.nanoTime() >= nextPublish }
+        val outside = listOf(low, medium, high)
+        clearNetwork()
+        publish(2, low, medium, high)
+        assertStableLive(3, n, outside, watchMs = 10_000)
+        highTitle(3)?.let { title ->
+            val rows = dashboard.highRows(title).flatten()
+            assertTrue(high.detectedObject in rows && low.detectedObject !in rows && medium.detectedObject !in rows,
+                "Bước 3: Bảng Sự kiện High phải có event High, không có event Low và Medium")
+        }
         val critical = event("live Critical")
-        val startedAt = publishTimed(4, critical)
+        publish(4, critical)
+        val nextPublish = System.nanoTime() + 5_000_000_000
+        dashboard.waitUntil(6_000) { System.nanoTime() >= nextPublish }
+        val second = event("live Critical 2")
+        val startedAt = publishTimed(4, second)
         assertTrue(observedWithin(startedAt) {
-            dashboard.liveCount() == n + 2 && hasTopRows(listOf(critical, high))
-        }, "Bước 5: Critical và High phải đứng đầu Live theo thứ tự mới nhất")
+            dashboard.liveCount() == n + 2 && hasTopRows(listOf(second, critical))
+        }, "Bước 5: Critical 2 rồi Critical phải đứng đầu Live, dòng đếm N + 2")
         assertLiveOrderAndLabels(6)
         assertNoReload(6)
-        assertLiveApi(7, n + 2, listOf(critical, high), listOf(low, medium), first = listOf(critical, high))
+        assertLiveApi(7, n + 2, listOf(critical, second), outside, first = listOf(second, critical))
+        finishWithBlockers()
     }
 
     @Test
     @Tag("TCDASH_021")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_021 Live lọc biên 24 giờ, box vẫn đếm 7 ngày")
+    @DisplayName("TCDASH_021 Live lọc theo biên 24 giờ, event cũ hơn vẫn còn ở AI Events")
     fun TCDASH_021() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
-        val m = critical(1)
         val now = now()
         val b = event("24h B", timestamp = TestDataFactory.vnIso(now.minusHours(24).minusMinutes(5)))
         val a = event("24h A", timestamp = TestDataFactory.vnIso(now.minusHours(23).minusMinutes(55)))
         clearNetwork()
-        assertLiveChange(3, n, m + 1, publishTimed(2, b), absent = b)
-        assertLiveChange(5, n + 1, m + 2, publishTimed(4, a), present = a)
+        publish(2, b)
+        assertStableLive(3, n, listOf(b))
+        assertLiveChange(5, n + 1, startedAt = publishTimed(4, a), present = a, absent = b)
         assertEquals(eventDisplayTime(a), dashboard.liveTime(a.detectedObject), "Bước 6: Ngày giờ của dòng Live")
         assertLiveOrderAndLabels(6)
         assertNoReload(6)
-        val api = assertLiveApi(7, n + 1, listOf(a), listOf(b))
-        assertEquals(m + 2, totals(api, 7).critical, "Bước 7: criticalEvents7d")
+        assertLiveApi(7, n + 1, listOf(a), listOf(b))
+        assertStillNew(8, b)
     }
 
     @Test
@@ -186,21 +207,18 @@ class DashboardEventsTest : DashboardTestSupport() {
         mqtt(2, isolated = true)
         openDashboard()
         val n = liveCount(1)
-        val m = critical(1)
         val seed = event("24h roi khoi", timestamp = TestDataFactory.vnIso(now().minusHours(23).minusMinutes(58)))
         clearNetwork()
         val publishedAt = System.nanoTime()
-        assertLiveChange(3, n + 1, m + 1, publishTimed(2, seed), present = seed)
+        assertLiveChange(3, n + 1, startedAt = publishTimed(2, seed), present = seed)
+        val labels = present(dashboard.liveRow(seed.detectedObject), "Bước 3: Thiếu dòng Live").lines
+        assertTrue(CRITICAL in labels && NEW in labels, "Bước 3: Nhãn Critical và New của dòng")
         assertTrue(observedWithin(publishedAt, budgetMs = 180_000) {
             dashboard.liveCount() == n && dashboard.liveRow(seed.detectedObject) == null
         }, "Bước 4: Event chưa rời Live trong 3 phút")
         assertNoReload(4)
-        assertEquals(m + 1, critical(5), "Bước 5: Event còn trong 7 ngày")
-        val api = assertLiveApi(6, n, absent = listOf(seed))
-        assertEquals(m + 1, totals(api, 6).critical, "Bước 6: criticalEvents7d")
-        navBar.clickMenu(EVENTS_MENU)
-        assertTrue(events.chooseAllTime(), "Bước 7: Chọn All time")
-        assertEquals(NEW, events.status(seed.detectedObject), "Bước 7: Event vẫn New")
+        assertLiveApi(5, n, absent = listOf(seed))
+        assertStillNew(6, seed)
     }
 
     @Test
@@ -209,8 +227,9 @@ class DashboardEventsTest : DashboardTestSupport() {
     @DisplayName("TCDASH_023 Resolved và False Positive rời Live")
     fun TCDASH_023() {
         mqtt(1, isolated = true)
+        duringDay(1)
         val x = event("live X")
-        val y = event("live Y", HIGH)
+        val y = event("live Y")
         publish(1, x, y)
         openDashboard()
         assertSeedRows(2, x, y)
@@ -226,7 +245,8 @@ class DashboardEventsTest : DashboardTestSupport() {
         assertTrue(dashboard.liveRow(x.detectedObject) == null, "Bước 6: Event Resolved không được quay lại")
         assertNoReload(6)
         val api = assertLiveApi(7, n - 2, absent = listOf(x, y))
-        assertEquals(m - 1, totals(api, 7).critical, "Bước 7: criticalEvents7d")
+        assertCriticalToday(7, m - 1, api)
+        finishWithBlockers()
     }
 
     @Test
@@ -278,21 +298,23 @@ class DashboardEventsTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_025")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_025 Nội dung, màu và đích điều hướng của dòng Live")
+    @DisplayName("TCDASH_025 Nội dung, màu, ngày giờ và đích điều hướng của dòng Live; event High không có trong Live")
     fun TCDASH_025() {
         mqtt(1)
         val high = event("dong High", HIGH)
         val critical = event("dong Critical")
         publish(1, high, critical)
         openDashboard()
-        assertSeedRows(2, high, critical)
+        assertSeedRows(2, critical)
         val row = present(dashboard.liveRow(critical.detectedObject), "Bước 2: Thiếu dòng Critical")
         assertTrue(row.hasIcon && listOf(critical.detectedObject, TestDataFactory.DEFAULT_ZONE, CRITICAL, NEW).all { it in row.lines } &&
             row.lines.none { it.startsWith("Farm") || it.contains("Confidence") || it.endsWith("%") }, "Bước 2: Nội dung của dòng")
         assertEquals(eventDisplayTime(critical), row.time, "Bước 3: Ngày giờ của dòng")
         assertBadge(critical, CRITICAL, COLORS[0])
-        assertBadge(high, HIGH, COLORS[1])
-        assertBadge(critical, NEW, COLORS[2])
+        assertBadge(critical, NEW, COLORS[1])
+        val stored = EventApiClient(tokenOf()).use { it.list(50) }
+        assertTrue(NavEventSpec.find(stored, high.detectedObject) != null, "Bước 4: Hệ thống chưa nhận event High để kiểm khối Live")
+        assertTrue(dashboard.liveRow(high.detectedObject) == null, "Bước 4: Khối Live có dòng event High")
         dashboard.clickLiveRow(critical.detectedObject)
         val detail = EventDetailPage()
         val id = present(detail.waitForDetail(), "Bước 5: Không mở chi tiết")
@@ -308,17 +330,17 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     @Test
-    @Tag("TCDASH_041")
+    @Tag("TCDASH_037")
     @Tag("EdgeCase")
-    @DisplayName("TCDASH_041 Dòng đếm Live khi có đúng một event")
-    fun TCDASH_041() {
-        gated(1, "SF_DASH_EMPTY_EVENTS", "Dev dựng môi trường riêng chưa có event, có ít nhất một camera rồi đặt lịch reset bước 7")
+    @DisplayName("TCDASH_037 Dòng đếm Live khi có đúng một event")
+    fun TCDASH_037() {
+        gated(1, "SF_DASH_EMPTY_EVENTS", "Cần dev dựng môi trường riêng chưa có event, có ít nhất một camera rồi đặt lịch reset bước 7")
         mqtt(2, isolated = true)
+        duringDay(1)
         openDashboard()
         val token = tokenOf()
         val initial = response(1, token)
-        assertTrue(totals(initial, 1).let { it.active + it.offline > 0 && it.critical == 0 } &&
-            live(initial, 1).isEmpty() && eventsApiIsEmpty(token),
+        assertTrue(totals(initial, 1).let { it.active + it.offline > 0 } && live(initial, 1).isEmpty() && eventsApiIsEmpty(token),
             "Bước 1: Fixture chưa ở trạng thái rỗng event có camera")
         assertEquals("0 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 1: Dòng đếm rỗng")
         assertTrue(dashboard.liveRows().isEmpty() && dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 1: Thân khối rỗng")
@@ -327,13 +349,13 @@ class DashboardEventsTest : DashboardTestSupport() {
         var assertionsCompleted = false
         var sawSeed = false
         try {
-            assertLiveChange(3, 1, 1, publishTimed(2, seed), present = seed)
+            assertLiveChange(3, 1, startedAt = publishTimed(2, seed), present = seed)
             sawSeed = true
             assertEquals("1 events in the last 24 hours", dashboard.liveSubtitle(), "Bước 3: Dòng đếm EN")
             assertEquals(1, dashboard.liveRows().size, "Bước 3: Chính xác một dòng")
             assertFalse(dashboard.sectionHas(Panel.LIVE, DashboardPage.LIVE_EMPTY), "Bước 3: Trạng thái rỗng phải biến mất")
             assertNoReload(3)
-            assertEquals(1, totals(assertLiveApi(4, 1, listOf(seed)), 4).critical, "Bước 4: criticalEvents7d")
+            assertCriticalToday(4, 1, assertLiveApi(4, 1, listOf(seed)))
             navBar.switchLanguage("VI")
             assertEquals("1 sự kiện trong 24 giờ qua", dashboard.liveSubtitle(true), "Bước 5: Dòng đếm VI")
             assertEquals(1, dashboard.liveRows(true).size, "Bước 5: Chính xác một dòng")
@@ -343,8 +365,10 @@ class DashboardEventsTest : DashboardTestSupport() {
         } finally {
             val reset = awaitEmptyEventFixture(token, seed.detectedObject, sawSeed)
             if (!reset && assertionsCompleted) blocked(7, "Chưa xác nhận dev đã reset fixture về 0 event")
-            if (!reset) log.warn("TCDASH_041 bước 7: Dev cần tiếp tục reset fixture về 0 event")
+            if (!reset) log.warn("TCDASH_037 bước 7: Dev cần tiếp tục reset fixture về 0 event")
         }
+        assertCriticalToday(7, 0)
+        finishWithBlockers()
     }
 
     private fun eventsApiIsEmpty(token: String): Boolean {
@@ -355,7 +379,7 @@ class DashboardEventsTest : DashboardTestSupport() {
     }
 
     private fun awaitEmptyEventFixture(initialToken: String, detection: String, seedAlreadySeen: Boolean): Boolean {
-        log.info("TCDASH_041 bước 7: Dev có thể reset fixture rỗng event")
+        log.info("TCDASH_037 bước 7: Dev có thể reset fixture rỗng event")
         var sawSeed = seedAlreadySeen
         var token = initialToken
         var nextPoll = 0L
@@ -371,16 +395,31 @@ class DashboardEventsTest : DashboardTestSupport() {
             if (result.status != 200) return@waitUntil false
             val rows = DashboardSpec.live(result) ?: return@waitUntil false
             sawSeed = sawSeed || DashboardSpec.containsEvent(rows, detection)
-            sawSeed && DashboardSpec.totals(result)?.critical == 0 && rows.isEmpty() && eventsApiIsEmpty(token)
+            sawSeed && rows.isEmpty() && eventsApiIsEmpty(token)
         }
     }
 
+    /** Khối Live giữ [count] dòng và không có [absent] trong suốt [watchMs]. */
+    private fun assertStableLive(step: Int, count: Int, absent: List<EventPayload>, watchMs: Long = LIVE_LIMIT) {
+        assertFalse(dashboard.waitUntil(watchMs) {
+            dashboard.liveCount() != count || absent.any { dashboard.liveRow(it.detectedObject) != null }
+        }, "Bước $step: Khối Live đổi bởi event ngoài phạm vi")
+    }
+
+    /** Event không còn ở Live vẫn có trong AI Events với Status New. */
+    private fun assertStillNew(step: Int, event: EventPayload) {
+        navBar.clickMenu(EVENTS_MENU)
+        assertTrue(events.chooseAllTime() && events.waitForRows(), "Bước $step: Chọn All time")
+        assertTrue(event.detectedObject in events.findTimes(setOf(event.detectedObject)), "Bước $step: AI Events thiếu event")
+        assertEquals(NEW, events.status(event.detectedObject), "Bước $step: Event vẫn New")
+    }
+
     private fun assertLiveChange(
-        step: Int, live: Int, critical: Int, startedAt: Long = System.nanoTime(), budgetMs: Long = LIVE_LIMIT,
+        step: Int, live: Int, critical: Int? = null, startedAt: Long = System.nanoTime(), budgetMs: Long = LIVE_LIMIT,
         present: EventPayload? = null, absent: EventPayload? = null,
     ) {
         assertTrue(observedWithin(startedAt, budgetMs) {
-            dashboard.liveCount() == live && critical() == critical &&
+            dashboard.liveCount() == live && (critical == null || critical() == critical) &&
                 (present == null || dashboard.liveRow(present.detectedObject) != null) &&
                 (absent == null || dashboard.liveRow(absent.detectedObject) == null)
         }, "Bước $step: Số Live, số Critical hoặc dòng event chưa cập nhật")
@@ -402,7 +441,7 @@ class DashboardEventsTest : DashboardTestSupport() {
     private fun assertLiveOrderAndLabels(step: Int) {
         val rows = dashboard.liveRows()
         assertEquals(liveCount(step), rows.size, "Bước $step: Số dòng Live")
-        assertTrue(rows.all { NEW in it && (CRITICAL in it || HIGH in it) }, "Bước $step: Sai nhãn mức hoặc trạng thái")
+        assertTrue(rows.all { NEW in it && CRITICAL in it }, "Bước $step: Sai nhãn mức hoặc trạng thái")
         val times = rows.map { lines ->
             val position = lines.indexOfFirst { DATE_SHAPE.matches(it) }
             assertTrue(position >= 0 && position + 1 < lines.size, "Bước $step: Thiếu ngày giờ")
@@ -422,12 +461,11 @@ class DashboardEventsTest : DashboardTestSupport() {
         assertColor(colors.second, text, "Bước 4: Chữ badge $badge")
     }
 
-
     companion object {
         private const val LIVE_CAP = 50
         private const val RESET_TIMEOUT_MS = 600_000
         private val DATE_SHAPE = Regex("""\d{2}/\d{2}/\d{4}""")
-        private val LIVE_TIME = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
-        private val COLORS = listOf("#FFE2E2" to "#9F0712", "#FFEDD4" to "#9F2D00", "#FEF2F2" to "#C10007")
+        private val LIVE_TIME = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
+        private val COLORS = listOf("#FFE2E2" to "#9F0712", "#FEF2F2" to "#C10007")
     }
 }

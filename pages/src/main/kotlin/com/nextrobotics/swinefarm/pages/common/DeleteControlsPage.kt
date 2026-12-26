@@ -10,6 +10,13 @@ class DeleteControlsPage(tab: Page? = null) : BasePage(tab) {
 
     fun inDialog(): List<String> = read("[role=dialog], [role=alertdialog]")
 
+    /** Điều khiển xóa hiện ra ở bất kỳ lúc nào trong [windowMs]; rỗng khi hết khoảng này vẫn không có. */
+    fun appearingOnPage(windowMs: Long): List<String> {
+        var found = emptyList<String>()
+        waitUntil(windowMs) { onPage().also { found = it }.isNotEmpty() }
+        return found
+    }
+
     private fun read(scope: String): List<String> =
         (page.locator(scope).evaluateAll(FIND) as List<*>).map(Any?::toString)
 

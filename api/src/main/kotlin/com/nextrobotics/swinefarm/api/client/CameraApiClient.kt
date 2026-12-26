@@ -29,6 +29,9 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
     /** GET /api/cameras/{id}/face-roi */
     fun faceRoi(cameraId: String): ApiResult = get("/api/cameras/${pathSegment(cameraId)}/face-roi")
 
+    /** 5 lượt kiểm tra PPE mới nhất của camera. */
+    fun ppeLog(cameraId: String): ApiResult = get("/api/pig-counting/ppe-events", mapOf("cameraId" to cameraId, "limit" to 5))
+
     fun recordings(cameraId: String, date: LocalDate): ApiResult =
         get("/api/cameras/${pathSegment(cameraId)}/recordings", mapOf("date" to date))
 }

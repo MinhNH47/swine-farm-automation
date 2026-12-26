@@ -83,6 +83,11 @@ object CameraListSpec {
         }
 
         fun hasField(name: String): Boolean = fields.has(name)
+
+        /** Thông tin khai báo của camera, không gồm trạng thái và service vì hai phần này tự đổi theo thời gian. */
+        val settings: List<Any?> get() = listOf(
+            identity, name, zone, location, reportedIp, port, vendor, model, description, protocol, mainStream, authType, reportedEdge, aiModels,
+        )
     }
 
     fun matchesRestoreFixture(body: String, id: String, name: String): Boolean {

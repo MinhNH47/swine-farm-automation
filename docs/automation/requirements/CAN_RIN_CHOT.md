@@ -235,6 +235,7 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q110** | TCDASH_003, 019, 035, 036 | TC chưa ghi điều kiện không có nguồn khác sinh event trong lúc chạy, trong khi TCDASH_032 có ghi. | Thêm điều kiện này vào Pre-condition. | □ |
 | **Q111** | TCDASH_027 | Nhãn EN của số phiên trong tooltip biểu đồ heo là chữ gì? | Dev cung cấp, ghi vào Expected bước 4 và 6. | □ |
 | **Q112** | TCCPB_014 | Camera có thể ghi hình lại trước lúc API báo Online hơn 1 phút. Khi đó bước 3, 7 Fail dù web chạy đúng. | Cho phép có bản ghi từ lúc cắm dây, hoặc từ lúc máy chạy lại, tới lúc Online. Code đang theo đúng TC, lệch tối đa 1 phút. | □ |
+| **Q113** | TCCPB_012 | Bước 4: ô 30 phút chỉ ghi hình được một phần có tính là "có bản ghi" không? | Không tính, kiểm thêm khoảng ghi của từng ô qua API. Code đang xem màu ô nên vẫn tính. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

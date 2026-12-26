@@ -101,6 +101,11 @@ object EnvConfig {
             .mapNotNull { key -> optional(key)?.let { key to it } }
             .toMap()
 
+    /** Tên mọi khóa có giá trị (System property, biến môi trường, `.env`) kết thúc bằng [suffix]. */
+    fun declaredKeys(suffix: String): Set<String> =
+        (System.getProperties().stringPropertyNames() + System.getenv().keys + fileValues.keys)
+            .filter { it.endsWith(suffix) && optional(it) != null }.toSet()
+
     // ── Nội bộ ────────────────────────────────────────────────────────────────
 
     private fun String?.cleaned(): String? = this?.trim()?.takeIf { it.isNotEmpty() }

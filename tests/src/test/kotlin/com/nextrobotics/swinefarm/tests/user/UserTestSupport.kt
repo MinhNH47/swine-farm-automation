@@ -1,19 +1,25 @@
 package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage
+import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Action
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 abstract class UserTestSupport : BlockerTest() {
@@ -100,6 +106,34 @@ abstract class UserTestSupport : BlockerTest() {
         { assertTrue(dialog.coversPage(), "Bước $step: lớp phủ tối cả trang kể cả sidebar") },
     )
 
+    /** Ô [field] có viền lỗi và chữ lỗi bên dưới. */
+    protected fun assertInvalid(field: Field, step: Int) = assertAll(
+        { assertColor(ERROR_BORDER, form.style(field).border, "Bước $step: viền ô ${field.name}") },
+        { assertTrue(form.note(field).isNotEmpty(), "Bước $step: chữ lỗi dưới ô ${field.name}") },
+    )
+
+    /** Web không có chức năng xóa, khóa tài khoản nên mọi dòng đều không có nút, icon này. */
+    protected fun assertNoRemovalControls(step: Int, who: String = SYSTEM_ADMIN) =
+        assertEquals(emptyList<String>(), users.removalControls(), "Bước $step: điều khiển xóa, khóa tài khoản trong bảng của $who")
+
+    /**
+     * Tài khoản đang đăng nhập ở tab của [view] không mở được trang quản lý tài khoản. Web chuyển sang trang khác cũng tính là không mở được.
+     * [noticeKey] là khóa cấu hình của câu báo không có quyền.
+     */
+    protected fun assertUsersClosed(view: UserManagementPage, noticeKey: String, step: Int) {
+        assertFalse(view.waitUntil(ACCESS_WINDOW) { view.currentPath() == UserManagementPage.PATH && view.showsUserData() },
+            "Bước $step: còn thấy bảng, khung thông tin hoặc nút Add User")
+        val notice = EnvConfig.optional(noticeKey) ?: return block("Bước $step cần dev xác nhận $noticeKey (cách báo không có quyền)")
+        val layout = view.onSameTab(::LayoutPage)
+        assertTrue(layout.waitUntil { layout.contentHasText(notice) }, "Bước $step: trang báo không có quyền")
+    }
+
+    /** Nhờ dev xử lý [items] còn lại trên QA: ghi log và tệp [label] khi có thư mục trao đổi. */
+    protected fun askDev(label: String, request: String, items: List<String>) {
+        log.warn("Cần dev {}: {}", request, items.joinToString())
+        EnvConfig.optional(CHECKPOINTS)?.let { InstallationCheckpoints(Path.of(it), testId).request(label, items) }
+    }
+
     protected fun changeLanguage(code: String, title: String, step: Int) = changeLanguage(code, step) {
         users.waitForTitle(title, OPEN_LIMIT)
     }
@@ -117,9 +151,31 @@ abstract class UserTestSupport : BlockerTest() {
         const val RED = "#E7000B"
         const val DISABLED_GRAY = "#D1D5DC"
         const val SYSTEM_ADMIN = "System Admin"
+        const val FARM_MANAGER = "Farm Manager"
         const val PIGPRO = "Pigpro"
+        const val OPERATOR = "Operator"
+        const val ERROR_BORDER = "#FF6467"
+
+        /** Vị trí thẻ và cột của nhóm trong tab nhóm quyền. */
+        const val SYSTEM_ADMIN_INDEX = 0
+        const val PIGPRO_INDEX = 2
+        const val OPERATOR_INDEX = 3
+
+        /** Lựa chọn không có quyền quản lý người dùng trong hộp sửa quyền. */
+        const val NONE_VI = "Không"
+
+        /** Lựa chọn thêm, sửa tài khoản cấp thấp hơn trong hộp đó. */
+        val ADD_EDIT_VI = Regex("""(?iu)thêm.*sửa""")
+        const val EN_NO_ACCESS = "SF_TCROLE_EN_NO_ACCESS"
+
+        /** Thư mục trao đổi với dev. */
+        const val CHECKPOINTS = "SF_TCUSER_CHECKPOINTS"
         val GROUPS_EN = PermissionGroupsPage.GROUPS_EN
         val GROUPS_VI = listOf(SYSTEM_ADMIN, "Quản lý trại", PIGPRO, "Nhân viên vận hành")
+
+        /** Chữ xóa, kể cả viết hoa; các nhóm quyền không còn quyền xóa nào. */
+        val DELETE_WORD = Regex("""(?iu)(?<!\p{L})(xóa|xoá|delete|remove)(?!\p{L})""")
         private const val DIALOG_WINDOW = 1_000L
+        private const val ACCESS_WINDOW = 5_000L
     }
 }

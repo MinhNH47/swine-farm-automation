@@ -27,7 +27,7 @@ class EventApiClient(token: String?, targetOrigin: String? = null) : BaseApiClie
     fun recent(): ApiResult = get("/api/events/recent")
 
     /** GET thống kê cho các box trên AI Events. */
-    fun summary(filters: Map<String, Any> = emptyMap()): ApiResult = get("/api/events/summary", filters)
+    fun summary(): ApiResult = get("/api/events/summary")
 
     fun ppeEvidence(path: String, cameraId: String): ApiResult {
         require(PPE_RESOURCE.matches(path)) { "Expected a PPE live-evidence API resource path" }

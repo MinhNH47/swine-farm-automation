@@ -112,7 +112,7 @@ abstract class CameraActionSupport : BlockerTest() {
         assertEquals(403, status, what)
     }
 
-    /** Đưa [subject] về [state] rồi chờ API xác nhận, dùng trong bước trả lại. [read] trả null khi chưa đọc được API, [send] gửi lệnh trả lại. */
+    /** Đưa [subject] về [state] rồi chờ API xác nhận, dùng trong bước trả lại. [read] trả null hoặc ném lỗi khi chưa đọc được, [send] gửi lệnh trả lại. */
     protected fun putBack(view: BasePage, subject: String, state: String, limitMs: Long, step: Int, read: () -> String?, send: () -> Unit) {
         val problem = restoreState(SentCommand(state, limitMs), sentCommands[subject], read, { limit, reached -> pollApi(view, limit, reached) }, send)
         assertTrue(problem == null, "Bước $step: trả lại $subject: $problem")

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.function.Executable
 
 private const val OPEN_LIMIT = 10_000L
+private const val RESTORE = "quyền 4 nhóm về mốc ban đầu"
 
 /** Những gì việc trả quyền cần từ ca test. */
 internal interface PermissionSession {
@@ -61,7 +62,7 @@ internal class PermissionEditor(
         // Phiên trả quyền không đăng nhập được thì dừng ở đây, trước khi quyền bị đổi.
         if (initial.isEmpty()) session.restorePage()
         openDialog(view, group, "Bước $step")
-        if (initial.isEmpty()) session.onTeardown("quyền 4 nhóm về mốc ban đầu", ::restore)
+        if (initial.isEmpty()) session.onTeardown(RESTORE, ::restore)
         initial.getOrPut(group) { Initial(view.switches().map { it.on }, view.userChoices().indexOfFirst { it.selected }) }
         changed.clear()
         opened = group
@@ -133,6 +134,22 @@ internal class PermissionEditor(
             "Bước $step: quyền của ${GROUPS_EN[group]} trong API trước khi gửi request")
     }
 
+    /**
+     * Gửi request sửa quyền nhóm thứ [group] mà API phải từ chối, trả mã nhận được. API lỡ nhận thì [undo] chạy khi ca kết thúc.
+     * [send] không có phản hồi thì request có thể được ghi muộn: chờ nó ghi xong rồi mới trả lại.
+     */
+    fun sendRefusedEdit(group: Int, undo: () -> Unit, send: () -> Int): Int {
+        var answered = false
+        session.onTeardown(RESTORE) {
+            assertAll(
+                { if (!answered) awaitWrite(GROUPS_EN[group]) { now -> offBaseline(now).isNotEmpty() } },
+                { if (!isBackToBaseline()) undo() },
+                { assertBackToBaseline() },
+            )
+        }
+        return send().also { answered = true }
+    }
+
     /** Quyền đã đọc được và khớp mốc ban đầu; chưa đọc được thì coi như còn lệch. */
     fun isBackToBaseline(): Boolean = session.read()?.let(::offBaseline)?.isEmpty() == true
 
@@ -159,12 +176,17 @@ internal class PermissionEditor(
         {
             // Lần lưu cuối có thể còn đang chạy khi ca dừng giữa chừng: chờ nó ghi xong rồi mới đọc.
             lastSaved?.let { saved ->
-                session.restorePage().waitUntil { session.read()?.get(saved.group)?.let { now -> saved.cells.all { (key, value) -> now[key] == value } } == true }
+                awaitWrite(saved.group) { now -> now[saved.group]?.let { cells -> saved.cells.all { (key, value) -> cells[key] == value } } == true }
             }
         },
         { if (!isBackToBaseline()) resetOnScreen() },
         { assertBackToBaseline() },
     )
+
+    /** Chờ API có lần ghi quyền của [group]. Hết giờ mà chưa thấy thì Fail: quyền đọc được lúc này còn đúng nhưng lần ghi có thể tới sau khi ca kết thúc. */
+    private fun awaitWrite(group: String, landed: (Map<String, Map<String, String>>) -> Boolean) =
+        assertTrue(session.restorePage().waitUntil { session.read()?.let(landed) == true },
+            "Trả lại: chưa thấy API ghi xong lần sửa quyền cuối của $group, lần ghi có thể tới muộn, cần kiểm quyền nhóm này bằng tay")
 
     /** Chỉ sửa nhóm mà ca đã mở hộp và đang lệch. Nhóm khác bị lệch thì không tự sửa, chỉ báo ở [assertBackToBaseline]. */
     private fun resetOnScreen() {

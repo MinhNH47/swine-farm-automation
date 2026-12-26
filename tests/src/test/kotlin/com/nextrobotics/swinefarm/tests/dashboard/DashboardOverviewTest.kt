@@ -114,7 +114,6 @@ class DashboardOverviewTest : DashboardTestSupport() {
         val periodic = startedRequests().filter { it.method == "GET" && it.path.startsWith("/api/") }
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
         val enLabels = boxLabels(1)
-        val stray = mutableListOf<String>()
         val reading = comparable(LANGUAGE_ROUNDS) {
             val source = sourceData(1)
             val en = steady(1) { figures(1, enLabels, false) }
@@ -122,12 +121,12 @@ class DashboardOverviewTest : DashboardTestSupport() {
             AutoCloseable { navBar.switchLanguage("EN") }.use {
                 navBar.switchLanguage("VI")
                 dashboard.waitUntil(LANGUAGE_NETWORK_MS) { false }
-                stray += startedRequests().filter { it.path.startsWith("/api/") }.groupingBy { it }.eachCount()
+                val stray = startedRequests().filter { it.path.startsWith("/api/") }.groupingBy { it }.eachCount()
                     .filter { (request, count) -> request !in periodic || count > 1 }.keys.map { "${it.method} ${it.path}" }
                 val vi = figures(9, assertCopy(VI_STEPS, critical, high), true)
                 val expected = en.boxes.filterKeys(vi.boxes::containsKey)
                     .mapValues { (box, value) -> if (box in TIME_BOXES) value.replace('.', ',') else value }
-                Reading(en.copy(boxes = expected), vi.copy(boxes = vi.boxes.filterKeys(en.boxes::containsKey)), sourceData(9) != source)
+                Reading(en.copy(boxes = expected), vi.copy(boxes = vi.boxes.filterKeys(en.boxes::containsKey)), sourceData(9) != source, stray)
             }
         } ?: blocked(9, "số liệu đổi ở cả $LANGUAGE_ROUNDS lượt đọc, cần lượt chạy không có nguồn event khác")
         val (en, vi) = reading
@@ -136,7 +135,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
             { assertEquals(en.live, vi.live, "Bước 9: Số đếm Live") },
             { assertEquals(en.charts, vi.charts, "Bước 9: Các số trên biểu đồ") },
             { assertEquals(en.dates, vi.dates, "Bước 9: Ngày trục hoành") },
-            { assertEquals(emptyList<String>(), stray, "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
+            { assertEquals(emptyList<String>(), reading.strayRequests, "Bước 10: Đổi ngôn ngữ gọi API ngoài nhịp định kỳ đã quan sát") },
         )
         assertTrue(dashboard.waitUntil { dashboard.subtitle() && dashboard.metrics()[0] != null }, "Bước 11: Dashboard phải trở về EN")
         finishWithBlockers()

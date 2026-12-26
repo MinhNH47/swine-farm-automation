@@ -36,6 +36,9 @@ class NetworkRecorder {
     private val pending = mutableMapOf<Request, RequestStart>()
     private val pendingApi = ConcurrentHashMap.newKeySet<Request>()
 
+    /** Kết nối SSE đang mở và tab đã mở nó. */
+    private val streams = ConcurrentHashMap<Request, Page>()
+
     @Volatile
     private var lastApiActivity = System.nanoTime()
 
@@ -51,6 +54,9 @@ class NetworkRecorder {
         page.onRequest { request ->
             val start = RequestStart(request.method(), pathOf(request.url()), request.resourceType())
             pending[request] = start
+            // Tải lại trang thì kết nối của trang cũ đóng theo
+            if (request.isNavigationRequest && request.frame().parentFrame() == null) streams.values.removeIf { it == page }
+            if (start.type == "eventsource") streams[request] = page
             if (start.type in FETCH_TYPES && start.path.startsWith("/api")) {
                 pendingApi += request
                 lastApiActivity = System.nanoTime()
@@ -67,8 +73,11 @@ class NetworkRecorder {
             pending.remove(request)?.takeIf { it.type == "media" }?.mediaStartedAtEpochMs = request.timing()?.startTime?.takeIf { it > 0 }
             entries += Entry(request.method(), pathOf(response.url()), response.status(), request.resourceType(), dashboardRange(response.url()))
         }
+        page.onRequestFinished { request -> streams.remove(request) }
+        page.onClose { streams.values.removeIf { it == page } }
         page.onRequestFailed { request ->
             pending.remove(request)
+            streams.remove(request)
             finishApi(request)
             entries += Entry(request.method(), pathOf(request.url()), -1, request.resourceType())
         }
@@ -96,6 +105,9 @@ class NetworkRecorder {
 
     /** Request đã phát từ lần [clear] gần nhất mà chưa có response và chưa báo lỗi. */
     fun pendingRequests(): List<RequestStart> = pending.values.toList()
+
+    /** Số kết nối SSE đang mở ở mọi tab. Kết nối đã đóng không được tính, [clear] không làm mất kết nối đang mở. */
+    fun openStreams(): Int = streams.size
 
     /** Path điều hướng main frame, gồm cả thay đổi URL trong SPA. */
     fun visitedPaths(): List<String> = topLevelPaths.toList()

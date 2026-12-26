@@ -3,9 +3,7 @@ package com.nextrobotics.swinefarm.pages.common
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
-import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
-import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.core.utils.CssColor
 
 class DashboardPage(tab: Page? = null) : BasePage(tab) {
@@ -25,31 +23,21 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     data class TrendTooltip(val date: String, val total: Int, val breakdown: Map<String, Int>, val severity: Map<String, Int>)
     data class Legend(val label: String, val count: Int, val percent: String?)
-    data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean, val fits: Boolean)
+    data class LiveRow(val lines: List<String>, val time: List<String>, val hasIcon: Boolean)
 
     fun subtitle(languageVi: Boolean = false): Boolean = exact(if (languageVi) SUBTITLE_VI else SUBTITLE).isVisible
 
+    /** Giá trị của từng ô. Dòng phụ dưới số do dev chốt chữ, nên từ dòng thứ hai chỉ lấy phần còn là số, dấu hoặc đơn vị giây. */
     fun metrics(labels: List<String> = LABELS): List<String?> = labels.map { label ->
         val card = metricValueArea(label)
-        if (!card.isVisible) null else card.visibleLines().takeWhile {
-            it !in METRIC_NOTES
-        }.joinToString(" ").takeIf(String::isNotBlank)
-    }
-
-    fun cardValues(labels: List<String>): List<String?> = labels.map { label ->
-        val value = metricValueArea(label).locator("h2").first()
-        if (value.isVisible) value.innerText().trim() else null
+        if (!card.isVisible) null else card.visibleLines().filterIndexed { index, line -> index == 0 || VALUE_PART.matches(line) }
+            .joinToString(" ").takeIf(String::isNotBlank)
     }
 
     fun metricHasNote(label: String, note: String): Boolean =
         metricValueArea(label).getByText(note, Locator.GetByTextOptions().setExact(true)).isVisible
 
     fun metricBoxes(labels: List<String> = LABELS) = labels.map { boxOf(metricCard(it)) }
-
-    fun metricLayoutFits(labels: List<String>): Boolean = labels.all { label ->
-        val card = metricCard(label)
-        card.isVisible && card.evaluate(TEXT_FITS) == true
-    }
 
     fun panelBoxes(languageVi: Boolean = false) = Panel.entries.map { boxOf(panel(it, languageVi)) }
 
@@ -68,12 +56,30 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun panelText(panel: Panel, languageVi: Boolean = false): List<String> = panel(panel, languageVi).visibleLines()
 
+    /** Tiêu đề và dòng ngay dưới tiêu đề của khối, nơi bản cũ ghi đuôi khoảng thời gian. */
+    fun panelTitleLines(panel: Panel, languageVi: Boolean = false): List<String> = panelText(panel, languageVi).take(2)
+
+    /** Các khối đang bị làm mờ, tính cả độ mờ của phần tử cha. */
+    fun dimmedPanels(): List<String> = Panel.entries.map { it.en }.filter { title ->
+        section(title).evaluate("""e => {
+            let opacity = 1;
+            for (let node = e; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+            return opacity < 1;
+        }""") == true
+    }
+
+    /** Thời điểm cập nhật gần nhất dạng dd/mm/yyyy hh:mm:ss trên một dòng; ngày và giờ của event nằm ở hai dòng nên không lẫn. */
+    fun updatedAt(): String? = UPDATED_AT.find(contentText())?.value
+
     fun sectionHas(panel: Panel, text: String, languageVi: Boolean = false): Boolean =
-        panel(panel, languageVi).getByText(text, Locator.GetByTextOptions().setExact(true)).isVisible
+        panel(panel, languageVi).getByText(text, Locator.GetByTextOptions().setExact(true))
+            .filter(Locator.FilterOptions().setVisible(true)).count() > 0
 
     fun contentText(): String = heading(TITLE).locator("xpath=../..").innerText()
 
     private fun period() = page.getByRole(AriaRole.COMBOBOX).first()
+
+    fun periodBox() = boxOf(period())
 
     fun selectedPeriod(): String = period().evaluate(
         "e => e.selectedOptions?.[0]?.textContent?.trim() ?? e.innerText.trim()"
@@ -99,7 +105,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun hasHealthArea(): Boolean = panel(Panel.HEALTH).locator(".recharts-area").count() > 0
 
-    fun hasStackedTrend(): Boolean = trendLineCount() == 0 && stacked(Panel.TREND)
+    fun hasStackedTrend(): Boolean = panel(Panel.TREND).locator(".recharts-line-curve").count() == 0 && stacked(Panel.TREND)
 
     private fun stacked(item: Panel): Boolean = panel(item).evaluate(
         """e => {
@@ -117,17 +123,22 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
     fun chartDates(panel: Panel = Panel.TREND, languageVi: Boolean = false): List<String> =
         panel(panel, languageVi).locator(X_TICKS).allTextContents()
 
-    fun panelsFit(width: Int): Boolean = panelsOutsideViewport(width).isEmpty()
+    fun yTicks(item: Panel): List<String> =
+        panel(item).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
 
-    fun panelsOutsideViewport(width: Int): List<String> = Panel.entries.filter { item ->
-        val section = panel(item)
-        val bounds = boxOf(section)
-        bounds == null || bounds.x < -1 || bounds.x + bounds.width > width + 1 ||
-            section.evaluate("e => e.scrollWidth > e.clientWidth + 1") == true
-    }.map { it.en }
-
-    fun pigYTicks(): List<String> =
-        panel(Panel.PIG).locator(".recharts-yAxis .recharts-cartesian-axis-tick text").allTextContents()
+    /** Số mốc có đủ 2 cột In, Out đứng cạnh nhau, tính cả cột bằng 0; null khi thiếu cột hoặc 2 cột chồng lên nhau. */
+    fun pigPairs(): Int? = (panel(Panel.PIG).evaluate(
+        """e => {
+            const series = [...e.querySelectorAll('.recharts-bar')]
+                .map(s => [...s.querySelectorAll('.recharts-bar-rectangle')].map(b => b.getBoundingClientRect()));
+            if (series.length !== 2 || series[0].length !== series[1].length) return null;
+            const overlap = series[0].some((a, i) => {
+                const b = series[1][i];
+                return a.height > 0 && b.height > 0 && a.left < b.right - 1 && b.left < a.right - 1;
+            });
+            return overlap ? null : series[0].length;
+        }"""
+    ) as? Number)?.toInt()
 
     fun legendColors(item: Panel): Map<String, CssColor.Rgba> =
         panel(item).locator(".recharts-legend-item").all().associate { item ->
@@ -167,23 +178,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         index,
     ) as? Number)?.toDouble()
 
-    fun chartLabelsFit(): Boolean = listOf(Panel.TREND, Panel.PIG).all { chart ->
-        panel(chart).evaluate(
-            """section => {
-                const bounds = section.getBoundingClientRect();
-                return [...section.querySelectorAll(".recharts-cartesian-axis")].every(axis => {
-                    const labels = [...axis.querySelectorAll(".recharts-cartesian-axis-tick text")].map(t => t.getBoundingClientRect());
-                    return labels.every((rect, index) => rect.left >= bounds.left - 1 &&
-                        rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 &&
-                        labels.slice(index + 1).every(other => Math.min(other.right, rect.right) - Math.max(other.left, rect.left) <= 1 ||
-                            Math.min(other.bottom, rect.bottom) - Math.max(other.top, rect.top) <= 1));
-                });
-            }""",
-        ) == true
-    }
-
-    fun trendLineCount(): Int = panel(Panel.TREND).locator(".recharts-line-curve").count()
-
     fun pigBarCount(): Int = panel(Panel.PIG).locator(BARS).count()
 
     fun healthAxis(): List<String> =
@@ -191,10 +185,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun lineChart(item: Panel): Boolean = panel(item).locator(".recharts-line-curve").first().isVisible &&
         panel(item).locator(".recharts-bar").count() == 0
-
-    fun cameraTotal(languageVi: Boolean = false): Int? =
-        panel(Panel.HEALTH, languageVi).getByText(CAMERA, Locator.GetByTextOptions().setExact(true))
-            .locator("..").visibleLines().firstOrNull()?.toIntOrNull()
 
     fun cameraLegend(languageVi: Boolean = false): List<Legend> =
         panel(Panel.HEALTH, languageVi).locator(HEALTH_LABELS).all().mapNotNull { label ->
@@ -217,16 +207,42 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     fun liveDotColor(): CssColor.Rgba = colorOf(heading(LIVE_TITLE).locator("xpath=preceding-sibling::*[1]"), "background-color")
 
-    fun clickLiveDetails(languageVi: Boolean = false, touch: Boolean = false) {
-        val link = panel(Panel.LIVE, languageVi).getByText(
-            if (languageVi) DETAILS_VI else DETAILS,
-            Locator.GetByTextOptions().setExact(true),
-        )
-        if (touch) link.tap() else link.click()
-    }
+    fun clickLiveDetails() =
+        panel(Panel.LIVE).getByText(DETAILS, Locator.GetByTextOptions().setExact(true)).click()
 
     fun liveRows(languageVi: Boolean = false): List<List<String>> =
         panel(Panel.LIVE, languageVi).locator(LIVE_ROWS).all().map { it.visibleLines() }
+
+    /** Bảng Sự kiện High tìm theo tiêu đề do dev chốt. Cấu trúc khối và dòng chưa đối chiếu với DOM thật. */
+    fun highBox(title: String) = boxOf(section(title))
+
+    fun highHas(title: String, text: String): Boolean = section(title).getByText(text, Locator.GetByTextOptions().setExact(true))
+        .filter(Locator.FilterOptions().setVisible(true)).count() > 0
+
+    fun highRows(title: String): List<List<String>> = highLocator(title).all().map { row ->
+        row.visibleLines().flatMap { it.split('\t') }.map(String::trim).filter(String::isNotEmpty)
+    }
+
+    /** Đưa dòng cuối của bảng vào khung nhìn; false khi dòng cuối không cuộn tới được. */
+    fun scrollHighToBottom(title: String): Boolean {
+        val last = highLocator(title).last()
+        last.scrollIntoViewIfNeeded()
+        return last.evaluate("""e => {
+            const row = e.getBoundingClientRect();
+            const hit = document.elementFromPoint(row.left + row.width / 2, row.top + row.height / 2);
+            return !!hit && e.contains(hit);
+        }""") == true
+    }
+
+    fun highHasPagination(title: String): Boolean = section(title).getByText(PAGINATION).count() > 0
+
+    fun clickHighRow(title: String, detection: String) =
+        section(title).getByText(detection, Locator.GetByTextOptions().setExact(true)).click()
+
+    private fun highLocator(title: String): Locator {
+        val table = section(title).locator("tbody tr:has(td:nth-child(2))")
+        return if (section(title).locator("table").count() > 0) table else section(title).locator(LIVE_ROWS)
+    }
 
     fun liveScrollable(): Boolean = liveScroll().count() == 1 && liveScroll().evaluate(
         "e => e.scrollHeight > e.clientHeight",
@@ -251,7 +267,6 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             readEventTime(label)?.lines.orEmpty(),
             icon.isVisible && icon.evaluate("(e, label) => e.getBoundingClientRect().right <= label.getBoundingClientRect().left + 1",
                 label.elementHandle()) == true,
-            row.evaluate(TEXT_FITS) == true,
         )
     }
 
@@ -261,15 +276,10 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         return colorOf(label, "background-color") to colorOf(label, "color")
     }
 
-    fun clickLiveRow(detection: String, touch: Boolean = false) {
-        val label = liveLabel(detection)
-        if (touch) label.tap() else label.click()
-    }
+    fun clickLiveRow(detection: String) = liveLabel(detection).click()
 
-    fun documentStart(): Number = page.evaluate("() => performance.timeOrigin") as Number
-
-    fun trendPoint(index: Int, touch: Boolean = false): TrendTooltip? {
-        val lines = chartTooltip(Panel.TREND, index, touch)
+    fun trendPoint(index: Int): TrendTooltip? {
+        val lines = chartTooltip(Panel.TREND, index)
         if (lines.size < 3 || lines[1] != TOTAL_VIOLATIONS) return null
         val total = lines[2].replace(",", "").toIntOrNull() ?: return null
         val breakdown = lines.drop(3).chunked(2).associate { pair ->
@@ -280,7 +290,7 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         return TrendTooltip(lines.first(), total, breakdown - LEVELS, severity)
     }
 
-    fun chartTooltip(item: Panel, index: Int, touch: Boolean = false, languageVi: Boolean = false): List<String> {
+    fun chartTooltip(item: Panel, index: Int, languageVi: Boolean = false): List<String> {
         val section = panel(item, languageVi)
         val tick = section.locator(X_TICKS).nth(index)
         val chart = section.locator(".recharts-wrapper")
@@ -289,25 +299,9 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         val chartBox = boxOf(chart) ?: return emptyList()
         val x = tickBox.x + tickBox.width / 2
         val y = chartBox.y + chartBox.height / 2
-        if (touch) page.touchscreen().tap(x, y) else page.mouse().move(x, y)
+        page.mouse().move(x, y)
         val tooltip = section.locator(TOOLTIP)
         return if (appears(tooltip, 1_000)) tooltip.visibleLines() else emptyList()
-    }
-
-    fun pigTooltip(index: Int, touch: Boolean = false): List<String> {
-        val section = panel(Panel.PIG)
-        val bar = section.locator(BARS).nth(index)
-        if (touch) bar.tap() else bar.hover()
-        val tooltip = section.locator(TOOLTIP)
-        return if (appears(tooltip, 1_000)) tooltip.visibleLines() else emptyList()
-    }
-
-    fun reloadOverview(path: String): ApiResult {
-        val response = page.waitForResponse(
-            { it.request().method() == "GET" && NetworkRecorder.pathOf(it.url()) == path },
-            { page.reload() },
-        )
-        return ApiResult(response.status(), response.text())
     }
 
     fun setDashboardRequestBlocked(blocked: Boolean) {
@@ -327,6 +321,26 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
             return !e.querySelector('.recharts-area-area, .recharts-area-curve, .recharts-dot, .recharts-line-curve');
         }"""
     ) == true
+
+    /** Biểu đồ đường không vẽ điểm hay đoạn nào; khác [chartIsEmpty] ở chỗ điểm nằm ở mức 0 không được tính là trống. */
+    fun chartIsBlank(item: Panel): Boolean = panel(item).evaluate(
+        """e => !/NaN|Infinity|undefined/.test(e.innerText) && e.scrollWidth <= e.clientWidth + 1 &&
+            !e.querySelector('.recharts-dot, .recharts-line-dot, .recharts-area-dot') &&
+            [...e.querySelectorAll('.recharts-line-curve, .recharts-area-curve')].every(c => !(c.getAttribute('d') || '').trim())"""
+    ) == true
+
+    /** Chữ trong khối, bỏ phần trục và chú thích nằm trong vùng vẽ của biểu đồ. */
+    fun textOutsideChart(item: Panel, languageVi: Boolean = false): List<String> = (panel(item, languageVi).evaluate(
+        """e => {
+            const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+            const lines = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const text = node.data.trim();
+                if (text && !node.parentElement.closest('.recharts-wrapper') && node.parentElement.getClientRects().length) lines.push(text);
+            }
+            return lines;
+        }"""
+    ) as List<*>).map(Any?::toString)
 
     fun showsEmptyData(): Boolean = Panel.entries.filter { it != Panel.HEALTH }.any { item ->
         val block = panel(item)
@@ -348,10 +362,10 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
 
     private fun liveScroll(): Locator = panel(Panel.LIVE).locator("[class*='overflow-y-auto']").first()
 
-    private fun panel(panel: Panel, languageVi: Boolean = false): Locator {
-        val name = if (languageVi) panel.vi else panel.en
-        return heading(name).locator("xpath=ancestor::div[contains(@class,'rounded-lg') and contains(@class,'border')][1]")
-    }
+    private fun panel(panel: Panel, languageVi: Boolean = false): Locator = section(if (languageVi) panel.vi else panel.en)
+
+    private fun section(title: String): Locator =
+        heading(title).locator("xpath=ancestor::div[contains(@class,'rounded-lg') and contains(@class,'border')][1]")
 
     private fun metricValueArea(label: String): Locator = exact(label).locator("xpath=../div[.//h2]")
 
@@ -375,20 +389,19 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         const val LIVE_EMPTY_VI = "Không có sự kiện trong 24 giờ qua"
         const val WEEK = "7 days"
         const val MONTHS = "6 months"
-        val MOBILE_TIME_VI = listOf("Thời gian hiển thị cảnh báo TB", "Thời gian xử lý sự kiện TB")
         private val LEVELS = setOf("Critical", "High", "Medium", "Low")
         val LABELS = listOf("Active Cameras", "Offline Cameras", "Total Critical Events", "Pig In / Out")
         val LABELS_VI = listOf("Camera hoạt động", "Camera ngoại tuyến", "Tổng sự kiện nghiêm trọng", "Heo nhập / xuất")
-        private val METRIC_NOTES = setOf("last 7 days", "In / Out", "7 ngày qua", "Nhập / Xuất")
+        private val VALUE_PART = Regex("""[\d.,/\s—–-]+s?|s""")
         private val LIVE_COUNT = Regex("""(\d+) (?:events in the last 24 hours|sự kiện trong 24 giờ qua)""")
         private val HEALTH_COUNT = Regex("""^[\d,]+(?=\s+\(|$)""")
+        private val UPDATED_AT = Regex("""\d{2}/\d{2}/\d{4}[ ,]+\d{2}:\d{2}:\d{2}""")
         private val PERCENT = Regex("""\d+(?:\.\d+)?%""")
         private val EMPTY_MESSAGE = java.util.regex.Pattern.compile("^(No|There are no) .*", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val EMPTY_CHART = Regex("""(?:No (?:data|samples|records|cameras)\b.*|[—–-])""", RegexOption.IGNORE_CASE)
         private val INVALID_CHART = Regex("""\b(?:NaN|Infinity|undefined|Loading)\b""", RegexOption.IGNORE_CASE)
         private val LOAD_ERROR = java.util.regex.Pattern.compile("^(?:Failed to load|Unable to load|Could not load|Error loading).*(?:dashboard|data)", java.util.regex.Pattern.CASE_INSENSITIVE)
         private val PAGINATION = java.util.regex.Pattern.compile("^(?:Next|Previous|Load more|Page \\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE)
-        private const val CAMERA = "Camera"
         private const val X_TICKS = ".recharts-xAxis .recharts-cartesian-axis-tick text"
         private const val HEALTH_LABELS = "span:text-is('Online'), span:text-is('Offline'), span:text-is('Trực tuyến'), span:text-is('Ngoại tuyến')"
         private const val LIVE_ROWS = "[class*='overflow-y-auto'] :is(a,button,[class*='cursor-pointer']):has(svg)"
@@ -396,24 +409,5 @@ class DashboardPage(tab: Page? = null) : BasePage(tab) {
         private const val BARS = ".recharts-bar-rectangle path.recharts-rectangle"
         private const val TOOLTIP = ".recharts-tooltip-wrapper:visible"
         private const val DASHBOARD_ROUTE = "**/api/dashboard*"
-        private const val TEXT_FITS = """card => {
-            const box = card.getBoundingClientRect();
-            const rects = [];
-            const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-            for (let node=walker.nextNode(); node; node=walker.nextNode()) {
-                if (!node.data.trim()) continue;
-                const range = document.createRange();
-                range.selectNodeContents(node);
-                for (const r of range.getClientRects()) {
-                    if (r.width <= 0 || r.height <= 0) continue;
-                    if (r.left < box.left-1 || r.right > box.right+1 || r.top < box.top-1 || r.bottom > box.bottom+1)
-                        return false;
-                    if (rects.some(previous => Math.min(previous.right, r.right) - Math.max(previous.left, r.left) > 1 &&
-                        Math.min(previous.bottom, r.bottom) - Math.max(previous.top, r.top) > 1)) return false;
-                    rects.push(r);
-                }
-            }
-            return rects.length > 0;
-        }"""
     }
 }

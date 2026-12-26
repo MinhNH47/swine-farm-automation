@@ -17,10 +17,6 @@ object NavEventSpec {
         return event(match)
     }
 
-    /** Đọc đúng items[0] của hợp đồng API. */
-    fun firstItem(result: ApiResult): Event? =
-        items(result)?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.let(::event)
-
     fun list(result: ApiResult): List<Event>? =
         items(result)?.mapNotNull { it.takeIf { row -> row.isJsonObject }?.asJsonObject?.let(::event) }
 

@@ -199,9 +199,9 @@ class NavigationTest : AppTest() {
     @Tag("TCNAV_004")
     @Tag("HappyCase")
     @UiLanguage("")
-    @DisplayName("TCNAV_004 Chặn Camera Management khi chưa đăng nhập và quay lại sau khi đăng nhập")
+    @DisplayName("TCNAV_004 Chặn Camera Management khi chưa đăng nhập và quay lại sau khi Farm Manager đăng nhập")
     fun TCNAV_004() {
-        val account = credentialsOf(Role.SYSTEM_ADMIN)
+        val account = credentialsOf(Role.FARM_MANAGER)
         openLoginRedirect(1, pathOf(CAMERAS_MENU))
         assertFalse(cameraManagement.isCameraTableVisible() || layout.isHeadingVisible(CAMERAS_MENU),
             "Bước 1: danh sách camera không hiển thị")
@@ -270,14 +270,14 @@ class NavigationTest : AppTest() {
     @Tag("TCNAV_006")
     @Tag("RecoveryCase")
     @Tag("slow")
-    @DisplayName("TCNAV_006 Phiên hết hạn khi ở User Management và đăng nhập lại vào Dashboard")
+    @DisplayName("TCNAV_006 Phiên hết hạn khi ở User Management và đăng nhập lại vào đúng trang đang mở")
     fun TCNAV_006() {
         val ttl = requireConfig("SF_SESSION_TTL_MINUTES").toIntOrNull()?.takeIf { it > 0 }
             ?: abort("Blocked: SF_SESSION_TTL_MINUTES phải là số phút dương do dev cung cấp")
         val sessionWait = Duration.ofMinutes(ttl.toLong() + 1)
-        val account = credentialsOf(Role.SYSTEM_ADMIN)
+        val account = credentialsOf(Role.FARM_MANAGER)
 
-        loginAs()
+        loginAs(Role.FARM_MANAGER)
         val loginTime = System.nanoTime()
         val oldToken = storedToken(1)
         openRoute(2, USERS_MENU) { navBar.clickMenu(USERS_MENU) }
@@ -298,7 +298,8 @@ class NavigationTest : AppTest() {
         val oldSession = EventApiClient(oldToken).use { it.unreadCount() }
         assertEquals(401, oldSession.status, "Bước 4: GET /api/events/unread-count với token cũ trả HTTP 401")
 
-        assertLoginToDashboard(5, account, userPath)
+        loginTo(5, account, userPath) { layout.isHeadingVisible(USERS_MENU) }
+        assertFalse(DASHBOARD_PATH in visitedPaths(), "Bước 5: đăng nhập lại không về Dashboard")
         val fresh = checkApiLogin(6, account)
         assertTrue(fresh != oldToken, "Bước 6: token mới khác token phiên đã hết hạn")
     }

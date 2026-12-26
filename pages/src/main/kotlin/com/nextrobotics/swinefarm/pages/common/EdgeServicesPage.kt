@@ -41,6 +41,11 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
     fun groupIconsVisible(): Boolean = table().locator("tbody th[colspan]").all().all { it.locator("svg").isVisible }
     fun rowCount(): Int = rows().count()
     fun rowData(service: String): Row = readRow(row(service))
+
+    /** Dòng [service] ngay lúc gọi; null khi bảng không có dòng đó. Dùng trong vòng chờ, vì [rowData] chờ tới khi có dòng. */
+    fun rowOrNull(service: String): Row? = row(service)
+        .evaluateAll("rows => rows.map(row => [...row.querySelectorAll('td')].map(cell => cell.innerText))")
+        .let { it as List<*> }.singleOrNull()?.let { cells -> rowOf((cells as List<*>).map(Any?::toString)) }
     fun identityIsMonospaced(service: String): Boolean = usesMonospace(row(service).locator("td p.font-mono"))
     fun identityColor(service: String): CssColor.Rgba = colorOf(row(service).locator("td p.font-mono"), "color")
     private fun statusBadge(service: String) = row(service).locator("td").nth(1).locator(":scope > span")
@@ -79,6 +84,8 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
      * Dùng cho tài khoản chỉ được xem: icon có thể bị ẩn, bị khóa hoặc chỉ mờ đi mà vẫn bấm được.
      */
     fun rowActionOpensConfirmation(service: String): Boolean = row(service).locator("button, a, [role=button], svg").all().any { control ->
+        // Tọa độ chuột tính theo vùng đang nhìn thấy, nên đưa nút vào giữa màn hình trước khi bấm
+        control.evaluate("e => e.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})")
         val box = boxOf(control) ?: return@any false
         page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
         appears(confirmation(), CONFIRMATION_WAIT)
@@ -98,11 +105,11 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
     private fun usesMonospace(locator: Locator): Boolean =
         locator.evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')") == true
 
-    private fun readRow(row: Locator): Row {
-        val cells = row.locator("td")
-        fun lines(index: Int): List<String> = cells.nth(index).innerText().lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        return Row(lines(0), cells.nth(1).innerText().trim(), lines(2), cells.nth(3).innerText().trim(),
-            cells.nth(4).innerText().trim(), cells.nth(5).innerText().trim())
+    private fun readRow(row: Locator): Row = rowOf(List(ROW_CELLS) { row.locator("td").nth(it).innerText() })
+
+    private fun rowOf(cells: List<String>): Row {
+        fun lines(index: Int): List<String> = cells[index].lines().map(String::trim).filter(String::isNotEmpty)
+        return Row(lines(0), cells[1].trim(), lines(2), cells[3].trim(), cells[4].trim(), cells[5].trim())
     }
 
     private fun table(): Locator = page.locator("table:has(tbody th[colspan])")
@@ -119,6 +126,9 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
         const val RESTART = "Khởi động lại"
         private const val RUNNING = "Đang chạy"
         private const val CONFIRMATION_WAIT = 2_000L
+
+        /** Số ô có dữ liệu của một dòng, không tính ô chứa các nút. */
+        private const val ROW_CELLS = 6
         private const val AUTO_REFRESH = "Auto-refreshes every 10 seconds"
         private val DOCKER_SERVICES = Pattern.compile("^Docker services$", Pattern.CASE_INSENSITIVE)
         private val RUNNING_SUMMARY = Pattern.compile("^\\d+ running(?:\\s|$)")

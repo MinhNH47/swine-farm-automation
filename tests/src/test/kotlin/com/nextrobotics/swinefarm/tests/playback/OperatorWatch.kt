@@ -53,7 +53,7 @@ internal class OperatorWatch(
     }
 
     companion object {
-        const val POLL_MS = 5_000L
+        const val POLL_MS = 2_000L
         private val END_MARGIN = Duration.ofMinutes(2)
         private const val EXAMPLE = "2026-12-26T14:05:10+07:00"
         private const val CONFIRM_NOTE = "Làm xong thì ghi tệp .confirmed cùng tên, chỉ có giờ thao tác, ví dụ $EXAMPLE. Ghi giờ đúng lúc thao tác, không ghi giờ lúc tạo tệp."

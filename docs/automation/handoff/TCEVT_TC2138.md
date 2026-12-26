@@ -1,8 +1,8 @@
 # TCEVT_TC2138 — AI Events theo Testcases 21:38 ngày 25/12/2026
 
-Ngày: 25/12/2026 · Bản TC: `tc/TCEVT.md`, mốc 21:38, khớp sheet 557/557 · Dòng sheet: 185–222
+Ngày: 26/12/2026 (lượt 2, sau review lượt 1) · Bản TC: `tc/TCEVT.md`, mốc 21:38, khớp sheet 557/557 · Dòng sheet: 185–222
 
-Nhánh `sua/tcevt-tc2138` từ `6f9678d`, code `428fbeb`. Chưa chạy trên web, chưa gửi request nào tới QA.
+Nhánh `sua/tcevt-tc2138` từ `6f9678d`, code `b4e1d03`. Lượt 1 là `428fbeb`. Chưa chạy trên web, chưa gửi request nào tới QA.
 
 ## Testcase
 
@@ -39,14 +39,15 @@ Tổng: gỡ 2, đổi mã 0, sửa 14, kiểm chuẩn bị 1, đổi riêng ti�
 
 ## File đã thêm hoặc sửa
 
-- `tests/events/EventsTestSupport.kt`: kế thừa `BlockerTest`. Thêm phần đếm "hôm nay" (`ClosedToday`, `closedToday`, `filteredToday`, `rateMoves`, `assertHolds`, `todayFields`, `apiRate`) và phần phối hợp người thao tác (`handOver`, `awaitOperator`, `operatorDone`, `pauseUntil`).
+- `tests/events/EventsTestSupport.kt`: kế thừa `BlockerTest`. Thêm phần đếm "hôm nay" (`closedToday`, `filteredToday`, `rateMoves`, `assertHolds`, `todayFields`, `apiRate`) và phần phối hợp người thao tác (`handOver`, `awaitOperator`, `operatorDone`, `pauseUntil`).
 - `tests/events/EventsListTest.kt`, `EventsActionsTest.kt`, `EventDetailTest.kt`: các ca ở bảng trên.
 - `tests/events/EventAlarmTest.kt`, `EventSituationTest.kt`: ca mới 032, 033, 035, 036, 037.
 - `tests/events/EventsMobileTest.kt`: xóa.
-- `tests/events/EventMarkupTest.kt`, `tests/support/EventMarkup.kt`: 5 bài offline cho hàm page object mới. Context ngắt mạng, request được trả tại chỗ.
-- `tests/support/AlarmLog.kt`, `AlarmLogTest.kt`: đọc kết quả quan sát loa, đèn, 10 bài offline.
-- `pages/events/EventsPage.kt`: thêm `actionIconClasses`, `alarmControls`, mở `RATE_VI`. Bỏ `summaryLabelsFit`, `tapResolved`, `tapEventCode`.
-- `pages/events/EventDetailPage.kt`: thêm `confidenceVisible`, `downloadControlVisible`, `evidenceShows`, `setSavesBlocked`, `successVisible`. Bỏ `contentFitsViewport`, `textDoesNotOverlap`.
+- `tests/events/EventMarkupTest.kt`, `tests/support/EventMarkup.kt`: 7 bài offline cho hàm page object mới. Context ngắt mạng, request được trả tại chỗ.
+- `tests/support/AlarmLog.kt`, `AlarmLogTest.kt`: đọc kết quả quan sát loa, đèn, 12 bài offline.
+- `tests/support/ClosedToday.kt`, `ClosedTodayTest.kt`: công thức tỷ lệ, đếm theo ngày Việt Nam, bỏ mức Low, 3 bài offline.
+- `pages/events/EventsPage.kt`: thêm `actionIconClasses`, `controls`, `alarmControls`, mở `RATE_VI`. Bỏ `summaryLabelsFit`, `tapResolved`, `tapEventCode`.
+- `pages/events/EventDetailPage.kt`: thêm `confidenceVisible`, `downloadControlVisible`, `evidenceShows`, `setSavesBlocked`, `successVisible`, `observeSave`. Bỏ `contentFitsViewport`, `textDoesNotOverlap`.
 - `pages/events/EventSourceLogPage.kt`: đọc 3 bảng nhật ký của TCEVT_035 theo tên cột, dùng lại `AccessLogPage`.
 - `pages/common/BellPanel.kt` (dùng chung): thêm `eventDotColor(id)`. `dotColor(title)` giữ nguyên hành vi, chỉ tách phần tìm chấm ra hàm private.
 - `api/spec/EventResponseSpec.kt`: thêm `integers`. `api/client/EventApiClient.kt`: bỏ tham số `filters` của `summary`, không nơi gọi nào khác truyền tham số này. `api/client/EventEvidenceClient.kt`: dùng HTTP/1.1 khi web là `http`.
@@ -55,11 +56,12 @@ Tổng: gỡ 2, đổi mã 0, sửa 14, kiểm chuẩn bị 1, đổi riêng ti�
 ## Cách kiểm các điểm đổi chính
 
 - **Box theo ngày.** Ba box đầu so mức tăng theo event của lượt, đọc từ web. "Hôm nay" theo giờ Việt Nam. Qua 00:00 trong lúc chạy thì Blocked, cần chạy lại.
-- **False Positive Rate.** Công thức tính từ số Resolved và False Positive hôm nay, đếm trên toàn danh sách API nên không cần tham số lọc ngày. TCEVT_004 còn so thêm với 2 request lọc từ 00:00 khi có `SF_TCEVT_TODAY_QUERY`. Tỷ lệ trước và sau trùng nhau thì giá trị vẫn được so, riêng phần "box đổi" là Blocked.
+- **False Positive Rate.** Công thức tính từ số Resolved và False Positive hôm nay, đếm trên toàn danh sách API nên không cần tham số lọc ngày. API trả thêm event mức Low thì ghi log và không tính, vì web không hiện mức này. TCEVT_004 còn so thêm với 2 request lọc từ 00:00 khi có `SF_TCEVT_TODAY_QUERY`. Tỷ lệ trước và sau trùng nhau thì giá trị vẫn được so, riêng phần "box đổi" là Blocked. Áp dụng cho 004, 013, 016, 029.
 - **TCEVT_013 bước 8.** Đọc `newEvents` trước bước 5, sau bước 6 so giảm 2. Xem câu hỏi 1.
-- **Loa, đèn.** Người quan sát ghi giờ bật và tắt của từng thiết bị vào tệp confirmed, ví dụ `loa = 21:14:32 -> 21:14:36` và `den = 21:14:33 -> 21:15:50`. Test so loa phát, đèn sáng trong 5 giây, loa phát đúng 1 lần dài 3 đến 5 giây, đèn sáng tới lúc web mở hoặc xử lý event rồi tắt. Thiết bị đã bật từ trước lượt thì Blocked, cần quan sát lại.
+- **Loa, đèn.** Người quan sát ghi giờ bật và tắt của từng thiết bị vào tệp confirmed, ví dụ `loa = 21:14:32.4 -> 21:14:36.5` và `den = 21:14:33 -> 21:15:50`. Loa ghi tới 0,1 giây, đèn ghi tới giây. Test so loa phát, đèn sáng trong 5 giây, loa phát đúng 1 lần dài 3 đến 5 giây, đèn sáng tới lúc web mở hoặc xử lý event rồi tắt trong 10 giây. Thiết bị đã bật từ trước lượt thì Blocked, cần quan sát lại.
+- **TCEVT_033 bước 2.** Lúc đèn đang tắt, test đọc tên các nút ở header, hộp chuông, Dashboard, AI Events. Lúc đèn sáng đọc lại, có nút mới là Fail kèm tên nút. Trước mỗi lần đọc, test chờ API yên 1 giây. Số trên chuông, ngày giờ, mã event không tính là nút mới. Nút có chữ hoặc icon về loa, đèn thì Fail dù đã có sẵn từ lúc đèn tắt.
 - **TCEVT_037.** Event 2 publish khi event 1 đã vào API. Nếu giờ publish không nằm trong khoảng loa phát thì Blocked, vì chưa tạo được tình huống gộp.
-- **TCEVT_038.** Chặn mọi request khác GET tới `/api/events/`. Phải có request bị chặn, web không báo thành công, Status và ghi chú giữ nguyên. Thiếu chữ lỗi thì các phần này vẫn kiểm, ca kết thúc Blocked.
+- **TCEVT_038.** Trước mỗi lần lưu, chờ chữ báo của lần lưu trước tắt trong 5 giây, chưa tắt thì phần đó là Blocked. Chặn mọi request khác GET tới `/api/events/`. Phải có request bị chặn, web không báo thành công, Status và ghi chú giữ nguyên. Thiếu chữ lỗi thì các phần này vẫn kiểm, ca kết thúc Blocked.
 
 ## Cần có để chạy
 
@@ -78,7 +80,7 @@ Khóa mới trong `.env.example`, đều để trống:
 
 Khóa `SF_TCEVT_AI_CONFIDENCE_LABEL` không còn dùng vì TC mới không hiện độ tin cậy.
 
-Điều kiện khác: broker nhận kết nối từ máy test, `SF_TCEVT_ISOLATED_FEED=true` cho 003, 004, 013, 015, 016, 020, 029, 032, 033, 035, 036, 037. TCEVT_032 rút dây camera `SF_TEST_CAMERA_ID` và luôn yêu cầu cắm lại, kể cả khi ca lỗi giữa chừng.
+Điều kiện khác: broker nhận kết nối từ máy test, `SF_TCEVT_ISOLATED_FEED=true` cho 003, 004, 013, 015, 016, 020, 029, 032, 033, 035, 036, 037. TCEVT_032 rút dây camera `SF_TEST_CAMERA_ID`, TCEVT_035 ngắt 1 camera ở tình huống 3. Cả hai luôn yêu cầu nối lại, kể cả khi ca lỗi giữa chừng. TCEVT_035 chờ tệp `noi-lai-camera.confirmed`, quá 10 phút thì Fail ở phần trả lại môi trường.
 
 ## TC có ghi dữ liệu lên web
 
@@ -103,9 +105,10 @@ Lệnh đầu bỏ qua 5 ca `manual`.
 | Kiểm | Kết quả |
 |---|---|
 | `build -x test` | Đạt |
-| Bài offline toàn dự án | 85/85 đạt, gồm 15 bài mới |
+| Bài offline toàn dự án | 92/92 đạt, gồm 22 bài mới |
+| Làm hỏng lại 7 chỗ vừa sửa rồi chạy `AlarmLogTest`, `EventMarkupTest`, `ClosedTodayTest` | 7 bài phụ trách Fail, 15 bài còn lại đạt. Đã trả code về `b4e1d03` |
 | Dry-run TCEVT kèm manual | 38 bài, 38 mã, không trùng |
-| Dry-run toàn dự án | 556 bài, 471 mã, không trùng. Trước khi sửa là 542 bài, 472 mã: bớt 2 ca mobile, thêm 038 và 15 bài offline, 5 ca `manual` không được thu |
+| Dry-run toàn dự án | 563 bài, 471 mã, không trùng. Trước khi sửa là 542 bài, 472 mã: bớt 2 ca mobile, thêm 038 và 22 bài offline, 5 ca `manual` không được thu |
 | `git diff --check`, `:tests:secretScan` | Đạt |
 | Chạy trên web | Chưa chạy |
 
@@ -118,7 +121,8 @@ Lượt này chưa chạy nên chưa có lệch mới. Các lượt cũ có nh�
 | Mã | Vấn đề | Đang làm trong code |
 |---|---|---|
 | TCEVT_013 | Bước 8 ghi `newEvents` = N0 − 2, N0 nay đếm mọi Status nên hai số chỉ khớp khi mọi event hôm nay đang New | So `newEvents` giảm 2 so với trước bước 5 |
-| TCEVT_032, 033, 036, 037 | TC không nêu đèn phải tắt trong bao lâu sau khi mở hoặc xử lý event | Đèn phải tắt sau thời điểm mở và trước khi người quan sát ghi kết quả, trang được giữ 10 giây. Đề xuất ghi mốc 5 giây vào TC |
+| TCEVT_032, 033, 036, 037 (Q101) | TC không nêu đèn phải tắt trong bao lâu sau khi mở hoặc xử lý event | Tạm dùng 10 giây, tắt muộn hơn là Fail. Đổi hạn ở `AlarmLog.LIGHT_OFF_LIMIT`, thời gian giữ trang đổi theo. Đề xuất ghi mốc 5 giây vào TC |
+| TCEVT_033, 036, 037 (Q109) | Loa phải phát 3 đến 5 giây, TC không nêu người bấm giờ được lệch bao nhiêu | Tệp quan sát nhận giờ tới 0,1 giây, độ lệch cho phép đang là 0. Có số thì đổi ở `AlarmLog.SIREN_TOLERANCE` |
 | TCEVT_032 | Bước 6 không nêu camera về Online trong bao lâu | 60 giây, như TCWALL_014. Đề xuất ghi vào TC |
 | TCEVT_035 | Không nêu event phải hiện trong bao lâu sau khi phát tình huống | 60 giây, bằng hạn báo mất kết nối camera. Đề xuất ghi vào TC |
 
@@ -142,12 +146,30 @@ Bỏ:
 
 ## Muốn reviewer soi kỹ
 
-- `EventsPage.alarmControls`: quét chữ, title, aria-label và lớp icon của mọi nút, bỏ link tới event. Từ khóa EN có thể còn thiếu.
-- `AlarmLog`: sai số khi giờ ghi chỉ tới giây, các mốc 3, 5 giây.
+- `EventsPage.controls`, `alarmControls`: cách bỏ số, mã event khỏi tên nút, và 4 nút của danh sách event được phép mới hiện (`EVENT_CONTROLS`). Web tự hiện thông báo nổi có nút đóng khi event tới thì ca sẽ Fail và in tên nút, cần xem ở lượt chạy đầu.
+- `AlarmLog`: giờ publish chỉ có tới giây nên các mốc bật, tắt so theo giây. Chỉ độ dài của loa tính phần mười giây.
 - `EventAlarmTest.TCEVT_032`: thứ tự yêu cầu cắm lại dây trong `finally` và phần báo Blocked khi thiếu người quan sát.
 - `closedToday`: đọc toàn bộ event Resolved và False Positive, mỗi lượt 500 dòng. Web nhiều dữ liệu có thể chậm.
 - Locator mới chưa đối chiếu DOM thật: lớp icon cột Actions, chấm đỏ trên chuông, khung bằng chứng khi hết ảnh, bảng Access Log của PPE.
 
 ## Đã xử lý review
+
+Lượt 1, `REVIEW_TCEVT_TC2138.md` tại `aa8ff74`. Mọi mục sửa trong `b4e1d03`.
+
 | Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
 |---|---|---|
+| R1 | Sửa | `lightUntil` báo Fail khi đèn tắt muộn hơn 10 giây, kèm số giây. Bài `lightThatGoesOffTooLateIsReported` |
+| R2 | Sửa | So danh sách nút lúc đèn tắt với lúc đèn sáng, giữ từ khóa làm lớp phụ và thêm các chữ reviewer nêu. Nút không có chữ nhận theo icon hoặc hình vẽ. Bước 2 lỗi thì ca vẫn mở event để đèn tắt trước lượt sau. Bài `controlsAddedWhileTheLightIsOnAreFound`, `alarmControlsAreFoundByTextOrIcon` |
+| R3 | Sửa | `observeSave` chờ cả chữ thành công lẫn chữ lỗi của lần lưu trước tắt. Bài `saveReportIgnoresTheTextOfTheEarlierSave` |
+| R4 | Sửa | TCEVT_029 gọi `rateMoves` và `finishWithBlockers` |
+| R5 | Sửa | Nhận nút, liên kết chỉ có icon `lucide-download`. Bài `downloadControlConfidenceAndEvidenceTextAreRead` |
+| R6 | Sửa một phần | Loa ghi tới 0,1 giây, hướng dẫn trong tệp ready đã đổi. Độ lệch cho phép vẫn là 0, chờ chốt Q109. Bài `tenthsCountForTheSirenLengthOnly` |
+| R7 | Sửa | Kết nối broker trước khi gọi người quan sát ở 033, 036, 037 |
+| R8 | Sửa | TCEVT_032 kiểm camera về Online trước, chờ tệp quan sát sau |
+| R9 | Sửa | Đọc `managementCameras`, `reportedStatus`, không phân biệt hoa thường |
+| R10 | Sửa | TCEVT_013 bước 6 so box với đúng tỷ lệ tính được |
+| R11 | Sửa | `closedToday`, `filteredToday` bỏ mức Low, ghi log số event Low API trả về. Bài `lowEventsAreLeftOut` |
+| R12 | Sửa | TCEVT_035 yêu cầu nối lại camera trong `onTeardown`, đăng ký trước khi yêu cầu ngắt |
+| Việc nhỏ | Sửa | Bỏ các dòng trống liền nhau trong `EventsPage.kt` |
+
+R4, R7, R8, R9, R10, R12 nằm ở luồng của ca cần web hoặc người thao tác nên chưa có bài offline, mới biên dịch và dry-run.

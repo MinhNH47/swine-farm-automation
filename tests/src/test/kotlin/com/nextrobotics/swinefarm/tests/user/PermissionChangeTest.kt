@@ -1,19 +1,16 @@
 package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
-import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Icon
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
-import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Tab
+import com.nextrobotics.swinefarm.tests.support.Permission
+import com.nextrobotics.swinefarm.tests.support.PermissionEditor
+import com.nextrobotics.swinefarm.tests.support.PermissionMatrix
 import com.nextrobotics.swinefarm.tests.support.assertAddCameraLocked
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -24,22 +21,10 @@ import org.junit.jupiter.api.Test
 
 /**
  * Sửa quyền nhóm và các lần sửa phải bị từ chối. Quyền áp cho mọi tài khoản của nhóm nên phần có ghi chỉ chạy khi bật cờ,
- * khi 4 nhóm đang ở mặc định, và việc trả quyền được đăng ký trước lần ghi đầu tiên.
+ * khi 4 nhóm đang ở mặc định, và việc trả quyền được đăng ký trước lần ghi đầu tiên ([PermissionEditor]).
  */
 @Tag("TCUSER")
 class PermissionChangeTest : UserTestSupport() {
-
-    /** Quyền 4 nhóm theo API ngay trước khi test ghi, là mốc phải trả về. */
-    private var baseline = emptyMap<String, Map<String, String>>()
-
-    /** Công tắc của Pigpro trước khi test gạt. */
-    private var initialSwitches = emptyMap<String, Boolean>()
-
-    /** Giá trị mà lần lưu gần nhất đang ghi cho quyền camera, pipeline và vùng AI của Pigpro. */
-    private var lastSaved: Boolean? = null
-
-    /** Phiên System Admin riêng để trả quyền: trang của test có thể đang dừng giữa hộp. */
-    private val restoreWindow: LoginPage by lazy { LoginPage(newSecondSession(Role.SYSTEM_ADMIN)) }
 
     /** Lớp phủ của hộp che sidebar nên đổi sang VI trước khi mở hộp, để đọc được chữ "Không" của TC. */
     @Test
@@ -86,29 +71,27 @@ class PermissionChangeTest : UserTestSupport() {
     @Tag("TCUSER_027") @Tag("E2ECase")
     @DisplayName("TCUSER_027 Lưu quyền nhóm thì hộp đóng, bảng cập nhật tức thì và khớp API; đóng bằng X không đổi gì; trả quyền về mặc định")
     fun TCUSER_027() {
-        requirePermissionRun(1)
-        val cameras = cameraSwitch(1)
+        val editor = cameraEditor(1)
         openUsers()
         openGroupsTab(1)
-        val before = matrix(groups)
+        val before = editor.matrix()
         val document = users.documentIdentity()
-        setSwitch(cameras, on = false, step = 2)
+        setCameras(editor, on = false, step = 2)
         groups.closeDialog()
         assertDialogClosed(2)
         waitForQuietNetwork(users)
-        assertEquals(before, matrix(groups), "Bước 2: bảng quyền không đổi khi đóng bằng X")
-        saveSwitch(cameras, on = false, step = 3)
+        assertEquals(before, editor.matrix(), "Bước 2: bảng quyền không đổi khi đóng bằng X")
+        saveCameras(editor, on = false, step = 3)
         independently(
             {
-                assertOnlyCamerasChanged(before, cameras, 4)
+                editor.assertOnlyChanged(before, PIGPRO_INDEX, Permission.CAMERAS_AND_AI, allowed = false, step = 4)
                 assertEquals(document, users.documentIdentity(), "Bước 4: trang không tải lại")
             },
             {
-                val keys = cameraKeys(5)
-                val expected = baseline + (PIGPRO to baseline.getValue(PIGPRO).mapValues { (key, value) -> if (key in keys) "false" else value })
+                val expected = editor.baselineWith(PIGPRO_INDEX, Permission.CAMERAS_AND_AI, "false")
                 assertEquals(emptyList<String>(), PermissionMatrix.differences(expected, permissionMatrices(5)), "Bước 5: chỉ quyền camera, pipeline và vùng AI của Pigpro bị tắt")
             },
-            { returnCameras(before, cameras, 6) },
+            { returnCameras(editor, before, 6) },
         )
     }
 
@@ -116,8 +99,7 @@ class PermissionChangeTest : UserTestSupport() {
     @Tag("TCUSER_028") @Tag("E2ECase")
     @DisplayName("TCUSER_028 Tắt quyền camera của Pigpro thì API trả 403 tức thì, nút thêm camera khóa sau F5 mà không cần đăng nhập lại; trả quyền về mặc định")
     fun TCUSER_028() {
-        requirePermissionRun(1)
-        val cameras = cameraSwitch(2)
+        val editor = cameraEditor(1)
         val pigpro = LoginPage(newSecondSession(Role.PIGPRO))
         pigpro.setViewport(1440, 900)
         val token = browserToken(pigpro)
@@ -126,18 +108,18 @@ class PermissionChangeTest : UserTestSupport() {
         assertAddOpens(view, 1)
         openUsers(step = 2)
         openGroupsTab(2)
-        val before = matrix(groups)
-        saveSwitch(cameras, on = false, step = 2)
+        val before = editor.matrix()
+        saveCameras(editor, on = false, step = 2)
         independently(
-            { assertOnlyCamerasChanged(before, cameras, 2) },
+            { editor.assertOnlyChanged(before, PIGPRO_INDEX, Permission.CAMERAS_AND_AI, allowed = false, step = 2) },
             {
                 view.reload()
                 assertAddLocked(view, 3)
                 assertEquals(token, browserToken(pigpro), "Bước 3: phiên cũ còn dùng được, không phải đăng nhập lại")
             },
-            { assertAddCameraRefused(token) },
+            { assertAddCameraRefused(editor, token) },
             {
-                returnCameras(before, cameras, 5)
+                returnCameras(editor, before, 5)
                 view.reload()
                 assertAddOpens(view, 6)
             },
@@ -150,7 +132,7 @@ class PermissionChangeTest : UserTestSupport() {
     fun TCUSER_029() {
         openUsers(Role.FARM_MANAGER)
         openGroupsTab(1)
-        val before = matrix(groups)
+        val before = matrix()
         val token = browserToken(loginPage)
         val cards = groups.cards()
         assertAll(
@@ -172,7 +154,7 @@ class PermissionChangeTest : UserTestSupport() {
             {
                 users.reload()
                 openGroupsTab(5)
-                assertEquals(before, matrix(groups), "Bước 5: bảng quyền không đổi")
+                assertEquals(before, matrix(), "Bước 5: bảng quyền không đổi")
                 val events = permissionList(PermissionMatrix.EN_NAMES, 5).getValue(Permission.HANDLE_EVENTS)
                 assertEquals(false, before[events]?.get(OPERATOR_INDEX)?.allowed, "Bước 5: Operator vẫn ⊗ ở dòng $events")
             },
@@ -183,55 +165,26 @@ class PermissionChangeTest : UserTestSupport() {
 
     private fun selectedChoices(): List<String> = groups.userChoices().filter { it.selected }.map { it.text }
 
-    private fun matrix(view: PermissionGroupsPage): Map<String, List<Cell>> = view.permissionRows().associate { it.name to it.cells }
+    private fun matrix(): Map<String, List<Cell>> = groups.permissionRows().associate { it.name to it.cells }
 
-    private fun switchOn(view: PermissionGroupsPage, name: String): Boolean? = view.switches().singleOrNull { it.name == name }?.on
+    /** Kiểm đủ điều kiện ghi và tên công tắc camera trước khi mở trang. */
+    private fun cameraEditor(step: Int): PermissionEditor = permissionEditor(groups, step).also { it.nameOf(Permission.CAMERAS_AND_AI) }
 
-    private fun cameraSwitch(step: Int): String = permissionList(PermissionMatrix.EN_NAMES, step).getValue(Permission.CAMERAS_AND_AI)
-
-    private fun cameraKeys(step: Int): List<String> =
-        permissionList(PermissionMatrix.API_KEYS, step).getValue(Permission.CAMERAS_AND_AI).split('+').map(String::trim)
-
-    /** Mở hộp của Pigpro và gạt công tắc [name] sang [on], chưa lưu. Lần đầu thì ghi trạng thái cũ và đăng ký trả quyền trước. */
-    private fun setSwitch(name: String, on: Boolean, step: Int) {
-        openPigproEditor(groups, step)
-        if (initialSwitches.isEmpty()) {
-            initialSwitches = groups.switches().associate { it.name to it.on }
-            onTeardown("quyền 4 nhóm về mốc ban đầu", ::restoreOnScreen)
-        }
-        assertEquals(!on, switchOn(groups, name), "Bước $step: trạng thái công tắc $name khi mở hộp")
-        groups.toggle(name)
-        assertTrue(groups.waitUntil { switchOn(groups, name) == on }, "Bước $step: công tắc $name đổi sang ${if (on) "bật" else "tắt"}")
+    /** Mở hộp của Pigpro và gạt công tắc camera, pipeline và vùng AI sang [on], chưa lưu. */
+    private fun setCameras(editor: PermissionEditor, on: Boolean, step: Int) {
+        editor.open(PIGPRO_INDEX, step)
+        editor.set(Permission.CAMERAS_AND_AI, on, step)
     }
 
-    private fun saveSwitch(name: String, on: Boolean, step: Int) {
-        // Mở sẵn phiên trả quyền: không đăng nhập được thì dừng ở đây, trước khi quyền bị đổi.
-        restoreWindow.setViewport(1440, 900)
-        setSwitch(name, on, step)
-        lastSaved = on
-        groups.save()
-        assertDialogClosed(step)
+    private fun saveCameras(editor: PermissionEditor, on: Boolean, step: Int) {
+        setCameras(editor, on, step)
+        editor.save(step)
     }
 
-    private fun assertOnlyCamerasChanged(before: Map<String, List<Cell>>, cameras: String, step: Int) {
-        val expected = before.mapValues { (name, cells) ->
-            if (name == cameras) cells.mapIndexed { group, cell -> if (group == PIGPRO_INDEX) cell.copy(allowed = false) else cell } else cells
-        }
-        groups.waitUntil { matrix(groups) == expected }
-        assertEquals(expected, matrix(groups), "Bước $step: bảng quyền chỉ đổi ô $cameras của Pigpro sang ⊗")
-    }
-
-    private fun returnCameras(before: Map<String, List<Cell>>, cameras: String, step: Int) {
-        saveSwitch(cameras, on = true, step = step)
-        groups.waitUntil { matrix(groups) == before }
-        assertEquals(before, matrix(groups), "Bước $step: bảng quyền về như trước TC")
-        assertEquals(emptyList<String>(), PermissionMatrix.differences(baseline, permissionMatrices(step)), "Bước $step: quyền 4 nhóm trong API về mặc định")
-    }
-
-    private fun openPigproEditor(view: PermissionGroupsPage, step: Int) {
-        view.clickCardAction(PIGPRO_INDEX)
-        assertTrue(view.waitUntil(OPEN_LIMIT) { view.dialogOpen() }, "Bước $step: hộp chỉnh sửa quyền mở")
-        assertTrue(PIGPRO in view.dialogTitle(), "Bước $step: hộp là của Pigpro")
+    private fun returnCameras(editor: PermissionEditor, before: Map<String, List<Cell>>, step: Int) {
+        saveCameras(editor, on = true, step = step)
+        editor.assertShown(before, step)
+        assertEquals(emptyList<String>(), editor.offBaseline(permissionMatrices(step)), "Bước $step: quyền 4 nhóm trong API về mặc định")
     }
 
     // ── Nút thêm camera của Pigpro ────────────────────────────────────────────
@@ -247,17 +200,15 @@ class PermissionChangeTest : UserTestSupport() {
 
     private fun assertAddLocked(view: CameraManagementPage, step: Int) {
         assertTrue(view.waitForTitle(CameraManagementPage.TITLE_EN, OPEN_LIMIT), "Bước $step: Camera Management tải lại")
-        waitForQuietNetwork(view)
-        assertTrue(view.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }, "Bước $step: request tải trang có phản hồi")
+        assertPageSettled(view, step)
         assertAddCameraLocked(view, step)
     }
 
     /** Quyền chưa tắt trên API thì request sẽ tạo camera thật và test không gỡ được, nên kiểm trước khi gửi. */
-    private fun assertAddCameraRefused(token: String) {
+    private fun assertAddCameraRefused(editor: PermissionEditor, token: String) {
         val cameraId = "TCUSER-${System.currentTimeMillis()}"
         val call = confirmedCall(ADD_CAMERA_CALL, 4, mapOf("cameraId" to cameraId), "cameraId")
-        val pigpro = permissionMatrices(4).getValue(PIGPRO)
-        assertTrue(cameraKeys(4).all { pigpro[it] == "false" }, "Bước 4: quyền camera của Pigpro phải tắt trong API trước khi gửi request")
+        editor.assertApplied(PIGPRO_INDEX, Permission.CAMERAS_AND_AI, "false", permissionMatrices(4), 4)
         val report = { askDev("camera-to-remove", "kiểm và gỡ camera test", listOf(cameraId)) }
         val status = sendRefused({ it == 403 }, report) { ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }.status }
         assertEquals(403, status, "Bước 4: Pigpro thêm camera $cameraId qua API")
@@ -267,70 +218,19 @@ class PermissionChangeTest : UserTestSupport() {
 
     /** Request [key] có chỗ điền `{value}`. API lỡ nhận thì gửi lại đúng request đó với giá trị ngược lại bằng token System Admin. */
     private fun assertEditRefused(key: String, step: Int, token: String, allow: Boolean) {
-        requirePermissionRun(step)
+        val editor = permissionEditor(groups, step)
         fun call(value: Boolean) = confirmedCall(key, step, mapOf("value" to value.toString()), "value")
         val attempt = call(allow)
         val undo = call(!allow)
         onTeardown("quyền 4 nhóm về mốc ban đầu") {
-            if (offBaseline()?.isEmpty() != true) ConfiguredApiClient(tokenOf(), qaOrigin()).use { it.send(undo) }
-            assertBackToBaseline()
+            if (!editor.isBackToBaseline()) ConfiguredApiClient(tokenOf(), qaOrigin()).use { it.send(undo) }
+            editor.assertBackToBaseline()
         }
         assertEquals(403, ConfiguredApiClient(token, qaOrigin()).use { it.send(attempt) }.status, "Bước $step: API phải từ chối sửa quyền nhóm")
     }
 
-    // ── Điều kiện chạy và trả quyền ───────────────────────────────────────────
-
-    /** Chỉ ghi quyền trên đúng web QA, khi đã bật cờ và 4 nhóm đang ở mặc định. */
-    private fun requirePermissionRun(step: Int) {
-        qaOrigin()
-        if (!EnvConfig.boolean(PERMISSION_CHANGE, false)) blocked(step, "cần $PERMISSION_CHANGE=true: đổi quyền ảnh hưởng mọi tài khoản của nhóm")
-        val keys = permissionList(PermissionMatrix.API_KEYS, step)
-        val levels = devList(PermissionMatrix.API_LEVELS, step, GROUPS_EN.size)
-        baseline = permissionMatrices(step)
-        val wrong = PermissionMatrix.differences(PermissionMatrix.defaults(keys, levels), baseline)
-        if (wrong.isNotEmpty()) blocked(step, "quyền nhóm khác mặc định: ${wrong.joinToString()}")
-    }
-
-    /** Ô đang lệch mốc ban đầu; null khi chưa đọc được API. */
-    private fun offBaseline(): List<String>? = readMatrices()?.let { PermissionMatrix.differences(baseline, it) }
-
-    private fun readMatrices(): Map<String, Map<String, String>>? =
-        readForRestore { UserApiClient(tokenOf(), qaOrigin()).use { it.permissionGroups() } }?.let(PermissionGroupSpec::matrices)
-
-    private fun assertBackToBaseline() {
-        if (offBaseline()?.isEmpty() == true) return
-        restoreWindow.waitUntil { offBaseline()?.isEmpty() == true }
-        assertEquals(emptyList<String>(), offBaseline() ?: listOf("không đọc được API"), "Trả lại: quyền nhóm còn lệch, cần sửa bằng tay")
-    }
-
-    /** Lần lưu cuối có thể còn đang chạy khi test dừng giữa chừng nên chờ nó ghi xong rồi mới đọc. Phần nào lỗi thì phần sau vẫn chạy. */
-    private fun restoreOnScreen() = assertAll(
-        {
-            lastSaved?.let { on ->
-                val keys = cameraKeys(0)
-                restoreWindow.waitUntil { readMatrices()?.get(PIGPRO)?.let { cells -> keys.all { cells[it] == on.toString() } } == true }
-            }
-        },
-        { if (offBaseline()?.isEmpty() != true) resetSwitches() },
-        { assertBackToBaseline() },
-    )
-
-    private fun resetSwitches() {
-        val page = restoreWindow.onSameTab(::UserManagementPage)
-        val view = restoreWindow.onSameTab(::PermissionGroupsPage)
-        restoreWindow.onSameTab(::NavBarPage).clickMenu(NavBarPage.USER_MANAGEMENT_EN)
-        assertTrue(page.waitForTitle(UserManagementPage.TITLE_EN, OPEN_LIMIT), "Trả lại: mở User Management")
-        page.openTab(Tab.GROUPS)
-        assertTrue(view.waitForGroups(OPEN_LIMIT), "Trả lại: tab nhóm quyền hiện các thẻ nhóm")
-        openPigproEditor(view, 0)
-        initialSwitches.forEach { (name, on) -> if (switchOn(view, name) != on) view.toggle(name) }
-        view.save()
-        assertTrue(view.waitUntil(OPEN_LIMIT) { !view.dialogOpen() }, "Trả lại: hộp quyền của Pigpro đóng sau khi lưu")
-    }
-
     private companion object {
         const val CHOICE_WINDOW = 1_000L
-        const val PERMISSION_CHANGE = "SF_TCUSER_PERMISSION_CHANGE"
         const val ADMIN_GROUP_CALL = "SF_TCUSER_API_EDIT_ADMIN_GROUP"
         const val OPERATOR_GROUP_CALL = "SF_TCUSER_API_EDIT_OPERATOR_GROUP"
         const val ADD_CAMERA_CALL = "SF_TCUSER_API_ADD_CAMERA"

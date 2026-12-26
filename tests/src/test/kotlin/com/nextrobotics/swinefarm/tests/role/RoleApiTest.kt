@@ -7,6 +7,9 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.tests.support.DeleteRequest
+import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -40,33 +43,45 @@ class RoleApiTest : RoleTestSupport() {
 
     @Test
     @Tag("TCROLE_002") @Tag("SecurityPermissionCase")
-    @DisplayName("TCROLE_002 Quyền Quản lý camera mặc định ở API: Operator không sửa được, 3 nhóm dưới System Admin không xóa được")
+    @DisplayName("TCROLE_002 Quyền Quản lý camera mặc định ở API: 3 nhóm trên sửa được tên, Operator bị từ chối; cả 4 nhóm đều không xóa được camera")
     fun TCROLE_002() {
         requireDefaultPermissions()
-        val camera = serviceCamera()
+        val response = CameraApiClient(tokenOf(), qaOrigin()).use { it.list() }
+        val target = SharedCameras.deleteTarget(1, DELETE_CAMERA, DELETE_PATH, response)
+        val name = originalName(onlineCamera(cameras(1), target.id))
         val operator = tokenOf(Role.OPERATOR)
-        val listing = CameraApiClient(operator).use { it.list() }
-        assertEquals(200, listing.status, "Bước 1: Operator đọc danh sách camera")
-        assertFalse(CameraListSpec.exposesPassword(listing), "Bước 1: response không có trường password")
-        assertEquals(camera.name, cameraName(camera, 1, operator), "Bước 1: tên cũ của camera")
-        keepCameraName(camera)
-        ALLOWED.zip(listOf("sa", "fm", "pp")).forEachIndexed { index, (role, code) ->
-            assertEquals(200, renameByApi(camera, "$TEST_NAME $code $runId", tokenOf(role)).status, "Bước ${index + 2}: ${role.name} sửa tên camera")
-        }
-        assertDenied(renameByApi(camera, "$TEST_NAME op $runId", operator), 5, "Operator sửa tên camera")
-        // Lần xóa đầu tiên được chấp nhận sẽ dừng vòng lặp, không gửi các request xóa còn lại.
-        listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR).forEach { role ->
-            val result = CameraApiClient(tokenOf(role), qaOrigin()).use { it.remove(camera.id) }
-            assertDenied(result, 6, "${role.name} xóa camera ${camera.id} (nếu đã bị xóa thì dev cần tạo lại camera)")
-        }
-        assertEquals("$TEST_NAME pp $runId", cameraName(camera, 7, operator), "Bước 7: camera còn và giữ tên do Pigpro đặt")
-        assertEquals(200, renameByApi(camera, camera.name, tokenOf()).status, "Bước 8: System Admin trả tên cũ")
-        assertEquals(camera.name, cameraName(camera, 8), "Bước 8: tên về như ban đầu")
+        var deletes: RefusedDeletes? = null
+        independently(
+            {
+                // Tên camera là dấu nhận biết khi kiểm đường dẫn xóa nên phần này chạy xong trước lần sửa tên đầu tiên.
+                val requests = Role.entries.map { DeleteRequest(it.name, tokenOf(it), target) }
+                deletes = RefusedDeletes.prepare(6, qaOrigin(), DELETE_DISPOSABLE, tokenOf(), requests, RefusedDeletes.expectedCodes(6, DELETE_STATUS, requests.size))
+            },
+            {
+                val listing = CameraApiClient(operator, qaOrigin()).use { it.list() }
+                assertEquals(200, listing.status, "Bước 1: Operator đọc danh sách camera")
+                assertFalse(CameraListSpec.exposesPassword(listing), "Bước 1: response không có trường password")
+                assertEquals(name, cameraName(target.id, 1, operator), "Bước 1: tên cũ của camera")
+                keepCameraName(target.id, name)
+                ALLOWED.zip(listOf("sa", "fm", "pp")).forEachIndexed { index, (role, code) ->
+                    assertEquals(200, renameByApi(target.id, "$TEST_NAME $code $runId", tokenOf(role)).status, "Bước ${index + 2}: ${role.name} sửa tên camera")
+                }
+                independently(
+                    { assertDenied(renameByApi(target.id, "$TEST_NAME op $runId", operator), 5, "Operator sửa tên camera") },
+                    { deletes?.sendAll() },
+                    { assertEquals("$TEST_NAME pp $runId", cameraName(target.id, 7, operator), "Bước 7: camera còn và giữ tên do Pigpro đặt; mất camera thì dev cần tạo lại") },
+                    {
+                        assertEquals(200, renameByApi(target.id, name, tokenOf()).status, "Bước 8: System Admin trả tên cũ")
+                        assertEquals(name, cameraName(target.id, 8), "Bước 8: tên về như ban đầu")
+                    },
+                )
+            },
+        )
     }
 
     @Test
     @Tag("TCROLE_003") @Tag("SecurityPermissionCase")
-    @DisplayName("TCROLE_003 Dừng, bật service ở API: 3 nhóm làm được, Operator bị từ chối, trả service về đang chạy")
+    @DisplayName("TCROLE_003 Dừng, bật service của camera theo quyền bật, tắt pipeline AI ở API: 3 nhóm trên làm được, Operator bị từ chối, trả service về đang chạy")
     fun TCROLE_003() {
         requireDefaultPermissions()
         val camera = serviceCamera()
@@ -126,5 +141,9 @@ class RoleApiTest : RoleTestSupport() {
 
     private companion object {
         val ALLOWED = listOf(Role.SYSTEM_ADMIN, Role.FARM_MANAGER, Role.PIGPRO)
+        const val DELETE_CAMERA = "SF_TCROLE_DELETE_CAMERA_ID"
+        const val DELETE_DISPOSABLE = "SF_TCROLE_DELETE_DISPOSABLE"
+        const val DELETE_PATH = "SF_CAM_API_DELETE"
+        const val DELETE_STATUS = "SF_CAM_DELETE_STATUS"
     }
 }

@@ -8,6 +8,8 @@ import com.nextrobotics.swinefarm.pages.user.UserFormPage
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.Filter
+import com.nextrobotics.swinefarm.tests.support.Permission
+import com.nextrobotics.swinefarm.tests.support.PermissionMatrix
 import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals

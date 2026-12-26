@@ -1,7 +1,5 @@
 package com.nextrobotics.swinefarm.tests.user
 
-import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
@@ -88,26 +86,6 @@ abstract class UserTestSupport : BlockerTest() {
         assertTrue(dialog.waitForOpen(), "Bước $step: hộp thêm người dùng mở")
     }
 
-    /** Đúng [size] giá trị do dev cung cấp trong [key], cách nhau bằng `|`; thiếu hoặc sai số lượng thì Blocked. */
-    protected fun devList(key: String, step: Int, size: Int): List<String> {
-        val values = EnvConfig.optional(key)?.split('|')?.map(String::trim).orEmpty()
-        if (values.size != size || values.any(String::isEmpty)) blocked(step, "$key cần đúng $size giá trị cách nhau bằng dấu |")
-        return values
-    }
-
-    /** Giá trị của 11 chức năng trong [key]. */
-    internal fun permissionList(key: String, step: Int): Map<Permission, String> =
-        Permission.entries.zip(devList(key, step, Permission.entries.size)).toMap()
-
-    /** Mọi quyền của 4 nhóm theo khóa API. */
-    protected fun permissionMatrices(step: Int): Map<String, Map<String, String>> {
-        val response = UserApiClient(tokenOf(), apiOrigin).use { it.permissionGroups() }
-        assertEquals(200, response.status, "Bước $step: GET /api/permission-groups")
-        val matrices = PermissionGroupSpec.matrices(response)
-        assertNotNull(matrices, "Bước $step: chưa nhận diện được schema GET /api/permission-groups")
-        return matrices
-    }
-
     protected fun cancelDialog(step: Int) {
         dialog.cancel()
         assertDialogClosed(step)
@@ -185,6 +163,9 @@ abstract class UserTestSupport : BlockerTest() {
 
         /** Lựa chọn không có quyền quản lý người dùng trong hộp sửa quyền. */
         const val NONE_VI = "Không"
+
+        /** Lựa chọn thêm, sửa tài khoản cấp thấp hơn trong hộp đó. */
+        val ADD_EDIT_VI = Regex("""(?iu)thêm.*sửa""")
         const val EN_NO_ACCESS = "SF_TCROLE_EN_NO_ACCESS"
 
         /** Thư mục trao đổi với dev. */

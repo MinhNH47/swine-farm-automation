@@ -22,6 +22,10 @@ TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đ
 
 Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của các ca đã bỏ khỏi Testcases, không gán cho TCNAV_013 hiện tại (không có thao tác xóa, API từ chối lệnh xóa). TCNAV_012 nay kiểm hộp khởi động lại dịch vụ AI thay cho hộp xóa camera. TCNAV_004, 006 đổi sang Farm Manager, 006 đổi trang đích sau khi đăng nhập lại, 009 đổi giờ ở khối Live. Kết quả cũ của 004, 006, 009, 012 chỉ giữ làm lịch sử. TCNAV_005, 008 chỉ thêm bước MFA ở Pre-condition. Dấu vân tay của 001, 002, 003, 007, 010, 011, 014, 015 không đổi.
 
+## Mã TCDASH đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là của ca đã bỏ khỏi sheet hoặc đã đổi mã, không gán cho TCDASH_029, 037–040 hiện tại. TCDASH_041 cũ (khối Live có đúng 1 event) nay là 037. TCDASH_041 hiện tại là ca hai ô thời gian trung bình, chưa có kết quả. TCDASH_042 là ca mới. 25 ca khác đổi Steps, Data input hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử, xem [bàn giao](../handoff/TCDASH_TC2138.md).
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

@@ -339,13 +339,6 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         return camera.getByRole(AriaRole.CELL, Locator.GetByRoleOptions().setName(STATUS)).allInnerTexts().singleOrNull()
     }
 
-    fun deleteCreatedCamera(id: String) {
-        if (isOpen()) cancel()
-        row(id).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE)).click()
-        val confirm = button(DELETE_CONFIRM)
-        if (confirm.isVisible) confirm.click()
-    }
-
     fun containsCamera(id: String): Boolean = row(id).isVisible
 
     private fun row(id: String): Locator = page.getByRole(AriaRole.ROW).filter(
@@ -387,8 +380,6 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
         private val NEXT = Pattern.compile("^Next Step$")
         private val CANCEL = Pattern.compile("^Cancel$")
         private val SAVE = Pattern.compile("^(Add Camera|Confirm|Save Camera|Create Camera|Add Camera & Deploy to Edge)$")
-        private val DELETE = Pattern.compile("^Delete Camera$", Pattern.CASE_INSENSITIVE)
-        private val DELETE_CONFIRM = Pattern.compile("^(Delete|Confirm Delete)$")
         private val STATUS = Pattern.compile("^(Online|Offline)$", Pattern.CASE_INSENSITIVE)
         private val AI_STEP = Pattern.compile("^(AI Models|AI Model Selection|Select AI Models)$")
         private val NAME = Pattern.compile("^Camera Name", Pattern.CASE_INSENSITIVE)

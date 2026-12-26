@@ -223,7 +223,7 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q98** | TCVEH_052 | Mỗi nhóm 10 lượt mất hơn 10 phút, badge không có dung sai. | Giữ đúng +10, chờ xác nhận tối đa 40 phút mỗi nhóm như code hiện tại. | □ |
 | **Q99** | TCEVT_013 | Bước 8 ghi `newEvents` = N0 − 2, nhưng N0 nay là số event hôm nay với mọi Status. Hai số chỉ khớp khi mọi event hôm nay đang New. | Đọc `newEvents` trước bước 5 rồi so giảm 2 sau bước 6. | □ |
 | **Q100** | TCNAV_012 | TC không ghi nguyên văn câu hậu quả tiếng Việt trong hộp khởi động lại dịch vụ AI. | Ghi nguyên văn vào Data input. Code đang chỉ kiểm có câu này. | □ |
-| **Q101** | TCEVT_032, 033, 036, 037 | TC không nêu đèn tắt trong bao lâu sau khi mở hoặc xử lý event. | Ghi 5 giây. Code tạm dùng hạn 10 giây tới khi TC có số. | □ |
+| **Q101** | TCEVT_032, 033, 036, 037 | TC không nêu đèn tắt trong bao lâu sau khi mở hoặc xử lý event, và tính từ lúc nào. | Ghi 5 giây, tính từ lúc trang chi tiết hiện hoặc lúc Status đổi. Code tạm dùng hạn 10 giây tới khi TC có số. | □ |
 | **Q102** | TCEVT_032 | Bước 6 không nêu camera về Online trong bao lâu. | Ghi 60 giây, giống TCWALL_014. Code đang theo mốc này. | □ |
 | **Q103** | TCEVT_035 | TC không nêu event hiện trong bao lâu sau khi phát tình huống. | Ghi 60 giây. Code đang theo mốc này. | □ |
 | **Q104** | TCDASH_025 | Bước 4 ghi event High chỉ có ở chuông và AI Events. TCDASH_020, 038 lại ghi event High hiện ở Bảng Sự kiện High. | Sửa câu ở bước 4 của 025 cho khớp 020, 038. Code đang chỉ kiểm event High không nằm trong khối Live. | □ |
@@ -236,6 +236,11 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q111** | TCDASH_027 | Nhãn EN của số phiên trong tooltip biểu đồ heo là chữ gì? | Dev cung cấp, ghi vào Expected bước 4 và 6. | □ |
 | **Q112** | TCCPB_014 | Camera có thể ghi hình lại trước lúc API báo Online hơn 1 phút. Khi đó bước 3, 7 Fail dù web chạy đúng. | Cho phép có bản ghi từ lúc cắm dây, hoặc từ lúc máy chạy lại, tới lúc Online. Code đang theo đúng TC, lệch tối đa 1 phút. | □ |
 | **Q113** | TCCPB_012 | Bước 4: ô 30 phút chỉ ghi hình được một phần có tính là "có bản ghi" không? | Không tính, kiểm thêm khoảng ghi của từng ô qua API. Code đang xem màu ô nên vẫn tính. | □ |
+| **Q114** | TCDASH_029 | Bước 8: cột nào của Access Log ghi kết quả khử trùng? Cột "DISINFECTION" chỉ ghi thời gian phun hoặc "–". | Dev cung cấp tên cột, ghi vào Expected. Code chờ tên cột này. | □ |
+| **Q115** | TCDASH_031 | Bước 4: tổng lượt Denied hiện ở đâu trong khối, nhãn EN là gì? | Dev cung cấp nhãn, ghi vào Expected. Code đang đọc số cạnh chữ "Denied". | □ |
+| **Q116** | TCUSER_002 | Bước 2 còn ô "Tất cả trạng thái", trong khi 001 và 004 ghi không có ô này. | Bỏ ô này khỏi 002. Hiện web không có ô thì ca Blocked. | □ |
+| **Q117** | TCUSER_013 | Dùng email của tài khoản Operator dùng chung để thử trùng. Web lỡ nhận thì có 2 tài khoản cùng email đó. | Dùng một tài khoản Operator riêng làm email trùng. | □ |
+| **Q118** | TCUSER_006, 016, 018, 020, 021 | Màn đổi mật khẩu khởi tạo có chữ, ô và nút nào? | Dev cung cấp. Chưa có thì các ca này Blocked khi web mở màn đó. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

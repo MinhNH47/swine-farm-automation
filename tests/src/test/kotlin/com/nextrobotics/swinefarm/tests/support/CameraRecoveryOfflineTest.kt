@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.io.TempDir
 import org.opentest4j.TestAbortedException
 import org.slf4j.LoggerFactory
@@ -56,7 +57,7 @@ class CameraRecoveryOfflineTest {
     @Test
     fun measuresFromTheWrittenTime() {
         val operator = Operator(root) { _, waited -> if (waited > 0.3) now() else null }
-        verify(operator) { online, waited -> waited > if (online) 1.0 else 0.8 }
+        assertPasses { verify(operator) { online, waited -> waited > if (online) 1.0 else 0.8 } }
         assertTrue(Files.readAllLines(operator.ready(REPLUGGED) ?: root).last().startsWith("Ghi giờ đúng lúc"))
     }
 
@@ -68,7 +69,7 @@ class CameraRecoveryOfflineTest {
             if (waited > 0.3) acted.getOrPut(label, ::now)
             acted[label]?.takeIf { waited > 1.5 }
         }
-        verify(operator) { _, waited -> waited > 0.8 }
+        assertPasses { verify(operator) { _, waited -> waited > 0.8 } }
     }
 
     /** API trả Online ngay từ lúc yêu cầu cắm lại, người thao tác ghi giờ sau đó: thời gian đo ra gần 0 giây là sai. */
@@ -103,7 +104,7 @@ class CameraRecoveryOfflineTest {
     @Test
     fun readsOnceMoreWhenTheLimitEnds() {
         val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
-        verify(operator, pollMs = 1_500) { _, waited -> waited > 1.8 }
+        assertPasses { verify(operator, pollMs = 1_500) { _, waited -> waited > 1.8 } }
     }
 
     @Test
@@ -131,11 +132,13 @@ class CameraRecoveryOfflineTest {
     fun oneFailedReadIsIgnored() {
         val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
         val reads = mutableMapOf<Boolean, Int>()
-        verify(operator) { online, waited ->
-            if (reads.merge(online, 1, Int::plus) == 3) throw AssertionError("API trả 500")
-            waited > 0.8
+        assertPasses {
+            verify(operator) { online, waited ->
+                if (reads.merge(online, 1, Int::plus) == 3) throw AssertionError("API trả 500")
+                waited > 1.2
+            }
         }
-        assertTrue(reads.values.all { it > 3 }, "đọc tiếp sau lần lỗi")
+        assertTrue(reads.values.all { it > 5 }, "đọc tiếp đúng nhịp sau lần lỗi: $reads")
     }
 
     /** API hỏng tới hết hạn thì báo đúng lỗi đó, sau khi đã chờ người thao tác xong. */
@@ -163,6 +166,9 @@ class CameraRecoveryOfflineTest {
             }, { true })
         }
     }
+
+    /** Blocked trong bài offline chỉ hiện là Skipped nên phải đổi thành Fail. */
+    private fun assertPasses(action: () -> Unit) = assertDoesNotThrow { action() }
 
     private fun assertBlocked(vararg parts: String, action: () -> Unit) {
         val stopped = assertThrows(TestAbortedException::class.java) { action() }

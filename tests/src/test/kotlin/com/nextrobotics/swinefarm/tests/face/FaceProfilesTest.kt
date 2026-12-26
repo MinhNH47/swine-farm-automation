@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.face
 
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
-import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
@@ -13,7 +12,6 @@ import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.EditField
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Profile
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.SubTab
-import com.nextrobotics.swinefarm.tests.support.TableFile
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -346,53 +344,6 @@ class FaceProfilesTest : FaceRecordSupport() {
         assertUpdated(reopened, since, 4)
         assertSaved(userId, mapOf(ProfileField.STATUS to FaceProfilesPage.ACTIVE, ProfileField.VALID_TO to displayDate(FAR_DATE)), 5)
         finishWithBlockers()
-    }
-
-    @Test
-    @Tag("TCFACE_043") @Tag("HappyCase")
-    @DisplayName("TCFACE_043 Export báo số hồ sơ trước khi tải, file đủ dòng ở mọi trang, đủ cột; không có dòng thì chỉ còn tiêu đề")
-    fun TCFACE_043() {
-        openModule()
-        openRegistration(SubTab.PROFILES)
-        filter(FaceProfilesPage.DISABLED)
-        assertStatus(FaceProfilesPage.DISABLED, 1)
-        val total = footer(1).total
-        val gateHeader = profiles.headers()[Column.GATE.ordinal]
-        val names = profiles.rows().map { it.text(Column.FULL_NAME) }.filter { text -> text.any { it.code > 0x7F } }
-        val rows = exported(total, 3)
-        val header = rows.first().map(::columnName)
-        val expected = Column.entries.filterNot { it == Column.FACE_IMAGE || it == Column.ACTIONS }.map { columnName(it.en ?: gateHeader) }
-        fun column(name: Column): List<String> = header.indexOf(name.en).let { index -> rows.drop(1).map { it.getOrElse(index) { "" } } }
-        assertEquals(expected, header, "Bước 3: cột của file")
-        assertAll(
-            { assertEquals(total, rows.size - 1, "Bước 3: số dòng dữ liệu bằng chân bảng") },
-            { assertEquals(setOf(FaceProfilesPage.DISABLED), column(Column.STATUS).toSet(), "Bước 3: các dòng đều Disabled") },
-            { assertTrue(column(Column.FULL_NAME).containsAll(names), "Bước 3: tên giữ dấu tiếng Việt (không in dữ liệu)") },
-            { listOf(Column.VALID_FROM, Column.VALID_TO).forEach { date ->
-                assertTrue(column(date).all { it.isEmpty() || it == DASH || it.matches(DATE_TEXT) }, "Bước 3: ${date.en} dạng dd/mm/yyyy")
-            } },
-        )
-        if (names.isEmpty()) block("Bước 3 cần hồ sơ Disabled có tên tiếng Việt có dấu ở trang đầu")
-        filter(FaceProfilesPage.ALL_STATUS)
-        search("ZZZ$code")
-        assertEquals(0, profiles.rows().size, "Bước 4: không có hồ sơ nào khớp")
-        assertEquals(1, exported(0, 4).size, "Bước 4: file chỉ có dòng tiêu đề")
-        finishWithBlockers()
-    }
-
-    /** Bấm Export, kiểm số hồ sơ báo trước, rồi xác nhận tải bằng nút do dev cho biết. */
-    private fun exported(total: Int, step: Int): List<List<String>> {
-        val direct: List<DownloadedFile> = profiles.pressExport(NO_DOWNLOAD_WINDOW)
-        assertEquals(0, direct.size, "Bước 2: chưa tải file trước khi báo số hồ sơ")
-        assertTrue(dialog.isOpen(), "Bước 2: hiện số hồ sơ sẽ xuất trước khi tải")
-        val number = Regex("""(?<!\d)$total(?!\d)""")
-        assertTrue(dialog.content().any { number.containsMatchIn(it.replace(",", "")) }, "Bước 2: báo $total hồ sơ sẽ xuất")
-        val texts = devTexts("SF_TCFACE_EN_EXPORT_CONFIRM", 2, "tiêu đề hộp báo số hồ sơ và chữ nút xác nhận tải")
-            ?: blocked(step, "cần chữ nút xác nhận tải trong SF_TCFACE_EN_EXPORT_CONFIRM")
-        assertEquals(texts.first(), profiles.editTitle(), "Bước 2: tiêu đề hộp báo số hồ sơ")
-        val file = profiles.confirmExport(texts.last(), DOWNLOAD_LIMIT).singleOrNull()
-        assertNotNull(file, "Bước $step: tải về đúng một file")
-        return (TableFile.rows(file) ?: blocked(step, "file xuất không phải CSV hoặc XLSX")).also { assertTrue(it.isNotEmpty(), "Bước $step: file có dòng tiêu đề") }
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.pages.face
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
@@ -37,10 +36,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     enum class Answer(internal val text: Pattern) { NO(exactly("No")), YES(exactly("Yes")) }
 
-    data class Overwrite(
-        val title: String, val titleBold: Boolean, val descriptionColor: CssColor.Rgba?, val hasIcon: Boolean, val hasInput: Boolean,
-    )
-
     // ── Tab con ───────────────────────────────────────────────────────────────
 
     /** 3 tab con theo thứ tự trên trang. */
@@ -59,8 +54,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     fun labels(): List<String> = form().locator("label:visible").allInnerTexts().map(String::trim)
 
     fun box(field: Field): BoundingBox? = shownBox(control(field))
-
-    fun formBox(): BoundingBox? = shownBox(form())
 
     fun placeholder(field: Field): String? = control(field).getAttribute("placeholder")
 
@@ -112,17 +105,6 @@ class FaceRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     fun titleBox(): BoundingBox? = shownBox(title())
 
     // ── Hộp hỏi ghi đè ────────────────────────────────────────────────────────
-
-    /** [description] là câu mô tả cần đọc màu; null khi dev chưa cung cấp. */
-    fun overwrite(description: String?): Overwrite {
-        val heading = dialog().getByRole(AriaRole.HEADING).first()
-        val sentence = description?.let { dialog().getByText(it, Locator.GetByTextOptions().setExact(true)).first() }
-        return Overwrite(
-            heading.innerText().trim(), (heading.evaluate("e => Number(getComputedStyle(e).fontWeight)") as Number).toInt() >= 600,
-            sentence?.takeIf { it.isVisible }?.let { colorOf(it, "color") },
-            dialog().locator("svg:visible").count() > 0, dialog().locator("input:visible, textarea:visible").count() > 0,
-        )
-    }
 
     fun answer(answer: Answer): ControlState? = stateOf(answerButton(answer))
 

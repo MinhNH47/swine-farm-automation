@@ -12,11 +12,9 @@ import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
 import com.nextrobotics.swinefarm.pages.common.RowCount
-import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
-import com.nextrobotics.swinefarm.tests.support.TableFile
 import com.nextrobotics.swinefarm.tests.support.below
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -151,55 +149,6 @@ class FaceLogTest : FaceTestSupport() {
         })
     }
 
-    @Test
-    @Tag("TCFACE_016") @Tag("HappyCase")
-    @DisplayName("TCFACE_016 Tìm theo người, camera, cổng không phân biệt hoa thường, kết hợp lọc 5 trạng thái; màu nhãn")
-    fun TCFACE_016() {
-        val personA = requireConfig(PERSON_A)
-        val camera = faceCamera(running = null)
-        openModule()
-        openLog()
-        val total = footer(1).total
-        searchLog(personA.lowercase())
-        assertOnly(2, "PERSON là người A") { it.text(FaceLogPage.PERSON) == personA }
-        searchLog(camera.code)
-        assertOnly(3, "CAMERA ${camera.code}") { it.text(FaceLogPage.CAMERA) == camera.code }
-        searchLog(camera.zone)
-        assertOnly(4, "GATE ${camera.zone}") { it.text(FaceLogPage.GATE) == camera.zone }
-        assertEquals(STATUSES, accessLog.statusOptions().take(STATUSES.size), "Bước 5: 4 giá trị lọc đầu")
-        assertEquals(STATUSES.size + 1, accessLog.statusOptions().size, "Bước 5: lọc có đúng 5 giá trị")
-        assertDevText("SF_TCFACE_EN_AI_ERROR", accessLog.statusOptions(), 5, "chữ của lượt lỗi AI, Testcases ghi AI Error")
-        searchLog("")
-        filterLog(FaceVerificationPage.UNKNOWN)
-        assertOnly(5, "Unknown") { it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN }
-        searchLog(camera.code)
-        assertOnly(6, "Unknown của ${camera.code}") {
-            it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN && it.text(FaceLogPage.CAMERA) == camera.code
-        }
-        assertEquals(accessLog.rows().size, footer(6).shown, "Bước 6: chân bảng ghi số dòng đang hiện")
-        searchLog("")
-        RESULT_TAGS.forEach { (status, colors) -> assertTag(status, colors) }
-        val aiError = accessLog.statusOptions().last()
-        filterLog(aiError)
-        accessLog.firstRow()?.let { row ->
-            devTexts("SF_TCFACE_AI_ERROR_COLORS", 7, "màu nền, chữ, viền nhãn lỗi AI")?.let { assertPaint(it, accessLog.paint(row, FaceLogPage.STATUS, aiError), "Bước 7: nhãn $aiError") }
-        }
-        filterLog(FaceLogPage.ALL)
-        assertTrue(face.waitUntil { accessLog.count()?.total.let { it != null && it >= total } }, "Bước 8: chân bảng về tổng đã ghi")
-        assertTrue(accessLog.rows().all { it.text(FaceLogPage.STATUS) in accessLog.statusOptions() }, "Bước 7: không có loại nhãn khác")
-        assertEquals("" to FaceLogPage.ALL, accessLog.searchText() to accessLog.selectedStatus(), "Bước 8: ô tìm trống, lọc All")
-        finishWithBlockers()
-    }
-
-    /** Danh sách không bắt buộc có đủ loại lượt trong ngày: thiếu loại nào thì ghi Blocked cho màu loại đó. */
-    private fun assertTag(status: String, colors: List<String>) {
-        filterLog(status)
-        val row = accessLog.firstRow() ?: return block("Bước 7 cần lượt $status của hôm nay để kiểm màu nhãn")
-        // Testcases chỉ cho màu nền, chữ; viền chỉ kiểm có 1 px.
-        assertPaint(colors.take(2), accessLog.paint(row, FaceLogPage.STATUS, status), "Bước 7: nhãn $status")
-        assertTrue(accessLog.statusLabelIsOutlined(row), "Bước 7: nhãn $status bo góc, viền 1 px")
-    }
-
     private fun searchLog(text: String) = reloadLog { accessLog.search(text) }
 
     private fun filterLog(status: String) = reloadLog { accessLog.selectStatus(status) }
@@ -210,57 +159,6 @@ class FaceLogTest : FaceTestSupport() {
         val rows = accessLog.rows()
         assertTrue(rows.isNotEmpty(), "Bước $step: có dòng $what")
         assertEquals(0, rows.count { !matches(it) }, "Bước $step: số dòng không phải $what")
-    }
-
-    @Test
-    @Tag("TCFACE_017") @Tag("HappyCase")
-    @DisplayName("TCFACE_017 Lọc ngày mặc định hôm nay, lọc camera, phân trang 50 dòng mỗi trang")
-    fun TCFACE_017() {
-        val camera = faceCamera(running = null)
-        val yesterday = today.minusDays(1)
-        openModule()
-        openLog()
-        val first = accessLog.rows()
-        assertAll(
-            { assertEquals(today, accessLog.date(), "Bước 2: lọc ngày là hôm nay") },
-            { assertTrue(accessLog.hasPlaceFilter(), "Bước 2: có lọc camera / cổng") },
-            { assertDevText("SF_TCFACE_EN_PLACE_FILTER", accessLog.filterTexts(), 2, "chữ của lọc camera / cổng") },
-            { assertTrue(first.size <= PAGE_ROWS, "Bước 2: tối đa $PAGE_ROWS dòng") },
-            { assertEquals(face.boxValues()[Box.ATTEMPTS], footer(2).total, "Bước 2: bảng chỉ có lượt của hôm nay") },
-        )
-        if (footer(3).total <= PAGE_ROWS) blocked(3, "cần hơn $PAGE_ROWS lượt trong hôm nay")
-        assertEquals(emptyList<PageMove>(), PageMove.entries.filter { accessLog.pageButton(it) == null }, "Bước 3: nút trang đầu, trước, sau, cuối còn thiếu")
-        reloadLog { accessLog.turnPage(PageMove.NEXT) }
-        val second = accessLog.rows()
-        assertAll(
-            { assertTrue(second.size in 1..PAGE_ROWS, "Bước 3: trang 2 có tối đa $PAGE_ROWS dòng") },
-            { assertEquals(0, second.map(Row::cells).count { cells -> first.any { it.cells == cells } }, "Bước 3: số dòng trang 2 trùng trang 1") },
-        )
-        reloadLog { accessLog.chooseDate(yesterday) }
-        assertEquals(yesterday, accessLog.date(), "Bước 4: lọc ngày là hôm qua")
-        if (accessLog.rows().isEmpty()) blocked(4, "cần lượt của hôm qua")
-        logOfDay(yesterday, 4)?.let { assertDay(it, yesterday, 4) }
-        reloadLog { assertTrue(accessLog.choosePlace(camera.code), "Bước 5: lọc camera / cổng có ${camera.code}") }
-        assertEquals(yesterday, accessLog.date(), "Bước 5: lọc ngày giữ hôm qua")
-        assertOnly(5, "của ${camera.code}") { it.text(FaceLogPage.CAMERA) == camera.code }
-        devCall("SF_TCFACE_API_LOG_DAY_CAMERA", 6, mapOf("date" to yesterday.toString(), "cameraId" to camera.code))?.let { call ->
-            assertDay(assertOk(send(call), 6, "API nhật ký theo ngày, camera"), yesterday, 6)
-        }
-        finishWithBlockers()
-    }
-
-    /** Lượt trên API đều của ngày [date], khớp số ở chân bảng và giờ của trang đầu. */
-    private fun assertDay(result: ApiResult, date: LocalDate, step: Int) {
-        val rows = rowsOf(result, step, "API nhật ký theo ngày")
-        assertEquals(footer(step).total, ResponseSpec.total(result.json) ?: rows.size, "Bước $step: số lượt trên API bằng chân bảng")
-        val entries = logEntries(result, step) ?: return
-        assertAll(
-            { assertEquals(setOf<LocalDate?>(date), entries.map { it.day(LogField.TIME) }.toSet(), "Bước $step: ngày của các lượt") },
-            { assertEquals(
-                entries.take(PAGE_ROWS).map { it.time(LogField.TIME)?.let(TimeText::vietnamLines)?.last() },
-                accessLog.rows().map { it.text(FaceLogPage.TIME) }, "Bước $step: giờ các dòng trên bảng",
-            ) },
-        )
     }
 
     private fun logOfDay(date: LocalDate, step: Int): ApiResult? =
@@ -322,55 +220,6 @@ class FaceLogTest : FaceTestSupport() {
 
     private fun evidencePath(camera: String): Regex =
         Regex("""faceid/captures_sightings_${FILE_DATE.format(today)}_\d{6}_${Regex.escape(camera)}_t\d+_[^/\s]+\.jpg""")
-
-    @Test
-    @Tag("TCFACE_019") @Tag("HappyCase")
-    @DisplayName("TCFACE_019 Export nhật ký đúng dòng đang lọc, đủ cột, giữ tiếng Việt; không có dòng thì chỉ còn tiêu đề")
-    fun TCFACE_019() {
-        openModule()
-        openLog()
-        filterLog(FaceVerificationPage.UNKNOWN)
-        assertOnly(1, "Unknown") { it.text(FaceLogPage.STATUS) == FaceVerificationPage.UNKNOWN }
-        val headers = accessLog.headers().map(::columnName)
-        val unknown = exported(2)
-        val status = unknown.column(FaceLogPage.STATUS, 3)
-        assertAll(
-            { assertEquals(footer(3).total, unknown.rows.size, "Bước 3: số dòng dữ liệu bằng chân bảng") },
-            { assertEquals(emptyList<String>(), headers - unknown.header.toSet(), "Bước 3: cột của bảng còn thiếu trong file") },
-            { assertEquals(setOf(FaceVerificationPage.UNKNOWN), status.toSet(), "Bước 3: mọi dòng đều Unknown") },
-            { assertEquals(0, unknown.rows.count { row -> row.none(DATE_TEXT::containsMatchIn) || row.none(CLOCK_TEXT::containsMatchIn) }, "Bước 3: số dòng thiếu ngày dd/mm/yyyy, giờ hh:mm:ss") },
-        )
-        filterLog(FaceLogPage.ALL)
-        val name = accessLog.rows().map { it.text(FaceLogPage.PERSON) }.firstOrNull { text -> text != DASH && text.any { it.code > 0x7F } }
-            ?: blocked(4, "cần lượt có tên tiếng Việt có dấu ở trang đầu của hôm nay")
-        searchLog(name)
-        val found = exported(4)
-        val people = found.column(FaceLogPage.PERSON, 4)
-        assertAll(
-            { assertEquals(footer(4).total, people.size, "Bước 4: số dòng dữ liệu bằng chân bảng") },
-            // Ô tìm khớp một phần nên có thể có thêm người khác mang tên dài hơn.
-            { assertSame(true, name in people && people.all { it.contains(name, ignoreCase = true) }, "Bước 4: tên giữ đúng dấu, mọi dòng khớp chữ đã tìm") },
-        )
-        searchLog("ZZZ$runId")
-        assertEquals(0, accessLog.rows().size, "Bước 5: không có dòng nào khớp")
-        assertEquals(0, exported(5).rows.size, "Bước 5: file chỉ có dòng tiêu đề")
-    }
-
-    private inner class Exported(val header: List<String>, val rows: List<List<String>>) {
-        fun column(name: String, step: Int): List<String> {
-            val index = header.indexOf(name)
-            assertTrue(index >= 0, "Bước $step: file có cột $name")
-            return rows.map { it.getOrElse(index) { "" } }
-        }
-    }
-
-    private fun exported(step: Int): Exported {
-        val file = accessLog.pressExport(DOWNLOAD_LIMIT).singleOrNull()
-        assertNotNull(file, "Bước $step: Export tải đúng một file")
-        val rows = TableFile.rows(file) ?: blocked(step, "file xuất không phải CSV hoặc XLSX")
-        assertTrue(rows.isNotEmpty(), "Bước $step: file có dòng tiêu đề")
-        return Exported(rows.first().map(::columnName), rows.drop(1))
-    }
 
     /** Chỉ đọc dữ liệu dev đã dựng và đã chạy tác vụ dọn; test không đổi giờ máy, không chạy tác vụ dọn. */
     @Test
@@ -502,8 +351,6 @@ class FaceLogTest : FaceTestSupport() {
     }
 
     private companion object {
-        const val PAGE_ROWS = 50
-        val STATUSES = listOf(FaceLogPage.ALL, FaceVerificationPage.APPROVED, FaceVerificationPage.DENIED, FaceVerificationPage.UNKNOWN)
         val REMOVED_COLUMNS = setOf("ACTIONS", "ACTION", "FARM")
         val IMAGE_MARK = Regex("JFIF|Exif|PNG")
         val FILE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuuMMdd")

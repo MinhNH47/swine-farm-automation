@@ -51,10 +51,6 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         statusFilter().selectOption(SelectOption().setLabel(label))
     }
 
-    /** Bấm nút [name] trong hộp báo số hồ sơ sẽ xuất. */
-    fun confirmExport(name: String, timeoutMs: Number): List<DownloadedFile> =
-        collectDownloads(timeoutMs) { press(dialog().button(exactly(name))) }
-
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
     fun headerStyles(): List<HeaderStyle> =
@@ -120,8 +116,6 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
     fun choosePhoto(label: String) {
         photoSelect().selectOption(SelectOption().setLabel(label))
     }
-
-    fun clippedEditTexts(): List<String> = clippedTexts(dialog())
 
     // ── Locator ───────────────────────────────────────────────────────────────
 

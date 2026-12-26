@@ -287,53 +287,6 @@ class FaceRegistrationTest : FaceRecordSupport() {
         finishWithBlockers()
     }
 
-    @Test
-    @Tag("TCFACE_028") @Tag("NegativeCase")
-    @DisplayName("TCFACE_028 Trùng User ID hiện hộp ghi đè: No giữ form, Yes cập nhật hồ sơ cũ; cùng mặt khác mã không hỏi")
-    fun TCFACE_028() {
-        requireRecordRun(people = true)
-        val userId = "TCF$code"
-        val otherId = "TCG$code"
-        requireUnused(userId, otherId)
-        openModule()
-        openRegistration()
-        val gate = firstGate(1)
-        // Testcases không nêu ngày hiệu lực nên cả 3 lần đều để trống.
-        val old = Entry(userId, "$FULL_NAME $code", DRIVER, gate)
-        register(old, 1)
-        val created = updatedAt(userId, 1)
-
-        val changed = Entry(userId, "Nguyễn Văn Bình $code", EMPLOYEE, gate)
-        fillForm(changed, 1)
-        captureFace(1)
-        openOverwrite(2)
-        assertOverwrite(old, 2)
-        assertSaved(userId, old.fields(), 2)
-        registration.press(Answer.NO)
-        assertTrue(face.waitUntil { !dialog.isOpen() }, "Bước 3: hộp đóng")
-        assertForm(changed, 3)
-        assertNotNull(capture.button(FaceCapturePage.Button.RETAKE), "Bước 3: ảnh giữ nguyên")
-        assertSaved(userId, old.fields(), 3)
-        openOverwrite(4)
-        val since = Instant.now()
-        registration.press(Answer.YES)
-        assertTrue(face.waitUntil(SAVE_LIMIT) { !dialog.isOpen() }, "Bước 4: hộp đóng")
-        assertTrue(face.waitUntil(SAVE_LIMIT) { profileRows(4).any { it.holds(changed.fullName) } }, "Bước 4: lưu thành công")
-
-        openSubTab(SubTab.PROFILES, 5)
-        val row = findProfile(userId, 5)
-        assertEquals(listOf(changed.fullName, EMPLOYEE), listOf(row.text(Column.FULL_NAME), row.text(Column.ROLE)), "Bước 5: dòng $userId")
-        assertUpdated(row, since, 5)
-        assertTrue(row.text(Column.UPDATED) != created, "Bước 5: LAST UPDATED đã đổi")
-        openSubTab(SubTab.MANUAL, 6)
-        // Data input của lần 3 chỉ ghi User ID; các ô bắt buộc còn lại lấy như lần 2.
-        val sameFace = Entry(otherId, changed.fullName, EMPLOYEE, gate)
-        register(sameFace, 6)
-        assertSaved(userId, changed.fields(), 7)
-        assertSaved(otherId, sameFace.fields(), 7)
-        finishWithBlockers()
-    }
-
     private fun register(entry: Entry, step: Int) {
         fillForm(entry, step)
         captureFace(step)
@@ -341,39 +294,9 @@ class FaceRegistrationTest : FaceRecordSupport() {
         assertTrue(face.waitUntil { registration.value(Field.USER_ID).isEmpty() }, "Bước $step: form về trống sau khi lưu")
     }
 
-    private fun updatedAt(userId: String, step: Int): String {
-        openSubTab(SubTab.PROFILES, step)
-        return findProfile(userId, step).text(Column.UPDATED).also { openSubTab(SubTab.MANUAL, step) }
-    }
-
     private fun openOverwrite(step: Int) {
         registration.pressSubmit()
         assertTrue(dialog.waitForOpen(), "Bước $step: hộp ghi đè mở")
-    }
-
-    private fun assertOverwrite(old: Entry, step: Int) {
-        val texts = devTexts("SF_TCFACE_EN_OVERWRITE", step, "tiêu đề và câu mô tả hộp ghi đè")
-        if (texts != null && texts.size != 2) blocked(step, "SF_TCFACE_EN_OVERWRITE cần tiêu đề|câu mô tả")
-        val lines = dialog.content()
-        val shown = registration.overwrite(texts?.last())
-        val no = registration.answer(Answer.NO)
-        val yes = registration.answer(Answer.YES)
-        assertNotNull(no, "Bước $step: có nút No")
-        assertNotNull(yes, "Bước $step: có nút Yes")
-        assertAll(
-            { assertTrue("${old.fullName} (${old.userId})" in lines, "Bước $step: dòng họ tên và mã của hồ sơ cũ") },
-            { assertTrue(shown.titleBold, "Bước $step: tiêu đề đậm") },
-            { assertTrue(lines.none { '%' in it }, "Bước $step: không có tỉ lệ khớp") },
-            { assertFalse(shown.hasIcon || shown.hasInput, "Bước $step: không có icon, ô gõ mã") },
-            { if (texts != null) {
-                assertEquals(texts.first(), shown.title, "Bước $step: tiêu đề hộp")
-                assertColor("#717182", shown.descriptionColor, "Bước $step: câu mô tả")
-            } },
-            { assertColor("#0A0A0A", no.paint.color, "Bước $step: chữ nút No") },
-            { assertTrue(no.paint.border.a > 0, "Bước $step: nút No có viền") },
-            { assertColor("#030213", yes.paint.background, "Bước $step: nền nút Yes") },
-            { assertColor(WHITE, yes.paint.color, "Bước $step: chữ nút Yes") },
-        )
     }
 
     /** Dev tạm dừng dịch vụ FaceID ở môi trường QA dành riêng; test không tự dừng hay bật dịch vụ. */

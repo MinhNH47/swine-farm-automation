@@ -62,15 +62,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         dateFilter().press("Enter")
     }
 
-    fun hasPlaceFilter(): Boolean = placeFilter().isVisible
-
-    /** Chọn camera trong lọc camera / cổng theo mã camera; false khi không có lựa chọn chứa mã này. */
-    fun choosePlace(code: String): Boolean {
-        val option = optionTexts(placeFilter()).firstOrNull { word(code).matcher(it).find() } ?: return false
-        placeFilter().selectOption(SelectOption().setLabel(option))
-        return true
-    }
-
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
     fun timeHeaderHasIcon(): Boolean =
@@ -111,10 +102,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
         )
     }
 
-    fun evidenceFitsScreen(): Boolean = viewer().evaluate(
-        "e => { const b = e.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1; }",
-    ) == true
-
     // ── Locator ───────────────────────────────────────────────────────────────
 
     /** Tab con nằm dưới thanh tab, khác tab chính có gạch dưới. */
@@ -125,8 +112,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
     private fun search(): Locator = content().locator("input[type=text]:visible, input[type=search]:visible").first()
 
     private fun statusFilter(): Locator = content().locator("select:visible").filter(Locator.FilterOptions().setHasText("Approved")).first()
-
-    private fun placeFilter(): Locator = content().locator("select:visible").filter(Locator.FilterOptions().setHasNotText("Approved")).first()
 
     private fun dateFilter(): Locator = content().locator("input[type=date]:visible, input[placeholder*='dd/mm' i]:visible").first()
 

@@ -59,6 +59,26 @@ class MonitoringPageOfflineTest {
     }
 
     @Test
+    @DisplayName("Thẻ của khối trực tiếp: vị trí icon, tên, LIVE; nhãn góc trên trái tìm theo vị trí, không nhầm nhãn ở góc khác")
+    fun measuresTheLiveCard() {
+        val corner = "<span style='position:absolute;left:8px;top:8px;background:rgba(0, 0, 0, 0.5);color:#fff'>Cam feed</span>"
+        val clock = "<span style='position:absolute;right:8px;top:8px'>10:00:00</span>"
+        withMarkup(live(overlay = clock + corner)) { page ->
+            val video = MonitoringVideoPage(page)
+            val label = requireNotNull(video.cornerLabel())
+            assertAll(
+                { assertEquals("Cam feed", label.text) },
+                { assertTrue(label.background.matches("#000000") && label.background.a in 1..254, "${label.background}") },
+                { assertTrue(label.color.matches("#FFFFFF")) },
+                { assertTrue(leftOf(video.iconBox(), video.cameraBox("Gate 1"))) },
+                { assertTrue(leftOf(video.cameraBox("Gate 1"), video.liveBox())) },
+                { assertTrue(near(video.videoBox()?.width, 400.0)) },
+            )
+        }
+        withMarkup(live(overlay = clock)) { page -> assertNull(MonitoringVideoPage(page).cornerLabel()) }
+    }
+
+    @Test
     @DisplayName("Khung đang chạy: chữ, màu, vị trí; khung chờ hiện thoáng qua được thấy, nhãn và nút thì không tính")
     fun readsTheRunningFrame() {
         withMarkup(live()) { page ->
@@ -111,6 +131,7 @@ class MonitoringPageOfflineTest {
     private fun live(vararg rows: String, overlay: String = "", setup: String = "", locked: String = "") = """<main><div><div><h1>Face Monitoring</h1></div></div>
         <div class="rounded"><h2>${MonitoringPage.SETUP}</h2><div><label>Zone</label><select $locked><option>Z</option></select></div><div><label>Camera</label><select $locked><option>C</option></select></div>
             <button>Draw active zone</button>$setup<button>Start Pipeline</button></div>
+        <div style="display:flex;width:400px"><svg class="lucide lucide-scan-face" width="16" height="16"></svg><b>Gate 1</b><span style="margin-left:auto">● LIVE</span></div>
         <div class="rounded" style="position:relative;width:400px;height:200px"><video width="400" height="200" style="display:block"></video>$overlay</div>
         <div class="rounded"><div style="display:flex;justify-content:space-between"><h2>Recent recognitions</h2><button>Refresh</button></div><section>${rows.joinToString("")}</section></div></main>"""
 

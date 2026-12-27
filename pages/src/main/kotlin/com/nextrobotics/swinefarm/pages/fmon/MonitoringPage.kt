@@ -37,6 +37,9 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
     }
     fun buttonState(text: String) = stateOf(button(text))
     fun press(text: String) = button(text).click()
+
+    /** Bấm bằng chuột vào nút đang khóa. */
+    fun pressLocked(text: String) = press(button(text))
     fun draw() = press(DRAW)
     fun setupLayout() = setup().locator("select:visible").count() == 2 &&
         setup().locator("svg.lucide-pentagon").isVisible && isOutlined(button(DRAW)) &&
@@ -96,8 +99,23 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     fun refreshColor() = colorOf(refreshButton().locator("svg"), "color")
     fun recentTitleBox() = shownBox(recentTitle())
     fun refreshBox() = shownBox(refreshButton().first())
-    fun livePaint() = paintOf(content().getByText(Regex("^(● )?LIVE$").toPattern()).first())
-    fun liveIcon() = colorOf(content().locator("svg.lucide-scan-face").last(), "color")
+    private fun liveBadge() = content().getByText(Regex("^(● )?LIVE$").toPattern()).first()
+    private fun cardIcon() = content().locator("svg.lucide-scan-face").last()
+    fun livePaint() = paintOf(liveBadge())
+    fun liveIcon() = colorOf(cardIcon(), "color")
+    fun liveBox() = shownBox(liveBadge())
+    fun iconBox() = shownBox(cardIcon())
+    fun cameraBox(name: String) = shownBox(content().getByText(exactly(name)).filter(visible()).first())
+    fun videoBox() = shownBox(area().locator("video").first())
+
+    /** Nhãn vẽ đè lên góc trên trái của video; null khi không có. Tìm theo vị trí vì chữ còn chờ dev. */
+    fun cornerLabel(): CornerLabel? {
+        val (text, background, color) = (area().evaluate(CORNER_LABEL) as? List<*>)?.map(Any?::toString) ?: return null
+        val (back, front) = CssColor.resolve(area(), listOf(background, color))
+        return CornerLabel(text, back, front)
+    }
+
+    data class CornerLabel(val text: String, val background: CssColor.Rgba, val color: CssColor.Rgba)
 
     /** Vùng hoạt động vẽ trên video: [box] là khung bao theo tỉ lệ 0–1 của ô video, [dashed] là nét đứt đúng màu, độ mờ của TC. */
     data class Outline(val box: Zone, val dashed: Boolean)
@@ -133,6 +151,18 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     companion object {
         const val RECENT = "Recent recognitions"
         private val CLOCK_TEXT = Regex("""^\s*\d{2}:\d{2}:\d{2}\s*$""")
+        private const val CORNER_LABEL = """card => {
+            const video = card.querySelector('video').getBoundingClientRect();
+            const label = [...card.querySelectorAll('*')].find(e => {
+                if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length) return false;
+                const box = e.getBoundingClientRect();
+                return box.x >= video.x && box.y >= video.y && box.right <= video.x + video.width / 2 && box.bottom <= video.y + video.height / 4;
+            });
+            if (!label) return null;
+            let back = label;
+            while (back !== card && getComputedStyle(back).backgroundColor === 'rgba(0, 0, 0, 0)') back = back.parentElement;
+            return [label.innerText.trim(), getComputedStyle(back).backgroundColor, getComputedStyle(label).color];
+        }"""
         private const val OUTLINE = """shapes => {
             const shape = shapes.find(e => e.getClientRects().length > 0);
             let holder = shape;

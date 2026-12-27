@@ -308,6 +308,13 @@ abstract class MonitoringSupport : AccessTestSupport() {
     protected companion object {
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(TimeText.VN_ZONE)
         const val BLUE = "#155DFC"
+
+        /** Giá trị mặc định của vùng, hộp không có ô để đổi. */
+        const val ANCHOR = "faceCenter"
+        const val MIN_FRAMES = 3
+
+        /** Giữa khung hình, theo tỉ lệ 0–1. */
+        const val HALF = 0.5
         const val UNKNOWN = "Unknown Face"
 
         /** Lượt mới, box phải hiện trong 5 giây. */

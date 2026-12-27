@@ -124,6 +124,18 @@ class MonitoringOfflineTest {
         )
     }
 
+    /** Vùng PPE: chưa biết tên trường nên chỉ cần thấy một danh sách từ 3 đỉnh ở bất kỳ đâu. */
+    @Test
+    fun findsAPolygonOfAnotherService() {
+        fun hasPolygon(body: String) = MonitoringSpec.hasPolygon(ApiResult(200, body).json)
+        assertAll(
+            { assertTrue(hasPolygon("""{"data":{"zones":[{"points":[[1,1],[5,1],[5,5]]}]}}""")) },
+            { assertTrue(hasPolygon("""{"zone":[{"x":1,"y":1},{"x":5,"y":1},{"x":5,"y":5}]}""")) },
+            { assertFalse(hasPolygon("""{"zones":[],"classes":["a","b","c"]}"""), "danh sách chữ không phải vùng") },
+            { assertFalse(hasPolygon("null")) },
+        )
+    }
+
     @Test
     fun serviceAndMissingFields() {
         assertNull(parse(1..5, "faceid"))

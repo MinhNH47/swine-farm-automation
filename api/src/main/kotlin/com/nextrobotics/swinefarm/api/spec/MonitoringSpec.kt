@@ -56,6 +56,18 @@ object MonitoringSpec {
 
     /** Số đỉnh ở trường zone; null khi trường này không phải danh sách. */
     fun cornerCount(response: ApiResult): Int? = cornersOf(response)?.size()
+
+    /** Các đỉnh đúng như API trả, để gửi lại nguyên vùng đang lưu; null khi không đọc được. */
+    fun rawCorners(response: ApiResult): String? = cornersOf(response)?.toString()
+
+    /** Response có ít nhất một vùng từ 3 đỉnh, dùng cho vùng của dịch vụ khác vì chưa biết tên trường. */
+    fun hasPolygon(json: JsonElement?): Boolean = when {
+        json == null -> false
+        json.isJsonArray -> json.asJsonArray.let { items -> items.size() >= 3 && items.all { it.isJsonArray || it.isJsonObject } || items.any(::hasPolygon) }
+        json.isJsonObject -> json.asJsonObject.entrySet().any { hasPolygon(it.value) }
+        else -> false
+    }
+
     fun anchor(response: ApiResult): String? = data(response)?.text("anchor")
     fun minFrames(response: ApiResult): Int? = ResponseSpec.integerField(data(response), "minFrames")
 

@@ -8,6 +8,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
@@ -126,6 +128,14 @@ class LiveTest : MonitoringSupport() {
         view.choose(ZONE, view.options(ZONE).firstOrNull { it != cam.zone } ?: blocked(6, "cần Zone khác"))
         assertTrue(view.waitUntil { view.selected(CAMERA) == "Select a camera…" &&
             view.buttonState(MonitoringPage.START)?.dimmed == true }, "Bước 6: bỏ camera, Start mờ")
-        blocked(4, "cần xác nhận có camera đối chứng cùng Zone khác service")
+        // Danh sách vừa so chỉ nói lên việc lọc theo service khi Zone này còn camera Online khác chưa gán Face Monitoring.
+        if (unassigned(cam.zone, all.mapNotNull { it.identity }, 4).isEmpty()) blocked(4, "cần camera Online trong ${cam.zone} chưa gán Face Monitoring để đối chứng")
+    }
+
+    /** Mã camera Online trong [zone] mà danh sách Face Monitoring [assigned] không có, theo danh sách của mọi service. */
+    private fun unassigned(zone: String, assigned: List<String>, step: Int): List<String> {
+        val response = assertOk(CameraApiClient(tokenOf()).use { it.list() }, step, "GET /api/cameras")
+        val all = CameraListSpec.completeManagementList(response) ?: blocked(step, "không đọc đủ danh sách camera")
+        return all.filter { it.zone == zone && it.reportedStatus.equals("online", true) }.mapNotNull { it.identity } - assigned.toSet()
     }
 }

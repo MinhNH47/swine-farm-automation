@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.tests.fmon
 
-import com.nextrobotics.swinefarm.pages.face.Point
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -39,7 +38,7 @@ class WithoutZoneTest : PipelineSupport() {
 
         openZone(5)
         saveZone(LEFT_HALF, 5)
-        assertTrue(view.waitUntil(OPEN_LIMIT) { video.outline()?.let { it.dashed && it.box.corner.x <= HALF } == true }, "Bước 5: vùng nét đứt ở nửa trái khối trực tiếp")
+        assertOutline(5, "vùng ở nửa trái") { it.corner.x <= HALF }
         assertNoPass(5, "right-edge-outside-zone", "Người A đi qua sát mép phải khung hình, ngoài vùng vừa vẽ, rồi ra khỏi khung hình")
         // Lượt trong vùng chứng minh pipeline vẫn nhận diện, nên bước 5 không có lượt là do vùng.
         observePass(6, "left-half", "Người A đi qua giữa nửa trái khung hình rồi ra khỏi khung hình", visitor)
@@ -49,11 +48,5 @@ class WithoutZoneTest : PipelineSupport() {
         saveZone(original.corners, 7, original.saved)
         assertEquals(false, running(code, 7), "Bước 7: pipeline đã tắt")
         finishWithBlockers()
-    }
-
-    private companion object {
-        /** 4 đỉnh trong nửa trái, theo tỉ lệ khung hình. */
-        val LEFT_HALF = listOf(Point(.05, .1), Point(.45, .1), Point(.45, .9), Point(.05, .9))
-        const val HALF = 0.5
     }
 }

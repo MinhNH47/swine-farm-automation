@@ -41,15 +41,15 @@ Lệnh giao việc ghi 024 có phần còi, đèn cho người quan sát dùng `
 
 ## Đổi mật khẩu khởi tạo
 
-Chưa có màn này để nhận diện nên test chỉ phân biệt ba trường hợp sau khi gửi mật khẩu khởi tạo:
+Chưa có màn này để nhận diện nên test chỉ phân biệt các trường hợp sau khi gửi mật khẩu khởi tạo:
 
 - Vào thẳng web: 006, 016, 018 Fail, vì TC yêu cầu phải đổi mật khẩu trước. 006 vẫn kiểm tiếp cột đăng nhập cuối.
-- Mở màn khác: Blocked, chờ dev cung cấp chữ và các ô.
-- Báo sai tài khoản, mật khẩu: Fail.
+- Mở màn khác có ô mật khẩu: Blocked, chờ dev cung cấp chữ và các ô.
+- Báo sai tài khoản, mật khẩu, còn ở form đăng nhập, trang trắng hoặc trang lỗi: Fail.
 
 TC 020, 021 cần tài khoản đã đổi mật khẩu trước bước 1. Web không mở màn đổi thì hai ca chạy tiếp bằng mật khẩu khởi tạo và vẫn có thể Pass. Giữ cách này sau review lượt 1 (người dùng chưa chốt riêng): hai ca kiểm việc hết phiên và đổi nhóm, còn lỗi không đòi đổi mật khẩu đã Fail ở 006, 016, 018. Web có màn đổi thì hai ca Blocked, phải viết thêm phần đổi.
 
-Bước 6 của 020 chỉ đạt khi vào được web bằng mật khẩu mới. Trang trắng, trang lỗi, màn đổi mật khẩu đều là Blocked.
+Bước 6 của 020 chỉ đạt khi vào được web bằng mật khẩu mới. Ra màn đổi mật khẩu là Blocked, trang trắng hoặc trang lỗi là Fail.
 
 ## File đã thêm hoặc sửa
 
@@ -172,7 +172,7 @@ Chưa có bằng chứng chạy thật cho phần tạo tài khoản, đăng nh�
 
 ## Muốn reviewer soi kỹ
 
-- `WrongDataAttempts`: mọi lần bấm với dữ liệu sai đi qua `assertRefused`. Web lỡ nhận thì lần bấm sau Fail trước khi bấm, kể cả phần chữ VI của 013, 015. Hai phần VI còn đọc API trước khi mở lại hộp, phòng khi hộp đóng muộn. Ô nhập cắt bớt ký tự thì Fail trước khi bấm tạo.
+- `WrongDataAttempts`: mọi lần bấm với dữ liệu sai đi qua `assertRefused`. Web lỡ nhận thì lần bấm sau Fail trước khi bấm, kể cả phần chữ VI của 013, 015. Web lỡ nhận gồm hộp đã đóng, hoặc request lưu chưa bị từ chối bằng mã 4xx (2xx, lỗi 5xx, mất kết nối, chưa có phản hồi). Hai phần VI còn đọc API trước khi mở lại hộp. Ô nhập cắt bớt ký tự thì Fail trước khi bấm tạo.
 - `AccountTestSupport.assertRemovedByDev`: Blocked khi chưa có xác nhận của dev, nhưng lỗi ở bước khác vẫn phải làm ca Fail.
 - `UserAccessTest.assertLockRefused`: request khóa chỉ được gửi khi đường dẫn trùng hoặc nằm dưới đường dẫn xóa đã chứng minh bằng GET. Đường dẫn con gõ sai vẫn trả 404 và không phát hiện được.
 - `PermissionChangeTest`: thứ tự đăng ký trả quyền, mở phiên trả quyền trước lần lưu đầu, chờ lần lưu cuối ghi xong rồi mới so.
@@ -183,6 +183,17 @@ Chưa có bằng chứng chạy thật cho phần tạo tài khoản, đăng nh�
 - Mật khẩu: tài khoản test dùng `temporaryPassword()`. Các mật khẩu cố định chỉ là giá trị sai hoặc chuỗi thử của TC, không mở được tài khoản nào nếu web đúng.
 
 ## Đã xử lý review
+
+Review lượt 2: Đạt (`4ccc8b7`), 4 lỗi Thấp. Sửa ở `1422135` trên `sua/loi-thap-dot1-tc2138`, chờ review. Expected giữ nguyên.
+
+| Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
+| --- | --- | --- |
+| R11 | Sửa | Tính là web đã nhận khi hộp đóng, hoặc request lưu của lần bấm đó chưa bị từ chối bằng mã 4xx. Mã 5xx và mất kết nối cũng tính, vì máy chủ có thể đã tạo tài khoản. Bài `acceptedRequestStopsTheAttemptsWhileTheDialogIsStillOpen` |
+| R12 | Sửa | Trang trắng, trang lỗi sau khi đăng nhập là Fail. Màn khác có ô mật khẩu là Blocked. Áp cho 006, 016, 018, 020, 021. Bài `onlyAPageWithTheSidebarCountsAsEntered` |
+| R13 | Đã sửa trước | `da840bd`, cùng lượt TCROLE |
+| R14 | Sửa | Thiếu khóa của tài khoản dùng riêng thì báo "Blocked: Bước N cần khai" kèm tên khóa, không còn "Bỏ qua: thiếu biến cấu hình". Áp cho 013 và mọi ca gọi `dedicatedOperator`. Bài `missingDedicatedAccountBlocksWithTheKeyName` |
+
+R1 của review TCROLE cũng sửa TCUSER_026, 029, xem `TCROLE_TC2138.md`.
 
 Review lượt 1: `REVIEW_TCUSER_TC2138.md` tại `b6345b4`.
 

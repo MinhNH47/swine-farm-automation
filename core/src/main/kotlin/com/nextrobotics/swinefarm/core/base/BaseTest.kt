@@ -137,6 +137,9 @@ abstract class BaseTest {
 
     protected fun pendingRequests(): List<NetworkRecorder.RequestStart> = DriverManager.session.network.pendingRequests()
 
+    /** Số kết nối SSE đang mở, không phụ thuộc [clearNetwork]. */
+    protected fun openStreams(): Int = DriverManager.session.network.openStreams()
+
     /** Response gọi `/api` đã ghi từ đầu test hoặc từ lần [clearNetwork] gần nhất. */
     protected fun basicChallengeInSession(): Boolean = DriverManager.session.network.basicChallenge
 

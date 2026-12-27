@@ -2,7 +2,7 @@
 
 Ngày: 27/12/2026 · Mốc TC: 21:38 · Dòng sheet: 435–496 (TCVEH_NNN ở dòng NNN + 434)
 
-Nhánh `fix/tcveh-tc25` từ `integration/automation` `14eb3e2`, đã gộp `ba17d1e` ở `a6438a9`. Chưa chạy trên web, chờ review, chưa tích hợp.
+Nhánh `fix/tcveh-tc25` từ `integration/automation` `14eb3e2`, đã gộp `ba17d1e` ở `a6438a9`, `b8fda57` ở `28d79bb`. Đã sửa R1–R14 của review lượt 1 (`57e334f`), chờ review lượt 2. Chưa chạy trên web, chưa tích hợp.
 
 | Commit | Nội dung |
 | --- | --- |
@@ -14,6 +14,34 @@ Nhánh `fix/tcveh-tc25` từ `integration/automation` `14eb3e2`, đã gộp `ba1
 | `3d383cd` | 013–020, 028 theo bản 21:38, siết phần trả lại dữ liệu |
 | `4604967` | Viết mới 059–062 |
 | `52efb60`, `6302145` | Sửa sau tự rà: trả hồ sơ xe ở 046, 049, 051, chờ trang tải xong, bỏ DELETE khỏi `ConfiguredApiClient` |
+| `28d79bb` | Gộp nhánh tích hợp đã có TCROLE, TCEDG, TCCAM, TCCPB |
+| `b7bcf55` | R1, R4, R13, R14 |
+| `ddccba6` | R2, R3, R5–R12, mốc cuối của `switchedOn` |
+
+## Sửa theo review lượt 1
+
+Mã lỗi theo `REVIEW_TCVEH_TC2138.md` ở `57e334f`. Không nới Expected nào.
+
+| Mã | TC_ID | Cách sửa | Commit | Bài offline bắt lỗi cũ |
+| --- | --- | --- | --- | --- |
+| R4 | 058 | `assertStartStopped` đọc nút trước khi bấm, theo dõi 3 giây. Nút bấm được ở bất kỳ lúc nào trong 3 giây đó thì sau khi bấm phải có câu báo mất kết nối. Nút mờ lúc gửi request hoặc lúc trang đang tải không được tính là web chặn | `b7bcf55` | `VehicleMarkupTest`: nút mờ 1,5 giây khi gửi, nút mờ hẳn sau khi bấm, nút mờ 1 giây lúc tải, đều không có câu báo thì Fail. Nút khóa từ đầu hoặc có câu báo thì đạt. Không có nút thì Fail |
+| R1 | Ca có event, 060 | Tìm dòng theo mã event ở link của dòng (`EventsPage.labelsById`, `eventLabels`). Câu lỗi không nêu tên event | `b7bcf55` | `VehicleMarkupTest`: hai event cùng tên khác mức, mã `3` với `31`, thiếu dòng, trùng dòng |
+| R3 | 018, 035, 037, 041, 042, 051 | Khóa `SF_TCVEH_CREATE_VEHICLES`, kiểm ở dòng đầu của ca và lần nữa trong `registerVehicles`. Chưa bật thì Blocked khi chưa mở trang | `ddccba6` | `VehicleRulesTest`: khóa false thì Blocked và nêu tên khóa. Việc 6 ca gọi ở dòng đầu chỉ kiểm bằng đọc code, vì bài chạy thật sẽ mở web |
+| R5 | 059, 060 | Sau mỗi lượt xe, nơi nào loa hoặc đèn còn bật thì có tệp `tat-den-…` nhờ tắt rồi mới phát lượt sau. Lượt dừng trước khi có ghi chép thì nhờ cả 3 nơi. Cuối ca `onTeardown` nhờ cả 3 nơi, kể cả khi ca Fail hoặc Blocked. Hết 10 phút chưa đủ xác nhận thì phần trả lại Fail và nêu vị trí | `ddccba6` | `AlarmSwitchOffTest`, `AlarmLogTest.deviceStillOnAtTheEndIsLeftOn` |
+| R2 | 013 | Bước 7 hỏi người trực `cong-tu-mo = co` hoặc `khong` (`GateReport`). Có thì Fail, không trả lời thì Blocked. Bước 8–10 vẫn chạy trong cả hai trường hợp | `ddccba6` | `GateReportTest` |
+| R6 | 003 | Đếm lượt của ngày mới trong API nhật ký. Box lớn hơn số lượt đó là chưa về 0, Fail. Box khác 0 nhưng không vượt số lượt mới thì Blocked, cần chạy lại lúc không có xe | `ddccba6` | `VehicleRulesTest` |
+| R7 | 008 | Bước 2 kiểm dòng đang áp dụng ghi đúng số phút đọc từ API | `ddccba6` | Không có |
+| R8 | 022 | `SF_TCVEH_ZONE_COLORS` phải đủ 2 màu, thiếu thì Blocked | `ddccba6` | Không có, dùng `devTexts` có số lượng như các ca khác |
+| R9 | 027 | Chọn dòng có SPRAYING "N/A" | `ddccba6` | Không có |
+| R10 | 043 | Bỏ điều kiện đủ 3 trạng thái ở bước 1. Trang đầu thiếu xe của trạng thái nào thì chỉ phần nhãn của trạng thái đó Blocked, bước 2, 3, 5 vẫn kiểm | `ddccba6` | Không có |
+| R11 | 047 | Bước 1 Blocked khi Valid from không sau 01/01/2026, trước khi ghi. Điều kiện có trong `.env.example` | `ddccba6` | `VehicleRulesTest` |
+| R12 | 041 | Trước khi bấm, log ghi biển của các dòng lỗi do test sinh. Web đăng ký nhầm thì câu lỗi nêu đúng các biển đó, không nêu biển khác | `ddccba6` | Không có |
+| R13 | 038 | Kiểm "Download Template" ở ngoài hàng chip bằng `VehicleBatchPage.showsOutsideChips`. Không dùng `showsHeading` như gợi ý vì chip đầu tiên có cùng chữ, khối mất tiêu đề vẫn đạt | `b7bcf55` | `VehicleMarkupTest`: chỉ có chip thì trả false |
+| R14 | 049, 051 | `lockButton` bỏ mọi nút có chữ, `title`, `aria-label` hoặc icon là xóa, cả ở phần tử con | `b7bcf55` | `VehicleMarkupTest`: 6 kiểu nút xóa, không có nút khóa thì trả null, có nút khóa thì bấm đúng nút khóa |
+
+Reviewer nêu thêm `switchedOn` đổi `<` thành `<=` mà không bài nào bắt. `AlarmLogTest` nay có thiết bị bật đúng giây của mốc cuối (ngoài khoảng) và đúng giây của mốc đầu (trong khoảng).
+
+Đã rà các chỗ khác tìm dòng theo biển số hoặc tên: bảng Registered Vehicles tìm theo biển, web không cho hai xe trùng biển nên không có lỗi như R1. Nhật ký tìm theo biển kèm giờ của lượt. `EventBoard` chỉ dùng mã, camera và giờ.
 
 Phạm vi review là toàn bộ diff so với `integration/automation`, gồm cả bốn commit đầu chưa được review.
 
@@ -25,7 +53,7 @@ Phạm vi review là toàn bộ diff so với `integration/automation`, gồm c�
 
 | TC_ID | Việc | File, hàm | Trạng thái | Phần đổi |
 | --- | --- | --- | --- | --- |
-| 003, 013, 014, 016, 017, 018, 020, 028 | Sửa | `VehiclePassTest` | Xong | Lời nhắn cho dev theo tiêu chí rửa xe mới: tuân thủ hoặc không tuân thủ rửa xung quanh xe. 014, 020 chỉ đổi chữ ở hằng dùng chung |
+| 003, 013, 014, 016, 017, 018, 020, 028 | Sửa | `VehiclePassTest` | Còn tín hiệu tự động của cổng ở 013 bước 7 | Lời nhắn cho dev theo tiêu chí rửa xe mới: tuân thủ hoặc không tuân thủ rửa xung quanh xe. 014, 020 chỉ đổi chữ ở hằng dùng chung |
 | 015 | Sửa | `VehiclePassTest.TCVEH_015` | Xong | Cả xe có đúng 1 kết quả rửa sơ bộ, không tách theo mặt xe (`assertSingleOutcome`) |
 | 029 | Kiểm chuẩn bị | `VehicleDecisionTest.TCVEH_029` | Xong | Chỉ đổi lời bước thủ công, phần chuẩn bị giữ nguyên |
 | 059 | Viết mới | `VehicleAlarmTest.TCVEH_059` | Còn bước 4, 6 | Chưa biết mở lượt xe ở màn nào thì đèn tắt. Các bước khác đủ, `manual` |
@@ -75,13 +103,27 @@ Biển số và tên tài xế trong Data input đọc từ `.env`, không còn 
 | `PanelPage.withoutValue` | Hàm mới, lỗi khi điền không kèm giá trị đã điền | Các trang xe |
 | `AccessTestSupport.confirm` | Thêm tham số `timeout`, mặc định như cũ | Không đổi nơi gọi khác |
 | `VehicleFixtures.find` | Thông báo không nêu biển số | TCROLE_010, TCNAV_013 cũng dùng, hành vi không đổi |
-| `AlarmLog` | Thêm `switchedOn`, `litThrough` | TCEVT, TCINS không đổi |
+| `AlarmLog` | Thêm `switchedOn`, `litThrough`, `leftOn`. `plain` từ private thành internal | TCEVT, TCINS không đổi |
+| `InstallationCheckpoints.Request.answer` | Hàm mới, tách từ `AlarmLog.read` để `GateReport` dùng chung | `AlarmLog.read` giữ hành vi |
+| `EventsPage.labelsById` | Hàm mới. Thân `labels` tách ra `labelsIn` | `labels` giữ hành vi |
 | `SampleFiles` | Thêm `heavyXlsx`, tách phần ghi xlsx | Tệp xlsx cũ giữ nội dung |
-| `SharedCameras.LIST_KEYS` | Thêm camera của hai khu vực TST, EXIT | Camera này không được dùng để thử xóa |
+| `SharedCameras.ID_LIST_KEYS` | Đủ 6 khóa camera của TCVEH: `SF_TCVEH_SETUP_CAMERAS`, `GATE`, `MULTI`, `FLOW`, `TST`, `EXIT` | Ca thử xóa camera nhận ra các camera này đang dùng |
 
 `VehiclePassSupport.pauseUntil` giống hàm riêng của `EventsTestSupport`. Muốn gộp thì chuyển lên `BlockerTest` ở lượt sửa phần dùng chung.
 
-`CameraRecovery`, `StateRestore` của nhánh TCCAM không chép sang. TCVEH_058 đang nối lại camera qua tệp xác nhận, khi TCCAM gộp thì xem có dùng chung được không. Phần trả lại của TCVEH dùng `stays`, `returned` trong `VehicleTestSupport`, cùng ý với `StateRestore`.
+6 khóa camera ở trên giữ nhiều id cách nhau bằng `|` nên được so theo từng id. TCVEH không có khóa nào giữ tên camera: `*_ZONE` là tên khu vực, `SF_TCVEH_CSV_GATE` là tên cổng, không cần thêm vào nhóm so theo tên. `SharedCamerasOfflineTest` kiểm mọi khóa camera trong `.env.example`, thêm khóa mới mà quên khai thì bài này Fail.
+
+Hàm chung của nhánh tích hợp:
+
+| Hàm | TCVEH | Lý do |
+| --- | --- | --- |
+| `cameraReconnectLimit`, `CAMERA_OFFLINE_LIMIT` | Dùng ở 058 | Thay cho phần đọc khóa và số 60 giây tự viết |
+| `CameraRecovery.verify` | Không dùng | Hàm này ngắt rồi nối lại liền một mạch, 058 cần kiểm bước 3–5 khi camera còn mất kết nối |
+| `restoreState` | Không dùng | TCVEH theo dõi thêm một khoảng (`stays`) khi chưa biết lệnh trước đã xong chưa, và chờ tới hết thời gian khởi động pipeline |
+| `settled` | Không dùng | `eventBoard` đọc 3 API mỗi giây và có hai lý do Blocked khác nhau |
+| `ActionTime` | Không dùng | Các mốc giờ của TCVEH do người tại chỗ ghi hoặc là chính kết quả cần đo |
+| `OperatorWatch` | Không dùng | Hàm này chờ một giờ thao tác và đọc web trong lúc chờ. Câu trả lời ở 013 là có hoặc không, `follow` không đọc được. Phần nhờ tắt đèn chờ chung một hạn cho 3 nơi và chạy trong teardown nên không được phụ thuộc trang còn mở. 058 chờ bằng `AccessTestSupport.confirm`, tệp đến muộn hơn 60 giây thì phần đo thời hạn Blocked, không đạt sai |
+| `ClockOffset`, `EdgeOperator` | Không dùng | Đo đồng hồ Edge qua ssh, TCVEH không vào Edge |
 
 TCDASH_040 chờ nhánh này, dùng lại `WASHED`, `NOT_WASHED` và cách phát lượt trong `VehiclePassSupport`.
 
@@ -90,7 +132,7 @@ TCDASH_040 chờ nhánh này, dùng lại `WASHED`, `NOT_WASHED` và cách phát
 ```
 gradlew.bat :tests:test -PincludeTags=TCVEH
 gradlew.bat :tests:test -PincludeTags=TCVEH,manual --tests "*VehicleAlarmTest"
-gradlew.bat :tests:test --tests "*AlarmLogTest" --tests "*EventBoardTest" --tests "*ObserverTableTest" --tests "*VehicleSpecTest"
+gradlew.bat :tests:test --tests "*AlarmLogTest" --tests "*EventBoardTest" --tests "*ObserverTableTest" --tests "*VehicleSpecTest" --tests "*VehicleMarkupTest" --tests "*VehicleRulesTest" --tests "*GateReportTest" --tests "*AlarmSwitchOffTest"
 ```
 
 016, 020 và `VehicleAlarmTest` chạy riêng. Ca đổi pipeline, thời gian, vùng không chạy cùng TCCAM, TCWALL, TCEVT, TCDASH.
@@ -102,6 +144,7 @@ Thiếu khóa thì ca Blocked và nêu tên khóa. Ý nghĩa từng khóa ghi tr
 | TC_ID | Khóa cấu hình | Nội dung |
 | --- | --- | --- |
 | 003, 013–020, 028, 029, 051–053, 055–057, 059–061 | `SF_TCVEH_DEV_READY`, `SF_TCVEH_CHECKPOINT_DIR` | Dev phát lượt xe, thư mục tệp ready và confirmed |
+| 018, 035, 037, 041, 042, 051 | `SF_TCVEH_CREATE_VEHICLES` | `true` khi được để lại xe trên web |
 | Ca có lượt xe | `SF_TCVEH_FLOW_*`, `SF_TCVEH_FLOW_PLATE`, `SF_TCVEH_DRIVER` | Khu vực đủ 3 bước đang chạy, xe tải Active và tên tài xế |
 | Ca có lượt xe | `SF_TCVEH_EN_OUTCOMES`, `SF_TCVEH_EN_REASONS`, `SF_TCVEH_LOG_FIELDS`, `SF_TCVEH_LOG_VALUES` | Chữ kết quả, 10 lý do Decision, tên trường và giá trị trên API |
 | 006–009, 011, 012, 019, 021–024, 031, 051, 058, 062 | `SF_TCVEH_GATE_*` | Khu vực 3 camera, camera cuối chưa vẽ vùng, pipeline chưa chạy |
@@ -116,7 +159,7 @@ Thiếu khóa thì ca Blocked và nêu tên khóa. Ý nghĩa từng khóa ghi tr
 | 040, 041, 044, 046, 049 | `SF_TCVEH_FLEET_PLATE`, `SF_TCVEH_FLEET_DRIVER` | Xe có "51D" của CP Logistics, Active |
 | 041, 042 | `SF_TCVEH_CSV_GATE`, `SF_TCVEH_DRIVER` | Tên cổng, tên tài xế trong tệp đăng ký |
 | 045 | `SF_TCVEH_API_DELETE`, `SF_TCVEH_DELETE_STATUS`, `SF_TCVEH_DELETE_PLATE`, `SF_TCVEH_DELETE_DISPOSABLE`, `SF_CAM_QA_ORIGIN` | Một xe Disabled dùng riêng, dev xác nhận mất cũng không ảnh hưởng |
-| 047, 019 | `SF_TCVEH_EXPIRED_PLATE` | Xe hết hạn. 047 làm xe này thành Active nên chạy 019 trước |
+| 047, 019 | `SF_TCVEH_EXPIRED_PLATE` | Xe hết hạn, Valid from sau 01/01/2026. 047 làm xe này thành Active nên chạy 019 trước |
 | 048 | `SF_TCVEH_EN_OVER_ROWS`, `SF_TCVEH_EN_OVER_SIZE` | Câu báo quá 500 dòng, quá 500 MB. Máy chạy cần trống khoảng 510 MB |
 | 049 | `SF_TCVEH_API_EDIT_NOTE` | Request sửa Note |
 | 051 | `SF_TCVEH_LOG_LOCKED_REASON`, `SF_TCVEH_EN_LOCK_CONFIRM` | Lý do hồ sơ đã khóa trên API, chữ nút xác nhận nếu web có hộp |
@@ -135,11 +178,12 @@ Hỏi người dùng trước lần chạy đầu của mọi ca trong bảng.
 | TC_ID | Thao tác | Trả lại, phần để lại |
 | --- | --- | --- |
 | 003, 013–020, 028, 029, 051–053, 055–057, 059–061 | Dev phát lượt xe | Lượt, ảnh, event ở lại nhật ký. 052 cần 30 lượt xe và 10 lượt người đi bộ |
-| 059, 060 | Bật loa, đèn thật ở Tiền sát trùng, Cổng bảo vệ, phòng bảo vệ | 059 có thể để đèn sáng, cần người tại chỗ tắt |
+| 059, 060 | Bật loa, đèn thật ở Tiền sát trùng, Cổng bảo vệ, phòng bảo vệ | Sau mỗi lượt và cuối ca có tệp `tat-den-…` nhờ người tại chỗ tắt, chờ xác nhận tối đa 10 phút |
 | 060 | Publish 1 event High `TCVEH loa den <mã chạy>` | Event ở lại web |
-| 018, 035, 037 | Đăng ký 1 xe mỗi ca | Xe không xóa được trên web, biển số có trong log của lượt chạy |
-| 041, 042 | Đăng ký 6 xe, 2 xe | Như trên |
-| 051 | Đăng ký 1 xe, khóa, mở, khóa lại | Xe ở lại, trạng thái Disabled, kể cả khi ca Fail |
+| 018, 035, 037 | Đăng ký 1 xe mỗi ca, cần `SF_TCVEH_CREATE_VEHICLES=true` | Xe không xóa được trên web, biển số có trong log của lượt chạy |
+| 041, 042 | Đăng ký 6 xe, 2 xe, cần khóa trên | Như trên |
+| 051 | Đăng ký 1 xe, khóa, mở, khóa lại, cần khóa trên | Xe ở lại, trạng thái Disabled, kể cả khi ca Fail |
+| Cả 6 ca trên | | Một lượt chạy đủ để lại 12 xe |
 | 029 | Lưu lý do và biển số vào event | Ở lại event |
 | 045 | Gửi 1 lệnh xóa thật vào xe dùng riêng | Web lỗi thì xe mất thật |
 | 046 | Nhập tên tài xế rồi Cancel, X | Web lưu nhầm thì trả tên cũ |
@@ -168,12 +212,13 @@ Chưa chạy web với code mới nên chưa có lệch nào được xác nhậ
 | Lệnh | Kết quả |
 | --- | --- |
 | `build -x test` | Đạt |
-| Bài offline | 32 lớp, 195/195 Pass, chạy ba đợt |
+| Bài offline | 51 lớp, 342/342 Pass, chạy ba đợt (140, 90, 112) |
+| Đổi sai có chủ đích | Đổi lại cách cũ hoặc đổi dấu so sánh ở `lockButton`, `labelsById`, `showsOutsideChips`, `assertStartStopped`, `boxesNotReset`, `switchedOn`: bài offline đều Fail. Đã trả code về |
 | Dry-run TCVEH, kể cả `manual` | 61 ca, đủ mã của `tc/TCVEH.md` trừ 054, không dư, không trùng. Tên hàm, tag, tiền tố DisplayName, Scenario Type khớp |
-| Dry-run toàn dự án | 679 bài, 484 mã, không trùng (nền 664 bài, 477 mã; thêm 7 mã mặc định, 2 mã `manual` không tính) |
+| Dry-run toàn dự án | 817 bài, 475 mã, không trùng (nền `b8fda57` 784 bài, 468 mã; thêm 7 mã mặc định, 2 mã `manual` không tính) |
 | `git diff --check`, `:tests:secretScan` | Đạt, 4 khóa |
 
-Chưa có bằng chứng chạy thật. Bài offline mới: `ObserverTableTest` 3 bài, `VehicleSpecTest` 2 bài, `AlarmLogTest` thêm 2, `TableFileTest` thêm 1.
+Chưa có bằng chứng chạy thật. Bài offline mới: `ObserverTableTest` 3 bài, `VehicleSpecTest` 2 bài, `AlarmLogTest` thêm 3, `TableFileTest` thêm 1. Từ lượt sửa review: `VehicleMarkupTest` 9 bài, `VehicleRulesTest` 3, `GateReportTest` 3, `AlarmSwitchOffTest` 2.
 
 ## Câu hỏi
 
@@ -181,6 +226,7 @@ Mới, chưa có trong danh sách chờ:
 
 | TC_ID | Vướng | Đề xuất | Cách đang làm |
 | --- | --- | --- | --- |
+| 013 | Bước 7 chưa có tín hiệu cho biết cổng vật lý vừa mở | Dev cấp trạng thái cổng qua API hoặc log | Người trực cổng ghi có hoặc không, đang chờ dev |
 | 059, 060 | 009 bước 6 đòi ô "Zone" khóa khi pipeline chạy, còn 059, 060 cần hai khu vực cùng chạy và đổi được thời gian của từng nơi | Ô "Zone" vẫn chọn được khi khu vực khác đang chạy, hoặc TC ghi đặt thời gian trước khi bật pipeline | Không chọn được khu vực thì Blocked ở bước 1 |
 
 Đã nêu ở các lượt trước, chưa có câu trả lời:
@@ -198,10 +244,10 @@ Mới, chưa có trong danh sách chờ:
 
 ## Khi gộp
 
-Đã gộp thử bằng `git merge-tree`, chưa biên dịch bản gộp.
+TCROLE, TCEDG, TCCAM, TCCPB đã có trong nhánh này từ `28d79bb`.
 
-- **`sua/tccam-tc2138`** (`b9153b4`): chỉ xung đột ở `TRANG_THAI.md`. **`sua/tccpb-tc2138`**, **`sua/tcedg-tc2138`**: không xung đột.
-- **`tcppe`** (`30a0dd7`): xung đột ở `VehicleLogSpec`, `VehiclePassSupport`, `VehicleTestSupport`, `Markup`, `FacePlacementZonePage`, `.env.example`. Ba file xe đã đổi nhiều ở nhánh này: `Outcome`, `Reason` thêm giá trị, `keepDuration`, `showZone`, `requireVehicle` đổi tham số.
+- **TCFACE**: đang chép đúng `PanelPage.withoutValue`, hàm này giữ nguyên tên, chữ ký và vị trí.
+- **`tcppe`** (`30a0dd7`): gộp thử trước `28d79bb` bằng `git merge-tree` thấy xung đột ở `VehicleLogSpec`, `VehiclePassSupport`, `VehicleTestSupport`, `Markup`, `FacePlacementZonePage`, `.env.example`. Ba file xe đã đổi nhiều ở nhánh này: `Outcome`, `Reason` thêm giá trị, `keepDuration`, `showZone`, `requireVehicle` đổi tham số.
 - **TCDASH_040**: viết sau khi nhánh này vào nền.
 
 ## Muốn reviewer soi kỹ

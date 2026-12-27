@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-27/12/2026 · TCVEH theo Testcases 21:38 trên `fix/tcveh-tc25` từ `14eb3e2`, đã gộp `integration/automation` `ba17d1e` ở `a6438a9`, code `b1caa1b`, `7c91245`, `fca6ded`, `fe696bc`, `3d383cd`, `4604967`, `52efb60`, `6302145`, có 61/62 ca (054 chờ BA). Sửa 003, 013–018, 020, 028, viết mới 059–062. Bốn commit đầu cập nhật 001–058 theo sheet 25/12: thay 029, 048, 049, 051, 052, viết mới 053, 055–058. Build, 195/195 bài offline, dry-run 61 mã TCVEH (2 ca `manual`) và 679 bài toàn dự án (484 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 059 còn bước 4, 6 vì chưa biết mở lượt xe ở màn nào thì đèn tắt. Ca có lượt xe cần dev phát, 059, 060 bật loa và đèn thật, 045 gửi một lệnh xóa: hỏi trước lần chạy đầu. TCDASH_040 làm tiếp sau khi nhánh này được gộp. Xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md).
+27/12/2026 · TCVEH theo Testcases 21:38 trên `fix/tcveh-tc25` từ `14eb3e2`, đã gộp `integration/automation` `ba17d1e` ở `a6438a9`, `b8fda57` ở `28d79bb`, code `b1caa1b`, `7c91245`, `fca6ded`, `fe696bc`, `3d383cd`, `4604967`, `52efb60`, `6302145`, sửa R1–R14 của review lượt 1 (`57e334f`) ở `b7bcf55`, `ddccba6`, có 61/62 ca (054 chờ BA). Sửa 003, 013–018, 020, 028, viết mới 059–062. Bốn commit đầu cập nhật 001–058 theo sheet 25/12: thay 029, 048, 049, 051, 052, viết mới 053, 055–058. Build, 342/342 bài offline, dry-run 61 mã TCVEH (2 ca `manual`) và 817 bài toàn dự án (475 mã), secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 bước 7 chờ dev cấp tín hiệu cổng, trong lúc chờ hỏi người trực. 6 ca đăng ký xe cần `SF_TCVEH_CREATE_VEHICLES=true`, mỗi lượt để lại 12 xe. 059 còn bước 4, 6 vì chưa biết mở lượt xe ở màn nào thì đèn tắt. Ca có lượt xe cần dev phát, 059, 060 bật loa và đèn thật, 045 gửi một lệnh xóa: hỏi trước lần chạy đầu. TCDASH_040 làm tiếp sau khi nhánh này được gộp. Xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md).
 
 27/12/2026 · Gộp TCCPB theo Testcases 21:38 (`a31583f`, review Đạt lượt 3 `f232117`) vào `integration/automation` tại `7825947`. Build, 316/316 bài offline, dry-run 784 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R19–R22 mức Thấp, R19 sửa trước lần chạy TCCPB_014 trên web.
 
@@ -96,7 +96,7 @@ Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4
 
 - TCUSER có 29 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCUSER_TC2138](handoff/TCUSER_TC2138.md). Bản đợt 1 theo sheet cũ có 15/31 ca, tích hợp từ `tcuser` ngày 22/12/2026, chưa chạy trên QA. [Bàn giao đợt 1](handoff/TCUSER_001_031.md)
 
-- TCVEH có code 61/62 ca theo Testcases 21:38 ngày 25/12/2026 trên `fix/tcveh-tc25`, chờ review, xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md). Bản 52 ca theo sheet cũ đã tích hợp ngày 23/12/2026, chưa chạy ca nào trên web. [Bàn giao cũ](handoff/TCVEH_001_052.md)
+- TCVEH có code 61/62 ca theo Testcases 21:38 ngày 25/12/2026 trên `fix/tcveh-tc25`, chờ review lượt 2, xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md). Bản 52 ca theo sheet cũ đã tích hợp ngày 23/12/2026, chưa chạy ca nào trên web. [Bàn giao cũ](handoff/TCVEH_001_052.md)
 
 ### Phạm vi bản tích hợp
 

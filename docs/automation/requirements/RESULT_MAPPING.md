@@ -56,6 +56,10 @@ TCFACE chưa chạy trên web nên chưa có kết quả nào để chuyển. B�
 
 28 ca khác đổi Steps, Data input hoặc Expected, xem [bàn giao](../handoff/TCFACE_TC2138.md).
 
+## Mã TCFPZ đổi ngày 25/12/2026
+
+TCFPZ_011, 012 cũ (điện thoại) đã bỏ khỏi Testcases. 001–010 giữ mã và kịch bản. Kết quả ngày 24/12/2026 là 12 Blocked ở bước 1 của bản cũ, không chuyển sang bản hiện tại. Xem [bàn giao](../handoff/TCFPZ_TC2138.md).
+
 ## Mã TCEDG đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCEDG_006, 007, 008, 010, 016, 017, 020, 021 trong bảng dưới là của các ca đã bỏ khỏi Testcases, chạy ngày 09/12/2026 ở `35198df`. Không gán cho các mã này ở bản hiện tại, vì 006, 007, 008, 010, 016, 017, 020 nay là kịch bản khác, còn 021 không còn trong sheet.

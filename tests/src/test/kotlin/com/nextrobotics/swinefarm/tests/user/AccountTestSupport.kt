@@ -45,8 +45,8 @@ abstract class AccountTestSupport : UserTestSupport() {
     private val tracked = linkedMapOf<String, (Account) -> Boolean>()
     private var removalAsked = false
 
-    /** Web lỡ lưu thì hộp đóng. Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. */
-    private val wrongData = WrongDataAttempts { !dialog.isOpen() }
+    /** Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. [submitForm] xóa bản ghi mạng nên chỉ còn request của lần bấm đó. */
+    private val wrongData = WrongDataAttempts { mayHaveSaved(dialog.isOpen(), apiCalls(), pendingRequests()) }
 
     protected fun newAccount() = NewAccount("TC User $caseId", "tcuser$caseId@cpf.co.th")
 
@@ -61,7 +61,7 @@ abstract class AccountTestSupport : UserTestSupport() {
      * Không có đúng một trong [directory], trùng một tài khoản đăng nhập khác của automation hoặc sai nhóm thì Blocked.
      */
     protected fun dedicatedOperator(key: String, directory: Directory?, step: Int): Account {
-        val account = directory?.find(requireConfig(key)) ?: blocked(step, "API không có đúng một tài khoản $key")
+        val account = directory?.find(dedicatedUser(key, step)) ?: blocked(step, "API không có đúng một tài khoản $key")
         loginKeyOf(account, key)?.let { blocked(step, "$key đang trùng tài khoản của $it, cần một tài khoản dùng riêng") }
         if (account.role != OPERATOR) blocked(step, "$key phải thuộc nhóm Operator")
         return account
@@ -237,8 +237,6 @@ abstract class AccountTestSupport : UserTestSupport() {
         if (left.isEmpty()) return
         askDev("accounts-to-remove", "gỡ tài khoản test", left)
     }
-
-    private fun isWrite(method: String, path: String): Boolean = method != "GET" && path.startsWith("/api/")
 
     private fun holds(field: Field, typed: String): Boolean =
         form.value(field).let { if (field == Field.PASSWORD) it == typed else sameText(typed, it) }

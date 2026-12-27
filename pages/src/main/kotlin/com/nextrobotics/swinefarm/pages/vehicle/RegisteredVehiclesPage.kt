@@ -111,11 +111,11 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     private fun actionButton(vehicle: Vehicle, action: Action): Locator =
         cell(vehicle, Column.ACTIONS).locator("button:visible").filter(having(action.icon))
 
-    /** Nút còn lại trong ô thao tác, không phải icon mắt, bút, thùng rác. */
-    private fun lockButton(vehicle: Vehicle): Locator =
-        listOf(Action.VIEW.icon, Action.EDIT.icon, "svg[class*='trash']").fold(cell(vehicle, Column.ACTIONS).locator("button:visible")) { found, icon ->
-            found.filter(Locator.FilterOptions().setHasNot(page.locator(icon)))
-        }
+    /** Nút còn lại trong ô thao tác, sau khi bỏ mắt, bút và mọi nút xóa. Nút xóa có thể chỉ có chữ hoặc tooltip, bấm nhầm là mất hồ sơ xe. */
+    private fun lockButton(vehicle: Vehicle): Locator = cell(vehicle, Column.ACTIONS)
+        .locator("button:visible" + DELETE_MARKS.joinToString("") { ":not($it)" })
+        .filter(Locator.FilterOptions().setHasNotText(DELETE_TEXT))
+        .filter(Locator.FilterOptions().setHasNot(page.locator((DELETE_MARKS + Action.entries.map { it.icon } + "svg[class*='trash']").joinToString())))
 
     private fun editControl(field: EditField): Locator = fieldControl(dialog(), label(field.en, field.vi))
 
@@ -126,6 +126,8 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
         const val EXPIRED = "Expired"
         const val DISABLED = "Disabled"
         const val ALL_STATUSES = "All statuses"
+        private val DELETE_TEXT = Pattern.compile("delete|remove|xóa|xoá", Pattern.CASE_INSENSITIVE)
+        private val DELETE_MARKS = listOf("title", "aria-label").flatMap { name -> listOf("delete", "remove", "xóa", "xoá").map { "[$name*='$it' i]" } }
         private val COUNT = Pattern.compile("\\d+\\s*/\\s*\\d+")
         private val COUNT_NUMBERS = Regex("""(\d+)\s*/\s*(\d+)""")
     }

@@ -1,21 +1,26 @@
 package com.nextrobotics.swinefarm.pages.fmon
 
 import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.KeyboardModifier
 import com.microsoft.playwright.options.MouseButton
 import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.face.DrawnZone
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
+import com.nextrobotics.swinefarm.pages.face.drawnZone
 
-class ActiveZonePage : PanelPage(null) {
+/** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]: "Active zone" của Face Monitoring, "Work zone" của PPE. */
+class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null) : PanelPage(tab) {
     // Chỉ dùng phép đo ảnh và thao tác chuột độc lập với hình dạng vùng.
-    val photo = FacePlacementZonePage()
+    val photo = FacePlacementZonePage(tab, name)
     private fun modal() = page.locator("[role=dialog]:visible, div.fixed.inset-0:visible").last()
     private fun action(text: String) = modal().button(exactly(text))
     private fun vertices() = modal().locator("svg:not(.lucide) circle:visible")
     private fun polygon() = modal().locator("polygon:visible").first()
     fun count() = vertices().count()
     fun shape() = polygon().takeIf { it.isVisible }?.getAttribute("points")
+    fun drawnZone(): DrawnZone? = polygon().takeIf { it.isVisible }?.drawnZone()
     fun reload(path: String) = sentRequest(path) { click(NEW) }
     fun centered() = modal().locator("img:visible").first().locator("xpath=ancestor::*[.//button][1]").evaluate(
         """e=>{let b=e.getBoundingClientRect();return Math.abs(b.x+b.width/2-innerWidth/2)<8 &&
@@ -41,7 +46,7 @@ class ActiveZonePage : PanelPage(null) {
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
         action(SAVE).locator("svg.lucide-save").isVisible
-    fun title(code: String) = modal().getByText(exactly("Active zone")).isVisible &&
+    fun title(code: String) = modal().getByText(exactly(name)).isVisible &&
         modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
     fun frames() = modal().locator("input[type=number]").inputValue()
     fun anchor() = shownValue(modal().locator("select"))

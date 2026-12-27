@@ -46,8 +46,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     data class Labels(val severity: String, val status: String, val severityColors: List<CssColor.Rgba>,
         val statusColors: List<CssColor.Rgba>)
 
-    fun labels(detection: String): Labels? {
-        val row = rowForDetection(detection)
+    fun labels(detection: String): Labels? = labelsIn(rowForDetection(detection))
+
+    /** Như [labels] nhưng tìm theo mã event; null khi bảng không có đúng một dòng của event [id]. */
+    fun labelsById(id: String): Labels? =
+        dataRows().filter(Locator.FilterOptions().setHas(page.locator("a[href='$PATH/$id']"))).takeIf { it.count() == 1 }?.let(::labelsIn)
+
+    private fun labelsIn(row: Locator): Labels? {
         val severity = column(row, SEVERITY)?.locator("span").firstVisible() ?: return null
         val status = column(row, STATUS)?.locator("span").firstVisible() ?: return null
         return Labels(severity.innerText().trim(), status.innerText().trim(), labelColors(severity), labelColors(status))
@@ -256,6 +261,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
             else -> error("Unsupported event status")
         }
         button(row, action).click()
+        return true
+    }
+
+    /** Bấm icon mắt ở dòng của event [id]; false khi trang đang hiện không có đúng một dòng đó. */
+    fun clickViewById(id: String): Boolean {
+        val row = dataRows().all().singleOrNull { eventId(it) == id } ?: return false
+        viewLink(row).click()
         return true
     }
 
@@ -561,13 +573,15 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     /**
      * Nút hoặc mục về loa, đèn đang hiện: nút không có trong [usual] (tên các nút lúc đèn tắt), và nút có chữ hay icon nói về loa, đèn.
-     * Nút mang nội dung của event [marker] chỉ xét theo chữ, vì dòng của event mới luôn là nút mới. Dòng event thì không xét chữ và icon.
+     * Nút mang nội dung của event [marker] xét theo chữ còn lại sau khi bỏ [marker], vì dòng của event đó luôn là nút mới và có giờ.
+     * Dòng của event khác thì không xét chữ và icon.
      * Nút đóng thông báo nổi không tính là nút mới, bấm bằng [closeNotices] để biết có tắt đèn không.
      */
     fun alarmControls(usual: Set<String>, marker: String): List<String> = controls().filter { control ->
-        val added = marker !in control.text && control.name !in usual && control.name !in EVENT_CONTROLS && !control.closesNotice
-        val named = ALARM_TEXT.containsMatchIn(control.text.replace(marker, "")) || ALARM_ICON.containsMatchIn(control.icon)
-        added || named && !control.isEventRow
+        val ofEvent = marker in control.text
+        val added = !ofEvent && control.name !in usual && control.name !in EVENT_CONTROLS && !control.closesNotice
+        val named = (ofEvent || !control.isEventRow) && ALARM_TEXT.containsMatchIn(control.text.replace(marker, ""))
+        added || named || !control.isEventRow && ALARM_ICON.containsMatchIn(control.icon)
     }.map { it.description }
 
     /** Bấm đóng các thông báo nổi đang hiện. false khi không có thông báo nào. */

@@ -40,17 +40,9 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     data class TabStyle(val text: CssColor.Rgba, val underline: CssColor.Rgba, val thickness: Double, val lineStyle: String)
     data class Gauge(val value: String, val details: String, val hasBar: Boolean)
     data class DiskMetadata(val label: String, val device: String, val mount: String, val purpose: String)
-    data class GaugeColors(
-        val value: CssColor.Rgba,
-        val bar: CssColor.Rgba,
-        val track: CssColor.Rgba,
-        val border: CssColor.Rgba,
-    )
+    data class DiskGauge(val label: BoundingBox?, val percent: BoundingBox?, val hasBar: Boolean)
 
-    fun select(tab: Tab, touch: Boolean = false) {
-        val button = tabButton(tab)
-        if (touch) button.tap() else button.click()
-    }
+    fun select(tab: Tab) = tabButton(tab).click()
 
     fun waitForTab(tab: Tab, timeoutMs: Number = 10_000): Boolean = waitUntil(timeoutMs) {
         val address = URI(page.url())
@@ -166,15 +158,9 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     }""") as String)
 
     fun infoTitle(): String = info().locator("h2").innerText().trim()
-    private fun serviceRowsVisible() = root().locator("table tbody tr:has(td)").first().isVisible
-
-    fun edgeDataVisible(): Boolean = info().isVisible || overviewMetrics().isVisible ||
-        serviceRowsVisible() || RESOURCE_TITLES.any { resourceCard(it).isVisible }
-
     fun infoLabels(): List<String> = info().locator("dt").allInnerTexts().map(String::trim)
     fun infoValues(): List<String> = info().locator("dd").allInnerTexts().map(String::trim)
     fun infoBoxes(): List<BoundingBox?> = info().locator("dl > div").all().map(::boxOf)
-    fun infoFits(): Boolean = info().locator("dd").evaluateAll("nodes => nodes.every(e => e.scrollWidth <= e.clientWidth + 1)") == true
 
     fun metricLabels(): List<String> = overviewMetrics().locator("button > p:first-of-type").allInnerTexts().map(String::trim)
     fun metricBoxes(): List<BoundingBox?> = overviewMetrics().locator("button").all().map(::boxOf)
@@ -183,10 +169,6 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
         val card = metricCard(metric)
         return Gauge(card.locator("p").nth(1).innerText().trim(), card.locator("p").last().innerText().trim(), bar(card).isVisible)
     }
-
-    fun metricColor(metric: Metric): CssColor.Rgba = colorOf(metricCard(metric).locator("p").nth(1), "color")
-
-    fun gaugeColors(metric: Metric): GaugeColors = gaugeColors(metricCard(metric), metricCard(metric).locator("p").nth(1))
 
     fun stoppedTitle(): String = stopped().locator("h2").innerText().removeSuffix(stoppedCount()).trim()
     private fun stoppedBadge() = stopped().locator("h2 > span")
@@ -201,20 +183,6 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     fun stoppedMessage(): String = stopped().locator(":scope > p").innerText().trim()
     fun stoppedListIsEmpty(): Boolean = stopped().locator(":scope > :not(:first-child):not(p)").all().none { it.isVisible }
     fun viewAllServicesVisible(vi: Boolean): Boolean = stoppedButton(if (vi) "Xem tất cả dịch vụ" else "View all services").isVisible
-
-    fun clickMetric(metric: Metric) = metricCard(metric).click()
-    fun warningLines(): List<String> = warnings().locator("li:visible").allInnerTexts()
-    fun warningsVisible(): Boolean = warnings().isVisible
-    private fun resourceLink() = warnings().getByText(VIEW_RESOURCES)
-    fun viewResources() = resourceLink().click()
-    fun warningHasLink(): Boolean = resourceLink().isVisible
-    fun warningColors(line: String): List<CssColor.Rgba> = listOf(
-        colorOf(warnings(), "background-color"), colorOf(warnings(), "border-top-color"),
-        colorOf(warnings().getByText(WARNING_TITLE), "color"),
-        colorOf(warnings().locator("li").filter(Locator.FilterOptions().setHasText(line)), "color"),
-    )
-
-    fun warningCount(): Int = warnings().locator("li:visible").count()
 
     fun resourceCards(): List<BoundingBox?> = RESOURCE_TITLES.map { boxOf(resourceCard(it)) }
     fun resourceText(name: String): String = resourceCard(name).innerText().trim()
@@ -251,19 +219,6 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     fun xAxisLabels(name: String): List<String> =
         resourceCard(name).locator(".recharts-xAxis .recharts-cartesian-axis-tick-value").allTextContents()
 
-    fun chartFits(name: String): Boolean {
-        val chart = resourceCard(name).locator("svg.recharts-surface").first()
-        if (!chart.isVisible) return false
-        return chart.evaluate(
-            """svg => {
-                const chart = svg.getBoundingClientRect(), card = svg.closest('section').getBoundingClientRect();
-                const labels = Array.from(svg.querySelectorAll('.recharts-xAxis text'), t => t.getBoundingClientRect());
-                return chart.left >= card.left - 1 && chart.right <= card.right + 1 && labels.length > 0 &&
-                    labels.every((r, i) => i === 0 || labels[i - 1].right <= r.left + 1);
-            }""",
-        ) == true
-    }
-
     /** Hover the endpoints of the rendered data path, independently of the text on the axes. */
     fun chartBoundaryLabels(name: String): Pair<String?, String?> {
         val line = chartLine(name)
@@ -287,14 +242,6 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
         return read(pixels[0]) to read(pixels[1])
     }
 
-    fun resourceCardsFitViewport(): Boolean = RESOURCE_TITLES.all { name ->
-        val card = resourceCard(name)
-        card.isVisible && card.evaluate("""e => {
-            const b = e.getBoundingClientRect();
-            return b.left >= -1 && b.right <= innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1;
-        }""") == true
-    }
-
     fun diskMetadata(metric: Metric): DiskMetadata? {
         val item = disk(metric)
         if (!item.isVisible) return null
@@ -312,15 +259,19 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun diskText(metric: Metric): String = disk(metric).allInnerTexts().singleOrNull().orEmpty().trim()
-    fun diskColors(metric: Metric): GaugeColors {
+    fun diskGauge(metric: Metric): DiskGauge {
         val disk = disk(metric)
-        return gaugeColors(disk, disk.locator("span").filter(Locator.FilterOptions().setHasText(PERCENT)).first())
+        return DiskGauge(boxOf(disk.locator("p").first()),
+            boxOf(disk.locator("span").filter(Locator.FilterOptions().setHasText(PERCENT)).first()), bar(disk).isVisible)
     }
 
-    fun exportVisible(): Boolean = root().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions()
-        .setName(Pattern.compile("export|xuất số liệu", Pattern.CASE_INSENSITIVE))).all().any { it.isVisible }
-
-    fun scrollTabsHorizontally(): Boolean = scrollHorizontally(tabs().locator("xpath=.."))
+    /** Tên các nút, liên kết đang hiện trong trang có vẻ để xuất hoặc tải số liệu, kể cả nút chỉ có icon. */
+    fun exportControls(): List<String> = (root().locator("button, a, [role=button], [role=menuitem]").evaluateAll(
+        """nodes => nodes.filter(e => e.getClientRects().length > 0).map(e => [
+            e.innerText, e.title, e.getAttribute('aria-label'), e.hasAttribute('download') ? 'download' : '',
+            ...[...e.querySelectorAll('svg')].map(s => s.getAttribute('class')),
+        ].filter(Boolean).join(' ').trim())""",
+    ) as List<*>).map(Any?::toString).filter(EXPORT::containsMatchIn)
 
     private fun loadingText() = root().getByText("Đang tải…", Locator.GetByTextOptions().setExact(true))
     private fun skeletons() = root().locator("[class*='animate-pulse']:visible, [data-slot='skeleton']:visible")
@@ -394,7 +345,7 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
 
     private fun ready(tab: Tab): Boolean = when (tab) {
         Tab.OVERVIEW -> info().isVisible && overviewMetrics().isVisible && stopped().isVisible
-        Tab.SERVICES -> serviceRowsVisible()
+        Tab.SERVICES -> root().locator("table tbody tr:has(td)").first().isVisible
         Tab.RESOURCES -> titledSection(eitherLanguage(DISKS_TITLE)).isVisible
     }
 
@@ -415,8 +366,6 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
     private fun overviewMetrics(): Locator = root().locator("div.grid:has(> button p.text-2xl)")
     private fun metricCard(metric: Metric): Locator = overviewMetrics().locator("button").filter(Locator.FilterOptions()
         .setHas(page.locator("p:first-of-type").filter(Locator.FilterOptions().setHasText(label(metric)))))
-    private fun warnings(): Locator = root().locator("div:has(> svg.lucide-triangle-alert)").filter(Locator.FilterOptions()
-        .setHas(page.getByText(WARNING_TITLE, Page.GetByTextOptions().setExact(true))))
     private fun resourceSummary(name: String): Locator = resourceCard(name).locator("h2 + p").first()
     private fun chartLine(name: String): Locator = resourceCard(name).locator(".recharts-area-curve, .recharts-line-curve")
     private fun resourceCard(name: String): Locator = titledSection(Pattern.compile("^$name"))
@@ -425,16 +374,9 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
             Locator.FilterOptions().setHasText(Pattern.compile("^${TextMatch.escape(metric.en)}(?:\\s|\\(|$)")),
         )))
     private fun label(metric: Metric): Pattern = Pattern.compile("^(${metric.en}|${metric.vi})$")
-    private fun bar(scope: Locator): Locator = track(scope).locator(":scope > div")
-    private fun track(scope: Locator): Locator = scope.locator("div.rounded-full:has(> div.rounded-full)")
-    private fun gaugeColors(scope: Locator, value: Locator): GaugeColors = GaugeColors(
-        colorOf(value, "color"), colorOf(bar(scope), "background-color"), colorOf(track(scope), "background-color"),
-        colorOf(scope, "border-top-color"),
-    )
+    private fun bar(scope: Locator): Locator = scope.locator("div.rounded-full > div.rounded-full")
 
     companion object {
-        private const val VIEW_RESOURCES = "View Resources"
-        private const val WARNING_TITLE = "Resource warnings"
         const val PATH = "/edge-devices"
         const val MENU_EN = "Edge Devices"
         private const val REFRESH_TIMEOUT_MS = 20_000L
@@ -442,6 +384,7 @@ class EdgeDevicesPage(tab: Page? = null) : BasePage(tab) {
         private val CLOCK = Regex("""\b(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\s+[AP]M)?\b""", RegexOption.IGNORE_CASE)
         private val CLOCK_12_HOUR = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US)
         private val PERCENT = Pattern.compile("^\\d+(?:[.,]\\d+)?%$")
+        private val EXPORT = Regex("""export|download|csv|excel|xlsx|xuất|tải (?:về|xuống)""", RegexOption.IGNORE_CASE)
         /** Tiêu đề EN, VI. */
         private val STOPPED_TITLE = "Services not running" to "Dịch vụ không chạy"
         private val DISKS_TITLE = "Disks" to "Ổ đĩa"

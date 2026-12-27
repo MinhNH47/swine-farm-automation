@@ -5,12 +5,13 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
+import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.EditField
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
-import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Answer
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Field
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.tests.support.below
@@ -18,21 +19,25 @@ import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.fail
+import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 
-/** Tab con Manual Registration: bố cục, kiểm ảnh, kiểm ô, đăng ký, ghi đè, lỗi hệ thống và quyền Operator. */
+/** Tab con Manual Registration: bố cục, kiểm ảnh, kiểm ô, đăng ký, lỗi hệ thống và quyền Operator. */
 @Tag("TCFACE")
 class FaceRegistrationTest : FaceRecordSupport() {
 
     @Test
     @Tag("TCFACE_022") @Tag("HappyCase")
-    @DisplayName("TCFACE_022 Bố cục Manual Registration EN: 3 tab con, đủ ô, không dấu *, khối chụp, Register FaceID mờ")
+    @DisplayName("TCFACE_022 Bố cục Manual Registration EN: 3 tab con, đủ ô, không có User ID, dấu *; khối chụp có tải ảnh lên, Register FaceID mờ")
     fun TCFACE_022() {
         val camera = captureCamera()
         openModule()
@@ -51,6 +56,7 @@ class FaceRegistrationTest : FaceRecordSupport() {
         val right = box(Field.ROLE)
         assertAll(
             { assertTrue(registration.hasTitle(), "Bước 3: tiêu đề ${FaceRegistrationPage.TITLE}") },
+            { assertFalse(registration.hasUserIdField(), "Bước 3: không có ô User ID") },
             { assertEquals(known, labels.filter { it in known }, "Bước 3: các ô theo thứ tự") },
             { assertTrue(leftOf(left, right), "Bước 3: Full Name, Role Type cùng hàng") },
             { assertTrue(leftOf(box(Field.DEPARTMENT), box(Field.PHONE)), "Bước 3: Department, Phone Number cùng hàng") },
@@ -71,6 +77,8 @@ class FaceRegistrationTest : FaceRecordSupport() {
             { assertColor("#111827", capture.screenBackground(), "Bước 5: nền khung xem trực tiếp") },
             { assertColor(WHITE, capture.guide()?.stroke, "Bước 5: viền hình bầu dục") },
             { assertColor(BLUE, capture.button(FaceCapturePage.Button.CAPTURE)?.paint?.background, "Bước 5: nền Capture Face") },
+            { assertTrue(capture.acceptsUpload(), "Bước 5: có cách tải ảnh lên") },
+            { assertDevShown("SF_TCFACE_EN_PHOTO_UPLOAD", 5, "chữ của phần tải ảnh lên") },
             { assertColor("#EFF6FF", advice.paint.background, "Bước 5: nền khung hướng dẫn") },
             { assertColor("#DBEAFE", advice.paint.border, "Bước 5: viền khung hướng dẫn") },
             { assertEquals(FaceCapturePage.ADVICE, advice.lines, "Bước 5: 4 dòng hướng dẫn") },
@@ -165,69 +173,64 @@ class FaceRegistrationTest : FaceRecordSupport() {
 
     @Test
     @Tag("TCFACE_025") @Tag("NegativeCase")
-    @DisplayName("TCFACE_025 Thiếu Full Name, thiếu cổng, ngày sai thứ tự thì không lưu, báo tại ô, giữ dữ liệu và ảnh")
+    @DisplayName("TCFACE_025 Thiếu Full Name, ngày sai thứ tự thì không lưu, báo tại ô, giữ dữ liệu và ảnh; để trống cổng vẫn hợp lệ")
     fun TCFACE_025() {
-        requireRecordRun(people = true)
-        val userId = "TCF$code"
-        requireUnused(userId)
+        requireCreation(people = true)
+        val name = "$FULL_NAME $code"
+        val before = requireUnused(name)
         openModule()
         openRegistration()
-        val gate = firstGate(2)
-        val nameless = Entry(userId, "", EMPLOYEE, gate)
+        val nameless = Entry("", EMPLOYEE)
         fillForm(nameless, 2)
         captureFace(2)
         assertEquals(true, registration.submit()?.enabled, "Bước 2: Register FaceID bấm được")
-        assertRefused(nameless, Field.FULL_NAME, "SF_TCFACE_EN_NAME_REQUIRED", 3)
+        assertRefused(nameless, Field.FULL_NAME, "SF_TCFACE_EN_NAME_REQUIRED", before, 3)
         assertTrue(registration.border(Field.FULL_NAME).isRed, "Bước 3: ô Full Name viền đỏ")
 
-        registration.type(Field.FULL_NAME, FULL_NAME)
-        if (registration.clearChoice(Field.GATE)) {
-            assertEquals("", registration.value(Field.GATE).takeIf { it in registration.options(Field.GATE) }.orEmpty(), "Bước 4: đã bỏ chọn cổng")
-            assertRefused(null, Field.GATE, "SF_TCFACE_EN_GATE_REQUIRED", 4)
-            assertEquals(listOf(userId, FULL_NAME), listOf(registration.value(Field.USER_ID), registration.value(Field.FULL_NAME)), "Bước 4: các ô khác giữ nguyên")
-        } else {
-            block("Bước 4 không bỏ chọn được cổng: dropdown không có dòng gợi ý")
-        }
+        val wrongDates = Entry(name, EMPLOYEE, from = WRONG_FROM, to = WRONG_TO)
+        fillForm(wrongDates, 4)
+        assertRefused(wrongDates, Field.VALID_TO, "SF_TCFACE_EN_DATE_ORDER", before, 4)
+        assertNull(registration.error(Field.GATE), "Bước 4: cổng để trống không báo lỗi")
 
-        val wrongDates = Entry(userId, FULL_NAME, EMPLOYEE, gate, WRONG_FROM, WRONG_TO)
-        fillForm(wrongDates, 5)
-        assertRefused(wrongDates, Field.VALID_TO, "SF_TCFACE_EN_DATE_ORDER", 5)
         val past = today.minusMonths(1).withDayOfMonth(1)
         registration.type(Field.VALID_FROM, displayDate(past))
         if (registration.usesBrowserDate(Field.VALID_FROM)) {
-            assertEquals(past.toString(), registration.value(Field.VALID_FROM), "Bước 6: chọn được ngày quá khứ")
-            block("Bước 6 cần xem tay: ô ngày của trình duyệt hiện ngày theo ngôn ngữ máy, không đọc được dd/mm/yyyy từ trang")
+            assertEquals(past.toString(), registration.value(Field.VALID_FROM), "Bước 5: chọn được ngày quá khứ")
+            block("Bước 5 cần xem tay: ô ngày của trình duyệt hiện ngày theo ngôn ngữ máy, không đọc được dd/mm/yyyy từ trang")
         } else {
-            assertEquals(displayDate(past), registration.value(Field.VALID_FROM), "Bước 6: ngày quá khứ hiện dd/mm/yyyy")
+            assertEquals(displayDate(past), registration.value(Field.VALID_FROM), "Bước 5: ngày quá khứ hiện dd/mm/yyyy")
         }
-        assertEquals(0, profileRows(7).count { it.holds(userId) }, "Bước 7: API không có hồ sơ $userId")
+        assertEquals(0, profileRows(6).count { it.holds(name) }, "Bước 6: API không có hồ sơ $name")
         finishWithBlockers()
     }
 
-    /** Bấm Register FaceID: báo lỗi tại [field], không lưu, giữ ảnh và dữ liệu [kept]. */
-    private fun assertRefused(kept: Entry?, field: Field, textKey: String, step: Int) {
+    /** Bấm Register FaceID: báo lỗi tại [field], giữ ảnh và dữ liệu [kept], không lưu thêm hồ sơ nào so với [before]. */
+    private fun assertRefused(kept: Entry, field: Field, textKey: String, before: Int, step: Int) {
+        val name = kept.fullName.ifEmpty { "hồ sơ không có Full Name, tạo lúc ${DAY_TIME.format(LocalDateTime.now(TimeText.VN_ZONE))}" }
+        mayCreate(listOf(name))
         registration.pressSubmit()
         assertTrue(face.waitUntil { registration.error(field) != null }, "Bước $step: ô ${field.en} báo lỗi tại ô")
         val shown = registration.error(field)?.text.orEmpty()
         assertAll(
             { assertDevText(textKey, listOf(shown), step, "chữ lỗi ô ${field.en}") },
+            { assertNotSaved(name, before, step) },
             { assertNotNull(capture.button(FaceCapturePage.Button.RETAKE), "Bước $step: ảnh giữ nguyên") },
-            { if (kept != null) assertForm(kept, step) },
-            { assertEquals(0, profileRows(step).count { it.holds("TCF$code") }, "Bước $step: không lưu hồ sơ") },
+            { assertForm(kept, step) },
         )
     }
 
     @Test
     @Tag("TCFACE_026") @Tag("E2ECase")
-    @DisplayName("TCFACE_026 Đăng ký thủ công, để trống ô không bắt buộc: hồ sơ Active, Registered Users tăng 1")
+    @DisplayName("TCFACE_026 Đăng ký thủ công, để trống ô không bắt buộc: hồ sơ Active, User ID tự sinh, Registered Users tăng 1")
     fun TCFACE_026() {
-        requireRecordRun(people = true)
-        val userId = "TCF$code"
-        requireUnused(userId)
+        requireCreation(people = true)
+        val name = "$FULL_NAME $code"
+        requireUnused(name)
         openModule()
         val before = registeredUsers(1)
         openRegistration()
-        val entry = Entry(userId, "$FULL_NAME $code", DRIVER, firstGate(2), FROM, FAR_DATE)
+        val blank = formValues()
+        val entry = Entry(name, DRIVER, firstGate(2), FROM, FAR_DATE)
         fillForm(entry, 2)
         listOf(Field.PHONE, Field.DEPARTMENT, Field.DESCRIPTION).forEach { assertEquals("", registration.value(it), "Bước 2: ${it.en} để trống") }
         captureFace(3)
@@ -235,21 +238,25 @@ class FaceRegistrationTest : FaceRecordSupport() {
         assertColor(REGISTER_COLOR, submit?.paint?.background, "Bước 3: nền Register FaceID")
         assertEquals(true, submit?.enabled, "Bước 3: Register FaceID bấm được")
         val since = Instant.now()
-        val missing = registerNew(userId, 4)
+        val missing = registerNew(name, 4)
         assertEquals(emptyList<String>(), missing, "Bước 4: thông báo đăng ký thành công còn thiếu trên trang")
-        assertTrue(face.waitUntil { registration.value(Field.USER_ID).isEmpty() && registration.value(Field.FULL_NAME).isEmpty() }, "Bước 4: form về trống")
+        assertEquals(blank, formValues(), "Bước 4: form về như lúc mở")
+        assertNull(capture.button(FaceCapturePage.Button.RETAKE), "Bước 4: ảnh vừa dùng đã bỏ")
         assertTrue(face.waitUntil(OPEN_LIMIT) { face.boxValues()[Box.REGISTERED] == before + 1 }, "Bước 5: Registered Users tăng 1, không cần F5")
         openSubTab(SubTab.PROFILES, 6)
-        val row = findProfile(userId, 6)
+        val row = findNamed(name, 6)
         val expected = mapOf(
-            Column.USER_ID to userId, Column.FULL_NAME to entry.fullName, Column.ROLE to DRIVER, Column.GATE to entry.gate,
-            Column.VALID_FROM to displayDate(FROM), Column.VALID_TO to displayDate(FAR_DATE), Column.STATUS to FaceProfilesPage.ACTIVE,
+            Column.ROLE to DRIVER, Column.GATE to entry.gate, Column.VALID_FROM to displayDate(FROM),
+            Column.VALID_TO to displayDate(FAR_DATE), Column.STATUS to FaceProfilesPage.ACTIVE,
         )
-        assertEquals(expected, expected.mapValues { row.text(it.key) }, "Bước 6: dòng $userId")
+        assertEquals(expected, expected.mapValues { row.text(it.key) }, "Bước 6: dòng $name")
+        val userId = generatedId(row, 6)
         assertUpdated(row, since, 6)
-        assertSaved(userId, entry.fields(), 7)
+        assertSaved(name, entry.fields() + (ProfileField.USER_ID to userId), 7)
         finishWithBlockers()
     }
+
+    private fun formValues(): Map<Field, String> = Field.entries.associateWith(registration::value)
 
     private fun registeredUsers(step: Int): Int = boxes(step)[Box.REGISTERED] ?: blocked(step, "box Registered Users vừa tải lại")
 
@@ -260,120 +267,77 @@ class FaceRegistrationTest : FaceRecordSupport() {
 
     @Test
     @Tag("TCFACE_027") @Tag("EdgeCase")
-    @DisplayName("TCFACE_027 Để trống User ID thì hệ thống tự sinh mã; để trống 2 ngày thì không hết hạn, ngày hiện —")
+    @DisplayName("TCFACE_027 Form không có ô User ID, 2 hồ sơ liên tiếp có mã tự sinh khác nhau; để trống 2 ngày thì không hết hạn, hiện —")
     fun TCFACE_027() {
-        requireRecordRun(people = true)
-        val name = "TC Auto $code"
-        requireUnused(name)
+        requireCreation(people = true)
+        val names = listOf("TC Auto 1 $code", "TC Auto 2 $code")
+        requireUnused(*names.toTypedArray())
         openModule()
         openRegistration()
-        assertEquals(FaceRegistrationPage.USER_ID_HINT, registration.placeholder(Field.USER_ID), "Bước 2: placeholder User ID")
-        val entry = Entry("", name, VISITOR, firstGate(3))
-        fillForm(entry, 3)
-        captureFace(3)
-        assertEquals(true, registration.submit()?.enabled, "Bước 3: Register FaceID bấm được")
-        registerNew(name, 4)
+        assertTrue(registration.labels().isNotEmpty(), "Bước 2: khối ${FaceRegistrationPage.TITLE} có các ô")
+        assertFalse(registration.hasUserIdField(), "Bước 2: không có ô nhập User ID")
+        val gate = firstGate(3)
+        names.forEachIndexed { index, name ->
+            // Hồ sơ 1 nhập và chụp ở bước 3; bước 4 bấm lưu rồi lặp lại với hồ sơ 2.
+            val step = 3 + index
+            fillForm(Entry(name, VISITOR, gate), step)
+            captureFace(step)
+            assertEquals(true, registration.submit()?.enabled, "Bước $step: Register FaceID bấm được")
+            registerNew(name, 4)
+        }
         openSubTab(SubTab.PROFILES, 5)
-        profiles.search(name)
-        assertTrue(face.waitUntil { profiles.rows().map { it.text(Column.FULL_NAME) } == listOf(name) }, "Bước 5: tìm $name còn đúng 1 dòng")
-        val row = profiles.rows().single()
-        val userId = row.text(Column.USER_ID)
-        assertAll(
-            { assertTrue(userId.isNotEmpty() && userId != DASH, "Bước 5: User ID do hệ thống sinh") },
-            { assertEquals(listOf(DASH, DASH), listOf(row.text(Column.VALID_FROM), row.text(Column.VALID_TO)), "Bước 5: 2 cột ngày") },
-            { assertEquals(FaceProfilesPage.ACTIVE, row.text(Column.STATUS), "Bước 5: trạng thái") },
-        )
-        assertSaved(userId, entry.fields() + (ProfileField.USER_ID to userId), 6)
+        val rows = findNamed(code, names, 5)
+        val ids = rows.map { generatedId(it, 5) }
+        assertEquals(names.size, ids.distinct().size, "Bước 5: 2 User ID khác nhau")
+        rows.forEach { row ->
+            val shown = listOf(Column.VALID_FROM, Column.VALID_TO, Column.STATUS).map(row::text)
+            assertEquals(listOf(DASH, DASH, FaceProfilesPage.ACTIVE), shown, "Bước 5: 2 cột ngày, trạng thái của ${row.text(Column.FULL_NAME)}")
+        }
+        assertSaved(names.zip(ids).associate { (name, id) ->
+            name to mapOf(ProfileField.USER_ID to id, ProfileField.VALID_FROM to null, ProfileField.VALID_TO to null)
+        }, 6)
         finishWithBlockers()
     }
 
     @Test
     @Tag("TCFACE_028") @Tag("NegativeCase")
-    @DisplayName("TCFACE_028 Trùng User ID hiện hộp ghi đè: No giữ form, Yes cập nhật hồ sơ cũ; cùng mặt khác mã không hỏi")
+    @DisplayName("TCFACE_028 Tải lên ảnh mờ, tối, đeo kính râm, nghiêng, che mặt đều bị chặn lưu và nêu lý do; ảnh đạt thì đăng ký được")
     fun TCFACE_028() {
-        requireRecordRun(people = true)
-        val userId = "TCF$code"
-        val otherId = "TCG$code"
-        requireUnused(userId, otherId)
+        requireCreation(people = false)
+        val photos = approvedPhotos(BAD_PHOTOS + GOOD_PHOTO)
+        val name = "TC Anh $code"
+        val before = requireUnused(name)
         openModule()
         openRegistration()
-        val gate = firstGate(1)
-        // Testcases không nêu ngày hiệu lực nên cả 3 lần đều để trống.
-        val old = Entry(userId, "$FULL_NAME $code", DRIVER, gate)
-        register(old, 1)
-        val created = updatedAt(userId, 1)
+        fillForm(Entry(name, EMPLOYEE), 1)
+        assertRegisterLocked(1)
+        assertTrue(capture.acceptsUpload(), "Bước 2: khối chụp có cách tải ảnh lên")
+        val reasons = photos.dropLast(1).map { photo -> refusalOf(photo, 2).also { assertRegisterLocked(2) } }
+        assertEquals(BAD_PHOTOS.size, reasons.distinct().size, "Bước 2: mỗi loại ảnh có lý do riêng, đang là $reasons")
+        assertDevText("SF_TCFACE_EN_PHOTO_REJECTED", reasons, 2, "lý do từ chối: mờ, thiếu sáng, đeo kính, góc mặt, che mặt")
+        assertNotSaved(name, before, 3)
+        assertRegisterLocked(3)
 
-        val changed = Entry(userId, "Nguyễn Văn Bình $code", EMPLOYEE, gate)
-        fillForm(changed, 1)
-        captureFace(1)
-        openOverwrite(2)
-        assertOverwrite(old, 2)
-        assertSaved(userId, old.fields(), 2)
-        registration.press(Answer.NO)
-        assertTrue(face.waitUntil { !dialog.isOpen() }, "Bước 3: hộp đóng")
-        assertForm(changed, 3)
-        assertNotNull(capture.button(FaceCapturePage.Button.RETAKE), "Bước 3: ảnh giữ nguyên")
-        assertSaved(userId, old.fields(), 3)
-        openOverwrite(4)
-        val since = Instant.now()
-        registration.press(Answer.YES)
-        assertTrue(face.waitUntil(SAVE_LIMIT) { !dialog.isOpen() }, "Bước 4: hộp đóng")
-        assertTrue(face.waitUntil(SAVE_LIMIT) { profileRows(4).any { it.holds(changed.fullName) } }, "Bước 4: lưu thành công")
-
+        capture.upload(photos.last())
+        assertTrue(face.waitUntil(CAPTURE_RESULT) { registration.submit()?.enabled == true }, "Bước 4: ảnh đạt, Register FaceID bấm được")
+        assertNull(capture.problem(), "Bước 4: không còn lý do từ chối")
+        registerNew(name, 4)
         openSubTab(SubTab.PROFILES, 5)
-        val row = findProfile(userId, 5)
-        assertEquals(listOf(changed.fullName, EMPLOYEE), listOf(row.text(Column.FULL_NAME), row.text(Column.ROLE)), "Bước 5: dòng $userId")
-        assertUpdated(row, since, 5)
-        assertTrue(row.text(Column.UPDATED) != created, "Bước 5: LAST UPDATED đã đổi")
-        openSubTab(SubTab.MANUAL, 6)
-        // Data input của lần 3 chỉ ghi User ID; các ô bắt buộc còn lại lấy như lần 2.
-        val sameFace = Entry(otherId, changed.fullName, EMPLOYEE, gate)
-        register(sameFace, 6)
-        assertSaved(userId, changed.fields(), 7)
-        assertSaved(otherId, sameFace.fields(), 7)
+        val row = findNamed(name, 5)
+        assertAll(
+            { assertEquals(FaceProfilesPage.ACTIVE, row.text(Column.STATUS), "Bước 5: trạng thái $name") },
+            { assertTrue(face.waitUntil { profiles.hasFaceImage(row) }, "Bước 5: cột FACE IMAGE có ảnh") },
+        )
         finishWithBlockers()
     }
 
-    private fun register(entry: Entry, step: Int) {
-        fillForm(entry, step)
-        captureFace(step)
-        registerNew(entry.userId, step)
-        assertTrue(face.waitUntil { registration.value(Field.USER_ID).isEmpty() }, "Bước $step: form về trống sau khi lưu")
-    }
-
-    private fun updatedAt(userId: String, step: Int): String {
-        openSubTab(SubTab.PROFILES, step)
-        return findProfile(userId, step).text(Column.UPDATED).also { openSubTab(SubTab.MANUAL, step) }
-    }
-
-    private fun openOverwrite(step: Int) {
-        registration.pressSubmit()
-        assertTrue(dialog.waitForOpen(), "Bước $step: hộp ghi đè mở")
-    }
-
-    private fun assertOverwrite(old: Entry, step: Int) {
-        val texts = devTexts("SF_TCFACE_EN_OVERWRITE", step, "tiêu đề và câu mô tả hộp ghi đè")
-        if (texts != null && texts.size != 2) blocked(step, "SF_TCFACE_EN_OVERWRITE cần tiêu đề|câu mô tả")
-        val lines = dialog.content()
-        val shown = registration.overwrite(texts?.last())
-        val no = registration.answer(Answer.NO)
-        val yes = registration.answer(Answer.YES)
-        assertNotNull(no, "Bước $step: có nút No")
-        assertNotNull(yes, "Bước $step: có nút Yes")
-        assertAll(
-            { assertTrue("${old.fullName} (${old.userId})" in lines, "Bước $step: dòng họ tên và mã của hồ sơ cũ") },
-            { assertTrue(shown.titleBold, "Bước $step: tiêu đề đậm") },
-            { assertTrue(lines.none { '%' in it }, "Bước $step: không có tỉ lệ khớp") },
-            { assertFalse(shown.hasIcon || shown.hasInput, "Bước $step: không có icon, ô gõ mã") },
-            { if (texts != null) {
-                assertEquals(texts.first(), shown.title, "Bước $step: tiêu đề hộp")
-                assertColor("#717182", shown.descriptionColor, "Bước $step: câu mô tả")
-            } },
-            { assertColor("#0A0A0A", no.paint.color, "Bước $step: chữ nút No") },
-            { assertTrue(no.paint.border.a > 0, "Bước $step: nút No có viền") },
-            { assertColor("#030213", yes.paint.background, "Bước $step: nền nút Yes") },
-            { assertColor(WHITE, yes.paint.color, "Bước $step: chữ nút Yes") },
-        )
+    /** Lý do web từ chối [photo]. Mỗi ảnh một lý do nên chữ còn giống ảnh trước nghĩa là web chưa xét ảnh này. */
+    private fun refusalOf(photo: Path, step: Int): String {
+        val previous = capture.problem()
+        var reason: String? = null
+        capture.upload(photo)
+        face.waitUntil(CAPTURE_RESULT) { reason = capture.problem(); reason != null && reason != previous }
+        return reason?.takeIf { it != previous } ?: fail("Bước $step: web chưa từ chối ${photo.fileName} với lý do riêng")
     }
 
     /** Dev tạm dừng dịch vụ FaceID ở môi trường QA dành riêng; test không tự dừng hay bật dịch vụ. */
@@ -381,19 +345,21 @@ class FaceRegistrationTest : FaceRecordSupport() {
     @Tag("TCFACE_029") @Tag("RecoveryCase")
     @DisplayName("TCFACE_029 Dịch vụ FaceID lỗi: banner đỏ, giữ form và ảnh; chạy lại thì đăng ký được đúng 1 hồ sơ")
     fun TCFACE_029() {
-        requireRecordRun(people = true)
+        requireCreation(people = true)
         if (!EnvConfig.boolean("SF_TCFACE_SERVICE_DEDICATED", false)) blocked(1, "cần dịch vụ FaceID của môi trường QA dành riêng (SF_TCFACE_SERVICE_DEDICATED=true)")
-        val userId = "TCE$code"
-        requireUnused(userId)
+        val name = "TC Error $code"
+        requireUnused(name)
         openModule()
         openRegistration()
-        val entry = Entry(userId, "TC Error $code", EMPLOYEE, firstGate(1))
+        val entry = Entry(name, EMPLOYEE, firstGate(1))
         fillForm(entry, 1)
         captureFace(1)
         assertEquals(true, registration.submit()?.enabled, "Bước 1: Register FaceID bấm được")
+        assertNull(registration.banner(), "Bước 1: chưa có banner lỗi")
         var stopped = true
         onTeardown("dịch vụ FaceID chạy lại") { if (stopped) resumeService(0, "faceid-service-restored") }
         confirm(2, "faceid-service-stopped", listOf("Dev tạm dừng dịch vụ FaceID của môi trường QA dành riêng"))
+        mayCreate(listOf(name))
         registration.pressSubmit()
         assertTrue(face.waitUntil(ERROR_LIMIT) { registration.banner() != null }, "Bước 2: có banner lỗi")
         val banner = registration.banner()
@@ -401,17 +367,17 @@ class FaceRegistrationTest : FaceRecordSupport() {
         assertAll(
             { assertDevText("SF_TCFACE_EN_SERVICE_ERROR", banner.lines, 2, "chữ banner lỗi hệ thống") },
             { assertTrue(below(registration.bannerBox(), registration.titleBox()), "Bước 2: banner dưới tiêu đề khối") },
-            { assertTrue(below(registration.box(Field.USER_ID), registration.bannerBox()), "Bước 2: banner trên các ô nhập") },
+            { assertTrue(below(registration.box(Field.FULL_NAME), registration.bannerBox()), "Bước 2: banner trên các ô nhập") },
         )
         assertForm(entry, 3)
         assertNotNull(capture.button(FaceCapturePage.Button.RETAKE), "Bước 3: ảnh giữ nguyên")
         resumeService(4, "faceid-service-resumed")
         stopped = false
-        assertEquals(0, profileRows(4).count { it.holds(userId) }, "Bước 2: lần bấm khi dịch vụ dừng không lưu hồ sơ")
-        registerNew(userId, 4)
+        assertEquals(0, profileRows(4).count { it.holds(name) }, "Bước 2: lần bấm khi dịch vụ dừng không lưu hồ sơ")
+        registerNew(name, 4)
         assertTrue(face.waitUntil { registration.banner() == null }, "Bước 4: banner không còn")
         openSubTab(SubTab.PROFILES, 5)
-        assertEquals(FaceProfilesPage.ACTIVE, findProfile(userId, 5).text(Column.STATUS), "Bước 5: trạng thái $userId")
+        assertEquals(FaceProfilesPage.ACTIVE, findNamed(name, 5).text(Column.STATUS), "Bước 5: trạng thái $name")
         finishWithBlockers()
     }
 
@@ -421,46 +387,36 @@ class FaceRegistrationTest : FaceRecordSupport() {
 
     @Test
     @Tag("TCFACE_030") @Tag("SecurityPermissionCase")
-    @DisplayName("TCFACE_030 Operator đăng ký thủ công được, không ghi đè được hồ sơ trùng User ID")
+    @DisplayName("TCFACE_030 Operator đăng ký thủ công được, không sửa được hồ sơ đã có, API sửa trả 403")
     fun TCFACE_030() {
-        requireRecordRun(people = true)
+        requireCreation(people = true)
         requireDefaultOperator()
-        val userId = "TCF$code"
-        val operatorId = "TCO$code"
-        requireUnused(userId, operatorId)
+        val old = "TC Goc $code"
+        val own = "TC Operator $code"
+        val changed = "TC Sua $code"
+        requireUnused(old, own, changed)
         openModule()
         openRegistration()
-        val old = Entry(userId, "$FULL_NAME $code", EMPLOYEE, firstGate(1))
-        register(old, 1)
+        register(Entry(old, EMPLOYEE, firstGate(1)), 1)
         navBar.logout()
 
         openModule(Role.OPERATOR)
         openRegistration()
-        val own = Entry(operatorId, "TC Operator $code", EMPLOYEE, firstGate(2))
-        fillForm(own, 2)
-        captureFace(2)
-        registerNew(operatorId, 2, Role.OPERATOR)
-        assertSaved(operatorId, own.fields(), 2, Role.OPERATOR)
-        assertTrue(face.waitUntil { registration.value(Field.USER_ID).isEmpty() }, "Bước 2: form về trống sau khi lưu")
-        val changed = Entry(userId, "TC Overwrite $code", EMPLOYEE, firstGate(3))
-        fillForm(changed, 3)
-        captureFace(3)
-        openOverwrite(3)
-        val yes = registration.answer(Answer.YES)
-        assertNotNull(yes, "Bước 4: nút Yes hiện")
-        val writes = writesDuring { registration.press(Answer.YES) }
-        assertAll(
-            { assertTrue(yes.dimmed && !yes.enabled, "Bước 4: Yes mờ, không bấm được") },
-            { assertEquals(emptyList<String>(), writes, "Bước 4: bấm Yes không gửi request ghi") },
-        )
-        registration.press(Answer.NO)
-        assertTrue(face.waitUntil { !dialog.isOpen() }, "Bước 5: No đóng hộp")
-        openSubTab(SubTab.PROFILES, 5)
-        assertEquals(old.fullName, findProfile(userId, 5).text(Column.FULL_NAME), "Bước 5: $userId giữ Full Name cũ")
-        devCall("SF_TCFACE_API_OVERWRITE", 6, mapOf("userId" to userId, "fullName" to changed.fullName))?.let { assertForbidden(it, 6, "API ghi đè hồ sơ") }
-        val saved = profileRows(7, Role.OPERATOR).singleOrNull { it.holds(userId) }
-        assertNotNull(saved, "Bước 7: API có đúng một hồ sơ $userId")
-        assertTrue(saved.holds(old.fullName) && !saved.holds(changed.fullName), "Bước 7: $userId giữ Full Name cũ")
+        val entry = Entry(own, EMPLOYEE, firstGate(2))
+        register(entry, 2, Role.OPERATOR)
+        assertSaved(own, entry.fields(), 2, Role.OPERATOR)
+        openSubTab(SubTab.PROFILES, 3)
+        val row = findNamed(old, 3)
+        assertCannotEdit(row, 3)
+        val userId = row.text(Column.USER_ID)
+        renameCall(userId, changed, 4)?.let { call ->
+            keepProfile(userId, mapOf(EditField.FULL_NAME to old))
+            mayCreate(listOf(changed))
+            assertForbidden(call, 4, "API sửa hồ sơ")
+        }
+        val rows = profileRows(5, Role.OPERATOR)
+        assertEquals(listOf(1, 0), listOf(old, changed).map { name -> rows.count { it.holds(name) } }, "Bước 5: hồ sơ $old giữ Full Name cũ")
+        notCreated(changed)
         finishWithBlockers()
     }
 
@@ -469,6 +425,9 @@ class FaceRegistrationTest : FaceRecordSupport() {
         const val VISITOR = "Visitor"
         const val FULL_NAME = "Nguyễn Văn An"
         const val GOOD_FACE = "#00C950"
+        /** Cùng thứ tự với lý do trong SF_TCFACE_EN_PHOTO_REJECTED. */
+        val BAD_PHOTOS = listOf("anh_mo", "anh_toi", "anh_kinh_ram", "anh_nghieng", "anh_che_mat")
+        const val GOOD_PHOTO = "anh_dat"
         const val CAPTURE_RESULT = 15_000L
         const val ERROR_LIMIT = 30_000L
         /** 0.2 trên thang 0–255, sai số 2. */

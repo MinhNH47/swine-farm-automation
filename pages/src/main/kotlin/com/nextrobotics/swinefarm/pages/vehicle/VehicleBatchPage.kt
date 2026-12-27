@@ -30,6 +30,12 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     // ── File mẫu ──────────────────────────────────────────────────────────────
 
+    /** [text] hiện ở ngoài hàng chip bước: chip đầu tiên trùng chữ với tiêu đề khối tải mẫu. */
+    fun showsOutsideChips(text: String, chips: List<String>): Boolean {
+        fun shown(scope: Locator) = scope.getByText(exactly(text)).filter(visible()).count()
+        return shown(content()) > shown(chip(chips.first()).locator("xpath=ancestor::*[contains(., \"${chips.last()}\")][1]"))
+    }
+
     fun templateIconColor(): CssColor.Rgba? =
         templateCard().locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 

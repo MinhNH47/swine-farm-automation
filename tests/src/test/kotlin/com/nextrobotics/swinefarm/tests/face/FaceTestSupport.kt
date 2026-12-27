@@ -13,6 +13,8 @@ import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
@@ -28,7 +30,12 @@ import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.assertNotNull
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Mở trang, đọc fixture qua API và trả lại pipeline cho các test FaceID Access Control.
@@ -42,6 +49,9 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected val face = FaceAccessPage()
     protected val verification = FaceVerificationPage()
     protected val accessLog = FaceLogPage()
+
+    /** <mã chạy> của Testcases: thời điểm bắt đầu TC, khác nhau giữa các TC của một lượt chạy. */
+    protected val code: String = LocalDateTime.now(TimeText.VN_ZONE).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
 
     protected class FaceCamera(val code: String, name: String, val zone: String) {
         /** Chữ của camera trong dropdown. */
@@ -78,20 +88,40 @@ abstract class FaceTestSupport : AccessTestSupport() {
         return face.waitUntil(condition = ::shown)
     }
 
-    protected fun openLog(step: Int = 1) {
-        face.openTab(Tab.LOG)
-        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước $step: tab Access Log hiện bảng")
-        assertTrue(accessLog.waitForRows(OPEN_LIMIT), "Bước $step: bảng hiện các lượt")
+    protected fun openLog(step: Int = 1, page: FaceLogPage = accessLog, module: FaceAccessPage = face) {
+        module.openTab(Tab.LOG)
+        assertTrue(page.waitForTable(OPEN_LIMIT), "Bước $step: tab Access Log hiện bảng")
+        assertTrue(page.waitForRows(OPEN_LIMIT), "Bước $step: bảng hiện các lượt")
     }
 
-    /** Tên, giờ, kết quả của các dòng đang hiện; cùng dạng với danh sách nhận dạng gần đây. */
-    protected fun logKeys(limit: Int = Int.MAX_VALUE, page: FaceLogPage = accessLog): List<List<String>> =
-        page.rows().take(limit).map { listOf(it.text(FaceLogPage.PERSON), it.text(FaceLogPage.TIME), it.text(FaceLogPage.STATUS)) }
+    // ── Access Log ────────────────────────────────────────────────────────────
+
+    /** Các dòng mới nhất của [camera] ở trang đang hiện. */
+    protected fun logRows(camera: FaceCamera, limit: Int = Int.MAX_VALUE, page: FaceLogPage = accessLog): List<Row> =
+        page.rows().filter { it.text(FaceLogPage.CAMERA) == camera.code }.take(limit)
+
+    /** Cột mã người dùng: chữ do dev chốt nên nhận theo cột duy nhất ngoài các cột đã có tên; null khi không có đúng một cột như vậy. */
+    protected fun userColumn(): String? = accessLog.headers().filterNot { it in FaceLogPage.COLUMNS }.singleOrNull()
+
+    /** Tên, giờ, kết quả của lượt; cùng dạng với danh sách nhận dạng gần đây. Lượt không gắn hồ sơ có tên là chuỗi rỗng. */
+    protected fun passKey(name: String, clock: String, result: String): List<String> = listOf(if (isNobody(name)) "" else name, clock, result)
+
+    protected fun passKey(row: Row): List<String> =
+        passKey(row.text(FaceLogPage.PERSON), FaceLogPage.clock(row), row.text(FaceLogPage.STATUS))
+
+    /** Dòng thỏa [matches], bảng dừng ở trang có dòng đó. null khi đã đọc đủ mà không có, chưa đọc đủ thì Blocked. */
+    protected fun findLogRow(step: Int, what: String, passed: (Row) -> Boolean = { false }, matches: (Row) -> Boolean): Row? {
+        val reading = logWalk().find(passed, matches)
+        if (!reading.complete) blocked(step, "mới đọc được ${reading.before}/${reading.total ?: "?"} dòng nhật ký, chưa đủ để kết luận không có $what")
+        return reading.match
+    }
+
+    internal fun logWalk() = FaceLogWalk(accessLog, ::settleLog)
+
+    /** Chạy [action] rồi chờ bảng nhật ký tải xong. */
+    protected fun settleLog(action: () -> Unit) = settle({ accessLog.count() to accessLog.rows().map(Row::cells) }, action)
 
     protected fun settle(snapshot: () -> Any?, action: () -> Unit) = settle(face, "/api/faceid/", snapshot, action)
-
-    /** Tên cột trong file xuất viết như tiêu đề bảng. */
-    protected fun columnName(text: String): String = text.trim().replace('_', ' ').uppercase()
 
     // ── API ───────────────────────────────────────────────────────────────────
 
@@ -146,14 +176,53 @@ abstract class FaceTestSupport : AccessTestSupport() {
         return entries
     }
 
+    /** Tên người của lượt trên API; rỗng khi lượt không gắn hồ sơ. */
+    protected fun personOf(entry: Record<LogField>): String = entry.text(LogField.PERSON)?.takeUnless(::isNobody).orEmpty()
+
+    /** [text] ghi thời điểm dd/mm/yyyy hh:mm:ss nằm giữa [since] và hiện tại, cho lệch đồng hồ máy chủ 1 phút. */
+    protected fun assertJustNow(text: String, since: Instant, step: Int, what: String) {
+        assertTrue(text.matches(UPDATED_TIME), "Bước $step: $what dạng dd/mm/yyyy hh:mm:ss")
+        val time = LocalDateTime.parse(text, DAY_TIME).atZone(TimeText.VN_ZONE).toInstant()
+        assertTrue(time >= since.minusSeconds(CLOCK_SKEW) && time <= Instant.now().plusSeconds(CLOCK_SKEW), "Bước $step: $what là lúc vừa lưu, đang là $text")
+    }
+
     protected fun isStatus(actual: String?, expected: String): Boolean = actual.equals(expected, ignoreCase = true)
 
     /** So dữ liệu có thể là tên, số điện thoại hoặc đường dẫn ảnh của người thật: khi lệch không in giá trị. */
     protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")
 
-    /** Chữ ghi ở cột người của lượt không nhận ra. */
-    protected fun unknownPerson(step: Int): String? =
-        devTexts("SF_TCFACE_EN_UNKNOWN_PERSON", step, "tên hiện cho lượt Unknown, Testcases ghi Unknown Face")?.single()
+    /** Chỗ ghi người của lượt không gắn hồ sơ: để trống, "—", hoặc chữ dev cung cấp thay cho "$UNKNOWN_FACE". */
+    protected fun isNobody(name: String): Boolean = name.isEmpty() || name == DASH || name == (EnvConfig.optional(NOBODY_KEY) ?: UNKNOWN_FACE)
+
+    /** Lượt của người lạ hoặc lượt Unknown không ghi tên hồ sơ nào. Chữ lạ chỉ được chờ dev xác nhận khi nó không trùng tên hồ sơ. */
+    protected fun assertNobody(name: String, step: Int, place: String) {
+        if (isNobody(name)) return
+        if (EnvConfig.optional(NOBODY_KEY) == null) {
+            val names = profileNames(step) ?: return
+            val inUse = profileRows(step).any { Record(it, names).text(ProfileField.FULL_NAME) == name }
+            if (!inUse) return block("Bước $step cần dev xác nhận $NOBODY_KEY (chữ hiện ở $place thay cho $UNKNOWN_FACE)")
+        }
+        fail<Unit>("Bước $step: $place không ghi tên hồ sơ nào (không in dữ liệu)")
+    }
+
+    /** Ngày của API: yyyy-MM-dd, dd/MM/yyyy hoặc mốc thời gian; null khi trống hoặc sai dạng. */
+    protected fun dateOf(text: String?): LocalDate? = text?.let { value ->
+        runCatching { LocalDate.parse(value) }.getOrNull()
+            ?: runCatching { LocalDate.parse(value, DAY) }.getOrNull()
+            ?: TimeText.parseInstant(value)?.atZone(TimeText.VN_ZONE)?.toLocalDate()
+    }
+
+    /** Hồ sơ tên [name] có đúng một và thỏa [usable]; chưa có tên trường thì để kết quả nhận diện tự chứng minh. */
+    protected fun requireProfile(name: String, what: String, usable: (Record<ProfileField>) -> Boolean) {
+        val names = profileNames(1) ?: return
+        val found = profileRows(1).map { Record(it, names) }.filter { it.text(ProfileField.FULL_NAME) == name }
+        if (found.size != 1 || !usable(found.single())) blocked(1, "cần đúng một hồ sơ $what của người test đã khai báo")
+    }
+
+    /** Hồ sơ đang dùng được ở cổng: Active và chưa qua Access Valid To. */
+    protected fun requireActiveProfile(name: String) = requireProfile(name, "Active còn hiệu lực") {
+        isStatus(it.text(ProfileField.STATUS), "Active") && dateOf(it.text(ProfileField.VALID_TO))?.isBefore(today) != true
+    }
 
     /** Các chip hướng dẫn đủ chữ, đúng thứ tự trên trang, có dấu "›" ở giữa. */
     protected fun assertChips(page: PanelPage, texts: List<String>, step: Int) {
@@ -249,7 +318,18 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected companion object {
         const val CAMERA_KEY = "SF_TCFACE_CAMERA_ID"
         const val PERSON_A = "SF_TCFACE_PERSON_A"
+        const val PERSON_C = "SF_TCFACE_PERSON_C"
         const val LOG_LIMIT = 100
+        const val UNKNOWN_FACE = "Unknown Face"
+        const val NOBODY_KEY = "SF_TCFACE_EN_UNKNOWN_PERSON"
+        const val UNREGISTERED_KEY = "SF_TCFACE_EN_REASON_UNREGISTERED"
+        const val RECOGNISED = "Recognised by FaceID"
+        const val MASKED = "Wearing a face mask"
+        const val EXPIRED = "FaceID expired"
+        val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        const val SAVE_LIMIT = 10_000L
+        val DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss")
+        private const val CLOCK_SKEW = 60L
         const val HEADER_BACKGROUND = "#F9FAFB"
         const val NO_OPEN_WINDOW = 2_000L
         const val PLAIN_TEXT = "#4A5565"

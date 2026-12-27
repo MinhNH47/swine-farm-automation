@@ -65,10 +65,22 @@ object SampleFiles {
     }
 
     /** Tệp nén có các [entries] theo đường dẫn → nội dung. */
-    fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path {
-        val file = directory.resolve(name)
+    fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path = writeZip(directory.resolve(name), entries)
+
+    /** Tệp nén có [entries] và phần đệm không nén nặng [megabytes] MB, ghi dần ra đĩa nên không giữ cả tệp trong bộ nhớ. */
+    fun largeZip(directory: Path, name: String, entries: Map<String, ByteArray>, megabytes: Int): Path =
+        writeZip(directory.resolve(name), entries) { zip ->
+            zip.setLevel(Deflater.NO_COMPRESSION)
+            zip.putNextEntry(ZipEntry("filler.bin"))
+            val block = ByteArray(BYTES_PER_MB)
+            repeat(megabytes) { zip.write(block) }
+            zip.closeEntry()
+        }
+
+    private fun writeZip(file: Path, entries: Map<String, ByteArray>, more: (ZipOutputStream) -> Unit = {}): Path {
         ZipOutputStream(Files.newOutputStream(file)).use { zip ->
             entries.forEach { (path, bytes) -> zip.add(path, bytes) }
+            more(zip)
         }
         return file
     }
@@ -109,6 +121,8 @@ object SampleFiles {
         if (value.any { it in ",\"\r\n" }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
     private fun escaped(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    private const val BYTES_PER_MB = 1024 * 1024
 
     // Tên không gian của định dạng OOXML, không phải địa chỉ truy cập.
     private const val SCHEMAS = "http:" + "//schemas.openxmlformats.org"

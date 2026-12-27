@@ -31,19 +31,13 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     @Tag("TCVEH_043") @Tag("HappyCase")
     @DisplayName("TCVEH_043 Bố cục Registered Vehicles EN: ô tìm, lọc trạng thái, 11 cột, nhãn Expired, dòng Disabled mờ, dòng đếm; không có Export")
     fun TCVEH_043() {
-        val saved = VehicleWhitelistSpec.vehicles(whitelist(1))
-        if (saved.none { it.expired(today) }) blocked(1, "cần xe đã qua Valid to")
-        requireStatuses(saved)
         openModule()
         openRegistration(SubTab.VEHICLES)
         assertPageSettled(vehicle, 2)
         val rows = fleet.rows()
         val count = fleet.count()
-        assertNotNull(count, "Bước 5: có dòng đếm số đang hiện / tổng")
-        fun first(status: String) = rows.firstOrNull { it.text(Column.STATUS) == status } ?: blocked(4, "cần xe $status ở trang đầu danh sách")
-        val disabled = first(RegisteredVehiclesPage.DISABLED)
-        val expired = first(RegisteredVehiclesPage.EXPIRED)
-        val active = first(RegisteredVehiclesPage.ACTIVE)
+        // Danh sách thiếu xe ở một trạng thái chỉ làm Blocked phần nhãn của trạng thái đó, không che lỗi của phần khác.
+        fun first(status: String) = rows.firstOrNull { it.text(Column.STATUS) == status } ?: null.also { block("Bước 4 cần xe $status ở trang đầu danh sách") }
         assertAll(
             { assertTrue(fleet.toolbarBoxes().zipWithNext().all { (left, right) -> leftOf(left, right) }, "Bước 2: ô tìm, ô lọc trạng thái cùng hàng") },
             { assertTrue(fleet.toolbarBoxes().map { it?.width ?: 0.0 }.let { widths -> widths.first() == widths.max() }, "Bước 2: ô tìm rộng nhất") },
@@ -54,23 +48,33 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
             { assertEquals(emptyList<String>(), fleet.headers().filter(REMOVED_COLUMNS::containsMatchIn), "Bước 3: không có cột danh sách được phép, cột Farm") },
             { rows.forEach { row -> DATES.forEach { assertTrue(row.text(it).let { date -> date.isEmpty() || date == DASH || date.matches(DATE_TEXT) }, "Bước 4: ${it.name} dòng ${row.index + 1} dạng dd/mm/yyyy") } } },
             { assertTrue(rows.all { it.text(Column.UPDATED) == DASH || it.text(Column.UPDATED).matches(UPDATED_TIME) }, "Bước 4: cập nhật cuối là — hoặc ngày giờ") },
-            { assertColor(RED_TAG[0], fleet.paint(disabled, Column.STATUS)?.background, "Bước 4: nền nhãn Disabled") },
-            { assertColor(RED_TAG[1], fleet.paint(disabled, Column.STATUS)?.color, "Bước 4: chữ nhãn Disabled") },
-            { assertEquals(FADED, fleet.opacity(disabled), 0.01, "Bước 4: độ mờ dòng Disabled") },
-            { assertEquals(1.0, fleet.opacity(active), 0.01, "Bước 4: dòng Active không mờ") },
-            { devTexts("SF_TCVEH_EN_EXPIRED_COLORS", 4, "mã màu nền và chữ nhãn Expired")?.let { (background, color) ->
-                assertColor(background, fleet.paint(expired, Column.STATUS)?.background, "Bước 4: nền nhãn Expired")
-                assertColor(color, fleet.paint(expired, Column.STATUS)?.color, "Bước 4: chữ nhãn Expired")
+            { first(RegisteredVehiclesPage.DISABLED)?.let { disabled ->
+                assertColor(RED_TAG[0], fleet.paint(disabled, Column.STATUS)?.background, "Bước 4: nền nhãn Disabled")
+                assertColor(RED_TAG[1], fleet.paint(disabled, Column.STATUS)?.color, "Bước 4: chữ nhãn Disabled")
+                assertEquals(FADED, fleet.opacity(disabled), 0.01, "Bước 4: độ mờ dòng Disabled")
             } },
-            { assertEquals(rows.size, count.shown, "Bước 5: số đang hiện") },
-            { assertEquals(VehicleWhitelistSpec.vehicles(whitelist(5)).size, count.total, "Bước 5: tổng số xe") },
-            { assertDevText("SF_TCVEH_EN_LIST_COUNT", listOf(fleet.countText().replace(NUMBER, "#")), 5, "chữ dòng đếm, số thay bằng #") },
+            { first(RegisteredVehiclesPage.ACTIVE)?.let { assertEquals(1.0, fleet.opacity(it), 0.01, "Bước 4: dòng Active không mờ") } },
+            { first(RegisteredVehiclesPage.EXPIRED)?.let(::assertExpiredColors) },
+            {
+                assertNotNull(count, "Bước 5: có dòng đếm số đang hiện / tổng")
+                assertAll(
+                    { assertEquals(rows.size, count.shown, "Bước 5: số đang hiện") },
+                    { assertEquals(VehicleWhitelistSpec.vehicles(whitelist(5)).size, count.total, "Bước 5: tổng số xe") },
+                    { assertDevText("SF_TCVEH_EN_LIST_COUNT", listOf(fleet.countText().replace(NUMBER, "#")), 5, "chữ dòng đếm, số thay bằng #") },
+                )
+            },
         )
         if (rows.none { it.text(Column.UPDATED) == DASH }) block("Bước 4 cần xe chưa sửa lần nào để thấy cập nhật cuối —")
         val manual = rows.firstOrNull { it.text(Column.METHOD) == "Manual" }
         if (manual == null) block("Bước 4 cần xe đăng ký Manual ở trang đầu danh sách")
         else assertPaint(listOf("#EFF6FF", "#1447E6", "#BEDBFF"), fleet.paint(manual, Column.METHOD), "Bước 4: nhãn Manual")
         finishWithBlockers()
+    }
+
+    private fun assertExpiredColors(expired: Vehicle) {
+        val (background, color) = devTexts("SF_TCVEH_EN_EXPIRED_COLORS", 4, "mã màu nền và chữ nhãn Expired", 2) ?: return
+        assertColor(background, fleet.paint(expired, Column.STATUS)?.background, "Bước 4: nền nhãn Expired")
+        assertColor(color, fleet.paint(expired, Column.STATUS)?.color, "Bước 4: chữ nhãn Expired")
     }
 
     @Test

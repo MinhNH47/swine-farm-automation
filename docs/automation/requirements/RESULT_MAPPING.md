@@ -18,6 +18,10 @@ Kết quả lưu dưới mã TCEVT_032, 033 trong bảng dưới là của hai c
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
 
+## Mã TCCAM đổi ngày 25/12/2026
+
+TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đã bỏ khỏi Testcases. Kết quả của ba ca này không gán cho mã hiện tại: 013 kiểm không nhóm quyền nào xóa được camera, 035 và 036 là camera ngừng sử dụng, chưa có code. TCCAM_037 là ca mới. TCCAM_002, 011 bỏ thao tác xóa, 015, 033 đổi thời gian Offline và kết nối lại, 027 đổi cách gỡ camera test. TCCAM_017, 018 chỉ đổi lời. Kết quả cũ của 002, 011, 015, 018, 027, 033 chỉ giữ làm lịch sử.
+
 ## Mã TCNAV đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của các ca đã bỏ khỏi Testcases, không gán cho TCNAV_013 hiện tại (không có thao tác xóa, API từ chối lệnh xóa). TCNAV_012 nay kiểm hộp khởi động lại dịch vụ AI thay cho hộp xóa camera. TCNAV_004, 006 đổi sang Farm Manager, 006 đổi trang đích sau khi đăng nhập lại, 009 đổi giờ ở khối Live. Kết quả cũ của 004, 006, 009, 012 chỉ giữ làm lịch sử. TCNAV_005, 008 chỉ thêm bước MFA ở Pre-condition. Dấu vân tay của 001, 002, 003, 007, 010, 011, 014, 015 không đổi.
@@ -26,9 +30,47 @@ Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của
 
 Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là của ca đã bỏ khỏi sheet hoặc đã đổi mã, không gán cho TCDASH_029, 037–040 hiện tại. TCDASH_041 cũ (khối Live có đúng 1 event) nay là 037. TCDASH_041 hiện tại là ca hai ô thời gian trung bình, chưa có kết quả. TCDASH_042 là ca mới. 25 ca khác đổi Steps, Data input hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử, xem [bàn giao](../handoff/TCDASH_TC2138.md).
 
+## Mã TCCPB đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCCPB_012, 013 trong bảng dưới là của hai ca điện thoại đã bỏ khỏi Testcases, không gán cho mã hiện tại: 012 kiểm ghi hình liên tục và quyền bật tắt, 013 kiểm hạn lưu video. TCCPB_014–016 là ca mới. TCCPB_006 bỏ bước tải clip nên kết quả cũ chỉ giữ làm lịch sử. Năm ca 012–016 chưa có kết quả. Dấu vân tay của 001–005, 007–011 không đổi so với bản mốc của lần sửa này.
+
+TCCPB nay ở dòng 239–254 của Testcases, số dòng trong bảng dưới là của lần đồng bộ ngày 11/12.
+
 ## Mã TCUSER đổi ngày 25/12/2026
 
 TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TCUSER_019 cũ (hộp xác nhận xóa) và 020 cũ (xóa người dùng) đã bỏ khỏi Testcases. 019 hiện tại kiểm web không có chức năng khóa, xóa tài khoản, 020 hiện tại kiểm đổi mật khẩu làm hết phiên cũ. 030, 031 cũ (điện thoại) đã bỏ.
+
+## Mã TCFACE đổi ngày 25/12/2026
+
+TCFACE chưa chạy trên web nên chưa có kết quả nào để chuyển. Bảy mã sau mang nghĩa mới, kết quả ghi theo bản sheet trước không gán cho mã hiện tại:
+
+| TC_ID | Kịch bản cũ, đã bỏ khỏi Testcases | Kịch bản hiện tại |
+|---|---|---|
+| TCFACE_016 | Tìm theo người, camera, cổng, lọc trạng thái | Nhãn trạng thái chỉ có Approved, Denied, Unknown |
+| TCFACE_017 | Lọc ngày, lọc camera, phân trang | Phân trang 50 dòng |
+| TCFACE_019 | Export nhật ký | Operator xử lý lượt Unknown ở chi tiết event |
+| TCFACE_028 | Trùng User ID, hộp ghi đè | Ảnh không đạt bị chặn lưu |
+| TCFACE_043 | Export hồ sơ | Khóa và kích hoạt lại hồ sơ |
+| TCFACE_045 | FaceID trên Android | Đổi họ tên và ảnh, lượt cũ giữ nguyên |
+| TCFACE_046 | FaceID trên iOS | Chưa vẽ vùng thì nhận diện toàn khung hình |
+
+28 ca khác đổi Steps, Data input hoặc Expected, xem [bàn giao](../handoff/TCFACE_TC2138.md).
+
+## Mã TCEDG đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCEDG_006, 007, 008, 010, 016, 017, 020, 021 trong bảng dưới là của các ca đã bỏ khỏi Testcases, chạy ngày 09/12/2026 ở `35198df`. Không gán cho các mã này ở bản hiện tại, vì 006, 007, 008, 010, 016, 017, 020 nay là kịch bản khác, còn 021 không còn trong sheet.
+
+| Mã hiện tại | Mã cũ | Kịch bản hiện tại | Kết quả đã có |
+|---|---|---|---|
+| TCEDG_006 | TCEDG_023 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_007 | TCEDG_024 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_008 | TCEDG_025 | Đổi mã, thêm bước MFA ở chuẩn bị | Chưa chạy |
+| TCEDG_016 | TCEDG_022 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_010 | — | Bốn nhóm quyền xem được Edge Devices, Operator không khởi động lại được | Ca mới |
+| TCEDG_017 | — | Dịch vụ AI gặp sự cố thì cảnh báo High và tự khởi động lại | Ca mới |
+| TCEDG_020 | — | GPU, ổ đĩa vượt ngưỡng thì cảnh báo High | Ca mới |
+
+TCEDG_009, 012, 015, 018 đổi Steps hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử. TCEDG_001–005, 011, 013, 014, 019 giữ kịch bản.
 
 ## Mã TCROLE đổi ngày 25/12/2026
 

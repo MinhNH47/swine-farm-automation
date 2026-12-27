@@ -2,7 +2,7 @@
 
 Ngày: 26/12/2026 · Mốc TC: 21:38 · Dòng sheet: 340–352 (TCROLE_NNN ở dòng NNN + 339)
 
-Nhánh `sua/tcrole-tc2138` từ `sua/tcuser-tc2138` `cbdde69`. Code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`. Gộp `integration/automation` `e03a20d` (đã có TCEVT, TCUSER) ở `ad1a248`. Chưa chạy trên web, chờ review, chưa tích hợp.
+Nhánh `sua/tcrole-tc2138` từ `sua/tcuser-tc2138` `cbdde69`. Code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`. Gộp `integration/automation` `e03a20d` (đã có TCEVT, TCUSER) ở `ad1a248`. Review Đạt (`775a690`), đã tích hợp ở `81dcb9f`. R1–R4 sửa ở `be20438` trên `sua/loi-thap-dot1-tc2138`, chờ review. Chưa chạy trên web.
 
 ## Testcase
 
@@ -30,7 +30,7 @@ Nhánh `sua/tcrole-tc2138` từ `sua/tcuser-tc2138` `cbdde69`. Code `2e37aa2`, `
 2. **Đổi và trả quyền nhóm.** Một chỗ là `tests/support/PermissionEditor.kt`, chỉ lấy được qua `BlockerTest.permissionEditor`: đúng máy QA, có `SF_TCUSER_PERMISSION_CHANGE=true`, 4 nhóm đang ở mặc định, thiếu thì Blocked trước khi mở trang. TCUSER_026–029, TCROLE_005–011 cùng dùng.
    - Mở phiên trả quyền trước, đăng ký trả quyền trước lần gạt đầu tiên, trả cả khi ca Fail giữa hộp.
    - Chờ lần lưu cuối ghi xong rồi mới so, so lại mọi ô của 4 nhóm. Nhóm mà ca không mở bị lệch thì Fail kèm từng ô phải sửa tay, không tự sửa.
-   - Công tắc và mức quản lý người dùng được trả theo vị trí, vì TCROLE_009, TCUSER_026 đổi quyền ở chế độ VI còn phiên trả quyền ở EN.
+   - Công tắc và mức quản lý người dùng được trả theo vị trí, vì TCROLE_009 đổi quyền ở chế độ VI còn phiên trả quyền ở EN. TCUSER_026 chỉ bấm thử rồi hủy hộp, phần sửa quyền gửi qua API.
 3. **`AccessTestSupport.requireDefaultOperator`.** Giữ tên, chữ ký và 12 nơi gọi. Nay so 10 quyền bật, tắt của Operator, không xét mức thêm, sửa tài khoản. Chỉ cần `SF_TCUSER_API_PERMISSIONS`. Thiếu khóa hoặc lệch quyền thì Blocked, nêu tên khóa hoặc tên quyền.
 4. **Nút thêm camera.** Bỏ `RoleTestSupport.assertAddLocked`. `assertAddCameraLocked` nay tính mọi hộp mở ra là lỗi, không chỉ hộp có tiêu đề đã biết (R13 của review TCUSER lượt 2). Thêm `assertAddCameraOpensNothing` cho TCROLE_005 bước 7: không đòi nút trông có vẻ khóa, chỉ đòi nút hiện và bấm không mở hộp.
 5. **`BlockerTest.assertPageSettled`.** Request đã yên và mọi request `/api` có phản hồi. Mọi chỗ kết luận "không có nút", "nút khóa" ở TCROLE gọi hàm này trước.
@@ -62,7 +62,7 @@ Thiếu khóa thì ca Blocked và nêu tên khóa.
 
 | TC_ID | Khóa cấu hình | Nội dung |
 | --- | --- | --- |
-| Tất cả | `SF_TCUSER_API_PERMISSIONS`, `SF_TCUSER_API_USER_LEVELS` | Khóa API của 11 chức năng, mức quản lý tài khoản của 4 nhóm |
+| Tất cả trừ 013 | `SF_TCUSER_API_PERMISSIONS`, `SF_TCUSER_API_USER_LEVELS` | Khóa API của 11 chức năng, mức quản lý tài khoản của 4 nhóm |
 | 005–011 | `SF_TCUSER_PERMISSION_CHANGE`, `SF_CAM_QA_ORIGIN` | Cho phép đổi quyền nhóm trên QA |
 | 005–008, 010, 011 | `SF_TCUSER_EN_PERMISSIONS` | Tên EN của 11 chức năng |
 | 009 | `SF_TCUSER_VI_PERMISSIONS`, `SF_TCROLE_EN_NO_ACCESS` | Tên VI của 11 chức năng, câu báo không có quyền |
@@ -73,7 +73,7 @@ Thiếu khóa thì ca Blocked và nêu tên khóa.
 | 004, 009 | `SF_TCROLE_API_CREATE_USER`, `SF_TCROLE_API_GROUP_VALUES` | Request thêm tài khoản có `{email}`, `{password}`, `{name}`, `{group}`, và giá trị của 4 nhóm |
 | 004 | `SF_TCUSER_API_DELETE_USER`, `SF_TCUSER_DELETE_STATUS` | Đường dẫn xóa tài khoản, mã từ chối |
 | 006 | `SF_PIGPRO2_USER`, `SF_PIGPRO2_PASS` | Tài khoản Pigpro thứ hai |
-| 008 | `SF_TCROLE_FACE_ZONE`, `SF_TCROLE_FACE_CAMERA_ID`, `SF_TCFACE_START_SECONDS`, `SF_TCFACE_ROI_FIELDS`, `SF_TCFPZ_SCALE`, `SF_TCFPZ_API_SAVE` | Camera FaceID dùng riêng, thời gian khởi động pipeline, trường và request lưu vùng |
+| 008 | `SF_TCROLE_FACE_ZONE`, `SF_TCROLE_FACE_CAMERA_ID`, `SF_TCFACE_PIPELINE_DEDICATED`, `SF_TCFACE_START_SECONDS`, `SF_TCFACE_ROI_FIELDS`, `SF_TCFPZ_SCALE`, `SF_TCFPZ_API_SAVE` | Camera FaceID dùng riêng, xác nhận pipeline của camera đó không dùng chung với camera khác (Q55), thời gian khởi động pipeline, trường và request lưu vùng |
 | 010 | `SF_TCROLE_REGISTERED_PLATE`, `SF_TCROLE_API_REGISTER_VEHICLE` | Xe đang Active, request đăng ký xe |
 | 013 | `SF_TCEVT_SUMMARY_FIELDS` | Tên trường của 3 box đầu |
 
@@ -126,7 +126,20 @@ Chưa có bằng chứng chạy thật cho phần nào của lượt này. Bài 
 
 ## Câu hỏi
 
-Không có câu hỏi mới.
+Không có câu hỏi mới. TCROLE_008 chờ Q55: camera FaceID đã xác nhận riêng nhưng pipeline thực tế dùng chung 9 camera, tắt pipeline là tắt cả nhóm. Chưa trả lời thì để trống `SF_TCFACE_PIPELINE_DEDICATED`, ca Blocked trước khi mở trang.
+
+## Đã xử lý review
+
+Review `775a690`: Đạt, 4 lỗi Thấp, sửa ở `be20438`. Expected giữ nguyên.
+
+| Mã lỗi | Cách sửa | Bài offline |
+| --- | --- | --- |
+| R1 | Chờ lần ghi cuối hết giờ thì Fail, nêu tên nhóm và nhờ kiểm bằng tay. TCUSER_026, 029 gửi request sửa quyền qua `PermissionEditor.sendRefusedEdit`: không có phản hồi thì chờ lần ghi muộn rồi trả lại, chờ hết giờ cũng Fail kèm tên nhóm | `saveThatHasNotLandedInTimeIsReported`, `editRequestWithoutAnAnswerIsUndoneWhenItLands`, `editRequestThatNeverLandsIsReported`, `refusedEditRequestIsNotUndone` |
+| R2 | TCROLE_008 đòi `SF_TCFACE_PIPELINE_DEDICATED=true` ở dòng đầu, thiếu thì Blocked ở bước 1. Q55 ghi lại ở mục Câu hỏi và trong `.env.example` | `faceCaseStopsBeforeAnyActionWithoutADedicatedPipeline` |
+| R3 | `assertRevoked` kiểm API đã tắt quyền trước request bị cấm ở 006 bước 6, 007 bước 11, 008 bước 9. TCROLE_010 bỏ hàm riêng, dùng chung hàm này | Hàm kiểm có `requestIsNotSentWhileTheApiStillGrantsThePermission`. Thứ tự gọi trong ba ca chưa có bài, cần phiên web |
+| R4 | TCROLE_013 không còn đòi quyền mặc định. Token Operator chỉ lấy trong phần bước 1–5, nên thiếu tài khoản thì bước 6 vẫn chạy | Không có, ca gọi thẳng API |
+
+Bỏ từng chỗ sửa của R1, R2 rồi chạy lại: chỗ nào cũng có bài Fail.
 
 ## Khi gộp
 

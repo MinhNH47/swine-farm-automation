@@ -10,6 +10,16 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
+/**
+ * Câu trả lời trong tệp xác nhận, đọc bằng [parse]; null khi chưa có hoặc chưa dùng được. Tệp có nội dung mà [parse] trả null thì gửi nội dung
+ * cho [rejected] để người ghi sửa ngay.
+ */
+internal fun <T : Any> InstallationCheckpoints.Request.answer(rejected: (String) -> Unit, parse: (String) -> T?): T? {
+    // Đọc byte để tệp lưu sai mã hóa vẫn báo được là sai dạng
+    val text = runCatching { String(Files.readAllBytes(confirmed)) }.getOrNull()?.takeIf(String::isNotBlank) ?: return null
+    return parse(text) ?: null.also { rejected(text) }
+}
+
 /** Hands off operator actions using fresh files for each run. No infrastructure commands are issued. */
 internal class InstallationCheckpoints(root: Path, testId: String) {
     private val directory = Files.createTempDirectory(root, "$testId-")
@@ -38,9 +48,10 @@ internal class InstallationCheckpoints(root: Path, testId: String) {
         }
     }
 
-    fun confirmation(request: Request): Instant? = request.confirmed.takeIf(Files::isRegularFile)?.let {
+    /** Giờ trong tệp xác nhận. [toLocal] đổi giờ đó sang đồng hồ máy test khi người thao tác ghi theo đồng hồ máy khác. */
+    fun confirmation(request: Request, toLocal: (Instant) -> Instant = { it }): Instant? = request.confirmed.takeIf(Files::isRegularFile)?.let {
         try {
-            TimeText.parseInstant(Files.readString(it).trim())?.takeUnless { time ->
+            TimeText.parseInstant(Files.readString(it).trim())?.let(toLocal)?.takeUnless { time ->
                 time.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) || time.isAfter(Instant.now())
             }
         } catch (_: java.io.IOException) {

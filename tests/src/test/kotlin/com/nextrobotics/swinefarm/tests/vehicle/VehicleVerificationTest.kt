@@ -374,7 +374,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
             { assertEquals("Vehicle zone", types.firstOrNull(), "Bước 2: nút loại vùng đầu tiên") },
             { assertDevText("SF_TCVEH_EN_ZONE_TYPES", types.drop(1), 2, "nút vùng rửa xe, vùng khử trùng, vùng cách ly") },
             { TYPE_DOTS.forEach { (type, hex) -> assertColor(hex, dots.getOrNull(type.ordinal), "Bước 2: chấm nút ${type.name}") } },
-            { devTexts("SF_TCVEH_ZONE_COLORS", 2, "mã màu vùng rửa xe, vùng cách ly")?.let { colors ->
+            { devTexts("SF_TCVEH_ZONE_COLORS", 2, "mã màu vùng rửa xe, vùng cách ly", 2)?.let { colors ->
                 listOf(Type.WASH, Type.ISOLATION).zip(colors).forEach { (type, hex) -> assertColor(hex, dots.getOrNull(type.ordinal), "Bước 2: chấm nút ${type.name}") }
             } },
             { assertEquals(listOf("Get new frame", "Undo last vertex", "Close zone"), zoneDialog.toolNames(), "Bước 2: 3 nút dưới khung hình") },

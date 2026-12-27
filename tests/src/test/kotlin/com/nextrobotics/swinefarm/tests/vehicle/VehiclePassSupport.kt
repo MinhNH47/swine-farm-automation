@@ -355,11 +355,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         assertTrue(vehicle.waitUntil(OPEN_LIMIT) { eventsOf(pass, step).isNotEmpty() }, "Bước $step: có event của lượt vừa phát")
         val event = eventsOf(pass, step).first()
         assertEquals(severity, EventResponseSpec.severity(event), "Bước $step: mức event trên API")
-        val title = EventResponseSpec.title(event) ?: blocked(step, "event trên API không có tên để tìm trong bảng")
+        val id = EventResponseSpec.id(event) ?: blocked(step, "event trên API không có mã để tìm trong bảng")
         openEvents(step)
-        assertTrue(events.waitForEvent(title), "Bước $step: bảng AI Events có event của lượt")
-        val labels = events.labels(title)
-        assertEquals(listOf(severity, "New"), listOf(labels?.severity, labels?.status), "Bước $step: mức và Status event")
+        val labels = eventLabels(events, id, step)
+        assertEquals(listOf(severity, "New"), listOf(labels.severity, labels.status), "Bước $step: mức và Status event")
         return event
     }
 

@@ -12,6 +12,8 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog.Type
+import com.nextrobotics.swinefarm.tests.support.CAMERA_OFFLINE_LIMIT
+import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -82,6 +84,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertEquals(original.toString(), block.value, "Bước 2: ô số") },
             { assertNotNull(block.useDefault, "Bước 2: nút dùng mặc định") },
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 2: nút lưu mờ, không bấm được") },
+            { assertTrue(isApplied(block, original.toString()), "Bước 2: dòng đang áp dụng ghi $original phút") },
             { assertDevShown("SF_TCVEH_EN_ISOLATION_TEXTS", 2, "nhãn, đơn vị phút và 2 nút") },
         )
         keepDuration(area, Duration.ISOLATION, original, default)
@@ -501,7 +504,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
     @DisplayName("TCVEH_058 Camera mất kết nối thì không bật được pipeline, web báo lý do, API từ chối; Online lại thì bật được")
     fun TCVEH_058() {
         requireConfig(checkpointKey)
-        val limit = requireConfig(RECONNECT).toLongOrNull() ?: blocked(6, "$RECONNECT cần là số giây")
+        val limit = cameraReconnectLimit(6)
         val area = gateOf(GateSet.THREE_CAMERAS)
         startLimit()
         val camera = area.codes.first()
@@ -525,11 +528,9 @@ class VehiclePipelineTest : VehicleTestSupport() {
         // Nhãn khác bước 6: mỗi nhãn chỉ tạo được một tệp ready trong thư mục của TC.
         onTeardown("$camera có kết nối") { if (!connected) reconnect(0, "camera-reconnected-teardown") }
         val cut = confirm(2, "camera-disconnected", listOf(camera, "Rút dây mạng hoặc tắt nguồn camera, xác nhận ngay khi ngắt xong"))
-        assertStatus(management, camera, OFFLINE, cut, OFFLINE_SECONDS, 2)
+        assertStatus(management, camera, OFFLINE, cut, CAMERA_OFFLINE_LIMIT, 2)
 
-        issueStart { gate.pressStartZone() }
-        // Đọc sau khi bấm: nút mờ là đủ, nút còn bấm được thì web phải báo lý do.
-        if (gate.startZone()?.enabled == true) assertDevShown("SF_TCVEH_EN_CAMERA_LOST", 3, "báo camera mất kết nối")
+        assertStartStopped(gate, 3, { press -> issueStart(press) }) { assertDevShown("SF_TCVEH_EN_CAMERA_LOST", 3, "báo camera mất kết nối") }
         assertFalse(vehicle.waitUntil(startRemaining()) { gate.runningFrame() != null }, "Bước 3: không có khung xanh đang chạy")
         assertStartRefused(area, camera)
         assertFalse(isRunning(camera, 5), "Bước 5: API ghi $camera không chạy")
@@ -550,9 +551,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
         finishWithBlockers()
     }
 
-    /** [since] là mốc người thao tác ghi; tệp đến muộn hơn [seconds] thì không đo được thời hạn. */
-    private fun assertStatus(view: CameraManagementPage, camera: String, status: String, since: Instant, seconds: Long, step: Int) {
-        val left = Elapsed.between(Instant.now(), since.plusSeconds(seconds)).toMillis()
+    /** [since] là mốc người thao tác ghi; tệp đến muộn hơn [limit] thì không đo được thời hạn. */
+    private fun assertStatus(view: CameraManagementPage, camera: String, status: String, since: Instant, limit: Elapsed, step: Int) {
+        val seconds = limit.seconds
+        val left = Elapsed.between(Instant.now(), since.plus(limit)).toMillis()
         if (left <= 0) block("Bước $step chưa đo được mức $seconds giây: tệp confirmed đến muộn")
         assertTrue(view.waitUntil(left.coerceAtLeast(1_000)) { view.rowStatus(camera)?.label == status }, "Bước $step: $camera chuyển $status trong tối đa $seconds giây")
     }
@@ -571,10 +573,8 @@ class VehiclePipelineTest : VehicleTestSupport() {
 
     private companion object {
         const val START_ONE = "Start pipeline for zone (1)"
-        const val RECONNECT = "SF_CAMERA_RECONNECT_SECONDS"
         const val ONLINE = "Online"
         const val OFFLINE = "Offline"
-        const val OFFLINE_SECONDS = 60L
         const val NEW_MINUTES = 1
         const val FORBIDDEN_MINUTES = 2
 

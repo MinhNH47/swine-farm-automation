@@ -1,11 +1,20 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
+import com.microsoft.playwright.Page
+import com.microsoft.playwright.Playwright
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URI
 import java.time.OffsetDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 /** Các hàm đọc và đối chiếu số liệu của Dashboard, chạy không cần web. */
 class DashboardReadingsTest {
@@ -71,17 +80,73 @@ class DashboardReadingsTest {
         assertEquals(null to 3, run(moved, moved, moved))
     }
 
+    /** Event của nguồn khác làm web gọi lại API ở lượt đầu, lượt sau đọc sạch. */
     @Test
-    fun countsStreamsOpenedBeforeClear() {
-        val types = mutableListOf("document", "script", "eventsource", "eventsource")
-        val streams = StreamCounter({ types }, { types.clear() })
-        streams.clear()
-        streams.clear()
-        assertEquals(2, streams.opened(), "Hai kết nối mở lúc tải trang")
-        types += "eventsource"
-        assertEquals(3, streams.opened())
-        types += listOf("document", "eventsource")
-        assertEquals(1, streams.opened(), "Tải lại trang thì kết nối của trang cũ đã đóng")
+    fun requestsOfADiscardedRoundAreNotReported() {
+        val rounds = ArrayDeque(listOf(Reading(4, 5, true, listOf("GET /api/dashboard")), Reading(5, 5, false)))
+        assertEquals(emptyList<String>(), comparable(3) { rounds.removeFirst() }?.strayRequests)
+        assertEquals(listOf("GET /api/dashboard"), comparable(3) { Reading(5, 5, false, listOf("GET /api/dashboard")) }?.strayRequests, "Request của lượt được dùng")
+    }
+
+    /** Máy chủ ngắt sau mỗi tin, trình duyệt tự nối lại: nhiều lần mở nhưng lúc nào cũng chỉ có tối đa một kết nối. */
+    @Test
+    fun reconnectedStreamIsCountedOnce() = streaming { page, network ->
+        fun opened() = network.startedRequests().count { it.type == "eventsource" }
+        page.evaluate("() => { new EventSource('/drop') }")
+        var peak = 0
+        page.waitForCondition { peak = maxOf(peak, network.openStreams()); opened() >= 4 }
+        assertEquals(1, peak)
+    }
+
+    @Test
+    fun onlyStreamsStillOpenAreCounted() = streaming { page, network ->
+        fun open(count: Int) = page.evaluate("async n => { for (let i = 0; i < n; i++) await new Promise(ok => (window.s = new EventSource('/keep')).onopen = ok) }", count)
+        open(1)
+        page.evaluate("() => window.s.close()")
+        page.waitForCondition { network.openStreams() == 0 }
+        open(2)
+        network.clear()
+        assertEquals(2, network.openStreams(), "Hai kết nối cùng lúc, bản ghi đã xóa giữa các bước")
+        page.reload()
+        assertEquals(0, network.openStreams(), "Tải lại trang thì kết nối của trang cũ đã đóng")
+        open(1)
+        assertEquals(1, network.openStreams())
+        page.close()
+        assertEquals(0, network.openStreams(), "Tab đã đóng")
+    }
+
+    /** Máy chủ trên loopback: `/drop` gửi một tin rồi ngắt, `/keep` giữ kết nối tới hết bài, đường dẫn khác trả trang trống. */
+    private fun streaming(check: (Page, NetworkRecorder) -> Unit) {
+        val finished = CountDownLatch(1)
+        val workers = Executors.newCachedThreadPool()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.executor = workers
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val stream = path == "/drop" || path == "/keep"
+            exchange.responseHeaders.add("Content-Type", if (stream) "text/event-stream" else "text/html")
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use {
+                it.write((if (stream) "retry: 100\ndata: 1\n\n" else "<p>trang</p>").toByteArray())
+                it.flush()
+                if (path == "/keep") finished.await()
+            }
+        }
+        server.start()
+        try {
+            Playwright.create().use { engine ->
+                engine.chromium().launch().use { browser ->
+                    val page = browser.newPage()
+                    val network = NetworkRecorder().apply { attach(page) }
+                    page.navigate(URI("http", null, server.address.address.hostAddress, server.address.port, "/", null, null).toString())
+                    check(page, network)
+                }
+            }
+        } finally {
+            finished.countDown()
+            server.stop(0)
+            workers.shutdownNow()
+        }
     }
 
     private fun session(id: String, saved: Boolean = true) = PigCountingSpec.Session(id, "in", 3, OffsetDateTime.MIN, OffsetDateTime.MAX, saved)

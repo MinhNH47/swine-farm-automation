@@ -37,6 +37,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     @Tag("TCVEH_035") @Tag("E2ECase")
     @DisplayName("TCVEH_035 Đăng ký thủ công, để trống ô không bắt buộc, xe hiện Manual, Active")
     fun TCVEH_035() {
+        requireVehicleCreation()
         val plate = newPlates("60C-7").single()
         openModule()
         openRegistration()
@@ -70,6 +71,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     @Tag("TCVEH_037") @Tag("SecurityPermissionCase")
     @DisplayName("TCVEH_037 Operator đăng ký thủ công được")
     fun TCVEH_037() {
+        requireVehicleCreation()
         requireDefaultOperator()
         val plate = newPlates("60C-8").single()
         openModule(Role.OPERATOR)
@@ -145,6 +147,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     @Tag("TCVEH_041") @Tag("E2ECase")
     @DisplayName("TCVEH_041 File 10 dòng: đăng ký đúng 6 dòng Ready, báo cáo lỗi 4 dòng kèm lý do; Clear Upload")
     fun TCVEH_041() {
+        requireVehicleCreation()
         val file = mixedFile("vehicles_dk", "61C")
         openModule()
         openRegistration(SubTab.BATCH)
@@ -153,8 +156,11 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertEquals(file.rejected.size, batch.previewRows().count { it.cells[STATUS] != READY }, "Bước 1: 4 dòng lỗi")
         assertEquals("Register Valid Records (6)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 2: nút đăng ký")
         val before = VehicleWhitelistSpec.vehicles(whitelist(2)).map { it.plate }.toSet()
+        val refused = file.fresh - file.valid.toSet() + WRONG_PLATE
+        log.info("Biển của các dòng lỗi trong tệp, web đăng ký nhầm thì cũng cần gỡ: {}", refused)
         registerVehicles(file.valid, 2) { batch.press(VehicleBatchPage.Action.REGISTER) }
         val after = whitelist(2)
+        assertEquals(emptyList<String>(), refused.filter { VehicleWhitelistSpec.find(after, it) != null }, "Bước 2: xe của dòng lỗi bị đăng ký, cần gỡ")
         val added = VehicleWhitelistSpec.vehicles(after).map { it.plate }.toSet() - before
         assertTrue(added == file.valid.toSet(), "Bước 2: có ${added.size} xe mới, cần đúng 6 xe của các dòng Ready")
 
@@ -175,9 +181,10 @@ class VehicleRecordTest : VehicleTestSupport() {
         registration.openSubTab(SubTab.VEHICLES)
         assertTrue(fleet.waitForRows(OPEN_LIMIT), "Bước 5: danh sách xe hiện")
         assertListed("61C-", file.valid, 5)
-        assertTrue(fleet.rows().none { it.text(Column.PLATE) in file.fresh - file.valid.toSet() }, "Bước 5: không có xe của dòng lỗi")
+        assertTrue(fleet.rows().none { it.text(Column.PLATE) in refused }, "Bước 5: không có xe của dòng lỗi")
         assertSaved(file.valid, 6, Role.SYSTEM_ADMIN)
-        assertEquals(emptyList<String>(), (file.fresh - file.valid.toSet() + WRONG_PLATE).filter { VehicleWhitelistSpec.find(whitelist(6), it) != null }, "Bước 6: API không có xe của dòng lỗi")
+        val saved = whitelist(6)
+        assertEquals(emptyList<String>(), refused.filter { VehicleWhitelistSpec.find(saved, it) != null }, "Bước 6: API không có xe của dòng lỗi")
         finishWithBlockers()
     }
 
@@ -185,6 +192,7 @@ class VehicleRecordTest : VehicleTestSupport() {
     @Tag("TCVEH_042") @Tag("SecurityPermissionCase")
     @DisplayName("TCVEH_042 Operator tải mẫu, kiểm tra file và đăng ký hàng loạt 2 xe")
     fun TCVEH_042() {
+        requireVehicleCreation()
         requireDefaultOperator()
         val plates = newPlates("61B-1", "61B-2")
         val path = SampleFiles.csv(files, "vehicles_op_$runId.csv", listOf(VehicleBatchPage.COLUMNS) + plates.map { row(it) })
@@ -299,6 +307,8 @@ class VehicleRecordTest : VehicleTestSupport() {
         openModule()
         openRegistration(SubTab.VEHICLES)
         val row = findVehicle(plate, 1)
+        // Bước 2 nhập ngày này làm ngày trước Valid from. Xe có Valid from sớm hơn thì web lưu là đúng.
+        if (!isLater(row.text(Column.VALID_FROM), WRONG_VALID_TO)) blocked(1, "xe ở $EXPIRED_PLATE cần Valid from sau $WRONG_VALID_TO")
         val validTo = row.text(Column.VALID_TO)
         assertEquals(RegisteredVehiclesPage.EXPIRED, row.text(Column.STATUS), "Bước 1: nhãn")
         onTeardown("Valid to $validTo của xe ở $EXPIRED_PLATE") { expireAgain(plate, validTo) }

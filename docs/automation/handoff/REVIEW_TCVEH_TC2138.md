@@ -1,23 +1,101 @@
 # Review TCVEH_TC2138
-Lượt 1: code `6302145`, bàn giao `d9beb11` (nền `ba17d1e`) · Ngày: 27/12/2026 · Kết luận: **đang review**, đã xong nhóm 001–020
+Lượt 1: code `6302145`, bàn giao `d9beb11` (nền `ba17d1e`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
 
-TC lấy từ `tc/TCVEH.md` bản 21:38 ngày 25/12, không đọc lại sheet. Không chạy ca nào trên web, không gửi request tới QA.
+TC lấy từ `tc/TCVEH.md` bản 21:38 ngày 25/12, không đọc lại sheet. Không chạy ca nào trên web, không gửi request tới QA. Phạm vi là toàn bộ khác biệt so với `ba17d1e`, gồm 4 commit 001–058 chưa từng được review. Có 1 lỗi mức Cao (R4, TCVEH_058 có thể Pass sai), 4 lỗi Trung bình (R1, R2, R3, R5), 9 lỗi Thấp (R6–R14) không chặn gộp.
+
+## Kết quả chạy
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 32 lớp offline, chia 3 đợt | 195/195 Pass, 0 Skip |
+| Dry-run TCVEH, gồm `manual` | 61 ca, 61 mã, không trùng, chỉ thiếu 054 |
+| Dry-run toàn dự án | 679 bài, 484 TC_ID, không trùng mã |
+| So tên hàm, tag, DisplayName, Scenario Type với `tc/TCVEH.md` | 61/61 khớp |
+| `git diff --check ba17d1e d9beb11` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+R1, R4, R14 đã thử trên bản clone tạm bằng trang HTML tự viết, trình duyệt ngắt mạng, đúng như mô tả ở bảng lỗi. Các lỗi còn lại kết luận từ việc đọc code. Đổi sai 5 chỗ trong `AlarmLog`, `ObserverTable`, `VehicleGateSpec`, `VehicleWhitelistSpec` thì bài offline bắt được 4. Chỗ không bắt được là đổi `<` thành `<=` ở `switchedOn`, vì bài dùng giờ 21:14:32.4 nên chưa thử đúng mốc cuối.
 
 ## Lỗi
 
 | Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
 | --- | --- | --- | --- | --- | --- | --- |
-| R1 | Trung bình | Chạy | `VehiclePassSupport.kt:359-362` | `assertEvent` đã có mã event từ API nhưng lại tìm dòng trên bảng theo tên. `waitForEvent` chờ đúng một phần tử, có hai dòng cùng tên thì Playwright báo strict mode chứ không phải hết giờ, ca Fail sai. Câu lỗi còn kèm tên event, tên có biển số thì lộ biển của xe thật vào báo cáo. Hàm cũ, phần này có từ trước | 014, 015, 016, 017 dùng chung xe ở `SF_TCVEH_FLOW_PLATE`. Web đặt cùng một tên event cho các lượt của một xe thì từ ca thứ hai trở đi đều Fail | Tìm dòng theo mã event (`hasEventId`, `rows()` của `EventsPage` đã có mã, mức, trạng thái) |
+| R1 | Trung bình | Chạy | `VehiclePassSupport.kt:359-362` | `assertEvent` đã có mã event từ API nhưng lại tìm dòng trên bảng theo tên. `waitForEvent` chờ đúng một phần tử, có hai dòng cùng tên thì Playwright báo strict mode chứ không phải hết giờ, ca Fail sai. Câu lỗi còn kèm tên event, tên có biển số thì lộ biển của xe thật vào báo cáo. Cách tìm này có từ trước, nay thêm 029, 051, 053, 056, 060, 061 dùng | 060 phát hai lượt của cùng một xe, cả hai đều là rời khu cách ly sớm. Web đặt cùng tên cho hai event thì bước 4 luôn Fail. 014–017 dùng chung xe ở `SF_TCVEH_FLOW_PLATE` nên cũng gặp từ ca thứ hai | Tìm dòng theo mã event (`hasEventId`, `rows()` của `EventsPage` đã có mã, mức, trạng thái) |
 | R2 | Trung bình | Luồng | `VehiclePassTest.kt:82` | Bước 7 của 013 chỉ nhận xác nhận khi cổng không tự mở. Cổng tự mở thì người trực không xác nhận, 10 phút sau ca ra "Blocked: hết hạn chờ", giống hệt lúc không ai trả lời. Đây là Expected chính của ca, và bước 8–10 cũng không chạy. Trái PB-096. Dòng này có từ trước đợt sửa | Cổng thật tự mở khi xe đạt đủ 3 bước: báo cáo ghi Blocked, không có Fail | Cho người trực ghi kết quả có hoặc không vào tệp như PB-096, "có" thì Fail, không trả lời thì ghi blocker rồi chạy tiếp bước 8–10 |
-| R3 | Thấp | Logic | `VehiclePassTest.kt:47` | Bước 4 của 003 đòi 5 box bằng 0 lúc 00:01:05. Xe khác qua cổng sau 00:00 thì box đúng vẫn lớn hơn 0, ca Fail sai | Một xe thật qua cổng lúc 00:00:30 | So với số đếm từ API nhật ký ngày mới, hoặc có lượt mới thì ghi blocker |
-| R4 | Thấp | Logic | `VehiclePipelineTest.kt:81-86` | Bước 2 của 008 chưa kiểm dòng giá trị đang áp dụng trước khi lưu, Expected 2 có nêu dòng này | Dòng đang áp dụng trống hoặc sai số lúc mở trang: bước 2 vẫn đạt | Thêm `isApplied(block, original)` |
+| R3 | Trung bình | Luồng | `VehicleRecordTest.kt:47, 78, 156, 203` | 035, 037, 041, 042 đăng ký 10 xe không xóa được mà không cần cờ nào. 018, 051 có `SF_TCVEH_DEV_READY`. TCUSER đã có cờ riêng cho dữ liệu không gỡ được (`SF_TCUSER_CREATE_ACCOUNTS`), TCFACE có `SF_TCFACE_CREATE_PROFILES` trên nhánh chờ gộp. Bàn giao dặn hỏi người dùng trước, nhưng lệnh chạy ghi trong bàn giao là `-PincludeTags=TCVEH` | Chạy cả nhóm TCVEH để thử các ca chỉ xem: web có thêm 10 xe | Thêm cờ, ví dụ `SF_TCVEH_CREATE_VEHICLES`, kiểm trong `registerVehicles` và ở đầu 6 ca có đăng ký xe |
+| R4 | Cao | Logic | `VehiclePipelineTest.kt:530-532` | Bước 3 của 058 đọc nút bật ngay sau khi bấm và coi nút mờ là đạt. Web mờ nút trong lúc gửi request thì ca không kiểm câu báo mất kết nối nữa. Xếp Cao theo README (test pass sai) vì câu báo là ý chính của ca. Phần API từ chối ở bước 4 vẫn được kiểm | Nút mờ 1,5 giây khi đang gửi rồi bấm lại được, web không báo gì: bước 3 vẫn đạt | Đọc nút trước khi bấm. Nút bấm được thì sau khi bấm phải có câu báo |
+| R5 | Trung bình | Luồng | `VehicleAlarmTest.kt:70-88` | 059 không nhờ ai tắt đèn. Lượt 1 không mở được trên web (bước 4 Blocked) nên đèn ở Tiền sát trùng còn sáng khi phát lượt 2. Người quan sát ghi đúng giờ sáng cũ thì phần ở Tiền sát trùng của bước 5 thành Blocked. Hết ca đèn thật vẫn sáng, lời nhắc chỉ có ở bàn giao, câu Blocked và log, ca Fail thì báo cáo không có câu này | Chạy 059 với đèn thật: người ở Tiền sát trùng chỉ được nhờ ghi giờ, không được nhờ tắt đèn | Thu ghi chép lượt 1 xong thì nhờ tắt đèn và chờ xác nhận rồi mới phát lượt 2. Thêm `onTeardown` nhờ tắt đèn ở 3 nơi như 058 nhờ nối lại camera, dùng cho cả 060 khi chưa mở được event |
+| R6 | Thấp | Logic | `VehiclePassTest.kt:45` | Bước 4 của 003 đòi 5 box bằng 0 lúc 00:01:05. Xe khác qua cổng sau 00:00 thì box đúng vẫn lớn hơn 0, ca Fail sai | Một xe thật qua cổng lúc 00:00:30 | So với số đếm từ API nhật ký ngày mới, hoặc có lượt mới thì ghi blocker |
+| R7 | Thấp | Logic | `VehiclePipelineTest.kt:81-86` | Bước 2 của 008 chưa kiểm dòng giá trị đang áp dụng trước khi lưu, Expected 2 có nêu dòng này | Dòng đang áp dụng trống hoặc sai số lúc mở trang: bước 2 vẫn đạt | Thêm `isApplied(block, original)` |
+| R8 | Thấp | Logic | `VehicleVerificationTest.kt:377` | 022 không kiểm `SF_TCVEH_ZONE_COLORS` có đủ 2 màu | Dev chỉ khai 1 màu: chấm vùng cách ly không được so, ca vẫn đạt | Dùng bản `devTexts` có số lượng, truyền 2 |
+| R9 | Thấp | Logic | `VehicleLogTest.kt:143` | 027 chọn lượt không phun theo COMPLIANCE "Not Performed". Xe chưa đăng ký mà vẫn phun (lượt 2 của 020) cũng có nhãn này nhưng EVIDENCE là "Video" | Chạy 020 rồi chạy 027: bước 2 Fail sai | Chọn dòng có SPRAYING "N/A" |
+| R10 | Thấp | Luồng | `RegisteredVehiclesTest.kt:43-46` | 043 kiểm trang đầu có đủ xe Active, Disabled, Expired trước khi kiểm thanh công cụ và tên cột. Thiếu một loại thì Blocked che lỗi của bước 2, 3 | Danh sách nhiều trang, xe Expired ở trang 2, nút Export còn trên web: ca Blocked, không Fail | Kiểm bước 2, 3 trước |
+| R11 | Thấp | Dữ liệu | `VehicleRecordTest.kt:306` | 047 nhập Valid to 01/01/2026 làm ngày sai nhưng không kiểm Valid from của xe ở `SF_TCVEH_EXPIRED_PLATE` | Xe có Valid from 01/06/2025: web lưu đúng quy tắc, ca Fail sai | Blocked ở bước 1 khi Valid from không sau 01/01/2026, ghi điều kiện vào `.env.example` |
+| R12 | Thấp | Luồng | `VehicleRecordTest.kt:156-159` | Web đăng ký nhầm dòng lỗi thì 041 chỉ báo số xe mới, log chỉ có 6 biển hợp lệ, nên không có tên xe thừa cần gỡ (PB-125) | Web nhận cả dòng thiếu Vendor | Ghi `file.fresh` vào log trước khi bấm |
+| R13 | Thấp | Logic | `VehicleRegistrationTest.kt:184` | Bước 4 của 038 chưa kiểm tiêu đề "Download Template" của khối bên phải | Khối mất tiêu đề: bước 4 vẫn đạt | Dùng `showsHeading` như 032 |
+| R14 | Thấp | Luồng | `RegisteredVehiclesPage.kt:115` | `lockButton` là "nút còn lại", chỉ loại nút xóa có icon thùng rác. `setLock` bấm nút này ở 051 và khi trả xe đội xe của 049 | Dòng có nút chữ "Delete", chưa có nút khóa, web xóa không hỏi lại: xe bị xóa | Loại cả nút có chữ hoặc `title` Delete, Xóa như `offersDelete` |
 
-R3, R4 không chặn gộp.
+R6–R14 không chặn gộp.
 
 ## Nhóm 001–020
 
-Đã đối chiếu từng bước, dữ liệu, Expected của 20 ca. 001, 002, 004–007, 009–012, 014–020 không có lỗi riêng của ca, 014–020 chịu R1 qua hàm chung.
+Đã đối chiếu từng bước, dữ liệu, Expected của 20 ca. Lỗi: R1, R2, R6, R7.
 
 **Lượt của lần chạy này.** Lượt nhận theo biển số và giờ từ lúc nhờ dev phát, lượt không đọc được biển thì loại thêm các lượt đã có từ trước. Khối trên trang phải chưa đúng điều kiện trước khi phát, nếu không là Blocked. Event của xe khác làm số đếm không kết luận được thì ca ghi Blocked, không Pass.
 
 **Trả trạng thái.** Pipeline, thời gian khử trùng, thời gian cách ly đăng ký việc trả trước lần ghi đầu, chạy cả khi Fail hoặc Blocked, trả xong có chờ và đọc lại API.
+
+## Nhóm 021–031
+
+Lỗi: R8, R9. 029 đúng kịch bản mới: lưu thiếu lý do phải không có request, sau F5 so lại biển số, lý do, người nhập và giờ nhập, nhật ký vẫn là "Unknown" cả trên bảng và API. 030, 031 không còn phần Export.
+
+## Nhóm 032–042
+
+Lỗi: R3, R12, R13. Số xe đăng ký đúng TC: 035 1, 037 1, 041 6, 042 2. Biển do test sinh, đọc danh sách trước khi chọn, ghi log trước khi bấm. Web lỡ nhận dữ liệu sai ở 033, 034 thì ca dừng ngay ở lần đó và nêu id xe, không gửi lặp.
+
+## Nhóm 043–058
+
+Lỗi: R1, R4, R10, R11, R14.
+
+**045.** Lệnh xóa đi qua `RefusedDeletes`: đúng máy QA, có cờ `SF_TCVEH_DELETE_DISPOSABLE`, GET chứng minh đúng xe, xe phải Disabled và không trùng xe của ca khác. Chỉ gửi một lệnh, mã ngoài 403, 404, 405 là Fail, sau đó đọc lại API và bảng.
+
+**058.** Yêu cầu nối lại camera được đăng ký trước khi nhờ ngắt, chạy trước bước tắt pipeline, chạy cả khi Fail. Còn R4.
+
+**Trả dữ liệu.** 046, 047, 049, 051 đăng ký việc trả trước lần ghi đầu. 051 khóa lại xe cả khi Fail.
+
+## Nhóm 059–062
+
+Lỗi: R1 (060), R5 (059). 054 không có code là đúng, đang chờ BA.
+
+**059, 060.** Kết quả loa, đèn do 3 người quan sát ghi qua `AlarmLog`, thiếu ghi chép ở một nơi chỉ Blocked nơi đó. Các phần chạy qua `independently` nên Fail được giữ khi bước 4, 6 của 059 Blocked. Bật trước giây 55 là Fail, giây 55–60 không kết luận, bật muộn quá 5 giây là Fail nên đồng hồ lệch vài giây không cho Pass sai ở chiều muộn.
+
+**062.** Nút lưu được kiểm sau khi đổi số trong ô nên không nhầm với nút mờ vì giá trị chưa đổi. Lỗi ở Farm Manager không che Pigpro. Giá trị lúc đầu trùng Data input thì Blocked.
+
+## Các điểm khác được giao
+
+**Dữ liệu cá nhân.** Không có biển số, tên người thật trong code, DisplayName, bàn giao. Thông báo nêu tên khóa cấu hình thay cho giá trị. Ảnh, video, trace của phiên tắt. Lỗi Playwright khi điền đã thay bằng câu không kèm giá trị. Còn một chỗ là R1.
+
+**Nhóm quyền.** Mọi ca dùng `requireDefaultOperator`, `requireDefaultPermissions` so theo `PermissionMatrix` 11 chức năng. Không còn bộ 6 quyền cũ.
+
+**Phần dùng chung.** `confirm` giữ hạn mặc định 10 phút, `find` chỉ đổi thông báo, `xlsx` cho tệp như cũ, `AlarmLog`, `SharedCameras` chỉ thêm. Nơi gọi của module khác không đổi hành vi.
+
+**Loại lỗi hay gặp.** Không thấy vòng chờ nuốt lỗi, so trang với chính trang thay cho API, hay kết luận "không có" khi trang chưa tải xong. Ngày lấy theo giờ Việt Nam, qua 00:00 thì ghi Blocked. `Regex.escape` chỉ dùng trên chuỗi Kotlin, không dùng cho locator.
+
+**Bước 19.** Ca có việc đều có thay đổi hoặc lý do. Không còn test của kịch bản đã bỏ, không có hai hàm cùng TC_ID, mọi khóa mới trong `.env.example` đều có code đọc.
+
+## Phân loại TC lỗi
+
+Chưa có lượt chạy web nên chưa có TC nào để phân loại. Danh sách ca có thể Fail vì web lệch TC ở bàn giao là dự đoán từ gap ngày 25/11, chưa được kiểm chứng.
+
+## Đề xuất thêm vào PLAYBOOK
+
+- Đã có mã bản ghi từ API thì tìm dòng trên bảng theo mã. Tìm theo tên thì hai bản ghi cùng tên gây strict mode, và câu lỗi mang theo tên. Phạm vi: `assertEvent` của TCVEH.
+- Nút tự mờ trong lúc gửi request. Muốn dựa vào trạng thái mờ thì đọc trước khi bấm, hoặc đọc lại khi request đã xong. Phạm vi: TCVEH_058.
+- Ca bật đèn hoặc thiết bị thật phải nhờ tắt ở teardown, giống yêu cầu nối lại camera. Phạm vi: TCVEH_059, 060.
+
+## Việc tiếp theo
+
+Sửa theo thứ tự R4, R1, R3, R5, R2 rồi báo commit mới để review lượt 2. R6–R14 sửa cùng lượt hoặc để sau khi gộp. Sau khi thêm cờ ở R3 thì cập nhật `.env.example` và bảng ghi dữ liệu trong bàn giao.
+
+Câu hỏi mới cho TCVEH_013 bước 7: có tín hiệu nào của cổng (API, log) để kiểm "không tự mở cổng" không, hay luôn do người trực quan sát? Đề xuất giữ người quan sát ghi có hoặc không cho tới khi dev cấp tín hiệu.

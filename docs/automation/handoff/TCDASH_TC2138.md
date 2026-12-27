@@ -12,6 +12,18 @@ Nguồn TC: bản chụp sheet 21:38 ngày 25/12/2026, `TCDASH_001–042`. Revie
 
 41/42 TC có test. Chưa chạy ca nào trên web. "Đã sửa", "Đã viết" ở bảng dưới nghĩa là code đã compile và qua dry-run.
 
+## Đã xử lý review lượt 2
+
+Review `5d2fc6d`: Đạt, 3 lỗi Thấp. Sửa ở `ef2a9ef`, `5f4cfce` trên `sua/loi-thap-dot1-tc2138`, chờ review. Expected giữ nguyên.
+
+| Mã | Cách sửa | Bài offline |
+| --- | --- | --- |
+| R15 | `NetworkRecorder.openStreams` đếm kết nối SSE đang mở. Server ngắt, trang tự đóng, tải lại trang hoặc đóng tab thì trừ. `clearNetwork()` không làm mất kết nối đang mở nên bỏ `StreamCounter` | `reconnectedStreamIsCountedOnce`, `onlyStreamsStillOpenAreCounted`, chạy trình duyệt thật với máy chủ trên máy cục bộ |
+| R16 | `Reading.strayRequests` giữ request của riêng lượt đọc. 003 bước 10 chỉ xét lượt được dùng để so | `requestsOfADiscardedRoundAreNotReported` |
+| R17 | Bỏ dòng trống giữa bảng Câu hỏi, thêm bước thay `PATH`, cập nhật dòng của `sua/tccam-tc2138` ở mục Khi gộp | Không cần |
+
+Bỏ phần trừ kết nối đã đóng của R15 rồi chạy lại thì cả hai bài Fail.
+
 ## Đã xử lý review lượt 1
 
 Review `1cf85e6` kết luận Cần sửa, 6 lỗi Trung bình và 8 lỗi Thấp. Cả 14 mục đã sửa ở `af24b13`, `0ddb03e`. Hướng dẫn của R14 nằm ở mục Khi gộp. Expected giữ nguyên. Các hàm đọc và đối chiếu số liệu tách ra `DashboardReadings.kt` để kiểm được không cần web.
@@ -21,7 +33,7 @@ Review `1cf85e6` kết luận Cần sửa, 6 lỗi Trung bình và 8 lỗi Thấ
 | R1 | 006, 039, 042 tìm camera bằng `CameraListSpec.managementCamera`, nhận mã ở `cameraId` hoặc `id` | `findsCameraByIdOrCameraId` |
 | R2 | `assertConfirmedWithin` cho mốc do người khác xác nhận, dùng ở 006, 028, 029, 031, 042. Đã hết hạn khi bắt đầu nhìn trang thì nhìn thêm 5 giây: trang đã đúng thì Blocked phần đo, vẫn sai thì Fail. Còn trong hạn thì vẫn đo như cũ | `lateConfirmationIsUnmeasuredWhenPageIsRight`, `lateConfirmationStillFailsWhenPageIsWrong`, `confirmationInTimeKeepsTheLimit` |
 | R3 | 029 so tỉ lệ tính từ nhật ký và tỉ lệ đang hiện với tỉ lệ mong đợi trước khi gửi tín hiệu. Trùng ở đường nào thì Blocked, nêu tên đường đó | `findsRatesThatDoNotShowUpdates` |
-| R4 | `StreamCounter` giữ số kết nối SSE qua các lần xóa bản ghi, tính từ lần tải trang gần nhất. 032 và `selectWeek` xóa bản ghi qua lớp này | `countsStreamsOpenedBeforeClear` |
+| R4 | `StreamCounter` giữ số kết nối SSE qua các lần xóa bản ghi, tính từ lần tải trang gần nhất. 032 và `selectWeek` xóa bản ghi qua lớp này. Đã thay ở R15 | `countsStreamsOpenedBeforeClear`, nay thay bằng bài của R15 |
 | R5 | 028 đọc phiên theo trang, mỗi trang `limit=200`, bỏ phiên Cancelled, dùng chung hàm với 027 | `readsEveryPageOfSessions`, `dropsCancelledSessions` |
 | R6 | 027 bước 5 đi qua `choose`, có kiểm trang không tải lại | Không có, cần trang thật |
 | R7 | 041 đăng ký trả môi trường trước khi báo dev nạp dữ liệu | Không có, chỉ đổi thứ tự |
@@ -100,7 +112,7 @@ Chưa chạy trên web nên chưa có lệch nào được xác nhận.
 - File của module khác đã đụng: `CameraWizardPage`, `CameraListSpec` (TCCAM, bỏ hàm hết nơi gọi), `PigCountingSpec.status` (TCPIG, hàm mới).
 - 010 và 012 thuộc nhóm Không đổi, vẫn dựa vào bộ lọc đang ở "7 days".
 - R2: xác nhận tới muộn vẫn có thể ra Fail, khi đã quá hạn và nhìn thêm 5 giây mà trang vẫn sai. Đây là lỗi thật nên không đổi thành Blocked.
-- TCDASH_032 đếm mọi kết nối SSE mở từ lúc tải trang. Web tự đóng rồi mở lại kết nối trong lúc chạy cũng bị tính là 2 và Fail, vì `NetworkRecorder` chưa ghi lúc kết nối đóng.
+- TCDASH_032 đếm kết nối SSE đang mở ở bước 8, lúc tab Dashboard vừa về nền. Tab thứ hai mở ở bước này là trang trống nên không thêm kết nối.
 - TCDASH_029: các cột đã chốt của Access Log không có kết quả khử trùng. Cột "DISINFECTION" ghi thời gian phun hoặc "–", cột bổ sung chỉ có rửa xe và cách ly.
 - TCDASH_038 cho ts của 51 event cách nhau 1 giây để thứ tự "mới nhất" xác định được. TC ghi "như H1".
 
@@ -109,7 +121,7 @@ Chưa chạy trên web nên chưa có lệch nào được xác nhận.
 | Nhánh | Việc |
 | --- | --- |
 | `sua/tcnav-tc2138` (đã gộp ở `e742f41`) | `CameraListSpec.kt` xung đột vì hai nhánh xóa hàm ở cạnh nhau. Giữ cả hai phần xóa: `containsFixture` và `containsCameraIdField`. `tests/support/Markup.kt` lấy đúng nội dung của nhánh này nên không xung đột |
-| `sua/tccam-tc2138` | TCDASH_033 và `withOwnedCamera` (`2550cb1`) dùng cùng tín hiệu `camera-removed` với [mã, tên]. Hai khóa `SF_CAMERA_CHECKPOINTS`, `SF_CAMERA_RECONNECT_SECONDS` cùng chỗ, cùng chú thích |
+| `sua/tccam-tc2138` | TCDASH_033 và `withOwnedCamera` (`2550cb1`) dùng cùng tín hiệu `camera-removed` với [mã, tên]. Hai khóa `SF_CAMERA_CHECKPOINTS`, `SF_CAMERA_RECONNECT_SECONDS` cùng chỗ, cùng chú thích. Nhánh này đã nhận TCNAV và TCDASH từ `integration/automation`. Gộp thử `b9153b4` ngày 27/12/2026: `CameraListSpec.kt` không còn xung đột và cả hai hàm `containsFixture`, `containsCameraIdField` đều đã bỏ |
 | `tcppe` | Thay `PpeResultsPage` theo các bước bên dưới, gộp `onMarkup` và `withMarkup` |
 | `fix/tcveh-tc25` | Gộp xong thì viết TCDASH_040 |
 
@@ -119,9 +131,10 @@ Các bước thay `PpeResultsPage` khi gộp `tcppe` (đối chiếu với `30a0
 2. `PpeVideoPage.Recent` là `class` thường, không phải `data class`, nên so theo tham chiếu. Giữ phép trừ `recent(statuses) - shown` thì mọi dòng cũ đều bị coi là mới và 030 Fail sai. Đổi mỗi lượt thành cặp (`clock`, `status`) ở cả `shown` lẫn lần đọc sau rồi mới trừ.
 3. Bảng Access Log lấy từ `PpeLogPage`, truyền page này vào `dayRows`. Cột "PPE STATUS" là `PpeLogPage.STATUS`.
 4. Thay `openLog()` bằng `PpePage().openTab(PpePage.Tab.LOG)`.
-5. Xóa `PpeResultsPage.kt`.
-6. Trong `.env.example`, bỏ `SF_TCPPE_EN_UNDETERMINED`, `SF_TCPPE_LOG_FIELDS`, `SF_TCPPE_STATUS_VALUES` ở phần TCDASH. Bản của TCPPE trùng tên, cùng thứ tự giá trị.
-7. `onMarkup` đặt màn hình 1440×900 và hạn chờ 3 giây, `withMarkup` không đặt. Giữ một hàm rồi chạy lại mọi lớp Markup của hai bên.
+5. Thay `PpeResultsPage.PATH` bằng `PpePage.PATH`.
+6. Xóa `PpeResultsPage.kt`.
+7. Trong `.env.example`, bỏ `SF_TCPPE_EN_UNDETERMINED`, `SF_TCPPE_LOG_FIELDS`, `SF_TCPPE_STATUS_VALUES` ở phần TCDASH. Bản của TCPPE trùng tên, cùng thứ tự giá trị.
+8. `onMarkup` đặt màn hình 1440×900 và hạn chờ 3 giây, `withMarkup` không đặt. Giữ một hàm rồi chạy lại mọi lớp Markup của hai bên.
 
 ## Câu hỏi
 
@@ -131,7 +144,6 @@ Các bước thay `PpeResultsPage` khi gộp `tcppe` (đối chiếu với `30a0
 | --- | --- | --- |
 | TCDASH_025 (Q104) | Bước 4 ghi event High chỉ có ở chuông và AI Events, trong khi 020 và 038 ghi event High hiện ở Bảng Sự kiện High | Sửa câu ở bước 4 của 025. Code chỉ kiểm event High không nằm trong khối Live |
 | TCDASH_041 (Q105) | Gọi ô là "thời gian phản hồi cảnh báo", 002 và 003 gọi "Thời gian hiển thị cảnh báo" | Dùng một tên. Code coi là cùng một ô |
-
 | TCDASH_003, 019, 035, 036 (Q110) | Các ca so số ở hai lần đọc nhưng Pre-condition không loại event của nguồn khác | Thêm điều kiện như TCDASH_032. Code đang đọc lại có giới hạn, số không đứng yên thì Blocked |
 | TCDASH_027 (Q111) | Chữ EN của số phiên trong tooltip biểu đồ heo | Dev cung cấp. Khóa `SF_DASH_PIG_SESSIONS_EN` để trống, 027 Blocked ở phần này |
 | TCDASH_029 | Bước 8 ghi lượt G có kết quả khử trùng Unknown, nhưng Access Log chưa chốt cột nào ghi kết quả khử trùng | Dev cung cấp tên cột cho `SF_DASH_BIO_SPRAY_COLUMN`, ghi vào Expected bước 8 |

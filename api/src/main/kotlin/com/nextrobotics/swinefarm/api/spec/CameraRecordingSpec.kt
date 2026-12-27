@@ -38,6 +38,10 @@ object CameraRecordingSpec {
         return Coverage(intervals.sortedBy(Interval::start))
     }
 
+    /** Trường `start` của đoạn ghi có một trường mang đúng tên tệp hoặc mã [file]; null khi không có đúng một đoạn như vậy. */
+    fun startOf(result: ApiResult, file: String): String? = ResponseSpec.items(result.json)
+        .singleOrNull { segment -> segment.entrySet().any { it.value.isJsonPrimitive && it.value.asString == file } }?.text("start")
+
     private fun instant(text: String?): Instant? =
         text?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
 }

@@ -62,8 +62,8 @@ abstract class PassSupport : MonitoringSupport() {
 
     /** Khối nhận dạng gần đây của camera đang chọn. Chờ danh sách khớp API trước, để lượt cũ hiện muộn không bị tính là lượt mới. */
     internal fun recentScreen(step: Int): Screen {
-        val known = entries(step, recent = true).map { it.key(step) }.toSet()
-        if (!view.waitUntil(OPEN_LIMIT) { recentKeys().toSet() == known }) blocked(step, "danh sách nhận dạng gần đây chưa khớp API trước khi người vào vùng")
+        val known = entries(step, recent = true).map { it.key(step).comparable() }.toSet()
+        if (!view.waitUntil(OPEN_LIMIT) { recentKeys().map { it.comparable() }.toSet() == known }) blocked(step, "danh sách nhận dạng gần đây chưa khớp API trước khi người vào vùng")
         return Screen("Recent recognitions", ::recentKeys)
     }
 
@@ -139,8 +139,8 @@ abstract class PassSupport : MonitoringSupport() {
         }
     }
 
-    /** [instruction] là việc người thao tác làm ở ngoài vùng: không có lượt mới trên trang và API. */
-    protected fun assertNoPass(step: Int, label: String, instruction: String) {
+    /** [instruction] là việc người thao tác làm mà không được sinh lượt; theo dõi thêm [quietMs] sau khi người đó rời đi. */
+    protected fun assertNoPass(step: Int, label: String, instruction: String, quietMs: Long = REPEAT_WINDOW) {
         val base = entries(step, recent = true)
         val screen = recentScreen(step)
         val before = screen.rows()
@@ -148,9 +148,9 @@ abstract class PassSupport : MonitoringSupport() {
         fun sample() { most = maxOf(most, newRows(before, screen.rows()).size) }
         val entered = awaitPerson(step, label, instruction, ::sample)
         watchUntil(entered + PASS_LIMIT + CLOCK_SKEW) { sample(); most > 0 }
-        view.waitUntil(REPEAT_WINDOW) { sample(); most > 0 }
-        assertEquals(0, most, "Bước $step: số dòng mới khi người ở ngoài vùng")
-        assertEquals(0, arrivals(base, entries(step, recent = true)).size, "Bước $step: số lượt mới trên API khi người ở ngoài vùng")
+        view.waitUntil(quietMs) { sample(); most > 0 }
+        assertEquals(0, most, "Bước $step: số dòng mới, không được có lượt nào")
+        assertEquals(0, arrivals(base, entries(step, recent = true)).size, "Bước $step: số lượt mới trên API, không được có lượt nào")
     }
 
     /** Lượt của người đã đăng ký; hạn 5 giây không kết luận được thì Blocked ngay. */

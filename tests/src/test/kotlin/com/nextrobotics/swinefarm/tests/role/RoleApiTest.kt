@@ -104,42 +104,46 @@ class RoleApiTest : RoleTestSupport() {
     @Tag("TCROLE_013") @Tag("SecurityPermissionCase")
     @DisplayName("TCROLE_013 Operator đọc được event, camera qua API; tài khoản, nhóm quyền trả 403; không token trả 401")
     fun TCROLE_013() {
-        requireDefaultPermissions()
-        val operator = tokenOf(Role.OPERATOR)
         independently(
             {
-                val events = EventApiClient(operator).use { it.list(50) }
-                assertEquals(200, events.status, "Bước 1: GET /api/events")
-                assertNotNull(EventResponseSpec.list(events), "Bước 1: body có items, total, limit, offset")
-            },
-            {
-                val result = EventApiClient(operator).use { it.summary() }
-                assertEquals(200, result.status, "Bước 2: GET /api/events/summary")
+                // Lấy token một lần cho cả năm bước. Thiếu tài khoản thì chỉ các bước này Blocked.
+                val operator = tokenOf(Role.OPERATOR)
                 independently(
-                    { assertNotNull(EventResponseSpec.integers(result, devList(SUMMARY_FIELDS, 2, BOXES)), "Bước 2: body có số nguyên của $BOXES box đầu") },
                     {
-                        val rate = EventResponseSpec.event(result)?.get(RATE_FIELD)
-                        assertNotNull(rate, "Bước 2: body có tỷ lệ False Positive")
-                        if (rate.isJsonNull) blocked(2, "tỷ lệ False Positive đang null vì hôm nay chưa có event nào được đóng, chạy lại sau khi có")
-                        assertNotNull(EventResponseSpec.falsePositiveRate(result), "Bước 2: tỷ lệ False Positive là số")
+                        val events = EventApiClient(operator).use { it.list(50) }
+                        assertEquals(200, events.status, "Bước 1: GET /api/events")
+                        assertNotNull(EventResponseSpec.list(events), "Bước 1: body có items, total, limit, offset")
+                    },
+                    {
+                        val result = EventApiClient(operator).use { it.summary() }
+                        assertEquals(200, result.status, "Bước 2: GET /api/events/summary")
+                        independently(
+                            { assertNotNull(EventResponseSpec.integers(result, devList(SUMMARY_FIELDS, 2, BOXES)), "Bước 2: body có số nguyên của $BOXES box đầu") },
+                            {
+                                val rate = EventResponseSpec.event(result)?.get(RATE_FIELD)
+                                assertNotNull(rate, "Bước 2: body có tỷ lệ False Positive")
+                                if (rate.isJsonNull) blocked(2, "tỷ lệ False Positive đang null vì hôm nay chưa có event nào được đóng, chạy lại sau khi có")
+                                assertNotNull(EventResponseSpec.falsePositiveRate(result), "Bước 2: tỷ lệ False Positive là số")
+                            },
+                        )
+                    },
+                    {
+                        val result = CameraApiClient(operator).use { it.list() }
+                        assertEquals(200, result.status, "Bước 3: GET /api/cameras")
+                        assertTrue(CameraListSpec.managementCameras(result).isNotEmpty(), "Bước 3: có danh sách camera")
+                        assertFalse(CameraListSpec.exposesPassword(result), "Bước 3: response không có trường password")
+                    },
+                    {
+                        val result = UserApiClient(operator).use { it.list() }
+                        assertDenied(result, 4, "Operator đọc danh sách tài khoản")
+                        assertTrue(ResponseSpec.items(result.json).isEmpty(), "Bước 4: response không có danh sách tài khoản")
+                    },
+                    {
+                        val result = UserApiClient(operator).use { it.permissionGroups() }
+                        assertDenied(result, 5, "Operator đọc nhóm quyền")
+                        assertTrue(ResponseSpec.items(result.json).isEmpty(), "Bước 5: response không có danh sách nhóm quyền")
                     },
                 )
-            },
-            {
-                val result = CameraApiClient(operator).use { it.list() }
-                assertEquals(200, result.status, "Bước 3: GET /api/cameras")
-                assertTrue(CameraListSpec.managementCameras(result).isNotEmpty(), "Bước 3: có danh sách camera")
-                assertFalse(CameraListSpec.exposesPassword(result), "Bước 3: response không có trường password")
-            },
-            {
-                val result = UserApiClient(operator).use { it.list() }
-                assertDenied(result, 4, "Operator đọc danh sách tài khoản")
-                assertTrue(ResponseSpec.items(result.json).isEmpty(), "Bước 4: response không có danh sách tài khoản")
-            },
-            {
-                val result = UserApiClient(operator).use { it.permissionGroups() }
-                assertDenied(result, 5, "Operator đọc nhóm quyền")
-                assertTrue(ResponseSpec.items(result.json).isEmpty(), "Bước 5: response không có danh sách nhóm quyền")
             },
             { assertEquals(401, CameraApiClient(null).use { it.list() }.status, "Bước 6: GET /api/cameras không có token") },
         )

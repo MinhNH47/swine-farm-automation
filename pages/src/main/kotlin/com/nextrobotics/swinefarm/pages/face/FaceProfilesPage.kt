@@ -2,8 +2,10 @@ package com.nextrobotics.swinefarm.pages.face
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.ControlState
 import com.nextrobotics.swinefarm.pages.common.FieldError
@@ -33,12 +35,13 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     // ── Thanh công cụ ─────────────────────────────────────────────────────────
 
+    /** Chữ tìm có thể là tên người thật. */
+    fun searchFor(text: String) = withoutValue("ô tìm hồ sơ") { search(text) }
+
     fun searchHasIcon(): Boolean = hasSearchIcon(search())
 
-    /** Ô tìm rộng hơn dropdown và nút cùng hàng. */
-    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter(), exportButton())
-
-    fun exportHasDownloadIcon(): Boolean = exportButton().locator("svg.lucide-download").isVisible
+    /** Ô tìm rộng hơn dropdown cùng hàng. */
+    fun searchIsWidest(): Boolean = isWidest(search(), statusFilter())
 
     /** Số dropdown phía trên bảng. */
     fun filterCount(): Int = content().locator("select:visible").count()
@@ -50,10 +53,6 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
     fun selectStatus(label: String) {
         statusFilter().selectOption(SelectOption().setLabel(label))
     }
-
-    /** Bấm nút [name] trong hộp báo số hồ sơ sẽ xuất. */
-    fun confirmExport(name: String, timeoutMs: Number): List<DownloadedFile> =
-        collectDownloads(timeoutMs) { press(dialog().button(exactly(name))) }
 
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
@@ -71,12 +70,40 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun style(profile: Profile, column: Column): CellStyle? = cellStyle(cell(profile, column.ordinal).getByText(Pattern.compile("\\S")).last())
 
-    fun editIcon(profile: Profile): ControlState? = stateOf(editButton(profile))
+    /** Ô ảnh có ảnh đã tải được, không phải khung trống hay ảnh hỏng. */
+    fun hasFaceImage(profile: Profile): Boolean = cell(profile, Column.FACE_IMAGE.ordinal).locator("img:visible").all()
+        .any { it.evaluate("e => e.complete && e.naturalWidth > 0") == true }
+
+    fun editIcon(profile: Profile): ControlState? = stateOf(editButton(cell(profile, actionsColumn)))
 
     fun editIconColor(profile: Profile): CssColor.Rgba? =
-        editButton(profile).locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
+        editButton(cell(profile, actionsColumn)).locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
-    fun pressEdit(profile: Profile) = press(editButton(profile))
+    fun pressEdit(profile: Profile) = onOwnRow(profile, "icon bút") { press(editButton(it)) }
+
+    /** Bấm nút có chữ hoặc gợi ý [name] trong cột thao tác; false khi không có đúng nút đó. */
+    fun pressAction(profile: Profile, name: String): Boolean = onOwnRow(profile, "nút $name") {
+        val button = it.button(exactly(name))
+        (button.count() == 1).also { single -> if (single) button.click() }
+    }
+
+    /**
+     * Bấm trong cột thao tác của dòng còn ghi đúng User ID và Full Name của [profile]: bảng tải lại giữa lúc tìm và lúc bấm thì không bấm
+     * sang hồ sơ khác. Lỗi Playwright mang theo tên đang tìm nên thay bằng câu chỉ nêu [what].
+     */
+    private fun <T> onOwnRow(profile: Profile, what: String, press: (Locator) -> T): T {
+        fun holds(column: Column, text: Pattern) = Locator.FilterOptions()
+            .setHas(page.locator("td:nth-child(${column.ordinal + 1})", Page.LocatorOptions().setHasText(text)))
+        // Bộ lọc so chữ gốc trong DOM, có thể khác chữ đang hiện về khoảng trắng, chữ hoa.
+        val name = profile.text(Column.FULL_NAME).split(' ').joinToString("\\s*") { TextMatch.escape(it) }
+        val row = rowLocators().filter(holds(Column.USER_ID, word(profile.text(Column.USER_ID))))
+            .filter(holds(Column.FULL_NAME, Pattern.compile(name, Pattern.CASE_INSENSITIVE)))
+        return try {
+            press(row.locator("td").nth(actionsColumn))
+        } catch (_: PlaywrightException) {
+            throw IllegalStateException("Không bấm được $what của hồ sơ đang chọn")
+        }
+    }
 
     /** Chữ gợi ý hiện khi di chuột lên từng nút trong cột thao tác. */
     fun actionHints(profile: Profile): List<String> = cell(profile, actionsColumn).locator("button:visible, a:visible").all().map { button ->
@@ -107,7 +134,7 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     fun editIsLocked(field: EditField): Boolean = !editControl(field).isEditable
 
-    fun typeEdit(field: EditField, value: String) {
+    fun typeEdit(field: EditField, value: String) = withoutValue("ô ${field.name}") {
         if (field == EditField.VALID_FROM || field == EditField.VALID_TO) typeDate(editControl(field), value) else typeInto(editControl(field), value)
     }
 
@@ -121,14 +148,12 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
         photoSelect().selectOption(SelectOption().setLabel(label))
     }
 
-    fun clippedEditTexts(): List<String> = clippedTexts(dialog())
-
     // ── Locator ───────────────────────────────────────────────────────────────
 
     private fun statusFilter(): Locator = content().locator("select:visible").filter(Locator.FilterOptions().setHasText(ALL_STATUS)).first()
 
-    private fun editButton(profile: Profile): Locator =
-        cell(profile, actionsColumn).locator("button:visible").filter(having("svg[class*='lucide-pen'], svg.lucide-square-pen")).first()
+    private fun editButton(actions: Locator): Locator =
+        actions.locator("button:visible").filter(having("svg[class*='lucide-pen'], svg.lucide-square-pen")).first()
 
     private fun footer(): Locator = content().getByText(COUNT).filter(visible()).last()
 

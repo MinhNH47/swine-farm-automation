@@ -5,6 +5,7 @@ import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.PAGE_SIZE
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Eye
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -23,24 +24,18 @@ class LogPagingTest : LogSupport() {
         openLog()
         independently(
             {
-                whileSteady(1) { _, _ -> assertThreePages() }
-                assertEvidenceKeepsPage(4)
+                whileSteady(1) { boxes, _ -> assertThreePages(boxes) }
+                whileRowsSteady(4) { assertEvidenceKeepsPage(4) }
             },
-            {
-                whileSteady(5) { _, _ ->
-                    val total = logTotal(5)
-                    if (total <= MANY) blocked(5, "cần nhật ký có hơn $MANY lượt, đang có $total")
-                    assertEquals(total, table.badge(), "Bước 5: badge bằng tổng số lượt của API")
-                }
-            },
+            { whileSteady(5) { boxes, _ -> assertBadge(boxes, 5) } },
+            ::finishWithBlockers,
         )
     }
 
     /** Dừng ở trang 3. Hai trang đầu là đúng 100 lượt mới nhất của API nên trang 3 bắt đầu sau lượt thứ 100. */
-    private fun assertThreePages() {
-        val badge = table.badge() ?: 0
-        if (badge <= MANY && logTotal(1) <= MANY) blocked(1, "cần nhật ký có hơn $MANY lượt")
-        assertTrue(badge > MANY, "Bước 1: badge $badge lớn hơn $MANY")
+    private fun assertThreePages(boxes: List<Int>) {
+        val total = assertBadge(boxes, 1)
+        if (total <= MANY) blocked(1, "cần nhật ký có hơn $MANY lượt, đang có $total")
         val pages = walk().pages().onEach { page ->
             assertTrue(page.size <= PAGE_SIZE, "Bước 2: mỗi trang tối đa $PAGE_SIZE dòng, đang có ${page.size}")
             PageMove.entries.forEach { assertTrue(table.pageButton(it) != null, "Bước 2: có nút trang $it") }
@@ -56,7 +51,7 @@ class LogPagingTest : LogSupport() {
     private fun assertEvidenceKeepsPage(step: Int) {
         val page = table.passes()
         val total = table.badge()
-        val row = page.firstOrNull(table::hasPhoto) ?: blocked(step, "cần lượt có ảnh bằng chứng ở trang 3")
+        val row = page.getOrNull(table.eyes().indexOf(Eye.OPEN)) ?: blocked(step, "cần lượt có ảnh bằng chứng ở trang 3")
         assertTrue(table.openEvidence(row) && table.waitForEvidenceContent(), "Bước $step: ảnh bằng chứng mở được")
         assertTrue(table.closeEvidence(), "Bước $step: X đóng hộp")
         assertTableKept(page, total, step)
@@ -83,7 +78,7 @@ class LogPagingTest : LogSupport() {
         if (ofDay.none { entry -> entry.person.any { it.code > ASCII } }) block("Bước $step cần lượt của người có tên tiếng Việt có dấu trong ngày")
         if (badge == ofDay.size) return
         assertEquals(logTotal(step), badge, "Bước $step: badge bằng số lượt trong ngày (${ofDay.size}) hoặc tổng số lượt")
-        block("Bước $step cần chốt phạm vi badge: web ghi tổng số lượt của mọi ngày, TC ghi số lượt trong ngày")
+        block("Bước $step chờ chốt Q134 về phạm vi badge: web ghi tổng số lượt của mọi ngày, TC ghi số lượt trong ngày")
     }
 
     private fun entriesOf(day: LocalDate, step: Int) = entries(step, filters = dayFilter(day, step)).also { rows ->
@@ -93,7 +88,7 @@ class LogPagingTest : LogSupport() {
     private fun assertEveryPage(day: LocalDate) {
         val badge = table.badge()
         val pages = walk().pages().toList()
-        if (pages.sumOf(List<Row>::size) < (badge ?: 0) && table.pageButton(PageMove.NEXT)?.enabled == true && pages.size >= MonitoringLogWalk.MAX_PAGES) {
+        if (pages.size >= MonitoringLogWalk.MAX_PAGES && pages.sumOf(List<Row>::size) < (badge ?: 0)) {
             blocked(2, "nhật ký dài hơn ${pages.size} trang, chưa đọc hết")
         }
         assertEquals(emptyList<Int>(), pages.map(List<Row>::size).filter { it > PAGE_SIZE }, "Bước 2: trang có quá $PAGE_SIZE dòng")

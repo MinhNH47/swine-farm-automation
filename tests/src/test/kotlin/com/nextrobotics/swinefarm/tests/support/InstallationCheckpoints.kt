@@ -38,9 +38,10 @@ internal class InstallationCheckpoints(root: Path, testId: String) {
         }
     }
 
-    fun confirmation(request: Request): Instant? = request.confirmed.takeIf(Files::isRegularFile)?.let {
+    /** Giờ trong tệp xác nhận. [toLocal] đổi giờ đó sang đồng hồ máy test khi người thao tác ghi theo đồng hồ máy khác. */
+    fun confirmation(request: Request, toLocal: (Instant) -> Instant = { it }): Instant? = request.confirmed.takeIf(Files::isRegularFile)?.let {
         try {
-            TimeText.parseInstant(Files.readString(it).trim())?.takeUnless { time ->
+            TimeText.parseInstant(Files.readString(it).trim())?.let(toLocal)?.takeUnless { time ->
                 time.isBefore(request.issued.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)) || time.isAfter(Instant.now())
             }
         } catch (_: java.io.IOException) {

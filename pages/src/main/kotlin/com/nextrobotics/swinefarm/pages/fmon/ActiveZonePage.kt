@@ -2,11 +2,16 @@ package com.nextrobotics.swinefarm.pages.fmon
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Request
 import com.microsoft.playwright.options.KeyboardModifier
 import com.microsoft.playwright.options.MouseButton
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.face.DrawnZone
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
+import com.nextrobotics.swinefarm.pages.face.drawnZone
+import java.util.function.Consumer
 
 /** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]: "Active zone" của Face Monitoring, "Work zone" của PPE. */
 class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null) : PanelPage(tab) {
@@ -18,7 +23,37 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
     private fun polygon() = modal().locator("polygon:visible").first()
     fun count() = vertices().count()
     fun shape() = polygon().takeIf { it.isVisible }?.getAttribute("points")
+    fun drawnZone(): DrawnZone? = polygon().takeIf { it.isVisible }?.drawnZone()
     fun reload(path: String) = sentRequest(path) { click(NEW) }
+
+    /**
+     * Mở hộp bằng [open] rồi chờ các request đọc vùng [path] gửi từ lúc đó trả xong; false khi hết [timeoutMs] còn request chưa trả.
+     * Vùng đang lưu về sau ảnh sẽ ghi đè các đỉnh vừa vẽ. Hộp không gửi request nào thì vùng đã có sẵn trên trang.
+     */
+    fun openedBy(path: String, timeoutMs: Number, open: () -> Unit): Boolean {
+        val waiting = mutableSetOf<Request>()
+        var sent = false
+        val started = Consumer<Request> {
+            if (it.method() == "GET" && NetworkRecorder.pathOf(it.url()) == path) {
+                sent = true
+                waiting += it
+            }
+        }
+        val ended = Consumer<Request> { waiting -= it }
+        page.onRequest(started)
+        page.onRequestFinished(ended)
+        page.onRequestFailed(ended)
+        try {
+            open()
+            waitUntil(READ_WINDOW) { sent }
+            return waitUntil(timeoutMs) { waiting.isEmpty() }
+        } finally {
+            page.offRequest(started)
+            page.offRequestFinished(ended)
+            page.offRequestFailed(ended)
+        }
+    }
+
     fun centered() = modal().locator("img:visible").first().locator("xpath=ancestor::*[.//button][1]").evaluate(
         """e=>{let b=e.getBoundingClientRect();return Math.abs(b.x+b.width/2-innerWidth/2)<8 &&
         Math.abs(b.y+b.height/2-innerHeight/2)<8}"""
@@ -60,12 +95,22 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
     fun opacity() = polygon().evaluate("e=>+getComputedStyle(e).fillOpacity") as Number
     fun vertexColors() = vertices().all().map { colorOf(it, "fill") }
     fun background() = effectiveBackground(modal().locator("img:visible").first())
-    fun point(x: Double, y: Double) = photo.imageBox()?.let { Point(it.x + it.w * x, it.y + it.h * y) }
 
-    /** Các đỉnh theo tỉ lệ 0–1 của phần ảnh thực, cùng hệ với [point]; null khi ảnh chưa đo được. */
+    /** Chỗ bấm để thêm đỉnh ở ([x], [y]) theo tỉ lệ ảnh. Đỉnh ở mép thì lùi vào trong ảnh [EDGE] px: bấm đúng mép phải, mép dưới là ra ngoài ảnh. */
+    fun point(x: Double, y: Double) = photo.imageBox()?.let {
+        Point((it.x + it.w * x).coerceIn(it.x + EDGE, it.corner.x - EDGE), (it.y + it.h * y).coerceIn(it.y + EDGE, it.corner.y - EDGE))
+    }
+
+    /** Các đỉnh theo tỉ lệ 0–1 của phần ảnh thực, cùng hệ với [point], đọc trong một lệnh; null khi ảnh chưa đo được. */
     fun corners(): List<Point>? {
         val image = photo.imageBox() ?: return null
-        return (0 until count()).map(::center).map { Point((it.x - image.x) / image.w, (it.y - image.y) / image.h) }
+        val centers = vertices().evaluateAll(
+            "dots => dots.map(dot => { const b = dot.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })",
+        ) as List<*>
+        return centers.map { center ->
+            val (x, y) = (center as List<*>).map { (it as Number).toDouble() }
+            Point((x - image.x) / image.w, (y - image.y) / image.h)
+        }
     }
 
     fun add(point: Point) = page.mouse().click(point.x, point.y)
@@ -82,5 +127,9 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
         const val UNDO = "Undo point"
         const val NEW = "New frame"
         const val CLOSE = "Close"
+
+        /** Thời gian hộp gửi request đọc vùng sau khi mở. */
+        private const val READ_WINDOW = 1_500L
+        private const val EDGE = 1.0
     }
 }

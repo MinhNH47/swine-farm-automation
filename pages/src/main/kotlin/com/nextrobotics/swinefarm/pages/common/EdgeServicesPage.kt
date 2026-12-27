@@ -2,14 +2,12 @@ package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
-import com.microsoft.playwright.options.BoundingBox
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
-class EdgeServicesPage : BasePage() {
+class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
     data class Row(
         val identity: List<String>,
         val status: String,
@@ -19,15 +17,12 @@ class EdgeServicesPage : BasePage() {
         val ram: String,
     )
 
-    fun openServices() = EdgeDevicesPage().select(EdgeDevicesPage.Tab.SERVICES)
+    fun openServices() = onSameTab(::EdgeDevicesPage).select(EdgeDevicesPage.Tab.SERVICES)
 
     fun hasRunningService(service: String): Boolean =
         row(service).getByText(RUNNING, Locator.GetByTextOptions().setExact(true)).isVisible
 
-    fun openRestartConfirmation(service: String, touch: Boolean = false) {
-        val control = serviceAction(service, RESTART_LABEL)
-        if (touch) control.tap() else control.click()
-    }
+    fun openRestartConfirmation(service: String) = serviceAction(service, RESTART_LABEL).click()
 
     fun servicesTitle(): String = page.getByText(DOCKER_SERVICES).allInnerTexts().singleOrNull().orEmpty()
     fun servicesSummary(): String = page.getByText(RUNNING_SUMMARY).allInnerTexts().singleOrNull().orEmpty()
@@ -46,19 +41,26 @@ class EdgeServicesPage : BasePage() {
     fun groupIconsVisible(): Boolean = table().locator("tbody th[colspan]").all().all { it.locator("svg").isVisible }
     fun rowCount(): Int = rows().count()
     fun rowData(service: String): Row = readRow(row(service))
+
+    /** Dòng [service] ngay lúc gọi; null khi bảng không có dòng đó. Dùng trong vòng chờ, vì [rowData] chờ tới khi có dòng. */
+    fun rowOrNull(service: String): Row? = row(service)
+        .evaluateAll("rows => rows.map(row => [...row.querySelectorAll('td')].map(cell => cell.innerText))")
+        .let { it as List<*> }.singleOrNull()?.let { cells -> rowOf((cells as List<*>).map(Any?::toString)) }
     fun identityIsMonospaced(service: String): Boolean = usesMonospace(row(service).locator("td p.font-mono"))
     fun identityColor(service: String): CssColor.Rgba = colorOf(row(service).locator("td p.font-mono"), "color")
     private fun statusBadge(service: String) = row(service).locator("td").nth(1).locator(":scope > span")
     fun statusBorder(service: String): CssColor.Rgba = colorOf(statusBadge(service), "border-top-color")
-    fun stoppedDotIsRed(service: String): Boolean = statusBadge(service).locator("span:visible, i:visible")
-        .all().any { colorOf(it, "background-color").isRed }
+    fun stoppedDotIsRed(service: String): Boolean = dotColors(service).any { it.isRed }
+
+    /** Màu nền các phần tử con đang hiện của nhãn trạng thái, gồm chấm tròn trước chữ. */
+    fun dotColors(service: String): List<CssColor.Rgba> = statusBadge(service).locator("span:visible, i:visible")
+        .all().map { colorOf(it, "background-color") }
 
     fun spinnerRunning(service: String): Boolean = statusBadge(service).evaluate(
         """e => [...e.querySelectorAll('svg, [class*="spin"]')].some(icon =>
             icon.getBoundingClientRect().width > 0 && icon.getAnimations().some(a => a.playState === 'running'))"""
     ) == true
 
-    fun logsEnabled(service: String): Boolean = serviceAction(service, LOGS_LABEL).isEnabled
     fun restartDimmed(service: String): Boolean = serviceAction(service, RESTART_LABEL)
         .evaluate("e => Number(getComputedStyle(e).opacity) < 1") == true
 
@@ -70,66 +72,23 @@ class EdgeServicesPage : BasePage() {
     private fun startButton(service: String, label: String) = row(service).getByRole(
         AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true),
     )
+    fun startVisible(service: String, label: String): Boolean = startButton(service, label).isVisible
     fun startColor(service: String, label: String): CssColor.Rgba = colorOf(startButton(service, label), "color")
     fun clickStart(service: String, label: String) = startButton(service, label).click()
 
     fun restartVisible(service: String): Boolean = serviceAction(service, RESTART_LABEL).isVisible
     fun restartEnabled(service: String): Boolean = serviceAction(service, RESTART_LABEL).isEnabled
-    fun logsVisible(service: String): Boolean = serviceAction(service, LOGS_LABEL).isVisible
-    fun openLogs(service: String, touch: Boolean = false) {
-        val control = serviceAction(service, LOGS_LABEL)
-        if (touch) control.tap() else control.click()
-    }
 
-    fun drawerVisible(): Boolean = drawer().isVisible
-    fun waitForLogContent(): Boolean = waitUntil(10_000) { drawerVisible() && logLines().isNotEmpty() }
-    fun logsTitle(): String = drawer().getByRole(AriaRole.HEADING).innerText().trim()
-    fun logHintVisible(): Boolean = drawer().getByText(MASKING_NOTICE, Locator.GetByTextOptions().setExact(true)).isVisible
-    fun logSubtitle(container: String): Boolean =
-        drawer().getByText("$container · Latest 200 lines", Locator.GetByTextOptions().setExact(true)).isVisible
-    fun logsMonospaced(): Boolean = usesMonospace(logRegion())
-    fun drawerAnchoredRight(): Boolean = drawer().evaluate("""e => {
-        const b = e.getBoundingClientRect(), s = getComputedStyle(e);
-        return s.position === 'fixed' && Math.abs(b.right - innerWidth) <= 2 && b.height >= innerHeight - 2;
-    }""") == true
-    fun drawerSlidesFromRight(): Boolean = drawer().evaluate("e => e.className.includes('slide-in-from-right')") == true
-    fun drawerBox(): BoundingBox? = boxOf(drawer())
-
-    // Read individual rendered rows. A timestamp inside a message belongs to that row.
-    fun logLines(): List<String> {
-        val region = logRegion()
-        if (!region.isVisible) return emptyList()
-        val rows = region.locator(":scope > div, :scope > li")
-        if (rows.count() > 0) return rows.allInnerTexts().map(String::trim)
-        return region.innerText().trimEnd('\r', '\n').takeIf(String::isNotEmpty)?.lines().orEmpty()
-    }
-
-    fun scrollLogToBottom(): Boolean = logRegion().evaluate("""e => {
-        for (let n = e; n && n.getAttribute('role') !== 'dialog'; n = n.parentElement) {
-            if (n.scrollHeight > n.clientHeight && ['auto','scroll'].includes(getComputedStyle(n).overflowY)) {
-                n.scrollTop = n.scrollHeight;
-                return Math.abs(n.scrollHeight - n.scrollTop - n.clientHeight) <= 1;
-            }
-        }
-        return true;
-    }""") == true
-    fun downloadVisible(): Boolean = downloadButton().isVisible
-    fun logRefreshVisible(): Boolean = logRefreshButton().isVisible
-    fun refreshLogs() = logRefreshButton().click()
-    fun closeVisible(): Boolean = closeButton().isVisible
-    fun closeLogs(touch: Boolean = false) {
-        if (touch) closeButton().tap() else closeButton().click()
-    }
-
-    fun inspectLogDownload(inspect: (Int, Boolean, String) -> Unit) {
-        // Lỗi gốc của Playwright có thể kèm đường dẫn hoặc nội dung nên không đưa vào báo cáo (PB-051).
-        val files = try {
-            collectDownloads { downloadButton().click() }
-        } catch (_: PlaywrightException) {
-            error("Không đọc được tệp nhật ký")
-        }
-        val file = files.firstOrNull() ?: error("Không nhận được tệp nhật ký")
-        inspect(files.size, file.name.endsWith(".log", ignoreCase = true), file.text())
+    /**
+     * Bấm chuột vào mọi nút, icon ở dòng [service], kể cả nút đang mờ; true khi hộp xác nhận mở ra.
+     * Dùng cho tài khoản chỉ được xem: icon có thể bị ẩn, bị khóa hoặc chỉ mờ đi mà vẫn bấm được.
+     */
+    fun rowActionOpensConfirmation(service: String): Boolean = row(service).locator("button, a, [role=button], svg").all().any { control ->
+        // Tọa độ chuột tính theo vùng đang nhìn thấy, nên đưa nút vào giữa màn hình trước khi bấm
+        control.evaluate("e => e.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})")
+        val box = boxOf(control) ?: return@any false
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2)
+        appears(confirmation(), CONFIRMATION_WAIT)
     }
 
     fun dialogWarningColors(text: String): Triple<CssColor.Rgba, CssColor.Rgba, CssColor.Rgba> {
@@ -142,24 +101,15 @@ class EdgeServicesPage : BasePage() {
     fun hasCloseIconInConfirmation(): Boolean = confirmation()
         .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^(X|Close|Đóng)$"))).isVisible
     fun confirmationInputVisible(): Boolean = confirmationInput().isVisible
-    fun confirmationInputBox(): BoundingBox? = boxOf(confirmationInput())
-    fun confirmationBox(): BoundingBox? = boxOf(confirmation())
-
-    fun scrollTableToActions(): Boolean =
-        EdgeDevicesPage.scrollHorizontally(table())
-    fun actionsInViewport(): Boolean = table().locator("thead th").last().evaluate("""e => {
-        const b = e.getBoundingClientRect();
-        return b.left >= -1 && b.right <= innerWidth + 1;
-    }""") == true
 
     private fun usesMonospace(locator: Locator): Boolean =
         locator.evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')") == true
 
-    private fun readRow(row: Locator): Row {
-        val cells = row.locator("td")
-        fun lines(index: Int): List<String> = cells.nth(index).innerText().lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-        return Row(lines(0), cells.nth(1).innerText().trim(), lines(2), cells.nth(3).innerText().trim(),
-            cells.nth(4).innerText().trim(), cells.nth(5).innerText().trim())
+    private fun readRow(row: Locator): Row = rowOf(List(ROW_CELLS) { row.locator("td").nth(it).innerText() })
+
+    private fun rowOf(cells: List<String>): Row {
+        fun lines(index: Int): List<String> = cells[index].lines().map(String::trim).filter(String::isNotEmpty)
+        return Row(lines(0), cells[1].trim(), lines(2), cells[3].trim(), cells[4].trim(), cells[5].trim())
     }
 
     private fun table(): Locator = page.locator("table:has(tbody th[colspan])")
@@ -170,26 +120,19 @@ class EdgeServicesPage : BasePage() {
         row(service).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(action))
     private fun confirmation(): Locator = page.getByRole(AriaRole.ALERTDIALOG).or(page.getByRole(AriaRole.DIALOG)).filter(Locator.FilterOptions().setVisible(true))
     private fun confirmationInput(): Locator = confirmation().getByRole(AriaRole.TEXTBOX)
-    private fun drawer(): Locator = page.getByRole(AriaRole.DIALOG, Page.GetByRoleOptions().setName(LOG_TITLE))
-    private fun logRegion(): Locator = drawer().locator("div.overflow-auto.font-mono")
-    private fun downloadButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD))
-    private fun logRefreshButton(): Locator = drawer().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(REFRESH).setExact(true))
-    private fun closeButton(): Locator = drawer().locator("button").filter(Locator.FilterOptions().setHasText(CLOSE))
 
     companion object {
         const val MENU_VI = "Thiết bị Edge"
         const val RESTART = "Khởi động lại"
         private const val RUNNING = "Đang chạy"
+        private const val CONFIRMATION_WAIT = 2_000L
+
+        /** Số ô có dữ liệu của một dòng, không tính ô chứa các nút. */
+        private const val ROW_CELLS = 6
         private const val AUTO_REFRESH = "Auto-refreshes every 10 seconds"
-        private const val MASKING_NOTICE = "Camera credentials are masked by the server."
-        private const val REFRESH = "Refresh"
         private val DOCKER_SERVICES = Pattern.compile("^Docker services$", Pattern.CASE_INSENSITIVE)
         private val RUNNING_SUMMARY = Pattern.compile("^\\d+ running(?:\\s|$)")
         private val WHITESPACE = Regex("\\s+")
         private val RESTART_LABEL = Pattern.compile("^(Restart|Khởi động lại)(\\s|$)")
-        private val LOGS_LABEL = Pattern.compile("^(View logs|Xem nhật ký)(\\s|$)")
-        private val LOG_TITLE = Pattern.compile("^Logs · ")
-        private val DOWNLOAD = Pattern.compile("^Download \\(\\.log\\)$")
-        private val CLOSE = Pattern.compile("^Close$")
     }
 }

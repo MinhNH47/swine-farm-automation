@@ -13,7 +13,8 @@ import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage.PipelineTarg
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.Step
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
-import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
+import com.nextrobotics.swinefarm.tests.support.CAMERA_OFFLINE_LIMIT
+import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.util.concurrent.TimeUnit
 
 @Tag("TCCAM")
 class CameraLifecycleTest : CameraFlowSupport() {
@@ -58,108 +60,50 @@ class CameraLifecycleTest : CameraFlowSupport() {
         val document = management.documentIdentity()
         val otherRows = visiblePipelineRowsExcept(stoppedId)
         val stoppedText = requireConfig("SF_CAM_EN_STOPPED")
-        AutoCloseable {
-            val current = records(7)
-            if (current.state(stoppedId, stoppedService) == RUNNING) {
-                command(management, stoppedTarget, PipelineAction.STOP, 10_000, RUNNING_LABEL, stoppedText, 7)
-            }
-            if (current.state(runningId, runningService) == STOPPED) {
-                command(management, runningTarget, PipelineAction.START, 30_000, stoppedText, RUNNING_LABEL, 7)
-            }
-            val restored = records(7)
-            assertAll(
-                { assertEquals(STOPPED, restored.state(stoppedId, stoppedService), "Bước 7: service dừng về trạng thái đầu") },
-                { assertEquals(RUNNING, restored.state(runningId, runningService), "Bước 7: service chạy về trạng thái đầu") },
-            )
-        }.use {
-            command(management, stoppedTarget, PipelineAction.START, 30_000, stoppedText, RUNNING_LABEL, 2)
-            assertAll(
-                { assertEquals(document, management.documentIdentity(), "Bước 1: trang giữ nguyên document") },
-                { assertTrue(visiblePipelineRowsExcept(stoppedId) == otherRows, "Bước 1: các dòng khác giữ trạng thái") },
-            )
-            val afterStart = records(3)
-            assertAll(
-                { assertEquals(RUNNING, afterStart.state(stoppedId, stoppedService), "Bước 3: API xác nhận đúng service đã chạy") },
-                { assertTrue(baseline.otherStates(stoppedId, stoppedService) == afterStart.otherStates(stoppedId, stoppedService),
-                    "Bước 3: trạng thái của các service khác không thay đổi") },
-            )
-            command(management, stoppedTarget, PipelineAction.STOP, 10_000, RUNNING_LABEL, stoppedText, 4)
-            val markerBeforeRestart = byId(runningId, 5).pipelineMarker(runningService, markerField)
-            assertNotNull(markerBeforeRestart, "Bước 5: chỉ dấu vòng đời ngay trước khi restart")
-            clearNetwork()
-            CameraApiClient(browserToken(), origin).use { client ->
-                val initiated = System.nanoTime()
-                management.actOnService(runningTarget, RUNNING_LABEL, PipelineAction.RESTART)
-                assertTrue(observeWithin(management, initiated, 30_000) {
-                    val restartResponse = apiCalls().any { it.path == restartPath && it.method == "POST" && it.status in 200..299 }
-                    if (!restartResponse || !management.serviceHasStatus(runningTarget, RUNNING_LABEL)) return@observeWithin false
-                    val response = client.list()
-                    val runningCamera = CameraListSpec.managementCameras(response).singleOrNull { it.identity == runningId }
-                    val marker = runningCamera?.pipelineMarker(runningService, markerField)
-                    response.status == 200 && marker != null && marker != markerBeforeRestart &&
-                        runningCamera.pipelines?.singleOrNull { it.service == runningService }?.state == RUNNING
-                }, "Bước 6: POST đúng service, chỉ dấu vòng đời đổi và API/UI về Running trong 30 giây")
-            }
-            assertAll(
-                { assertEquals(document, management.documentIdentity(), "Bước 5: khởi động lại không tải trang") },
-                { assertTrue(management.serviceHasStatus(stoppedTarget, stoppedText), "Bước 6: service khác vẫn dừng") },
-            )
+        onTeardown("service dừng của ca") {
+            restorePipeline(management, stoppedTarget, STOPPED, stoppedText, 7, ::cameraList) { openCameraRow(stoppedId, 7) }
         }
-    }
-
-    @Test
-    @Tag("TCCAM_013") @Tag("E2ECase")
-    @DisplayName("TCCAM_013 Hủy và xác nhận xóa camera kiểm thử")
-    fun TCCAM_013() {
-        qaOrigin()
-        openManagement()
-        val fixture = addFixture()
-        val title = requireConfig("SF_CAM_EN_DELETE_TITLE")
-        val irreversible = requireConfig("SF_CAM_EN_DELETE_IRREVERSIBLE")
-        withOwnedCamera(fixture) {
-            createOwnedCamera(fixture)
-            val previous = values()
-            val firstCount = management.tableCount()
-            val state = management.rowStatus(fixture.id)?.label
-            assertNotNull(firstCount, "Bước 1: dòng đếm camera")
-            assertTrue(previous.size == 4 && previous.all { it != null } && state in setOf(ONLINE, OFFLINE),
-                "Bước 1: đọc đủ bốn box và trạng thái camera fixture")
-            val document = management.documentIdentity()
-            management.openDeleteById(fixture.id)
-            val dialog = ConfirmDialogPage(title)
-            val (cancel, remove) = management.actionPositions()
-            assertAll(
-                { assertEquals(title, management.dialogTitle(), "Bước 2: tiêu đề xác nhận") },
-                { assertTrue(dialog.coversPage() && dialog.isCentered(), "Bước 2: hộp giữa, nền phủ tối cả sidebar") },
-                {
-                    val message = management.deleteDialogMessage().orEmpty()
-                    assertTrue(message.contains(fixture.name + " (" + fixture.id + ")") && message.contains(irreversible),
-                        "Bước 2: cảnh báo chứa tên, mã và thông tin không thể hoàn tác")
-                },
-                { assertTrue(leftOf(cancel, remove) && dialog.cancelHasBorder(),
-                    "Bước 2: nút Hủy có viền bên trái nút xóa") },
-            )
-            dialog.clickBackdrop()
-            assertTrue(management.dialogOpen(), "Bước 3: bấm ngoài không đóng hộp")
-            management.cancelDelete()
-            assertTrue(management.waitUntil(5_000) { !management.dialogOpen() && management.hasCamera(fixture.id) && values() == previous },
-                "Bước 4: Hủy giữ camera và bốn box")
-            management.openDeleteById(fixture.id)
-            assertColor("#E7000B", management.deleteStyle().background, "Bước 5: nút Xóa nền đỏ")
-            val deleteStarted = System.nanoTime()
-            management.confirmDelete()
-            val expected = previous.mapIndexed { index, value ->
-                if (index == 0 || index == 1 && state == ONLINE || index == 2 && state == OFFLINE) value?.minus(1) else value
-            }
-            assertTrue(observeWithin(management, deleteStarted, 5_000) {
-                !management.hasCamera(fixture.id) && values() == expected &&
-                    management.tableCount()?.total == firstCount.total - 1
-            }, "Bước 6: camera biến mất, số box và dòng đếm cập nhật trong 5 giây")
-            assertAll(
-                { assertEquals(document, management.documentIdentity(), "Bước 6: không tải lại trang") },
-                { assertFalse(records(7).any { it.identity == fixture.id }, "Bước 7: API không còn camera đã xóa") },
-            )
+        onTeardown("service chạy của ca") {
+            restorePipeline(management, runningTarget, RUNNING, stoppedText, 7, ::cameraList) { openCameraRow(runningId, 7) }
         }
+        command(management, stoppedTarget, PipelineAction.START, 30_000, stoppedText, RUNNING_LABEL, 2)
+        assertAll(
+            { assertEquals(document, management.documentIdentity(), "Bước 1: trang giữ nguyên document") },
+            { assertTrue(visiblePipelineRowsExcept(stoppedId) == otherRows, "Bước 1: các dòng khác giữ trạng thái") },
+        )
+        val afterStart = records(3)
+        assertAll(
+            { assertEquals(RUNNING, afterStart.state(stoppedId, stoppedService), "Bước 3: API xác nhận đúng service đã chạy") },
+            { assertTrue(baseline.otherStates(stoppedId, stoppedService) == afterStart.otherStates(stoppedId, stoppedService),
+                "Bước 3: trạng thái của các service khác không thay đổi") },
+        )
+        command(management, stoppedTarget, PipelineAction.STOP, 10_000, RUNNING_LABEL, stoppedText, 4)
+        val markerBeforeRestart = byId(runningId, 5).pipelineMarker(runningService, markerField)
+        assertNotNull(markerBeforeRestart, "Bước 5: chỉ dấu vòng đời ngay trước khi restart")
+        clearNetwork()
+        CameraApiClient(browserToken(), origin).use { client ->
+            sending(stateOf(runningTarget), RUNNING, 30_000)
+            val initiated = System.nanoTime()
+            management.actOnService(runningTarget, RUNNING_LABEL, PipelineAction.RESTART)
+            assertTrue(observeWithin(management, initiated, 30_000) {
+                val restartResponse = apiCalls().any { it.path == restartPath && it.method == "POST" && it.status in 200..299 }
+                if (!restartResponse || !management.serviceHasStatus(runningTarget, RUNNING_LABEL)) return@observeWithin false
+                val response = client.list()
+                val runningCamera = CameraListSpec.managementCameras(response).singleOrNull { it.identity == runningId }
+                val marker = runningCamera?.pipelineMarker(runningService, markerField)
+                response.status == 200 && marker != null && marker != markerBeforeRestart &&
+                    runningCamera.pipelines?.singleOrNull { it.service == runningService }?.state == RUNNING
+            }, "Bước 6: POST đúng service, chỉ dấu vòng đời đổi và API/UI về Running trong 30 giây")
+        }
+        assertAll(
+            { assertEquals(document, management.documentIdentity(), "Bước 5: khởi động lại không tải trang") },
+            { assertTrue(management.serviceHasStatus(stoppedTarget, stoppedText), "Bước 6: service khác vẫn dừng") },
+        )
+        val restored = records(7)
+        assertAll(
+            { assertEquals(STOPPED, restored.state(stoppedId, stoppedService), "Bước 7: service dừng về trạng thái đầu") },
+            { assertEquals(RUNNING, restored.state(runningId, runningService), "Bước 7: service chạy về trạng thái đầu") },
+        )
     }
 
     @Test
@@ -168,86 +112,90 @@ class CameraLifecycleTest : CameraFlowSupport() {
     fun TCCAM_016() {
         val origin = qaOrigin()
         openManagement()
-        val fixture = addFixture()
         val stopPath = requireConfig("SF_CAM_STOP_SERVICE_PATH")
         val stoppedFixture = requireConfig("SF_CAM_STOPPED_ID")
         val stoppedLabel = requireConfig("SF_CAM_EN_STOPPED")
         val detailLabels = requireConfig("SF_CAM_DETAIL_LABELS_EN").split('|').map(String::trim)
-        withOwnedCamera(fixture) {
-            createOwnedCamera(fixture, setOf(PIG_COUNTING))
-            val serviceTarget = configuredRunning(fixture.id, 1)
-            val (operator, operatorLogin) = roleTab(Role.OPERATOR)
-            val controls = operator.onSameTab(::CameraWizardPage)
-            val stoppedRecord = records(1, operatorLogin).singleOrNull { it.identity == stoppedFixture }
-            val stoppedService = stoppedRecord?.pipelines?.firstOrNull { it.state == STOPPED }?.service
-            needFixture(stoppedRecord != null && stoppedService != null && operator.hasCamera(stoppedFixture),
-                "cần một dòng camera có service dừng để kiểm nút bật của Operator")
-            assertNotNull(stoppedRecord, "Bước 1: camera có service dừng")
-            assertNotNull(stoppedService, "Bước 1: tên service đã dừng")
-            val stoppedTarget = pipelineTarget(stoppedRecord, stoppedService, 1)
-            assertAll(
-                { assertTrue(operator.addVisible() && operator.actions(fixture.id).any { it.icon?.contains("settings") == true },
-                    "Bước 1: nút thêm và sửa hiện với Operator") },
-                { assertEquals(RUNNING_ACTIONS, operator.serviceActions(serviceTarget, RUNNING_LABEL), "Bước 1: nút dừng và restart hiện") },
-                { assertEquals(setOf(PipelineAction.START), operator.serviceActions(stoppedTarget, stoppedLabel), "Bước 1: nút bật hiện ở service dừng") },
+        val online = permissionCamera(11)
+        val (operator, operatorLogin) = roleTab(Role.OPERATOR)
+        val controls = operator.onSameTab(::CameraWizardPage)
+        val stoppedRecord = records(1, operatorLogin).singleOrNull { it.identity == stoppedFixture }
+        val stoppedService = stoppedRecord?.pipelines?.firstOrNull { it.state == STOPPED }?.service
+        needFixture(stoppedRecord != null && stoppedService != null && operator.hasCamera(stoppedFixture),
+            "cần một dòng camera có service dừng để kiểm nút bật của Operator")
+        assertNotNull(stoppedRecord, "Bước 1: camera có service dừng")
+        assertNotNull(stoppedService, "Bước 1: tên service đã dừng")
+        val stoppedTarget = pipelineTarget(stoppedRecord, stoppedService, 1)
+        assertAll(
+            { assertTrue(operator.addVisible() && operator.actions(online.id).any { it.icon?.contains("settings") == true },
+                "Bước 1: nút thêm và sửa hiện với Operator") },
+            { assertEquals(RUNNING_ACTIONS, operator.serviceActions(online.service, RUNNING_LABEL), "Bước 1: nút dừng và restart hiện") },
+            { assertEquals(setOf(PipelineAction.START), operator.serviceActions(stoppedTarget, stoppedLabel), "Bước 1: nút bật hiện ở service dừng") },
+        )
+        operator.tryAdd()
+        assertFalse(controls.isOpen(), "Bước 2: Operator không mở được hộp thêm")
+        operator.tryEdit(online.id)
+        assertFalse(controls.isOpen(), "Bước 3: Operator không mở được hộp sửa")
+        assertNoDelete(operator, 4, "Operator")
+        operator.tryServiceAction(online.service, RUNNING_LABEL, PipelineAction.STOP)
+        assertTrue(operator.serviceHasStatus(online.service, RUNNING_LABEL), "Bước 5: service vẫn Running")
+        operator.openDetails(online.id)
+        assertEquals(detailLabels, operator.detailLabels(), "Bước 6: Operator mở được đủ dữ liệu chi tiết")
+        operator.closeDetails()
+        assertTrue(records(7, operatorLogin).any { it.identity == online.id }, "Bước 7: Operator đọc được danh sách")
+        val token = browserToken(operatorLogin)
+        val refusedName = "TCCAM op $runId"
+        val delete = forbiddenDelete(10, PERMISSION_ID, "Operator", token)
+        CameraApiClient(token, origin).use { client ->
+            independently(
+                { assertForbidden(nameOf(online.id), refusedName, SAVE_LIMIT, "Bước 8: Operator sửa trả 403") { client.rename(online.id, refusedName) } },
+                {
+                    assertForbidden(stateOf(online.service), STOPPED, 10_000, "Bước 9: Operator dừng trả 403") {
+                        client.stopService(stopPath, online.id, PIG_COUNTING)
+                    }
+                },
+                delete,
+                {
+                    val after = records(11, operatorLogin)
+                    assertTrue(after.singleOrNull { it.identity == online.id }?.name == online.name &&
+                        after.state(online.id, PIG_COUNTING) == RUNNING, "Bước 11: API xác nhận tên và service giữ nguyên")
+                },
+                ::finishWithBlockers,
             )
-            operator.tryAdd()
-            assertFalse(controls.isOpen(), "Bước 2: Operator không mở được hộp thêm")
-            operator.tryEdit(fixture.id)
-            assertFalse(controls.isOpen(), "Bước 3: Operator không mở được hộp sửa")
-            assertNoDelete(operator, 4)
-            operator.tryServiceAction(serviceTarget, RUNNING_LABEL, PipelineAction.STOP)
-            assertTrue(operator.serviceHasStatus(serviceTarget, RUNNING_LABEL), "Bước 5: service vẫn Running")
-            operator.openDetails(fixture.id)
-            assertEquals(detailLabels, operator.detailLabels(), "Bước 6: Operator mở được đủ dữ liệu chi tiết")
-            operator.closeDetails()
-            assertTrue(records(7, operatorLogin).any { it.identity == fixture.id }, "Bước 7: Operator đọc được danh sách")
-            CameraApiClient(browserToken(operatorLogin), origin).use { client ->
-                assertAll(
-                    { assertEquals(403, client.rename(fixture.id, "TCCAM op $runId").status, "Bước 8: Operator sửa trả 403") },
-                    { assertEquals(403, client.stopService(stopPath, fixture.id, PIG_COUNTING).status, "Bước 9: Operator dừng trả 403") },
-                    { assertEquals(403, client.remove(fixture.id).status, "Bước 10: Operator xóa trả 403") },
-                )
-            }
-            val after = records(11, operatorLogin)
-            assertTrue(after.singleOrNull { it.identity == fixture.id }?.name == fixture.name &&
-                after.state(fixture.id, PIG_COUNTING) == RUNNING, "Bước 11: API xác nhận tên và service giữ nguyên")
         }
     }
 
     @Test
     @Tag("TCCAM_017") @Tag("SecurityPermissionCase")
-    @DisplayName("TCCAM_017 Quyền Pigpro thêm, sửa và điều khiển pipeline")
+    @DisplayName("TCCAM_017 Quyền Pigpro mặc định thêm, sửa camera, dừng và bật pipeline, không xóa được camera")
     fun TCCAM_017() {
-        val origin = qaOrigin()
+        qaOrigin()
         openManagement()
-        val fixture = addFixture()
         val stopped = requireConfig("SF_CAM_EN_STOPPED")
-        withOwnedCamera(fixture) {
-            createOwnedCamera(fixture, setOf(PIG_COUNTING))
-            val serviceTarget = configuredRunning(fixture.id, 1)
-            val (pigpro, login) = roleTab(Role.PIGPRO)
-            val editor = pigpro.onSameTab(::CameraWizardPage)
-            val count = pigpro.tableCount()
-            editor.open()
-            assertStep(editor, Step.INFO, 1)
-            closeEditor(editor, 2)
-            assertEquals(count, pigpro.tableCount(), "Bước 2: đóng form thêm không đổi dòng đếm")
-            val original = byId(fixture.id, 3).name
-            assertNotNull(original, "Bước 3: tên camera trước sửa")
-            val updated = "TCCAM pigpro $runId"
-            renameCamera(pigpro, editor, fixture.id, updated, 3)
-            command(pigpro, serviceTarget, PipelineAction.STOP, 10_000, RUNNING_LABEL, stopped, 5)
-            command(pigpro, serviceTarget, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 6)
-            assertNoDelete(pigpro, 7)
-            CameraApiClient(browserToken(login), origin).use { client ->
-                assertEquals(403, client.remove(fixture.id).status, "Bước 7: Pigpro xóa trả 403")
-            }
-            val current = records(8, login)
-            assertTrue(current.singleOrNull { it.identity == fixture.id }?.name == updated &&
-                current.state(fixture.id, PIG_COUNTING) == RUNNING, "Bước 8: tên mới và service Running trong API")
-            renameCamera(pigpro, editor, fixture.id, original, 9)
-        }
+        val online = permissionCamera(9)
+        val (pigpro, login) = roleTab(Role.PIGPRO)
+        val editor = pigpro.onSameTab(::CameraWizardPage)
+        val delete = forbiddenDelete(7, PERMISSION_ID, "Pigpro", browserToken(login))
+        val count = pigpro.tableCount()
+        editor.open()
+        assertStep(editor, Step.INFO, 1)
+        closeEditor(editor, 2)
+        assertEquals(count, pigpro.tableCount(), "Bước 2: đóng form thêm không đổi dòng đếm")
+        val updated = "TCCAM pigpro $runId"
+        renameCamera(pigpro, editor, online.id, updated, 3)
+        command(pigpro, online.service, PipelineAction.STOP, 10_000, RUNNING_LABEL, stopped, 5)
+        command(pigpro, online.service, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 6)
+        independently(
+            { assertNoDelete(pigpro, 7, "Pigpro") },
+            delete,
+            {
+                val current = records(8, login)
+                assertTrue(current.singleOrNull { it.identity == online.id }?.name == updated &&
+                    current.state(online.id, PIG_COUNTING) == RUNNING, "Bước 8: tên mới và service Running trong API")
+            },
+            { renameCamera(pigpro, editor, online.id, online.name, 9) },
+            ::finishWithBlockers,
+        )
     }
 
     @Test
@@ -298,8 +246,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
             }, "Bước 5–6: thêm thành công với user trùng, bảng và box cập nhật trong 5 giây")
             assertEquals(document, management.documentIdentity(), "Bước 6: bảng cập nhật không F5")
             val wall = wallTab()
-            assertTrue(observeWithin(wall, submitted, 10_000) { wall.tileVisible(fixture.name, fixture.zone) },
-                "Bước 7: Camera Wall hiện camera mới trong 10 giây")
+            assertTrue(wall.waitUntil { wall.tileVisible(fixture.name, fixture.zone) }, "Bước 7: Camera Wall hiện camera mới")
             val dashboard = dashboardTab()
             assertTrue(dashboard.waitUntil { totalOnDashboard(dashboard) == total + 1 }, "Bước 7: Dashboard tăng tổng camera")
             val dashboardResponse = DashboardApiClient(browserToken()).use { it.overview() }
@@ -315,11 +262,11 @@ class CameraLifecycleTest : CameraFlowSupport() {
                 { assertTrue(management.serviceHasStatus(pipelineTarget(created, PIG_COUNTING, 8), pipelineLabel(created, PIG_COUNTING)),
                     "Bước 6: nhãn Pipeline khớp trạng thái API") },
             )
-            management.openDeleteById(fixture.id)
-            val deleteStarted = System.nanoTime()
-            management.confirmDelete()
-            assertTrue(observeWithin(management, deleteStarted, 5_000) { !management.hasCamera(fixture.id) && values().firstOrNull() == total },
-                "Bước 9: xóa camera test và tổng về giá trị đầu")
+            if (!cameraRemoved(fixture)) blocked(9, "cần dev gỡ camera test khỏi dữ liệu rồi xác nhận")
+            management.reload()
+            assertTrue(management.waitUntil {
+                management.isCameraTableVisible() && values().firstOrNull() == total && !management.hasCamera(fixture.id)
+            }, "Bước 9: sau F5 không còn dòng camera test, tổng về T0")
             assertFalse(records(10).any { it.identity == fixture.id }, "Bước 10: API không còn camera test")
         }
     }
@@ -441,6 +388,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
         val unreachable = emptyIp()
         needFixture(originalIp != unreachable && ipv4(originalIp), "cần IP gốc và IPv4 QA trống khác nhau")
         val streamOk = requireConfig("SF_CAM_EN_STREAM_OK")
+        val reconnect = cameraReconnectLimit(8)
         val initial = values()
         val initialOnline = initial.getOrNull(1)
         val initialOffline = initial.getOrNull(2)
@@ -465,9 +413,9 @@ class CameraLifecycleTest : CameraFlowSupport() {
             wizard.enterIp(unreachable)
             toConfirm(wizard, Step.CONNECTION, 2)
             val changed = saveEdit(wizard, 2)
-            assertTrue(observeWithin(management, changed, 35_000) {
+            assertTrue(observeWithin(management, changed, CAMERA_OFFLINE_LIMIT.toMillis()) {
                 management.rowStatus(id)?.label == OFFLINE && values().getOrNull(1) == initialOnline - 1
-            }, "Bước 3: Offline và số Online giảm trong 35 giây")
+            }, "Bước 3: Offline và số Online giảm trong 60 giây")
             val offlineWall = wallTab()
             val offlineDashboard = dashboardTab()
             assertAll(
@@ -482,7 +430,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
             offlineWall to offlineDashboard
         }
         var previousPosition: Double? = null
-        assertTrue(observeWithin(management, restoreStarted, 65_000) {
+        assertTrue(observeWithin(management, restoreStarted, reconnect.toMillis()) {
             val liveBadge = wall.tileBadge(name, fixture.zone) == WALL_LIVE && wall.tileBadgeDotVisible(name, fixture.zone)
             val position = if (liveBadge) wall.playbackPosition(name, fixture.zone) else null
             val previous = previousPosition
@@ -490,22 +438,47 @@ class CameraLifecycleTest : CameraFlowSupport() {
             position != null && previous != null && position > previous &&
                 management.rowStatus(id)?.label == ONLINE && values().getOrNull(1) == initialOnline &&
                 offlineOnDashboard(dashboard) == initialOffline
-        }, "Bước 8: Camera Wall có chấm LIVE và phát hình, Camera Management và Dashboard hồi phục trong 65 giây")
+        }, "Bước 8: Camera Wall có chấm LIVE và phát hình, Camera Management và Dashboard hồi phục trong ${reconnect.seconds} giây")
+        log.info("Bước 8: camera Online sau {} giây, giới hạn {} giây",
+            TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - restoreStarted), reconnect.seconds)
         val restored = byId(id, 8)
         assertTrue(restored.ip == originalIp && restored.cameraStatus == "online" &&
             document == management.documentIdentity(), "Bước 8: API và UI đã hoàn nguyên, không tải lại trang")
     }
 
-    private fun assertNoDelete(view: CameraManagementPage, step: Int) {
-        assertFalse(view.deleteVisibleInActions(), "Bước $step: quyền không có nút thùng rác")
+    private class PermissionCamera(val id: String, val name: String, val service: PipelineTarget)
+
+    /** Camera riêng của hai ca phân quyền. Cuối ca System Admin trả lại tên và service nếu bị đổi, [step] là bước cuối của ca. */
+    private fun permissionCamera(step: Int): PermissionCamera {
+        val id = requireConfig(PERMISSION_ID)
+        val inventory = records(1)
+        val record = inventory.singleOrNull { it.identity == id }
+        val name = record?.name
+        needFixture(record?.reportedStatus.equals(ONLINE, true) && name != null && inventory.state(id, PIG_COUNTING) == RUNNING &&
+            (management.waitUntil { management.hasCamera(id) } || inventory.size <= CameraManagementPage.PAGE_SIZE),
+            "$PERMISSION_ID cần là camera Online ở trang đầu của bảng, service Pig Counting đang chạy")
+        assertNotNull(record, "Bước 1: API có camera của ca phân quyền")
+        assertNotNull(name, "Bước 1: tên camera của ca phân quyền")
+        assertTrue(management.hasCamera(id), "Bước 1: bảng có camera của ca phân quyền")
+        val camera = PermissionCamera(id, name, pipelineTarget(record, PIG_COUNTING, 1))
+        onTeardown("tên của $PERMISSION_ID") {
+            putBack(management, nameOf(id), name, SAVE_LIMIT, step, { currentCameras()?.singleOrNull { it.identity == id }?.name }) {
+                openCameraRow(id, step)
+                renameCamera(management, wizard, id, name, step)
+            }
+        }
+        val stoppedLabel = requireConfig("SF_CAM_EN_STOPPED")
+        onTeardown("service của $PERMISSION_ID") {
+            restorePipeline(management, camera.service, RUNNING, stoppedLabel, step, ::cameraList) { openCameraRow(id, step) }
+        }
+        return camera
     }
 
-    private fun configuredRunning(id: String, step: Int): PipelineTarget {
-        val target = pipelineTarget(byId(id, step), PIG_COUNTING, step)
-        assertTrue(management.waitUntil(30_000) { management.serviceHasStatus(target, RUNNING_LABEL) },
-            "Bước $step: service QA phải chạy trên camera vừa thêm")
-        assertEquals(RUNNING, records(step).state(id, PIG_COUNTING), "Bước $step: API xác nhận service Running")
-        return target
+    private fun currentCameras(): List<ManagementCamera>? = readForRestore(::cameraList)?.let(CameraListSpec::managementCameras)
+
+    private fun openCameraRow(id: String, step: Int) {
+        openList(management, step)
+        assertTrue(management.waitUntil { management.hasCamera(id) }, "Bước $step: trang đầu của bảng còn camera $id")
     }
 
     private fun visiblePipelineRowsExcept(id: String): Map<String?, String> =
@@ -534,6 +507,7 @@ class CameraLifecycleTest : CameraFlowSupport() {
         const val WALL_OFFLINE = "OFFLINE"
         const val WALL_LIVE = "LIVE"
         const val EMPTY = "—"
+        const val PERMISSION_ID = "SF_CAM_PERMISSION_ID"
         val RESTART_MARKER_KEY = Regex("[A-Za-z][A-Za-z0-9_]*")
     }
 }

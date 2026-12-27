@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.spec.UserListSpec.Account
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder.Entry
+import com.nextrobotics.swinefarm.core.utils.NetworkRecorder.RequestStart
 import com.nextrobotics.swinefarm.data.fixture.AccountFormData
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.opentest4j.AssertionFailedError
+import org.opentest4j.TestAbortedException
 
 /** Kiểm page object và hàm hỗ trợ của TCUSER bằng trang tự viết, không mở web, không gọi API. */
 class UserHelperOfflineTest {
@@ -97,7 +100,33 @@ class UserHelperOfflineTest {
         assertAll({ assertEquals(2, submitted) }, { assertTrue(attempts.stopped) })
     }
 
-    /** Trang trắng, trang lỗi, màn đổi mật khẩu đều làm form đăng nhập biến mất nhưng chưa phải là vào được web. */
+    /** Hộp đóng muộn hơn phản hồi: request đã được nhận, hoặc chưa rõ kết quả, thì không bấm thêm dù hộp còn mở. */
+    @Test
+    fun acceptedRequestStopsTheAttemptsWhileTheDialogIsStillOpen() {
+        fun pressed(answered: List<Entry>, pending: List<RequestStart> = emptyList()): Int {
+            var count = 0
+            val attempts = WrongDataAttempts { mayHaveSaved(dialogOpen = true, answered, pending) }
+            repeat(3) { runCatching { attempts.press(2) { count++ } } }
+            return count
+        }
+        fun post(status: Int) = listOf(Entry("POST", "/api/users", status, "fetch"))
+        assertAll(
+            { assertEquals(1, pressed(post(201))) },
+            { assertEquals(1, pressed(post(-1)), "mất kết nối") },
+            { assertEquals(1, pressed(emptyList(), listOf(RequestStart("POST", "/api/users", "fetch")))) },
+            { assertEquals(3, pressed(post(400)), "web từ chối") },
+            { assertEquals(3, pressed(emptyList()), "web chặn ngay trên form") },
+            { assertEquals(3, pressed(listOf(Entry("GET", "/api/users", 200, "fetch")))) },
+        )
+    }
+
+    @Test
+    fun missingDedicatedAccountBlocksWithTheKeyName() {
+        val blocked = assertThrows(TestAbortedException::class.java) { dedicatedUser("SF_OFFLINE_NOT_DECLARED", 1) }
+        assertTrue("Blocked: Bước 1 cần khai SF_OFFLINE_NOT_DECLARED" in blocked.message.orEmpty(), blocked.message)
+    }
+
+    /** Màn đổi mật khẩu cho kết quả false để nơi gọi báo Blocked. Trang trắng, trang lỗi cũng làm form đăng nhập biến mất nhưng là lỗi của web. */
     @Test
     fun onlyAPageWithTheSidebarCountsAsEntered() {
         fun entered(html: String): Boolean {
@@ -106,8 +135,8 @@ class UserHelperOfflineTest {
             return result
         }
         assertAll(
-            { assertFalse(entered("<main></main>")) },
-            { assertFalse(entered("<h1>500 Internal Server Error</h1>")) },
+            { assertThrows(AssertionFailedError::class.java) { entered("<main></main>") } },
+            { assertThrows(AssertionFailedError::class.java) { entered("<h1>500 Internal Server Error</h1>") } },
             { assertFalse(entered("<h1>Change password</h1><input type='password'><button>Save</button>")) },
             { assertTrue(entered("<div><nav><a href='#'>Dashboard</a></nav><button>Sign Out</button></div>")) },
             { assertThrows(AssertionFailedError::class.java) { entered("<input type='password'><button>Sign In</button>") } },

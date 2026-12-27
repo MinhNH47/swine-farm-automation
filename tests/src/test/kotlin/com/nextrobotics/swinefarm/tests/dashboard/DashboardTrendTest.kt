@@ -243,7 +243,7 @@ class DashboardTrendTest : DashboardTestSupport() {
         val n = liveCount(1)
         val t = point(6, 1).total
         val mediumBefore = present(dashboard.trendPoint(6)?.severity?.get(MEDIUM), "Bước 1: Thiếu số Medium")
-        streams.clear()
+        clearNetwork()
         val seedTime = now().minusSeconds(2)
         val first = event("realtime 1", timestamp = TestDataFactory.vnIso(seedTime))
         verifyCritical(3, m + 1, publishTimed(2, first))
@@ -268,8 +268,8 @@ class DashboardTrendTest : DashboardTestSupport() {
         switchToTab(1)
         try {
             if (!originalTab.waitUntil(2_000) { originalTab.tabHidden() }) blocked(8, "Trình duyệt không đưa tab Dashboard về nền")
-            val opened = streams.opened()
-            assertTrue(opened <= 1, "Bước 8: Dashboard đã mở $opened kết nối SSE từ lúc tải trang, tối đa 1")
+            val open = openStreams()
+            assertTrue(open <= 1, "Bước 8: Dashboard đang mở $open kết nối SSE, tối đa 1")
             val mark = startedRequests().size
             val hiddenAt = System.nanoTime()
             publish(9, event("realtime 4"))

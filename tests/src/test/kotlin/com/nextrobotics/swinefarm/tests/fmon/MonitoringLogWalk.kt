@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.fmon
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.PanelPage.PageMove
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Eye
 
 /**
  * Đọc Access Log qua nhiều trang, vì bảng không có tìm, lọc. [turn] chạy thao tác chuyển trang và chờ bảng tải xong.
@@ -26,6 +27,22 @@ internal class MonitoringLogWalk(private val log: MonitoringLogPage, private val
             read++
         }
         return Reading(null, read, steady() && total != null && read >= total)
+    }
+
+    /** Như [find], kèm icon mắt của dòng; icon của cả trang đọc một lần khi tới dòng đầu trang. */
+    fun findByEye(matches: (Row, Eye) -> Boolean): Reading {
+        var eyes = emptyList<Eye>()
+        return find { row ->
+            if (row.index == 0) eyes = log.eyes()
+            matches(row, eyes.getOrElse(row.index) { Eye.NONE })
+        }
+    }
+
+    /** Tối đa [count] dòng đầu tiên thỏa [matches], mới nhất trước; null khi đã tới giới hạn trang mà chưa đủ. */
+    fun first(count: Int, matches: (Row) -> Boolean): List<Row>? {
+        var read = 0
+        val rows = pages().onEach { read++ }.flatten().filter(matches).take(count).toList()
+        return rows.takeIf { it.size == count || read < MAX_PAGES }
     }
 
     /** Các trang từ lượt mới nhất, hoặc từ lượt cũ nhất với dòng cũ đứng trước. Bấm chuyển trang mà bảng không đổi thì dừng. */

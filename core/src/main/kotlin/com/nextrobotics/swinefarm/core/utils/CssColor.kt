@@ -94,6 +94,10 @@ object CssColor {
     /** Màu của thuộc tính CSS [prop] (dạng gạch nối: `background-color`, `color`, `border-color`). */
     fun of(locator: Locator, prop: String): Rgba = toRgba(locator.evaluate(OF_JS, prop))
 
+    /** Đổi các giá trị màu đã đọc trước đó sang RGB trong một lệnh; [locator] là phần tử bất kỳ của trang. */
+    fun resolve(locator: Locator, values: List<String>): List<Rgba> =
+        (locator.evaluate("(e, values) => { $TO_RGBA_FN return values.map(toRgba); }", values) as List<*>).map(::toRgba)
+
     /** Màu nền nhìn thấy: nền gần nhất không trong suốt khi đi từ phần tử lên các phần tử cha. */
     fun effectiveBackground(locator: Locator): Rgba = toRgba(locator.evaluate(EFFECTIVE_BG_JS))
 

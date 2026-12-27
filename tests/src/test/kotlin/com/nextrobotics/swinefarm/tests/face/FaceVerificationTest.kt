@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Panel
@@ -116,13 +117,20 @@ class FaceVerificationTest : FaceTestSupport() {
         val online = faceCameras(6).filter(::isOnline)
         if (online.any { it.zone == null }) blocked(6, "có camera FaceID không trả khu vực")
         assertEquals(shown[Box.GATES], online.map { it.zone }.toSet().size, "Bước 6: Active Gates bằng số cổng có camera Online")
-        face.openTab(Tab.LOG)
-        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước 7: tab Access Log hiện bảng")
-        // Bảng chỉ ghi giờ nên phải dựa vào lọc ngày để biết dòng nào của hôm nay.
-        assertEquals(today, accessLog.date(), "Bước 7: bảng đang lọc hôm nay")
-        assertTrue(face.waitUntil { accessLog.count() != null }, "Bước 7: chân bảng có số")
-        assertEquals(shown[Box.ATTEMPTS], accessLog.count()?.total, "Bước 7: số lượt hôm nay ở bảng bằng box")
+        assertTodayRows(7)
         finishWithBlockers()
+    }
+
+    /** Đếm từ dòng mới nhất tới dòng đầu tiên của ngày trước, vì bảng không lọc theo ngày. */
+    private fun assertTodayRows(step: Int) {
+        settleLog { face.openTab(Tab.LOG) }
+        assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước $step: tab Access Log hiện bảng")
+        assertTrue(accessLog.rows().all { FaceLogPage.moment(it) != null }, "Bước $step: cột TIME ghi ngày dd/mm/yyyy và giờ hh:mm:ss")
+        val attempts = face.boxValues()[Box.ATTEMPTS]
+        val reading = logWalk().find { FaceLogPage.moment(it)?.toLocalDate() != today }
+        if (!reading.complete) blocked(step, "mới đọc được ${reading.before}/${reading.total ?: "?"} dòng nhật ký, chưa đếm đủ lượt hôm nay")
+        if (face.boxValues()[Box.ATTEMPTS] != attempts) blocked(step, "có lượt mới trong lúc đếm, cần chạy lại khi không có người qua cổng")
+        assertEquals(attempts, reading.before, "Bước $step: số lượt hôm nay ở bảng bằng box Access Attempts Today")
     }
 
     private fun assertTodayCounts(shown: Map<Box, Int?>) {

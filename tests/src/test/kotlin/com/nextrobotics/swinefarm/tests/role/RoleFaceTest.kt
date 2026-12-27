@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -101,6 +102,7 @@ class RoleFaceTest : RolePermissionSupport() {
     @Tag("TCROLE_008") @Tag("E2ECase")
     @DisplayName("TCROLE_008 Bật quyền camera, pipeline và vùng AI cho Operator thì lưu được vùng đặt mặt, bật và tắt được pipeline; tắt lại thì 2 nút khóa, API lưu vùng trả 403")
     fun TCROLE_008() {
+        requireDedicatedPipeline()
         startLimit()
         openGroups(Permission.CAMERAS_AND_AI, 1)
         val camera = faceCamera()
@@ -126,7 +128,10 @@ class RoleFaceTest : RolePermissionSupport() {
                         if (state(camera, 8) != PipelineState.STOPPED) blocked(8, "pipeline của ${camera.code} phải đang tắt thì mới thử được nút Start Pipeline")
                         independently({ assertStartLocked(face, camera) }, { assertZoneLocked(face) })
                     },
-                    { assertSaveDenied(camera, token, 9) },
+                    {
+                        assertRevoked(revoked, 9)
+                        assertSaveDenied(camera, token, 9)
+                    },
                     { assertPermissionsRestored(10) },
                 )
             },
@@ -218,6 +223,11 @@ class RoleFaceTest : RolePermissionSupport() {
         return VehicleGateSpec.pipelineState(result) ?: blocked(step, "chưa nhận ra trạng thái pipeline trong response camera-state")
     }
 
+    /** Mã camera không cho biết pipeline của nó có dùng chung hay không, mà dừng pipeline chung là dừng cả nhóm camera (Q55). */
+    private fun requireDedicatedPipeline() {
+        if (!EnvConfig.boolean(PIPELINE_DEDICATED, false)) blocked(1, "cần $PIPELINE_DEDICATED=true: pipeline FaceID của $FACE_CAMERA không dùng chung với camera khác")
+    }
+
     private fun startLimit(): Long = requireConfig(START_SECONDS).toLongOrNull()?.times(1_000) ?: blocked(1, "$START_SECONDS cần là số giây")
 
     /** Mili giây còn phải theo dõi sau lệnh bật cuối, tối thiểu 1 vì 0 là chờ không giới hạn. */
@@ -241,7 +251,7 @@ class RoleFaceTest : RolePermissionSupport() {
     private fun faceCamera(): FaceCamera {
         qaOrigin()
         val zone = requireConfig("SF_TCROLE_FACE_ZONE")
-        val code = requireConfig("SF_TCROLE_FACE_CAMERA_ID")
+        val code = requireConfig(FACE_CAMERA)
         return FaceApiClient(tokenOf()).use { api ->
             val listing = api.cameras()
             assertEquals(200, listing.status, "Bước 1: API camera FaceID")
@@ -271,6 +281,8 @@ class RoleFaceTest : RolePermissionSupport() {
         const val DRAG_TOLERANCE = 1.0
         const val GUIDE_TOLERANCE = 0.5
         const val START_SECONDS = "SF_TCFACE_START_SECONDS"
+        const val PIPELINE_DEDICATED = "SF_TCFACE_PIPELINE_DEDICATED"
+        const val FACE_CAMERA = "SF_TCROLE_FACE_CAMERA_ID"
         const val STOP_STABLE = 3_000L
     }
 }

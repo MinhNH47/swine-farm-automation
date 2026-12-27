@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.api.client.MonitoringClient
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec.Entry
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
+import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringVideoPage
 import com.nextrobotics.swinefarm.tests.support.leftOf
@@ -21,13 +22,10 @@ class RecognitionTest : PassEventSupport() {
     @DisplayName("TCFMON_007 Recent recognitions chỉ có tối đa 5 lượt mới nhất của camera đang chọn, Loại đúng màu, khớp Access Log; Refresh tải lại")
     fun TCFMON_007() {
         open()
-        select()
+        val camera = camera()
+        select(camera = camera)
         val response = assertOk(api { logPage(code) }, 3, "access-log của camera")
         if ((ResponseSpec.total(response.json) ?: entries(3).count { it.camera == code }) <= MonitoringClient.RECENT) blocked(3, "cần sáu lượt cùng camera")
-        val newest = entries(4, true).sortedByDescending { it.at }
-        view.waitUntil(OPEN_LIMIT) { recentKeys().size == MonitoringClient.RECENT }
-        val recent = video.recent(types)
-        val shown = recentKeys()
         independently(
             {
                 assertTrue(view.shows(MonitoringVideoPage.RECENT), "Bước 2: tiêu đề")
@@ -35,24 +33,49 @@ class RecognitionTest : PassEventSupport() {
                 assertColor(GRAY_TEXT, video.refreshColor(), "Bước 2: Refresh")
                 assertTrue(leftOf(video.recentTitleBox(), video.refreshBox()), "Bước 2: Refresh ở góc phải của khối")
             },
-            {
-                assertEquals(MonitoringClient.RECENT, recent.size, "Bước 3: số dòng")
-                recent.zip(newest).forEach { (row, entry) -> assertRecent(row, entry, 3) }
-            },
-            { assertTrue(shown == newest.map { it.key(4) }, "Bước 4: 5 dòng khớp 5 lượt mới nhất của API, mới nhất ở trên (không in dữ liệu)") },
+            { whileSteady(3) { _, _ -> assertRecentRows() } },
             {
                 val request = video.refresh(MonitoringClient.LOG)
                 assertNotNull(request, "Bước 5: Refresh gửi GET nhật ký")
                 assertEquals(listOf(MonitoringClient.SERVICE, code), listOf(request.query["service"], request.query["cameraId"]), "Bước 5: service, cameraId")
                 assertEquals(200, request.status, "Bước 5: mã trả về")
             },
-            {
-                openLog(6)
-                val rows = walk().pages().flatten().filter { it.text(MonitoringLogPage.CAMERA) == code }.take(MonitoringClient.RECENT).map { it.key() }.toList()
-                assertTrue(rows == shown, "Bước 6: 5 dòng mới nhất của camera ở Access Log trùng danh sách (không in dữ liệu)")
-            },
+            { whileSteady(6) { _, _ -> assertRecentInLog(camera, 6) } },
             ::finishWithBlockers,
         )
+    }
+
+    /** Khối nhận dạng gần đây và API đọc sát nhau, để cùng một lượt mới nhất. */
+    private fun assertRecentRows() {
+        val shown = fullRecent()
+        val recent = video.recent(types)
+        val newest = entries(4, true).sortedByDescending { it.at }
+        independently(
+            {
+                assertEquals(MonitoringClient.RECENT, recent.size, "Bước 3: số dòng")
+                recent.zip(newest).forEach { (row, entry) -> assertRecent(row, entry, 3) }
+            },
+            {
+                assertTrue(shown.map { it.comparable() } == newest.map { it.key(4).comparable() },
+                    "Bước 4: 5 dòng khớp 5 lượt mới nhất của API, mới nhất ở trên (không in dữ liệu)")
+            },
+        )
+    }
+
+    private fun fullRecent(): List<List<String>> {
+        view.waitUntil(OPEN_LIMIT) { recentKeys().size == MonitoringClient.RECENT }
+        return recentKeys()
+    }
+
+    /** Đọc lại khối nhận dạng gần đây ngay trước khi sang Access Log, vì có thể đã có lượt mới từ bước 3. */
+    private fun assertRecentInLog(camera: Camera, step: Int) {
+        view.openLive()
+        select(step, camera = camera)
+        val shown = fullRecent()
+        openLog(step)
+        val rows = walk().first(MonitoringClient.RECENT) { it.text(MonitoringLogPage.CAMERA) == code }
+            ?: blocked(step, "đã đọc ${MonitoringLogWalk.MAX_PAGES} trang, chưa đủ ${MonitoringClient.RECENT} lượt của $code")
+        assertTrue(rows.map { it.key() } == shown, "Bước $step: 5 dòng mới nhất của camera ở Access Log trùng danh sách (không in dữ liệu)")
     }
 
     private fun assertRecent(row: MonitoringVideoPage.Recent, entry: Entry, step: Int) {
@@ -89,7 +112,7 @@ class RecognitionTest : PassEventSupport() {
             { boxes.assertGrown(mapOf(SIGHTINGS to 5, REGISTERED to 2, STRANGERS to 2), 6) },
             {
                 openLog(7)
-                (listOf(alone, stranger, masked) + together).forEach { assertLogged(it, 7) }
+                (listOf(alone, stranger, masked) + together).forEach { entry -> whileRowsSteady(7) { assertLogged(entry, 7) } }
             },
             {
                 val denied = listOf(stranger, together.single { it.result == Kind.STRANGER.result })
@@ -121,41 +144,24 @@ class RecognitionTest : PassEventSupport() {
 
     @Test
     @Tag("TCFMON_014") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCFMON_014 Kiểm tâm mặt ngoài vùng và ngưỡng ba khung")
+    @DisplayName("TCFMON_014 Chỉ ghi lượt khi khuôn mặt ở trong vùng đủ số khung: đi ngoài vùng hoặc lướt qua mép vùng không ghi, đứng trong vùng ghi đúng 1 lượt")
     fun TCFMON_014() {
         open()
         select(active = true)
-        val baseline = numbers(1)
-        val ids = entries(1, true).map { it.id }
-        view.draw()
-        val zone = com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage()
-        assertTrue(zone.waitUntil { zone.photo.loaded() && zone.count() >= 3 }, "Bước 1: vùng đã lưu")
-        val middle = zone.point(.5, .5) ?: blocked(1, "thiếu kích thước ảnh")
-        if (MonitoringSpec.minFrames(api { this.zone(code) }) != 3 || (0 until zone.count()).any { zone.center(it).x > middle.x }) blocked(1, "cần vùng trái và 3 khung")
-        zone.click(com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.CLOSE)
-        assertTrue(numbers(1) == baseline && entries(1, true).map { it.id } == ids, "Bước 1: mốc ổn định")
-        requireConfig(checkpointKey)
-        val initial = video.recent(types).map { it.key }
-        for (step in 2..3) {
-            val action = if (step == 2) "A qua nửa phải" else "A lướt nhanh qua mép vùng"
-            assertTrue(video.recent(types).map { it.key } == initial, "Bước $step: không có lượt ngoài mốc")
-            val request = requestAction("outside-$step", listOf(action, "Xác nhận sau khi rời khung, ghi mốc vào."))
-            val until = System.nanoTime() + Duration.ofMinutes(10).toNanos()
-            var confirmed = false
-            while (!confirmed && System.nanoTime() < until) {
-                assertTrue(video.recent(types).map { it.key } == initial && view.values() == baseline,
-                    "Bước $step: không thêm dòng hoặc tăng box")
-                confirmed = checkpoints().await(request, Duration.ofMillis(100)) != null
-            }
-            if (!confirmed) blocked(step, "thiếu xác nhận người tại camera")
-            assertTrue(!view.waitUntil(5000) { video.recent(types).map { it.key } != initial || view.values() != baseline },
-                "Bước $step: không thêm lượt sau khi người rời khung")
-            assertTrue(entries(step, true).map { it.id } == ids, "Bước $step: không thêm lượt")
-        }
-        assertTrue(video.recent(types).map { it.key } == initial && numbers(4) == baseline, "Bước 4: mốc chưa đổi")
-        pass(4, "A đứng trong vùng 3 giây rồi ra", listOf(person))
-        assertEquals(baseline.first() + 1, numbers(5).first(), "Bước 5: tổng tăng một")
-        blocked(3, "thiếu nguồn đối chứng tâm mặt và số khung xử lý liên tiếp")
+        openZone(1)
+        val corners = controls.corners() ?: blocked(1, "không đo được vùng trong hộp")
+        val minFrames = MonitoringSpec.minFrames(assertOk(api { zone(code) }, 1, "vùng Monitoring"))
+        if (minFrames != MIN_FRAMES || corners.size < 3 || corners.any { it.x > HALF }) blocked(1, "cần vùng đang lưu chỉ ở nửa trái khung hình, số khung liên tiếp là $MIN_FRAMES")
+        zone.click(ActiveZonePage.CLOSE)
+        assertTrue(zone.waitUntil { !zone.photo.visibleDialog() }, "Bước 1: đóng hộp vùng")
+        requirePeople()
+        val boxes = Boxes(1)
+
+        assertNoPass(2, "right-half", "Người A đi qua nửa phải khung hình, ngoài vùng hoạt động, rồi ra khỏi khung hình")
+        assertNoPass(3, "zone-edge", "Người A lướt thật nhanh qua mép vùng hoạt động, dưới 3 khung hình, rồi ra khỏi khung hình")
+        observePass(4, "inside-3s", "Người A đi vào vùng hoạt động, đứng 3 giây rồi ra khỏi khung hình", listOf(registered(person)), stay = Duration.ofSeconds(3))
+        boxes.assertGrown(mapOf(SIGHTINGS to 1), 5)
+        finishWithBlockers()
     }
 
     @Test

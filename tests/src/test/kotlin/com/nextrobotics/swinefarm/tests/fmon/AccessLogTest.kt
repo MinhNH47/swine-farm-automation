@@ -18,6 +18,8 @@ import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.RESULT
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.TIME
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.TYPE
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.moment
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Eye
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Labels
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -61,7 +63,7 @@ class AccessLogTest : LogSupport() {
                     assertColor("#F9FAFB", it.background, "Bước 4: nền")
                 }
             },
-            { whileSteady(5) { _, _ -> assertEquals(logTotal(5), table.badge(), "Bước 5: badge bằng tổng số lượt của API") } },
+            { whileSteady(5) { boxes, _ -> assertBadge(boxes, 5) } },
             ::finishWithBlockers,
         )
     }
@@ -83,13 +85,12 @@ class AccessLogTest : LogSupport() {
     fun TCFMON_017() {
         open()
         openLog()
-        val rows = table.passes()
         independently(
-            { assertTimes(rows, 2) },
-            { rows.forEach { assertTypeAndResult(it, 5) } },
-            { assertRegistered(registeredRow(3), 3) },
-            { assertStranger(4) },
-            { assertUnclear(4) },
+            { whileRowsSteady(2) { assertTimes(table.passes(), 2) } },
+            { table.labels().forEach { assertTypeAndResult(it, 5) } },
+            { whileRowsSteady(3) { assertRegistered(registeredRow(3), 3) } },
+            { whileRowsSteady(4) { assertStranger(4) } },
+            { whileRowsSteady(4) { assertUnclear(4) } },
             { whileSteady(6) { _, _ -> assertFirstRows(3, 6) } },
             ::finishWithBlockers,
         )
@@ -145,12 +146,19 @@ class AccessLogTest : LogSupport() {
     }
 
     /** Kết quả là một trong 3 giá trị, Loại đi đúng cặp, cả hai đúng màu. */
-    private fun assertTypeAndResult(row: Row, step: Int) {
-        val kind = Kind.entries.firstOrNull { it.result == row.text(RESULT) }
+    private fun assertTypeAndResult(labels: Labels, step: Int) {
+        val kind = Kind.entries.firstOrNull { it.result == labels.result.text }
         assertNotNull(kind, "Bước $step: Kết quả chỉ có 3 giá trị")
-        assertEquals(label(kind), row.text(TYPE), "Bước $step: Loại của lượt ${kind.result}")
-        assertPaint(RESULT_COLORS.getValue(kind), table.paint(row, RESULT, kind.result), "Bước $step: nhãn ${kind.result}")
-        (TYPE_COLORS[kind] ?: unclearColors)?.let { assertPaint(it, table.paint(row, TYPE, label(kind)), "Bước $step: Loại của lượt ${kind.result}") }
+        assertEquals(label(kind), labels.type.text, "Bước $step: Loại của lượt ${kind.result}")
+        assertPaint(RESULT_COLORS.getValue(kind), labels.result.paint, "Bước $step: nhãn ${kind.result}")
+        (TYPE_COLORS[kind] ?: unclearColors)?.let { assertPaint(it, labels.type.paint, "Bước $step: Loại của lượt ${kind.result}") }
+    }
+
+    /** Dòng tìm thấy có đúng Loại, Kết quả đã đọc, đúng cặp, đúng màu. */
+    private fun assertTypeAndResult(row: Row, step: Int) {
+        val labels = table.labels().getOrNull(row.index)
+        assertEquals(listOf(row.text(TYPE), row.text(RESULT)), listOf(labels?.type?.text, labels?.result?.text), "Bước $step: dòng còn ở chỗ cũ")
+        labels?.let { assertTypeAndResult(it, step) }
     }
 
     private fun assertFirstRows(count: Int, step: Int) {
@@ -172,11 +180,11 @@ class AccessLogTest : LogSupport() {
     fun TCFMON_020() {
         open()
         openLog()
-        independently({ assertUnclearEvidence() }, { assertNoEvidence(5) }, ::finishWithBlockers)
+        independently({ whileRowsSteady(2) { assertUnclearEvidence() } }, { whileRowsSteady(5) { assertNoEvidence(5) } }, ::finishWithBlockers)
     }
 
     private fun assertUnclearEvidence() {
-        val row = findRow(2, "lượt Unknown có ảnh") { it.text(RESULT) == Kind.UNCLEAR.result && table.hasPhoto(it) }
+        val row = findByEye(2, "lượt Unknown có ảnh") { row, eye -> row.text(RESULT) == Kind.UNCLEAR.result && eye == Eye.OPEN }
         assertColor(GRAY_TEXT, table.iconColor(row, EVIDENCE), "Bước 2: icon mắt")
         val before = table.passes()
         val total = table.badge()
@@ -214,8 +222,11 @@ class AccessLogTest : LogSupport() {
         assertTrue(away <= FILE_TIME_GAP, "Bước $step: thời điểm trong tên file cách lượt ${away.toSeconds()} giây")
     }
 
+    /** Lượt quá hạn lưu ảnh có thể hiện chữ thay cho icon (TCFMON_022) nên chỉ xét lượt còn hạn. */
     private fun assertNoEvidence(step: Int) {
-        val row = findRow(step, "lượt không có ảnh") { table.hasEye(it) && table.eyeIsDim(it) }
+        val oldest = today.minusDays(PHOTO_DAYS)
+        val row = findByEye(step, "lượt không có ảnh") { row, eye -> eye != Eye.OPEN && moment(row)?.toLocalDate()?.isAfter(oldest) == true }
+        assertEquals(Eye.DIM, table.eyes().getOrNull(row.index), "Bước $step: lượt không có ảnh vẫn có icon mắt, icon mờ")
         table.pressEye(row)
         assertFalse(table.waitUntil(NO_OPEN_WINDOW) { table.viewerVisible() }, "Bước $step: bấm icon mờ không mở hộp")
     }
@@ -234,17 +245,21 @@ class AccessLogTest : LogSupport() {
         openLog()
         independently(
             {
-                val row = rowAt(kept, 2)
-                assertTrue(table.hasPhoto(row), "Bước 2: icon mắt của lượt L179 bấm được")
-                assertTrue(table.openEvidence(row) && table.waitForEvidenceContent(), "Bước 2: xem được ảnh P179")
-                assertTrue(table.closeEvidence(), "Bước 2: đóng hộp ảnh")
+                whileRowsSteady(2) {
+                    val row = rowAt(kept, 2)
+                    assertTrue(table.hasPhoto(row), "Bước 2: icon mắt của lượt L179 bấm được")
+                    assertTrue(table.openEvidence(row) && table.waitForEvidenceContent(), "Bước 2: xem được ảnh P179")
+                    assertTrue(table.closeEvidence(), "Bước 2: đóng hộp ảnh")
+                }
             },
             {
-                val row = rowAt(expired, 3)
-                assertTrue(row.text(TYPE) in types, "Bước 3: lượt L181 còn Loại")
-                assertTrue(Kind.entries.any { it.result == row.text(RESULT) }, "Bước 3: lượt L181 còn kết quả")
-                assertFalse(table.hasPhoto(row), "Bước 3: lượt L181 không còn icon mắt bấm được")
-                assertDevText("SF_TCFMON_PHOTO_GONE", listOf(row.text(EVIDENCE)), 3, "chữ cột bằng chứng khi không còn ảnh")
+                whileRowsSteady(3) {
+                    val row = rowAt(expired, 3)
+                    assertTrue(row.text(TYPE) in types, "Bước 3: lượt L181 còn Loại")
+                    assertTrue(Kind.entries.any { it.result == row.text(RESULT) }, "Bước 3: lượt L181 còn kết quả")
+                    assertFalse(table.hasPhoto(row), "Bước 3: lượt L181 không còn icon mắt bấm được")
+                    assertDevText("SF_TCFMON_PHOTO_GONE", listOf(row.text(EVIDENCE)), 3, "chữ cột bằng chứng khi không còn ảnh")
+                }
             },
             { assertStored(kept, 4, "L179") },
             { assertStored(expired, 5, "L181") },
@@ -294,10 +309,12 @@ class AccessLogTest : LogSupport() {
         openLog()
         independently(
             {
-                val row = findRow(2, "lượt có ảnh bằng chứng") { table.hasPhoto(it) }
-                assertTrue(table.openEvidence(row) && table.waitForEvidenceContent(), "Bước 2: xem được bằng chứng")
-                assertOnlyClose(table.evidenceBox(), 3)
-                assertTrue(table.closeEvidence(), "Bước 3: X đóng hộp")
+                whileRowsSteady(2) {
+                    val row = findByEye(2, "lượt có ảnh bằng chứng") { _, eye -> eye == Eye.OPEN }
+                    assertTrue(table.openEvidence(row) && table.waitForEvidenceContent(), "Bước 2: xem được bằng chứng")
+                    assertOnlyClose(table.evidenceBox(), 3)
+                    assertTrue(table.closeEvidence(), "Bước 3: X đóng hộp")
+                }
             },
             {
                 assertLogLoaded(4)
@@ -315,6 +332,7 @@ class AccessLogTest : LogSupport() {
         const val STRANGER_REASON = "SF_TCFMON_STRANGER_REASON"
         const val UNCLEAR_REASONS = "SF_TCFMON_UNKNOWN_REASONS"
         const val NO_OPEN_WINDOW = 1_000L
+        const val PHOTO_DAYS = 180L
         val REMOVED_COLUMNS = Regex("confidence|actions?|farm", RegexOption.IGNORE_CASE)
         val IMAGE_MARK = Regex("JFIF|Exif|PNG")
         val FILE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")

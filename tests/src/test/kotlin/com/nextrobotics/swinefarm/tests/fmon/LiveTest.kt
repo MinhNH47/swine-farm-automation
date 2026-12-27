@@ -8,6 +8,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
@@ -27,7 +29,7 @@ class LiveTest : MonitoringSupport() {
         assertTrue(view.boxes().let { it.size == 4 && it.all { box -> box.iconOnTop && listOf("#EFF6FF", "#F0FDF4", "#FEF2F2").any { box.iconBackground.matches(it) } } },
             "Bước 3: icon nền nhạt phía trên")
         val tabs = view.tabs()
-        assertEquals(listOf("Live Monitoring", MonitoringPage.LOG), tabs.map { it.text }, "Bước 4: đúng hai tab")
+        assertEquals(listOf(MonitoringPage.LIVE, MonitoringPage.LOG), tabs.map { it.text }, "Bước 4: đúng hai tab")
         assertColor(BLUE, tabs.first().color, "Bước 4: chữ")
         assertColor(BLUE, tabs.first().underline, "Bước 4: gạch dưới")
         assertTrue(view.shows(MonitoringPage.SETUP), "Bước 4: mặc định Live Monitoring")
@@ -85,10 +87,12 @@ class LiveTest : MonitoringSupport() {
     private fun assertCounts(boxes: List<Int>, day: LocalDate, step: Int) {
         val rows = entries(step, from = day).filter { it.day == day }
         if (rows.isNotEmpty() && rows.none { row -> Kind.entries.any { it.result == row.result } }) blocked(step, "cần đúng tên trường kết quả trong SF_TCFMON_LOG_FIELDS")
+        if (rows.isEmpty() && boxes.first() == 0) blocked(step, "chưa có lượt nào trong ngày nên chưa kiểm được cách đếm 3 Loại")
         val byResult = MonitoringSpec.counts(rows, day)
         assertNotNull(byResult, "Bước $step: lượt hôm nay chỉ có 3 giá trị kết quả")
         val shown = rows.map { typeOf(it, step) }
         val byType = types.map { type -> shown.count { it == type } }
+        types.zip(byType).filter { it.second == 0 }.forEach { (type, _) -> log.info("Bước {}: hôm nay chưa có lượt Loại {}, mới kiểm được các Loại còn lại", step, type) }
         assertAll(
             { assertEquals(boxes[0], byType.sum(), "Bước $step: tổng 3 Loại trong ngày bằng Sightings Today") },
             { assertEquals(boxes[1], byResult[1], "Bước $step: lượt Approved bằng Registered") },
@@ -124,6 +128,14 @@ class LiveTest : MonitoringSupport() {
         view.choose(ZONE, view.options(ZONE).firstOrNull { it != cam.zone } ?: blocked(6, "cần Zone khác"))
         assertTrue(view.waitUntil { view.selected(CAMERA) == "Select a camera…" &&
             view.buttonState(MonitoringPage.START)?.dimmed == true }, "Bước 6: bỏ camera, Start mờ")
-        blocked(4, "cần xác nhận có camera đối chứng cùng Zone khác service")
+        // Danh sách vừa so chỉ nói lên việc lọc theo service khi Zone này còn camera Online khác chưa gán Face Monitoring.
+        if (unassigned(cam.zone, all.mapNotNull { it.identity }, 4).isEmpty()) blocked(4, "cần camera Online trong ${cam.zone} chưa gán Face Monitoring để đối chứng")
+    }
+
+    /** Mã camera Online trong [zone] mà danh sách Face Monitoring [assigned] không có, theo danh sách của mọi service. */
+    private fun unassigned(zone: String, assigned: List<String>, step: Int): List<String> {
+        val response = assertOk(CameraApiClient(tokenOf()).use { it.list() }, step, "GET /api/cameras")
+        val all = CameraListSpec.completeManagementList(response) ?: blocked(step, "không đọc đủ danh sách camera")
+        return all.filter { it.zone == zone && it.reportedStatus.equals("online", true) }.mapNotNull { it.identity } - assigned.toSet()
     }
 }

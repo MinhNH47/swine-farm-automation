@@ -87,6 +87,32 @@ class MonitoringOfflineTest {
         )
     }
 
+    /** Đóng hộp ảnh mà có lượt mới: web giữ nguyên trang đang xem, hoặc dời các dòng xuống đúng số lượt mới. */
+    @Test
+    fun acceptsAKeptOrShiftedPage() {
+        val before = listOf("5", "4", "3")
+        assertAll(
+            { assertTrue(isKept(before, before, 0)) },
+            { assertTrue(isKept(before, before, 1), "có lượt mới mà trang giữ nguyên") },
+            { assertTrue(isKept(before, listOf("6", "5", "4"), 1)) },
+            { assertFalse(isKept(before, listOf("7", "6", "5"), 1), "dời nhiều hơn số lượt mới") },
+            { assertFalse(isKept(before, listOf("9", "8", "7"), 0), "sang trang khác") },
+        )
+    }
+
+    /** Chỉ nghi là dịch vụ khác khi bỏ trọn một loại event thì phần còn lại vừa đúng; thừa cùng loại vẫn là lỗi. */
+    @Test
+    fun suspectsAnotherServiceOnlyWhenOneTypeExplainsTheSurplus() {
+        val expected = listOf("Critical", "Medium")
+        val own = listOf("stranger" to "Critical", "unclear" to "Medium")
+        assertAll(
+            { assertFalse(hasOtherService(expected, own)) },
+            { assertTrue(hasOtherService(expected, own + ("ppe" to "Critical"))) },
+            { assertFalse(hasOtherService(expected, own + ("stranger" to "Critical"))) },
+            { assertFalse(hasOtherService(expected, listOf("stranger" to "Critical")), "thiếu event") },
+        )
+    }
+
     /** Hạn 5 giây, mốc do người ghi có thể lệch 2 giây: chỉ kết luận khi phần lệch không đổi được kết quả. */
     @Test
     fun concludesTheLimitOnlyOutsideTheClockError() {
@@ -95,6 +121,18 @@ class MonitoringOfflineTest {
             { listOf(-2000L, 0, 3000).forEach { assertEquals(Timing.ON_TIME, after(it), "$it ms") } },
             { listOf(-2001L, 3001, 5000, 7000).forEach { assertEquals(Timing.UNSURE, after(it), "$it ms") } },
             { assertEquals(Timing.LATE, after(7001)) },
+        )
+    }
+
+    /** Vùng PPE: chưa biết tên trường nên chỉ cần thấy một danh sách từ 3 đỉnh ở bất kỳ đâu. */
+    @Test
+    fun findsAPolygonOfAnotherService() {
+        fun hasPolygon(body: String) = MonitoringSpec.hasPolygon(ApiResult(200, body).json)
+        assertAll(
+            { assertTrue(hasPolygon("""{"data":{"zones":[{"points":[[1,1],[5,1],[5,5]]}]}}""")) },
+            { assertTrue(hasPolygon("""{"zone":[{"x":1,"y":1},{"x":5,"y":1},{"x":5,"y":5}]}""")) },
+            { assertFalse(hasPolygon("""{"zones":[],"classes":["a","b","c"]}"""), "danh sách chữ không phải vùng") },
+            { assertFalse(hasPolygon("null")) },
         )
     }
 

@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.user
 
+import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
@@ -57,7 +58,7 @@ class PermissionChangeTest : UserTestSupport() {
                 groups.pressColumnIcon(SYSTEM_ADMIN_INDEX)
                 assertNoDialog(3, "icon khóa ở đầu cột System Admin")
             },
-            { assertEditRefused(ADMIN_GROUP_CALL, 4, tokenOf(), allow = false) },
+            { assertEditRefused(ADMIN_GROUP_CALL, SYSTEM_ADMIN_INDEX, 4, tokenOf(), allow = false) },
             {
                 val after = permissionMatrices(5)
                 val expected = PermissionMatrix.defaults(permissionList(PermissionMatrix.API_KEYS, 5), devList(PermissionMatrix.API_LEVELS, 5, GROUPS_EN.size))
@@ -150,7 +151,7 @@ class PermissionChangeTest : UserTestSupport() {
                 groups.pressColumnIcon(PIGPRO_INDEX)
                 assertNoDialog(3, "icon bút ở cột Pigpro của Farm Manager")
             },
-            { assertEditRefused(OPERATOR_GROUP_CALL, 4, token, allow = true) },
+            { assertEditRefused(OPERATOR_GROUP_CALL, OPERATOR_INDEX, 4, token, allow = true) },
             {
                 users.reload()
                 openGroupsTab(5)
@@ -216,17 +217,15 @@ class PermissionChangeTest : UserTestSupport() {
 
     // ── Sửa quyền qua API ─────────────────────────────────────────────────────
 
-    /** Request [key] có chỗ điền `{value}`. API lỡ nhận thì gửi lại đúng request đó với giá trị ngược lại bằng token System Admin. */
-    private fun assertEditRefused(key: String, step: Int, token: String, allow: Boolean) {
+    /** Request [key] sửa nhóm thứ [group], có chỗ điền `{value}`. API lỡ nhận thì gửi lại đúng request đó với giá trị ngược lại bằng token System Admin. */
+    private fun assertEditRefused(key: String, group: Int, step: Int, token: String, allow: Boolean) {
         val editor = permissionEditor(groups, step)
         fun call(value: Boolean) = confirmedCall(key, step, mapOf("value" to value.toString()), "value")
+        fun send(call: ApiCall, token: String) = ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }.status
         val attempt = call(allow)
         val undo = call(!allow)
-        onTeardown("quyền 4 nhóm về mốc ban đầu") {
-            if (!editor.isBackToBaseline()) ConfiguredApiClient(tokenOf(), qaOrigin()).use { it.send(undo) }
-            editor.assertBackToBaseline()
-        }
-        assertEquals(403, ConfiguredApiClient(token, qaOrigin()).use { it.send(attempt) }.status, "Bước $step: API phải từ chối sửa quyền nhóm")
+        val status = editor.sendRefusedEdit(group, undo = { send(undo, tokenOf()) }) { send(attempt, token) }
+        assertEquals(403, status, "Bước $step: API phải từ chối sửa quyền nhóm")
     }
 
     private companion object {

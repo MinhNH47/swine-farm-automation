@@ -28,7 +28,7 @@ class UserCreateTest : AccountTestSupport() {
     @DisplayName("TCUSER_013 Email đã có tài khoản thì báo dưới ô và không tạo, kể cả viết HOA hoặc có khoảng trắng đầu")
     fun TCUSER_013() {
         requireAccountRun()
-        requireConfig(DUPLICATE_USER)
+        dedicatedUser(DUPLICATE_USER, 1)
         openUsers()
         val email = dedicatedOperator(DUPLICATE_USER, userDirectory(), 1).email ?: blocked(1, "API không trả email của $DUPLICATE_USER")
         track("họ tên $DUPLICATE_NAME (trùng email với $DUPLICATE_USER)") { it.fullName == DUPLICATE_NAME }

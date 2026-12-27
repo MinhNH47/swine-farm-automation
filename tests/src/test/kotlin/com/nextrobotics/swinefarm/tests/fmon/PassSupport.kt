@@ -39,8 +39,8 @@ internal fun arrivals(before: List<Entry>, after: List<Entry>) = after.filter { 
  */
 abstract class PassSupport : MonitoringSupport() {
 
-    /** Người đi qua camera: Loại của lượt, tên hồ sơ phải hiện; [name] null khi lượt không được ghi tên hồ sơ nào. */
-    internal class Visitor(val kind: Kind, val name: String?)
+    /** Người đi qua camera: Loại được phép của lượt và cách kiểm tên đang hiện. */
+    internal class Visitor(val kinds: Set<Kind>, val checkName: (String, Int) -> Unit)
 
     /** Danh sách lượt đang hiện ở một màn hình; mỗi lượt là tên, giờ, Loại. [counted] là số đếm trên màn hình đã tăng đủ. */
     internal class Screen(val name: String, val rows: () -> List<List<String>>, val counted: (Int) -> Boolean = { true })
@@ -48,7 +48,10 @@ abstract class PassSupport : MonitoringSupport() {
     /** [entered] là lúc người bước vào vùng, [entries] là các lượt mới trên API, mới nhất trước. */
     internal class Pass(val entered: Instant, val entries: List<Entry>, val timing: Timing)
 
-    internal fun registered(name: String) = Visitor(Kind.REGISTERED, name)
+    internal fun registered(name: String) = Visitor(setOf(Kind.REGISTERED)) { shown, step -> assertTrue(shown == name, "Bước $step: tên hồ sơ của lượt đã đăng ký (không in dữ liệu)") }
+
+    /** Người không có hồ sơ hoặc không thấy rõ mặt: lượt không ghi tên hồ sơ nào. */
+    internal fun nobody(kind: Kind) = Visitor(setOf(kind)) { shown, step -> assertNobody(shown, step, "dòng nhận dạng gần đây") }
 
     /** Ca cần người đứng trước camera, phối hợp qua tệp ready/confirmed. */
     protected fun requirePeople() {
@@ -78,8 +81,14 @@ abstract class PassSupport : MonitoringSupport() {
         if (left > 0) view.waitUntil(left, stop)
     }
 
-    /** Mỗi người trong [visitors] sinh đúng một lượt trên API và trên [screen] trong 5 giây, không tải lại trang. */
-    internal fun observePass(step: Int, label: String, instruction: String, visitors: List<Visitor>, screen: Screen = recentScreen(step)): Pass {
+    /**
+     * Mỗi người trong [visitors] sinh đúng một lượt trên API và trên [screen] trong 5 giây, không tải lại trang.
+     * [stay] là thời gian người đó phải đứng trong vùng; vào trước [earliest] là thao tác sai kịch bản nên không kết luận.
+     */
+    internal fun observePass(
+        step: Int, label: String, instruction: String, visitors: List<Visitor>, screen: Screen = recentScreen(step),
+        stay: Duration = Duration.ZERO, earliest: Instant = Instant.MIN,
+    ): Pass {
         val base = entries(step, recent = true)
         val document = view.documentIdentity()
         val before = screen.rows()
@@ -91,6 +100,8 @@ abstract class PassSupport : MonitoringSupport() {
             if (seen == null && added >= visitors.size && screen.counted(visitors.size)) seen = Instant.now()
         }
         val entered = awaitPerson(step, label, instruction, ::sample)
+        val confirmed = Instant.now()
+        if (entered < earliest) blocked(step, "người thao tác vào vùng sớm hơn kịch bản, cần chạy lại")
         watchUntil(entered + PASS_LIMIT + CLOCK_SKEW) { sample(); seen != null }
         // Người đã rời đi: xem thêm để thấy lượt ghi lặp nếu có.
         view.waitUntil(REPEAT_WINDOW) { sample(); most > visitors.size }
@@ -99,24 +110,28 @@ abstract class PassSupport : MonitoringSupport() {
         assertEquals(visitors.size, entries.size, "Bước $step: số lượt mới của camera trên API")
         assertEquals(visitors.size, most, "Bước $step: số dòng mới ở ${screen.name}")
         val rows = newRows(before, screen.rows())
-        assertTrue(rows.map { it.take(KEY_SIZE) }.toSet() == entries.map { it.key(step) }.toSet(), "Bước $step: dòng mới ở ${screen.name} khớp lượt trên API (không in dữ liệu)")
+        assertEquals(entries.map { it.key(step).drop(1) }.toSet(), rows.map { it.subList(1, KEY_SIZE) }.toSet(), "Bước $step: giờ, Loại của dòng mới ở ${screen.name} khớp lượt trên API")
         assertTrue(rows.all { it.drop(KEY_SIZE) in listOf(emptyList(), listOf(code)) }, "Bước $step: dòng mới ghi đúng camera")
         assertVisitors(rows, visitors, step)
         assertEquals(document, view.documentIdentity(), "Bước $step: không tải lại trang")
         val shown = seen
         assertNotNull(shown, "Bước $step: box và badge tăng theo lượt mới mà không cần F5")
         val timing = timingOf(entered, shown)
-        assertFalse(timing == Timing.LATE, "Bước $step: ${screen.name} có lượt mới sau ${Duration.between(entered, shown).toMillis()} ms, quá 5 giây")
-        if (timing == Timing.UNSURE) block("Bước $step không kết luận được hạn 5 giây: lệch ${Duration.between(entered, shown).toMillis()} ms so với mốc người thao tác ghi")
+        val delay = Duration.between(entered, shown).toMillis()
+        assertFalse(timing == Timing.LATE, "Bước $step: ${screen.name} có lượt mới sau $delay ms, quá 5 giây")
+        // Đặt sau các so sánh trên: lượt ghi thừa vẫn là lỗi dù người thao tác rời đi sớm.
+        if (confirmed < entered + stay) blocked(step, "người thao tác xác nhận khi chưa đứng đủ ${stay.toSeconds()} giây")
+        if (timing == Timing.UNSURE) block("Bước $step không kết luận được hạn 5 giây: lệch $delay ms so với mốc người thao tác ghi")
         return Pass(entered, entries, timing)
     }
 
     private fun assertVisitors(rows: List<List<String>>, visitors: List<Visitor>, step: Int) {
-        assertEquals(visitors.map { label(it.kind) }.sorted(), rows.map { it[TYPE_AT] }.sorted(), "Bước $step: Loại của các dòng mới")
+        val left = rows.toMutableList()
         visitors.forEach { visitor ->
-            val names = rows.filter { it[TYPE_AT] == label(visitor.kind) }.map { it.first() }
-            if (visitor.name == null) names.forEach { assertNobody(it, step, "dòng nhận dạng gần đây") }
-            else assertTrue(visitor.name in names, "Bước $step: tên hồ sơ của lượt đã đăng ký (không in dữ liệu)")
+            val row = left.firstOrNull { row -> visitor.kinds.any { label(it) == row[TYPE_AT] } }
+            assertNotNull(row, "Bước $step: có dòng mới với Loại ${visitor.kinds.map(::label)}, đang có ${rows.map { it[TYPE_AT] }}")
+            left -= row
+            visitor.checkName(row.first(), step)
         }
     }
 
@@ -151,10 +166,17 @@ abstract class PassSupport : MonitoringSupport() {
         return { table.passes().take(LOG_ROWS).map { it.key() + it.text(MonitoringLogPage.CAMERA) } }
     }
 
-    /** Dòng của [entry] trên trang đang hiện của Access Log. */
+    /** Số 3 box Sightings Today, Registered, Strangers tăng đúng [expected] từ [before] mà không cần F5. */
+    protected fun assertIncreases(before: List<Int>, expected: List<Int>, step: Int) {
+        fun increases() = numbers(step).zip(before) { now, then -> now - then }.take(expected.size)
+        view.waitUntil(LIVE_LIMIT) { increases() == expected }
+        assertEquals(expected, increases(), "Bước $step: mức tăng của Sightings Today, Registered, Strangers")
+    }
+
+    /** Dòng của [entry] trên trang đang hiện của Access Log, nhận theo thời điểm, camera, Loại. */
     protected fun rowOf(entry: Entry, step: Int): Row {
         fun row() = table.passes().firstOrNull {
-            it.key() == entry.key(step) && MonitoringLogPage.moment(it) == momentOf(entry.at) && it.text(MonitoringLogPage.CAMERA) == entry.camera
+            MonitoringLogPage.moment(it) == momentOf(entry.at) && it.text(MonitoringLogPage.CAMERA) == entry.camera && it.text(MonitoringLogPage.TYPE) == typeOf(entry, step)
         }
         table.waitUntil { row() != null }
         val row = row()

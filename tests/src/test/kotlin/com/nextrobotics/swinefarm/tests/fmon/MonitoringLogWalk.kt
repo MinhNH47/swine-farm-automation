@@ -44,7 +44,7 @@ internal class MonitoringLogWalk(private val log: MonitoringLogPage, private val
         }
     }
 
-    private companion object {
+    companion object {
         /** Mỗi trang 50 dòng; nhật ký dài hơn thì báo chưa đọc đủ. */
         const val MAX_PAGES = 40
     }

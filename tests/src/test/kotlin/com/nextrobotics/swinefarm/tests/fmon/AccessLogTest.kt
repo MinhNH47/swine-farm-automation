@@ -34,7 +34,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-class AccessLogTest : MonitoringSupport() {
+class AccessLogTest : LogSupport() {
     private val unclearColors by lazy { devTexts("SF_TCFMON_UNCLEAR_LOG_COLORS", 5, "màu nền, chữ, viền của Loại không xác định ở Access Log") }
     private val zones by lazy { cameras(3).associate { it.identity to it.zone } }
 
@@ -96,9 +96,7 @@ class AccessLogTest : MonitoringSupport() {
     }
 
     private fun assertTimes(rows: List<Row>, step: Int) {
-        val moments = rows.mapNotNull(::moment)
-        assertEquals(rows.size, moments.size, "Bước $step: mọi dòng có ngày dd/mm/yyyy và giờ hh:mm:ss")
-        assertEquals(moments.sortedDescending(), moments, "Bước $step: lượt mới nhất ở trên")
+        assertNewestFirst(rows, step)
         assertMono(rows.first(), TIME, "#101828", step)
     }
 
@@ -119,8 +117,6 @@ class AccessLogTest : MonitoringSupport() {
         if (reading.complete && newest(step).any { isApproved(it.person, it.result) }) fail<Unit>("Bước $step: API có lượt Approved của người A nhưng bảng không có")
         blocked(step, "đã đọc ${reading.read} dòng, cần lượt Approved của người A")
     }
-
-    private fun newest(step: Int) = read(assertOk(api { logPage() }, step, "access-log"), requireConfig("SF_TCFMON_LOG_FIELDS"), step)
 
     private fun assertRegistered(row: Row, step: Int) {
         assertTypeAndResult(row, step)
@@ -218,13 +214,6 @@ class AccessLogTest : MonitoringSupport() {
         assertTrue(away <= FILE_TIME_GAP, "Bước $step: thời điểm trong tên file cách lượt ${away.toSeconds()} giây")
     }
 
-    /** Bảng giữ nguyên trang đang xem; lượt mới đến trong lúc mở hộp chỉ đẩy các dòng xuống. */
-    private fun assertTableKept(before: List<Row>, total: Int?, step: Int) {
-        val after = table.passes().map(Row::cells)
-        val added = (table.badge() ?: 0) - (total ?: 0)
-        assertTrue(added in 0..after.size && after.drop(added) == before.map(Row::cells).take(after.size - added), "Bước $step: bảng giữ nguyên (không in dữ liệu)")
-    }
-
     private fun assertNoEvidence(step: Int) {
         val row = findRow(step, "lượt không có ảnh") { table.hasEye(it) && table.eyeIsDim(it) }
         table.pressEye(row)
@@ -285,10 +274,8 @@ class AccessLogTest : MonitoringSupport() {
     }
 
     private fun assertStored(time: Instant, step: Int, name: String) {
-        val key = requireConfig("SF_TCFMON_DATE_PARAM")
-        if (key in setOf("service", "limit", "cameraId")) blocked(step, "tham số ngày không hợp lệ")
         val day = momentOf(time).toLocalDate()
-        val rows = entries(step, filters = mapOf(key to day.toString()))
+        val rows = entries(step, filters = dayFilter(day, step))
         assertTrue(rows.any { it.camera == code && momentOf(it.at) == momentOf(time) }, "Bước $step: API có lượt $name")
         if (rows.any { it.day != day }) block("Bước $step cần dev xác nhận SF_TCFMON_DATE_PARAM: API trả cả lượt ngày khác")
     }

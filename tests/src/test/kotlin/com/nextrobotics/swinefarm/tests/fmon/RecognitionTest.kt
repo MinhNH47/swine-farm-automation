@@ -75,19 +75,17 @@ class RecognitionTest : PassEventSupport() {
     fun TCFMON_008() {
         requirePeople()
         val known = registered(person)
+        val unknown = nobody(Kind.STRANGER)
         open()
         select(active = true)
         val before = numbers(1)
         val old = eventIds(1)
         val alone = observePass(2, "person-a", "Người A có hồ sơ Active đi vào vùng hoạt động, đứng 3 giây rồi đi ra", listOf(known)).entries.single()
-        val stranger = observePass(3, "person-b", "Người B chưa đăng ký đi vào vùng, thấy rõ mặt, rồi đi ra", listOf(STRANGER)).entries.single()
-        val together = observePass(4, "a-and-b", "Người A và người B cùng đi vào vùng rồi cùng đi ra", listOf(known, STRANGER)).entries
-        val masked = observePass(5, "masked", "Người A đeo khẩu trang đi vào vùng rồi đi ra", listOf(Visitor(Kind.UNCLEAR, null))).entries.single()
+        val stranger = observePass(3, "person-b", "Người B chưa đăng ký đi vào vùng, thấy rõ mặt, rồi đi ra", listOf(unknown)).entries.single()
+        val together = observePass(4, "a-and-b", "Người A và người B cùng đi vào vùng rồi cùng đi ra", listOf(known, unknown)).entries
+        val masked = observePass(5, "masked", "Người A đeo khẩu trang đi vào vùng rồi đi ra", listOf(nobody(Kind.UNCLEAR))).entries.single()
 
-        val expected = listOf(5, 2, 2)
-        fun increases() = numbers(6).zip(before) { now, then -> now - then }.take(expected.size)
-        view.waitUntil(LIVE_LIMIT) { increases() == expected }
-        assertEquals(expected, increases(), "Bước 6: mức tăng của Sightings Today, Registered, Strangers")
+        assertIncreases(before, listOf(5, 2, 2), 6)
         independently(
             {
                 openLog(7)
@@ -109,6 +107,9 @@ class RecognitionTest : PassEventSupport() {
         val row = rowOf(entry, step)
         val kind = Kind.entries.firstOrNull { label(it) == typeOf(entry, step) }
         assertNotNull(kind, "Bước $step: Loại của lượt")
+        val name = row.text(MonitoringLogPage.PERSON)
+        if (kind == Kind.REGISTERED) assertTrue(name == person, "Bước $step: tên hồ sơ của lượt Approved (không in dữ liệu)")
+        else assertNobody(name, step, "lượt ${kind.result}")
         val reason = when (kind) {
             Kind.REGISTERED -> listOf("Recognised by FaceID")
             Kind.STRANGER -> devTexts("SF_TCFMON_STRANGER_REASON", step, "lý do của người chưa đăng ký")
@@ -169,7 +170,6 @@ class RecognitionTest : PassEventSupport() {
     }
 
     private companion object {
-        val STRANGER = Visitor(Kind.STRANGER, null)
         val TYPE_COLORS = mapOf(
             Kind.REGISTERED to listOf("#DCFCE7", "#016630"),
             Kind.STRANGER to listOf("#FFE2E2", "#9F0712"),

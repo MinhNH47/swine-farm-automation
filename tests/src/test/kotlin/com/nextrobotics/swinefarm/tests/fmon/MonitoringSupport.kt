@@ -72,10 +72,6 @@ abstract class MonitoringSupport : AccessTestSupport() {
         numbers(1)
     }
 
-    protected fun assertRefreshGet(step: Int) {
-        assertTrue(startedRequests().any { it.method == "GET" && it.path == MonitoringClient.LOG }, "Bước $step: GET nhật ký")
-    }
-
     protected fun numbers(step: Int): List<Int> {
         var snapshot = emptyList<Int>()
         assertTrue(view.waitUntil(OPEN_LIMIT) {
@@ -229,7 +225,10 @@ abstract class MonitoringSupport : AccessTestSupport() {
         blocked(step, "danh sách hồ sơ FaceID quá dài, chưa đọc hết")
     }
 
-    internal fun walk() = MonitoringLogWalk(table) { action -> settle(table, MonitoringClient.LOG, table::rows, action) }
+    /** Chạy thao tác chuyển trang rồi chờ bảng tải xong. */
+    protected fun settleLog(action: () -> Unit) = settle(table, MonitoringClient.LOG, table::rows, action)
+
+    internal fun walk() = MonitoringLogWalk(table, ::settleLog)
 
     /** Dòng đầu tiên thỏa [matches] trong nhật ký; bảng dừng ở trang có dòng đó. Không thấy là thiếu dữ liệu của tiền điều kiện. */
     protected fun findRow(step: Int, what: String, matches: (Row) -> Boolean): Row {

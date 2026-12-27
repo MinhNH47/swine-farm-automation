@@ -59,10 +59,11 @@ abstract class PassEventSupport : PassSupport() {
         return EventsPage().also { assertTrue(it.waitForRows(), "Bước $step: danh sách AI Events hiện") }
     }
 
-    /** Bảng AI Events ghi đúng mức của event [id]. */
-    protected fun assertListed(events: EventsPage, id: String, severity: String, step: Int) {
+    /** Bảng AI Events ghi đúng mức, trạng thái của event [id]; [status] null khi TC không nêu. */
+    protected fun assertListed(events: EventsPage, id: String, severity: String, step: Int, status: String? = null) {
         assertTrue(events.waitUntil(OPEN_LIMIT) { events.hasEventId(id) }, "Bước $step: bảng có event $severity của lượt")
         assertEquals(severity, cell(events, id, "SEVERITY"), "Bước $step: mức event trên bảng")
+        if (status != null) assertEquals(status, cell(events, id, "STATUS"), "Bước $step: trạng thái event trên bảng")
     }
 
     private fun cell(events: EventsPage, id: String, column: String): String? {

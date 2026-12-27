@@ -111,3 +111,46 @@ Xem `d9beb11..25a1f5f7`, bỏ phần đến từ `integration/automation`. Code 
 Dựng lại phép gộp bằng `git show --remerge-diff`: `28d79bb` chỉ có xung đột ở `TRANG_THAI.md`, `25a1f5f7` ở `TONG_HOP_AUTOMATION.md`, `TRANG_THAI.md` và `SampleFiles.kt`. Hai commit không sửa thêm gì ngoài chỗ xung đột. Tài liệu giữ đủ dòng của cả hai bên.
 
 `SampleFiles.kt` gỡ đúng: `writeZip` ghi từng tệp bằng `zip.add` của TCVEH rồi gọi `more(zip)` của TCFACE. `xlsx`, `zip` và `largeZip` đi qua hàm này, `heavyXlsx` tự ghi như trước khi gộp.
+
+### Kết quả từng lỗi của lượt 1
+
+| Mã | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| R4 | Đã sửa | `assertStartStopped` đọc nút trước khi bấm. Thử 10 kiểu trang, bảng ở dưới |
+| R1 | Đã sửa | `labelsById` so nguyên `href` của link. Mã `7f` không lẫn với `7f1`, `a7f`. Hai dòng cùng mã thì coi là không có. Câu lỗi chỉ ghi "có đúng 1 dòng của event vừa sinh", không có tên hay biển số. Hàm không lật trang, event ở trang 2 thì Fail như cách tìm cũ |
+| R3 | Đã sửa | Đọc từng ca: `requireVehicleCreation()` là dòng đầu tiên của 018, 035, 037, 041, 042, 051, trước cả bước đọc API và mở trang. `registerVehicles` kiểm lại lần nữa. Không còn chỗ nào khác của TCVEH bấm đăng ký mà mong thành công. 033, 034 bấm đăng ký với dữ liệu sai, dừng ngay ở lần web lỡ nhận |
+| R5 | Đã sửa | Xem mục 059, 060 ở dưới |
+| R2 | Đã sửa | Cổng tự mở thì Fail, chưa trả lời sau 10 phút thì Blocked. Bước 8–10 chạy trước khi chờ câu trả lời. Phần nào Fail thì vẫn giữ được khi phần kia Blocked. Tệp chỉ ghi giờ không được coi là câu trả lời |
+| R6 | Đã sửa | Box đọc trước, API đọc sau nên số lượt không ít hơn số box đã đếm. Box giữ số ngày cũ mà vượt số lượt mới thì Fail. Box giữ số ngày cũ mà không vượt thì ca Blocked và ghi rõ cần chạy lại, không Pass |
+| R7 | Đã sửa | `isApplied(block, original)` so số nguyên vẹn, 1 không khớp với 10 |
+| R8 | Đã sửa | Thiếu hoặc thừa màu thì ghi blocker, không so thiếu |
+| R9 | Đã sửa | Chọn dòng SPRAYING "N/A", đúng nghĩa "lượt không phun" của TC. Xe máy và xe chưa đăng ký đều dùng được |
+| R10 | Đã sửa | Bước 2, 3, 5 luôn được kiểm. Thiếu xe của trạng thái nào thì chỉ phần nhãn của trạng thái đó Blocked. `openRegistration` đã chờ có dòng nên không kết luận trên bảng trống |
+| R11 | Đã sửa | Blocked ở bước 1, trước khi đăng ký trả dữ liệu và trước lần ghi đầu |
+| R12 | Đã sửa | Log ghi biển của 4 dòng lỗi trừ dòng trùng biển, trước khi bấm. Còn thiếu dòng trùng biển, xem R18 |
+| R13 | Đã sửa | Lý do không dùng `showsHeading` là đúng: hàm này tìm theo chữ, chip đầu tiên có cùng chữ nên khối mất tiêu đề vẫn đạt |
+| R14 | Sửa phần lớn | Loại được nút xóa có chữ, `title`, `aria-label`, icon thùng rác. Còn sót vài dạng, xem R17 |
+
+**Kiểu trang đã thử cho R4.** Dùng trang tự viết, trình duyệt ngắt mạng, câu báo được chờ tối đa 6 giây.
+
+| Kiểu trang | Kết quả | Đúng mong đợi |
+| --- | --- | --- |
+| Nút mờ sẵn bằng `disabled` hoặc `aria-disabled`, không có câu báo | Đạt | Có |
+| Bấm được, mờ 1,5 giây lúc gửi, không có câu báo | Fail | Có |
+| Bấm được, mờ lúc gửi, câu báo hiện sau 4 giây | Đạt | Có |
+| Bấm được, câu báo hiện 1 giây rồi tự tắt | Đạt | Có |
+| Bấm được, không có câu báo | Fail | Có |
+| Mờ 1 giây lúc tải rồi bấm được, không có câu báo | Fail | Có |
+| Nhấp nháy mỗi 0,4 giây rồi mờ hẳn, không có câu báo | Fail | Có, vì có lúc bấm được |
+| Mờ 4 giây lúc tải rồi bấm được, không có câu báo | Đạt | Không, nhưng 058 không gặp: bước 1 đã chờ nút bấm được và bước 3 không tải lại trang |
+
+### 059, 060
+
+- **Sau lượt 1.** Ghi chép có loa hoặc đèn "van-bat" thì nhờ tắt ở đúng nơi đó, xác nhận xong mới phát lượt 2. Lượt dừng trước khi có ghi chép thì nhờ cả 3 nơi. Ghi chép mỗi lượt chỉ gồm lượt vừa quan sát nên lần sáng cũ không làm lượt 2 Blocked.
+- **Cuối ca.** Việc nhờ tắt được đăng ký trước khi đổi thời gian nên chạy sau cùng, việc trả thời gian không phải đợi. Chạy cả khi ca Fail hoặc Blocked, bỏ qua khi chưa phát lượt nào.
+- **Không che lỗi gốc.** Ca đã Fail thì JUnit giữ lỗi gốc, phần trả lại đi kèm. Ca đang Blocked mà không ai xác nhận tắt đèn thì chuyển thành Fail, hợp lý vì thiết bị thật có thể còn bật.
+- **Thời gian chờ.** Không ai trả lời từ đầu thì dừng sau 10 phút. Nơi đã không gửi ghi chép thì lượt sau không chờ nữa. Trường hợp xấu nhất, mọi người đều trả lời sát 10 phút, khoảng 95 phút cho 059 và 115 phút cho 060. Dự án không đặt hạn chờ chung cho mỗi ca nên JUnit không ngắt giữa chừng. Mức này chấp nhận được với ca `manual`.
+
+### SharedCameras
+
+Đủ 6 khóa `SF_TCVEH_*_CAMERAS`, cùng tên với khóa mà `gateOf` đọc. Giá trị được tách bằng `|`, bỏ khoảng trắng, so nguyên từng id, không phân biệt hoa thường. Id là phần đầu của id khác không bị nhận nhầm. `SharedCamerasOfflineTest` có kiểm cả ba điều này.

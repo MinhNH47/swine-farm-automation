@@ -84,6 +84,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertEquals(original.toString(), block.value, "Bước 2: ô số") },
             { assertNotNull(block.useDefault, "Bước 2: nút dùng mặc định") },
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 2: nút lưu mờ, không bấm được") },
+            { assertTrue(isApplied(block, original.toString()), "Bước 2: dòng đang áp dụng ghi $original phút") },
             { assertDevShown("SF_TCVEH_EN_ISOLATION_TEXTS", 2, "nhãn, đơn vị phút và 2 nút") },
         )
         keepDuration(area, Duration.ISOLATION, original, default)

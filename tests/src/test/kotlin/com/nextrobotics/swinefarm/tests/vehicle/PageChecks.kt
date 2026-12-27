@@ -4,6 +4,8 @@ import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import org.junit.jupiter.api.assertNotNull
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** Đủ dài để thấy nút bật chỉ mờ tạm trong lúc trang tải trạng thái camera. */
 private const val DIM_WATCH = 3_000L
@@ -32,3 +34,9 @@ internal fun eventLabels(events: EventsPage, id: String, step: Int): EventsPage.
 
 /** Box chưa về 0 khi sang ngày mới. [passes] là số lượt của ngày mới, mỗi lượt làm một box tăng nhiều nhất 1. */
 internal fun boxesNotReset(shown: Map<Box, Int?>, passes: Int): Map<Box, Int?> = shown.filterValues { it == null || it > passes }
+
+private val DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+
+/** Ngày [first] sau ngày [second], cùng dạng dd/mm/yyyy; false khi [first] không phải ngày. */
+internal fun isLater(first: String, second: String): Boolean =
+    runCatching { LocalDate.parse(first, DAY) }.getOrNull()?.let { it > LocalDate.parse(second, DAY) } == true

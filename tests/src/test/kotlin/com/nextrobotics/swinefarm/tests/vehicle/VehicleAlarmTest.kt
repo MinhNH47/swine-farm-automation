@@ -31,21 +31,21 @@ import java.time.Duration as Elapsed
 @Tag("TCVEH") @Tag("partial") @Tag("manual")
 class VehicleAlarmTest : VehiclePassSupport() {
 
-    private enum class Spot(val title: String, val slug: String) {
-        TST("Tiền sát trùng", "tien-sat-trung"),
-        GATE("Cổng bảo vệ", "cong-bao-ve"),
-        GUARD("phòng bảo vệ", "phong-bao-ve"),
-    }
-
     /** Khu vực xe ở [spot] và 2 thời gian (phút) đang áp dụng trước khi chạy. */
-    private class Lane(val spot: Spot, val area: Gate, val disinfection: Int, val isolation: Int)
+    private class Lane(val spot: AlarmSpot, val area: Gate, val disinfection: Int, val isolation: Int)
 
     private val detail = EventDetailPage()
     private val eventText = VehicleEventPage()
     private val fixtures = EventFixtures("TCVEH", events) { tokenOf() }
 
     /** Nơi đã không gửi được ghi chép ở một lượt; các lượt sau không chờ nơi đó nữa. */
-    private val absent = mutableSetOf<Spot>()
+    private val absent = mutableSetOf<AlarmSpot>()
+
+    /** Nơi loa hoặc đèn có thể còn bật: cả 3 nơi khi đã nhờ phát lượt, sau đó theo ghi chép của lượt. */
+    private val leftOn = mutableSetOf<AlarmSpot>()
+
+    /** Từ lúc 3 nơi xác nhận loa, đèn đang tắt. Sau đó lượt xe hoặc event đều có thể làm thiết bị bật, kể cả khi ca dừng giữa chừng. */
+    private var alarmsInUse = false
 
     @AfterEach
     fun disconnectBroker() = fixtures.close()
@@ -59,6 +59,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
         val passes = mutableListOf<Pass>()
         independently(
             { isolateFully(lanes.first(), plate, passes, waiting = 1, due = 2, lit = 3, opened = 4) },
+            { switchOff(4, "luot-1") },
             { isolateFully(lanes.last(), plate, passes, waiting = 5, due = 5, lit = null, opened = 6) },
             { assertIsolation(passes, Outcome.PASSED) },
             { restoreTimes(lanes) },
@@ -71,7 +72,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
         val pass = send(lane, plate, passes, waiting, "Ở khu cách ly ${STAY.seconds} giây. Xác nhận NGAY KHI xe vào khu cách ly, xe vẫn ở lại đủ thời gian")
         val enough = pass.done.plus(REQUIRED)
         pauseUntil(pass.done.plus(STAY))
-        block("Bước $opened chưa mở lượt xe được: cần dev xác nhận mở ở màn nào thì đèn ở ${lane.spot.title} tắt. Đèn có thể còn sáng sau khi chạy, cần người tại chỗ tắt")
+        block("Bước $opened chưa mở lượt xe được: cần dev xác nhận mở ở màn nào thì đèn ở ${lane.spot.title} tắt")
         val others = loudEvents(pass, due)
         atEachSpot(due, "luot-${passes.size}", pass.since) { spot, log ->
             if (spot != lane.spot) return@atEachSpot assertSilent(spot, log, pass.since, due, others)
@@ -97,7 +98,9 @@ class VehicleAlarmTest : VehiclePassSupport() {
         val passes = mutableListOf<Pass>()
         independently(
             { leaveEarly(lanes.first(), plate, passes, watched = 1, opened = 2) },
+            { switchOff(2, "luot-1") },
             { leaveEarly(lanes.last(), plate, passes, watched = 3, opened = 4) },
+            { switchOff(4, "luot-2") },
             { reportOtherEvent(camera) },
             { assertIsolation(passes, Outcome.FAILED) },
             { restoreTimes(lanes) },
@@ -118,7 +121,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
             {
                 val others = loudEvents(pass, watched)
                 atEachSpot(watched, "luot-${passes.size}", pass.since) { spot, log ->
-                    if (spot == Spot.GUARD) assertGuard(log, pass.since, pass.done, openedAt, watched, opened, others)
+                    if (spot == AlarmSpot.GUARD) assertGuard(log, pass.since, pass.done, openedAt, watched, opened, others)
                     else assertSilent(spot, log, pass.since, watched)
                 }
             },
@@ -145,7 +148,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
             {
                 val others = foreignEvents(seed.time, 5, LOUD) { EventResponseSpec.id(it) == id }
                 atEachSpot(5, "event-khac", seed.time) { spot, log ->
-                    if (spot == Spot.GUARD) assertGuard(log, seed.time, seed.time, openedAt, 5, 6, others) else assertSilent(spot, log, seed.time, 5)
+                    if (spot == AlarmSpot.GUARD) assertGuard(log, seed.time, seed.time, openedAt, 5, 6, others) else assertSilent(spot, log, seed.time, 5)
                 }
             },
         )
@@ -155,20 +158,26 @@ class VehicleAlarmTest : VehiclePassSupport() {
 
     /** Hai khu vực đang chạy, thời gian yêu cầu đều 1 phút, 3 người quan sát đã sẵn sàng. */
     private fun prepareLanes(): List<Lane> {
-        val areas = listOf(Spot.TST to flowGate(GateSet.ISOLATION_TST), Spot.GATE to flowGate(GateSet.ISOLATION_GATE))
+        val areas = listOf(AlarmSpot.TST to flowGate(GateSet.ISOLATION_TST), AlarmSpot.GATE to flowGate(GateSet.ISOLATION_GATE))
         if (areas.first().second.areaId == areas.last().second.areaId) blocked(1, "hai khu vực xe cần khác nhau")
         openModule()
+        // Đăng ký trước phần trả thời gian nên chạy sau: trả thời gian không phải đợi người tại chỗ.
+        onTeardown("loa, đèn ở 3 nơi tắt") {
+            val waiting = if (alarmsInUse) AlarmSwitchOff(checkpoints()).ask("cuoi-ca", AlarmSpot.entries) else emptyList()
+            assertTrue(waiting.isEmpty(), "Trả lại: chưa có xác nhận loa, đèn đã tắt ở ${titles(waiting)}")
+        }
         val lanes = areas.map { (spot, area) -> shortenTimes(spot, area) }
-        val ready = requestAtSpots(Spot.entries, "san-sang",
+        val ready = requestAtSpots(AlarmSpot.entries, "san-sang",
             listOf("Kiểm loa và đèn đang tắt. Đồng hồ chỉnh khớp máy chạy test.",
                 "Từ lúc xác nhận, ghi mọi lần loa phát, đèn sáng kèm giờ, loa ghi tới 0,1 giây. Sau mỗi lượt có tệp ready mới hướng dẫn cách ghi kết quả.",
                 "Ghi giờ hiện tại vào tệp confirmed, ví dụ 2026-12-16T21:14:32+07:00."))
         ready.forEach { (spot, request) -> checkpoints().await(request) ?: blocked(1, "hết hạn chờ người quan sát ở ${spot.title} xác nhận") }
+        alarmsInUse = true
         return lanes
     }
 
     /** Ghi lại 2 thời gian đang áp dụng, đăng ký trả lại rồi đặt cả 2 về 1 phút. */
-    private fun shortenTimes(spot: Spot, area: Gate): Lane {
+    private fun shortenTimes(spot: AlarmSpot, area: Gate): Lane {
         assertTrue(gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước 1: khối thiết lập hiện")
         if (!showZone(area)) blocked(1, "chưa chọn được khu vực ở ${spot.title} để đặt thời gian, ô Zone khóa khi khu vực khác đang chạy pipeline")
         if (!vehicle.waitUntil { area.codes.all { gate.camera(it)?.checked == true } }) blocked(1, "mọi camera của khu vực ở ${spot.title} cần được tick")
@@ -187,8 +196,9 @@ class VehicleAlarmTest : VehiclePassSupport() {
 
     /** Nhờ dev phát lượt của [lane] rồi thêm vào [passes]. Lượt đầu chưa phát được thì không chờ lượt sau. */
     private fun send(lane: Lane, plate: String, passes: MutableList<Pass>, step: Int, isolation: String): Pass {
-        if (lane.spot == Spot.GATE && passes.isEmpty()) blocked(step, "chưa có lượt 1 nên không phát lượt 2")
-        val start = if (passes.isEmpty()) "Lượt 1" else "Lượt 2, phát sau khi xe đã rời hẳn khu vực ở ${Spot.TST.title}"
+        if (lane.spot == AlarmSpot.GATE && passes.isEmpty()) blocked(step, "chưa có lượt 1 nên không phát lượt 2")
+        leftOn += AlarmSpot.entries - absent
+        val start = if (passes.isEmpty()) "Lượt 1" else "Lượt 2, phát sau khi xe đã rời hẳn khu vực ở ${AlarmSpot.TST.title}"
         val scenario = "$start, ở khu vực ${lane.area.zone} (${lane.spot.title}), không dùng xe đang cách ly thật. $OTHERS_STOPPED ngoài 2 khu vực xe. $WASHED; $SPRAYED. $isolation"
         return pass(lane.area, plate, step, "luot-${passes.size + 1}", scenario, sameVehicle = true).also(passes::add)
     }
@@ -211,51 +221,65 @@ class VehicleAlarmTest : VehiclePassSupport() {
 
     // ── Người quan sát ────────────────────────────────────────────────────────
 
-    private fun requestAtSpots(spots: List<Spot>, label: String, details: List<String>): Map<Spot, InstallationCheckpoints.Request> =
+    private fun requestAtSpots(spots: List<AlarmSpot>, label: String, details: List<String>): Map<AlarmSpot, InstallationCheckpoints.Request> =
         spots.associateWith { requestAction("$label-${it.slug}", listOf("Vị trí quan sát: ${it.title}") + details) }
 
     /** Kiểm ghi chép của lượt [name] ở từng vị trí; thiếu ghi chép ở một nơi không che lỗi ở nơi khác. */
-    private fun atEachSpot(step: Int, name: String, since: Instant, check: (Spot, AlarmLog) -> Unit) {
-        val requests = requestAtSpots(Spot.entries - absent, "quan-sat-$name", AlarmLog.NOTE)
+    private fun atEachSpot(step: Int, name: String, since: Instant, check: (AlarmSpot, AlarmLog) -> Unit) {
+        val requests = requestAtSpots(AlarmSpot.entries - absent, "quan-sat-$name", AlarmLog.NOTE)
         val day = LocalDate.ofInstant(since, TimeText.VN_ZONE)
-        val warned = mutableSetOf<Pair<Spot, String>>()
-        fun read(spot: Spot): AlarmLog? = requests[spot]?.let { request ->
+        val warned = mutableSetOf<Pair<AlarmSpot, String>>()
+        fun read(spot: AlarmSpot): AlarmLog? = requests[spot]?.let { request ->
             AlarmLog.read(request, day) { text ->
                 if (warned.add(spot to text)) log.warn("{}.confirmed sai dạng, giờ loa thiếu phần mười giây hoặc giờ ở tương lai, ghi lại theo hướng dẫn trong tệp ready", request.label)
             }
         }
         vehicle.waitUntil(REPORT_LIMIT) { requests.keys.all { read(it) != null } }
-        val logs = Spot.entries.associateWith(::read)
+        val logs = AlarmSpot.entries.associateWith(::read)
         absent += logs.filterValues { it == null }.keys
+        leftOn.clear()
+        leftOn += logs.filterValues { it?.leftOn == true }.keys
         independently(*logs.map { (spot, log) ->
             { check(spot, log ?: blocked(step, "thiếu kết quả quan sát loa, đèn đúng dạng ở ${spot.title}")) }
         }.toTypedArray())
     }
 
+    /** Nơi còn loa phát, đèn sáng sau lượt [name] thì nhờ tắt và chờ xác nhận, để lượt sau không đo nhầm thiết bị đang bật sẵn. */
+    private fun switchOff(step: Int, name: String) {
+        val spots = leftOn.toList()
+        if (spots.isEmpty()) return
+        leftOn.clear()
+        log.info("Bước {}: nhờ tắt loa, đèn ở {}", step, titles(spots))
+        val waiting = AlarmSwitchOff(checkpoints()).ask(name, spots)
+        if (waiting.isNotEmpty()) blocked(step, "chưa có xác nhận loa, đèn đã tắt ở ${titles(waiting)}")
+    }
+
+    private fun titles(spots: Collection<AlarmSpot>): String = spots.joinToString { it.title }
+
     /** Vị trí không được báo. [others] là event khác có thể làm phòng bảo vệ báo. */
-    private fun assertSilent(spot: Spot, log: AlarmLog, since: Instant, step: Int, others: List<JsonObject> = emptyList()) {
+    private fun assertSilent(spot: AlarmSpot, log: AlarmLog, since: Instant, step: Int, others: List<JsonObject> = emptyList()) {
         val on = log.switchedOn(since)
-        if (spot == Spot.GUARD && on.isNotEmpty() && others.isNotEmpty()) blocked(step, EventBoard.otherEventNote(others))
+        if (spot == AlarmSpot.GUARD && on.isNotEmpty() && others.isNotEmpty()) blocked(step, EventBoard.otherEventNote(others))
         assertEquals(emptyList<String>(), on, "Bước $step: loa, đèn ở ${spot.title} không bật")
         requireFresh(spot, log, since, step)
     }
 
     /** Phòng bảo vệ báo event Critical, High trong 5 giây kể từ [start], đèn sáng tới lúc mở event. */
     private fun assertGuard(log: AlarmLog, since: Instant, start: Instant, openedAt: Instant?, watched: Int, opened: Int, others: List<JsonObject>) {
-        requireFresh(Spot.GUARD, log, since, watched)
+        requireFresh(AlarmSpot.GUARD, log, since, watched)
         assertAll(
-            { assertNull(log.sirenStart(start), "Bước $watched: loa ở ${Spot.GUARD.title} phát trong 5 giây") },
-            { assertNull(log.lightStart(start), "Bước $watched: đèn ở ${Spot.GUARD.title} sáng trong 5 giây") },
+            { assertNull(log.sirenStart(start), "Bước $watched: loa ở ${AlarmSpot.GUARD.title} phát trong 5 giây") },
+            { assertNull(log.lightStart(start), "Bước $watched: đèn ở ${AlarmSpot.GUARD.title} sáng trong 5 giây") },
         )
         if (others.isNotEmpty()) blocked(watched, EventBoard.otherEventNote(others))
         assertAll(
-            { assertEquals(emptyList<String>(), log.switchedOn(since, start.minus(CLOCK_GAP)), "Bước $watched: loa, đèn ở ${Spot.GUARD.title} bật trước khi có event") },
-            { if (openedAt != null) assertNull(log.lightUntil(openedAt), "Bước $opened: đèn ở ${Spot.GUARD.title} sáng tới khi mở event rồi tắt") },
+            { assertEquals(emptyList<String>(), log.switchedOn(since, start.minus(CLOCK_GAP)), "Bước $watched: loa, đèn ở ${AlarmSpot.GUARD.title} bật trước khi có event") },
+            { if (openedAt != null) assertNull(log.lightUntil(openedAt), "Bước $opened: đèn ở ${AlarmSpot.GUARD.title} sáng tới khi mở event rồi tắt") },
         )
     }
 
     /** Thiết bị đã bật từ trước lượt này thì ghi chép không cho biết lượt này có làm bật hay không. */
-    private fun requireFresh(spot: Spot, log: AlarmLog, since: Instant, step: Int) {
+    private fun requireFresh(spot: AlarmSpot, log: AlarmLog, since: Instant, step: Int) {
         val early = log.early(since)
         if (early.isNotEmpty()) blocked(step, "$early ở ${spot.title} đã bật từ trước lượt này, cần tắt rồi quan sát lại")
     }

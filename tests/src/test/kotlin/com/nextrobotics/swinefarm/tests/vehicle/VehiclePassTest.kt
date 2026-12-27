@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.EventBellPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
@@ -9,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.Field
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 
 /** Dev phát lượt xe. 016 và 020 đo số chuông nên chạy riêng (PB-012, PB-035). */
@@ -42,12 +45,22 @@ class VehiclePassTest : VehiclePassSupport() {
         val checkAt = day.plusDays(1).atStartOfDay(TimeText.VN_ZONE).toInstant().plusSeconds(AFTER_MIDNIGHT)
         val remaining = Duration.between(Instant.now(), checkAt).toMillis().coerceAtLeast(0)
         assertTrue(vehicle.waitUntil(remaining + LIVE_LIMIT) { !Instant.now().isBefore(checkAt) }, "Bước 4: chờ qua 00:01, không F5")
-        assertEquals(Box.entries.associateWith { 0 }, vehicle.boxValues(), "Bước 4: 5 box về 0")
+        assertBoxesReset(vehicle.boxValues(), day.plusDays(1))
         openLog(5)
         val row = accessLog.rows().firstOrNull { isRowOf(it, pass, entry) }
         assertNotNull(row, "Bước 5: lượt vừa phát vẫn trong nhật ký")
         assertEquals(displayDate(day), row.first(VehicleLogPage.TIME), "Bước 5: lượt ghi ngày hôm trước")
         finishWithBlockers()
+    }
+
+    /** Lượt của ngày [day] đọc sau box nên không ít hơn số box đã đếm. Có lượt mới thì box đúng cũng khác 0, chỉ bắt được box chưa đếm lại. */
+    private fun assertBoxesReset(shown: Map<Box, Int?>, day: LocalDate) {
+        if (boxesNotReset(shown, 0).isEmpty()) return
+        val logged = VehicleLogSpec.entries(assertOk(api { log(LOG_LIMIT) }, 4, "API nhật ký"))
+        if (logged.any { it.date == null }) blocked(4, "chưa nhận ra giờ lượt trong response nhật ký")
+        val passes = logged.count { it.date == day }
+        assertEquals(emptyMap<Box, Int?>(), boxesNotReset(shown, passes), "Bước 4: 5 box về 0, ngày mới có $passes lượt")
+        if (passes > 0) block("Bước 4 có $passes lượt xe sau 00:00 nên chưa thấy được 5 box ở số 0, cần chạy lại khi không có xe qua cổng")
     }
 
     @Test
@@ -79,7 +92,24 @@ class VehiclePassTest : VehiclePassSupport() {
         assertStep(Step.ISOLATION, Outcome.PASSED, 6, "2m 00s", "2m 10s")
         assertCompliance("Passed", 6)
         assertTrue(vehicle.waitUntil { gate.hasBanner("Entry APPROVED") }, "Bước 7: banner Entry APPROVED")
-        confirm(7, "gate-stayed-closed", listOf(plate, "Hỏi người trực cổng. Chỉ xác nhận khi cổng vật lý không tự mở; cổng tự mở thì không xác nhận và báo lỗi"))
+        val duty = requestAction("gate-opened", listOf(plate) + GateReport.NOTE)
+        // Câu trả lời có thể tới sau vài phút, nên kiểm bước 8–10 trước khi dòng của lượt trôi xuống.
+        independently({ assertPassedPass(area, whole) }, { assertGateStayedClosed(7, duty) })
+        finishWithBlockers()
+    }
+
+    /** Chưa có câu trả lời thì TC Blocked ở bước này, không phải Đạt. */
+    private fun assertGateStayedClosed(step: Int, duty: InstallationCheckpoints.Request) {
+        val warned = mutableSetOf<String>()
+        fun opened(): Boolean? = GateReport.read(duty) { text ->
+            if (warned.add(text)) log.warn("{}.confirmed sai dạng, ghi lại theo hướng dẫn trong tệp ready", duty.label)
+        }
+        vehicle.waitUntil(ANSWER_LIMIT) { opened() != null }
+        val opened = opened() ?: blocked(step, "chưa có câu trả lời của người trực: cổng vật lý có tự mở không")
+        assertFalse(opened, "Bước $step: cổng vật lý tự mở, hệ thống chỉ được đề xuất quyết định")
+    }
+
+    private fun assertPassedPass(area: Gate, whole: Pass) {
         assertRecent(8, GREEN_TAG)
         assertDevShown("SF_TCVEH_EN_RECENT_PASSED", 8, "mô tả đạt đủ các bước")
 
@@ -91,7 +121,6 @@ class VehiclePassTest : VehiclePassSupport() {
         assertReason(row, Reason.ALL_PASSED, 9)
         assertExtraColumns(row, Outcome.PASSED, Outcome.PASSED, 9, isolationTime = "2m 10s")
         assertApiResults(entryOf(area, whole, 10, LATEST_ROWS), 10, "Approved", "Passed", Outcome.PASSED, Outcome.PASSED, Outcome.PASSED)
-        finishWithBlockers()
     }
 
     @Test
@@ -217,6 +246,7 @@ class VehiclePassTest : VehiclePassSupport() {
     @Tag("TCVEH_018") @Tag("NegativeCase")
     @DisplayName("TCVEH_018 Biển chưa đăng ký: khối đăng ký, Denied; đăng ký xong lượt cũ giữ nguyên, lượt sau kiểm đủ 3 bước")
     fun TCVEH_018() {
+        requireVehicleCreation()
         val area = flowGate()
         val plate = newPlates("72B-1").single()
         val before = openFlow(area)
@@ -374,6 +404,7 @@ class VehiclePassTest : VehiclePassSupport() {
     private companion object {
         const val PAGE_SIZE = 50
         const val AFTER_MIDNIGHT = 65L
+        const val ANSWER_LIMIT = 600_000L
         val START_WINDOW = LocalTime.of(23, 50)..LocalTime.of(23, 54)
         val PLATE_FIELDS = listOf("Vehicle Type", "Driver", "Vendor / Company")
     }

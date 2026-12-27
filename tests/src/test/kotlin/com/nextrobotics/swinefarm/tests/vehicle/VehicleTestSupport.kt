@@ -27,10 +27,18 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
 import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
 import com.nextrobotics.swinefarm.tests.support.VehicleFixtures
+import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
+
+private const val CREATE_VEHICLES = "SF_TCVEH_CREATE_VEHICLES"
+
+/** Web không có thao tác xóa xe nên ca có đăng ký xe để lại xe trên QA. Gọi ở dòng đầu của ca, chưa được phép thì Blocked khi chưa đổi gì. */
+internal fun requireVehicleCreation(step: Int = 1) {
+    if (!EnvConfig.boolean(CREATE_VEHICLES, false)) blockedAt(step, "ca này để lại xe không xóa được trên web, cần $CREATE_VEHICLES=true")
+}
 
 /** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
 abstract class VehicleTestSupport : AccessTestSupport() {
@@ -107,6 +115,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
     /** Web không có thao tác xóa xe: ghi biển số do test sinh trước khi bấm, để vẫn tìm được xe khi bước sau lỗi. */
     protected fun registerVehicles(plates: List<String>, step: Int, role: Role = Role.SYSTEM_ADMIN, press: () -> Unit): List<VehicleWhitelistSpec.Vehicle> {
+        requireVehicleCreation(step)
         log.info("Xe test sắp đăng ký, web không xóa được: {}", plates)
         return records.register(plates, step, role, press)
     }

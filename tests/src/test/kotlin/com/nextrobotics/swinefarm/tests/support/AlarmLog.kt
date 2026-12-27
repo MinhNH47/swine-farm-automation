@@ -1,7 +1,6 @@
 package com.nextrobotics.swinefarm.tests.support
 
 import com.nextrobotics.swinefarm.core.utils.TimeText
-import java.nio.file.Files
 import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
@@ -21,6 +20,9 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
     /** Thiết bị đã bật từ trước [since]: không biết do event nào, lượt quan sát phải làm lại. */
     fun early(since: Instant): List<String> =
         listOf(SIREN to siren, LIGHT to light).filter { (_, periods) -> periods.any { it.on < since.wholeSecond() } }.map { it.first }
+
+    /** Lúc ghi vẫn còn loa phát hoặc đèn sáng. */
+    val leftOn: Boolean get() = (siren + light).any { it.off == null }
 
     /** Thiết bị bật kể từ [from], trước [until] nếu có. */
     fun switchedOn(from: Instant, until: Instant? = null): List<String> =
@@ -90,11 +92,8 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
         )
 
         /** null khi chưa có kết quả dùng được. Tệp có nội dung mà sai dạng thì gửi nội dung cho [rejected]. */
-        fun read(request: InstallationCheckpoints.Request, day: LocalDate, rejected: (String) -> Unit = {}): AlarmLog? {
-            // Đọc byte để tệp lưu sai mã hóa vẫn báo được là sai dạng
-            val text = runCatching { String(Files.readAllBytes(request.confirmed)) }.getOrNull()?.takeIf(String::isNotBlank) ?: return null
-            return parse(text, day) ?: null.also { rejected(text) }
-        }
+        fun read(request: InstallationCheckpoints.Request, day: LocalDate, rejected: (String) -> Unit = {}): AlarmLog? =
+            request.answer(rejected) { parse(it, day) }
 
         /** Lúc loa chắc chắn đang phát, khi đã biết loa phát sau [delay] kể từ giờ publish. */
         fun whileSirenSounds(published: Instant, delay: Duration): Instant =
@@ -127,7 +126,7 @@ internal class AlarmLog private constructor(val siren: List<Period>, val light: 
             ?.let { runCatching { LocalTime.parse(it) }.getOrNull() }?.atDate(day)?.atZone(TimeText.VN_ZONE)?.toInstant()
 
         /** "Không bật", "khong bat" và "khong-bat" là một, dù dấu gõ dựng sẵn hay tổ hợp. */
-        private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
+        internal fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "").lowercase().replace('đ', 'd').trim().replace(Regex("[\\s-]+"), "-")
 
         /** Giờ publish và giờ đèn chỉ tới giây nên hai mốc được so sau khi bỏ phần lẻ. Riêng độ dài của loa tính cả phần lẻ. */

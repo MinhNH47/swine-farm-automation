@@ -140,7 +140,7 @@ class VehicleLogTest : VehicleTestSupport() {
         openLog()
         val rows = accessLog.rows()
         val sprayed = rows.firstOrNull { it.text(VehicleLogPage.SPRAYING) == DETECTED } ?: blocked(1, "cần lượt có phun ở trang đầu nhật ký")
-        val dry = rows.firstOrNull { it.text(VehicleLogPage.COMPLIANCE) == "Not Performed" } ?: blocked(1, "cần lượt chưa đăng ký ở trang đầu nhật ký")
+        val dry = rows.firstOrNull { it.text(VehicleLogPage.SPRAYING) == "N/A" } ?: blocked(1, "cần lượt không phun ở trang đầu nhật ký")
         assertAll(
             { assertEquals("Video", sprayed.text(VehicleLogPage.EVIDENCE), "Bước 2: EVIDENCE lượt có phun") },
             { assertEquals("Photo", dry.text(VehicleLogPage.EVIDENCE), "Bước 2: EVIDENCE lượt không phun") },

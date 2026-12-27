@@ -117,6 +117,7 @@ class VehicleDecisionTest : VehiclePassSupport() {
     @Tag("TCVEH_051") @Tag("NegativeCase")
     @DisplayName("TCVEH_051 Xe đã khóa hồ sơ bị Denied dù còn hạn, Not Performed, event Medium; mở khóa thì lượt sau không bị từ chối vì lý do này")
     fun TCVEH_051() {
+        requireVehicleCreation()
         requireDevReady()
         val area = gateOf(GateSet.THREE_CAMERAS)
         startLimit()

@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+27/12/2026 · TCFMON theo Testcases 21:38 trên `sua/tcfmon-tc2138` từ `ba17d1e`, code `18d1822`, `e1f6eb4`, `a91ddf4`, `85e62d1`, `7d44cb8`, `3a397a8a`, đủ 25 ca. Gỡ 018, 021, 024, 025 cũ, sửa 003, 005, 007–009, 013, 016, 017, 020, 022, 023, viết mới 018, 021, 024, 025. Build, 207/207 bài offline, dry-run 25 mã TCFMON và 684 bài toàn dự án (477 mã, không trùng), secretScan đạt. Chưa chạy web, chờ review. 005, 013 đổi pipeline và vùng thật nên chờ Q55. Xem [TCFMON_TC2138](handoff/TCFMON_TC2138.md)
+
 27/12/2026 · Gộp TCROLE theo Testcases 21:38 (`27cb3d9`, review Đạt lượt 1 `775a690`) vào `integration/automation` tại `81dcb9f`. Build, 187/187 bài offline, dry-run 664 bài (477 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R1–R4 mức Thấp, sửa trước lần chạy web đầu của TCROLE_005–011, TCUSER_026–029. TCROLE_008 chờ Q55 mới chạy web.
 
 26/12/2026 · TCROLE theo Testcases 21:38 trên `sua/tcrole-tc2138` từ `cbdde69`, đã gộp `integration/automation` `e03a20d` ở `ad1a248`, code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`, đủ 13 ca. Gỡ 014, 015 cũ, sửa 002, 005–008, 010, 011, 013, đổi tiêu đề 003, viết mới 004, 009. Phần quyền nay dùng chung một bộ: `PermissionMatrix` (11 chức năng) và `PermissionEditor` ở `tests/support`, bỏ bộ 6 quyền cũ. `requireDefaultOperator` cần khóa `SF_TCUSER_API_PERMISSIONS`, nên các ca kiểm quyền Operator của TCFACE, TCFMON, TCFPZ, TCVEH, TCPPE Blocked khi chưa khai. Build, 187/187 bài offline, dry-run 13 mã TCROLE và 664 bài toàn dự án (477 mã), secretScan đạt. Chưa chạy web, chờ review, chưa tích hợp. 004, 009 tạo tài khoản, 005–011 đổi quyền cả nhóm, 002 và 004 gửi lệnh xóa: cần bật khóa cấu hình và hỏi trước lần chạy đầu. Xem [TCROLE_TC2138](handoff/TCROLE_TC2138.md).
@@ -231,6 +233,10 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `DefaultPermissions`, `PermissionGroupSpec.groups`, `KEYS`, `USER_MANAGEMENT_*`, `BlockerTest.permissionGroups`, `AccessTestSupport.OPERATOR_DEFAULTS`, `Permission`, `Change.savedAt`, `APPLY_LIMIT` của `RolePermissionSupport` (xóa 26/12/2026) | — | Bộ 6 quyền cũ. Dùng `PermissionMatrix`, `PermissionEditor`, `BlockerTest.permissionMatrices` |
 | `RoleTestSupport.assertAddLocked` (xóa 26/12/2026) | — | Nút tải chậm cũng tính là khóa. Dùng `assertAddCameraLocked`, `assertAddCameraOpensNothing` |
 | `EventResponseSpec.Summary`, `summary` (xóa 26/12/2026) | — | Tên trường box đã đổi theo ngày. Dùng `integers` với `SF_TCEVT_SUMMARY_FIELDS` và `falsePositiveRate` |
+| `fmon/MobileTest`, `MonitoringLogPage.fits`, `scrollOffset`, `MonitoringVideoPage.recentBelow` (xóa 27/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCFMON. Bản cũ: `git show ba17d1e:<đường dẫn file>` |
+| `MonitoringLogPage`: `date`, `day`, `changeDate`, `select`, `choose`, `selected`, `exportOnRight`, `outlined`, `style`, `lockedEye`, `tryEye`; hàm riêng `change`, `dayEntries`, `logView`, `compareVisible`, `exported` của `AccessLogTest`; `MonitoringSupport.assertRefreshGet`, `filterCamera`; khóa `SF_TCFMON_FILTERS`, `SF_TCFMON_CAMERA_PARAM` (xóa 27/12/2026) | — | Access Log không còn bộ lọc, Export. Dùng `MonitoringLogWalk` để tìm lượt, `MonitoringSupport.entries` để đọc API |
+| `ActiveZonePage.frames`, `anchor`, `MonitoringSpec.vertices`, khóa `SF_TCFMON_ANCHOR`, `SF_TCFMON_ZONE_HELP` (xóa 27/12/2026) | — | Hộp vùng không còn ô điểm neo, số khung. Dùng `MonitoringSpec.anchor`, `minFrames`, `zone` |
+| `observedOnTime` (xóa 27/12/2026) | — | Dùng `timingOf`, `newRows` trong `PassSupport.kt` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |
@@ -296,6 +302,8 @@ QA 24/12/2026 12:15 ICT · 964312a, code 3b1523d · 0 Pass, 0 Fail, 12 Blocked �
 24/12/2026 12:25 ICT · TCFPZ code 76d1262, review 23c5f8c Đạt offline. Chạy lại 12 ca QA, 12 Blocked ở bước 1. Giữ nguyên pipeline chung 9 camera. 001–006 và 011–012 cần pipeline dừng. 007, 008, 010 dừng ở điều kiện pipeline riêng, chưa có hợp đồng ghi. 009 thiếu người thử, vùng hiện tại trải từ 30% đến 70% chiều ngang. Secret scan đạt.
 
 ## TCFMON · 24/12/2026
+
+Bản theo Testcases 21:38 ngày 25/12/2026 có đủ 25 ca, xem [TCFMON_TC2138](handoff/TCFMON_TC2138.md). Phần dưới là bản trước.
 
 Nhánh tcfmon nền 1ffaa52. [Bàn giao](handoff/TCFMON_001_025.md) 25 mã, 16 partial, 4 kiểm thử giả đạt, chưa QA. Chờ hợp đồng API, người thử và thiết bị thật. Không thay đổi pipeline hay vùng.
 Code 6d5f3f1, review vòng 2 06fbf05 Đạt offline. Dry-run nhóm 29 gồm 25 TC và 4 bài giả, toàn bộ 446. Chờ chốt cột F của 008, 012, 014, 019 và hạn lưu dòng log 022 theo §3.1.1.

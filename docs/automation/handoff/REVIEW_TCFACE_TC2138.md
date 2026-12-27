@@ -78,9 +78,11 @@ TCFACE_010 và 046 đã có ở Q125, Q126.
 
 # Lượt 2
 
-Code `253da32`, `1a04758`, `f6b0af4`, `6dfd459`, bàn giao `05ea2d8` (nền `671acc5`, đã gộp `integration/automation` `b08babd` ở `a5a5a6a`) · Ngày: 27/12/2026 · Kết luận: đang review
+Code `253da32`, `1a04758`, `f6b0af4`, `6dfd459`, bàn giao `05ea2d8` (nền `671acc5`, đã gộp `integration/automation` `b08babd` ở `a5a5a6a`) · Ngày: 27/12/2026 · Kết luận: **Đạt**
 
 Chỉ xem phần sửa sau `a5a5a6a` và ảnh hưởng của nó. Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+R1–R10 đã xử lý, không còn lỗi chặn gộp. Có 3 lỗi Thấp mới (R11–R13), không chặn.
 
 ## Kết quả chạy lượt 2
 
@@ -92,3 +94,64 @@ Chỉ xem phần sửa sau `a5a5a6a` và ảnh hưởng của nó. Chưa chạy 
 | Dry-run toàn dự án | 731 bài, 470 TC_ID, không trùng mã |
 | `git diff --check` trên `671acc5..05ea2d8` | Đạt |
 | `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+
+Thử lại trên bản clone tạm tại `05ea2d8`, với web giả ở `127.0.0.1` và tệp cấu hình giả: R1, R4, R5, phần mở và khóa hồ sơ của R2, phần trả lại tên của R7, `keepActive` của R9. Trang giả chỉ có danh sách và hộp sửa hồ sơ nên không chạy trọn ca nào. Phần còn lại kết luận từ code và bài offline có sẵn.
+
+## Kết quả từng lỗi của lượt 1
+
+| Mã | Kết quả | Căn cứ |
+| --- | --- | --- |
+| R1 | Đã sửa | Bảng thử bên dưới: 14 tình huống, không lần nào hồ sơ khác bị khóa |
+| R2 | Đã sửa | Ca Fail hoặc Blocked sau khi mở hồ sơ thì hồ sơ vẫn về Disabled. Bắt đầu từ Disabled thì ca tự mở lại. Phần trả tên, ngày chạy trước phần khóa. Khai trùng khóa thì Blocked trước khi đổi dữ liệu. Thiếu `EN_LOCK` thì hồ sơ ở lại Active, log nhắc khóa tay |
+| R3 | Đã sửa | 028, 035, 036 dùng chung phần khóa cuối ca. `.env.example` và bàn giao đã ghi người trong ảnh phải khác A, B, C, H. Test không tự nhận ra người trong ảnh, người chuẩn bị ảnh phải kiểm |
+| R4 | Đã sửa | Khai sai tên trường thì Blocked ở bước 1. Camera khai chưa vẽ mà API có vùng nhỏ thì đọc ra vùng đó và ca dừng trước bước vẽ, kể cả khi khai sai đơn vị. Không tìm thấy đường nào còn vẽ đè lên vùng nhỏ có thật |
+| R5 | Đã sửa | Ô tìm bị khóa, nút khóa bị che, icon bút bị ẩn, dòng biến mất trước khi bấm: lỗi và lỗi gốc đều không có tên. Các dòng log chỉ in tên có mã chạy. Còn một phép so có thể in tên khác trong trường hợp hiếm, xem R13 |
+| R6 | Đã sửa | Phép so nhãn, chân bảng, số hồ sơ với API chạy trước khi ghi điểm chờ Q130, nên sai thì ca Fail. Bước 5, 6 vẫn chạy sau đó và cũng Fail được. Câu Blocked nêu Q130 và nơi web đang xếp hồ sơ Expired. Cấu hình còn thiếu thì được nêu thêm trong cùng câu |
+| R7 | Đã sửa | Phần trả lại tên đăng ký trước khi gửi request. Thử trên web giả: tên về như cũ cả khi lượt tìm lỗi hoặc bảng đang đổi dòng, không hồ sơ nào khác bị sửa |
+| R8 | Đã sửa, xem thêm R11 | TC của 012, 019, 042, 043, 045 không ghi hạn cho lượt. 011, 046 giữ 5 giây. Event của 042 (bước 4), 043 (bước 3) đo riêng trên API, hạn 5 giây, đúng TC |
+| R9 | Đã sửa | 044 kiểm Active ở bước 1. 015 đọc lại 3 dòng ngay trước khi gọi API. 046 lấy mốc bước 8 sau khi danh sách tải xong. 019 so mức Medium trên bảng của Operator. `keepActive`: lệnh khóa lưu muộn 3 giây vẫn được mở lại |
+| R10 | Đã sửa | `SharedCamerasOfflineTest` 5/5 Pass trên nhánh module và trên bản gộp thử |
+
+## Thử lại R1 trên web giả
+
+Web có 3 hồ sơ của người khác và 1 hồ sơ của ca. Sau mọi tình huống, 3 hồ sơ kia đều còn Active.
+
+| Tình huống | Hồ sơ của ca | Kết quả ca |
+| --- | --- | --- |
+| Bình thường | Đã khóa | Pass |
+| Bảng tự đổi dòng liên tục trong lúc tìm và bấm | Đã khóa | Pass |
+| API trả nhiều trang, có trường tổng | Đã khóa | Pass |
+| Lượt tìm lỗi 500, bảng còn dòng cũ | Còn Active | Fail, nêu tên cần khóa tay |
+| Lượt tìm mất 25 giây | Còn Active | Fail, nêu tên |
+| Lượt tìm ra bảng trống | Còn Active | Fail, nêu tên |
+| Web bỏ qua chữ tìm, trả mọi hồ sơ | Còn Active | Fail, nêu tên |
+| Hai hồ sơ cùng tên | Còn Active | Fail, nêu cả hai |
+| Tên của ca là phần đầu của một tên khác có cùng mã chạy | Còn Active | Fail, nêu cả hai |
+| Web từ chối lệnh khóa | Còn Active | Fail, nêu tên |
+| API hồ sơ lỗi 500 | Còn Active, không bấm gì | Fail, nêu tên |
+| API trả thiếu so với trường tổng | Còn Active, không bấm gì | Fail, nêu tên |
+| API bỏ qua `offset`, trả lại trang đầu | Còn Active, không bấm gì | Fail, nêu tên |
+| API trả thiếu và không có trường tổng | Còn Active | Pass, xem R12 |
+
+## Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R11 | Thấp, không chặn gộp | Luồng | `FacePassSupport.kt:179-202`, `LiveChecks.kt:8` | 012, 019, 042, 043, 045 chờ lượt tới 30 giây nhưng không ghi lượt hiện sau bao nhiêu giây. Mốc `seenAt` để riêng trong lớp, không có dòng log nào | Theo code: lượt hiện ở giây thứ 29 thì ca vẫn đạt, báo cáo không cho thấy web chậm | Ghi log thời gian từng lượt sau khi so hạn, không kèm tên người |
+| R12 | Thấp, không chặn gộp | Luồng | `LeftoverProfiles.kt:33-35` | Tên ca đã tạo nhưng không có trong danh sách API thì bị bỏ qua, không khóa và không báo. API hiện ghi trong TC có phân trang 50 dòng, nên chỉ xảy ra khi API trả thiếu mà không có trường tổng, hoặc hồ sơ được lưu muộn sau khi ca đã Fail | Web giả trả 2 dòng mỗi trang, không có trường tổng: hồ sơ của ca còn Active, bài vẫn Pass | Ghi log các tên không thấy trên API để kiểm tay. Không cho Fail, vì 045 đổi tên nên tên cũ không còn là đúng |
+| R13 | Thấp, không chặn gộp | Bảo mật | `FaceProfilePassTest.kt:148, 182` | Bước 5, 6 của 045 so tên người và tiêu đề hộp ảnh bằng `assertEquals`, nên khi lệch thì in cả giá trị đọc được. Dòng nhật ký được tìm lại theo giờ và camera, không theo mã người dùng | Theo code: có người khác qua đúng camera trong cùng một giây và dòng của họ đứng trước thì tên thật vào JUnit XML | Dùng `assertSame` của `FaceTestSupport`, hàm này không in dữ liệu |
+
+## Gộp thử lượt 2
+
+Gộp `05ea2d8` vào `integration/automation` `b8fda57` trên bản clone tạm, chạy với tệp cấu hình giả.
+
+- Chỉ `TRANG_THAI.md` xung đột, giữ phần thêm của cả hai nhánh. Không có xung đột code.
+- Compile đạt.
+- Dry-run toàn dự án: 814 bài, 468 TC_ID, không trùng, TCFACE đủ 46. Tập TC_ID giống hệt `b8fda57`.
+- 49 lớp offline: 346/346 Pass, 0 Skip, gồm `SharedCamerasOfflineTest` 5/5.
+
+## Web lệch TC, cần chốt
+
+Chưa chạy web nên chưa có lệch nào được xác nhận. Không có câu hỏi mới. 038 vẫn kết thúc Blocked tới khi chốt Q130.
+
+Khi gộp cần sửa phần đề xuất của Q126 trong `CAN_RIN_CHOT.md`: dòng này ghi "các bước sau vẫn chạy", còn code nay dừng trước bước 6 để không vẽ đè.

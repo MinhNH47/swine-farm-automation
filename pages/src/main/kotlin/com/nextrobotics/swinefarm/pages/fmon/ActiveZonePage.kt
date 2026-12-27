@@ -8,7 +8,7 @@ import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
 
-/** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]. */
+/** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]: "Active zone" của Face Monitoring, "Work zone" của PPE. */
 class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null) : PanelPage(tab) {
     // Chỉ dùng phép đo ảnh và thao tác chuột độc lập với hình dạng vùng.
     val photo = FacePlacementZonePage(tab, name)

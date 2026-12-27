@@ -15,8 +15,6 @@ class CameraApiClient(token: String?, targetOrigin: String? = null) : BaseApiCli
     fun rename(cameraId: String, name: String): ApiResult =
         put("/api/cameras/" + pathSegment(cameraId), mapOf("name" to name))
 
-    fun remove(cameraId: String): ApiResult = delete("/api/cameras/" + pathSegment(cameraId))
-
     fun stopService(pathTemplate: String, cameraId: String, service: String): ApiResult {
         require(pathTemplate.startsWith("/api/") && !pathTemplate.any { it == '?' || it == '#' || it == '\\' } &&
             pathTemplate.split('/').none { it == ".." || it == "." } &&

@@ -1,9 +1,12 @@
 package com.nextrobotics.swinefarm.tests.support
 
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.assertNotNull
 import org.opentest4j.TestAbortedException
 import org.slf4j.Logger
 import java.nio.file.Files
@@ -14,6 +17,8 @@ import java.util.concurrent.TimeUnit
 
 private const val CHECKPOINTS_KEY = "SF_CAMERA_CHECKPOINTS"
 private const val RECONNECT_KEY = "SF_CAMERA_RECONNECT_SECONDS"
+private const val API_ONLINE = "online"
+private const val API_OFFLINE = "offline"
 
 /** Camera mất kết nối phải chuyển Offline trong thời gian này. */
 internal val CAMERA_OFFLINE_LIMIT: Duration = Duration.ofSeconds(60)
@@ -28,6 +33,19 @@ internal fun cameraReconnectLimit(step: Int): Duration {
 internal fun cameraCheckpoints(testId: String, step: Int): InstallationCheckpoints {
     val root = EnvConfig.optional(CHECKPOINTS_KEY)?.let(Path::of)?.takeIf { Files.isDirectory(it) }
     return InstallationCheckpoints(root ?: blockedAt(step, "cần $CHECKPOINTS_KEY là thư mục có sẵn để nhận xác nhận thao tác"), testId)
+}
+
+/**
+ * API cho biết camera [id] đã Online (hoặc Offline khi [online] là false) hay chưa, ở bước [step]. Không đọc được, thiếu camera hoặc
+ * trạng thái lạ thì ném lỗi: trả false trong các trường hợp đó sẽ bị tính là camera còn trạng thái cũ và thành Fail sai.
+ */
+internal fun cameraReached(online: Boolean, id: String, step: Int, result: ApiResult): Boolean {
+    assertEquals(200, result.status, "Bước $step: GET /api/cameras")
+    val camera = CameraListSpec.managementCamera(result, id)
+    assertNotNull(camera, "Bước $step: API cần có đúng một camera $id")
+    val status = camera.cameraStatus?.lowercase()
+    assertTrue(status == API_ONLINE || status == API_OFFLINE, "Bước $step: cameraStatus phải là online hoặc offline, đang là $status")
+    return (status == API_ONLINE) == online
 }
 
 /** Ném lỗi thật trước, Blocked sau, để việc thiếu xác nhận không che lỗi đã thấy ở phần khác. */
@@ -113,7 +131,8 @@ internal class CameraRecovery(
         if (changed == null) watch.failure?.let { throw it }
         val deadline = since + phase.limit
         if (changed != null && (old == null || since > old)) {
-            blockedAt(phase.step + 1, "giờ thao tác được ghi muộn hơn lần cuối API còn trạng thái cũ, không đo được thời gian chuyển ${phase.state}")
+            blockedAt(phase.step + 1, "giờ thao tác được ghi muộn hơn lần cuối API còn trạng thái cũ, hoặc camera đổi trạng thái ngay sau thao tác. " +
+                "Không đo được thời gian chuyển ${phase.state}, hãy chạy lại")
         }
         assertTrue(changed != null && !watch.isOldAt(deadline), "Bước ${phase.step + 1}: API chưa trả ${phase.state} trong ${phase.limit.seconds} giây")
         if (changed == null || changed > deadline) {
@@ -144,12 +163,16 @@ internal class CameraRecovery(
             return changedAt != null
         }
 
-        /** [countedAs] là mốc tính cho lần đọc lúc hết hạn, vì lần đọc đó luôn bắt đầu trễ hơn hạn một chút. */
-        fun read(countedAs: Instant? = null) {
-            val started = countedAs ?: Instant.now()
+        /**
+         * [deadline] là mốc hết hạn của lần đọc lúc hết hạn. Lần đọc đó luôn trễ hơn hạn một chút nên trễ dưới [LATE_READ] thì tính đúng mốc hạn.
+         * Bắt đầu hoặc có kết quả trễ hơn thế, ví dụ vì API chậm, thì dùng giờ thật: camera có thể đã đổi trạng thái sau hạn.
+         */
+        fun read(deadline: Instant? = null) {
+            fun counted(time: Instant): Instant = deadline?.takeIf { time < it + LATE_READ } ?: time
+            val started = counted(Instant.now())
             runCatching(matches).onSuccess { reached ->
                 failure = null
-                if (reached) changedAt = countedAs ?: Instant.now() else oldAt = started
+                if (reached) changedAt = counted(Instant.now()) else oldAt = started
             }.onFailure {
                 if (failure == null) log.warn("Chưa đọc được trạng thái camera, sẽ đọc lại: {}", it.message)
                 failure = it
@@ -166,6 +189,7 @@ internal class CameraRecovery(
     private companion object {
         const val UI_LIMIT_MS = 5_000L
         const val EXTRA_READS = 3
+        val LATE_READ: Duration = Duration.ofSeconds(1)
         const val WRITE_TIME = "Ghi giờ đúng lúc rút hoặc cắm dây, không ghi giờ lúc tạo tệp confirmed."
     }
 }

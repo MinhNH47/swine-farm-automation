@@ -1,5 +1,6 @@
 package com.nextrobotics.swinefarm.tests.support
 
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -117,6 +118,44 @@ class CameraRecoveryOfflineTest {
     @Test
     fun changeAroundTheLimitIsNotConcluded() {
         assertBlocked("Bước 6", "quanh lúc hết hạn") { verify(lateOperator(), pollMs = 1_500) { _, waited -> waited > 1.8 } }
+    }
+
+    /** Lần đọc ngay trước hạn 2,2 giây mất 2,5 giây, camera về lúc 3,5 giây: lần đọc kế tiếp thấy Online nhưng bắt đầu sau hạn hơn 1 giây. */
+    @Test
+    fun slowReadAcrossTheLimitIsNotCountedAsOnTime() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        assertBlocked("Bước 6", "quanh lúc hết hạn") {
+            verify(operator) { online, waited ->
+                if (online && waited in 1.9..2.15) TimeUnit.MILLISECONDS.sleep(2_500)
+                waited > if (online) 3.5 else 0.6
+            }
+        }
+    }
+
+    /** Lần đọc chậm như trên nhưng camera vẫn Offline: đã quá hạn thì là lỗi, không phải Blocked. */
+    @Test
+    fun slowReadAcrossTheLimitStillFindsASlowRecovery() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val failure = assertThrows(AssertionError::class.java) {
+            verify(operator) { online, waited ->
+                if (online && waited in 1.9..2.15) TimeUnit.MILLISECONDS.sleep(2_500)
+                waited > if (online) 9.0 else 0.6
+            }
+        }
+        assertTrue(failure.message.orEmpty().startsWith("Bước 6: API chưa trả Online trong 2 giây"), failure.message)
+    }
+
+    /** Chỉ camera đọc được và còn trạng thái cũ mới là false. */
+    @Test
+    fun unreadableCameraIsAnErrorNotTheOldState() {
+        fun reached(online: Boolean, status: Int, items: String) = cameraReached(online, "CAM-01", 3, ApiResult(status, """{"items":[$items]}"""))
+        val offline = """{"cameraId":"CAM-01","cameraStatus":"offline"}"""
+        assertEquals(listOf(false, true), listOf(reached(true, 200, offline), reached(false, 200, offline)))
+        listOf(500 to offline, 200 to """{"cameraId":"CAM-02","cameraStatus":"offline"}""", 200 to """{"cameraId":"CAM-01"}""",
+            200 to """{"cameraId":"CAM-01","cameraStatus":"starting"}""").forEach { (status, items) ->
+            val failure = assertThrows(AssertionError::class.java) { reached(true, status, items) }
+            assertTrue(failure.message.orEmpty().startsWith("Bước 3"), failure.message)
+        }
     }
 
     /** Thao tác lúc 0,2 giây, ghi đúng giờ đó nhưng tệp tới sau hạn. */

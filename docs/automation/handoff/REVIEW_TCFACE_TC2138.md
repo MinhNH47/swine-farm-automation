@@ -3,7 +3,7 @@ Lượt 1: code `c5e32f3`, bàn giao `671acc5` (nền `e03a20d`) · Ngày: 27/12
 
 TC lấy từ `tc/TCFACE.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA.
 
-Có 1 lỗi mức Cao (R1), 5 lỗi Trung bình (R2–R6), 3 lỗi Thấp (R7–R9). **R1 đến R6 chặn gộp.** R7, R8, R9 không chặn, sửa cùng lượt nếu tiện.
+Có 1 lỗi mức Cao (R1), 6 lỗi Trung bình (R2–R6, R10), 3 lỗi Thấp (R7–R9). **R1 đến R6 và R10 chặn gộp**; R10 sửa một dòng ngay trong lượt gộp. R7, R8, R9 không chặn, sửa cùng lượt nếu tiện.
 
 ## Kết quả chạy
 
@@ -16,7 +16,7 @@ Có 1 lỗi mức Cao (R1), 5 lỗi Trung bình (R2–R6), 3 lỗi Thấp (R7–
 | `git diff --check` trên `e03a20d..671acc5` | Đạt |
 | `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
 
-R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1` và tệp cấu hình giả. Các lỗi còn lại kết luận từ việc đọc code.
+R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1` và tệp cấu hình giả. R10 thấy khi chạy bài offline trên bản gộp thử. Các lỗi còn lại kết luận từ việc đọc code.
 
 ## Lỗi
 
@@ -31,6 +31,7 @@ R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1
 | R7 | Thấp, không chặn gộp | Luồng | `FaceRegistrationTest.kt:410` | 030 gửi request đổi tên mà không đăng ký trả lại và không ghi tên mới vào danh sách cần gỡ. Bàn giao ghi "044, 030: web lỡ nhận thì trả lại tên cũ" nhưng chỉ 044 làm vậy | Web nhận request của Operator: ca Fail đúng, nhưng danh sách nhờ dev gỡ ghi "TC Goc", tên này không còn trên web | Gọi `keepProfile` trước khi gửi như `FaceProfilesTest.kt:360`, hoặc `mayCreate` tên mới |
 | R8 | Thấp, không chặn gộp | Logic | `FacePassSupport.kt` (`arrival`) | 012, 019, 042, 043, 045 cũng đòi lượt mới hiện trong 5 giây, trong khi TC của các ca này không ghi thời hạn cho lượt. 012 còn đòi Access Log ở tab thứ hai tự làm mới, việc đó thuộc 011 | Lượt hiện sau 6 giây: năm ca Fail thay vì chỉ 011 | Truyền thời hạn theo ca, 5 giây chỉ dùng cho 011, 046 và event của 042, 043 |
 | R9 | Thấp, không chặn gộp | Luồng | Nhiều chỗ | Các điểm nhỏ: 044 không kiểm hồ sơ mẫu đang Active nên Fail thay vì Blocked (`FaceProfilesTest.kt:344`). 015 so 3 dòng đọc đầu ca với API đọc sau khi lật nhiều trang (`FaceLogTest.kt:101, 120`). 046 lấy mốc bước 8 ngay sau khi bật lại pipeline, không chờ danh sách tải lại như `recentScreen`. 019 chỉ kiểm mức Medium trên API, chưa kiểm trên bảng AI Events. `keepActive` đọc trạng thái một lần nên bỏ sót lệnh khóa được lưu muộn | Có người qua cổng giữa bước 2 và bước 6 của 015: ca Fail sai | Kiểm trạng thái hồ sơ ở bước 1 của 044. Đọc lại 3 dòng ngay trước khi gọi API. Dùng `recentScreen` cho mốc bước 8. Thêm phép so ở 019. Theo dõi trạng thái hồ sơ người A thêm vài giây khi trả lại |
+| R10 | Trung bình | Luồng | `.env.example:544` ở bản gộp, `tests/support/SharedCameras.kt` trên nhánh tích hợp | Nhánh TCFACE thêm khóa `SF_TCFACE_NO_ZONE_CAMERA_ID`, còn nhánh tích hợp có danh sách camera dùng chung mà nhánh TCFACE chưa có. Gộp vào thì danh sách này thiếu khóa mới, nên các ca thử lệnh xóa camera không nhận ra camera của 046 đang được dùng | Chạy `SharedCamerasOfflineTest` trên bản gộp: `coversEveryCameraKeyOfTheExampleConfiguration` Fail, báo thiếu đúng khóa này | Thêm khóa vào `ID_KEYS` của `SharedCameras` trong commit gộp. Đã thử trên clone tạm, 5/5 bài của lớp Pass |
 
 ## Các điểm được giao xem kỹ
 
@@ -54,7 +55,11 @@ R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1
 
 ## Gộp thử
 
-Gộp vào `integration/automation` `2cb5197` trên bản clone tạm: chỉ `PLAYBOOK.md`, `TRANG_THAI.md`, `RESULT_MAPPING.md` xung đột vì hai nhánh cùng thêm mục, giữ cả hai phần. Compile và bài offline của bản gộp đang chờ chạy.
+Gộp `671acc5` vào `integration/automation` `2cb5197` trên bản clone tạm, chạy với tệp cấu hình giả.
+
+- Xung đột chỉ ở `PLAYBOOK.md`, `TRANG_THAI.md`, `RESULT_MAPPING.md`, không có xung đột code. Cần giữ phần thêm của cả hai nhánh.
+- Compile đạt. Dry-run TCFACE đủ 46 ca, 46 mã.
+- 32 lớp offline: 212/213 Pass, 1 Fail là R10. Sau khi thêm khóa còn thiếu, chỉ chạy lại lớp `SharedCamerasOfflineTest`, 5/5 Pass; chưa chạy lại cả 32 lớp.
 
 ## Web lệch TC
 

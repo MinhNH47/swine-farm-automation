@@ -50,7 +50,7 @@ class CameraRecoveryOfflineTest {
     private val config = OfflineConfig()
 
     @BeforeEach
-    fun configure() = config.set("SF_CAMERA_RECONNECT_SECONDS" to "2")
+    fun configure() = config.set(RECONNECT to "2")
 
     @AfterEach
     fun restore() = config.restore()
@@ -181,6 +181,37 @@ class CameraRecoveryOfflineTest {
         assertEquals("sai Alert" to listOf(true), failure.message to seen)
     }
 
+    /** Mất hình có hạn và số bước riêng, tính từ giờ đổi luồng. */
+    @Test
+    fun pictureLossHasItsOwnLimitAndSteps() {
+        config.set(SIGNAL_LOSS to "1")
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val late = assertThrows(AssertionError::class.java) {
+            verify(operator, outage = CameraOutage.blackPicture()) { online, waited -> waited > if (online) 0.6 else 3.0 }
+        }
+        assertTrue(late.message.orEmpty().startsWith("Bước 3: API chưa trả Offline trong 1 giây"), late.message)
+        assertEquals(listOf(true, true, false), listOf(PICTURE_LOST, PICTURE_BACK, UNPLUGGED).map { operator.ready(it) != null })
+        assertTrue(Files.readAllLines(operator.ready(PICTURE_LOST) ?: root).any { "giữ kết nối RTSP" in it }, "tệp ready nhắc giữ kết nối RTSP")
+    }
+
+    @Test
+    fun pictureThatDoesNotComeBackIsReportedAtItsOwnStep() {
+        config.set(SIGNAL_LOSS to "2")
+        val operator = Operator(root) { label, waited -> if (label == PICTURE_LOST && waited > 0.2) now() else null }
+        assertBlocked("Bước 6", "chưa có xác nhận luồng đã có hình") {
+            verify(operator, Duration.ofSeconds(1), outage = CameraOutage.blackPicture()) { online, waited -> !online && waited > 0.6 }
+        }
+    }
+
+    @Test
+    fun unusableTimeKeyStopsBeforeAnyRequest() {
+        config.set(SIGNAL_LOSS to "0", RECONNECT to "2")
+        assertBlocked("Bước 3", SIGNAL_LOSS) { CameraOutage.blackPicture() }
+        config.set(SIGNAL_LOSS to "2", RECONNECT to "0")
+        assertBlocked("Bước 7", RECONNECT) { CameraOutage.blackPicture() }
+        assertBlocked("Bước 6", RECONNECT) { CameraOutage.cable() }
+    }
+
     /** Thao tác lúc 0,2 giây, ghi đúng giờ đó nhưng tệp tới sau hạn. */
     private fun lateOperator(): Operator {
         val acted = mutableMapOf<String, String>()
@@ -219,12 +250,12 @@ class CameraRecoveryOfflineTest {
     /** [reached] cho biết API đã trả trạng thái chờ hay chưa, theo số giây từ lúc gửi yêu cầu của phần đó. */
     private fun verify(
         operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), pollMs: Long = 50, onChange: (Boolean) -> Unit = {},
-        reached: (Boolean, Double) -> Boolean,
+        outage: CameraOutage = CameraOutage.cable(), reached: (Boolean, Double) -> Boolean,
     ) = withMarkup("<main>Camera</main>") {
-        val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs, confirmLimit)
+        val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs, confirmLimit, outage)
         operator.during {
             recovery.verify({ online ->
-                val ready = operator.ready(if (online) REPLUGGED else UNPLUGGED)
+                val ready = operator.ready((if (online) outage.restore else outage.lose).label)
                 ready != null && reached(online, operator.secondsSince(ready))
             }, { true }, onChange)
         }
@@ -243,7 +274,11 @@ class CameraRecoveryOfflineTest {
     private companion object {
         const val UNPLUGGED = "camera-disconnected"
         const val REPLUGGED = "camera-reconnected"
-        val REQUESTS = listOf(UNPLUGGED, REPLUGGED)
+        const val PICTURE_LOST = "picture-lost"
+        const val PICTURE_BACK = "picture-restored"
+        const val RECONNECT = "SF_CAMERA_RECONNECT_SECONDS"
+        const val SIGNAL_LOSS = "SF_CAMERA_SIGNAL_LOSS_SECONDS"
+        val REQUESTS = listOf(UNPLUGGED, REPLUGGED, PICTURE_LOST, PICTURE_BACK)
         val LOG = LoggerFactory.getLogger(CameraRecoveryOfflineTest::class.java)
     }
 }

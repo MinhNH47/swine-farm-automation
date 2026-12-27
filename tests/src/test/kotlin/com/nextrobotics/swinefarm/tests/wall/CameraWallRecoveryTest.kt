@@ -6,10 +6,12 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Mode
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.CameraOutage
 import com.nextrobotics.swinefarm.tests.support.CameraRecovery
 import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.cameraCheckpoints
 import com.nextrobotics.swinefarm.tests.support.cameraReached
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
@@ -21,7 +23,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import java.time.Duration
 import java.time.Instant
 
-/** Camera mất kết nối rồi trở lại. Người trực thao tác theo tệp ở SF_CAMERA_CHECKPOINTS; event Camera Offline sinh ra được xử lý ở cuối ca. */
+/** Camera mất kết nối hoặc mất hình rồi trở lại. Người trực thao tác theo tệp ở SF_CAMERA_CHECKPOINTS; event Camera Offline sinh ra được xử lý ở cuối ca. */
 @Tag("TCWALL")
 @Execution(ExecutionMode.SAME_THREAD)
 class CameraWallRecoveryTest : WallAlertSupport() {
@@ -34,7 +36,7 @@ class CameraWallRecoveryTest : WallAlertSupport() {
         val inventory = openInventory()
         requireWallPair(inventory)
         val camera = recoveryCamera(inventory)
-        val recovery = CameraRecovery(wall, checkpoints, listOf("Camera: ${camera.id}", "Tên: ${camera.name}"), log)
+        val recovery = CameraRecovery(wall, checkpoints, describe(camera), log)
         val outage = Outage(camera, 8)
         var listed: Boolean? = null
         CameraApiClient(browserToken(loginPage)).use { api ->
@@ -54,6 +56,28 @@ class CameraWallRecoveryTest : WallAlertSupport() {
             })
         }
     }
+
+    @Test
+    @Tag("TCWALL_016") @Tag("RecoveryCase") @Tag("manual")
+    @DisplayName("TCWALL_016 Camera còn kết nối nhưng hình đen thì chuyển Offline: ô hiện OFFLINE, No Signal, box đổi số, có 1 event Camera Offline mức Critical; có hình lại thì camera tự Online")
+    fun TCWALL_016() {
+        qaOrigin()
+        val blackPicture = CameraOutage.blackPicture()
+        val checkpoints = cameraCheckpoints(testId, 2)
+        val camera = recoveryCamera(openInventory())
+        val recovery = CameraRecovery(wall, checkpoints, describe(camera), log, outage = blackPicture)
+        val outage = Outage(camera, 8)
+        CameraApiClient(browserToken(loginPage)).use { api ->
+            recovery.verify({ online -> cameraReached(online, camera.id, if (online) 7 else 3, api.list()) }, outage::wallShows) { online ->
+                if (!online) {
+                    outage.happened = true
+                    outage.assertOneEvent(5)
+                } else if (outage.happened) outage.resolveOnPage(OPEN_LIMIT)
+            }
+        }
+    }
+
+    private fun describe(camera: Target) = listOf("Camera: ${camera.id}", "Tên: ${camera.name}")
 
     /** Camera riêng để ngắt, đang Online. Camera ca khác đang dùng thì không được ngắt. */
     private fun recoveryCamera(inventory: List<ManagementCamera>): Target {
@@ -120,6 +144,24 @@ class CameraWallRecoveryTest : WallAlertSupport() {
             return found
         }
 
+        /** Đúng 1 event mới, mức Critical, còn New, ở API và ở AI Events mở trong tab khác. */
+        fun assertOneEvent(step: Int) {
+            awaitEvents()
+            wall.waitUntil(DUPLICATE_MS) { newEvents().size > 1 }
+            val events = newEvents()
+            assertEquals(1, events.size, "Bước $step: đúng 1 event Camera Offline mới của camera")
+            val (id, event) = events.single()
+            assertEquals(CRITICAL to NEW, EventResponseSpec.severity(event) to EventResponseSpec.status(event), "Bước $step: mức và Status của event")
+            openEventTab(step)
+            try {
+                fun labels() = eventTab.rows().singleOrNull { it.id == id }?.values.orEmpty().flatMap(String::lines).map(String::trim)
+                assertTrue(eventTab.waitUntil { labels().containsAll(listOf(CAMERA_OFFLINE, CRITICAL, NEW)) },
+                    "Bước $step: AI Events có dòng Camera Offline, Critical, New của event")
+            } finally {
+                switchToTab(0)
+            }
+        }
+
         /** Bấm icon tick ở đúng event của ca, ô phải hết Alert và viền đỏ trong [limitMs] kể từ lần bấm cuối. */
         fun resolveOnPage(limitMs: Long) {
             val events = awaitEvents()
@@ -141,5 +183,8 @@ class CameraWallRecoveryTest : WallAlertSupport() {
         const val RECOVERY_ID = "SF_TCWALL_RECOVERY_CAMERA_ID"
         const val OFFLINE_BADGE = "OFFLINE"
         const val NO_SIGNAL = "No Signal"
+
+        /** Thời gian theo dõi thêm để thấy event thứ hai của cùng lần mất hình. */
+        const val DUPLICATE_MS = 5_000L
     }
 }

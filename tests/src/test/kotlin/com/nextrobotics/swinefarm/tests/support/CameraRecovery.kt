@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 
 private const val CHECKPOINTS_KEY = "SF_CAMERA_CHECKPOINTS"
 private const val RECONNECT_KEY = "SF_CAMERA_RECONNECT_SECONDS"
+private const val SIGNAL_LOSS_KEY = "SF_CAMERA_SIGNAL_LOSS_SECONDS"
 private const val API_ONLINE = "online"
 private const val API_OFFLINE = "offline"
 
@@ -24,9 +25,11 @@ private const val API_OFFLINE = "offline"
 internal val CAMERA_OFFLINE_LIMIT: Duration = Duration.ofSeconds(60)
 
 /** Thời gian tối đa để camera có mạng lại tự kết nối, dev cung cấp theo giây. Gọi trước khi ngắt camera; thiếu thì Blocked tại [step]. */
-internal fun cameraReconnectLimit(step: Int): Duration {
-    val seconds = EnvConfig.optional(RECONNECT_KEY) ?: blockedAt(step, "cần dev cung cấp $RECONNECT_KEY")
-    return Duration.ofSeconds(seconds.toLongOrNull()?.takeIf { it > 0 } ?: blockedAt(step, "$RECONNECT_KEY cần là số giây lớn hơn 0"))
+internal fun cameraReconnectLimit(step: Int): Duration = secondsOf(RECONNECT_KEY, step)
+
+private fun secondsOf(key: String, step: Int): Duration {
+    val seconds = EnvConfig.optional(key) ?: blockedAt(step, "cần dev cung cấp $key")
+    return Duration.ofSeconds(seconds.toLongOrNull()?.takeIf { it > 0 } ?: blockedAt(step, "$key cần là số giây lớn hơn 0"))
 }
 
 /** Thư mục trao đổi với người thao tác camera; thiếu hoặc không phải thư mục thì Blocked tại [step]. */
@@ -56,44 +59,78 @@ internal fun throwFailureFirst(problems: List<Throwable>) {
 }
 
 /**
- * Người thao tác rút rồi cắm lại dây mạng của camera [details]. API phải đổi trạng thái đúng hạn tính từ lúc thao tác,
- * giao diện theo kịp trong 5 giây và không tải lại trang. Số bước theo TCCAM_015, TCWALL_014: rút ở bước 2, cắm lại ở bước 5.
+ * Một việc nhờ người thao tác camera ở bước [step]: tệp [label], nội dung [instructions]. API phải đổi trạng thái ở bước [apiStep] trong [limit],
+ * giao diện theo kịp ở bước [pageStep] trong [pageLimit]. [missing] là lý do Blocked khi không có xác nhận.
+ */
+internal class CameraAct(
+    val label: String, val step: Int, val apiStep: Int, val pageStep: Int, val limit: Duration, val pageLimit: Duration,
+    val missing: String, val instructions: List<String>,
+)
+
+/** Cách làm camera mất rồi trở lại. Thiếu khóa thời gian thì Blocked ngay lúc tạo, trước khi nhờ thao tác. */
+internal class CameraOutage private constructor(val lose: CameraAct, val restore: CameraAct) {
+    companion object {
+        private const val WRITE_TIME = "không ghi giờ lúc tạo tệp confirmed."
+        private val PAGE_LIMIT = Duration.ofSeconds(5)
+
+        /** Rút rồi cắm lại dây mạng. Số bước theo TCCAM_015 và TCWALL_014. */
+        fun cable(): CameraOutage {
+            val note = listOf("Ghi giờ đúng lúc rút hoặc cắm dây, $WRITE_TIME")
+            return CameraOutage(
+                CameraAct("camera-disconnected", 2, 3, 4, CAMERA_OFFLINE_LIMIT, PAGE_LIMIT, "chưa có xác nhận đã rút dây mạng của camera", note),
+                CameraAct("camera-reconnected", 5, 6, 7, cameraReconnectLimit(6), PAGE_LIMIT,
+                    "chưa có xác nhận đã cắm lại dây mạng, camera có thể còn mất kết nối", note),
+            )
+        }
+
+        /**
+         * Luồng chuyển sang hình đen rồi có hình lại, kết nối RTSP vẫn giữ. Số bước theo TCWALL_016.
+         * Bước 7 của ca không nêu hạn cho giao diện nên dùng thời gian chờ chung 10 giây.
+         */
+        fun blackPicture(): CameraOutage {
+            val note = "Ghi giờ đúng lúc đổi luồng, $WRITE_TIME"
+            return CameraOutage(
+                CameraAct("picture-lost", 2, 3, 4, secondsOf(SIGNAL_LOSS_KEY, 3), PAGE_LIMIT, "chưa có xác nhận đã chuyển sang hình đen và kết nối RTSP vẫn giữ",
+                    listOf("Chuyển luồng sang hình đen, giữ kết nối RTSP. Chỉ tạo tệp confirmed khi đã kiểm kết nối RTSP vẫn giữ.", note)),
+                CameraAct("picture-restored", 6, 7, 7, cameraReconnectLimit(7), Duration.ofSeconds(10),
+                    "chưa có xác nhận luồng đã có hình, camera có thể còn hình đen", listOf("Trả lại hình. Chỉ tạo tệp confirmed khi luồng đã có hình.", note)),
+            )
+        }
+    }
+}
+
+/**
+ * Người thao tác làm camera [details] mất rồi trở lại theo [outage]. API phải đổi trạng thái đúng hạn tính từ lúc thao tác,
+ * giao diện theo kịp trong hạn riêng và không tải lại trang.
  * API được đọc mỗi [pollMs] ngay từ lúc gửi yêu cầu, không đợi xác nhận, để biết camera đổi trạng thái trước hay sau giờ được ghi.
  * Camera đổi trạng thái trong khoảng giữa hai lần đọc liền nhau. Khoảng đó chứa giờ thao tác hoặc chứa lúc hết hạn thì không đo được, Blocked.
  */
 internal class CameraRecovery(
     private val view: BasePage, private val checkpoints: InstallationCheckpoints, private val details: List<String>, private val log: Logger,
-    private val pollMs: Long = 2_000, private val confirmLimit: Duration = Duration.ofMinutes(10),
+    private val pollMs: Long = 2_000, private val confirmLimit: Duration = Duration.ofMinutes(10), private val outage: CameraOutage = CameraOutage.cable(),
 ) {
-    private val reconnectLimit = cameraReconnectLimit(6)
-
-    /** Một lần rút hoặc cắm dây: thao tác ở bước [step], API đổi ở bước sau đó, giao diện đổi ở bước kế tiếp. */
-    private class Phase(val online: Boolean, val label: String, val step: Int, val limit: Duration, val missing: String) {
-        val state = if (online) "Online" else "Offline"
-    }
-
     /**
-     * [apiMatches], [uiMatches] nhận true khi chờ Online, false khi chờ Offline. Đã yêu cầu rút dây thì luôn yêu cầu cắm lại, kể cả khi chưa có xác nhận rút.
-     * [onChange] kiểm phần còn lại của ca ở mỗi lần API đổi trạng thái: chạy sau khi đo xong 5 giây của giao diện nên không làm sai mốc đó,
+     * [apiMatches], [uiMatches] nhận true khi chờ Online, false khi chờ Offline. Đã yêu cầu ngắt thì luôn yêu cầu trả lại, kể cả khi chưa có xác nhận ngắt.
+     * [onChange] kiểm phần còn lại của ca ở mỗi lần API đổi trạng thái: chạy sau khi đo xong giao diện nên không làm sai mốc đó,
      * và vẫn chạy khi giao diện chưa đạt. API không đổi trạng thái thì không gọi.
      */
     fun verify(apiMatches: (Boolean) -> Boolean, uiMatches: (Boolean) -> Boolean, onChange: (Boolean) -> Unit = {}) {
         val document = view.documentIdentity()
-        fun follow(phase: Phase) = runCatching {
-            follow(phase, { apiMatches(phase.online) }, {
-                assertTrue(view.waitUntil(UI_LIMIT_MS) { uiMatches(phase.online) },
-                    "Bước ${phase.step + 2}: giao diện chưa chuyển ${phase.state} trong 5 giây từ khi API đổi")
-                assertEquals(document, view.documentIdentity(), "Bước ${phase.step + 2}: trang không tải lại")
-            }, { onChange(phase.online) })
+        fun follow(act: CameraAct, online: Boolean) = runCatching {
+            follow(act, stateName(online), { apiMatches(online) }, {
+                assertTrue(view.waitUntil(act.pageLimit.toMillis()) { uiMatches(online) },
+                    "Bước ${act.pageStep}: giao diện chưa chuyển ${stateName(online)} trong ${act.pageLimit.seconds} giây từ khi API đổi")
+                assertEquals(document, view.documentIdentity(), "Bước ${act.pageStep}: trang không tải lại")
+            }, { onChange(online) })
         }.exceptionOrNull()
-        val unplugged = follow(Phase(false, "camera-disconnected", 2, CAMERA_OFFLINE_LIMIT, "chưa có xác nhận đã rút dây mạng của camera"))
-        val plugged = follow(Phase(true, "camera-reconnected", 5, reconnectLimit, "chưa có xác nhận đã cắm lại dây mạng, camera có thể còn mất kết nối"))
-        throwFailureFirst(listOfNotNull(unplugged, plugged))
+        throwFailureFirst(listOfNotNull(follow(outage.lose, false), follow(outage.restore, true)))
     }
 
-    private fun follow(phase: Phase, matches: () -> Boolean, vararg checks: () -> Unit) {
-        val request = checkpoints.request(phase.label, details + WRITE_TIME)
-        log.info("Bước {}: chờ xác nhận thao tác {}", phase.step, request.label)
+    private fun stateName(online: Boolean) = if (online) "Online" else "Offline"
+
+    private fun follow(act: CameraAct, state: String, matches: () -> Boolean, vararg checks: () -> Unit) {
+        val request = checkpoints.request(act.label, details + act.instructions)
+        log.info("Bước {}: chờ xác nhận thao tác {}", act.step, request.label)
         val giveUp = System.nanoTime() + confirmLimit.toNanos()
         val watch = ApiWatch(matches)
         var confirmed: Instant? = null
@@ -104,17 +141,17 @@ internal class CameraRecovery(
         view.waitUntil(confirmLimit.toMillis()) { watch.observe() || hasConfirmation() }
         var pageProblems = emptyList<Throwable>()
         fun checkPageOnce() {
-            // Đo 5 giây của giao diện ngay khi API đổi, dù xác nhận tới sau.
+            // Đo thời gian của giao diện ngay khi API đổi, dù xác nhận tới sau.
             if (watch.changedAt != null) pageProblems = checks.mapNotNull { runCatching(it).exceptionOrNull() }
         }
         checkPageOnce()
         if (!hasConfirmation()) view.waitUntil(millisUntil(giveUp)) { hasConfirmation() }
         val since = confirmed
         if (since != null && watch.changedAt == null) {
-            watchUntil(since + phase.limit, watch)
+            watchUntil(since + act.limit, watch)
             checkPageOnce()
         }
-        throwFailureFirst(listOfNotNull(runCatching { checkTime(phase, since, watch) }.exceptionOrNull()) + pageProblems)
+        throwFailureFirst(listOfNotNull(runCatching { checkTime(act, state, since, watch) }.exceptionOrNull()) + pageProblems)
     }
 
     private fun watchUntil(deadline: Instant, watch: ApiWatch) {
@@ -125,24 +162,24 @@ internal class CameraRecovery(
     }
 
     /** Thời gian thực tế ghi vào log để điền Actual result. */
-    private fun checkTime(phase: Phase, since: Instant?, watch: ApiWatch) {
+    private fun checkTime(act: CameraAct, state: String, since: Instant?, watch: ApiWatch) {
         val changed = watch.changedAt
         val old = watch.oldAt
         if (since == null) {
             if (changed == null && old == null) watch.failure?.let { throw it }
-            blockedAt(phase.step, phase.missing)
+            blockedAt(act.step, act.missing)
         }
         if (changed == null) watch.failure?.let { throw it }
-        val deadline = since + phase.limit
+        val deadline = since + act.limit
         if (changed != null && (old == null || since > old)) {
-            blockedAt(phase.step + 1, "giờ thao tác được ghi muộn hơn lần cuối API còn trạng thái cũ, hoặc camera đổi trạng thái ngay sau thao tác. " +
-                "Không đo được thời gian chuyển ${phase.state}, hãy chạy lại")
+            blockedAt(act.apiStep, "giờ thao tác được ghi muộn hơn lần cuối API còn trạng thái cũ, hoặc camera đổi trạng thái ngay sau thao tác. " +
+                "Không đo được thời gian chuyển $state, hãy chạy lại")
         }
-        assertTrue(changed != null && !watch.isOldAt(deadline), "Bước ${phase.step + 1}: API chưa trả ${phase.state} trong ${phase.limit.seconds} giây")
+        assertTrue(changed != null && !watch.isOldAt(deadline), "Bước ${act.apiStep}: API chưa trả $state trong ${act.limit.seconds} giây")
         if (changed == null || changed > deadline) {
-            blockedAt(phase.step + 1, "API trả ${phase.state} quanh lúc hết hạn ${phase.limit.seconds} giây, không có lần đọc nào đúng lúc đó để kết luận")
+            blockedAt(act.apiStep, "API trả $state quanh lúc hết hạn ${act.limit.seconds} giây, không có lần đọc nào đúng lúc đó để kết luận")
         }
-        log.info("Bước {}: API trả {} sau {} giây, giới hạn {} giây", phase.step + 1, phase.state, Duration.between(since, changed).seconds, phase.limit.seconds)
+        log.info("Bước {}: API trả {} sau {} giây, giới hạn {} giây", act.apiStep, state, Duration.between(since, changed).seconds, act.limit.seconds)
     }
 
     /**
@@ -191,9 +228,7 @@ internal class CameraRecovery(
     private fun millisUntil(deadline: Long): Long = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(1)
 
     private companion object {
-        const val UI_LIMIT_MS = 5_000L
         const val EXTRA_READS = 3
         val LATE_READ: Duration = Duration.ofSeconds(1)
-        const val WRITE_TIME = "Ghi giờ đúng lúc rút hoặc cắm dây, không ghi giờ lúc tạo tệp confirmed."
     }
 }

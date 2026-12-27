@@ -97,7 +97,7 @@ abstract class WallAlertSupport : CameraFlowSupport() {
         if (!::eventTab.isInitialized) {
             eventTab = EventsPage(openNewTab())
             eventTab.navigate(EventsPage.PATH)
-            assertTrue(eventTab.waitForRows() && eventTab.chooseAllTime(), "Bước $step: mở danh sách sự kiện")
+            assertTrue(eventTab.waitUntil { eventTab.chooseAllTime() }, "Bước $step: mở danh sách sự kiện")
         } else switchToTab(1)
     }
 

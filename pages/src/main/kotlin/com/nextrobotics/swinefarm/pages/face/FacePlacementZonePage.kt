@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.PanelPage
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.function.Consumer
 
 /** [heading] là tiêu đề hộp, để hộp vẽ vùng khác dùng lại phép đo ảnh và thao tác chuột. */
@@ -89,10 +90,14 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
 
     fun drawing(): Drawing? {
         val image = imageBox() ?: return null
-        val label = dialog().visibleText().lines().firstOrNull { it.startsWith("Position ") }.orEmpty()
         return Drawing(image, frames().all().mapNotNull { it.bounds() }, ovals().all().mapNotNull { it.bounds() },
-            grips().all().mapNotNull { it.bounds()?.center }, label)
+            grips().all().mapNotNull { it.bounds()?.center }, label())
     }
+
+    private fun label() = dialog().visibleText().lines().firstOrNull { it.startsWith("Position ") }.orEmpty()
+
+    /** Vùng theo dòng Position, Size đang hiện; null khi dòng chưa đủ số. */
+    fun labelled(): Zone? = Zone.parse(label())
 
     fun ovalOutline(): Boolean {
         val oval = ovals().first()
@@ -112,14 +117,14 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             line(oval))
     }
 
-    /** Chỉ nhận response của request phát sau thao tác, không lấy response cũ còn trên mạng. */
-    fun preview(code: String, perform: () -> Unit): Pair<Int, Boolean>? {
-        val requests = mutableSetOf<Request>()
+    /** Chỉ nhận response của request phát sau thao tác, không lấy response cũ còn trên mạng. [requests] là các mẫu request lấy ảnh được chấp nhận. */
+    fun preview(code: String, requests: List<String> = listOf(PREVIEW), perform: () -> Unit): Pair<Int, Boolean>? {
+        val sent = mutableSetOf<Request>()
         var response: Response? = null
         val started = Consumer<Request> {
-            if (it.method() == "GET" && matchesCamera(it.url(), code)) requests.add(it)
+            if (it.method() == "GET" && requests.any { template -> isFrameRequest(it.url(), template, code) }) sent.add(it)
         }
-        val arrived = Consumer<Response> { if (it.request() in requests && response == null) response = it }
+        val arrived = Consumer<Response> { if (it.request() in sent && response == null) response = it }
         page.onRequest(started)
         page.onResponse(arrived)
         try {
@@ -133,12 +138,6 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             page.offRequest(started)
             page.offResponse(arrived)
         }
-    }
-
-    private fun matchesCamera(url: String, code: String): Boolean {
-        val uri = URI(url)
-        return uri.path == PREVIEW && uri.rawQuery.orEmpty().split('&').filter { it.startsWith("camera=") }
-            .map { URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) } == listOf(code)
     }
 
     /** Chỉ trả dấu vân tay trong bộ nhớ, không lưu ảnh camera. */
@@ -157,12 +156,12 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
         }
     }
 
-    private companion object {
-        const val TITLE = "Face placement zone"
-        const val PREVIEW = "/api/ai-services/faceid/preview"
-        val POLYGON = Regex("""(?im)anchor point|consecutive frames|undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
-        val SIDES = listOf("top", "right", "bottom", "left")
-        const val OVAL = """e => {
+    companion object {
+        private const val TITLE = "Face placement zone"
+        const val PREVIEW = "/api/ai-services/faceid/preview?camera={cameraId}"
+        private val POLYGON = Regex("""(?im)anchor point|consecutive frames|undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
+        private val SIDES = listOf("top", "right", "bottom", "left")
+        private const val OVAL = """e => {
             const c=getComputedStyle(e);
             for (let node=e; node; node=node.parentElement) {
                 if (+getComputedStyle(node).opacity === 0) return false;
@@ -177,7 +176,7 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             return corners.every(k=>c['border'+k+'Radius'].split(' ').every(v=>v==='50%')) &&
                 edges.every(k=>c['border'+k+'Style']==='dashed' && parseFloat(c['border'+k+'Width'])>0);
         }"""
-        const val SIGNATURE = """e => {
+        private const val SIGNATURE = """e => {
             const c=document.createElement('canvas');
             c.width=e.naturalWidth; c.height=e.naturalHeight;
             const g=c.getContext('2d');
@@ -190,4 +189,17 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             } catch { return null; }
         }"""
     }
+}
+
+/**
+ * [url] là request lấy ảnh của [camera] theo mẫu [template]: đúng đường dẫn, mỗi tham số trong mẫu có đúng một giá trị như mẫu.
+ * Tham số khác mẫu (mốc giờ chống cache) được bỏ qua.
+ */
+fun isFrameRequest(url: String, template: String, camera: String): Boolean {
+    fun params(uri: URI) = uri.rawQuery.orEmpty().split('&').filter { '=' in it }
+        .groupBy({ it.substringBefore('=') }, { URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) })
+    val sent = URI(url)
+    val wanted = URI(template.replace("{cameraId}", URLEncoder.encode(camera, Charsets.UTF_8)))
+    val actual = params(sent)
+    return sent.path == wanted.path && params(wanted).all { (name, values) -> actual[name] == values }
 }

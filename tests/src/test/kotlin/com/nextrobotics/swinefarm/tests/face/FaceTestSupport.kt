@@ -264,10 +264,10 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun isRunning(camera: FaceCamera, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
 
     /** Chỉ bật, tắt pipeline trên camera QA dành riêng, ở đúng máy chủ QA. */
-    protected fun requireDedicatedPipeline() {
+    protected fun requireDedicatedPipeline(step: Int = 1) {
         qaOrigin()
         if (!EnvConfig.boolean("SF_TCFACE_PIPELINE_DEDICATED", false)) {
-            blocked(1, "cần xác nhận $CAMERA_KEY là camera QA dành riêng (SF_TCFACE_PIPELINE_DEDICATED=true)")
+            blocked(step, "cần xác nhận $CAMERA_KEY là camera QA dành riêng (SF_TCFACE_PIPELINE_DEDICATED=true)")
         }
         startLimit()
     }

@@ -90,6 +90,9 @@ class FaceVerificationPage(tab: Page? = null) : FaceScreenPage(tab) {
     /** Khung xanh báo pipeline đang chạy; null khi không có. */
     fun runningFrame(): Frame? = running().takeIf { it.isVisible }?.let(::frame)
 
+    /** Khung xanh có đang hiện không. Hỏi bằng một lệnh nên dùng được lúc chờ khung mất, khi [runningFrame] có thể đọc dở. */
+    fun showsRunning(): Boolean = running().isVisible
+
     fun runningTextColor(text: String): CssColor.Rgba? =
         running().getByText(text).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 

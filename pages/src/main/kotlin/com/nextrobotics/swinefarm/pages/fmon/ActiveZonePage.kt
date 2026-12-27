@@ -5,8 +5,10 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.KeyboardModifier
 import com.microsoft.playwright.options.MouseButton
 import com.nextrobotics.swinefarm.pages.common.PanelPage
+import com.nextrobotics.swinefarm.pages.face.DrawnZone
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
+import com.nextrobotics.swinefarm.pages.face.drawnZone
 
 /** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]: "Active zone" của Face Monitoring, "Work zone" của PPE. */
 class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null) : PanelPage(tab) {
@@ -18,6 +20,7 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
     private fun polygon() = modal().locator("polygon:visible").first()
     fun count() = vertices().count()
     fun shape() = polygon().takeIf { it.isVisible }?.getAttribute("points")
+    fun drawnZone(): DrawnZone? = polygon().takeIf { it.isVisible }?.drawnZone()
     fun reload(path: String) = sentRequest(path) { click(NEW) }
     fun centered() = modal().locator("img:visible").first().locator("xpath=ancestor::*[.//button][1]").evaluate(
         """e=>{let b=e.getBoundingClientRect();return Math.abs(b.x+b.width/2-innerWidth/2)<8 &&

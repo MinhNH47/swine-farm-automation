@@ -3,6 +3,7 @@ package com.nextrobotics.swinefarm.tests.support
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.CameraApiClient
 import com.nextrobotics.swinefarm.api.spec.FaceRoiSpec
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.face.Zone
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -21,10 +22,30 @@ internal object FaceZones {
     fun read(camera: String, token: String, step: Int): Zone {
         val names = fields(step)
         val unit = scale(step)
-        val result = CameraApiClient(token).use { it.faceRoi(camera) }
-        assertEquals(200, result.status, "Bước $step: GET face-roi trả 200")
-        return Zone.from(FaceRoiSpec.percentages(result, names, unit)
+        return Zone.from(FaceRoiSpec.percentages(response(camera, token, step), names, unit)
             ?: blockedAt(step, "thiếu đường dẫn hoặc đơn vị vùng hợp lệ trong GET face-roi"))
+    }
+
+    /**
+     * Như [read], trả null khi response không có cả bốn trường của vùng: camera chưa lưu vùng nào.
+     * Khai sai tên trường cũng ra null, nên ca ghi vùng phải gọi [requireReadable] trước.
+     */
+    fun readIfSaved(camera: String, token: String, step: Int): Zone? = savedIn(response(camera, token, step), step)
+
+    /** Đọc được vùng của [drawn], camera chắc chắn đã có vùng, thì tên trường đúng. Không đọc được thì Blocked, để không vẽ đè lên vùng có thật. */
+    fun requireReadable(drawn: String, token: String, step: Int) = requireReadable(response(drawn, token, step), step)
+
+    internal fun requireReadable(drawn: ApiResult, step: Int) {
+        if (savedIn(drawn, step) == null) blockedAt(step, "$FIELDS_KEY không đọc được vùng của camera đã có vùng, chưa phân biệt được \"chưa có vùng\" với \"khai sai tên trường\"")
+    }
+
+    private fun response(camera: String, token: String, step: Int): ApiResult =
+        CameraApiClient(token).use { it.faceRoi(camera) }.also { assertEquals(200, it.status, "Bước $step: GET face-roi trả 200") }
+
+    internal fun savedIn(result: ApiResult, step: Int): Zone? {
+        val paths = fields(step).map { "." + it.removePrefix(".") }
+        if (paths.none(FaceRoiSpec.numbers(result)::containsKey)) return null
+        return Zone.from(FaceRoiSpec.percentages(result, fields(step), scale(step)) ?: blockedAt(step, "GET face-roi trả vùng thiếu trường hoặc sai đơn vị"))
     }
 
     /** Request lưu [target] cho đúng [camera]; mẫu không khớp vùng đích thì Blocked, không gửi. */

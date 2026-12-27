@@ -48,6 +48,10 @@ abstract class RolePermissionSupport : RoleTestSupport() {
     internal fun assertOnlyChanged(change: Change, step: Int) =
         permissions.assertOnlyChanged(change.before, change.role.ordinal, change.permission, change.on, step)
 
+    /** API đã tắt quyền của [change]. Gọi trước request phải bị cấm: quyền chưa tắt thì request được nhận và ghi dữ liệu thật. */
+    internal fun assertRevoked(change: Change, step: Int) =
+        permissions.assertApplied(change.role.ordinal, change.permission, "false", permissionMatrices(step), step)
+
     /** `GET /api/permission-groups` trả đủ quyền của 4 nhóm như trước khi test đổi. */
     protected fun assertPermissionsRestored(step: Int) =
         assertEquals(emptyList<String>(), permissions.offBaseline(permissionMatrices(step)), "Bước $step: quyền 4 nhóm về mặc định")

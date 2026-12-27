@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.pages.common
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
@@ -188,6 +189,15 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
         if (shown != null) return FieldError(shown.innerText().trim(), native = false)
         val message = control.evaluate("e => document.activeElement === e ? e.validationMessage : ''") as String
         return message.takeIf { it.isNotEmpty() }?.let { FieldError(it, native = true) }
+    }
+
+    /** Lỗi Playwright khi điền mang theo giá trị đã điền như biển số, tên người, nên thay bằng câu chỉ nêu [what]. */
+    protected fun withoutValue(what: String, fill: () -> Unit) {
+        try {
+            fill()
+        } catch (_: PlaywrightException) {
+            throw IllegalStateException("Không điền được $what")
+        }
     }
 
     /** Gõ như người dùng: ô số của trình duyệt tự bỏ ký tự không nhận. */

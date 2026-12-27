@@ -46,8 +46,8 @@ internal fun <T : Any> settled(attempts: Int, pause: () -> Unit, key: (T) -> Any
     return null
 }
 
-/** Hai lần đọc phải bằng nhau; [sourceChanged] là dữ liệu ở API đã đổi giữa hai lần đọc. */
-internal data class Reading<T>(val expected: T, val actual: T, val sourceChanged: Boolean)
+/** Hai lần đọc phải bằng nhau; [sourceChanged] là dữ liệu ở API đã đổi giữa hai lần đọc, [strayRequests] là request ngoài dự kiến của riêng lượt đọc này. */
+internal data class Reading<T>(val expected: T, val actual: T, val sourceChanged: Boolean, val strayRequests: List<String> = emptyList())
 
 /** Đọc lại, tối đa [rounds] lượt, chỉ khi hai số lệch và API cho biết dữ liệu đã đổi giữa chừng; null khi lượt nào cũng vậy. */
 internal fun <T> comparable(rounds: Int, read: () -> Reading<T>): Reading<T>? {
@@ -56,23 +56,6 @@ internal fun <T> comparable(rounds: Int, read: () -> Reading<T>): Reading<T>? {
         if (reading.expected == reading.actual || !reading.sourceChanged) return reading
     }
     return null
-}
-
-/** Đếm kết nối SSE mở từ lần tải trang gần nhất, kể cả phần bản ghi đã xóa giữa các bước. [types] là loại các request đang được ghi. */
-internal class StreamCounter(private val types: () -> List<String>, private val clearRecords: () -> Unit) {
-    private var earlier = 0
-
-    fun opened(): Int {
-        val recorded = types()
-        val load = recorded.lastIndexOf("document")
-        val streams = recorded.drop(load + 1).count { it == "eventsource" }
-        return if (load < 0) earlier + streams else streams
-    }
-
-    fun clear() {
-        earlier = opened()
-        clearRecords()
-    }
 }
 
 /** Đọc hết danh sách theo trang. [read] nhận số phần tử đã có, trả trang kế và tổng của server; null khi server ngừng trả thêm trước khi đủ. */

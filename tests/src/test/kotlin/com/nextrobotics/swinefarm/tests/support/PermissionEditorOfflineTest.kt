@@ -45,6 +45,16 @@ class PermissionEditorOfflineTest {
             editor.save(2)
         }
 
+        /** Request sửa quyền Operator mất phản hồi. [write] là việc máy chủ làm với request đó. */
+        fun loseEdit(write: String) {
+            assertThrows(IllegalStateException::class.java) {
+                editor.sendRefusedEdit(OPERATOR, undo = { page.evaluate("() => { server.Operator.events = 'false' }") }) {
+                    page.evaluate("() => { $write }")
+                    throw IllegalStateException("mất kết nối")
+                }
+            }
+        }
+
         fun restore() = restores.single()()
     }
 
@@ -78,6 +88,38 @@ class PermissionEditorOfflineTest {
         farm.restore()
         farm.page.waitForTimeout(1_000.0)
         assertEquals(farm.baseline, farm.server())
+    }
+
+    /** Lần lưu chưa ghi thì quyền đọc được vẫn đúng, nên phải báo tên nhóm: nó có thể được ghi sau khi ca kết thúc. */
+    @Test
+    fun saveThatHasNotLandedInTimeIsReported() = farm { farm ->
+        farm.page.evaluate("() => { saveDelay = 600000 }")
+        farm.turnOff(Permission.CAMERAS_AND_AI)
+        val error = assertThrows(AssertionError::class.java) { farm.restore() }
+        assertAll({ assertEquals(farm.baseline, farm.server()) }, { assertTrue("$LATE_WRITE Pigpro" in error.stackTraceToString()) })
+    }
+
+    @Test
+    fun editRequestWithoutAnAnswerIsUndoneWhenItLands() = farm { farm ->
+        farm.loseEdit("setTimeout(() => { server.Operator.events = 'true' }, 700)")
+        farm.restore()
+        farm.page.waitForTimeout(1_000.0)
+        assertEquals(farm.baseline, farm.server())
+    }
+
+    @Test
+    fun editRequestThatNeverLandsIsReported() = farm { farm ->
+        farm.loseEdit("")
+        val error = assertThrows(AssertionError::class.java) { farm.restore() }
+        assertTrue("$LATE_WRITE Operator" in error.stackTraceToString())
+    }
+
+    @Test
+    fun refusedEditRequestIsNotUndone() = farm { farm ->
+        var undone = 0
+        assertEquals(403, farm.editor.sendRefusedEdit(OPERATOR, undo = { undone++ }) { 403 })
+        assertDoesNotThrow { farm.restore() }
+        assertEquals(0, undone)
     }
 
     @Test
@@ -142,6 +184,8 @@ class PermissionEditorOfflineTest {
 
     private companion object {
         val PIGPRO = GROUPS_EN.indexOf("Pigpro")
+        val OPERATOR = GROUPS_EN.indexOf("Operator")
+        const val LATE_WRITE = "chưa thấy API ghi xong lần sửa quyền cuối của"
         val KEYS = mapOf(Permission.CAMERAS_AND_AI to "cameras", Permission.HANDLE_EVENTS to "events", Permission.ACCOUNTS to "accounts")
         val NAMES = mapOf(Permission.CAMERAS_AND_AI to "Cameras", Permission.HANDLE_EVENTS to "Events", Permission.ACCOUNTS to "Accounts")
 

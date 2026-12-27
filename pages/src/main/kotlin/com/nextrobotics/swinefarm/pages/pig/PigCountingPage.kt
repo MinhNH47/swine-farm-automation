@@ -5,6 +5,8 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.TextMatch
+import com.nextrobotics.swinefarm.pages.face.DrawnZone
+import com.nextrobotics.swinefarm.pages.face.drawnZone
 import java.util.regex.Pattern
 
 class PigCountingPage(tab: Page? = null) : BasePage(tab) {
@@ -128,6 +130,13 @@ class PigCountingPage(tab: Page? = null) : BasePage(tab) {
     fun roiColors() = listOf(colorOf(polygon(), "stroke"),
         colorOf(vertex(), "fill"))
     fun vertices() = polygon().getAttribute("points")
+    fun drawnZone(): DrawnZone? = polygon().takeIf { it.isVisible }?.drawnZone()
+
+    /** true khi hộp có khung hình (ảnh, video hoặc canvas) và khung hình đã tải xong. */
+    fun dialogPhotoLoaded() = dialog().evaluate("""e => {
+        const media = [...e.querySelectorAll('img, video, canvas')];
+        return media.length > 0 && media.every(m => m.tagName === 'IMG' ? m.complete && m.naturalWidth > 0 : m.tagName !== 'VIDEO' || m.readyState >= 2);
+    }""") as Boolean
     fun dragVertex() {
         val b = boxOf(vertex()) ?: return
         page.mouse().move(b.x + b.width / 2, b.y + b.height / 2)

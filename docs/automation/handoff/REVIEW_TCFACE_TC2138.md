@@ -75,3 +75,20 @@ Chưa chạy web nên chưa có lệch nào được xác nhận.
 | TCFACE_028, 035, 036 | Người trong ảnh tải lên có phải khác người A, B, C, H không, và có khóa 13 hồ sơ này ở cuối TC không? | Phải khác, ghi vào Pre-condition. Khóa ở cuối ca |
 
 TCFACE_010 và 046 đã có ở Q125, Q126.
+
+# Lượt 2
+
+Code `253da32`, `1a04758`, `f6b0af4`, `6dfd459`, bàn giao `05ea2d8` (nền `671acc5`, đã gộp `integration/automation` `b08babd` ở `a5a5a6a`) · Ngày: 27/12/2026 · Kết luận: đang review
+
+Chỉ xem phần sửa sau `a5a5a6a` và ảnh hưởng của nó. Chưa chạy ca nào trên web, chưa gửi request tới QA.
+
+## Kết quả chạy lượt 2
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 39 lớp offline | 261/261 Pass, 0 Skip |
+| Dry-run TCFACE | 46 ca, 46 mã, không trùng |
+| Dry-run toàn dự án | 731 bài, 470 TC_ID, không trùng mã |
+| `git diff --check` trên `671acc5..05ea2d8` | Đạt |
+| `:tests:secretScan` | "Secret scan: đạt", 4 khóa |

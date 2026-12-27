@@ -5,6 +5,7 @@ import com.microsoft.playwright.options.AriaRole
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage
 import com.nextrobotics.swinefarm.pages.common.CellStyle
+import com.nextrobotics.swinefarm.pages.common.Paint
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
@@ -17,6 +18,14 @@ class MonitoringLogPage(tab: Page? = null) : AccessLogPage(tab) {
     data class EvidenceBox(
         val titleBold: Boolean, val path: String, val pathStyle: CellStyle?, val closeColor: CssColor.Rgba?, val buttons: Int,
     )
+
+    /** Icon mắt của một dòng: [DIM] là icon mờ của lượt không có ảnh. */
+    enum class Eye { NONE, DIM, OPEN }
+
+    /** Nhãn trong ô; [paint] null khi ô trống. */
+    data class Label(val text: String, val paint: Paint?)
+
+    data class Labels(val type: Label, val result: Label)
 
     // ── Đầu khối ──────────────────────────────────────────────────────────────
 
@@ -52,18 +61,40 @@ class MonitoringLogPage(tab: Page? = null) : AccessLogPage(tab) {
     /** Nút xuất hoặc tải đang hiện trên trang, kể cả nút chỉ có icon. */
     fun hasDownload() = export() != null || content().locator("svg.lucide-download:visible, a[download]:visible").count() > 0
 
-    fun hasEye(row: Row) = eye(row).isVisible
-
-    /** Icon mắt mờ: độ mờ dưới 1 ở icon hoặc nút của nó, hay màu nhạt của icon bị khóa. */
-    fun eyeIsDim(row: Row): Boolean {
-        val icon = eye(row)
-        if (!icon.isVisible) return false
-        val faded = icon.evaluate("e => { for (let n = e; n && n.tagName !== 'TD'; n = n.parentElement) if (+getComputedStyle(n).opacity < 1) return true; return false; }")
-        return faded == true || PALE_ICONS.any(colorOf(icon, "color")::matches)
+    /**
+     * Nhãn Loại, Kết quả của mọi dòng đang hiện. Chữ và màu đọc trong một lệnh: đọc từng ô của 50 dòng mất vài giây,
+     * lượt mới chen vào giữa chừng thì màu là của dòng khác.
+     */
+    fun labels(): List<Labels> {
+        val rows = (rowLocators().evaluateAll(LABELS, listOf(TYPE, RESULT).map(COLUMNS::indexOf)) as List<*>).map { row ->
+            (row as List<*>).map { label -> (label as List<*>).map(Any?::toString) }
+        }
+        val colors = colorsOf(rows.flatMap { row -> row.flatMap { it.drop(1) } })
+        return rows.map { row ->
+            val (type, result) = row.map { label ->
+                val paint = label.drop(1).map(colors::getValue)
+                Label(label.first(), if (label.first().isEmpty()) null else Paint(paint[0], paint[1], paint[2]))
+            }
+            Labels(type, result)
+        }
     }
 
+    /** Icon mắt của mọi dòng đang hiện, đọc trong một lệnh. Mờ là độ mờ dưới 1 ở icon hoặc nút của nó, hay màu nhạt của icon bị khóa. */
+    fun eyes(): List<Eye> {
+        val icons = (rowLocators().evaluateAll(EYES, COLUMNS.indexOf(EVIDENCE)) as List<*>).map { it as? List<*> }
+        val colors = colorsOf(icons.mapNotNull { it?.last()?.toString() })
+        return icons.map { icon ->
+            if (icon == null) return@map Eye.NONE
+            val color = colors.getValue(icon.last().toString())
+            if (icon.first() == true || PALE_ICONS.any(color::matches)) Eye.DIM else Eye.OPEN
+        }
+    }
+
+    private fun colorsOf(values: List<String>): Map<String, CssColor.Rgba> =
+        values.distinct().let { distinct -> if (distinct.isEmpty()) emptyMap() else distinct.zip(CssColor.resolve(table(), distinct)).toMap() }
+
     /** Dòng có ảnh bằng chứng: có icon mắt, không mờ. */
-    fun hasPhoto(row: Row) = hasEye(row) && !eyeIsDim(row)
+    fun hasPhoto(row: Row) = eyes().getOrNull(row.index) == Eye.OPEN
 
     fun pressEye(row: Row) = press(eye(row))
 
@@ -94,6 +125,26 @@ class MonitoringLogPage(tab: Page? = null) : AccessLogPage(tab) {
         val COLUMNS = listOf(TIME, PERSON, TYPE, CAMERA, GATE, RESULT, REASON, EVIDENCE)
         const val PAGE_SIZE = 50
         private const val RECEIVING = "Receiving"
+
+        /** Mỗi ô: chữ, rồi màu nền, chữ, viền của phần tử nhỏ nhất chứa đủ chữ đó. */
+        private const val LABELS = """(rows, columns) => rows.map(row => columns.map(column => {
+            const cell = row.querySelectorAll('td')[column], text = cell ? cell.innerText.trim() : '';
+            if (!text) return ['', '', '', ''];
+            let label = cell, inner = cell;
+            while (inner) {
+                label = inner;
+                inner = [...label.children].find(child => (child.innerText || '').trim() === text);
+            }
+            const style = getComputedStyle(label);
+            return [text, style.backgroundColor, style.color, style.borderTopColor];
+        }))"""
+        private const val EYES = """(rows, column) => rows.map(row => {
+            const icon = row.querySelectorAll('td')[column]?.querySelector('svg.lucide-eye');
+            if (!icon || !icon.getClientRects().length) return null;
+            let faded = false;
+            for (let node = icon; node && node.tagName !== 'TD'; node = node.parentElement) faded ||= +getComputedStyle(node).opacity < 1;
+            return [faded, getComputedStyle(icon).color];
+        })"""
         private val PALE_ICONS = listOf("#99A1AF", "#D1D5DC")
         private val FILE_PATH = Pattern.compile("^\\s*\\S+/\\S+\\.jpe?g\\s*$", Pattern.CASE_INSENSITIVE)
         private val DATE = Regex("""\d{2}/\d{2}/\d{4}""")

@@ -27,7 +27,7 @@ class LiveTest : MonitoringSupport() {
         assertTrue(view.boxes().let { it.size == 4 && it.all { box -> box.iconOnTop && listOf("#EFF6FF", "#F0FDF4", "#FEF2F2").any { box.iconBackground.matches(it) } } },
             "Bước 3: icon nền nhạt phía trên")
         val tabs = view.tabs()
-        assertEquals(listOf("Live Monitoring", MonitoringPage.LOG), tabs.map { it.text }, "Bước 4: đúng hai tab")
+        assertEquals(listOf(MonitoringPage.LIVE, MonitoringPage.LOG), tabs.map { it.text }, "Bước 4: đúng hai tab")
         assertColor(BLUE, tabs.first().color, "Bước 4: chữ")
         assertColor(BLUE, tabs.first().underline, "Bước 4: gạch dưới")
         assertTrue(view.shows(MonitoringPage.SETUP), "Bước 4: mặc định Live Monitoring")
@@ -85,10 +85,12 @@ class LiveTest : MonitoringSupport() {
     private fun assertCounts(boxes: List<Int>, day: LocalDate, step: Int) {
         val rows = entries(step, from = day).filter { it.day == day }
         if (rows.isNotEmpty() && rows.none { row -> Kind.entries.any { it.result == row.result } }) blocked(step, "cần đúng tên trường kết quả trong SF_TCFMON_LOG_FIELDS")
+        if (rows.isEmpty() && boxes.first() == 0) blocked(step, "chưa có lượt nào trong ngày nên chưa kiểm được cách đếm 3 Loại")
         val byResult = MonitoringSpec.counts(rows, day)
         assertNotNull(byResult, "Bước $step: lượt hôm nay chỉ có 3 giá trị kết quả")
         val shown = rows.map { typeOf(it, step) }
         val byType = types.map { type -> shown.count { it == type } }
+        types.zip(byType).filter { it.second == 0 }.forEach { (type, _) -> log.info("Bước {}: hôm nay chưa có lượt Loại {}, mới kiểm được các Loại còn lại", step, type) }
         assertAll(
             { assertEquals(boxes[0], byType.sum(), "Bước $step: tổng 3 Loại trong ngày bằng Sightings Today") },
             { assertEquals(boxes[1], byResult[1], "Bước $step: lượt Approved bằng Registered") },

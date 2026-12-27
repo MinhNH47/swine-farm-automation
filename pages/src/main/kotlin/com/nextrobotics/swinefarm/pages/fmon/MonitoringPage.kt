@@ -15,6 +15,7 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
     data class RunningFrame(val lines: List<String>, val paint: Paint, val textColor: CssColor.Rgba)
 
     fun openLog() = openTab(exactly(LOG))
+    fun openLive() = openTab(exactly(LIVE))
     fun boxes() = LABELS.mapNotNull(::boxState)
     fun values() = LABELS.mapNotNull(::boxValue)
     fun boxLabels(): List<String> = content().getByText(exactly(LABELS.first())).first().evaluate(
@@ -73,6 +74,7 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
     companion object {
         const val TITLE = "Face Monitoring"
         const val PATH = "/applications/face-monitoring"
+        const val LIVE = "Live Monitoring"
         const val LOG = "Access Log"
         const val SETUP = "MONITORING CAMERA"
         const val CAMERA = "Camera"

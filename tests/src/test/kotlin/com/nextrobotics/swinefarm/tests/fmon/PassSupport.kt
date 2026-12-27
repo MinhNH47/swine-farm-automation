@@ -62,8 +62,8 @@ abstract class PassSupport : MonitoringSupport() {
 
     /** Khối nhận dạng gần đây của camera đang chọn. Chờ danh sách khớp API trước, để lượt cũ hiện muộn không bị tính là lượt mới. */
     internal fun recentScreen(step: Int): Screen {
-        val known = entries(step, recent = true).map { it.key(step) }.toSet()
-        if (!view.waitUntil(OPEN_LIMIT) { recentKeys().toSet() == known }) blocked(step, "danh sách nhận dạng gần đây chưa khớp API trước khi người vào vùng")
+        val known = entries(step, recent = true).map { it.key(step).comparable() }.toSet()
+        if (!view.waitUntil(OPEN_LIMIT) { recentKeys().map { it.comparable() }.toSet() == known }) blocked(step, "danh sách nhận dạng gần đây chưa khớp API trước khi người vào vùng")
         return Screen("Recent recognitions", ::recentKeys)
     }
 

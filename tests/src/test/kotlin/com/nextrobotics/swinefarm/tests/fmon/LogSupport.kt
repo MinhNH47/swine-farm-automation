@@ -43,10 +43,26 @@ abstract class LogSupport : MonitoringSupport() {
         assertEquals(moments.sortedDescending(), moments, "Bước $step: lượt mới nhất ở trên")
     }
 
-    /** Bảng giữ nguyên trang đang xem; lượt mới đến trong lúc mở hộp chỉ đẩy các dòng xuống. */
+    /** Bảng giữ nguyên trang đang xem, tính cả lượt mới đến trong lúc mở hộp. */
     protected fun assertTableKept(before: List<Row>, total: Int?, step: Int) {
-        val after = table.passes().map(Row::cells)
+        val after = table.passes()
         val added = (table.badge() ?: 0) - (total ?: 0)
-        assertTrue(added in 0..after.size && after.drop(added) == before.map(Row::cells).take(after.size - added), "Bước $step: bảng giữ nguyên (không in dữ liệu)")
+        assertTrue(isKept(before.map(Row::cells), after.map(Row::cells), added), "Bước $step: bảng giữ nguyên (không in dữ liệu)")
+    }
+
+    /**
+     * Badge phải bằng tổng số lượt của API; trả về tổng này. Web ghi đúng số lượt trong ngày thì chưa kết luận,
+     * vì phạm vi của badge đang chờ chốt (Q134). [boxes] là số 4 box đang hiện.
+     */
+    protected fun assertBadge(boxes: List<Int>, step: Int): Int {
+        val total = logTotal(step)
+        val badge = table.badge()
+        if (badge != total && badge == boxes.first()) block("Bước $step chờ chốt Q134: badge ghi $badge lượt trong ngày, tổng của API là $total")
+        else assertEquals(total, badge, "Bước $step: badge bằng tổng số lượt của API")
+        return total
     }
 }
+
+/** Trang [after] vẫn là trang [before]: giữ nguyên dòng, hoặc các dòng dời xuống đúng [added] lượt mới. */
+internal fun <T> isKept(before: List<T>, after: List<T>, added: Int): Boolean =
+    after == before || added in 1..after.size && after.drop(added) == before.take(after.size - added)

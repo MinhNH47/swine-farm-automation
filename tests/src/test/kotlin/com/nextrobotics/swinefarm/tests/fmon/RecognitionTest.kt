@@ -21,13 +21,10 @@ class RecognitionTest : PassEventSupport() {
     @DisplayName("TCFMON_007 Recent recognitions chỉ có tối đa 5 lượt mới nhất của camera đang chọn, Loại đúng màu, khớp Access Log; Refresh tải lại")
     fun TCFMON_007() {
         open()
-        select()
+        val camera = camera()
+        select(camera = camera)
         val response = assertOk(api { logPage(code) }, 3, "access-log của camera")
         if ((ResponseSpec.total(response.json) ?: entries(3).count { it.camera == code }) <= MonitoringClient.RECENT) blocked(3, "cần sáu lượt cùng camera")
-        val newest = entries(4, true).sortedByDescending { it.at }
-        view.waitUntil(OPEN_LIMIT) { recentKeys().size == MonitoringClient.RECENT }
-        val recent = video.recent(types)
-        val shown = recentKeys()
         independently(
             {
                 assertTrue(view.shows(MonitoringVideoPage.RECENT), "Bước 2: tiêu đề")
@@ -35,24 +32,49 @@ class RecognitionTest : PassEventSupport() {
                 assertColor(GRAY_TEXT, video.refreshColor(), "Bước 2: Refresh")
                 assertTrue(leftOf(video.recentTitleBox(), video.refreshBox()), "Bước 2: Refresh ở góc phải của khối")
             },
-            {
-                assertEquals(MonitoringClient.RECENT, recent.size, "Bước 3: số dòng")
-                recent.zip(newest).forEach { (row, entry) -> assertRecent(row, entry, 3) }
-            },
-            { assertTrue(shown == newest.map { it.key(4) }, "Bước 4: 5 dòng khớp 5 lượt mới nhất của API, mới nhất ở trên (không in dữ liệu)") },
+            { whileSteady(3) { _, _ -> assertRecentRows() } },
             {
                 val request = video.refresh(MonitoringClient.LOG)
                 assertNotNull(request, "Bước 5: Refresh gửi GET nhật ký")
                 assertEquals(listOf(MonitoringClient.SERVICE, code), listOf(request.query["service"], request.query["cameraId"]), "Bước 5: service, cameraId")
                 assertEquals(200, request.status, "Bước 5: mã trả về")
             },
-            {
-                openLog(6)
-                val rows = walk().pages().flatten().filter { it.text(MonitoringLogPage.CAMERA) == code }.take(MonitoringClient.RECENT).map { it.key() }.toList()
-                assertTrue(rows == shown, "Bước 6: 5 dòng mới nhất của camera ở Access Log trùng danh sách (không in dữ liệu)")
-            },
+            { whileSteady(6) { _, _ -> assertRecentInLog(camera, 6) } },
             ::finishWithBlockers,
         )
+    }
+
+    /** Khối nhận dạng gần đây và API đọc sát nhau, để cùng một lượt mới nhất. */
+    private fun assertRecentRows() {
+        val shown = fullRecent()
+        val recent = video.recent(types)
+        val newest = entries(4, true).sortedByDescending { it.at }
+        independently(
+            {
+                assertEquals(MonitoringClient.RECENT, recent.size, "Bước 3: số dòng")
+                recent.zip(newest).forEach { (row, entry) -> assertRecent(row, entry, 3) }
+            },
+            {
+                assertTrue(shown.map { it.comparable() } == newest.map { it.key(4).comparable() },
+                    "Bước 4: 5 dòng khớp 5 lượt mới nhất của API, mới nhất ở trên (không in dữ liệu)")
+            },
+        )
+    }
+
+    private fun fullRecent(): List<List<String>> {
+        view.waitUntil(OPEN_LIMIT) { recentKeys().size == MonitoringClient.RECENT }
+        return recentKeys()
+    }
+
+    /** Đọc lại khối nhận dạng gần đây ngay trước khi sang Access Log, vì có thể đã có lượt mới từ bước 3. */
+    private fun assertRecentInLog(camera: Camera, step: Int) {
+        view.openLive()
+        select(step, camera = camera)
+        val shown = fullRecent()
+        openLog(step)
+        val rows = walk().first(MonitoringClient.RECENT) { it.text(MonitoringLogPage.CAMERA) == code }
+            ?: blocked(step, "đã đọc ${MonitoringLogWalk.MAX_PAGES} trang, chưa đủ ${MonitoringClient.RECENT} lượt của $code")
+        assertTrue(rows.map { it.key() } == shown, "Bước $step: 5 dòng mới nhất của camera ở Access Log trùng danh sách (không in dữ liệu)")
     }
 
     private fun assertRecent(row: MonitoringVideoPage.Recent, entry: Entry, step: Int) {
@@ -89,7 +111,7 @@ class RecognitionTest : PassEventSupport() {
             { boxes.assertGrown(mapOf(SIGHTINGS to 5, REGISTERED to 2, STRANGERS to 2), 6) },
             {
                 openLog(7)
-                (listOf(alone, stranger, masked) + together).forEach { assertLogged(it, 7) }
+                (listOf(alone, stranger, masked) + together).forEach { entry -> whileRowsSteady(7) { assertLogged(entry, 7) } }
             },
             {
                 val denied = listOf(stranger, together.single { it.result == Kind.STRANGER.result })

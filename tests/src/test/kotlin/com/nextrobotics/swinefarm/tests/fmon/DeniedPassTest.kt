@@ -93,9 +93,11 @@ class DeniedPassTest : PassEventSupport() {
     /** Các dòng đầu của Access Log đúng là [passes], mới nhất trước, Denied, có ảnh bằng chứng. */
     private fun assertFirstDenied(passes: List<Entry>, step: Int) {
         openLog(step)
-        val rows = passes.map { rowOf(it, step) }
-        assertEquals(passes.indices.toList(), rows.map { it.index }, "Bước $step: các lượt vừa ghi là những dòng đầu của bảng")
-        rows.forEach { assertEvidence(it, Kind.STRANGER.result, step) }
+        whileRowsSteady(step) {
+            val rows = passes.map { rowOf(it, step) }
+            assertEquals(passes.indices.toList(), rows.map { it.index }, "Bước $step: các lượt vừa ghi là những dòng đầu của bảng")
+            rows.forEach { assertEvidence(it, Kind.STRANGER.result, step) }
+        }
     }
 
     /** API nhật ký của mọi camera: từ đầu TC, camera có đúng các lượt [passes], đều Denied. */

@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.COLUMNS
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.PERSON
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.TIME
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Companion.moment
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Eye
 import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -88,7 +89,7 @@ class MonitoringLogOfflineTest {
     @DisplayName("Icon mắt mờ do độ mờ hoặc màu nhạt; bấm icon thường mở hộp, icon mờ không mở")
     fun readsTheEvidence() = walk { log, _ ->
         val (first, second) = log.passes()
-        assertAll({ assertTrue(log.hasPhoto(first)) }, { assertTrue(log.hasEye(second)) }, { assertFalse(log.hasPhoto(second)) })
+        assertAll({ assertEquals(listOf(Eye.OPEN, Eye.DIM), log.eyes()) }, { assertTrue(log.hasPhoto(first)) }, { assertFalse(log.hasPhoto(second)) })
         log.pressEye(second)
         assertFalse(log.waitUntil(300) { log.viewerVisible() })
         assertTrue(log.openEvidence(first))
@@ -106,9 +107,35 @@ class MonitoringLogOfflineTest {
     }
 
     @Test
-    @DisplayName("Màu icon mắt nhạt mà không đổi độ mờ cũng là icon bị khóa")
-    fun readsAPaleEye() = walk("document.querySelector('svg.lucide-eye').style.color = 'rgb(209, 213, 220)';") { log, _ ->
-        assertTrue(log.eyeIsDim(log.passes().first()))
+    @DisplayName("Màu icon mắt nhạt mà không đổi độ mờ cũng là icon bị khóa; dòng không vẽ icon thì phân biệt được")
+    fun readsAPaleEye() = walk("document.querySelector('svg.lucide-eye').style.color = 'rgb(209, 213, 220)'; document.querySelectorAll('svg.lucide-eye')[1].remove();") { log, _ ->
+        assertEquals(listOf(Eye.DIM, Eye.NONE), log.eyes())
+    }
+
+    @Test
+    @DisplayName("Tìm dòng theo icon mắt ở trang sau; đủ số dòng cần thì dừng, tới giới hạn trang mà chưa đủ thì không kết luận")
+    fun findsRowsAcrossPages() {
+        walk { _, walk ->
+            assertEquals("P4", walk.findByEye { row, eye -> eye == Eye.DIM && row.text(PERSON) != "P2" }.match?.text(PERSON))
+            assertEquals(listOf("P1", "P2", "P3"), walk.first(3) { true }?.map { it.text(PERSON) })
+            assertEquals(2, walk.first(3) { it.text(PERSON) in listOf("P5", "P6") }?.size, "đã đọc hết nhật ký")
+        }
+        walk("times.push(...Array(90).fill('08:00:00')); const all = show; show = to => { all(to); next.disabled = last.disabled = false; }; show(0);") { _, walk ->
+            assertNull(walk.first(1) { it.text(PERSON) == "P96" })
+        }
+    }
+
+    /** Lượt mới chen vào đầu bảng ngay khi có lệnh đọc màu: chữ và màu của mỗi nhãn vẫn phải cùng một dòng. */
+    @Test
+    @DisplayName("Đọc nhãn Loại, Kết quả của cả bảng trong một lệnh")
+    fun readsEveryLabelAtOnce() = walk(LABELLED) { log, _ ->
+        val labels = log.labels()
+        assertAll(
+            { assertEquals(listOf("Stranger" to "Denied", "Registered" to "Approved"), labels.map { it.type.text to it.result.text }) },
+            { assertEquals(listOf("#FFE2E2", "#DCFCE7"), labels.map { it.result.paint?.background?.hex }) },
+            { assertEquals(listOf("#9F0712", "#016630"), labels.map { it.result.paint?.color?.hex }) },
+            { assertEquals(listOf("#E5E7EB", "#BEDBFF"), labels.map { it.type.paint?.border?.hex }) },
+        )
     }
 
     @Test
@@ -131,6 +158,19 @@ class MonitoringLogOfflineTest {
     }
 
     private companion object {
+        const val LABELLED = """
+            const badge2 = (text, back, color, line) => '<span style="background:' + back + ';color:' + color + ';border:1px solid ' + line + '">' + text + '</span>';
+            const row = (type, result) => '<tr><td>25/12/2026<br>10:00:00</td><td>P</td><td>' + type + '</td><td>CAM-1</td><td>Gate</td><td>' + result + '</td><td>R</td><td></td></tr>';
+            const body = document.getElementById('body');
+            body.innerHTML = row(badge2('Stranger', '#F3F4F6', '#4A5565', '#E5E7EB'), badge2('Denied', '#FFE2E2', '#9F0712', '#FFE2E2'))
+                + row(badge2('Registered', '#EFF6FF', '#1447E6', '#BEDBFF'), badge2('Approved', '#DCFCE7', '#016630', '#DCFCE7'));
+            const styleOf = window.getComputedStyle.bind(window);
+            let pushed = false;
+            window.getComputedStyle = element => {
+                const style = styleOf(element);
+                if (!pushed) { pushed = true; setTimeout(() => body.insertAdjacentHTML('afterbegin', row('New', 'Unknown'))); }
+                return style;
+            };"""
         val PAGE = """<main><div><div><h1>Face Monitoring</h1><p>Sub</p></div></div><section>
             <div id="head"><div><svg class="lucide" style="color:#2B7FFF" width="16" height="16"></svg><b>Access Log</b> <span id="badge" style="background:#F3F4F6;color:#4A5565">6</span></div>
               <div><span class="rounded-full" style="background:#00C950;display:inline-block;width:8px;height:8px"></span><span style="color:#008236">Receiving</span></div></div>

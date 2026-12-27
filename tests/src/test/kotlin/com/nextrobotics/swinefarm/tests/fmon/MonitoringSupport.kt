@@ -16,6 +16,7 @@ import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage.Eye
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.ZONE
@@ -120,6 +121,12 @@ abstract class MonitoringSupport : AccessTestSupport() {
         blocked(step, "có lượt mới liên tục trong lúc đối chiếu, cần chạy lại khi không có người qua camera")
     }
 
+    /** Như [whileSteady] cho phần đọc nhiều lệnh theo số thứ tự dòng của Access Log. Đóng hộp ảnh còn mở từ lần đọc trước. */
+    protected fun whileRowsSteady(step: Int, check: () -> Unit) = whileSteady(step) { _, _ ->
+        if (table.viewerVisible()) table.closeEvidence()
+        check()
+    }
+
     /** Chữ TC ghi sẵn nhưng còn chờ dev chốt: có biến [key] thì so với biến đó, chưa có thì chữ khác [expected] là chờ dev. Không in chữ trên web. */
     protected fun assertPendingText(key: String, expected: List<String>, actual: List<String>, step: Int, what: String) {
         val confirmed = EnvConfig.optional(key)?.split('|')?.map(String::trim)
@@ -201,6 +208,9 @@ abstract class MonitoringSupport : AccessTestSupport() {
     protected fun Entry.key(step: Int) = listOf(personOf(person), CLOCK.format(at), typeOf(this, step))
     protected fun Row.key() = listOf(personOf(text(MonitoringLogPage.PERSON)), MonitoringLogPage.clock(this), text(MonitoringLogPage.TYPE))
 
+    /** Phần so được của tên, giờ, Loại: hồ sơ hết hạn, bị khóa cũng không có nhãn đã đăng ký và TC chưa nêu dòng đó ghi tên hay không. */
+    protected fun List<String>.comparable(): List<String> = if (last() == label(Kind.REGISTERED)) this else drop(1)
+
     /** Tên, giờ, Loại của các dòng nhận dạng gần đây đang hiện. */
     protected fun recentKeys(): List<List<String>> = video.recentKeys(types).map { listOf(personOf(it.first())) + it.drop(1) }
 
@@ -234,8 +244,12 @@ abstract class MonitoringSupport : AccessTestSupport() {
     internal fun walk() = MonitoringLogWalk(table, ::settleLog)
 
     /** Dòng đầu tiên thỏa [matches] trong nhật ký; bảng dừng ở trang có dòng đó. Không thấy là thiếu dữ liệu của tiền điều kiện. */
-    protected fun findRow(step: Int, what: String, matches: (Row) -> Boolean): Row {
-        val reading = walk().find(matches = matches)
+    protected fun findRow(step: Int, what: String, matches: (Row) -> Boolean): Row = rowIn(walk().find(matches = matches), step, what)
+
+    /** Như [findRow], tìm theo cả icon mắt của dòng. */
+    protected fun findByEye(step: Int, what: String, matches: (Row, Eye) -> Boolean): Row = rowIn(walk().findByEye(matches), step, what)
+
+    private fun rowIn(reading: MonitoringLogWalk.Reading, step: Int, what: String): Row {
         return reading.match ?: blocked(step, if (reading.complete) "cần $what trong nhật ký" else "đã đọc ${reading.read} dòng, chưa thấy $what")
     }
 

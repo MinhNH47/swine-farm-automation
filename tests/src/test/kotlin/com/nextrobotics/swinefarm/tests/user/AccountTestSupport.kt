@@ -45,8 +45,8 @@ abstract class AccountTestSupport : UserTestSupport() {
     private val tracked = linkedMapOf<String, (Account) -> Boolean>()
     private var removalAsked = false
 
-    /** Web lỡ lưu thì hộp đóng. Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. */
-    private val wrongData = WrongDataAttempts { !dialog.isOpen() }
+    /** Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. [submitForm] xóa bản ghi mạng nên chỉ còn request của lần bấm đó. */
+    private val wrongData = WrongDataAttempts { mayHaveSaved(dialog.isOpen(), apiCalls(), pendingRequests()) }
 
     protected fun newAccount() = NewAccount("TC User $caseId", "tcuser$caseId@cpf.co.th")
 
@@ -61,7 +61,7 @@ abstract class AccountTestSupport : UserTestSupport() {
      * Không có đúng một trong [directory], trùng một tài khoản đăng nhập khác của automation hoặc sai nhóm thì Blocked.
      */
     protected fun dedicatedOperator(key: String, directory: Directory?, step: Int): Account {
-        val account = directory?.find(requireConfig(key)) ?: blocked(step, "API không có đúng một tài khoản $key")
+        val account = directory?.find(dedicatedUser(key, step)) ?: blocked(step, "API không có đúng một tài khoản $key")
         loginKeyOf(account, key)?.let { blocked(step, "$key đang trùng tài khoản của $it, cần một tài khoản dùng riêng") }
         if (account.role != OPERATOR) blocked(step, "$key phải thuộc nhóm Operator")
         return account
@@ -192,10 +192,26 @@ abstract class AccountTestSupport : UserTestSupport() {
 
     // ── Nhờ dev gỡ ────────────────────────────────────────────────────────────
 
-    /** Bước cuối: dev gỡ tài khoản test, F5 thì bảng và API không còn. Chưa có xác nhận của dev là Blocked, kèm danh sách cần gỡ. */
+    /** Bước cuối: dev gỡ tài khoản test, F5 thì bảng và API không còn. */
     protected fun assertRemovedByDev(step: Int) {
-        val left = leftovers()
+        val left = awaitRemoval(step)
         if (left.isEmpty()) return
+        users.reload()
+        assertTrue(users.waitForRows(OPEN_LIMIT), "Bước $step: bảng tài khoản tải lại")
+        val accounts = allAccounts()
+        assertAll(
+            { assertRemovedFromApi(left, accounts, step) },
+            { assertTrue(users.rows().none { row -> accounts.none { it.matches(row.email) } }, "Bước $step: bảng còn dòng của tài khoản đã gỡ") },
+        )
+    }
+
+    protected fun assertRemovedFromApi(labels: List<String>, accounts: List<Account>, step: Int) =
+        assertEquals(emptyList<String>(), labels.filter { label -> accounts.any(tracked.getValue(label)) }, "Bước $step: tài khoản test còn trong API")
+
+    /** Nhờ dev gỡ các tài khoản test còn trên web và chờ xác nhận; trả danh sách đã nhờ gỡ. Chưa có xác nhận là Blocked, kèm danh sách cần gỡ. */
+    protected fun awaitRemoval(step: Int): List<String> {
+        val left = leftovers()
+        if (left.isEmpty()) return left
         val folder = EnvConfig.optional(CHECKPOINTS)
         if (folder == null) {
             removalAsked = true
@@ -205,13 +221,7 @@ abstract class AccountTestSupport : UserTestSupport() {
         val request = checkpoints.request("accounts-removed", left)
         removalAsked = true
         checkpoints.await(request) ?: blocked(step, "dev chưa xác nhận đã gỡ ${left.joinToString()}")
-        users.reload()
-        assertTrue(users.waitForRows(OPEN_LIMIT), "Bước $step: bảng tài khoản tải lại")
-        val accounts = allAccounts()
-        assertAll(
-            { assertEquals(emptyList<String>(), left.filter { label -> accounts.any(tracked.getValue(label)) }, "Bước $step: tài khoản test còn trong API") },
-            { assertTrue(users.rows().none { row -> accounts.none { it.matches(row.email) } }, "Bước $step: bảng còn dòng của tài khoản đã gỡ") },
-        )
+        return left
     }
 
     /** Dấu nhận biết của các tài khoản test còn trên web. Chưa đọc được API thì coi như còn đủ. */
@@ -228,8 +238,6 @@ abstract class AccountTestSupport : UserTestSupport() {
         askDev("accounts-to-remove", "gỡ tài khoản test", left)
     }
 
-    private fun isWrite(method: String, path: String): Boolean = method != "GET" && path.startsWith("/api/")
-
     private fun holds(field: Field, typed: String): Boolean =
         form.value(field).let { if (field == Field.PASSWORD) it == typed else sameText(typed, it) }
 
@@ -239,8 +247,12 @@ abstract class AccountTestSupport : UserTestSupport() {
     protected companion object {
         /** Ô đăng nhập cuối của tài khoản chưa đăng nhập lần nào. */
         const val NEVER = "—"
+        const val CREATE_ACCOUNTS = "SF_TCUSER_CREATE_ACCOUNTS"
+
+        /** Đường dẫn xóa tài khoản và mã từ chối với token System Admin, Farm Manager, Pigpro. */
+        const val DELETE_PATH = "SF_TCUSER_API_DELETE_USER"
+        const val DELETE_STATUS = "SF_TCUSER_DELETE_STATUS"
         private const val UNKNOWN_CHANGE_SCREEN = "chưa có màn đổi mật khẩu khởi tạo để nhận diện, dev cần cung cấp chữ và các ô của màn này"
-        private const val CREATE_ACCOUNTS = "SF_TCUSER_CREATE_ACCOUNTS"
         private const val CREATE_CALL = "SF_TCUSER_API_CREATE_OPERATOR"
         private const val SUBMIT_WINDOW = 1_500L
         private const val CLOSE_WINDOW = 1_000L

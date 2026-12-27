@@ -6,6 +6,7 @@ import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.base.BasePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -18,6 +19,7 @@ import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Select
 import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.tests.support.FaceZones
+import com.nextrobotics.swinefarm.tests.support.Permission
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,9 +29,13 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.util.concurrent.TimeUnit
 
-/** Đợt 3: quyền Cấu hình thuật toán AI trên hộp Face placement zone. Trang có ảnh camera nên không lưu ảnh, video, trace. */
+/** Đợt 3: quyền camera, pipeline và vùng AI trên trang FaceID Access Control. Trang có ảnh camera nên không lưu ảnh, video, trace. */
 class RoleFaceTest : RolePermissionSupport() {
+
+    /** Lúc lệnh bật pipeline cuối phải có kết quả, theo System.nanoTime; null khi chưa gửi lệnh bật. */
+    private var startSettled: Long? = null
 
     private class FaceCamera(val code: String, val zone: String, val option: String)
 
@@ -49,12 +55,20 @@ class RoleFaceTest : RolePermissionSupport() {
             choose(Select.CAMERA, camera.option, step)
         }
 
+        /** Web tự mở lại lựa chọn cũ và khóa dropdown khi pipeline đang chạy, nên chỉ chọn khi chưa đúng. */
         private fun choose(select: Select, label: String, step: Int) {
-            if (verification.selected(select) != label) {
-                assertTrue(access.waitUntil { verification.canChange(select) && label in verification.options(select) }, "Bước $step: có lựa chọn $label")
-                verification.choose(select, label)
-            }
-            assertTrue(access.waitUntil { verification.selected(select) == label }, "Bước $step: chọn được $label")
+            fun shown() = verification.selected(select) == label
+            assertTrue(access.waitUntil(OPEN_LIMIT) { shown() || verification.canChange(select) && label in verification.options(select) }, "Bước $step: có lựa chọn $label")
+            if (!shown()) verification.choose(select, label)
+            assertTrue(access.waitUntil(condition = ::shown), "Bước $step: chọn được $label")
+        }
+
+        fun enabled(button: Button): Boolean = verification.button(button)?.enabled == true
+
+        fun pressStart() {
+            // Ghi trước khi bấm: ca dừng ngay sau lần bấm thì bước trả lại vẫn theo dõi đủ thời gian khởi động.
+            startSettled = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startLimit())
+            verification.press(Button.START)
         }
 
         /** Mở hộp vùng đặt mặt, trả vùng đang hiện. */
@@ -79,47 +93,77 @@ class RoleFaceTest : RolePermissionSupport() {
 
         fun assertLocked(button: Button, step: Int) {
             assertTrue(access.waitUntil { verification.button(button) != null }, "Bước $step: nút ${button.name} hiện")
-            assertStaysLocked(access, "Bước $step: nút ${button.name} không bấm được") { verification.button(button)?.enabled == true }
+            assertStaysLocked(access, "Bước $step: nút ${button.name} không bấm được") { enabled(button) }
             assertNotNull(verification.button(button), "Bước $step: nút ${button.name} vẫn hiện")
         }
     }
 
     @Test
     @Tag("TCROLE_008") @Tag("E2ECase")
-    @DisplayName("TCROLE_008 Bật quyền Cấu hình thuật toán AI cho Operator thì lưu được vùng đặt mặt, pipeline vẫn khóa; tắt lại thì nút khóa, API trả 403")
+    @DisplayName("TCROLE_008 Bật quyền camera, pipeline và vùng AI cho Operator thì lưu được vùng đặt mặt, bật và tắt được pipeline; tắt lại thì 2 nút khóa, API lưu vùng trả 403")
     fun TCROLE_008() {
-        openPermissionGroups()
+        requireDedicatedPipeline()
+        startLimit()
+        openGroups(Permission.CAMERAS_AND_AI, 1)
         val camera = faceCamera()
         val operator = window(Role.OPERATOR)
         val token = browserToken(operator)
         val face = FaceWindow(operator)
-        val document = operator.documentIdentity()
-        val granted = changePermission(Role.OPERATOR, Permission.AI, on = true, step = 2, openStep = 1)
-        waitOut(operator, granted.savedAt, APPLY_LIMIT)
+        val granted = changePermission(Role.OPERATOR, Permission.CAMERAS_AND_AI, on = true, step = 2, openStep = 1)
         independently(
             { assertOnlyChanged(granted, 2) },
             {
+                operator.reload()
                 face.open(camera, 3)
-                independently({ face.assertLocked(Button.START, 3) }, { moveAndResetZone(face, camera, token) })
+                independently({ startAndStop(face, camera) }, { moveAndResetZone(face, camera, token) })
             },
             {
-                // Hộp còn mở khi bước 4–6 dừng giữa chừng: đóng, không lưu, để bước 8 không đọc nhầm hộp cũ.
-                if (face.dialog.visibleDialog()) face.dialog.click(Action.CLOSE)
-                val revoked = changePermission(Role.OPERATOR, Permission.AI, on = false, step = 7)
-                waitOut(operator, revoked.savedAt, APPLY_LIMIT)
+                val revoked = changePermission(Role.OPERATOR, Permission.CAMERAS_AND_AI, on = false, step = 7)
                 independently(
                     { assertOnlyChanged(revoked, 7) },
                     {
-                        face.assertLocked(Button.PLACEMENT_ZONE, 8)
-                        face.verification.press(Button.PLACEMENT_ZONE)
-                        assertFalse(face.dialog.waitUntil(SETTLE) { face.dialog.visibleDialog() }, "Bước 8: không mở hộp vùng đặt mặt")
+                        operator.reload()
+                        face.open(camera, 8)
+                        assertPageSettled(operator, 8)
+                        if (state(camera, 8) != PipelineState.STOPPED) blocked(8, "pipeline của ${camera.code} phải đang tắt thì mới thử được nút Start Pipeline")
+                        independently({ assertStartLocked(face, camera) }, { assertZoneLocked(face) })
                     },
-                    { assertSaveDenied(camera, token, 9) },
+                    {
+                        assertRevoked(revoked, 9)
+                        assertSaveDenied(camera, token, 9)
+                    },
                     { assertPermissionsRestored(10) },
                 )
             },
-            { assertEquals(document, operator.documentIdentity(), "Bước 3–8: trang của Operator không tải lại") },
         )
+    }
+
+    /** Bước 3: bật pipeline, thấy khung đang chạy và API báo chạy, rồi tắt. */
+    private fun startAndStop(face: FaceWindow, camera: FaceCamera) {
+        assertTrue(face.access.waitUntil(OPEN_LIMIT) { face.enabled(Button.START) }, "Bước 3: nút Start Pipeline bấm được")
+        keepPipelineStopped(camera)
+        face.pressStart()
+        assertTrue(face.access.waitUntil(startLimit()) { face.verification.runningFrame() != null && state(camera, 3) == PipelineState.RUNNING },
+            "Bước 3: pipeline chạy trong thời gian khởi động tối đa")
+        assertTrue(face.access.waitUntil { face.enabled(Button.STOP) }, "Bước 3: nút Stop Pipeline bấm được")
+        face.verification.press(Button.STOP)
+        assertTrue(face.access.waitUntil(startLimit()) { face.enabled(Button.START) && state(camera, 3) == PipelineState.STOPPED }, "Bước 3: pipeline tắt")
+    }
+
+    /** Bấm vào nút khóa rồi theo dõi hết thời gian khởi động: chờ ngắn hơn thì lệnh lọt qua vẫn báo đạt. */
+    private fun assertStartLocked(face: FaceWindow, camera: FaceCamera) {
+        face.assertLocked(Button.START, 8)
+        keepPipelineStopped(camera)
+        face.pressStart()
+        assertFalse(face.access.waitUntil(startLimit()) { state(camera, 8) == PipelineState.RUNNING }, "Bước 8: bấm Start Pipeline không bật pipeline")
+    }
+
+    private fun assertZoneLocked(face: FaceWindow) {
+        // Bước 3 mở hộp khi khung trực tiếp đã hiện: thiếu khung thì không biết nút khóa vì quyền hay vì chưa có hình.
+        if (!face.verification.waitForLiveVideo(OPEN_LIMIT)) blocked(8, "khung trực tiếp chưa hiện nên chưa kết luận được nút Face placement zone")
+        face.assertLocked(Button.PLACEMENT_ZONE, 8)
+        face.verification.press(Button.PLACEMENT_ZONE)
+        assertFalse(face.dialog.waitUntil(SETTLE) { face.dialog.visibleDialog() }, "Bước 8: không mở hộp vùng đặt mặt")
     }
 
     /** Bước 3 (mở hộp) tới 6. Chỉ lưu khi vùng đang ở mặc định, vì nút Reset to default là cách trả lại. */
@@ -173,11 +217,41 @@ class RoleFaceTest : RolePermissionSupport() {
         )
     }
 
+    private fun state(camera: FaceCamera, step: Int): PipelineState {
+        val result = FaceApiClient(tokenOf()).use { it.cameraState(camera.code) }
+        assertEquals(200, result.status, "Bước $step: API trạng thái pipeline FaceID")
+        return VehicleGateSpec.pipelineState(result) ?: blocked(step, "chưa nhận ra trạng thái pipeline trong response camera-state")
+    }
+
+    /** Mã camera không cho biết pipeline của nó có dùng chung hay không, mà dừng pipeline chung là dừng cả nhóm camera (Q55). */
+    private fun requireDedicatedPipeline() {
+        if (!EnvConfig.boolean(PIPELINE_DEDICATED, false)) blocked(1, "cần $PIPELINE_DEDICATED=true: pipeline FaceID của $FACE_CAMERA không dùng chung với camera khác")
+    }
+
+    private fun startLimit(): Long = requireConfig(START_SECONDS).toLongOrNull()?.times(1_000) ?: blocked(1, "$START_SECONDS cần là số giây")
+
+    /** Mili giây còn phải theo dõi sau lệnh bật cuối, tối thiểu 1 vì 0 là chờ không giới hạn. */
+    private fun startRemaining(): Long =
+        startSettled?.let { TimeUnit.NANOSECONDS.toMillis(it - System.nanoTime()) }?.coerceAtLeast(1) ?: 1
+
+    /** Tắt pipeline bằng phiên System Admin riêng. Pipeline đang khởi động vẫn trả "chưa chạy" nên theo dõi tới hết thời gian khởi động. */
+    private fun keepPipelineStopped(camera: FaceCamera) = onTeardown("pipeline FaceID của ${camera.code} về chưa chạy") {
+        fun state() = readForRestore { FaceApiClient(tokenOf()).use { it.cameraState(camera.code) } }?.let(VehicleGateSpec::pipelineState)
+        if (state() != PipelineState.STOPPED || restoreWindow.waitUntil(startRemaining()) { state() == PipelineState.RUNNING }) {
+            val admin = FaceWindow(restoreWindow)
+            admin.open(camera, 0)
+            assertTrue(restoreWindow.waitUntil(startLimit()) { state() == PipelineState.STOPPED || admin.enabled(Button.STOP) }, "Trả lại: nút Stop Pipeline bấm được")
+            if (state() != PipelineState.STOPPED) admin.verification.press(Button.STOP)
+            assertTrue(restoreWindow.waitUntil(startLimit()) { state() == PipelineState.STOPPED }, "Trả lại: pipeline FaceID của ${camera.code} chưa tắt, cần tắt bằng tay")
+            assertFalse(restoreWindow.waitUntil(startRemaining().coerceAtLeast(STOP_STABLE)) { state() == PipelineState.RUNNING }, "Trả lại: pipeline FaceID tự chạy lại sau khi tắt")
+        }
+    }
+
     /** Camera đã gán FaceID, Online, đúng khu vực khai báo, pipeline chưa chạy. */
     private fun faceCamera(): FaceCamera {
         qaOrigin()
         val zone = requireConfig("SF_TCROLE_FACE_ZONE")
-        val code = requireConfig("SF_TCROLE_FACE_CAMERA_ID")
+        val code = requireConfig(FACE_CAMERA)
         return FaceApiClient(tokenOf()).use { api ->
             val listing = api.cameras()
             assertEquals(200, listing.status, "Bước 1: API camera FaceID")
@@ -206,5 +280,9 @@ class RoleFaceTest : RolePermissionSupport() {
         const val SHIFT = 5.0
         const val DRAG_TOLERANCE = 1.0
         const val GUIDE_TOLERANCE = 0.5
+        const val START_SECONDS = "SF_TCFACE_START_SECONDS"
+        const val PIPELINE_DEDICATED = "SF_TCFACE_PIPELINE_DEDICATED"
+        const val FACE_CAMERA = "SF_TCROLE_FACE_CAMERA_ID"
+        const val STOP_STABLE = 3_000L
     }
 }

@@ -127,8 +127,11 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
     fun toggle(name: String) {
         val index = switches().withIndex().singleOrNull { it.value.name == name }?.index
         checkNotNull(index) { "Hộp chỉnh sửa quyền không có đúng một công tắc \"$name\"" }
-        switchButtons().nth(index).click()
+        toggleAt(index)
     }
+
+    /** Bấm công tắc thứ [index], dùng khi hộp có thể đang ở ngôn ngữ khác. */
+    fun toggleAt(index: Int) = switchButtons().nth(index).click()
 
     /** Bấm nút lưu, là nút cuối ở chân hộp. */
     fun save() = footerButtons().last().click()

@@ -49,6 +49,11 @@ class EventMarkupTest {
         val rows = """<button><svg class="lucide lucide-siren"></svg>TCEVT loa den C 20261225 Critical 21:14:30 25/12/2026</button>
             <button>Cảnh báo người lạ 25/12/2026</button>"""
         assertEquals(emptyList<String>(), alarmControls(rows, controlNames(rows)))
+        // Dòng của chính event vừa báo có giờ, ngày và icon còi: chỉ là nút tắt đèn khi phần chữ ngoài mã event nói vậy
+        val own = """<button><svg class="lucide lucide-siren"></svg>TCEVT den 1 20261226 Critical 21:14:30 26/12/2026</button>"""
+        assertEquals(emptyList<String>(), alarmControls(own, emptySet()))
+        val off = "Turn off alarm TCEVT den 1 20261226 26/12/2026 21:14:30"
+        assertEquals(listOf(off), alarmControls("$own<button>$off</button>", emptySet()))
         // Dòng có giờ mà chưa thấy lúc đèn tắt thì vẫn là nút mới
         assertEquals(listOf("Turn off alarm 00:00:10"), alarmControls("<button>Turn off alarm 00:00:10</button>", emptySet()))
     }
@@ -69,8 +74,10 @@ class EventMarkupTest {
 
     @Test
     fun noticesAreClosedWithoutTouchingOtherControls() {
-        fun notice(name: String) = """<div role="status">$name<button onclick="this.parentElement.remove()">Close</button><button>View</button></div>"""
-        withEventMarkup("""${notice("A")}<button onclick="document.body.innerHTML=''">Close</button>${notice("B")}<p>rows</p>""") { page ->
+        // Bấm nhầm nút khác, trong hay ngoài thông báo, thì cả trang bị xóa
+        val wipe = "document.body.innerHTML=''"
+        fun notice(name: String) = """<div role="status">$name<button onclick="this.parentElement.remove()">Close</button><button onclick="$wipe">View</button></div>"""
+        withEventMarkup("""${notice("A")}<button onclick="$wipe">Close</button>${notice("B")}<p>rows</p>""") { page ->
             val events = EventsPage(page)
             assertTrue(events.closeNotices())
             assertEquals(listOf("Close"), events.controls().map { it.name })

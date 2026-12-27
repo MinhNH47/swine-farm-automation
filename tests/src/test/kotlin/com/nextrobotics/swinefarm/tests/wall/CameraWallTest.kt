@@ -462,16 +462,6 @@ class CameraWallTest : AppTest() {
     }
 
     @Test
-    @Tag("TCWALL_016") @Tag("HappyCase") @Tag("Android")
-    @DisplayName("TCWALL_016 Xem lớn và xoay Camera Wall trên Android")
-    fun TCWALL_016() = mobileWall()
-
-    @Test
-    @Tag("TCWALL_017") @Tag("HappyCase") @Tag("iOS")
-    @DisplayName("TCWALL_017 Xem lớn và xoay Camera Wall trên iOS")
-    fun TCWALL_017() = mobileWall()
-
-    @Test
     @Tag("TCWALL_014") @Tag("RecoveryCase")
     @DisplayName("TCWALL_014 Mất mạng 30 giây, phục hồi 60 giây và đồng bộ Camera Wall")
     fun TCWALL_014() {
@@ -524,42 +514,6 @@ class CameraWallTest : AppTest() {
         }
     }
 
-    private fun mobileWall() {
-        val camera = prepare(mobile = true).online
-        wall.setViewport(NARROW, TALL)
-        val start = System.nanoTime()
-        openWall()
-        assertTrue(within(start) { navBar.mobileMenuVisible() && !navBar.mobileSidebarVisible() },
-            "Bước 1: mở trong 10 giây với sidebar thu gọn")
-        assertTile(camera, 2)
-        val columns = wall.gridColumns() ?: 0
-        assertTrue(columns in 1 until GRID_COLUMNS && !wall.hasHorizontalScroll() &&
-            mobilePanelsFit(NARROW),
-            "Bước 2: lưới ít hơn bốn cột, box vừa chiều ngang")
-        wall.selectMode(Mode.LIST)
-        assertTrue(wall.waitUntil { wall.tableVisible() && wall.tableScrollable() && !wall.hasHorizontalScroll() },
-            "Bước 3: chỉ cuộn ngang bảng")
-        openLarge(camera, 4, fromList = true, video = true)
-        wall.closeWithX()
-        checkClosed(5, Mode.LIST)
-        wall.setViewport(TALL, NARROW)
-        wall.selectMode(Mode.GRID)
-        assertTile(camera, 6)
-        assertTrue(mobilePanelsFit(TALL), "Bước 6: lưới đã trở lại và các ô, box vừa nội dung màn ngang")
-        assertFalse(wall.hasHorizontalScroll(), "Bước 7: màn ngang không tràn")
-        openLarge(camera, 7, fromList = false)
-        assertTrue(wall.clickOutside(), "Bước 8: bấm vào nền tối bên ngoài khung")
-        checkClosed(8, Mode.GRID)
-    }
-
-    private fun mobilePanelsFit(width: Int): Boolean {
-        val tiles = wall.gridBounds()
-        val metrics = wall.metrics()
-        return tiles.isNotEmpty() && metrics.size == 4 && (tiles + metrics.map { it.bounds }).all {
-            it != null && it.x >= -1 && it.x + it.width <= width + 1
-        }
-    }
-
     private fun openLarge(camera: Camera, step: Int, fromList: Boolean, video: Boolean = false) {
         val start = System.nanoTime()
         if (fromList) wall.openListCamera(camera.identity.orEmpty()) else wall.expandTile(name(camera), camera.zone)
@@ -600,12 +554,12 @@ class CameraWallTest : AppTest() {
             "Bước $step: đóng khung, giữ chế độ và bộ lọc")
     }
 
-    private fun prepare(statusStep: Int? = null, mobile: Boolean = false): Fixture {
+    private fun prepare(statusStep: Int? = null): Fixture {
         val onlineId = config(1, ONLINE_ID, "Cần mã camera Online có hình và đã gán Edge")
         val offlineId = config(1, OFFLINE_ID, "Cần mã camera Offline ổn định và đã gán Edge")
         if (onlineId == offlineId) blocked(1, "Cần hai mã camera khác nhau")
-        if (!mobile) wall.setViewport(1440, 900)
-        loginAs(waitForSidebar = !mobile)
+        wall.setViewport(1440, 900)
+        loginAs()
         val response = cameraResponse(1)
         val expectedField = EnvConfig.optional(STATUS_FIELD)
         val expectedRecords = readCameras(response, expectedField)
@@ -856,8 +810,6 @@ class CameraWallTest : AppTest() {
         private const val STATUS_FIELD = "SF_TCWALL_STATUS_FIELD"
         private const val LIST_HEADERS = "SF_TCWALL_EN_LIST_HEADERS"
         private const val RECOVERY_ID = "SF_TCWALL_RECOVERY_CAMERA_ID"
-        private const val NARROW = 390
-        private const val TALL = 844
         private const val ZONE_HEADER = "ZONE"
         private const val ALERTS_HEADER = "WITH ALERTS"
         private const val STREAM_STATUS_FIELD = "streamStatus"

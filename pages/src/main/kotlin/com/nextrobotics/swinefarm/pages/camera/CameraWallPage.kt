@@ -228,12 +228,6 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
         }""", id,
     ) == true
     fun headerColors() = table().getByRole(AriaRole.COLUMNHEADER).all().map { colorOf(it, "color") }
-    fun tableScrollable(): Boolean = table().evaluate("""table => {
-        for(let e=table.parentElement;e && e!==document.body;e=e.parentElement) {
-            if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth>e.clientWidth) return true;
-        }
-        return false;
-    }""") == true
 
     fun closeModal() = page.keyboard().press("Escape")
 

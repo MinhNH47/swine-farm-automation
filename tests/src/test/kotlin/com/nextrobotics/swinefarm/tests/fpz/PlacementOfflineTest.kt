@@ -2,10 +2,12 @@ package com.nextrobotics.swinefarm.tests.fpz
 
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
+import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.pages.face.isFrameRequest
 import com.nextrobotics.swinefarm.tests.support.FaceZones
 import com.nextrobotics.swinefarm.tests.support.OfflineConfig
+import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -152,6 +154,28 @@ class PlacementOfflineTest {
         })
     }
 
+    @Test
+    @DisplayName("Kéo trả bằng chuột trên hộp tự viết: đọc đúng dòng Position, Size và đưa vùng về vùng gốc")
+    fun dragsBackOnAPage() = withMarkup(DIALOG) { tab ->
+        val page = FacePlacementZonePage(tab)
+        assertTrue(page.waitUntil { page.loaded() })
+        val original = Zone(33.33, 12.5, 25.0, 50.0)
+        fun drawing() = page.drawing() ?: error("không đo được hộp")
+        fun label() = page.labelled() ?: error("không đọc được dòng Position, Size")
+        fun drag(from: Point, dx: Double, dy: Double): Zone {
+            val image = drawing().image
+            page.drag(from, Point(from.x + dx * image.w / 100, from.y + dy * image.h / 100)) {}
+            return label()
+        }
+        assertEquals(Zone(40.0, 20.0, 50.0, 30.0), label())
+        dragBack(
+            original, label(),
+            resize = { now, target -> drag(drawing().frames.single().corner, target.w - now.w, target.h - now.h) },
+            move = { now, target -> drag(drawing().frames.single().center, target.x - now.x, target.y - now.y) },
+        )
+        assertTrue(sameZone(original, label(), 100 / IMAGE_HEIGHT + LABEL_TOLERANCE), "vùng sau khi kéo trả ${label()}")
+    }
+
     /** Trang giả: chuột chỉ tới px nguyên, nhãn ghi một chữ số thập phân, vùng không ra khỏi ảnh. */
     private class DragPage(var zone: Zone) {
         fun label() = Zone.from(zone.values.map { round(it * 10) / 10 })
@@ -200,6 +224,36 @@ class PlacementOfflineTest {
         val ORIGINAL = Zone(20.0, 30.0, 40.0, 50.0)
         val DRAFT = Zone(25.0, 30.0, 40.0, 50.0)
         val DRAGGED = Zone(20.1, 30.2, 40.0, 50.0)
+        /** Vùng hiện ở 40, 20, cỡ 50 × 30. Kéo góc dưới phải để đổi cỡ, kéo bên trong để dời. */
+        const val DIALOG = """<div role="dialog"><h2>Face placement zone</h2>
+            <div style="position:relative;width:856px;height:481.5px"><img style="width:100%;height:100%">
+            <div class="cursor-move" style="position:absolute;box-sizing:border-box;border:2px solid"></div></div><p></p>
+            <script>
+                const canvas = document.createElement('canvas'), image = document.querySelector('img'), box = document.querySelector('.cursor-move');
+                canvas.width = 1280; canvas.height = 720; image.src = canvas.toDataURL();
+                const zone = { x: 40, y: 20, w: 50, h: 30 };
+                let held = null;
+                function draw() {
+                    Object.assign(box.style, { left: zone.x + '%', top: zone.y + '%', width: zone.w + '%', height: zone.h + '%' });
+                    const [x, y, w, h] = [zone.x, zone.y, zone.w, zone.h].map(value => value.toFixed(1));
+                    document.querySelector('p').textContent = 'Position ' + x + '%, ' + y + '% · Size ' + w + '% × ' + h + '%';
+                }
+                addEventListener('mousedown', event => {
+                    const b = box.getBoundingClientRect(), corner = Math.hypot(event.clientX - b.right, event.clientY - b.bottom) < 8;
+                    held = { corner, x: event.clientX, y: event.clientY, zone: { ...zone } };
+                    event.preventDefault();
+                });
+                addEventListener('mousemove', event => {
+                    if (!held) return;
+                    const frame = image.getBoundingClientRect(), start = held.zone;
+                    const dx = (event.clientX - held.x) * 100 / frame.width, dy = (event.clientY - held.y) * 100 / frame.height;
+                    if (held.corner) Object.assign(zone, { w: Math.min(start.w + dx, 100 - start.x), h: Math.min(start.h + dy, 100 - start.y) });
+                    else Object.assign(zone, { x: Math.min(Math.max(start.x + dx, 0), 100 - start.w), y: Math.min(Math.max(start.y + dy, 0), 100 - start.h) });
+                    draw();
+                });
+                addEventListener('mouseup', () => { held = null; });
+                draw();
+            </script></div>"""
         const val IMAGE_WIDTH = 856.0
         const val IMAGE_HEIGHT = 481.5
     }

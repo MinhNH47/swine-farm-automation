@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.tests.face.FacePassSupport
 import com.nextrobotics.swinefarm.tests.support.FaceZones
 import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.settled
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
@@ -86,6 +87,8 @@ abstract class PlacementSupport : FacePassSupport() {
         assertTrue(face.waitUntil(OPEN_LIMIT) { zonePage.visibleDialog() }, "Bước $step: hộp mở")
         if (zonePage.hasCanvas() && !zonePage.loaded()) blocked(step, "cần đối chứng ảnh canvas")
         assertTrue(face.waitUntil(OPEN_LIMIT) { zonePage.loaded() }, "Bước $step: ảnh đã tải")
+        // Vùng đang lưu có thể về sau ảnh: đọc hoặc kéo sớm thì gặp vùng tạm, sau đó bị vùng vừa tải ghi đè.
+        face.settled(ZONE_STILL, OPEN_LIMIT, ready = { allAnswered("/api/cameras/") }, read = zonePage::labelled)
         return measured(step)
     }
 
@@ -200,6 +203,7 @@ abstract class PlacementSupport : FacePassSupport() {
     protected companion object {
         const val SECOND_CAMERA = "SF_TCFPZ_CAMERA_B"
         private const val REDRAW = 1_000L
+        private const val ZONE_STILL = 500L
         private const val GUIDE_TOLERANCE = 0.5
     }
 }

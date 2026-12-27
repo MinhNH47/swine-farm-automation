@@ -13,7 +13,7 @@ Commit: b011f8ea (code 3a397a8a, nền ba17d1e) · Ngày: 27/12/2026 · Kết lu
 | Dry-run toàn dự án | 684 bài, 477 TC_ID, không trùng |
 | `git diff --check` trên `ba17d1e..b011f8ea` | Đạt |
 | `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
-| Gộp thử với `integration/automation` `b8fda57` | Xem mục "Khi gộp" |
+| Gộp thử với `integration/automation` `3d1c87c` và `b8fda57` | Xem mục "Khi gộp" |
 
 Số liệu khớp bàn giao. Tên hàm, tag, mã trong DisplayName và Scenario Type của 25 ca khớp TC. Bản cũ của 018, 021, 024, 025 đã gỡ hết, `MobileTest` không còn nơi nào gọi.
 
@@ -95,19 +95,20 @@ Chưa có bài offline nào cho `stopPipeline`, `openZone`, `drawAndSave`, là c
 
 ## Khi gộp
 
-Gộp thử `b011f8ea` với `b8fda57` ở bản clone tạm, đã xóa. Chỉ `TRANG_THAI.md` xung đột, giữ cả hai phần. Bàn giao ghi không xung đột vì thử ở `7d44cb8`, trước commit bàn giao.
+Gộp thử `b011f8ea` với `integration/automation` ở bản clone tạm: trước với `b8fda57`, sau với `3d1c87c` (đã có TCFACE). Cả hai lần chỉ `TRANG_THAI.md` xung đột, giữ cả hai phần là đủ. Bàn giao ghi không xung đột vì thử ở `7d44cb8`, trước commit bàn giao.
 
-| Kiểm trên bản gộp | Kết quả |
-| --- | --- |
-| `build -x test` | Đạt |
-| Mọi lớp offline, gồm `SharedCamerasOfflineTest` | 336/336 Pass, 0 Skip |
-| Dry-run toàn dự án | 804 bài, 468 TC_ID, không trùng. TCFMON đủ 25 |
-| `:tests:secretScan` | Đạt, 4 khóa |
+| Kiểm trên bản gộp | Với `b8fda57` | Với `3d1c87c` |
+| --- | --- | --- |
+| `build -x test` | Đạt | Đạt |
+| Mọi lớp offline, gồm `SharedCamerasOfflineTest` | 336/336 Pass, 0 Skip | 366/366 Pass, 0 Skip |
+| Dry-run toàn dự án | 804 bài, 468 TC_ID, không trùng | 834 bài, 468 TC_ID, không trùng |
+| Dry-run TCFMON | 25 TC_ID | 25 TC_ID |
+| `:tests:secretScan` | Đạt, 4 khóa | Đạt, 4 khóa |
 
 - `SharedCameras.ID_KEYS` đã có `SF_TCFMON_CAMERA_ID`. Nhánh này không thêm khóa camera mới nên không cần sửa danh sách.
 - `TCDASH_031` (`DashboardAcceptanceTest.kt:201`) phải đổi số nhãn `SF_TCFMON_TYPES` từ 2 sang 3, nếu không sẽ Blocked khi khai đủ 3 nhãn.
 - Mã PB-150 tới PB-155 không trùng với nhánh gốc.
-- Lỗi R1 có thể có ở module khác: `FacePipelineTest.kt:69`, `PlacementSaveTest.kt:91`, `VehiclePipelineTest.kt:176` cũng chờ `runningFrame() == null` với hàm đọc nhiều lệnh. Chưa dựng lại, code có từ trước nhánh này.
+- Lỗi R1 có thể có ở module khác. Trên `3d1c87c`, `FacePassSupport.kt:59`, `FacePipelineTest.kt:69`, `PlacementSaveTest.kt:91`, `VehiclePipelineTest.kt:176` cũng chờ `runningFrame() == null` với hàm đọc nhiều lệnh. Chỉ đọc code, chưa dựng lại, không do nhánh này.
 
 ## Web lệch TC
 

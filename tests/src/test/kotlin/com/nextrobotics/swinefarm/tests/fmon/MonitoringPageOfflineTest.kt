@@ -49,12 +49,12 @@ class MonitoringPageOfflineTest {
         val zone = """<svg style="position:absolute;left:0;top:0;width:400px;height:200px"><polygon points="20,20 180,20 180,180 20,180" stroke="#22D3EE" stroke-dasharray="4" fill="#22D3EE" fill-opacity="0.12"></polygon></svg>"""
         withMarkup(live(overlay = zone)) { page ->
             val video = MonitoringVideoPage(page)
-            val box = video.outlineBox()
-            assertTrue(video.dashed())
-            assertTrue(near(box?.x, 0.05, 0.01) && near(box?.corner?.x, 0.45, 0.01), "$box")
+            val outline = video.outline()
+            assertTrue(outline?.dashed == true)
+            assertTrue(near(outline?.box?.x, 0.05, 0.01) && near(outline?.box?.corner?.x, 0.45, 0.01), "$outline")
         }
         withMarkup(live(overlay = """<svg class="lucide lucide-play" width="16" height="16"><polygon points="1,1 15,8 1,15"></polygon></svg>""")) { page ->
-            assertNull(MonitoringVideoPage(page).outlineBox())
+            assertNull(MonitoringVideoPage(page).outline())
         }
     }
 
@@ -64,6 +64,7 @@ class MonitoringPageOfflineTest {
         withMarkup(live()) { page ->
             val view = MonitoringPage(page)
             assertNull(view.runningFrame())
+            assertFalse(view.isWatching())
             assertEquals(listOf(MonitoringPage.SETUP), view.setupNotices())
             assertTrue(view.canChoose(MonitoringPage.CAMERA))
         }
@@ -75,6 +76,7 @@ class MonitoringPageOfflineTest {
             val view = MonitoringPage(page)
             val frame = requireNotNull(view.runningFrame())
             assertAll(
+                { assertTrue(view.isWatching()) },
                 { assertEquals(listOf(MonitoringPage.WATCHING, "Camera CAM-1"), frame.lines) },
                 { assertTrue(frame.paint.background.matches("#F0FDF4") && frame.paint.border.matches("#B9F8CF")) },
                 { assertTrue(frame.textColor.matches("#016630")) },

@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.DRAW
@@ -82,7 +81,7 @@ class PipelineTest : PipelineSupport() {
 
     private fun assertStillRunning(step: Int, moment: String) {
         assertTrue(view.waitForTitle(MonitoringPage.TITLE, OPEN_LIMIT), "Bước $step: trang mở lại $moment")
-        assertTrue(view.waitUntil(OPEN_LIMIT) { view.runningFrame() != null }, "Bước $step: khung xanh vẫn hiện $moment")
+        assertTrue(view.waitUntil(OPEN_LIMIT) { view.isWatching() }, "Bước $step: khung xanh vẫn hiện $moment")
         assertTrue(running(code, step), "Bước $step: pipeline vẫn chạy $moment")
     }
 
@@ -97,7 +96,7 @@ class PipelineTest : PipelineSupport() {
         assertColor("#2B7FFF", video.liveIcon(), "Bước 3: icon")
         assertPaint(listOf("#2B7FFF", "#FFFFFF"), video.livePaint(), "Bước 3: LIVE")
         assertColor("#111827", video.screenBackground(), "Bước 3: nền video")
-        assertTrue(video.dashed(), "Bước 4: nét đứt cyan và nền 12%")
+        assertTrue(video.outline()?.dashed == true, "Bước 4: nét đứt cyan và nền 12%")
         blocked(2, "chờ chữ nhãn góc trái và đối chiếu vị trí thẻ")
     }
 
@@ -111,7 +110,7 @@ class PipelineTest : PipelineSupport() {
             val control = view.buttonState(name)
             assertTrue(control != null && !control.enabled && control.dimmed, "Bước 3: $name hiện nhưng khóa")
         }
-        assertTrue(!ActiveZonePage().photo.visibleDialog(), "Bước 5: hộp chưa mở")
+        assertTrue(!zone.photo.visibleDialog(), "Bước 5: hộp chưa mở")
         assertTrue(!running(code, 8), "Bước 8: Operator đọc được trạng thái dừng")
         blocked(4, "chưa thử click hay hai request 403 trước khi có payload hợp lệ và phục hồi bằng Admin")
     }

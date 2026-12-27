@@ -56,9 +56,12 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
     private fun watchingText() = content().getByText(exactly(WATCHING)).filter(visible()).first()
     private fun runningBlock() = watchingText().locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")
 
-    /** null khi không có khung xanh. */
+    /** Khung xanh đang hiện, hỏi bằng một lệnh. Chờ khung hiện hay mất thì dùng hàm này: [runningFrame] đọc nhiều lệnh, khung mất giữa chừng là lỗi hết giờ. */
+    fun isWatching(): Boolean = watchingText().isVisible
+
+    /** null khi không có khung xanh. Chỉ gọi khi khung đang đứng yên. */
     fun runningFrame(): RunningFrame? =
-        if (!watchingText().isVisible) null
+        if (!isWatching()) null
         else RunningFrame(runningBlock().visibleLines(), paintOf(runningBlock()), colorOf(watchingText(), "color"))
 
     fun runningBox() = shownBox(runningBlock())
@@ -94,17 +97,13 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     fun livePaint() = paintOf(content().getByText(Regex("^(● )?LIVE$").toPattern()).first())
     fun liveIcon() = colorOf(content().locator("svg.lucide-scan-face").last(), "color")
 
-    private fun outline() = area().locator("svg:not(.lucide) polygon, svg:not(.lucide) path[stroke-dasharray]").first()
-    fun dashed() = outline().takeIf { it.isVisible }?.evaluate(
-        """e=>{const s=getComputedStyle(e);return s.strokeDasharray!='none' && s.stroke=='rgb(34, 211, 238)' &&
-            ((s.fill=='rgb(34, 211, 238)' && +s.fillOpacity==0.12)||s.fill=='rgba(34, 211, 238, 0.12)')}"""
-    ) == true
+    /** Vùng hoạt động vẽ trên video: [box] là khung bao theo tỉ lệ 0–1 của ô video, [dashed] là nét đứt đúng màu, độ mờ của TC. */
+    data class Outline(val box: Zone, val dashed: Boolean)
 
-    /** Khung bao vùng nét đứt theo tỉ lệ 0–1 của ô video; null khi không có vùng. */
-    fun outlineBox(): Zone? {
-        val zone = shownBox(outline()) ?: return null
-        val frame = shownBox(area().locator("video").first()) ?: return null
-        return Zone((zone.x - frame.x) / frame.width, (zone.y - frame.y) / frame.height, zone.width / frame.width, zone.height / frame.height)
+    /** null khi không có vùng. Đọc trong một lệnh, vì vùng được vẽ lại hoặc mất đi ngay sau khi lưu. */
+    fun outline(): Outline? {
+        val found = area().locator("svg:not(.lucide) polygon, svg:not(.lucide) path[stroke-dasharray]").evaluateAll(OUTLINE) as? List<*> ?: return null
+        return Outline(Zone.from(found.take(4).map { (it as Number).toDouble() }), found.last() == true)
     }
 
     /** [key] là tên, giờ, nhãn Loại; nhãn rỗng và [style] null khi dòng không có nhãn nào trong các Loại đã khai. */
@@ -132,6 +131,17 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     companion object {
         const val RECENT = "Recent recognitions"
         private val CLOCK_TEXT = Regex("""^\s*\d{2}:\d{2}:\d{2}\s*$""")
+        private const val OUTLINE = """shapes => {
+            const shape = shapes.find(e => e.getClientRects().length > 0);
+            let holder = shape;
+            while (holder && !holder.querySelector('video')) holder = holder.parentElement;
+            if (!holder) return null;
+            const frame = holder.querySelector('video').getBoundingClientRect(), zone = shape.getBoundingClientRect(), style = getComputedStyle(shape);
+            if (!frame.width || !frame.height) return null;
+            return [(zone.x - frame.x) / frame.width, (zone.y - frame.y) / frame.height, zone.width / frame.width, zone.height / frame.height,
+                style.strokeDasharray !== 'none' && style.stroke === 'rgb(34, 211, 238)' &&
+                    (style.fill === 'rgb(34, 211, 238)' && +style.fillOpacity === 0.12 || style.fill === 'rgba(34, 211, 238, 0.12)')];
+        }"""
 
         /** Dòng là khối lớn nhất chỉ chứa một giờ, để dòng thiếu ảnh không mượn ảnh của dòng khác. Danh sách một dòng thì lấy khối gần nhất có ảnh. */
         private const val OWN_ROW = "xpath=ancestor::*[count(.//*[text()[translate(normalize-space(.),'123456789','000000000')='00:00:00']])=1][last()]"

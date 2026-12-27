@@ -15,7 +15,6 @@ import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.Companion.UNDO
 import com.nextrobotics.swinefarm.tests.support.near
 
 class ActiveZoneTest : MonitoringSupport() {
-    private val zone = ActiveZonePage()
     private fun stored(step: Int) = assertOk(api { zone(code) }, step, "vùng Monitoring").json
         ?.takeUnless { it.isJsonNull } ?: blocked(step, "không đọc được vùng đã lưu")
 

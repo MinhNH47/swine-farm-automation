@@ -14,6 +14,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
+import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
@@ -46,6 +47,8 @@ abstract class MonitoringSupport : AccessTestSupport() {
     protected val view = MonitoringPage()
     protected val video = MonitoringVideoPage()
     protected val table = MonitoringLogPage()
+    protected val zone = ActiveZonePage()
+    internal val controls by lazy { MonitoringControls(view, zone, code) }
     protected val code by lazy {
         requireConfig("SF_TCFMON_CAMERA_ID").takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
             ?: blocked(1, "mã camera không hợp lệ")
@@ -278,6 +281,14 @@ abstract class MonitoringSupport : AccessTestSupport() {
         }
         assertTrue(view.waitUntil { chosen() }, "Bước $step: chọn đúng camera và Zone")
         assertTrue(video.waitForLiveVideo(OPEN_LIMIT), "Bước $step: video phát trong 10 giây")
+    }
+
+    protected fun openZone(step: Int) = openZone(view, controls, "Bước $step")
+
+    /** Trang cũng đọc vùng khi chọn camera, hộp có thể dùng lại lần đọc đó nên phải chờ nó xong rồi mới mở. */
+    internal fun openZone(on: MonitoringPage, controls: MonitoringControls, place: String) {
+        on.waitUntil(OPEN_LIMIT) { allAnswered(MonitoringClient.zonePath(code)) }
+        controls.openZone(place)
     }
 
     protected companion object {

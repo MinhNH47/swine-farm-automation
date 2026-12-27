@@ -91,7 +91,9 @@ class FaceUnknownPassTest : FacePassSupport() {
     private fun openEvent(guard: Guard, id: String, step: Int) {
         guard.menu.clickMenu(NavBarPage.EVENTS_MENU_EN)
         assertTrue(guard.events.waitForRows(), "Bước $step: AI Events mở ở cửa sổ Operator")
-        assertTrue(guard.events.waitUntil { guard.events.hasEventId(id) } && guard.events.clickViewById(id), "Bước $step: bảng có event của lượt, bấm được icon mắt")
+        assertTrue(guard.events.waitUntil { guard.events.hasEventId(id) }, "Bước $step: bảng có event của lượt")
+        assertSeverity(MEDIUM, id, guard.events, step)
+        assertTrue(guard.events.clickViewById(id), "Bước $step: bấm được icon mắt của event")
         assertEquals(id, guard.detail.waitForDetail(OPEN_LIMIT), "Bước $step: mở đúng chi tiết event")
         assertForm(guard, step)
     }

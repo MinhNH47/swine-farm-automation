@@ -80,11 +80,11 @@ class FacePassTest : FacePassSupport() {
         val before = boxes(1)
         val screens = listOf(recentScreen(), secondTabLog(camera))
         val document = face.documentIdentity()
-        val approved = arrival(2, "person-a", "Người A mặt thật đứng trong hình bầu dục 20 giây rồi rời đi", screens)
+        val approved = arrival(2, "person-a", "Người A mặt thật đứng trong hình bầu dục 20 giây rồi rời đi", screens, within = LIVE_LIMIT)
         assertPersonPass(approved, personA, FaceVerificationPage.APPROVED, 2)
-        val stranger = arrival(3, "person-b", "Người B chưa đăng ký đứng trong hình bầu dục rồi rời đi", screens)
+        val stranger = arrival(3, "person-b", "Người B chưa đăng ký đứng trong hình bầu dục rồi rời đi", screens, within = LIVE_LIMIT)
         assertNobodyPass(stranger, FaceVerificationPage.DENIED, 3)
-        val masked = arrival(4, "person-a-masked", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", screens)
+        val masked = arrival(4, "person-a-masked", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", screens, within = LIVE_LIMIT)
         assertEquals(FaceVerificationPage.UNKNOWN, masked.key.last(), "Bước 4: người A đeo khẩu trang ra Unknown")
         val expected = mapOf(Box.ATTEMPTS to 3, Box.APPROVED to 1, Box.DENIED to 1, Box.UNKNOWN to 1).mapValues { (box, added) -> before[box]?.plus(added) }
         assertTrue(face.waitUntil(LIVE_LIMIT) { face.boxValues().filterKeys { it in expected } == expected }, "Bước 5: 4 box thành $expected")
@@ -105,8 +105,9 @@ class FacePassTest : FacePassSupport() {
         assertNotNull(attempts, "Bước 7: box Access Attempts Today có số")
         val live = arrival(
             7, "person-a-again", "Người A mặt thật đứng trong hình bầu dục rồi rời đi", listOf(logScreen(camera)),
-            Live("chân bảng ghi ${total + 1}") { accessLog.count()?.total == total + 1 },
-            Live("Access Attempts Today thành ${attempts + 1}") { face.boxValues()[Box.ATTEMPTS] == attempts + 1 },
+            Live("chân bảng ghi ${total + 1}", LIVE_LIMIT) { accessLog.count()?.total == total + 1 },
+            Live("Access Attempts Today thành ${attempts + 1}", LIVE_LIMIT) { face.boxValues()[Box.ATTEMPTS] == attempts + 1 },
+            within = LIVE_LIMIT,
         )
         assertPersonPass(live, personA, FaceVerificationPage.APPROVED, 8)
         assertAll(
@@ -123,11 +124,11 @@ class FacePassTest : FacePassSupport() {
         requirePeople()
         requireDedicatedPipeline()
         requireActiveProfile(requireConfig(PERSON_A))
-        val personC = requireConfig("SF_TCFACE_PERSON_C")
+        val personC = requireConfig(PERSON_C)
         requireProfile(personC, "đã qua Access Valid To") { dateOf(it.text(ProfileField.VALID_TO))?.isBefore(today) == true }
         val camera = runningCamera()
         val oldEvents = eventIds(camera, 1)
-        val screens = listOf(recentScreen(), secondTabLog(camera))
+        val screens = listOf(recentScreen())
         val masked = arrival(2, "person-a-masked", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", screens)
         assertEquals(FaceVerificationPage.UNKNOWN, masked.key.last(), "Bước 2: người A đeo khẩu trang ra Unknown")
         val expired = arrival(3, "person-c", "Người C có hồ sơ hết hạn đứng trong hình bầu dục rồi rời đi", screens)

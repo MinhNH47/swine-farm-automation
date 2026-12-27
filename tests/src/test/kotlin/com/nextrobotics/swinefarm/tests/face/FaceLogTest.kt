@@ -117,7 +117,8 @@ class FaceLogTest : FaceTestSupport() {
         assertEquals(camera.zone, row.text(FaceLogPage.GATE), "Bước 5: GATE là khu vực của camera")
         accessLog.styles(row, FaceLogPage.GATE).forEach { assertColor(PLAIN_TEXT, it?.color, "Bước 5: chữ GATE") }
         assertStyle(row, FaceLogPage.CAMERA, PLAIN_TEXT, 5)
-        assertFirstRows(rows, 3, 6)
+        // Tìm người A, Unknown đã lật trang và mất thời gian, có thể có lượt mới: đọc lại 3 dòng đầu ngay trước khi gọi API.
+        assertFirstRows(logWalk().rows().take(3).toList(), 3, 6)
         finishWithBlockers()
     }
 

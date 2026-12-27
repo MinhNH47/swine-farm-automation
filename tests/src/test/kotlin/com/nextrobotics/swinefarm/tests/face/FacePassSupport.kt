@@ -30,16 +30,6 @@ import java.time.Instant
 abstract class FacePassSupport : FaceTestSupport() {
     protected val events = EventsPage()
 
-    /** Một điều phải hiện trong 5 giây từ lúc người bước vào; [shown] phải còn sai trước khi người thao tác bắt đầu. */
-    protected class Live(val what: String, val shown: () -> Boolean) {
-        var seenAt: Instant? = null
-            private set
-
-        fun observe() {
-            if (seenAt == null && shown()) seenAt = Instant.now()
-        }
-    }
-
     /** Danh sách lượt đang hiện ở một màn hình; mỗi lượt là tên, giờ, kết quả. */
     protected class Screen(val name: String, val keys: () -> List<List<String>>)
 
@@ -133,23 +123,17 @@ abstract class FacePassSupport : FaceTestSupport() {
         return event
     }
 
-    /**
-     * Chủ hồ sơ test vào cổng khi tab Face Verification đang mở: thêm 1 lượt Denied, event Critical có trên API trong 5 giây.
-     * API events chỉ được hỏi sau khi thấy lượt mới, vì event có trước lượt thì không phải của lượt này. Trả về lượt và id event.
-     */
+    /** Chủ hồ sơ test vào cổng khi tab Face Verification đang mở: thêm 1 lượt Denied, event Critical có trên API trong 5 giây. Trả về lượt và id event. */
     protected fun deniedPass(camera: FaceCamera, label: String, step: Int): Pair<Arrival, String> {
-        val old = eventIds(camera, step)
         val recent = returnToCamera(camera, step)
-        val known = recent.keys().toSet()
-        fun critical() = eventsOf(camera, step).any { EventResponseSpec.id(it) !in old && EventResponseSpec.severity(it) == CRITICAL }
-        val pass = arrival(
-            step, label, "Chủ hồ sơ test đứng trong hình bầu dục rồi rời đi", listOf(recent),
-            Live("event $CRITICAL trên API") { recent.keys().any { it !in known } && critical() },
-        )
+        val watch = EventWatch(EVENT_EVERY) { eventIds(camera, step) }
+        val pass = arrival(step, label, "Chủ hồ sơ test đứng trong hình bầu dục rồi rời đi", listOf(recent), observe = watch::observe)
         assertEquals(FaceVerificationPage.DENIED, pass.key.last(), "Bước $step: nhãn của lượt")
-        val event = eventOf(pass, camera, old, step)
+        val event = eventOf(pass, camera, watch.old, step)
         assertEquals(CRITICAL, EventResponseSpec.severity(event), "Bước $step: mức event của lượt Denied")
-        return pass to (EventResponseSpec.id(event) ?: blocked(step, "API events không trả id"))
+        val id = EventResponseSpec.id(event) ?: blocked(step, "API events không trả id")
+        assertTrue(watch.inTime(id, pass.entered, LIVE_LIMIT), "Bước ${step + 1}: event $CRITICAL có trên API trong 5 giây từ lúc người bước vào")
+        return pass to id
     }
 
     /** AI Events có event [id] mức Critical, mở ra xem được ảnh bằng chứng. */
@@ -157,13 +141,17 @@ abstract class FacePassSupport : FaceTestSupport() {
         navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
         assertTrue(events.waitForRows(), "Bước $step: danh sách AI Events hiện")
         assertTrue(events.waitUntil { events.hasEventId(id) }, "Bước $step: bảng có event của lượt")
-        assertEquals(listOf(CRITICAL), events.rows().filter { it.id == id }.map { it.values.getOrNull(severityColumn()) }, "Bước $step: mức event trên bảng")
+        assertSeverity(CRITICAL, id, events, step)
         assertTrue(events.clickViewById(id), "Bước $step: bấm được icon mắt của event")
         assertEquals(id, EventDetailPage().waitForDetail(OPEN_LIMIT), "Bước $step: mở đúng chi tiết event")
         assertTrue(GateDecisionPage().waitForPhoto(), "Bước $step: event có ảnh bằng chứng")
     }
 
-    protected fun severityColumn(): Int = events.columns().indexOfFirst { it.equals("SEVERITY", ignoreCase = true) }
+    /** Bảng AI Events của [page] ghi đúng mức của event [id]. */
+    protected fun assertSeverity(expected: String, id: String, page: EventsPage, step: Int) =
+        assertEquals(listOf(expected), page.rows().filter { it.id == id }.map { it.values.getOrNull(severityColumn(page)) }, "Bước $step: mức event trên bảng")
+
+    protected fun severityColumn(page: EventsPage = events): Int = page.columns().indexOfFirst { it.equals("SEVERITY", ignoreCase = true) }
 
     /** Từ trang khác về lại FaceID Access Control bằng sidebar. */
     protected fun returnToModule(step: Int) {
@@ -184,22 +172,29 @@ abstract class FacePassSupport : FaceTestSupport() {
         blocked(step, "hết hạn chờ người thao tác $label")
     }
 
-    /** Mỗi màn hình trong [screens] thêm đúng 1 lượt, cùng một lượt; mọi [live] hiện trong 5 giây. */
-    protected fun arrival(step: Int, label: String, instruction: String, screens: List<Screen>, vararg live: Live): Arrival {
+    /**
+     * Mỗi màn hình trong [screens] thêm đúng 1 lượt, cùng một lượt, trong [within] từ lúc người bước vào; các điều trong [live] theo hạn riêng.
+     * TC không đặt hạn cho lượt thì giữ [SEEN_LIMIT], chỉ để ca không chờ mãi. [observe] được gọi trong suốt lúc chờ.
+     */
+    protected fun arrival(
+        step: Int, label: String, instruction: String, screens: List<Screen>, vararg live: Live, within: Long = SEEN_LIMIT, observe: () -> Unit = {},
+    ): Arrival {
         val before = screens.associateWith { it.keys().toSet() }
         fun added(screen: Screen) = screen.keys().filterNot { it in before.getValue(screen) }
         live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi người vào, không phân biệt được lượt mới (${it.what})") }
-        val checks = screens.map { screen -> Live("${screen.name} thêm lượt mới") { added(screen).isNotEmpty() } } + live
-        val entered = awaitPerson(step, label, instruction) { checks.forEach(Live::observe) }
-        val deadline = entered.plusMillis(LIVE_LIMIT)
-        val left = Duration.between(Instant.now(), deadline).toMillis()
-        if (left > 0) face.waitUntil(left) { checks.forEach(Live::observe); checks.all { it.seenAt != null } }
+        val checks = screens.map { screen -> Live("${screen.name} thêm lượt mới", within) { added(screen).isNotEmpty() } } + live
+        fun look() {
+            checks.forEach(Live::observe)
+            observe()
+        }
+        val entered = awaitPerson(step, label, instruction, ::look)
+        val left = Duration.between(Instant.now(), entered.plusMillis(checks.maxOf { it.limitMs })).toMillis()
+        if (left > 0) face.waitUntil(left) { look(); checks.all { it.seen } }
         assertAll(checks.map { check -> Executable {
-            val seen = check.seenAt
-            assertTrue(seen != null && !seen.isAfter(deadline), "Bước $step: ${check.what} trong 5 giây từ lúc người bước vào")
+            assertTrue(check.inTime(entered), "Bước $step: ${check.what} trong ${check.limitMs / 1000} giây từ lúc người bước vào")
         } })
         // Người đã rời đi: chờ thêm để thấy lượt ghi lặp nếu có.
-        face.waitUntil(REPEAT_WINDOW) { screens.any { added(it).size > 1 } }
+        face.waitUntil(REPEAT_WINDOW) { observe(); screens.any { added(it).size > 1 } }
         val rows = screens.map(::added)
         assertAll(screens.zip(rows).map { (screen, added) -> Executable { assertEquals(1, added.size, "Bước $step: ${screen.name} chỉ thêm 1 lượt") } })
         assertSame(1, rows.distinct().size, "Bước $step: các màn hình ghi cùng một lượt (tên, giờ, kết quả)")
@@ -207,11 +202,15 @@ abstract class FacePassSupport : FaceTestSupport() {
     }
 
     protected companion object {
+        /** Hạn TC đặt cho lượt mới, event. */
         const val LIVE_LIMIT = 5_000L
+        /** Thời gian chờ lượt mới khi TC không đặt hạn. */
+        const val SEEN_LIMIT = 30_000L
         const val MEDIUM = "Medium"
         const val CRITICAL = "Critical"
         private const val EVENT_LIMIT = 50
         private const val REPEAT_WINDOW = 5_000L
+        private val EVENT_EVERY: Duration = Duration.ofMillis(500)
         private val OBSERVE_EVERY: Duration = Duration.ofMillis(200)
         private val WAIT_FOR_PERSON: Duration = Duration.ofMinutes(10)
     }

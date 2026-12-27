@@ -318,6 +318,7 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected companion object {
         const val CAMERA_KEY = "SF_TCFACE_CAMERA_ID"
         const val PERSON_A = "SF_TCFACE_PERSON_A"
+        const val PERSON_C = "SF_TCFACE_PERSON_C"
         const val LOG_LIMIT = 100
         const val UNKNOWN_FACE = "Unknown Face"
         const val NOBODY_KEY = "SF_TCFACE_EN_UNKNOWN_PERSON"

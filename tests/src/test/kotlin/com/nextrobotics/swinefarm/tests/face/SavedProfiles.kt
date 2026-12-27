@@ -19,5 +19,7 @@ internal object SavedProfiles {
 }
 
 /** Hồ sơ có trường bằng đúng [value]; so giá trị nên không cần biết tên trường. */
-internal fun JsonObject.holds(value: String): Boolean =
-    entrySet().any { (_, field) -> field.isJsonPrimitive && field.asString == value }
+internal fun JsonObject.holds(value: String, ignoreCase: Boolean = false): Boolean = texts().any { it.equals(value, ignoreCase) }
+
+/** Giá trị các trường của hồ sơ. */
+internal fun JsonObject.texts(): List<String> = entrySet().filter { (_, field) -> field.isJsonPrimitive }.map { (_, field) -> field.asString }

@@ -161,7 +161,7 @@ class FaceProfilesTest : FaceRecordSupport() {
         assertEquals(setOf(status), rows.map { it.text(Column.STATUS) }.toSet(), "Bước $step: chỉ còn hồ sơ $status")
     }
 
-    private fun search(text: String) = settleProfiles { profiles.search(text) }
+    private fun search(text: String) = settleProfiles { profiles.searchFor(text) }
 
     private fun filter(status: String) = settleProfiles { profiles.selectStatus(status) }
 

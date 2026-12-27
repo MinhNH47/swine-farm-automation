@@ -37,18 +37,8 @@ object SampleFiles {
     fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path = zip(directory, name, workbook(rows))
 
     /** Sổ tính hợp lệ nặng hơn [bytes]: thêm một phần không nén mà trình đọc bảng bỏ qua. */
-    fun heavyXlsx(directory: Path, name: String, rows: List<List<String>>, bytes: Long): Path {
-        val file = directory.resolve(name)
-        ZipOutputStream(Files.newOutputStream(file)).use { zip ->
-            workbook(rows).forEach { (path, part) -> zip.add(path, part) }
-            zip.setLevel(Deflater.NO_COMPRESSION)
-            zip.putNextEntry(ZipEntry("xl/media/padding.bin"))
-            val block = ByteArray(1 shl 20)
-            repeat((bytes / block.size + 1).toInt()) { zip.write(block) }
-            zip.closeEntry()
-        }
-        return file
-    }
+    fun heavyXlsx(directory: Path, name: String, rows: List<List<String>>, bytes: Long): Path =
+        writeZip(directory.resolve(name), workbook(rows)) { it.pad("xl/media/padding.bin", (bytes / BYTES_PER_MB + 1).toInt()) }
 
     private fun workbook(rows: List<List<String>>): Map<String, ByteArray> {
         val sheet = rows.joinToString("") { row ->
@@ -67,15 +57,9 @@ object SampleFiles {
     /** Tệp nén có các [entries] theo đường dẫn → nội dung. */
     fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path = writeZip(directory.resolve(name), entries)
 
-    /** Tệp nén có [entries] và phần đệm không nén nặng [megabytes] MB, ghi dần ra đĩa nên không giữ cả tệp trong bộ nhớ. */
+    /** Tệp nén có [entries] và phần đệm không nén nặng [megabytes] MB. */
     fun largeZip(directory: Path, name: String, entries: Map<String, ByteArray>, megabytes: Int): Path =
-        writeZip(directory.resolve(name), entries) { zip ->
-            zip.setLevel(Deflater.NO_COMPRESSION)
-            zip.putNextEntry(ZipEntry("filler.bin"))
-            val block = ByteArray(BYTES_PER_MB)
-            repeat(megabytes) { zip.write(block) }
-            zip.closeEntry()
-        }
+        writeZip(directory.resolve(name), entries) { it.pad("filler.bin", megabytes) }
 
     private fun writeZip(file: Path, entries: Map<String, ByteArray>, more: (ZipOutputStream) -> Unit = {}): Path {
         ZipOutputStream(Files.newOutputStream(file)).use { zip ->
@@ -83,6 +67,15 @@ object SampleFiles {
             more(zip)
         }
         return file
+    }
+
+    /** Phần không nén nặng [megabytes] MB, ghi dần ra đĩa nên không giữ cả tệp trong bộ nhớ. */
+    private fun ZipOutputStream.pad(path: String, megabytes: Int) {
+        setLevel(Deflater.NO_COMPRESSION)
+        putNextEntry(ZipEntry(path))
+        val block = ByteArray(BYTES_PER_MB)
+        repeat(megabytes) { write(block) }
+        closeEntry()
     }
 
     private fun ZipOutputStream.add(path: String, bytes: ByteArray) {

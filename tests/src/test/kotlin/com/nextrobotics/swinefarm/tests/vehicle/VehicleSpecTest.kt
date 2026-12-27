@@ -27,6 +27,19 @@ class VehicleSpecTest {
     }
 
     @Test
+    fun recordsOfOnePlateAreComparedWhole() {
+        fun same(vararg after: String): Boolean {
+            val (first, second) = listOf(listOf(OLD, OTHER), after.toList()).map { ApiResult(200, it.joinToString(",", "[", "]")) }
+            return VehicleWhitelistSpec.sameRecords(first, second, "51D-678.90")
+        }
+        assertEquals(true, same(OLD, OTHER))
+        assertEquals(true, same(OTHER.replace("An", "Ba"), OLD), "hồ sơ xe khác đổi, thứ tự đổi")
+        assertEquals(false, same(OLD, OTHER, OLD), "ghi thêm dòng trùng")
+        assertEquals(false, same(OLD.replace("CP Logistics", "An Phát"), OTHER), "ghi đè")
+        assertEquals(false, same(OTHER), "mất hồ sơ")
+    }
+
+    @Test
     fun expiredByLabelOrDate() {
         assertEquals(true, expired(""""status":"Expired","validTo":"2027-12-31""""))
         assertEquals(true, expired(""""status":"active","validTo":"24/12/2026""""))
@@ -34,5 +47,10 @@ class VehicleSpecTest {
         assertEquals(false, expired(""""status":"active","validTo":"2026-12-25""""))
         assertEquals(false, expired(""""status":"active","validTo":"2026-12-24T17:00:00Z""""), "đã sang 25/12 giờ Việt Nam")
         assertEquals(false, expired(""""status":"active""""), "không có Valid to")
+    }
+
+    private companion object {
+        const val OLD = """{"id":"7","plate":"51D-67890","vendor":"CP Logistics"}"""
+        const val OTHER = """{"id":"8","plate":"60C-50001","vendor":"An"}"""
     }
 }

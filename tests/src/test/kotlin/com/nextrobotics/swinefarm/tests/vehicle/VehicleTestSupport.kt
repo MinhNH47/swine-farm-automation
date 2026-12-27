@@ -35,8 +35,8 @@ import org.junit.jupiter.api.assertNotNull
 private const val CREATE_VEHICLES = "SF_TCVEH_CREATE_VEHICLES"
 
 /** Web không có thao tác xóa xe nên ca có đăng ký xe để lại xe trên QA. Gọi ở dòng đầu của ca, chưa được phép thì Blocked khi chưa đổi gì. */
-internal fun requireVehicleCreation(step: Int = 1) {
-    if (!EnvConfig.boolean(CREATE_VEHICLES, false)) blockedAt(step, "ca này để lại xe không xóa được trên web, cần $CREATE_VEHICLES=true")
+internal fun requireVehicleCreation(step: Int = 1, key: String = CREATE_VEHICLES) {
+    if (!EnvConfig.boolean(key, false)) blockedAt(step, "ca này để lại xe không xóa được trên web, cần $key=true")
 }
 
 /** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
@@ -64,6 +64,9 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         THREE_STEPS("SF_TCVEH_FLOW", listOf(true, true, true, true)),
         ISOLATION_TST("SF_TCVEH_TST", listOf(true, true, true, true)),
         ISOLATION_GATE("SF_TCVEH_EXIT", listOf(true, true, true, true)),
+        ;
+
+        val camerasKey: String get() = "${prefix}_CAMERAS"
     }
 
     protected class Gate(val zone: String, val areaId: String, val cameras: List<CameraListSpec.Camera>) {
@@ -131,6 +134,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         openRegistration(SubTab.VEHICLES, step)
         val row = findVehicle(plate, step)
         if (row.text(Column.STATUS) == status) return
+        if (!knowsLock(row)) blocked(step, UNKNOWN_BUTTON)
         assertEquals(true, fleet.lock(row)?.enabled, "Bước $step: thao tác khóa hồ sơ bấm được")
         fleet.pressLock(row)
         if (vehicle.waitUntil(DIALOG_WINDOW) { dialog.isOpen() }) {
@@ -140,6 +144,9 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         }
         assertTrue(vehicle.waitUntil { fleet.rows().singleOrNull { it.text(Column.PLATE) == plate }?.text(Column.STATUS) == status }, "Bước $step: hồ sơ xe về $status")
     }
+
+    /** Ô thao tác không còn nút nào có thể nhầm với nút khóa. */
+    protected fun knowsLock(row: RegisteredVehiclesPage.Vehicle): Boolean = fleet.lockNames(row).let { it.size <= 1 && "" !in it }
 
     // ── API ───────────────────────────────────────────────────────────────────
 
@@ -212,10 +219,10 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     protected fun gateOf(set: GateSet, running: Boolean? = false): Gate {
         val zone = requireConfig("${set.prefix}_ZONE")
         val areaId = requireConfig("${set.prefix}_AREA_ID")
-        val codes = requireConfig("${set.prefix}_CAMERAS").split('|').map(String::trim)
-        if (codes.size != set.drawn.size) blocked(1, "${set.prefix}_CAMERAS cần đúng ${set.drawn.size} mã camera")
+        val codes = requireConfig(set.camerasKey).split('|').map(String::trim)
+        if (codes.size != set.drawn.size) blocked(1, "${set.camerasKey} cần đúng ${set.drawn.size} mã camera")
         val found = CameraListSpec.cameras(assertOk(api { areaCameras(zone) }, 1, "API camera của khu vực")).associateBy { it.identity }
-        if (found.keys != codes.toSet()) blocked(1, "camera của khu vực trên API khác ${set.prefix}_CAMERAS")
+        if (found.keys != codes.toSet()) blocked(1, "camera của khu vực trên API khác ${set.camerasKey}")
         val cameras = codes.map { found.getValue(it) }
         if (cameras.any { !it.status.equals("online", ignoreCase = true) }) blocked(1, "có camera của ${set.prefix} chưa Online")
         codes.zip(set.drawn).forEachIndexed { index, (code, drawn) ->
@@ -394,6 +401,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         const val FADED = 0.6
         private const val ISOLATION_FIELD = "SF_TCVEH_ISOLATION_FIELD"
         private const val STABLE_WINDOW = 3_000L
+        const val UNKNOWN_BUTTON = "ô thao tác có nút không phân biệt được là khóa hay xóa nên không bấm"
         private const val LOCK_CONFIRM = "SF_TCVEH_EN_LOCK_CONFIRM"
         private const val DIALOG_WINDOW = 1_000L
     }

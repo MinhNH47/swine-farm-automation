@@ -131,8 +131,8 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
         if (active.isEmpty()) blocked(2, "cần xe Active ở trang đầu danh sách")
         assertAll(
             { assertActions(active, 2) },
-            { assertTrue(active.all { fleet.lock(it) != null && fleet.actionCount(it) == 3 }, "Bước 2: có đúng xem, sửa và khóa hồ sơ") },
-            { assertDevText("SF_TCVEH_EN_LOCK", listOf(fleet.lockText(active.first())), 2, "chữ thao tác khóa hồ sơ") },
+            { assertTrue(active.all { fleet.lockNames(it).size == 1 && fleet.actionCount(it) == 3 }, "Bước 2: có đúng xem, sửa và khóa hồ sơ") },
+            { assertDevText("SF_TCVEH_EN_LOCK", fleet.lockNames(active.first()), 2, "chữ thao tác khóa hồ sơ") },
         )
         fleet.selectStatus(RegisteredVehiclesPage.DISABLED)
         assertTrue(vehicle.waitUntil { fleet.rows().let { rows -> rows.isNotEmpty() && rows.all { it.text(Column.STATUS) == RegisteredVehiclesPage.DISABLED } } },
@@ -145,7 +145,7 @@ class RegisteredVehiclesTest : VehicleTestSupport() {
     private fun assertActions(rows: List<Vehicle>, step: Int) = assertAll(
         { assertTrue(rows.all { fleet.action(it, Action.VIEW) != null }, "Bước $step: mỗi dòng có icon mắt") },
         { assertTrue(rows.all { fleet.action(it, Action.EDIT)?.enabled == true }, "Bước $step: mỗi dòng có bút bấm được") },
-        { assertTrue(rows.none(fleet::offersDelete), "Bước $step: không có nút Delete, icon thùng rác") },
+        { assertTrue(rows.none(fleet::showsDelete), "Bước $step: không có nút Delete, icon thùng rác") },
     )
 
     private fun assertDeleteRefused(saved: ApiResult) {

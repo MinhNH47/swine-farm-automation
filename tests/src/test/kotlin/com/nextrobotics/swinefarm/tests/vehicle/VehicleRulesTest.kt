@@ -26,6 +26,13 @@ class VehicleRulesTest {
         assertDoesNotThrow { requireVehicleCreation() }
     }
 
+    /** Khóa không khai ở đâu, vì khóa thật có thể đang có giá trị trong `.env` của máy chạy. */
+    @Test
+    fun unsetFlagMeansNotAllowed() {
+        val blocked = assertThrows(TestAbortedException::class.java) { requireVehicleCreation(key = "OFFLINE_CREATE_VEHICLES_UNSET") }
+        assertTrue("OFFLINE_CREATE_VEHICLES_UNSET=true" in blocked.message.orEmpty())
+    }
+
     @Test
     fun boxAboveTheNewDayCountWasNotReset() {
         fun wrong(passes: Int, today: Int?, approved: Int? = 0) = boxesNotReset(mapOf(Box.TODAY to today, Box.APPROVED to approved), passes).keys

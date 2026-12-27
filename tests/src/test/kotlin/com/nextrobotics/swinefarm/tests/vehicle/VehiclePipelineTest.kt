@@ -13,6 +13,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog.Type
 import com.nextrobotics.swinefarm.tests.support.CAMERA_OFFLINE_LIMIT
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -508,6 +509,9 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val area = gateOf(GateSet.THREE_CAMERAS)
         startLimit()
         val camera = area.codes.first()
+        SharedCameras.keyOf(camera, area.cameras.first().name, GateSet.THREE_CAMERAS.camerasKey)?.let {
+            blocked(1, "camera đầu của ${GateSet.THREE_CAMERAS.camerasKey} bị ngắt kết nối nên không được trùng camera của $it")
+        }
         openModule()
         chooseZone(area)
         tickOnly(area, camera)

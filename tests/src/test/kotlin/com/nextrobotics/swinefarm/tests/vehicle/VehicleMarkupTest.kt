@@ -47,7 +47,7 @@ class VehicleMarkupTest {
     }
 
     private fun start(attributes: String, script: String = "") = withMarkup(
-        page("""<div class="rounded"><h3>Vehicle Gate Setup</h3><button id="start" $attributes>Start pipeline for zone (1)</button></div>
+        vehiclePage("""<div class="rounded"><h3>Vehicle Gate Setup</h3><button id="start" $attributes>Start pipeline for zone (1)</button></div>
             <script>const start = document.getElementById('start'); $script</script>"""),
     ) { tab ->
         assertStartStopped(VehicleGatePage(tab), 3, { it() }) { assertTrue(tab.getByText(LOST).isVisible, "Bước 3: báo camera mất kết nối") }
@@ -80,29 +80,60 @@ class VehicleMarkupTest {
     // ── Nút khóa hồ sơ ────────────────────────────────────────────────────────
 
     @Test
-    fun deleteButtonIsNeverTakenForTheLock() = listOf(
-        "<button>Delete</button>", "<button>Xóa xe</button>", """<button title="Delete">$ICON</button>""", """<button aria-label="Xóa">$ICON</button>""",
-        """<button><span title="Delete vehicle">$ICON</span></button>""", """<button><svg class="lucide-trash-2" width="9" height="9"></svg></button>""",
-    ).let { deletes ->
-        assertAll(deletes.map { delete ->
-            Executable {
-                withMarkup(vehicles(delete)) { assertNull(fleet(it).lock(row(it)), delete) }
-                withMarkup(vehicles("""$delete<button title="Lock profile">$ICON</button>""")) { tab ->
+    fun deleteButtonIsNeverTakenForTheLock() = assertAll(DELETES.map { delete ->
+        Executable {
+            withMarkup(vehicles(delete)) { tab ->
+                assertEquals(emptyList<String>(), fleet(tab).lockNames(row(tab)), delete)
+                assertNull(fleet(tab).lock(row(tab)), delete)
+                assertTrue(fleet(tab).showsDelete(row(tab)), delete)
+            }
+            listOf("$delete$LOCK", "$LOCK$delete").forEach { buttons ->
+                withMarkup(vehicles(buttons)) { tab ->
                     fleet(tab).pressLock(row(tab))
-                    assertEquals("Lock profile", tab.evaluate("window.pressed"), delete)
+                    assertEquals("Lock profile", tab.evaluate("window.pressed"), buttons)
                 }
             }
-        })
-    }
+        }
+    })
+
+    /** Nút chỉ có hình vẽ không tên có thể là nút xóa. */
+    @Test
+    fun unknownButtonIsNeverPressed() = assertAll(
+        listOf(UNNAMED to listOf(""), "$LOCK$UNNAMED" to listOf("Lock profile", ""), "$LOCK<a>Archive</a>" to listOf("Lock profile", "Archive")).map { (buttons, names) ->
+            Executable {
+                withMarkup(vehicles(buttons)) { tab ->
+                    assertEquals(names, fleet(tab).lockNames(row(tab)), buttons)
+                    assertNull(fleet(tab).lock(row(tab)), buttons)
+                    assertThrows(IllegalStateException::class.java, { fleet(tab).pressLock(row(tab)) }, buttons)
+                    assertNull(tab.evaluate("window.pressed"), buttons)
+                }
+            }
+        },
+    )
 
     @Test
-    fun rowWithoutLockHasNoLock() = withMarkup(vehicles("")) { assertNull(fleet(it).lock(row(it))) }
+    fun lockIsKnownByItsTextOrTooltipOrIcon() = assertAll(
+        listOf("<button>Khóa hồ sơ</button>", LOCK, "<button>$ICON</button>", """<button><span title="Unlock">$PLAIN_ICON</span></button>""").map { lock ->
+            Executable {
+                withMarkup(vehicles(lock)) { tab ->
+                    assertEquals(true, fleet(tab).lock(row(tab))?.enabled, lock)
+                    assertFalse(fleet(tab).showsDelete(row(tab)), lock)
+                }
+            }
+        },
+    )
+
+    @Test
+    fun rowWithoutLockHasNoLock() = withMarkup(vehicles("")) {
+        assertEquals(emptyList<String>(), fleet(it).lockNames(row(it)))
+        assertNull(fleet(it).lock(row(it)))
+    }
 
     private fun fleet(tab: Page) = RegisteredVehiclesPage(tab)
 
     private fun row(tab: Page) = fleet(tab).rows().single()
 
-    private fun vehicles(actions: String) = page(
+    private fun vehicles(actions: String) = vehiclePage(
         """<table><tbody><tr>${"<td>A</td>".repeat(RegisteredVehiclesPage.Column.ACTIONS.ordinal)}<td>
             <button><svg class="lucide-eye" width="9" height="9"></svg></button><button><svg class="lucide-square-pen" width="9" height="9"></svg></button>$actions
             </td></tr></tbody></table><script>document.addEventListener('click', e => { window.pressed = e.target.closest('button')?.title; });</script>""",
@@ -114,7 +145,7 @@ class VehicleMarkupTest {
     fun templateTitleIsNotTheStepChip() {
         fun shown(title: String): Boolean {
             var shown = false
-            withMarkup(page("""<div>${VehicleBatchPage.CHIPS_EN.joinToString("") { "<div><span>$it</span></div>" }}</div>
+            withMarkup(vehiclePage("""<div>${VehicleBatchPage.CHIPS_EN.joinToString("") { "<div><span>$it</span></div>" }}</div>
                 <button>Register Valid Records (0)</button><div>$title<button>Download CSV Template</button></div>""")) {
                 shown = VehicleBatchPage(it).showsOutsideChips("Download Template", VehicleBatchPage.CHIPS_EN)
             }
@@ -125,12 +156,21 @@ class VehicleMarkupTest {
         assertFalse(shown("<h3 hidden>Download Template</h3>"))
     }
 
-    /** Khối nội dung của trang là cha thứ ba của tiêu đề. */
-    private fun page(content: String) = "<main><div><div><h1>Vehicle Access Control</h1></div></div>$content</main>"
-
     private companion object {
         const val LOST = "Camera disconnected"
         const val NAME = "Xe 60C-50001"
-        const val ICON = """<svg class="lucide-lock" width="9" height="9"></svg>"""
+        const val ICON = """<svg class="lucide lucide-lock" width="9" height="9"></svg>"""
+        const val PLAIN_ICON = """<svg class="inline-block" width="9" height="9"><path d="M0 0h9"></path></svg>"""
+        const val LOCK = """<button title="Lock profile">$ICON</button>"""
+        const val UNNAMED = """<button class="block">$PLAIN_ICON</button>"""
+        val DELETES = listOf(
+            "<button>Delete</button>", "<button>Xóa xe</button>", "<button>XOÁ</button>", """<button title="Delete">$ICON</button>""",
+            """<button aria-label="Xóa">$ICON</button>""", """<button title="XÓA HỒ SƠ">$PLAIN_ICON</button>""", """<button title="Xo&#769;a">$PLAIN_ICON</button>""",
+            """<button><span title="Delete vehicle">$ICON</span></button>""", """<span title="Xóa hồ sơ"><button>$PLAIN_ICON</button></span>""",
+            """<button data-tooltip="Delete">$PLAIN_ICON</button>""", """<button aria-describedby="tip">$PLAIN_ICON</button><i id="tip" hidden>Delete vehicle</i>""",
+            """<button><svg class="lucide-trash-2" width="9" height="9"></svg></button>""", """<button><svg class="lucide-delete" width="9" height="9"></svg></button>""",
+            """<button><i class="fa-trash" style="display:inline-block;width:9px;height:9px"></i></button>""", """<button><img src="trash.png" width="9" height="9"></button>""",
+            """<a title="Delete">$PLAIN_ICON</a>""",
+        )
     }
 }

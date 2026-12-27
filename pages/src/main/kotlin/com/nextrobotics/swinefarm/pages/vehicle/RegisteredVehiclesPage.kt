@@ -6,6 +6,7 @@ import com.microsoft.playwright.options.BoundingBox
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.ControlState
+import com.nextrobotics.swinefarm.pages.common.DomProbe
 import com.nextrobotics.swinefarm.pages.common.FieldError
 import com.nextrobotics.swinefarm.pages.common.Paint
 import com.nextrobotics.swinefarm.pages.common.RegisteredListPage
@@ -63,13 +64,24 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     /** Bấm vào icon kể cả khi icon đang khóa. */
     fun forceAction(vehicle: Vehicle, action: Action) = press(actionButton(vehicle, action))
 
-    /** Nút khóa hoặc mở khóa hồ sơ; null khi dòng không có nút này. */
-    fun lock(vehicle: Vehicle): ControlState? = stateOf(lockButton(vehicle))
+    /**
+     * Tên các nút còn lại trong ô thao tác, sau khi bỏ mắt, bút và nút xóa. Tên là chữ, tooltip hoặc icon hình khóa của nút.
+     * Rỗng khi nút không có gì để nhận ra: nút đó có thể là nút xóa, bấm nhầm là mất hồ sơ xe.
+     */
+    fun lockNames(vehicle: Vehicle): List<String> =
+        (actions(vehicle).evaluate("cell => { ${DomProbe.VISIBLE_FN} $ACTION_BUTTONS return others.map(name); }") as List<*>).map(Any?::toString)
 
-    fun pressLock(vehicle: Vehicle) = press(lockButton(vehicle))
+    /** Nút khóa hoặc mở khóa hồ sơ; null khi ô thao tác không còn đúng một nút có tên, xem [lockNames]. */
+    fun lock(vehicle: Vehicle): ControlState? = lockButton(vehicle)?.let(::stateOf)
+
+    fun pressLock(vehicle: Vehicle) = press(lockButton(vehicle) ?: error("Không nhận ra nút khóa hồ sơ trong ô thao tác"))
+
+    /** Dòng có nút xóa, kể cả nút chỉ nhận ra được qua tooltip, tên icon, tên ảnh hoặc thẻ bọc. */
+    fun showsDelete(vehicle: Vehicle): Boolean = offersDelete(vehicle) ||
+        actions(vehicle).evaluate("cell => { ${DomProbe.VISIBLE_FN} $ACTION_BUTTONS return buttons.some(erases); }") == true
 
     /** Số nút trong ô thao tác. */
-    fun actionCount(vehicle: Vehicle): Int = cell(vehicle, Column.ACTIONS).locator("button:visible, a:visible").count()
+    fun actionCount(vehicle: Vehicle): Int = actions(vehicle).locator("button:visible, a:visible").count()
 
     fun count(): Count? {
         val text = textOf(content().getByText(COUNT).filter(visible()).last()) ?: return null
@@ -110,14 +122,13 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
 
     private fun cell(vehicle: Vehicle, column: Column): Locator = cell(vehicle, column.ordinal)
 
-    private fun actionButton(vehicle: Vehicle, action: Action): Locator =
-        cell(vehicle, Column.ACTIONS).locator("button:visible").filter(having(action.icon))
+    private fun actions(vehicle: Vehicle): Locator = cell(vehicle, Column.ACTIONS)
 
-    /** Nút còn lại trong ô thao tác, sau khi bỏ mắt, bút và mọi nút xóa. Nút xóa có thể chỉ có chữ hoặc tooltip, bấm nhầm là mất hồ sơ xe. */
-    private fun lockButton(vehicle: Vehicle): Locator = cell(vehicle, Column.ACTIONS)
-        .locator("button:visible" + DELETE_MARKS.joinToString("") { ":not($it)" })
-        .filter(Locator.FilterOptions().setHasNotText(DELETE_TEXT))
-        .filter(Locator.FilterOptions().setHasNot(page.locator((DELETE_MARKS + Action.entries.map { it.icon } + "svg[class*='trash']").joinToString())))
+    private fun actionButton(vehicle: Vehicle, action: Action): Locator =
+        actions(vehicle).locator("button:visible").filter(having(action.icon))
+
+    private fun lockButton(vehicle: Vehicle): Locator? =
+        DomProbe.mark(actions(vehicle), "cell => { $ACTION_BUTTONS return others.length === 1 && name(others[0]) ? others[0] : null; }")
 
     private fun editControl(field: EditField): Locator = fieldControl(dialog(), label(field.en, field.vi))
 
@@ -128,8 +139,27 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
         const val EXPIRED = "Expired"
         const val DISABLED = "Disabled"
         const val ALL_STATUSES = "All statuses"
-        private val DELETE_TEXT = Pattern.compile("delete|remove|xóa|xoá", Pattern.CASE_INSENSITIVE)
-        private val DELETE_MARKS = listOf("title", "aria-label").flatMap { name -> listOf("delete", "remove", "xóa", "xoá").map { "[$name*='$it' i]" } }
+
+        /** Đoạn JS dùng trong hàm có `vis` và `cell`: `buttons`, `erases(nút)`, `name(nút)`, `others` là nút ngoài mắt, bút và nút xóa. */
+        private val ACTION_BUTTONS = """
+            const buttons = [...cell.querySelectorAll('button, a, [role=button]')].filter(vis);
+            const wrappers = button => {
+                const found = [];
+                for (let e = button.parentElement; e !== cell && buttons.every(other => other === button || !e.contains(other)); e = e.parentElement) found.push(e);
+                return found;
+            };
+            const described = button => ['aria-labelledby', 'aria-describedby'].flatMap(key => (button.getAttribute(key) || '').split(/\s+/))
+                .map(id => id && document.getElementById(id)?.textContent || '');
+            const erases = button => /delete|remove|trash|xóa|xoá/iu.test(
+                [button.outerHTML, ...wrappers(button).map(e => e.cloneNode(false).outerHTML), ...described(button)].join(' ').normalize('NFC'));
+            const name = button => {
+                const parts = [button, ...button.querySelectorAll('*'), ...wrappers(button)];
+                const texts = [button.innerText, ...['title', 'aria-label', 'data-tooltip', 'data-title', 'alt'].flatMap(key => parts.map(e => e.getAttribute(key))), ...described(button)];
+                const icon = parts.map(e => e.getAttribute('class') || '').find(value => /(^|[\s_-])((un)?lock(ed)?|ban|power|shield)($|[\s_-])/i.test(value));
+                return texts.map(text => (text || '').trim()).find(Boolean) || icon || '';
+            };
+            const others = buttons.filter(button => !erases(button) && !button.querySelector("${Action.entries.joinToString { it.icon }}"));
+        """
         private val COUNT = Pattern.compile("\\d+\\s*/\\s*\\d+")
         private val COUNT_NUMBERS = Regex("""(\d+)\s*/\s*(\d+)""")
     }

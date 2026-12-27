@@ -155,14 +155,18 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertTrue(readyPlates() == file.valid, "Bước 1: đúng 6 dòng đầu của tệp là Ready")
         assertEquals(file.rejected.size, batch.previewRows().count { it.cells[STATUS] != READY }, "Bước 1: 4 dòng lỗi")
         assertEquals("Register Valid Records (6)", batch.action(VehicleBatchPage.Action.REGISTER)?.text, "Bước 2: nút đăng ký")
-        val before = VehicleWhitelistSpec.vehicles(whitelist(2)).map { it.plate }.toSet()
+        val before = whitelist(2)
         val refused = file.fresh - file.valid.toSet() + WRONG_PLATE
         log.info("Biển của các dòng lỗi trong tệp, web đăng ký nhầm thì cũng cần gỡ: {}", refused)
+        log.info("Dòng lỗi cuối trùng biển với xe ở {}, web nhận nhầm thì cần trả lại hồ sơ xe đó", FLEET_PLATE)
         registerVehicles(file.valid, 2) { batch.press(VehicleBatchPage.Action.REGISTER) }
         val after = whitelist(2)
-        assertEquals(emptyList<String>(), refused.filter { VehicleWhitelistSpec.find(after, it) != null }, "Bước 2: xe của dòng lỗi bị đăng ký, cần gỡ")
-        val added = VehicleWhitelistSpec.vehicles(after).map { it.plate }.toSet() - before
-        assertTrue(added == file.valid.toSet(), "Bước 2: có ${added.size} xe mới, cần đúng 6 xe của các dòng Ready")
+        val (old, new) = listOf(before, after).map { result -> VehicleWhitelistSpec.vehicles(result).map { it.plate } }
+        assertAll(
+            { assertEquals(emptyList<String>(), refused.filter { VehicleWhitelistSpec.find(after, it) != null }, "Bước 2: xe của dòng lỗi bị đăng ký, cần gỡ") },
+            { assertTrue(VehicleWhitelistSpec.sameRecords(before, after, file.duplicate), "Bước 2: dòng trùng biển bị ghi thêm hoặc ghi đè, cần trả lại hồ sơ xe ở $FLEET_PLATE") },
+            { assertTrue(new.toSet() - old.toSet() == file.valid.toSet() && new.size - old.size == file.valid.size, "Bước 2: thêm ${new.size - old.size} hồ sơ, cần đúng 6 xe của các dòng Ready") },
+        )
 
         val report = batch.downloadErrorReport(DOWNLOAD_LIMIT).singleOrNull()
         assertNotNull(report, "Bước 3: tải về đúng một báo cáo")
@@ -225,8 +229,8 @@ class VehicleRecordTest : VehicleTestSupport() {
         val plate: String get() = cells.first()
     }
 
-    /** [fresh] là mọi biển mới trong file, gồm cả biển của dòng lỗi. */
-    private class MixedFile(val path: Path, val valid: List<String>, val fresh: List<String>, val rejected: List<Rejected>)
+    /** [fresh] là mọi biển mới trong file, gồm cả biển của dòng lỗi; [duplicate] là biển của xe đã đăng ký. */
+    private class MixedFile(val path: Path, val valid: List<String>, val fresh: List<String>, val rejected: List<Rejected>, val duplicate: String)
 
     /** File của TCVEH_040, 041: dòng 2–7 hợp lệ, dòng 8 thiếu Vendor, dòng 9 sai định dạng, dòng 10 sai ngày, dòng 11 trùng xe đã đăng ký. */
     private fun mixedFile(name: String, prefix: String): MixedFile {
@@ -240,7 +244,7 @@ class VehicleRecordTest : VehicleTestSupport() {
             Rejected(row(duplicate), Regex(Regex.escape(duplicate))),
         )
         val rows = listOf(VehicleBatchPage.COLUMNS) + valid.map { row(it) } + rejected.map { it.cells }
-        return MixedFile(SampleFiles.csv(files, "${name}_$runId.csv", rows), valid, plates, rejected)
+        return MixedFile(SampleFiles.csv(files, "${name}_$runId.csv", rows), valid, plates, rejected, duplicate)
     }
 
     private fun row(plate: String, vendor: String = VENDOR, from: String = displayDate(today), to: String = displayDate(FAR_DATE)) =
@@ -459,12 +463,14 @@ class VehicleRecordTest : VehicleTestSupport() {
         assertPageSettled(vehicle, 2)
         val edit = fleet.action(row, Action.EDIT)
         val lock = fleet.lock(row)
+        val known = knowsLock(row)
         assertAll(
             { assertEquals(null, fleet.export(), "Bước 2: không có nút Export") },
-            { assertFalse(fleet.offersDelete(row), "Bước 2: không có nút Delete, icon thùng rác") },
+            { assertFalse(fleet.showsDelete(row), "Bước 2: không có nút Delete, icon thùng rác") },
             { assertTrue(edit?.enabled != true, "Bước 3: bút ẩn hoặc không bấm được") },
             { assertTrue(lock?.enabled != true, "Bước 3: khóa hồ sơ ẩn hoặc không bấm được") },
         )
+        if (!known) block("Bước 3 $UNKNOWN_BUTTON")
         onTeardown("hồ sơ của xe ở $FLEET_PLATE ở trạng thái Active") {
             fun active(): Boolean? = readForRestore { api { whitelist() } }?.let { VehicleWhitelistSpec.find(it, original.plate) }?.let { it.status == original.status }
             if (!stays(::active)) {

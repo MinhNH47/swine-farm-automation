@@ -181,6 +181,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { assertColor(BLUE, actions[Action.VALIDATE]?.paint?.background, "Bước 3: nền Validate File") },
             { assertColor("#00A63E", actions[Action.REGISTER]?.paint?.background, "Bước 3: nền Register Valid Records") },
             { listOf(Action.ERROR_REPORT, Action.CLEAR).forEach { assertTrue(actions[it]?.paint?.border?.let { color -> color.a > 0 } == true, "Bước 3: nút ${it.name} có viền") } },
+            { assertTrue(batch.showsOutsideChips("Download Template", VehicleBatchPage.CHIPS_EN), "Bước 4: tiêu đề khối tải mẫu") },
             { assertTrue(batch.shows("Download CSV Template") && batch.shows(VehicleBatchPage.TEMPLATE_NAME), "Bước 4: thẻ tải mẫu và tên file") },
             { assertColor("#00A63E", batch.templateIconColor(), "Bước 4: icon file") },
             { assertEquals(emptyList<String>(), VehicleBatchPage.COLUMNS.filterNot(batch::shows), "Bước 4: danh sách đủ 9 cột") },

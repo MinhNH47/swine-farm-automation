@@ -139,7 +139,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
         independently(
             {
                 openEvents(6)
-                assertTrue(events.waitForEvent(seed.marker), "Bước 6: bảng AI Events có event vừa gửi")
+                eventLabels(events, id, 6)
                 openedAt = openAlarm(id, 6)
             },
             {

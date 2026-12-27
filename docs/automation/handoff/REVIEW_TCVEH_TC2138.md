@@ -1,5 +1,5 @@
 # Review TCVEH_TC2138
-Lượt 2: `4039b87`, gộp nhánh tích hợp ở `25a1f5f7` · Ngày: 27/12/2026 · Kết luận: **đang review**, xem [Lượt 2](#lượt-2)
+Lượt 2: `4039b87`, gộp nhánh tích hợp ở `25a1f5f7` · Ngày: 27/12/2026 · Kết luận: **Cần sửa** (R15, R16, R17), xem [Lượt 2](#lượt-2)
 
 Lượt 1: code `6302145`, bàn giao `d9beb11` (nền `ba17d1e`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
 
@@ -154,3 +154,67 @@ Dựng lại phép gộp bằng `git show --remerge-diff`: `28d79bb` chỉ có x
 ### SharedCameras
 
 Đủ 6 khóa `SF_TCVEH_*_CAMERAS`, cùng tên với khóa mà `gateOf` đọc. Giá trị được tách bằng `|`, bỏ khoảng trắng, so nguyên từng id, không phân biệt hoa thường. Id là phần đầu của id khác không bị nhận nhầm. `SharedCamerasOfflineTest` có kiểm cả ba điều này.
+
+### Lỗi mới
+
+R15–R17 nằm trong code đã có ở `ba17d1e`, không do nhánh này thêm vào. Lượt 1 bỏ sót.
+
+| Mã | Mức | Loại | File:dòng | Vấn đề | Tình huống hỏng | Đề xuất |
+| --- | --- | --- | --- | --- | --- | --- |
+| R15 | Trung bình | Chạy | `VehicleGatePage.kt:157`, `PanelPage.kt:100`, `VehiclePipelineTest.kt:176` | `runningFrame()` thấy khung xanh rồi mới đọc chữ, màu, icon bằng nhiều lệnh. Khung mất giữa chừng thì Playwright chờ hết 10 giây rồi ném `TimeoutError`, `waitUntil` hiểu là hết giờ và trả false | 009 bước 9: pipeline đã dừng, khung xanh mất đúng, ca vẫn Fail "khung xanh mất, Zone chọn lại được" | Thêm hàm chỉ hỏi khung xanh có đang hiện không bằng một lệnh `isVisible`, dùng ở mọi chỗ chờ mất. Các chỗ khác ở bảng dưới |
+| R16 | Trung bình | Logic | `PanelPage.kt:79`, `VehicleGatePage.kt:190, 293, 308` | `havingText(mã)` so trên toàn bộ chữ của khối, Playwright nối chữ các thẻ liền nhau không có khoảng trắng. Tên "Gate cam 1" đứng trước "CAM-1 · 2 zone" thành "Gate cam 1CAM-1 · 2 zone", mã không còn đứng riêng nên không khớp | Trang dựng đúng bố cục TC 005 mà giữa hai thẻ không có khoảng trắng: `camera()`, `perCamera()`, `tile()` đều trả null. Các ca tick camera, mở hộp vẽ vùng hoặc đọc ô video (005, 009–011, 019, 022–024, 028, 031, 051, 058–060) Fail hoặc Blocked dù web đúng | Lọc bằng `setHas(page.getByText(word(mã)))`, so theo từng thẻ. Đã thử: tìm đúng dòng, đúng ô, không lẫn `CAM-1` với `CAM-10`. Thêm bài offline theo bố cục TC 005, 010, 011 |
+| R17 | Trung bình | Logic | `VehicleGatePage.kt:205-206` | `isPlaying(mã)` lấy `div` nhỏ nhất có mã rồi tìm video trong đó. TC 011 đặt mã ở thanh dưới, thanh này là `div` riêng thì bên trong không có video | 009 bước 2, 024 bước 2: hình đang hiện mà hàm trả false, ca Fail | Lấy `div` nhỏ nhất có cả mã lẫn `video, img`. Đã thử cùng trang với R16 |
+| R18 | Thấp | Luồng | `VehicleRecordTest.kt:164-165` | 041 so tập biển mới nên không thấy trường hợp web nhận lại dòng trùng biển hoặc ghi đè xe đã có | Web ghi đè chủ xe của biển trùng: bước 2 vẫn đạt | So thêm số xe và hồ sơ của biển trùng trước, sau |
+| R19 | Thấp | Luồng | `RegisteredVehiclesPage.kt:114-117`, `RegisteredListPage.kt:40` | `lockButton` còn nhận nhầm nút xóa có `title="XÓA HỒ SƠ"` viết hoa có dấu, `title` ở thẻ bao ngoài, `data-tooltip`, icon `lucide-delete`, `fa-trash`, ảnh thùng rác, hoặc không có tên. `pressLock` bấm nút đầu tiên | Nút xóa kiểu này đứng trước nút khóa thì bị bấm. Hộp xác nhận chỉ được bấm theo chữ khóa, mở khóa nên rủi ro nhỏ | Chỉ bấm khi còn đúng một nút, khác một thì Blocked. Dùng lại cách nhận nút xóa của `DeleteControlsPage` |
+| R20 | Thấp | Luồng | `VehiclePipelineTest.kt:510` | 058 ngắt camera đầu của khu vực mà không gọi `SharedCameras.keyOf` như TCWALL, TCCPB | Camera này cũng khai cho module khác đang chạy: ca kia Fail vì mất kết nối | Kiểm trước khi nhờ người ngắt |
+| R21 | Thấp | Trình bày | `SampleFiles.kt:40-51` | `heavyXlsx` lặp phần ghi tệp đệm của `largeZip` | Không ảnh hưởng kết quả | Gọi qua `writeZip` |
+
+R18–R21 không chặn gộp.
+
+**Giới hạn của R16, R17.** Chưa ca TCVEH nào chạy trên web nên chưa biết web có khoảng trắng giữa các thẻ, thanh dưới có phải `div` hay không. Hai lỗi đã dựng lại trên trang tự viết theo bố cục của TC. Web dùng React thường không có khoảng trắng giữa hai thẻ, vì vậy cần sửa trước lần chạy đầu tiên.
+
+### Chỗ chờ mất mà đọc nhiều lệnh
+
+Trang tự viết, phần tử mất hoặc đổi sau 0,2–0,7 giây, mỗi kiểu 30 lần. Hạn chờ rút còn 6 giây và hạn mỗi lệnh còn 2 giây để đo nhanh, tỷ lệ trên web sẽ khác.
+
+| Chỗ chờ | Trả false sai |
+| --- | --- |
+| 009 bước 9, `runningFrame() == null` | 10/30 |
+| Đối chứng, một lệnh `isVisible` cho cùng khung | 0/30 |
+| 041, 048 `clearUpload`, `fileFrame() == null` | 12/30 |
+| 022 bước 7, `zoneRows().size` giảm 1 | 2/30 |
+| 010 bước 4, `perCamera()?.running == false` | 1/30 |
+| `keepStopped`, chờ nút tắt bấm được trong lúc nút đang mất | 1/30 |
+
+- `clearUpload` và 022 chỉ gặp khi web gỡ phần tử sau lúc bấm một nhịp. Web gỡ ngay khi bấm thì không gặp.
+- **058 bước 3** theo chiều ngược lại: khung xanh hiện rồi mất giữa lúc đọc thì `waitUntil` trả false và `assertFalse` đạt. Khung hiện 0,3 giây bị bỏ sót 4/30 lần, hiện 1 giây bị bỏ sót 1/30 lần. Bước 5 vẫn kiểm API nên không xếp mức Cao. Sửa cùng R15.
+- 059, 060 không chờ phần tử mất. Các bảng xe, nhật ký đọc bằng một lệnh nên không bị.
+- Ngoài TCVEH, `FacePassSupport.kt:59`, `FacePipelineTest.kt:69`, `PlacementSaveTest.kt:91` cũng chờ `runningFrame() == null`. Mới đọc code, chưa dựng lại, không thuộc nhánh này.
+
+### Kết quả chạy
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `build -x test` | Đạt |
+| 55 lớp offline, chia 4 nhóm | 372 bài (102, 97, 107, 66), 0 Fail, 0 Skip |
+| Dry-run TCVEH gồm `manual` | 61 bài, 61 mã, không trùng. Thiếu 054 là đúng |
+| Dry-run toàn dự án | 847 bài, 475 mã, không trùng |
+| `git diff --check d9beb11 25a1f5f7` | Sạch |
+| `secretScan` | Đạt ở mọi lượt chạy |
+
+Nhánh đã chứa `3d1c87c` nên đây cũng là kết quả gộp thử. Không chạy ca nào trên web.
+
+**Thử làm sai code.** Đổi 8 chỗ trên bản clone tạm: đọc nút sau khi bấm, nới mức so box, bỏ loa khỏi phần còn bật, so `href` theo phần đầu, đảo câu trả lời về cổng, đặt hạn chờ riêng từng nơi, đổi mặc định của cờ đăng ký xe thành true, so ngày bằng nhau là muộn hơn. Bài offline bắt được 7. Chỗ lọt là mặc định của `SF_TCVEH_CREATE_VEHICLES`, vì bài hiện có đặt sẵn "false". Nên thêm bài để trống khóa này.
+
+### Điểm khác giữa web và TC, câu hỏi mới
+
+Không có. Không chạy web nên không ghi nhận điểm khác nào, không có câu hỏi mới cần chốt.
+
+### Đề xuất thêm vào PLAYBOOK
+
+- Chờ phần tử mất thì chỉ hỏi có đang hiện không bằng một lệnh. Hàm đọc chữ, màu bằng nhiều lệnh ném `TimeoutError` khi phần tử mất giữa chừng, `waitUntil` đổi thành false.
+- `setHasText` nối chữ các thẻ liền nhau không có khoảng trắng. Tìm khối theo mã đứng riêng thì dùng `setHas(getByText(...))`.
+
+### Việc tiếp theo
+
+Phiên viết sửa R15–R17, thêm bài offline cho khung mất giữa chừng và bố cục TC 005, 010, 011. R18–R21 sửa cùng lượt nếu tiện. Lượt 3 chỉ cần xem phần sửa này. Các mục còn lại của lượt 1 không cần xem lại.

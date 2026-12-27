@@ -18,6 +18,10 @@ Kết quả lưu dưới mã TCEVT_032, 033 trong bảng dưới là của hai c
 
 Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của các ca mobile đã bỏ khỏi sheet, không gán cho TCLANG_021 hiện tại. TCLANG_025 cũ nay là 021. TCLANG_003 đổi sang 10 bước với hai lượt bấm nên kết quả cũ của ca này chỉ giữ làm lịch sử.
 
+## Mã TCCAM đổi ngày 25/12/2026
+
+TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đã bỏ khỏi Testcases. Kết quả của ba ca này không gán cho mã hiện tại: 013 kiểm không nhóm quyền nào xóa được camera, 035 và 036 là camera ngừng sử dụng, chưa có code. TCCAM_037 là ca mới. TCCAM_002, 011 bỏ thao tác xóa, 015, 033 đổi thời gian Offline và kết nối lại, 027 đổi cách gỡ camera test. TCCAM_017, 018 chỉ đổi lời. Kết quả cũ của 002, 011, 015, 018, 027, 033 chỉ giữ làm lịch sử.
+
 ## Mã TCNAV đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của các ca đã bỏ khỏi Testcases, không gán cho TCNAV_013 hiện tại (không có thao tác xóa, API từ chối lệnh xóa). TCNAV_012 nay kiểm hộp khởi động lại dịch vụ AI thay cho hộp xóa camera. TCNAV_004, 006 đổi sang Farm Manager, 006 đổi trang đích sau khi đăng nhập lại, 009 đổi giờ ở khối Live. Kết quả cũ của 004, 006, 009, 012 chỉ giữ làm lịch sử. TCNAV_005, 008 chỉ thêm bước MFA ở Pre-condition. Dấu vân tay của 001, 002, 003, 007, 010, 011, 014, 015 không đổi.

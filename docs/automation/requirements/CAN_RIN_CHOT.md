@@ -252,6 +252,10 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q127** | TCFACE_026, 027, 029, 030 | Có thêm bước khóa hồ sơ vừa tạo vào cuối TC như 045 không? | Có. Code đang tự khóa khi đã khai chữ của nút khóa. | □ |
 | **Q128** | TCVEH_059, 060 | TCVEH_009 bước 6 đòi ô "Zone" khóa khi pipeline chạy. Hai ca này lại cần hai khu vực cùng chạy và đặt thời gian riêng cho từng nơi. | Ghi trong TC: đặt thời gian của cả hai khu vực trước khi bật pipeline. Hiện không chọn được khu vực thì ca Blocked ở bước 1. | □ |
 | **Q129** | TCEDG_008, 020 | Hai ca cần đọc giờ máy Edge qua SSH để đo thời gian, nhưng Pre-condition chưa ghi tài khoản này. | Bổ sung tài khoản SSH chỉ đọc vào Pre-condition, như 009, 012, 013. | □ |
+| **Q130** | TCFACE_038 | Hồ sơ "Expired" nằm ở nhóm nào khi lọc "Active" hoặc "Disabled"? | Chỉ hiện ở "All Status". Trong lúc chờ, ca không kết luận điểm này. | □ |
+| **Q131** | TCFACE_041 | Ca thay ảnh hồ sơ test bằng mặt người A rồi để hồ sơ Active, nên camera có thể ghi nhầm tên ở các ca sau. Có thêm bước khóa hồ sơ này vào cuối TC không? | Có, chốt cùng Q127. | □ |
+| **Q132** | TCFACE_028, 035, 036 | Người trong ảnh của 13 hồ sơ này có phải khác người test A, B, C, H không? Cuối ca có khóa các hồ sơ này không? | Phải khác, ghi vào Pre-condition. Khóa ở cuối ca. | □ |
+| **Q133** | TCVEH_013 | Bước 7 kiểm cổng không tự mở. Có tín hiệu nào của cổng (API, log) để test tự đọc không? | Trong lúc chờ dev, người trực ở cổng ghi có hoặc không. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

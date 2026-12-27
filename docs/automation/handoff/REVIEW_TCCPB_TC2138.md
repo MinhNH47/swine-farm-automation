@@ -1,5 +1,5 @@
 # Review TCCPB_TC2138
-Lượt 3: a31583f · Ngày: 27/12/2026 · Kết luận: **đang kiểm**, xem mục [Lượt 3](#lượt-3)
+Lượt 3: a31583f · Ngày: 27/12/2026 · Kết luận: **Đạt**, xem mục [Lượt 3](#lượt-3)
 Lượt 2: 7c93407 · Ngày: 27/12/2026 · Kết luận: **Cần sửa**, xem mục [Lượt 2](#lượt-2)
 Lượt 1: b967144 (code 6d172f9, nền 6f9678d) · Ngày: 26/12/2026 · Kết luận: **Cần sửa**
 
@@ -224,9 +224,11 @@ Chưa chạy web nên chưa có điểm lệch mới. Hai điểm có thể lệ
 
 ## Lượt 3
 
-Commit: a31583f (sửa ở b2dfcac, e7856ae, 30aa025, 2628d98, 4443b97, e31b814, 48d9868, gộp f2ad315, chép 3a60805) · Ngày: 27/12/2026 · Kết luận: **đang kiểm**
+Commit: a31583f (sửa ở b2dfcac, e7856ae, 30aa025, 2628d98, 4443b97, e31b814, 48d9868, gộp f2ad315, chép 3a60805) · Ngày: 27/12/2026 · Kết luận: **Đạt**
 
-Chỉ kiểm phần vừa sửa. Chưa chạy ca nào trên web, chưa gửi request tới QA.
+R12–R18 đã hết. Không có lỗi Cao hoặc Trung bình. Còn 4 lỗi Thấp mới, R19–R22, không chặn gộp. R19 nên sửa trước lượt chạy 014 đầu tiên trên web.
+
+Chỉ kiểm phần vừa sửa. Chưa chạy ca nào trên web, chưa gửi request tới QA. Đã chạy với web giả trên máy, tệp cấu hình giả, ở bản clone tạm: cả thân ca 013, 015, phần gửi request của 012, phần đo thời gian của 014. Phần sau của 014 (đọc nhãn ô, phát lại) chỉ kiểm bằng đọc code và mô phỏng.
 
 ### Kết quả chạy
 
@@ -238,4 +240,70 @@ Chỉ kiểm phần vừa sửa. Chưa chạy ca nào trên web, chưa gửi req
 | Dry-run toàn dự án | 732 bài, 476 TC_ID, không trùng |
 | Mọi lớp offline, `--rerun` | 256/256 Pass, 0 Skip |
 | `:tests:secretScan` | "Secret scan: đạt", 4 khóa |
+| Gộp thử với TCCAM b9153b4 | Biên dịch được. Dry-run 747 bài, 475 TC_ID, không trùng |
+| Gộp thử thêm `integration/automation` 2cb5197 | Biên dịch được. Dry-run 756 bài, 475 TC_ID, không trùng |
 | 11 file chép so với b9153b4 | Giống hệt theo mã blob |
+
+Số liệu khớp bàn giao.
+
+### R12–R18
+
+| Mã | Trạng thái | Cách kiểm |
+| --- | --- | --- |
+| R12 | Đã hết | Chạy lại thân ca 013, 015 trên web giả: cả hai Pass, trước đây hết giờ ở ô đầu tiên. Không còn `Regex.escape` nào trong locator của `pages` |
+| R13 | Đã hết | Web giả trả 401 không có header, phiên bị hủy trong lúc chờ của 014: test đăng nhập lại và đo tiếp. Xem điểm 1 về các module khác |
+| R14 | Đã hết | Nút tốc độ có `aria-label` hoặc `title`, lớp phủ trong suốt: không còn Blocked. Còn R21 |
+| R15 | Đã hết | Điền ngược hai request, lệnh tắt trả 200, 408, lệnh bật lại không có tác dụng: thông báo Fail đều có "cần dev kiểm camera ... còn ghi hình" |
+| R16 | Đã hết phần sửa được | Tệp trả lời sau 14 giây: Blocked ở bước 1 hoặc bước 4, nêu lý do. Cách chứng minh cho tệp video chờ Q120 |
+| R17 | Đã hết | Đồng hồ nhanh 8 giây, web mở lại trong hạn: đo được, không còn Blocked. Còn R19, R20 |
+| R18 | Đã hết | Tệp không có trong danh sách hôm nay: Blocked ở bước 3 sau 1 giây, chưa gửi yêu cầu nào |
+
+R11 hết khi gộp TCCAM: bản gộp thử có đủ PB-116, PB-118, PB-132.
+
+### Lỗi mới
+
+| Mã | Mức | Loại | file:dòng | Mô tả | Cách tái hiện | Đề xuất sửa |
+| --- | --- | --- | --- | --- | --- | --- |
+| R19 | Thấp, không chặn | Logic | `PlaybackRecoveryTest.kt:58`, `RecordedParts.gapProblems` | 014 bước 3 có thể Fail sai "phần trước lúc mất ghi không có bản ghi" khi giờ rút dây được ghi muộn vài giây. Phép kiểm đòi bản ghi tới sát 1 phút trước giờ ghi, trong khi nhãn cắt bỏ giây có thể đã mất gần 1 phút | Mô phỏng bằng đúng hàm `gapProblems`, nhãn cắt bỏ giây: ghi muộn 5 giây Fail 4/60 lượt, 10 giây 9/60, 20 giây 19/60, 30 giây 29/60. Ghi đúng giờ hoặc nhãn làm tròn thì không lượt nào Fail. Chưa biết web cắt hay làm tròn. Có từ lượt 1 | Phần kiểm trước lúc rút dây dừng sớm hơn thêm `OPERATOR_CLOCK_LEAD` (30 giây). Vẫn còn hơn 8 phút để kiểm nên không bỏ sót lỗi |
+| R20 | Thấp, không chặn | Logic, tài liệu | `ActionTimeOfflineTest.kt:10`, bàn giao, `OperatorWatch.kt` | Câu "đồng hồ lệch chỉ làm phép đo chặt hơn" chỉ đúng khi giờ ghi muộn hơn dấu hiệu test thấy. API có thể mất tới 60 giây mới báo Offline, máy có thể mất hàng chục giây mới dừng, nên nhiều trường hợp đồng hồ nhanh không bị phát hiện. Bàn giao cũng đã bỏ câu nhắc đồng bộ đồng hồ | Mô phỏng, xem điểm 4 | Nhắc đồng bộ đồng hồ trong nội dung yêu cầu và `.env.example`. Tệp `.confirmed` có giờ ở tương lai là bằng chứng đồng hồ nhanh, nay chỉ ghi log rồi vẫn nhận: nên trừ 30 giây như khi đã phát hiện |
+| R21 | Thấp, không chặn | Logic | `DownloadControls.kt`, hàm `overlay` | Lớp phủ được bỏ qua cả khi bên trong có nút tải vẽ bằng CSS, vì chỉ xét nhãn của chính lớp phủ và thẻ svg, i, img | Lớp phủ chứa `span` có `title="Download"` hoặc `aria-label="Tải xuống"`, hoặc `span` chỉ có class `icon-download`: không báo gì. Bản trước báo nút lạ. Nút tải bằng svg, thẻ `i`, `button` hoặc có chữ thì vẫn bắt được, kể cả nằm trong lớp phủ | Trước khi bỏ qua, xét thêm `title`, `aria-label`, class của phần tử con. Khung video tự bấm được (lớp bọc chứa thẻ video) cũng cần cách này |
+| R22 | Thấp, không chặn | Luồng | `ActionTime.kt`, `within`; `CableOutage.kt` | API không đọc được từ lúc cắm dây tới hết hạn thì 014 Fail "camera chưa về Online", dù camera có thể đã Online | Web giả trả 503 trong 30 giây, camera Online sau 5 giây, hạn 20 giây: Fail | Không có lần đọc nào thấy Offline từ lúc hết hạn trở đi thì đọc thêm vài nhịp. Vẫn không đọc được thì báo lỗi API, không kết luận về camera. `CameraRecovery` đã làm như vậy |
+
+### Trả lời các điểm được yêu cầu
+
+1. **R13 và các module khác.** Response có header thì kết quả giữ nguyên. Response 401 thiếu header trước đây ném lỗi ngay trong lúc ghi nhận, nên request đó còn bị coi là đang chờ. Nay được đếm và ghi như mọi response khác. TCLOG và TCUSER đọc `basicChallenge`, `unauthorizedCount`: hai giá trị này không đổi nghĩa.
+2. **Nút tải thật bị coi là lớp phủ.** Chỉ có ở dạng vẽ bằng CSS nằm trong lớp phủ (R21). Web đang dùng icon svg nên ít gặp.
+3. **R15.** Log ghi trước lệnh tắt, sau khi có mã trả về và sau lệnh bật lại, đúng thứ tự. Điền ngược hai request: dừng sau một request, thông báo có nhắc kiểm camera. Mất kết nối ở lệnh tắt: test gửi bật lại ngay, câu nhắc nằm trong log.
+4. **R17.** Mô phỏng đúng code đang dùng với nhịp đọc 2 giây, đồng hồ lệch từ -30 tới +30 giây, hạn 60 và 120 giây.
+
+   | Đồng hồ | Test thấy đồng hồ lệch | Kết quả |
+   | --- | --- | --- |
+   | Đúng giờ | — | Không Pass sai, không Fail sai |
+   | Nhanh, giờ ghi muộn hơn dấu hiệu | Có | Không Pass sai, không Fail sai. Blocked khi kết quả nằm trong khoảng 30 giây trước lúc hết hạn |
+   | Nhanh, giờ ghi vẫn trước dấu hiệu | Không | Pass sai khi quá hạn ít hơn độ lệch, tối đa 30 giây (R20) |
+   | Chậm | Không | Fail sai khi kết quả tới sát hạn hơn độ lệch, tối đa 29 giây (R20) |
+
+   Khi đồng hồ nhanh hơn thời gian camera nối lại thì 014 Blocked, vì giờ cắm dây rơi sau lúc Online. Cách này đúng, không nên nới. Lỗi R1 và R2 không quay lại: ghi muộn sau khi camera Online hoặc sau khi web ngừng hơn 30 giây vẫn Blocked. Dựng lại trên web giả cũng ra như vậy, ghi đúng giờ mà quá hạn thì Fail.
+5. **R16, R18.** Mọi trường hợp tệp không dùng được đều Blocked khi chưa có yêu cầu dọn dữ liệu và chưa gửi DELETE. Khi chạy đủ, thứ tự ghi được là: đọc hai tệp, mở thử video, yêu cầu dọn, đọc lại, DELETE, đọc lại.
+6. **File chép.** Giống hệt b9153b4.
+7. **Quy ước mới của `CameraRecovery.verify`.** TCCPB_014 không gọi hàm này, chỉ dùng `cameraReconnectLimit`, `cameraCheckpoints`, `CAMERA_OFFLINE_LIMIT`, `throwFailureFirst`. Cách đọc riêng của 014 cũng không coi lần đọc lỗi là trạng thái cũ. Chỗ còn thiếu là R22.
+
+### Khi gộp
+
+| Nhánh | Xung đột với a31583f |
+| --- | --- |
+| `integration/automation` (2cb5197) | Không có. `NetworkRecorder.kt` có sửa ở cả hai nhánh, bản gộp giữ đủ cả hai |
+| `sua/tccam-tc2138` (b9153b4) | Chỉ `TRANG_THAI.md` |
+
+`CameraRecovery.kt` trên nhánh này là bản mới nhưng chưa có ca nào gọi `verify`. TCCAM_015 và TCWALL_014 ở đây vẫn dùng `AppTest.verifyCameraRecovery` cũ, nên quy ước mới chưa ảnh hưởng tới nhánh này.
+
+### Web lệch TC và câu hỏi
+
+Chưa chạy web nên chưa có điểm lệch mới. Không có câu hỏi mới cho người phụ trách QA. Vẫn chờ: TCCPB_012 bước 4, TCCPB_014 (Q112), TCCPB_013 (Q120).
+
+Lượt chạy web đầu tiên của 014 cần xem nhãn ô cắt hay làm tròn giây. Nếu cắt thì R19 là lỗi chập chờn thật, cần sửa trước khi dùng kết quả của ca.
+
+### Đề xuất cho phiên code
+
+1. Gộp được. R19 sửa trước lượt chạy 014 đầu tiên trên web.
+2. R20, R21, R22 đưa vào đợt sửa lỗi Thấp.

@@ -72,15 +72,30 @@ class MonitoringOfflineTest {
         assertEquals(listOf("6", "7"), arrivals(requireNotNull(parse(1..5)), requireNotNull(parse(3..7))).map { it.id })
     }
 
+    /** Danh sách giữ 5 dòng: lượt mới đẩy dòng cuối ra, hai lượt cùng giờ vẫn là hai lượt. */
     @Test
-    fun staleOrLateRowsDoNotProveArrival() {
-        val start = Instant.EPOCH
-        val expected = listOf(listOf("A", "12:00:01", "R", "X"))
-        val stale = listOf(listOf("A", "12:00:00", "R", "X"))
-        val other = listOf(listOf("A", "12:00:01", "R", "Y"))
-        val samples = listOf(start to stale, start.plusSeconds(1) to other, start.plusMillis(5001) to expected)
-        assertEquals(false, observedOnTime(samples, expected, start))
-        assertEquals(true, observedOnTime(samples + (start.plusSeconds(5) to expected), expected, start))
+    fun countsRowsAddedOnTopOfAFixedWindow() {
+        fun rows(vararg names: String) = names.map { listOf(it, "12:00:01", "R") }
+        val before = rows("5", "4", "3", "2", "1")
+        assertAll(
+            { assertEquals(emptyList<List<String>>(), newRows(before, before)) },
+            { assertEquals(rows("6"), newRows(before, rows("6", "5", "4", "3", "2"))) },
+            { assertEquals(rows("7", "6"), newRows(before, rows("7", "6", "5", "4", "3"))) },
+            { assertEquals(rows("5"), newRows(before, rows("5", "5", "4", "3", "2")), "lượt mới giống hệt lượt trước") },
+            { assertEquals(rows("1"), newRows(emptyList(), rows("1"))) },
+            { assertEquals(rows("2"), newRows(rows("1"), rows("2", "1")), "danh sách chưa đủ 5 dòng") },
+        )
+    }
+
+    /** Hạn 5 giây, mốc do người ghi có thể lệch 2 giây: chỉ kết luận khi phần lệch không đổi được kết quả. */
+    @Test
+    fun concludesTheLimitOnlyOutsideTheClockError() {
+        fun after(ms: Long) = timingOf(Instant.EPOCH, Instant.EPOCH.plusMillis(ms))
+        assertAll(
+            { listOf(-2000L, 0, 3000).forEach { assertEquals(Timing.ON_TIME, after(it), "$it ms") } },
+            { listOf(-2001L, 3001, 5000, 7000).forEach { assertEquals(Timing.UNSURE, after(it), "$it ms") } },
+            { assertEquals(Timing.LATE, after(7001)) },
+        )
     }
 
     @Test

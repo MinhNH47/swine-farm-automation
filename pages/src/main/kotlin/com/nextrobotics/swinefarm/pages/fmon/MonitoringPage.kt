@@ -41,8 +41,17 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
         setup().locator("svg.lucide-pentagon").isVisible && isOutlined(button(DRAW)) &&
         !setup().innerText().contains(Regex("""(?im)^\s*(step\s*)?\d+\b"""))
 
-    /** Các dòng chữ của khối thiết lập, để thấy khung thông báo chỉ hiện thoáng qua. */
-    fun setupLines(): List<String> = setup().visibleLines()
+    /** Chữ đang hiện trong khối thiết lập, không tính nhãn, lựa chọn và nút; để thấy khung thông báo chỉ hiện thoáng qua. */
+    fun setupNotices(): List<String> = (setup().evaluate(
+        """root => {
+            const found = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) {
+                const owner = walk.currentNode.parentElement, text = walk.currentNode.textContent.trim();
+                if (text && owner.getClientRects().length && !owner.closest('button, label, select')) found.push(text);
+            }
+            return found;
+        }""",
+    ) as List<*>).map(Any?::toString)
 
     private fun watchingText() = content().getByText(exactly(WATCHING)).filter(visible()).first()
     private fun runningBlock() = watchingText().locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")
@@ -85,7 +94,7 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     fun livePaint() = paintOf(content().getByText(Regex("^(● )?LIVE$").toPattern()).first())
     fun liveIcon() = colorOf(content().locator("svg.lucide-scan-face").last(), "color")
 
-    private fun outline() = area().locator("polygon, path[stroke-dasharray]").first()
+    private fun outline() = area().locator("svg:not(.lucide) polygon, svg:not(.lucide) path[stroke-dasharray]").first()
     fun dashed() = outline().takeIf { it.isVisible }?.evaluate(
         """e=>{const s=getComputedStyle(e);return s.strokeDasharray!='none' && s.stroke=='rgb(34, 211, 238)' &&
             ((s.fill=='rgb(34, 211, 238)' && +s.fillOpacity==0.12)||s.fill=='rgba(34, 211, 238, 0.12)')}"""
@@ -101,17 +110,51 @@ class MonitoringVideoPage(tab: Page? = null) : FaceScreenPage(tab) {
     /** [key] là tên, giờ, nhãn Loại; nhãn rỗng và [style] null khi dòng không có nhãn nào trong các Loại đã khai. */
     class Recent(val key: List<String>, val photo: Boolean, val style: Paint?, val clock: CellStyle?)
 
-    fun recent(types: List<String>): List<Recent> = panel(exactly(RECENT)).getByText(CLOCK).filter(visible()).all().map { time ->
-        val row = time.locator("xpath=ancestor::*[.//img or .//span[following-sibling::span]][1]")
-        val badge = row.getByText(exactly(*types.toTypedArray())).first().takeIf { it.isVisible }
-        val clock = time.innerText().trim()
-        val type = badge?.innerText()?.trim().orEmpty()
-        val name = row.visibleLines().firstOrNull { it != type && it != clock }.orEmpty()
-        Recent(listOf(name, clock, type), row.locator("img").first().isVisible, badge?.let(::paintOf), cellStyle(time))
+    private fun recentPanel() = panel(exactly(RECENT))
+
+    /** Tên, giờ, nhãn Loại của các dòng, đọc trong một lần để dòng mới chen vào giữa chừng không làm lệch dòng. */
+    fun recentKeys(types: List<String>): List<List<String>> = (recentPanel().evaluate(ROW_TEXTS) as List<*>).map { row ->
+        val texts = (row as List<*>).map(Any?::toString)
+        val type = types.firstOrNull { label -> texts.any { it.equals(label, ignoreCase = true) } }.orEmpty()
+        val clock = texts.firstOrNull(CLOCK_TEXT::matches).orEmpty()
+        listOf(texts.firstOrNull { !it.equals(type, ignoreCase = true) && it != clock }.orEmpty(), clock, type)
+    }
+
+    fun recent(types: List<String>): List<Recent> {
+        val clocks = recentPanel().getByText(CLOCK_TEXT.toPattern()).filter(visible()).all()
+        return clocks.zip(recentKeys(types)).map { (time, key) ->
+            val row = time.locator(if (clocks.size > 1) OWN_ROW else ONLY_ROW)
+            val badge = row.getByText(exactly(*types.toTypedArray())).first().takeIf { it.isVisible }
+            Recent(key, row.locator("img").first().isVisible, badge?.let(::paintOf), cellStyle(time))
+        }
     }
 
     companion object {
         const val RECENT = "Recent recognitions"
-        private val CLOCK = Regex("""^\d{2}:\d{2}:\d{2}$""").toPattern()
+        private val CLOCK_TEXT = Regex("""^\s*\d{2}:\d{2}:\d{2}\s*$""")
+
+        /** Dòng là khối lớn nhất chỉ chứa một giờ, để dòng thiếu ảnh không mượn ảnh của dòng khác. Danh sách một dòng thì lấy khối gần nhất có ảnh. */
+        private const val OWN_ROW = "xpath=ancestor::*[count(.//*[text()[translate(normalize-space(.),'123456789','000000000')='00:00:00']])=1][last()]"
+        private const val ONLY_ROW = "xpath=ancestor::*[.//img or .//span[following-sibling::span]][1]"
+        private const val ROW_TEXTS = """panel => {
+            const shown = e => e.getClientRects().length > 0;
+            const isClock = node => node.nodeType === 3 && /^\s*\d{2}:\d{2}:\d{2}\s*$/.test(node.textContent);
+            const clocks = root => [...root.querySelectorAll('*')].filter(e => [...e.childNodes].some(isClock) && shown(e));
+            const texts = root => {
+                const found = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                while (walk.nextNode()) {
+                    const text = walk.currentNode.textContent.trim();
+                    if (text && shown(walk.currentNode.parentElement)) found.push(text);
+                }
+                return found;
+            };
+            const all = clocks(panel);
+            return all.map(clock => {
+                let row = clock.parentElement;
+                if (all.length > 1) while (row !== panel && clocks(row.parentElement).length === 1) row = row.parentElement;
+                else while (row !== panel && !row.querySelector('img') && !row.querySelector('span ~ span')) row = row.parentElement;
+                return texts(row);
+            });
+        }"""
     }
 }

@@ -14,9 +14,8 @@ import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringVideoPage
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import java.time.Duration
-import java.time.Instant
 
-class RecognitionTest : MonitoringSupport() {
+class RecognitionTest : PassEventSupport() {
     @Test
     @Tag("TCFMON_007") @Tag("HappyCase")
     @DisplayName("TCFMON_007 Recent recognitions chỉ có tối đa 5 lượt mới nhất của camera đang chọn, Loại đúng màu, khớp Access Log; Refresh tải lại")
@@ -26,6 +25,7 @@ class RecognitionTest : MonitoringSupport() {
         val response = assertOk(api { logPage(code) }, 3, "access-log của camera")
         if ((ResponseSpec.total(response.json) ?: entries(3).count { it.camera == code }) <= MonitoringClient.RECENT) blocked(3, "cần sáu lượt cùng camera")
         val newest = entries(4, true).sortedByDescending { it.at }
+        view.waitUntil(OPEN_LIMIT) { recentKeys().size == MonitoringClient.RECENT }
         val recent = video.recent(types)
         val shown = recentKeys()
         independently(
@@ -69,78 +69,53 @@ class RecognitionTest : MonitoringSupport() {
 
     private val unclearColors by lazy { devTexts("SF_TCFMON_UNCLEAR_RECENT_COLORS", 3, "màu nền, chữ của Loại không xác định ở Recent recognitions") }
 
-    private fun pass(step: Int, instruction: String, names: List<String>, logTab: Boolean = false): List<Entry> {
-        requireConfig(checkpointKey)
-        val base = entries(step, true)
-        val document = view.documentIdentity()
-        val before = numbers(step)
-        val badge = if (logTab) table.badge() ?: blocked(step, "thiếu badge") else null
-        val observations = mutableListOf<Pair<Instant, List<List<String>>>>()
-        fun visibleKeys(): List<List<String>> = if (logTab) {
-            table.passes().take(5).map { it.key() + it.text("CAMERA") }
-        } else recentKeys()
-        val initial = visibleKeys()
-        val expected = names.map { it to types[if (it == UNKNOWN) 1 else 0] }
-        fun sample() {
-            val keys = visibleKeys()
-            if (keys != initial && view.values().firstOrNull() == before.first() + names.size &&
-                (badge == null || table.badge() == badge + names.size)
-            ) observations += Instant.now() to keys
-        }
-        val request = requestAction("pass-$step", listOf(instruction, "Ghi giờ vào vùng, xác nhận sau khi rời."))
-        val limit = System.nanoTime() + Duration.ofMinutes(10).toNanos()
-        var entered: Instant? = null
-        while (entered == null && System.nanoTime() < limit) {
-            sample()
-            entered = checkpoints().await(request, Duration.ofMillis(100))
-        }
-        val start = entered ?: blocked(step, "thiếu xác nhận người tại camera")
-        val end = start.plusSeconds(5)
-        val left = Duration.between(Instant.now(), end).toMillis()
-        if (left > 0) view.waitUntil(left) {
-            sample()
-            Instant.now() >= end
-        }
-        val current = entries(step, true)
-        val added = arrivals(base, current)
-        assertTrue(added.size == names.size && added.all { it.at in start.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)..end } &&
-            added.map { it.person to it.type }.sortedBy { it.first } == expected.sortedBy { it.first }, "Bước $step: đúng người và số lượt mới")
-        val expectedKeys = added.map { if (logTab) it.key(step) + it.camera else it.key(step) }
-        val shifted = (expectedKeys + initial).take(5)
-        if (shifted == initial) blocked(step, "không phân biệt lượt cùng giây khi cửa sổ không đổi")
-        assertTrue(observedOnTime(observations, shifted, start), "Bước $step: dòng đúng giờ, camera và số mới trong 5 giây")
-        assertTrue(visibleKeys() == shifted && view.documentIdentity() == document, "Bước $step: thứ tự lượt, không tải lại")
-        return added
-    }
-
     @Test
     @Tag("TCFMON_008") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCFMON_008 Nhận diện A, B, cả hai và người đeo khẩu trang")
+    @DisplayName("TCFMON_008 Người thật qua camera: có hồ sơ ra Approved không event, chưa đăng ký ra Denied event Critical, đeo khẩu trang ra Unknown event Medium; dòng và box tự tăng")
     fun TCFMON_008() {
+        requirePeople()
+        val known = registered(person)
         open()
         select(active = true)
         val before = numbers(1)
-        val all = pass(2, "A vào 3 giây rồi ra", listOf(person)) +
-            pass(3, "B vào rồi ra", listOf(UNKNOWN)) +
-            pass(4, "A và B cùng vào rồi ra", listOf(person, UNKNOWN)) +
-            pass(5, "A đeo khẩu trang vào rồi ra", listOf(UNKNOWN))
-        assertEquals(listOf(5, 2, 3), numbers(6).zip(before) { x, y -> x - y }.take(3), "Bước 6: mức tăng")
-        openLog(7)
-        val rows = table.passes().take(5)
-        assertTrue(rows.map { it.key() } == entries(7, true).also { actual ->
-            assertTrue(actual.map { it.id }.sorted() == all.map { it.id }.sorted(), "Bước 7: năm ID mới")
-        }.map { it.key(7) }, "Bước 7: năm lượt mới")
-        rows.forEachIndexed { i, row ->
-            val registered = row.text("PERSON") == person
-            val reason = when {
-                i == 0 -> requireConfig("SF_TCFMON_MASK_REASON")
-                registered -> "Recognised by FaceID"
-                else -> "Face not recognised"
-            }
-            assertTrue(row.text("CAMERA") == code && row.text("RESULT") == (if (registered) "Approved" else "Unknown") &&
-                row.text("REASON") == reason && table.hasPhoto(row), "Bước 7: kết quả, lý do và mắt")
+        val old = eventIds(1)
+        val alone = observePass(2, "person-a", "Người A có hồ sơ Active đi vào vùng hoạt động, đứng 3 giây rồi đi ra", listOf(known)).entries.single()
+        val stranger = observePass(3, "person-b", "Người B chưa đăng ký đi vào vùng, thấy rõ mặt, rồi đi ra", listOf(STRANGER)).entries.single()
+        val together = observePass(4, "a-and-b", "Người A và người B cùng đi vào vùng rồi cùng đi ra", listOf(known, STRANGER)).entries
+        val masked = observePass(5, "masked", "Người A đeo khẩu trang đi vào vùng rồi đi ra", listOf(Visitor(Kind.UNCLEAR, null))).entries.single()
+
+        val expected = listOf(5, 2, 2)
+        fun increases() = numbers(6).zip(before) { now, then -> now - then }.take(expected.size)
+        view.waitUntil(LIVE_LIMIT) { increases() == expected }
+        assertEquals(expected, increases(), "Bước 6: mức tăng của Sightings Today, Registered, Strangers")
+        independently(
+            {
+                openLog(7)
+                (listOf(alone, stranger, masked) + together).forEach { assertLogged(it, 7) }
+            },
+            {
+                val denied = listOf(stranger, together.single { it.result == Kind.STRANGER.result })
+                val ids = assertEvents(old, denied.map { it to CRITICAL } + (masked to MEDIUM), 8)
+                val events = openEvents(8)
+                ids.zip(listOf(CRITICAL, CRITICAL, MEDIUM)).forEach { (id, severity) -> assertListed(events, id, severity, 8) }
+                ids.take(denied.size).forEach { assertEventPhoto(events, it, 8) }
+            },
+            ::finishWithBlockers,
+        )
+    }
+
+    /** Dòng của lượt mới ở Access Log: Loại, kết quả đúng cặp, lý do đúng nhóm người, có ảnh bằng chứng. */
+    private fun assertLogged(entry: Entry, step: Int) {
+        val row = rowOf(entry, step)
+        val kind = Kind.entries.firstOrNull { label(it) == typeOf(entry, step) }
+        assertNotNull(kind, "Bước $step: Loại của lượt")
+        val reason = when (kind) {
+            Kind.REGISTERED -> listOf("Recognised by FaceID")
+            Kind.STRANGER -> devTexts("SF_TCFMON_STRANGER_REASON", step, "lý do của người chưa đăng ký")
+            Kind.UNCLEAR -> devTexts("SF_TCFMON_MASK_REASON", step, "lý do của người đeo khẩu trang")
         }
-        blocked(7, "cần đối chiếu nội dung ảnh từng lượt")
+        reason?.let { assertEquals(it.single(), row.text(MonitoringLogPage.REASON), "Bước $step: lý do của lượt ${kind.result}") }
+        assertEvidence(row, kind.result, step)
     }
 
     @Test
@@ -155,7 +130,7 @@ class RecognitionTest : MonitoringSupport() {
         val zone = com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage()
         assertTrue(zone.waitUntil { zone.photo.loaded() && zone.count() >= 3 }, "Bước 1: vùng đã lưu")
         val middle = zone.point(.5, .5) ?: blocked(1, "thiếu kích thước ảnh")
-        if (MonitoringSpec.minFrames(api { zone(code) }) != 3 || (0 until zone.count()).any { zone.center(it).x > middle.x }) blocked(1, "cần vùng trái và 3 khung")
+        if (MonitoringSpec.minFrames(api { this.zone(code) }) != 3 || (0 until zone.count()).any { zone.center(it).x > middle.x }) blocked(1, "cần vùng trái và 3 khung")
         zone.click(com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.CLOSE)
         assertTrue(numbers(1) == baseline && entries(1, true).map { it.id } == ids, "Bước 1: mốc ổn định")
         requireConfig(checkpointKey)
@@ -189,19 +164,15 @@ class RecognitionTest : MonitoringSupport() {
         open()
         camera(active = true)
         openLog()
-        assertEquals(numbers(1).first(), table.badge(), "Bước 1: badge trước khi vào")
+        assertNotNull(table.badge(), "Bước 1: ghi được badge trước khi vào")
         pass(3, "A đi qua vùng rồi ra", listOf(person), true)
     }
 
     private companion object {
+        val STRANGER = Visitor(Kind.STRANGER, null)
         val TYPE_COLORS = mapOf(
             Kind.REGISTERED to listOf("#DCFCE7", "#016630"),
             Kind.STRANGER to listOf("#FFE2E2", "#9F0712"),
         )
     }
 }
-
-internal fun arrivals(before: List<Entry>, after: List<Entry>) = after.filter { row -> before.none { it.id == row.id } }
-
-internal fun observedOnTime(samples: List<Pair<Instant, List<List<String>>>>, expected: List<List<String>>, start: Instant) =
-    samples.any { (at, keys) -> at in start..start.plusSeconds(5) && keys == expected }

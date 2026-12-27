@@ -94,6 +94,12 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
 
     fun waitForContent(timeoutMs: Number): Boolean = appears(information(), timeoutMs)
     fun evidenceVisible(): Boolean = evidence().isVisible
+
+    /** Ảnh bằng chứng của event đã tải được nội dung. */
+    fun waitForEvidenceImage(): Boolean = waitUntil {
+        evidence().locator("img:visible").evaluateAll("images => images.some(image => image.complete && image.naturalWidth > 0)") == true
+    }
+
     fun actionsVisible(): Boolean = actions().isVisible
     fun missingEvent(): Boolean = page.getByText(MISSING_EVENT).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 

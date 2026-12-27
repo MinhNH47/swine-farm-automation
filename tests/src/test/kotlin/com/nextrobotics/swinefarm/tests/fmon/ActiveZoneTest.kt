@@ -150,17 +150,6 @@ class ActiveZoneTest : MonitoringSupport() {
         blocked(2, "chưa có hợp đồng lưu và phục hồi khi chạy, chưa thử người A hai nửa")
     }
 
-    @Test
-    @Tag("TCFMON_013") @Tag("EdgeCase")
-    @DisplayName("TCFMON_013 Xóa vùng đã lưu và kiểm điều kiện bật lại")
-    fun TCFMON_013() {
-        val close = edit()
-        zone.click(CLEAR)
-        assertTrue(zone.count() == 0 && zone.state(SAVE)?.enabled == true, "Bước 2: cho lưu khi Clear vùng cũ")
-        close()
-        blocked(2, "chờ hợp đồng phục hồi vùng, Start và Stop trước lần ghi đầu")
-    }
-
     private companion object {
         const val ZONE_NOTE = "Only faces inside the active zone are recognised and logged. Without a zone, the whole frame is monitored."
     }

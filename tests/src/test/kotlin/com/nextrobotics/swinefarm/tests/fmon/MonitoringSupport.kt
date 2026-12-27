@@ -203,10 +203,13 @@ abstract class MonitoringSupport : AccessTestSupport() {
     protected fun Row.key() = listOf(personOf(text(MonitoringLogPage.PERSON)), MonitoringLogPage.clock(this), text(MonitoringLogPage.TYPE))
 
     /** Tên, giờ, Loại của các dòng nhận dạng gần đây đang hiện. */
-    protected fun recentKeys(): List<List<String>> = video.recent(types).map { (listOf(personOf(it.key.first())) + it.key.drop(1)) }
+    protected fun recentKeys(): List<List<String>> = video.recentKeys(types).map { listOf(personOf(it.first())) + it.drop(1) }
 
     /** Lượt không gắn hồ sơ có thể ghi "Unknown Face", dấu "—", chữ của dev hoặc để trống; đưa về một chữ để so. */
-    private fun personOf(name: String) = if (name in ANONYMOUS || name == EnvConfig.optional(NOBODY_KEY)) UNKNOWN else name
+    private fun personOf(name: String): String {
+        val nobody = EnvConfig.optional(NOBODY_KEY) ?: UNKNOWN
+        return if (name in ANONYMOUS) nobody else name
+    }
 
     /** [name] không phải tên hồ sơ nào. Chữ lạ mà trùng một hồ sơ là lỗi; không trùng thì chờ dev xác nhận. */
     protected fun assertNobody(name: String, step: Int, place: String) {

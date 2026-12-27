@@ -1,16 +1,9 @@
 # Review TCFACE_TC2138
-Lượt 1: code `c5e32f3`, bàn giao `671acc5` (nền `e03a20d`) · Ngày: 27/12/2026 · Kết luận: đang review, xem tiến độ từng nhóm ở dưới
+Lượt 1: code `c5e32f3`, bàn giao `671acc5` (nền `e03a20d`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
 
 TC lấy từ `tc/TCFACE.md` bản 21:38 ngày 25/12, không đọc lại sheet. Chưa chạy ca nào trên web, chưa gửi request tới QA.
 
-## Tiến độ
-
-| Nhóm | Ca | Trạng thái |
-| --- | --- | --- |
-| 1. Nhật ký và lượt qua cổng | 001–021, 042, 043, 045, 046 | Đã đọc xong |
-| 2. Đăng ký thủ công | 022–030 | Đã đọc xong |
-| 3. Đăng ký hàng loạt | 031–036 | Đã đọc xong |
-| 4. Danh sách hồ sơ | 037–041, 044 | Đã đọc xong |
+Có 1 lỗi mức Cao (R1), 5 lỗi Trung bình (R2–R6), 3 lỗi Thấp (R7–R9). **R1 đến R6 chặn gộp.** R7, R8, R9 không chặn, sửa cùng lượt nếu tiện.
 
 ## Kết quả chạy
 
@@ -45,4 +38,34 @@ R1, R4, R5 được thử trên bản clone tạm với web giả ở `127.0.0.1
 
 **20 hồ sơ.** Đúng số TC yêu cầu: 026 1, 027 2, 028 1, 029 1, 030 2, 035 10, 036 2, 045 1. TC gắn mã chạy vào tên từng hồ sơ nên không dùng chung được giữa các ca. Cờ `CREATE_PROFILES` được kiểm ở dòng đầu của mọi ca tạo hồ sơ, tên ghi vào danh sách cần gỡ trước khi bấm lưu. Web lỡ nhận dữ liệu sai thì 025 và 035 dừng ở phép so đầu tiên, không gửi lại. Phần khóa cuối ca là R1, R3.
 
+**`setLocked`.** Chỉ bấm khi trạng thái đang khác trạng thái cần, đúng một dòng và đúng một nút, bấm xong tìm lại từ đầu rồi đọc API. Thiếu `EN_LOCK` thì 043, 045 Blocked trước khi đổi dữ liệu. 026, 027, 029, 030 vẫn Pass, log chỉ nhờ dev gỡ theo tên, không nói hồ sơ còn Active và trùng mặt người A; nên thêm ý đó khi sửa R1.
+
+**012, 019, 020, 038, 042 với `HOI_DAP_DA_CHOT.md`.** Khớp: đeo khẩu trang ghi "Wearing a face mask", Operator nhập lý do rồi chọn ở chi tiết event, Access Log giữ kết quả của AI, bằng chứng giữ 180 ngày và dòng nhật ký còn lại, nhãn "Expired", bộ lọc chỉ có Active và Disabled. Riêng cách lọc hồ sơ quá hạn chưa có trong hỏi đáp, xem R6 và mục Cần chốt.
+
+**010, 013, 046: pipeline và vùng.** 010 không bật, tắt pipeline. 013, 046 và các ca qua cổng đăng ký trả pipeline trước khi bấm Start, nên ca Fail giữa chừng vẫn trả; phần trả lại đọc API để xác nhận và theo dõi tới hết thời gian khởi động. Các ca này chỉ chạy khi có cờ `PIPELINE_DEDICATED` và đúng máy QA (Q55). Phần vùng của 046 còn R4.
+
+**041 thay ảnh.** Đúng TC, TC không có bước trả ảnh cũ. Không cần cờ riêng vì ca chỉ sửa hồ sơ khai ở `EDIT_PROFILE_NAME` có tên bắt đầu bằng "TC ". Hậu quả sau ca là R2.
+
+**Các kiểu lỗi hay gặp.** Lượt mới chỉ tính khi khác danh sách đã tải xong trước đó, và ca Blocked nếu trang đã đúng từ trước. "Không có lượt" chỉ kết luận sau khi đọc đủ tổng ở chân bảng. "Không lưu" được theo dõi thêm sau khi web báo lỗi. Phần Blocked được gom lại, phép so sai vẫn ra Fail. 014, 017, 037 so tổng với API; 038 chưa so, xem R6.
+
+**Ca Không đổi.** Thân 001, 002, 004, 005, 007, 008, 013, 023, 024 giữ nguyên so với `e03a20d`. Tên hàm, tag, DisplayName và loại của 46 ca khớp TC, không thiếu, dư hay trùng mã.
+
 **031–036.** Đủ bước, dữ liệu và Expected. 033, 034 không bấm Upload và đọc API theo mã chạy để chắc không có hồ sơ nào được lưu. 035 so số box với mốc đọc trước và so từng trường của 10 hồ sơ trên API.
+
+## Gộp thử
+
+Gộp vào `integration/automation` `2cb5197` trên bản clone tạm: chỉ `PLAYBOOK.md`, `TRANG_THAI.md`, `RESULT_MAPPING.md` xung đột vì hai nhánh cùng thêm mục, giữ cả hai phần. Compile và bài offline của bản gộp đang chờ chạy.
+
+## Web lệch TC
+
+Chưa chạy web nên chưa có lệch nào được xác nhận.
+
+## Cần chốt
+
+| TC_ID | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| TCFACE_038 | Hồ sơ quá hạn (nhãn "Expired") nằm ở nhóm lọc "Active", "Disabled" hay chỉ thấy khi chọn "All Status"? | Chỉ hiện ở "All Status". Trong lúc chờ, ca không kết luận về việc này (R6) |
+| TCFACE_041 | Hồ sơ đã thay bằng ảnh người A còn Active sau ca. Có thêm bước khóa vào cuối TC như 045 không? | Có, chốt cùng Q127 |
+| TCFACE_028, 035, 036 | Người trong ảnh tải lên có phải khác người A, B, C, H không, và có khóa 13 hồ sơ này ở cuối TC không? | Phải khác, ghi vào Pre-condition. Khóa ở cuối ca |
+
+TCFACE_010 và 046 đã có ở Q125, Q126.

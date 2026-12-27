@@ -7,9 +7,6 @@ import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.base.BaseTest
 import com.nextrobotics.swinefarm.core.base.BasePage
-import java.nio.file.Path
-import java.time.Duration
-import java.time.Instant
 import java.util.concurrent.TimeUnit
 import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
@@ -131,39 +128,6 @@ abstract class AppTest : BaseTest() {
         val deadline = started + TimeUnit.MILLISECONDS.toNanos(limitMs)
         val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
         return remaining > 0 && view.waitUntil(remaining) { condition() && System.nanoTime() <= deadline }
-    }
-
-    /** TCWALL_014 và TCCAM_015 dùng cùng mốc đo. Kỹ thuật viên thao tác dây mạng. */
-    protected fun verifyCameraRecovery(
-        view: BasePage,
-        apiMatches: (Boolean) -> Boolean,
-        uiMatches: (Boolean) -> Boolean,
-        apiPollMs: Long = 0,
-        checkpointDetails: List<String> = emptyList(),
-    ) {
-        val checkpoints = InstallationCheckpoints(Path.of(requireConfig("SF_CAMERA_CHECKPOINTS")), testId)
-        val document = view.documentIdentity()
-        fun transition(online: Boolean) {
-            val step = if (online) 5 else 2
-            val request = checkpoints.request(if (online) "camera-reconnected" else "camera-disconnected", checkpointDetails)
-            log.info("Bước {}: chờ xác nhận thao tác {}", step, request.label)
-            val confirmed = checkpoints.await(request)
-                ?: Assumptions.abort<Instant>("Blocked: chưa có xác nhận thao tác bước $step")
-            val deadline = confirmed.plusSeconds(if (online) 60 else 30)
-            val budget = Duration.between(Instant.now(), deadline).toMillis()
-            var nextPoll = System.nanoTime()
-            assertTrue(budget > 0 && view.waitUntil(budget) {
-                if (System.nanoTime() < nextPoll) return@waitUntil false
-                nextPoll = System.nanoTime() + apiPollMs * 1_000_000
-                apiMatches(online)
-            } && !Instant.now().isAfter(deadline),
-                "Bước ${step + 1}: quá hạn đổi trạng thái camera trên API")
-            val observedAt = System.nanoTime()
-            assertTrue(view.waitUntil(5_000) { uiMatches(online) } && System.nanoTime() - observedAt <= 5_000_000_000L,
-                "Bước ${step + 2}: UI chưa đồng bộ trong 5 giây từ khi API đổi")
-            assertEquals(document, view.documentIdentity(), "Bước ${step + 2}: trang không tải lại")
-        }
-        AutoCloseable { transition(true) }.use { transition(false) }
     }
 
     /** Màu [actual] khớp mã [expectedHex] của TC (sai số ±2 mỗi kênh, PB-001). */

@@ -158,6 +158,29 @@ class CameraRecoveryOfflineTest {
         }
     }
 
+    /** Lỗi ở phần kiểm thêm lúc Offline không chặn yêu cầu cắm lại và phần kiểm lúc Online. */
+    @Test
+    fun failureOfTheExtraCheckKeepsTheRestoreRequest() {
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val seen = mutableListOf<Boolean>()
+        val failure = assertThrows(AssertionError::class.java) {
+            verify(operator, onChange = { online -> seen += online; if (!online) throw AssertionError("thiếu event") }) { _, waited -> waited > 0.6 }
+        }
+        assertEquals("thiếu event" to listOf(false, true), failure.message to seen)
+        assertTrue(operator.ready(REPLUGGED) != null, "đã yêu cầu cắm lại")
+    }
+
+    /** API chưa đổi trạng thái thì không kiểm thêm. Thiếu xác nhận không che lỗi thật của phần kiểm thêm. */
+    @Test
+    fun extraCheckRunsOnlyAfterTheApiChanged() {
+        val seen = mutableListOf<Boolean>()
+        val operator = Operator(root) { label, waited -> if (label == REPLUGGED && waited > 0.2) now() else null }
+        val failure = assertThrows(AssertionError::class.java) {
+            verify(operator, Duration.ofSeconds(1), onChange = { seen += it; throw AssertionError("sai Alert") }) { online, waited -> online && waited > 0.6 }
+        }
+        assertEquals("sai Alert" to listOf(true), failure.message to seen)
+    }
+
     /** Thao tác lúc 0,2 giây, ghi đúng giờ đó nhưng tệp tới sau hạn. */
     private fun lateOperator(): Operator {
         val acted = mutableMapOf<String, String>()
@@ -195,14 +218,15 @@ class CameraRecoveryOfflineTest {
 
     /** [reached] cho biết API đã trả trạng thái chờ hay chưa, theo số giây từ lúc gửi yêu cầu của phần đó. */
     private fun verify(
-        operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), pollMs: Long = 50, reached: (Boolean, Double) -> Boolean,
+        operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), pollMs: Long = 50, onChange: (Boolean) -> Unit = {},
+        reached: (Boolean, Double) -> Boolean,
     ) = withMarkup("<main>Camera</main>") {
         val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs, confirmLimit)
         operator.during {
             recovery.verify({ online ->
                 val ready = operator.ready(if (online) REPLUGGED else UNPLUGGED)
                 ready != null && reached(online, operator.secondsSince(ready))
-            }, { true })
+            }, { true }, onChange)
         }
     }
 

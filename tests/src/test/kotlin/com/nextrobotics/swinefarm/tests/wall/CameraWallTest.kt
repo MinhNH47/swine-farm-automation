@@ -17,7 +17,6 @@ import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Mode
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
-import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
@@ -165,13 +164,13 @@ class CameraWallTest : AppTest() {
 
     @Test
     @Tag("TCWALL_003") @Tag("HappyCase")
-    @DisplayName("TCWALL_003 — Đối chiếu số camera giữa Camera Wall, Camera Management, Dashboard và API")
+    @DisplayName("TCWALL_003 Total bằng Online cộng Offline, With Alerts đếm camera còn event Critical, High chưa xử lý; số khớp API, Camera Management và Dashboard")
     fun TCWALL_003() {
         val fixture = prepare(statusStep = 2)
         openWall()
         val counts = metrics(1)
         assertEquals(counts.total, counts.online + counts.offline, "Bước 1: Total = Online + Offline")
-        assertTrue(counts.alerts <= counts.online, "Bước 1: With Alerts không lớn hơn Online")
+        assertTrue(counts.alerts <= counts.total, "Bước 1: With Alerts không lớn hơn Total")
 
         val records = cameras(cameraResponse(2), 2)
         assertEquals(counts.total, records.size, "Bước 2: Tổng camera từ API")
@@ -458,59 +457,6 @@ class CameraWallTest : AppTest() {
             assertNotNull(record.alert, "Bước 5: API có cờ cảnh báo")
             assertEquals(if (record.alert == true) ACTIVE_ALERT else "", row.alertText, "Bước 3–5: nhãn Active hoặc trống")
             assertEquals(record.alert, row.alertIcon, "Bước 3–5: tam giác chỉ có trên dòng đang cảnh báo")
-        }
-    }
-
-    @Test
-    @Tag("TCWALL_014") @Tag("RecoveryCase")
-    @DisplayName("TCWALL_014 Mất mạng 30 giây, phục hồi 60 giây và đồng bộ Camera Wall")
-    fun TCWALL_014() {
-        qaOrigin()
-        val id = config(2, RECOVERY_ID, "Cần camera QA riêng được phép tháo/cắm dây")
-        val fixture = prepare(statusStep = 3)
-        val camera = verifyFixture(fixture.cameras, id, ONLINE, RECOVERY_ID)
-        SharedCameras.keyOf(id, camera.name, RECOVERY_ID)?.let { blocked(2, "Camera tháo/cắm dây không được trùng camera của $it") }
-        openWall()
-        assertTile(camera, 1)
-        val initial = metrics(1)
-        val name = name(camera)
-        assertEquals(LIVE, wall.tileBadge(name, camera.zone), "Bước 1: camera đang LIVE")
-        val token = loginPage.storedSessionToken()
-        assertNotNull(token, "Bước 1: thiếu phiên UI")
-        var observedOnline: Boolean? = null
-        var readingList = false
-        var firstFrame: Double? = null
-        CameraApiClient(token).use { api ->
-            verifyCameraRecovery(wall, apiMatches = { online ->
-                val step = if (online) 6 else 3
-                val response = api.list()
-                assertEquals(200, response.status, "Bước $step: GET camera")
-                val row = cameras(response, step).singleOrNull { it.camera.identity == id }
-                row?.camera?.status == (if (online) ONLINE else OFFLINE)
-            }, uiMatches = { online ->
-                if (observedOnline != online) {
-                    observedOnline = online
-                    if (wall.tableVisible()) wall.selectMode(Mode.GRID)
-                    readingList = false
-                    firstFrame = null
-                }
-                if (!readingList) {
-                    val difference = if (online) 0 else 1
-                    val counts = wall.metrics().associate { it.label to it.number }
-                    val status = wall.tileBadge(name, camera.zone)
-                    val matchesTile = if (online) {
-                        val current = wall.playbackPosition(name, camera.zone)
-                        val previous = firstFrame
-                        if (previous == null) firstFrame = current
-                        status == LIVE && previous != null && current != null && current > previous
-                    } else status == OFFLINE_BADGE && wall.tileSignal(name, camera.zone) == NO_SIGNAL
-                    if (!matchesTile || counts[ONLINE] != initial.online - difference ||
-                        counts[OFFLINE] != initial.offline + difference) return@verifyCameraRecovery false
-                    wall.selectMode(Mode.LIST)
-                    readingList = true
-                }
-                wall.tableRows().singleOrNull { it.cameraId == id }?.status == if (online) ONLINE else OFFLINE
-            }, apiPollMs = 5_000, checkpointDetails = listOf("Camera QA: $id"))
         }
     }
 
@@ -809,7 +755,6 @@ class CameraWallTest : AppTest() {
         private const val EN_SUBTITLE = "SF_TCWALL_EN_SUBTITLE"
         private const val STATUS_FIELD = "SF_TCWALL_STATUS_FIELD"
         private const val LIST_HEADERS = "SF_TCWALL_EN_LIST_HEADERS"
-        private const val RECOVERY_ID = "SF_TCWALL_RECOVERY_CAMERA_ID"
         private const val ZONE_HEADER = "ZONE"
         private const val ALERTS_HEADER = "WITH ALERTS"
         private const val STREAM_STATUS_FIELD = "streamStatus"

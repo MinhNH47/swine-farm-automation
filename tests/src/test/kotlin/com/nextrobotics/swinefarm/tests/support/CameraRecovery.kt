@@ -72,22 +72,26 @@ internal class CameraRecovery(
         val state = if (online) "Online" else "Offline"
     }
 
-    /** [apiMatches], [uiMatches] nhận true khi chờ Online, false khi chờ Offline. Đã yêu cầu rút dây thì luôn yêu cầu cắm lại, kể cả khi chưa có xác nhận rút. */
-    fun verify(apiMatches: (Boolean) -> Boolean, uiMatches: (Boolean) -> Boolean) {
+    /**
+     * [apiMatches], [uiMatches] nhận true khi chờ Online, false khi chờ Offline. Đã yêu cầu rút dây thì luôn yêu cầu cắm lại, kể cả khi chưa có xác nhận rút.
+     * [onChange] kiểm phần còn lại của ca ở mỗi lần API đổi trạng thái: chạy sau khi đo xong 5 giây của giao diện nên không làm sai mốc đó,
+     * và vẫn chạy khi giao diện chưa đạt. API không đổi trạng thái thì không gọi.
+     */
+    fun verify(apiMatches: (Boolean) -> Boolean, uiMatches: (Boolean) -> Boolean, onChange: (Boolean) -> Unit = {}) {
         val document = view.documentIdentity()
         fun follow(phase: Phase) = runCatching {
-            follow(phase, { apiMatches(phase.online) }) {
+            follow(phase, { apiMatches(phase.online) }, {
                 assertTrue(view.waitUntil(UI_LIMIT_MS) { uiMatches(phase.online) },
                     "Bước ${phase.step + 2}: giao diện chưa chuyển ${phase.state} trong 5 giây từ khi API đổi")
                 assertEquals(document, view.documentIdentity(), "Bước ${phase.step + 2}: trang không tải lại")
-            }
+            }, { onChange(phase.online) })
         }.exceptionOrNull()
         val unplugged = follow(Phase(false, "camera-disconnected", 2, CAMERA_OFFLINE_LIMIT, "chưa có xác nhận đã rút dây mạng của camera"))
         val plugged = follow(Phase(true, "camera-reconnected", 5, reconnectLimit, "chưa có xác nhận đã cắm lại dây mạng, camera có thể còn mất kết nối"))
         throwFailureFirst(listOfNotNull(unplugged, plugged))
     }
 
-    private fun follow(phase: Phase, matches: () -> Boolean, checkPage: () -> Unit) {
+    private fun follow(phase: Phase, matches: () -> Boolean, vararg checks: () -> Unit) {
         val request = checkpoints.request(phase.label, details + WRITE_TIME)
         log.info("Bước {}: chờ xác nhận thao tác {}", phase.step, request.label)
         val giveUp = System.nanoTime() + confirmLimit.toNanos()
@@ -98,10 +102,10 @@ internal class CameraRecovery(
             return confirmed != null
         }
         view.waitUntil(confirmLimit.toMillis()) { watch.observe() || hasConfirmation() }
-        var pageProblem: Throwable? = null
+        var pageProblems = emptyList<Throwable>()
         fun checkPageOnce() {
             // Đo 5 giây của giao diện ngay khi API đổi, dù xác nhận tới sau.
-            if (watch.changedAt != null) pageProblem = runCatching(checkPage).exceptionOrNull()
+            if (watch.changedAt != null) pageProblems = checks.mapNotNull { runCatching(it).exceptionOrNull() }
         }
         checkPageOnce()
         if (!hasConfirmation()) view.waitUntil(millisUntil(giveUp)) { hasConfirmation() }
@@ -110,7 +114,7 @@ internal class CameraRecovery(
             watchUntil(since + phase.limit, watch)
             checkPageOnce()
         }
-        throwFailureFirst(listOfNotNull(runCatching { checkTime(phase, since, watch) }.exceptionOrNull(), pageProblem))
+        throwFailureFirst(listOfNotNull(runCatching { checkTime(phase, since, watch) }.exceptionOrNull()) + pageProblems)
     }
 
     private fun watchUntil(deadline: Instant, watch: ApiWatch) {

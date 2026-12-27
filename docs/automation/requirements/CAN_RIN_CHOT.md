@@ -258,6 +258,12 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q133** | TCVEH_013 | Bước 7 kiểm cổng không tự mở. Có tín hiệu nào của cổng (API, log) để test tự đọc không? | Trong lúc chờ dev, người trực ở cổng ghi có hoặc không. | □ |
 | **Q134** | TCFMON_016, 018, 021 | Badge của Access Log đếm phạm vi nào? 021 bước 1 ghi số lượt trong ngày, 016 và 018 ghi tổng của nhật ký. | Giữ tổng của nhật ký, sửa câu chữ bước 1 và 3 của 021. | □ |
 | **Q135** | TCFMON_005 | Tiêu đề nêu "ghi nhật ký" nhưng không bước nào kiểm. | Bỏ cụm này khỏi tiêu đề vì 008 đã kiểm. | □ |
+| **Q136** | TCWALL_015, 016 | 015 bước 3 và 016 bước 7: giao diện phải đổi trong bao lâu? Testcases không ghi hạn. | Ghi "trong tối đa 5 giây" như 014, 016 bước 4. Code đang chờ 10 giây. | □ |
+| **Q137** | TCWALL_016 | `<T mất tín hiệu>` là bao nhiêu giây? | Dev cung cấp, điền `SF_CAMERA_SIGNAL_LOSS_SECONDS`. | □ |
+| **Q138** | TCWALL_010 | Cuối ca có xử lý event của người đeo khẩu trang và xe không? TC chỉ nêu Reset phiên đếm. | Thêm vào bước 10. Code đã xử lý các event này. | □ |
+| **Q139** | TCFPZ_004 | Bước 3: nút "New frame" gửi request nào? Khảo sát 24/12 không thấy request, ảnh nằm sẵn trong trang. | Dev cung cấp đường dẫn (`SF_TCFPZ_FRAME_PATH`). Nếu web lấy ảnh từ video đang phát thì sửa Expected bước 3 thành ảnh đổi, bỏ phần request. | □ |
+| **Q140** | TCFPZ_005 | Bước 2: vùng mặc định là bao nhiêu? | Dev cung cấp cùng Q126. Chưa có thì chỉ phần so số ở bước 2 Blocked. | □ |
+| **Q141** | TCWALL_015 | Bước 4: 10 giây lên hình tính từ lúc nào? | Từ lúc ô camera hiện trên Camera Wall. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

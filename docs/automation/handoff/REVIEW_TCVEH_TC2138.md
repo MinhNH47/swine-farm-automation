@@ -1,4 +1,6 @@
 # Review TCVEH_TC2138
+Lượt 2: `4039b87`, gộp nhánh tích hợp ở `25a1f5f7` · Ngày: 27/12/2026 · Kết luận: **đang review**, xem [Lượt 2](#lượt-2)
+
 Lượt 1: code `6302145`, bàn giao `d9beb11` (nền `ba17d1e`) · Ngày: 27/12/2026 · Kết luận: **Cần sửa**
 
 TC lấy từ `tc/TCVEH.md` bản 21:38 ngày 25/12, không đọc lại sheet. Không chạy ca nào trên web, không gửi request tới QA. Phạm vi là toàn bộ khác biệt so với `ba17d1e`, gồm 4 commit 001–058 chưa từng được review. Có 1 lỗi mức Cao (R4, TCVEH_058 có thể Pass sai), 4 lỗi Trung bình (R1, R2, R3, R5), 9 lỗi Thấp (R6–R14) không chặn gộp.
@@ -99,3 +101,13 @@ Chưa có lượt chạy web nên chưa có TC nào để phân loại. Danh sá
 Sửa theo thứ tự R4, R1, R3, R5, R2 rồi báo commit mới để review lượt 2. R6–R14 sửa cùng lượt hoặc để sau khi gộp. Sau khi thêm cờ ở R3 thì cập nhật `.env.example` và bảng ghi dữ liệu trong bàn giao.
 
 Câu hỏi mới cho TCVEH_013 bước 7: có tín hiệu nào của cổng (API, log) để kiểm "không tự mở cổng" không, hay luôn do người trực quan sát? Đề xuất giữ người quan sát ghi có hoặc không cho tới khi dev cấp tín hiệu.
+
+## Lượt 2
+
+Xem `d9beb11..25a1f5f7`, bỏ phần đến từ `integration/automation`. Code sửa lỗi nằm ở `b7bcf55`, `ddccba6`. Không chạy ca nào trên web, không gửi request tới QA.
+
+### Hai commit gộp
+
+Dựng lại phép gộp bằng `git show --remerge-diff`: `28d79bb` chỉ có xung đột ở `TRANG_THAI.md`, `25a1f5f7` ở `TONG_HOP_AUTOMATION.md`, `TRANG_THAI.md` và `SampleFiles.kt`. Hai commit không sửa thêm gì ngoài chỗ xung đột. Tài liệu giữ đủ dòng của cả hai bên.
+
+`SampleFiles.kt` gỡ đúng: `writeZip` ghi từng tệp bằng `zip.add` của TCVEH rồi gọi `more(zip)` của TCFACE. `xlsx`, `zip` và `largeZip` đi qua hàm này, `heavyXlsx` tự ghi như trước khi gộp.

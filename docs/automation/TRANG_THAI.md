@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+27/12/2026 · Gộp TCCPB theo Testcases 21:38 (`a31583f`, review Đạt lượt 3 `f232117`) vào `integration/automation` tại `7825947`. Build, 316/316 bài offline, dry-run 784 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R19–R22 mức Thấp, R19 sửa trước lần chạy TCCPB_014 trên web.
+
 27/12/2026 · Gộp TCCAM theo Testcases 21:38 (`b9153b4`, review Đạt lượt 3 `4650eb9`) vào `integration/automation` tại `47000c4`. Build, 258/258 bài offline, dry-run 727 bài (469 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R14–R16 mức Thấp, R14, R15 sửa trước lần chạy TCCAM_015 trên web.
 
 27/12/2026 · Gộp TCEDG theo Testcases 21:38 (`b633ac1`, review Đạt lượt 2 `06291b7`) vào `integration/automation` tại `305fbfd`, sau phần sửa lỗi Thấp đợt 1 `2cb5197`. Build, 231/231 bài offline, dry-run 701 bài (470 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. TCEDG còn R12–R16 mức Thấp, sửa trước lần chạy web đầu.

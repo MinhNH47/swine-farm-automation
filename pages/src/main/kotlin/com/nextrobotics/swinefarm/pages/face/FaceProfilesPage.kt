@@ -5,6 +5,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.SelectOption
 import com.nextrobotics.swinefarm.core.utils.CssColor
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import com.nextrobotics.swinefarm.pages.common.CellStyle
 import com.nextrobotics.swinefarm.pages.common.ControlState
 import com.nextrobotics.swinefarm.pages.common.FieldError
@@ -91,9 +92,12 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
      * sang hồ sơ khác. Lỗi Playwright mang theo tên đang tìm nên thay bằng câu chỉ nêu [what].
      */
     private fun <T> onOwnRow(profile: Profile, what: String, press: (Locator) -> T): T {
-        fun holds(column: Column) = Locator.FilterOptions()
-            .setHas(page.locator("td:nth-child(${column.ordinal + 1})", Page.LocatorOptions().setHasText(exactly(profile.text(column)))))
-        val row = rowLocators().filter(holds(Column.USER_ID)).filter(holds(Column.FULL_NAME))
+        fun holds(column: Column, text: Pattern) = Locator.FilterOptions()
+            .setHas(page.locator("td:nth-child(${column.ordinal + 1})", Page.LocatorOptions().setHasText(text)))
+        // Bộ lọc so chữ gốc trong DOM, có thể khác chữ đang hiện về khoảng trắng, chữ hoa.
+        val name = profile.text(Column.FULL_NAME).split(' ').joinToString("\\s*") { TextMatch.escape(it) }
+        val row = rowLocators().filter(holds(Column.USER_ID, word(profile.text(Column.USER_ID))))
+            .filter(holds(Column.FULL_NAME, Pattern.compile(name, Pattern.CASE_INSENSITIVE)))
         return try {
             press(row.locator("td").nth(actionsColumn))
         } catch (_: PlaywrightException) {

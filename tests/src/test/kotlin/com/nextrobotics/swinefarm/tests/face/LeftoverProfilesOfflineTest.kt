@@ -79,8 +79,8 @@ class LeftoverProfilesOfflineTest {
         rename(OTHER)
         assertFalse(profiles.pressAction(found.single(), LOCK))
         assertEquals("", page.title())
-        rename(MINE)
-        assertTrue(profiles.pressAction(found.single(), LOCK), "đối chứng: dòng đúng tên thì bấm được")
+        rename(MINE.replace(" ", " \u00a0"))
+        assertTrue(profiles.pressAction(found.single(), LOCK), "đối chứng: dòng đúng tên thì bấm được, khác khoảng trắng cũng được")
     }
 
     @Test

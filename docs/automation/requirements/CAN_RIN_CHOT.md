@@ -251,6 +251,7 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q126** | TCFACE_046 | Camera chưa vẽ vùng mà API trả về một vùng nhỏ thì đó là vùng mặc định hay lỗi? | Dev xác nhận giá trị API trả khi chưa vẽ vùng. Chưa có thì bước 1 Blocked, các bước sau vẫn chạy. | □ |
 | **Q127** | TCFACE_026, 027, 029, 030 | Có thêm bước khóa hồ sơ vừa tạo vào cuối TC như 045 không? | Có. Code đang tự khóa khi đã khai chữ của nút khóa. | □ |
 | **Q128** | TCVEH_059, 060 | TCVEH_009 bước 6 đòi ô "Zone" khóa khi pipeline chạy. Hai ca này lại cần hai khu vực cùng chạy và đặt thời gian riêng cho từng nơi. | Ghi trong TC: đặt thời gian của cả hai khu vực trước khi bật pipeline. Hiện không chọn được khu vực thì ca Blocked ở bước 1. | □ |
+| **Q129** | TCEDG_008, 020 | Hai ca cần đọc giờ máy Edge qua SSH để đo thời gian, nhưng Pre-condition chưa ghi tài khoản này. | Bổ sung tài khoản SSH chỉ đọc vào Pre-condition, như 009, 012, 013. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

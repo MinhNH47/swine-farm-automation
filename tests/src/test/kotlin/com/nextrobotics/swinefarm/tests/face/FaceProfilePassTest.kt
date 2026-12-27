@@ -30,7 +30,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
     fun TCFACE_042() {
         requirePeople()
         requireDedicatedPipeline()
-        val name = fixtureName("SF_TCFACE_EXPIRED_PROFILE_NAME")
+        val name = fixtureName(EXPIRED_PROFILE, apartFrom = listOf(EDIT_PROFILE))
         val camera = runningCamera()
         openRegistration(SubTab.PROFILES)
         val yesterday = displayDate(today.minusDays(1))
@@ -64,9 +64,9 @@ class FaceProfilePassTest : FaceRecordSupport() {
     /** Đặt Access Valid To về [yesterday] qua hộp sửa nếu fixture chưa ở ngày đó; cuối ca trả lại ngày cũ. */
     private fun expireProfile(name: String, yesterday: String) {
         val row = findNamed(name, 1)
-        if (row.text(Column.STATUS) == FaceProfilesPage.DISABLED) blocked(1, "hồ sơ của SF_TCFACE_EXPIRED_PROFILE_NAME đang bị khóa")
+        if (row.text(Column.STATUS) == FaceProfilesPage.DISABLED) blocked(1, "hồ sơ của $EXPIRED_PROFILE đang bị khóa")
         val from = dateOf(row.text(Column.VALID_FROM))
-        if (from != null && !from.isBefore(today)) blocked(1, "hồ sơ của SF_TCFACE_EXPIRED_PROFILE_NAME cần Access Valid From trước hôm nay hoặc để trống")
+        if (from != null && !from.isBefore(today)) blocked(1, "hồ sơ của $EXPIRED_PROFILE cần Access Valid From trước hôm nay hoặc để trống")
         openEdit(row, 1)
         keepProfile(generatedId(row, 1), mapOf(EditField.VALID_TO to profiles.editValue(EditField.VALID_TO)))
         if (row.text(Column.VALID_TO) == yesterday) return profiles.closeEdit()

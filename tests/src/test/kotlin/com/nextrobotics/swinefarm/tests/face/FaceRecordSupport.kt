@@ -43,6 +43,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
     /** Hồ sơ test có thể đã nằm trên web. */
     private val created = linkedSetOf<String>()
 
+    /** Đã có chữ của nút khóa nên khóa lại được hồ sơ ca tạo. */
+    private val canLock: Boolean get() = EnvConfig.optional(LOCK) != null
+
     /** Dữ liệu nhập ở form thủ công; rỗng hoặc null là để trống. */
     protected class Entry(
         val fullName: String, val role: String, val gate: String = "", val from: LocalDate? = null, val to: LocalDate? = null,
@@ -58,10 +61,16 @@ abstract class FaceRecordSupport : FacePassSupport() {
         onTeardown("báo hồ sơ FaceID test cần gỡ") {
             if (created.isNotEmpty()) {
                 log.warn("Nhờ dev gỡ hồ sơ FaceID test: {}", created.joinToString())
+                if (!canLock) log.warn("Thiếu {} nên chưa khóa: các hồ sơ này còn Active và mang khuôn mặt người test hoặc người trong ảnh, ca qua cổng sau có thể ghi nhầm tên", LOCK)
                 EnvConfig.optional(checkpointKey)?.let { requestAction("profiles-to-remove", created.toList()) }
             }
         }
-        if (people && EnvConfig.optional(LOCK) != null) lockCreated()
+        if (canLock) onTeardown("khóa hồ sơ test của ca $code") {
+            if (created.isNotEmpty()) LeftoverProfiles(code, { profileRows(0) }) { name ->
+                reopenProfiles()
+                if (findNamed(name, 0).text(Column.STATUS) != FaceProfilesPage.DISABLED) setLocked(name, locked = true, step = 0)
+            }.lockAll(created)
+        }
     }
 
     protected fun requireCapture() {
@@ -80,6 +89,11 @@ abstract class FaceRecordSupport : FacePassSupport() {
      */
     protected fun assertNotSaved(name: String, before: Int, step: Int) {
         assertFalse(face.waitUntil(REFUSED_WINDOW) { profileRows(step).size != before }, "Bước $step: web không được lưu hồ sơ")
+        notCreated(name)
+    }
+
+    /** API xác nhận không có hồ sơ [name], nên không cần gỡ. */
+    protected fun notCreated(name: String) {
         created -= name
     }
 
@@ -210,9 +224,7 @@ abstract class FaceRecordSupport : FacePassSupport() {
     }
 
     /** Hồ sơ trên API có trường chứa mã chạy của ca này, kể cả hồ sơ bị lưu thiếu Full Name. */
-    protected fun runProfiles(step: Int): List<JsonObject> = profileRows(step).filter { row ->
-        row.entrySet().any { (_, field) -> field.isJsonPrimitive && code in field.asString }
-    }
+    protected fun runProfiles(step: Int): List<JsonObject> = profileRows(step).filter { row -> row.texts().any { code in it } }
 
     protected fun register(entry: Entry, step: Int, role: Role = Role.SYSTEM_ADMIN) {
         fillForm(entry, step)
@@ -222,10 +234,15 @@ abstract class FaceRecordSupport : FacePassSupport() {
 
     // ── Danh sách, hộp sửa ────────────────────────────────────────────────────
 
-    /** Full Name của hồ sơ test có sẵn khai ở [key], dùng thay cho tạo mới để không thêm hồ sơ không xóa được. */
-    protected fun fixtureName(key: String = "SF_TCFACE_PROFILE_NAME"): String {
+    /**
+     * Full Name của hồ sơ test có sẵn khai ở [key], dùng thay cho tạo mới để không thêm hồ sơ không xóa được.
+     * Ca làm hồ sơ này không dùng lại được cho việc khác thì nêu ở [apartFrom] các khóa không được khai cùng hồ sơ.
+     */
+    protected fun fixtureName(key: String = PROFILE, apartFrom: List<String> = emptyList()): String {
         val name = requireConfig(key)
         if (!name.startsWith(FIXTURE_PREFIX)) blocked(1, "hồ sơ của $key cần là hồ sơ test, Full Name bắt đầu bằng \"$FIXTURE_PREFIX\"")
+        val shared = SavedProfiles.keysSharing(name, apartFrom)
+        if (shared.isNotEmpty()) blocked(1, "hồ sơ của $key cần khác hồ sơ của ${shared.joinToString()}")
         if (profileRows(1).count { it.holds(name) } != 1) blocked(1, "cần đúng một hồ sơ có Full Name khai ở $key")
         return name
     }
@@ -235,10 +252,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
 
     /** Gõ [text] vào ô tìm và chờ bảng còn đúng các hồ sơ tên [names], không xét thứ tự. */
     protected fun findNamed(text: String, names: List<String>, step: Int): List<Profile> {
-        profiles.search(text)
-        fun rows() = profiles.rows().sortedBy { it.text(Column.FULL_NAME) }
-        assertTrue(face.waitUntil { rows().map { it.text(Column.FULL_NAME) } == names.sorted() }, "Bước $step: tìm theo tên còn đúng ${names.size} hồ sơ (không in tên)")
-        return rows()
+        val found = profiles.searchExactly(text, names)
+        assertNotNull(found, "Bước $step: tìm theo tên còn đúng ${names.size} hồ sơ (không in tên)")
+        return found
     }
 
     protected fun findNamed(name: String, step: Int): Profile = findNamed(name, listOf(name), step).single()
@@ -264,7 +280,7 @@ abstract class FaceRecordSupport : FacePassSupport() {
 
     /** Tìm theo User ID khi Full Name có thể đã đổi. */
     private fun findById(userId: String, step: Int): Profile {
-        settleProfiles { profiles.search(userId) }
+        settleProfiles { profiles.searchFor(userId) }
         // Ô tìm so cả Full Name, Description nên bảng có thể còn dòng khác.
         val row = profiles.rows().singleOrNull { it.text(Column.USER_ID) == userId }
         assertNotNull(row, "Bước $step: có đúng một hồ sơ User ID $userId")
@@ -327,25 +343,36 @@ abstract class FaceRecordSupport : FacePassSupport() {
         }
         assertTrue(face.waitUntil(SAVE_LIMIT) { changed() }, "Bước $step: trạng thái đổi sang $wanted, hồ sơ còn trong bảng")
         // Tìm lại từ đầu để chắc trạng thái đã lưu, không phải chỉ đổi trên màn hình.
-        settleProfiles { profiles.search("") }
+        settleProfiles { profiles.searchFor("") }
         assertEquals(wanted, findNamed(name, step).text(Column.STATUS), "Bước $step: trạng thái khi tìm lại")
         assertSaved(name, mapOf(ProfileField.STATUS to wanted), step)
     }
 
-    /** Đăng ký đưa hồ sơ [name] về Active nếu ca dừng khi hồ sơ đang khóa. */
+    /** Đăng ký đưa hồ sơ [name] về Active nếu ca dừng khi hồ sơ đang khóa. Lệnh khóa gửi ngay trước lúc ca dừng có thể được lưu muộn nên theo dõi thêm. */
     protected fun keepActive(name: String) = onTeardown("hồ sơ của người test về Active") {
         reopenProfiles()
-        if (findNamed(name, 0).text(Column.STATUS) == FaceProfilesPage.DISABLED) setLocked(name, locked = false, step = 0)
+        val locked = findNamed(name, 0).text(Column.STATUS) == FaceProfilesPage.DISABLED ||
+            face.waitUntil(REFUSED_WINDOW) { savedJson(name, 0).holds(FaceProfilesPage.DISABLED, ignoreCase = true) }
+        if (locked) {
+            settleProfiles { profiles.searchFor("") }
+            setLocked(name, locked = false, step = 0)
+        }
         assertEquals(FaceProfilesPage.ACTIVE, findNamed(name, 0).text(Column.STATUS), "Trả lại: trạng thái hồ sơ của người test")
     }
 
-    /** Đăng ký khóa các hồ sơ ca này đã tạo bằng ảnh người test, để ca qua cổng sau không nhận người đó theo hồ sơ thừa. */
-    private fun lockCreated() = onTeardown("khóa hồ sơ test của ca $code") {
-        if (created.isEmpty()) return@onTeardown
-        reopenProfiles()
-        settleProfiles { profiles.search(code) }
-        profiles.rows().filter { it.text(Column.STATUS) == FaceProfilesPage.ACTIVE }.map { it.text(Column.FULL_NAME) }
-            .forEach { setLocked(it, locked = true, step = 0) }
+    /**
+     * Hồ sơ [name] sắp bị thay ảnh bằng mặt người A: khóa lại khi xong ca để người A không có hai hồ sơ Active ở cổng, và mở lại ở đầu lần chạy sau.
+     * Thiếu SF_TCFACE_EN_LOCK thì không khóa được, chỉ nhắc trong log.
+     */
+    protected fun useThenLock(name: String) {
+        if (!canLock) return onTeardown("nhắc khóa tay hồ sơ vừa thay ảnh") {
+            log.warn("Thiếu {} nên hồ sơ của {} còn Active và có thể mang khuôn mặt người A: khóa tay trước khi chạy ca qua cổng", LOCK, EDIT_PROFILE)
+        }
+        onTeardown("khóa hồ sơ của $EDIT_PROFILE") {
+            reopenProfiles()
+            if (findNamed(name, 0).text(Column.STATUS) != FaceProfilesPage.DISABLED) setLocked(name, locked = true, step = 0)
+        }
+        if (findNamed(name, 1).text(Column.STATUS) == FaceProfilesPage.DISABLED) setLocked(name, locked = false, step = 1)
     }
 
     /** Ô ngày của trình duyệt trả ISO, còn thao tác nhập dùng dd/mm/yyyy. */
@@ -423,6 +450,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
         val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
         const val EMPLOYEE = "Employee"
         const val CREATE_PROFILES = "SF_TCFACE_CREATE_PROFILES"
+        const val PROFILE = "SF_TCFACE_PROFILE_NAME"
+        const val EDIT_PROFILE = "SF_TCFACE_EDIT_PROFILE_NAME"
+        const val EXPIRED_PROFILE = "SF_TCFACE_EXPIRED_PROFILE_NAME"
         private const val IMAGE_DIR = "SF_TCFACE_IMAGE_DIR"
         private const val API_EDIT = "SF_TCFACE_API_EDIT"
         const val READY = "Ready"

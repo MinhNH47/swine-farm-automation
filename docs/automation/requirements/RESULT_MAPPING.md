@@ -46,6 +46,26 @@ TCFACE chưa chạy trên web nên chưa có kết quả nào để chuyển. B�
 
 28 ca khác đổi Steps, Data input hoặc Expected, xem [bàn giao](../handoff/TCFACE_TC2138.md).
 
+## Mã TCEDG đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCEDG_006, 007, 008, 010, 016, 017, 020, 021 trong bảng dưới là của các ca đã bỏ khỏi Testcases, chạy ngày 09/12/2026 ở `35198df`. Không gán cho các mã này ở bản hiện tại, vì 006, 007, 008, 010, 016, 017, 020 nay là kịch bản khác, còn 021 không còn trong sheet.
+
+| Mã hiện tại | Mã cũ | Kịch bản hiện tại | Kết quả đã có |
+|---|---|---|---|
+| TCEDG_006 | TCEDG_023 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_007 | TCEDG_024 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_008 | TCEDG_025 | Đổi mã, thêm bước MFA ở chuẩn bị | Chưa chạy |
+| TCEDG_016 | TCEDG_022 | Đổi mã, giữ kịch bản | Chưa chạy |
+| TCEDG_010 | — | Bốn nhóm quyền xem được Edge Devices, Operator không khởi động lại được | Ca mới |
+| TCEDG_017 | — | Dịch vụ AI gặp sự cố thì cảnh báo High và tự khởi động lại | Ca mới |
+| TCEDG_020 | — | GPU, ổ đĩa vượt ngưỡng thì cảnh báo High | Ca mới |
+
+TCEDG_009, 012, 015, 018 đổi Steps hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử. TCEDG_001–005, 011, 013, 014, 019 giữ kịch bản.
+
+## Mã TCROLE đổi ngày 25/12/2026
+
+TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

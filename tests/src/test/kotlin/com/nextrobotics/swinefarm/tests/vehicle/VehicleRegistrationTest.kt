@@ -96,7 +96,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         VALID_PLATES.forEach { plate ->
             registration.type(Field.PLATE, plate)
             registration.leave(Field.PLATE)
-            assertFalse(vehicle.waitUntil(ERROR_WINDOW) { registration.error(Field.PLATE) != null }, "Bước 6: $plate không báo lỗi định dạng")
+            assertFalse(vehicle.waitUntil(ERROR_WINDOW) { registration.hasError(Field.PLATE) }, "Bước 6: $plate không báo lỗi định dạng")
         }
         finishWithBlockers()
     }
@@ -212,7 +212,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         )
         batch.drop(SampleFiles.pdf(files, "vehicles.pdf"), "application/pdf")
         // Thông báo từ chối có thể nêu tên file, nên chỉ ô file nền xanh mới là đã nhận.
-        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileFrame("vehicles.pdf")?.background?.matches("#F0FDF4") == true }, "Bước 3: không nhận vehicles.pdf")
+        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileBackground("vehicles.pdf")?.matches("#F0FDF4") == true }, "Bước 3: không nhận vehicles.pdf")
         batch.attach(SampleFiles.xlsx(files, "vehicles.xlsx", listOf(VehicleBatchPage.COLUMNS)))
         assertTrue(batch.waitForFile("vehicles.xlsx"), "Bước 4: ô file hiện vehicles.xlsx")
         assertPaint(listOf("#F0FDF4", "#008236", "#05DF72"), batch.fileFrame("vehicles.xlsx"), "Bước 4: ô file")

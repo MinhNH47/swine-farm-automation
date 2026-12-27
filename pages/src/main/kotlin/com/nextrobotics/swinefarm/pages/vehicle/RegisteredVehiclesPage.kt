@@ -72,7 +72,7 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     fun actionCount(vehicle: Vehicle): Int = cell(vehicle, Column.ACTIONS).locator("button:visible, a:visible").count()
 
     fun count(): Count? {
-        val text = content().getByText(COUNT).filter(visible()).last().takeIf { it.isVisible }?.innerText() ?: return null
+        val text = textOf(content().getByText(COUNT).filter(visible()).last()) ?: return null
         val (shown, total) = COUNT_NUMBERS.find(text)?.destructured ?: return null
         return Count(shown.toInt(), total.toInt())
     }
@@ -98,6 +98,8 @@ class RegisteredVehiclesPage(tab: Page? = null) : RegisteredListPage(tab) {
     }
 
     fun editError(field: EditField): FieldError? = errorOf(editControl(field))
+
+    fun hasEditError(field: EditField): Boolean = hasError(editControl(field))
 
     fun editTextColor(text: String): CssColor.Rgba? =
         dialog().getByText(text, Locator.GetByTextOptions().setExact(true)).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }

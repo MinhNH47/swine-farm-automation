@@ -18,7 +18,7 @@ class VehicleLogPage(tab: Page? = null) : AccessLogPage(tab) {
     fun titleIconColor(): CssColor.Rgba? =
         header().locator("svg[class*='lucide-shield']").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
-    fun badgeText(): String? = badge().takeIf { it.isVisible }?.innerText()?.trim()
+    fun badgeText(): String? = textOf(badge())
 
     fun badgeCount(): Int? = badgeText()?.filter(Char::isDigit)?.toIntOrNull()
 

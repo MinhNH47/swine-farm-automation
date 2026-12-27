@@ -22,6 +22,8 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     fun action(action: Action): ControlState? = stateOf(actionButton(action))
 
+    fun canPress(action: Action): Boolean = isReady(actionButton(action))
+
     fun press(action: Action) = press(actionButton(action))
 
     // ── Tải lên ───────────────────────────────────────────────────────────────

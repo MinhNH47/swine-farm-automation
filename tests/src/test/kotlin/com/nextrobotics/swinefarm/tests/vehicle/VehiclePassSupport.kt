@@ -132,7 +132,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         val since = previous?.since ?: Instant.now().minus(CLOCK_SKEW)
         val known = previous?.known ?: if (plate == UNREAD_PLATE) recorded(area, step) else emptySet()
         fun requireFresh() {
-            if (!sameVehicle && previous == null && gate.plateShown()?.lines?.contains(plate) == true) blocked(step, "trang đang hiện lượt cũ của cùng xe, cần xe khác qua cổng trước")
+            if (!sameVehicle && previous == null && plate in gate.plateLines()) blocked(step, "trang đang hiện lượt cũ của cùng xe, cần xe khác qua cổng trước")
             live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi phát lượt, không phân biệt được lượt mới (${it.what})") }
         }
         if (gate.hasTitle(Panel.PLATE, Panel.PLATE.en) && !vehicle.waitUntil(OPEN_LIMIT, ::plateLoaded)) blocked(step, "khối biển số chưa tải xong")
@@ -149,7 +149,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         apiEvents(step).mapNotNull(EventResponseSpec::id).toSet() + logged(area, step, LOG_LIMIT).map { it.time.toString() }
 
     private fun plateLoaded(): Boolean =
-        gate.plateShown() != null || gate.unregisteredBlock() != null || VehicleGatePage.NO_RESULT in gate.panelLines(Panel.PLATE)
+        gate.plateLines().isNotEmpty() || gate.showsUnregistered() || VehicleGatePage.NO_RESULT in gate.panelLines(Panel.PLATE)
 
     /** Kiểm mọi điều kiện trong cùng một lần chờ. Tệp của dev đến quá 5 giây thì không đo được, ghi blocker thay vì Đạt. */
     private fun assertLive(pass: Pass, step: Int, checks: List<Live>) {
@@ -167,7 +167,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     private fun recentIs(area: Gate, pass: Pass, step: Int): Boolean {
         val time = entries(area, pass, step).singleOrNull()?.time ?: return false
-        val lines = gate.recentRows().firstOrNull()?.lines.orEmpty()
+        val lines = gate.recentLines().firstOrNull().orEmpty()
         return pass.plate in lines && lines.windowed(2).any { it == TimeText.vietnamLines(time) }
     }
 
@@ -268,7 +268,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Thẻ [kind] có đủ [times]; trạng thái theo chữ dev cung cấp, không đạt thì có chữ đỏ. */
     protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String) {
         val text = textOf(outcome, step)
-        vehicle.waitUntil { gate.step(kind)?.lines?.let { lines -> (text == null || text in lines) && times.all { time -> lines.any { time in it } } } == true }
+        vehicle.waitUntil { gate.stepLines(kind).let { lines -> lines.isNotEmpty() && (text == null || text in lines) && times.all { time -> lines.any { time in it } } } }
         val state = gate.step(kind)
         assertNotNull(state, "Bước $step: có thẻ ${kind.name}")
         assertAll(
@@ -282,7 +282,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     /** Thẻ [kind] có đúng 1 dòng kết quả cho cả xe. */
     protected fun assertSingleOutcome(kind: Step, step: Int) {
         val texts = outcomeTexts(step) ?: return
-        val results = gate.step(kind)?.lines.orEmpty().filter { it in texts }
+        val results = gate.stepLines(kind).filter { it in texts }
         assertEquals(1, results.size, "Bước $step: ${kind.name} có 1 kết quả chung, không tách theo mặt xe, đang là $results")
     }
 
@@ -315,11 +315,11 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     /** Khối biển số hiện [plate]. */
     protected fun plateShows(plate: String, step: Int) =
-        Live("Bước $step: License Plate Result hiện biển số của lượt") { gate.plateShown()?.lines?.contains(plate) == true }
+        Live("Bước $step: License Plate Result hiện biển số của lượt") { plate in gate.plateLines() }
 
     /** Thẻ [kind] ghi [time]. */
     protected fun stepShows(kind: Step, time: String, step: Int) =
-        Live("Bước $step: thẻ ${kind.name} ghi $time") { gate.step(kind)?.lines?.any { time in it } == true }
+        Live("Bước $step: thẻ ${kind.name} ghi $time") { gate.stepLines(kind).any { time in it } }
 
     /** Kiểm dòng đầu Recent results, sau khi [pass] đã xác nhận dòng đó là lượt vừa phát. */
     protected fun assertRecent(step: Int, colors: List<String>, vararg description: String) {

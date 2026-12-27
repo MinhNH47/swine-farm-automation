@@ -180,7 +180,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
     private fun shortenTimes(spot: AlarmSpot, area: Gate): Lane {
         assertTrue(gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước 1: khối thiết lập hiện")
         if (!showZone(area)) blocked(1, "chưa chọn được khu vực ở ${spot.title} để đặt thời gian, ô Zone khóa khi khu vực khác đang chạy pipeline")
-        if (!vehicle.waitUntil { area.codes.all { gate.camera(it)?.checked == true } }) blocked(1, "mọi camera của khu vực ở ${spot.title} cần được tick")
+        if (!vehicle.waitUntil { area.codes.all(gate::isTicked) }) blocked(1, "mọi camera của khu vực ở ${spot.title} cần được tick")
         val lane = Lane(spot, area, wholeMinutes(disinfectionSeconds(area, 1), 1), wholeMinutes(isolationSeconds(area, 1), 1))
         val default = isolationDefault()
         keepDisinfection(area, lane.disinfection)

@@ -255,7 +255,7 @@ class VehicleRecordTest : VehicleTestSupport() {
 
     private fun clearUpload(file: Path, step: Int) {
         batch.press(VehicleBatchPage.Action.CLEAR)
-        assertTrue(vehicle.waitUntil { batch.fileFrame(file.fileName.toString()) == null && !batch.hasPreview() }, "Bước $step: file và kết quả kiểm tra không còn")
+        assertTrue(vehicle.waitUntil { !batch.showsFile(file.fileName.toString()) && !batch.hasPreview() }, "Bước $step: file và kết quả kiểm tra không còn")
     }
 
     private fun readyPlates(): List<String> = batch.previewRows().filter { it.cells[STATUS] == READY }.map { it.cells[PLATE] }
@@ -315,7 +315,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         openEdit(row, 2)
         fleet.typeEdit(EditField.VALID_TO, WRONG_VALID_TO)
         fleet.saveEdit()
-        assertTrue(vehicle.waitUntil { fleet.editError(EditField.VALID_TO) != null }, "Bước 2: ô Valid to báo lỗi khi trước Valid from")
+        assertTrue(vehicle.waitUntil { fleet.hasEditError(EditField.VALID_TO) }, "Bước 2: ô Valid to báo lỗi khi trước Valid from")
         assertAll(
             { assertTrue(dialog.isOpen(), "Bước 2: hộp còn mở") },
             { assertEquals(original.validTo, VehicleWhitelistSpec.find(whitelist(2), plate)?.validTo, "Bước 2: không lưu") },
@@ -425,7 +425,7 @@ class VehicleRecordTest : VehicleTestSupport() {
         finishWithBlockers()
     }
 
-    private fun canValidate(): Boolean = batch.action(VehicleBatchPage.Action.VALIDATE)?.enabled == true
+    private fun canValidate(): Boolean = batch.canPress(VehicleBatchPage.Action.VALIDATE)
 
     /** Web có thể báo ngay khi chọn tệp hoặc sau khi bấm Validate File. */
     private fun assertOverRows(texts: List<String>?) {

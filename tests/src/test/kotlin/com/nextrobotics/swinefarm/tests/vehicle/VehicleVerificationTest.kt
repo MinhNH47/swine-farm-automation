@@ -184,7 +184,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertEquals("1 of 4 selected", gate.cameraField()?.text, "Bước 4: ô Camera")
         assertDevText("SF_TCVEH_EN_SELECT_ALL", listOfNotNull(gate.selectAllText()), 5, "chữ link chọn tất cả")
         gate.selectAll()
-        assertTrue(vehicle.waitUntil { area.codes.all { gate.camera(it)?.checked == true } }, "Bước 5: cả 4 camera được tick")
+        assertTrue(vehicle.waitUntil { area.codes.all(gate::isTicked) }, "Bước 5: cả 4 camera được tick")
         assertEquals("4 of 4 selected", gate.cameraField()?.text, "Bước 5: ô Camera")
         val api = assertOk(api { areaCameras(area.zone) }, 6, "API camera của khu vực")
         assertEquals(area.codes.toSet(), CameraListSpec.cameras(api).map { it.identity }.toSet(), "Bước 6: API khớp 4 camera")
@@ -243,8 +243,8 @@ class VehicleVerificationTest : VehicleTestSupport() {
         )
         chooseZone(area, 3)
         tickOnly(area, first)
-        assertTrue(vehicle.waitUntil { gate.tile(first)?.zoneStroke != null }, "Bước 4: ô video của $first có vùng phương tiện")
-        val tile = gate.tile(first)
+        assertTrue(vehicle.waitUntil { gate.showsZone(first, area.codes) }, "Bước 4: ô video của $first có vùng phương tiện")
+        val tile = gate.tile(first, area.codes)
         assertNotNull(tile, "Bước 4: có ô video của $first")
         assertAll(
             { assertEquals("$first — ${area.zone}", gate.liveHeader(), "Bước 4: góc phải đầu khối") },
@@ -259,9 +259,9 @@ class VehicleVerificationTest : VehicleTestSupport() {
             { assertTrue(tile.lines.last().matches(CLOCK_TEXT), "Bước 4: giờ hh:mm:ss bên phải thanh dưới") },
         )
         gate.setCamera(second, true)
-        assertTrue(vehicle.waitUntil { gate.tile(second) != null }, "Bước 5: có ô video của $second")
+        assertTrue(vehicle.waitUntil { gate.showsTile(second, area.codes) }, "Bước 5: có ô video của $second")
         assertAll(
-            { assertTrue(leftOf(gate.tile(first)?.box, gate.tile(second)?.box), "Bước 5: 2 ô video cạnh nhau") },
+            { assertTrue(leftOf(gate.tile(first, area.codes)?.box, gate.tile(second, area.codes)?.box), "Bước 5: 2 ô video cạnh nhau") },
             { assertTrue(first in gate.liveHeader() && second in gate.liveHeader(), "Bước 5: đầu khối liệt kê mã 2 camera") },
         )
     }
@@ -307,11 +307,11 @@ class VehicleVerificationTest : VehicleTestSupport() {
         var expected = entries()
         if (expected.any { it.time == null || it.plate == null }) blocked(4, "chưa nhận ra biển số hoặc giờ trong response nhật ký")
         fun rowsMatch(): Boolean {
-            val rows = gate.recentRows()
+            val rows = gate.recentLines()
             expected = entries()
-            return rows.size == expected.size && rows.zip(expected).all { (row, entry) ->
+            return rows.size == expected.size && rows.zip(expected).all { (lines, entry) ->
                 val time = entry.time
-                entry.plate in row.lines && time != null && row.lines.windowed(2).any { it == TimeText.vietnamLines(time) }
+                entry.plate in lines && time != null && lines.windowed(2).any { it == TimeText.vietnamLines(time) }
             }
         }
         assertTrue(vehicle.waitUntil { rowsMatch() }, "Bước 3, 4: 5 dòng mới nhất ở trên, có biển số, ngày trên giờ dưới, khớp API")
@@ -391,7 +391,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         TRIANGLE.last().let { (x, y) -> zoneDialog.addPoint(x, y) }
         assertTrue(vehicle.waitUntil { zoneDialog.vertexCount() == 3 }, "Bước 4: có đỉnh thứ 3")
         zoneDialog.closeShapeAt(0)
-        assertTrue(vehicle.waitUntil { zoneDialog.shapes().size == 1 }, "Bước 4: vùng khép")
+        assertTrue(vehicle.waitUntil { zoneDialog.shapeCount() == 1 }, "Bước 4: vùng khép")
         val shape = zoneDialog.shapes().single()
         assertAll(
             { assertColor("#3B82F6", shape.stroke, "Bước 4: viền vùng phương tiện") },
@@ -419,12 +419,12 @@ class VehicleVerificationTest : VehicleTestSupport() {
         zoneDialog.closeShapeAt(2)
         // Vùng phương tiện chỉ còn 2 đỉnh nên web có thể không vẽ: tìm vùng khử trùng theo màu viền, không theo số hình.
         fun spray() = zoneDialog.shapes().firstOrNull { it.stroke.matches(SPRAY_COLOR) }
-        assertTrue(vehicle.waitUntil { spray() != null }, "Bước 6: vùng khử trùng khép, viền $SPRAY_COLOR")
+        assertTrue(vehicle.waitUntil { zoneDialog.shapeStrokes().any { it.matches(SPRAY_COLOR) } }, "Bước 6: vùng khử trùng khép, viền $SPRAY_COLOR")
         assertColor("#009966", spray()?.labelBackground, "Bước 6: nền nhãn vùng khử trùng")
-        val listed = zoneDialog.zoneRows().size
+        val listed = zoneDialog.zoneCount()
         assertEquals(2, listed, "Bước 7: danh sách có 2 vùng trước khi xóa")
         zoneDialog.deleteZone(1)
-        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == listed - 1 }, "Bước 7: vùng khử trùng bị xóa khỏi danh sách")
+        assertTrue(vehicle.waitUntil { zoneDialog.zoneCount() == listed - 1 }, "Bước 7: vùng khử trùng bị xóa khỏi danh sách")
         val writes = writesDuring { zoneDialog.cancel() }
         assertAll(
             { assertFalse(dialog.isOpen(), "Bước 8: hộp đóng") },
@@ -435,7 +435,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
         assertTrue(dialog.waitForOpen(), "Bước 8: mở lại hộp để thử nút X")
         zoneDialog.chooseType(Type.VEHICLE)
         zoneDialog.draw(TRIANGLE)
-        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == 1 }, "Bước 8: vẽ lại 1 vùng trước khi bấm X")
+        assertTrue(vehicle.waitUntil { zoneDialog.zoneCount() == 1 }, "Bước 8: vẽ lại 1 vùng trước khi bấm X")
         val writesOfX = writesDuring { zoneDialog.closeByX() }
         assertAll(
             { assertFalse(dialog.isOpen(), "Bước 8: X đóng hộp") },
@@ -471,7 +471,7 @@ class VehicleVerificationTest : VehicleTestSupport() {
             { Panel.entries.forEach { assertTrue(gate.hasTitle(it, it.vi), "Bước 4: tiêu đề ${it.vi}") } },
             { assertTrue(gate.hasZoneLabel("Khu vực quan sát"), "Bước 4: nhãn Khu vực quan sát") },
             { assertTrue(vehicle.waitUntil { "TRỰC TIẾP" in gate.panelLines(Panel.LIVE) }, "Bước 4: nhãn TRỰC TIẾP") },
-            { STEPS_VI.forEach { (step, name) -> assertTrue(gate.step(step)?.lines?.any { name in it } == true, "Bước 4: bước $name") } },
+            { STEPS_VI.forEach { (step, name) -> assertTrue(gate.stepLines(step).any { name in it }, "Bước 4: bước $name") } },
             { assertEquals(emptyList<String>(), gate.clippedTexts(), "Bước 4: chữ không tràn khỏi khối") },
         )
         if (gate.plateShown() == null) block("Bước 4 cần một lượt xe trong phiên để thấy Vehicle Type, Driver, Vendor / Company, View Details")

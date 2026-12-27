@@ -84,7 +84,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             { assertEquals(original.toString(), block.value, "Bước 2: ô số") },
             { assertNotNull(block.useDefault, "Bước 2: nút dùng mặc định") },
             { assertTrue(block.save?.enabled == false && block.save?.dimmed == true, "Bước 2: nút lưu mờ, không bấm được") },
-            { assertTrue(isApplied(block, original.toString()), "Bước 2: dòng đang áp dụng ghi $original phút") },
+            { assertTrue(isApplied(block.lines, original.toString()), "Bước 2: dòng đang áp dụng ghi $original phút") },
             { assertDevShown("SF_TCVEH_EN_ISOLATION_TEXTS", 2, "nhãn, đơn vị phút và 2 nút") },
         )
         keepDuration(area, Duration.ISOLATION, original, default)
@@ -102,7 +102,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
             if (!error.native) errors += error.text
             assertAll(
                 { assertEquals(emptyList<String>(), writes, "Bước 5: \"$value\" không gửi request lưu") },
-                { assertTrue(isApplied(state, ISOLATION_MINUTES.toString()), "Bước 5: vẫn đang áp dụng 45 phút sau \"$value\"") },
+                { assertTrue(isApplied(state.lines, ISOLATION_MINUTES.toString()), "Bước 5: vẫn đang áp dụng 45 phút sau \"$value\"") },
             )
         }
         if (errors.isNotEmpty()) assertDevText("SF_TCVEH_EN_ISOLATION_ERRORS", errors.distinct(), 5, "chữ lỗi tại ô")
@@ -134,19 +134,19 @@ class VehiclePipelineTest : VehicleTestSupport() {
         tickOnly(area, undrawn)
         issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(undrawn, true, 1), "Bước 1: pipeline của $undrawn chạy dù chưa vẽ vùng")
-        assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 1: khung xanh hiện")
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(undrawn) }, "Bước 2: ô video của $undrawn có hình")
-        assertEquals(false, gate.tile(undrawn)?.zoneDashed, "Bước 2: ô video không có vùng viền đứt")
+        assertTrue(vehicle.waitUntil { gate.showsRunning() }, "Bước 1: khung xanh hiện")
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(undrawn, area.codes) }, "Bước 2: ô video của $undrawn có hình")
+        assertEquals(false, gate.tile(undrawn, area.codes)?.zoneDashed, "Bước 2: ô video không có vùng viền đứt")
         assertFullFrame(undrawn, 2)
         gate.pressStopZone()
         assertTrue(waitRunning(undrawn, false, 3), "Bước 3: pipeline dừng")
 
         assertTrue(vehicle.waitUntil { gate.zoneCanBeChanged() }, "Bước 3: khối thiết lập mở khóa")
         tickOnly(area, first)
-        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 3: nút bật pipeline bấm được")
+        assertTrue(vehicle.waitUntil { gate.canStart() }, "Bước 3: nút bật pipeline bấm được")
         issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(first, true, 4), "Bước 4: pipeline chạy trong thời gian khởi động tối đa")
-        assertTrue(vehicle.waitUntil { gate.runningFrame() != null }, "Bước 5: có khung xanh")
+        assertTrue(vehicle.waitUntil { gate.showsRunning() }, "Bước 5: có khung xanh")
         val frame = gate.runningFrame()
         val stop = gate.stopZone()
         assertNotNull(frame, "Bước 5: có khung xanh")
@@ -173,7 +173,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertTrue(isRunning(first, 8), "Bước 8: API ghi $first đang chạy")
         gate.pressStopZone()
         assertTrue(waitRunning(first, false, 9), "Bước 9: pipeline dừng")
-        assertTrue(vehicle.waitUntil { gate.runningFrame() == null && gate.zoneCanBeChanged() }, "Bước 9: khung xanh mất, Zone chọn lại được")
+        assertTrue(vehicle.waitUntil { !gate.showsRunning() && gate.zoneCanBeChanged() }, "Bước 9: khung xanh mất, Zone chọn lại được")
         finishWithBlockers()
     }
 
@@ -190,7 +190,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         lines.any { line -> Regex("""\b$count\b""").containsMatchIn(area.codes.fold(line) { text, code -> text.replace(code, "") }) }
 
     private fun assertStillRunning(area: Gate, camera: String, after: String) {
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 7: $camera vẫn chạy sau $after")
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.showsRunning(camera) }, "Bước 7: $camera vẫn chạy sau $after")
         assertAll(
             { assertEquals(area.zone, gate.selectedZone(), "Bước 7: khu vực sau $after") },
             { assertEquals(true, gate.stopZone()?.enabled, "Bước 7: nút tắt bấm được sau $after") },
@@ -212,7 +212,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         keepStopped(area)
         issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(first, true, 2) && waitRunning(second, true, 2), "Bước 2: cả 2 camera chạy")
-        assertTrue(vehicle.waitUntil { gate.runningFrame()?.lines?.any { first in it && second in it } == true }, "Bước 3: khung xanh ghi mã 2 camera")
+        assertTrue(vehicle.waitUntil { gate.showsRunning(first, second) }, "Bước 3: khung xanh ghi mã 2 camera")
         assertAll(
             { assertTrue(showsCount(gate.runningFrame()?.lines.orEmpty(), area, 2), "Bước 3: khung xanh ghi 2 camera") },
             { assertTrue(gate.hasPerCameraSection(), "Bước 3: có mục Per camera") },
@@ -232,7 +232,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         gate.pressPerCamera(second)
         assertTrue(waitRunning(second, false, 4), "Bước 4: $second dừng")
         assertAll(
-            { assertTrue(vehicle.waitUntil { gate.perCamera(second)?.running == false }, "Bước 4: $second vẫn trong danh sách, không chạy") },
+            { assertTrue(vehicle.waitUntil { gate.listsStopped(second) }, "Bước 4: $second vẫn trong danh sách, không chạy") },
             { assertTrue(waitRunning(first, true, 4), "Bước 4: $first vẫn chạy") },
         )
         assertButton(gate.perCameraButton(second)?.text, "Start pipeline for this camera", 5)
@@ -240,10 +240,10 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertTrue(waitRunning(second, true, 5), "Bước 5: $second chạy lại")
         issueStart { gate.pressCamera(third) }
         assertTrue(waitRunning(third, true, 6), "Bước 6: $third được thêm vào pipeline")
-        assertTrue(vehicle.waitUntil { gate.stopZone()?.text == "Stop pipeline for zone (3)" }, "Bước 6: nút tắt ghi 3 camera")
+        assertTrue(vehicle.waitUntil { gate.stopText() == "Stop pipeline for zone (3)" }, "Bước 6: nút tắt ghi 3 camera")
         gate.pressCamera(third)
         assertTrue(waitRunning(third, false, 7), "Bước 7: $third bị gỡ khỏi pipeline")
-        assertTrue(vehicle.waitUntil { gate.stopZone()?.text == "Stop pipeline for zone (2)" }, "Bước 8: nút tắt ghi 2 camera")
+        assertTrue(vehicle.waitUntil { gate.stopText() == "Stop pipeline for zone (2)" }, "Bước 8: nút tắt ghi 2 camera")
         gate.pressStopZone()
         area.codes.forEach { assertTrue(waitRunning(it, false, 8), "Bước 8: $it dừng") }
         finishWithBlockers()
@@ -265,36 +265,36 @@ class VehiclePipelineTest : VehicleTestSupport() {
         keepZones(camera)
         openZones(camera, 1)
         zoneDialog.deleteAllZones()
-        assertEquals(0, zoneDialog.zoneRows().size, "Bước 1: không còn vùng")
+        assertEquals(0, zoneDialog.zoneCount(), "Bước 1: không còn vùng")
 
         zoneDialog.chooseType(Type.VEHICLE)
         zoneDialog.draw(VEHICLE_SHAPE)
-        assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == 1 }, "Bước 2: vẽ được vùng phương tiện")
+        assertTrue(vehicle.waitUntil { zoneDialog.zoneCount() == 1 }, "Bước 2: vẽ được vùng phương tiện")
         val vertices = zoneDialog.vertexCount()
         zoneDialog.chooseType(Type.VEHICLE)
         zoneDialog.addPoint(FREE_POINT.first, FREE_POINT.second)
-        assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > vertices || zoneDialog.zoneRows().size > 1 }, "Bước 2: không thêm được vùng phương tiện thứ 2")
+        assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > vertices || zoneDialog.zoneCount() > 1 }, "Bước 2: không thêm được vùng phương tiện thứ 2")
 
         ALGORITHM_SHAPES.forEachIndexed { index, shape ->
             zoneDialog.chooseType(algorithmType(index))
             if (index > 0) zoneDialog.addAlgorithmZone()
             zoneDialog.draw(shape)
-            assertTrue(vehicle.waitUntil { zoneDialog.zoneRows().size == index + 2 }, "Bước 3: vẽ được vùng thuật toán ${index + 1}")
+            assertTrue(vehicle.waitUntil { zoneDialog.zoneCount() == index + 2 }, "Bước 3: vẽ được vùng thuật toán ${index + 1}")
         }
         val full = zoneDialog.vertexCount()
         zoneDialog.chooseType(Type.WASH)
         zoneDialog.addAlgorithmZone()
         zoneDialog.addPoint(FREE_POINT.first, FREE_POINT.second)
-        assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > full || zoneDialog.zoneRows().size > MAX_ZONES }, "Bước 3: không thêm được vùng thuật toán thứ 9")
+        assertFalse(vehicle.waitUntil(REJECT_WINDOW) { zoneDialog.vertexCount() > full || zoneDialog.zoneCount() > MAX_ZONES }, "Bước 3: không thêm được vùng thuật toán thứ 9")
 
         zoneDialog.typeZoneName(1, "A".repeat(61))
         assertTrue(zoneDialog.zoneName(1).length <= 60 || zoneDialog.zoneNameError(1) != null, "Bước 4: tên quá 60 ký tự bị chặn hoặc báo lỗi")
         zoneDialog.typeZoneName(1, SHORT_NAME)
         saveZones(5)
 
-        assertTrue(vehicle.waitUntil { gate.camera(camera)?.lines.orEmpty().any { Regex("""· 9 zones?$""").containsMatchIn(it) && camera in it } }, "Bước 6: dòng $camera ghi 9 zone")
+        assertTrue(vehicle.waitUntil { gate.cameraLines(camera).any { Regex("""· 9 zones?$""").containsMatchIn(it) && camera in it } }, "Bước 6: dòng $camera ghi 9 zone")
         tickOnly(area, camera)
-        assertTrue(vehicle.waitUntil { gate.tile(camera)?.zoneDashed == true }, "Bước 6: vùng phương tiện viền đứt trên ô video")
+        assertTrue(vehicle.waitUntil { gate.showsDashedZone(camera, area.codes) }, "Bước 6: vùng phương tiện viền đứt trên ô video")
         val saved = zonesOf(camera, 7)
         assertAll(
             { assertEquals(1, saved.count { it.type == ZoneType.VEHICLE }, "Bước 7: số vùng phương tiện") },
@@ -378,7 +378,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         boxes(1)
         chooseZone(area, 2)
         tickOnly(area, camera)
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(camera) }, "Bước 2: ô video phát")
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { gate.isPlaying(camera, area.codes) }, "Bước 2: ô video phát")
         assertPageSettled(vehicle, 3)
         // Save vốn mờ khi giá trị chưa đổi, nên đổi số trước nếu ô cho nhập.
         val editable = gate.duration(Duration.DISINFECTION)?.editable == true
@@ -512,12 +512,12 @@ class VehiclePipelineTest : VehicleTestSupport() {
         chooseZone(area)
         tickOnly(area, camera)
         assertEquals(true, gate.camera(camera)?.checked, "Bước 1: $camera được tick")
-        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 1: nút bật pipeline bấm được")
+        assertTrue(vehicle.waitUntil { gate.canStart() }, "Bước 1: nút bật pipeline bấm được")
         assertButton(gate.startZone()?.text, START_ONE, 1)
 
         val management = loginPage.newTab().onSameTab(::CameraManagementPage)
         management.navigate(CameraManagementPage.PATH)
-        assertTrue(management.waitUntil(OPEN_LIMIT) { management.rowStatus(camera)?.label == ONLINE }, "Bước 2: Camera Management ghi $camera $ONLINE")
+        assertTrue(management.waitUntil(OPEN_LIMIT) { management.statusText(camera) == ONLINE }, "Bước 2: Camera Management ghi $camera $ONLINE")
         keepStopped(area)
         var connected = false
         fun reconnect(step: Int, label: String) {
@@ -531,7 +531,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertStatus(management, camera, OFFLINE, cut, CAMERA_OFFLINE_LIMIT, 2)
 
         assertStartStopped(gate, 3, { press -> issueStart(press) }) { assertDevShown("SF_TCVEH_EN_CAMERA_LOST", 3, "báo camera mất kết nối") }
-        assertFalse(vehicle.waitUntil(startRemaining()) { gate.runningFrame() != null }, "Bước 3: không có khung xanh đang chạy")
+        assertFalse(vehicle.waitUntil(startRemaining()) { gate.showsRunning() }, "Bước 3: không có khung xanh đang chạy")
         assertStartRefused(area, camera)
         assertFalse(isRunning(camera, 5), "Bước 5: API ghi $camera không chạy")
 
@@ -539,12 +539,12 @@ class VehiclePipelineTest : VehicleTestSupport() {
         vehicle.reload()
         chooseZone(area, 7)
         tickOnly(area, camera)
-        assertTrue(vehicle.waitUntil { gate.startZone()?.enabled == true }, "Bước 7: nút bật pipeline bấm được")
+        assertTrue(vehicle.waitUntil { gate.canStart() }, "Bước 7: nút bật pipeline bấm được")
         assertButton(gate.startZone()?.text, START_ONE, 7)
         issueStart { gate.pressStartZone() }
         assertTrue(waitRunning(camera, true, 7), "Bước 7: pipeline chạy")
-        assertTrue(vehicle.waitUntil { gate.runningFrame()?.lines?.any { camera in it } == true }, "Bước 7: khung xanh ghi mã $camera")
-        assertTrue(vehicle.waitUntil { gate.stopZone()?.enabled == true }, "Bước 8: nút tắt pipeline bấm được")
+        assertTrue(vehicle.waitUntil { gate.showsRunning(camera) }, "Bước 7: khung xanh ghi mã $camera")
+        assertTrue(vehicle.waitUntil { gate.canStop() }, "Bước 8: nút tắt pipeline bấm được")
         assertButton(gate.stopZone()?.text, "Stop pipeline for zone (1)", 8)
         gate.pressStopZone()
         assertTrue(waitRunning(camera, false, 8), "Bước 8: pipeline dừng")
@@ -556,7 +556,7 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val seconds = limit.seconds
         val left = Elapsed.between(Instant.now(), since.plus(limit)).toMillis()
         if (left <= 0) block("Bước $step chưa đo được mức $seconds giây: tệp confirmed đến muộn")
-        assertTrue(view.waitUntil(left.coerceAtLeast(1_000)) { view.rowStatus(camera)?.label == status }, "Bước $step: $camera chuyển $status trong tối đa $seconds giây")
+        assertTrue(view.waitUntil(left.coerceAtLeast(1_000)) { view.statusText(camera) == status }, "Bước $step: $camera chuyển $status trong tối đa $seconds giây")
     }
 
     /** Mã và chữ báo lý do do dev cung cấp; mọi mã ngoài 4xx là lỗi dù chưa có cấu hình. */

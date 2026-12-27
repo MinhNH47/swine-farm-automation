@@ -25,7 +25,7 @@ class VehicleEventPage(tab: Page? = null) : PanelPage(tab) {
 
     /** [text] còn trên trang dạng chữ hoặc trong ô nhập. */
     fun keeps(text: String): Boolean = text in shownText() ||
-        page.locator("input:visible, textarea:visible").all().any { it.inputValue() == text }
+        page.locator("input:visible, textarea:visible").evaluateAll("(es, text) => es.some(e => e.value === text)", text) == true
 
     private fun field(label: String): Locator = fieldControl(page.locator("body"), label(label))
 

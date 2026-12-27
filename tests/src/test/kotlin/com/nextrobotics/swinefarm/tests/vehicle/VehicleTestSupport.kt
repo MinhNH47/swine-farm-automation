@@ -19,7 +19,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleBatchPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
@@ -175,10 +174,10 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         ?: blocked(1, "SF_TCVEH_ISOLATION_DEFAULT_MINUTES cần là số phút")
 
     /** Dòng đang áp dụng nằm ngoài ô nhập nên không lẫn với số vừa gõ. */
-    protected fun isApplied(block: DurationBlock, value: String): Boolean = block.lines.any { Regex("""(^|\D)${Regex.escape(value)}(\D|$)""").containsMatchIn(it) }
+    protected fun isApplied(lines: List<String>, value: String): Boolean = lines.any { Regex("""(^|\D)${Regex.escape(value)}(\D|$)""").containsMatchIn(it) }
 
     protected fun waitApplied(kind: Duration, value: String, view: VehicleGatePage = gate): Boolean =
-        view.waitUntil { view.duration(kind)?.let { isApplied(it, value) } == true }
+        view.waitUntil { isApplied(view.durationLines(kind), value) }
 
     /** Lưu 2 thời gian (phút) của [area] ở [view], rồi kiểm dòng đang áp dụng và số giây trên API. Giá trị đang đúng sẵn thì nút lưu mờ nên không bấm. */
     protected fun saveTimes(area: Gate, step: Int, disinfection: Int, isolation: Int, view: VehicleGatePage = gate) {
@@ -312,11 +311,11 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         fun restored(): Boolean? = appliedSeconds(area, kind)?.let { it == original * 60 }
         if (stays(::restored)) return@onTeardown
         reopenGate(area)
-        assertTrue(vehicle.waitUntil { gate.duration(kind)?.value?.isNotEmpty() == true }, "Trả lại: ô ${kind.name} có giá trị")
+        assertTrue(vehicle.waitUntil { gate.hasDurationValue(kind) }, "Trả lại: ô ${kind.name} có giá trị")
         // Trang vừa mở đang ghi đúng giá trị cũ thì nút lưu mờ, không bấm được.
         val kept = restored() ?: (gate.duration(kind)?.value == original.toString())
         if (!kept && original == default) {
-            assertTrue(vehicle.waitUntil { gate.duration(kind)?.useDefault?.enabled == true }, "Trả lại: nút mặc định của ${kind.name} bấm được")
+            assertTrue(vehicle.waitUntil { gate.canUseDefault(kind) }, "Trả lại: nút mặc định của ${kind.name} bấm được")
             gate.pressDefaultDuration(kind)
         } else if (!kept) {
             saveDuration(gate, kind, original, "Trả lại")
@@ -327,7 +326,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
     /** Nhập [minutes] rồi bấm lưu ở khối [kind] của [view]. */
     protected fun saveDuration(view: VehicleGatePage, kind: Duration, minutes: Int, step: String) {
         view.typeDuration(kind, minutes.toString())
-        assertTrue(view.waitUntil { view.duration(kind)?.save?.enabled == true }, "$step: nút lưu của ${kind.name} bấm được")
+        assertTrue(view.waitUntil { view.canSaveDuration(kind) }, "$step: nút lưu của ${kind.name} bấm được")
         view.pressSaveDuration(kind)
     }
 
@@ -340,7 +339,7 @@ abstract class VehicleTestSupport : AccessTestSupport() {
         fun done() = stopped(gate)
         if (!stays(::done, startRemaining())) {
             reopenGate(gate)
-            assertTrue(vehicle.waitUntil(startLimit()) { done() == true || this.gate.stopZone()?.enabled == true }, "Trả lại: nút tắt pipeline bấm được")
+            assertTrue(vehicle.waitUntil(startLimit()) { done() == true || this.gate.canStop() }, "Trả lại: nút tắt pipeline bấm được")
             if (done() != true) this.gate.pressStopZone()
             assertTrue(vehicle.waitUntil(startLimit()) { done() == true }, "Trả lại: pipeline dừng")
             assertTrue(stays(::done, startRemaining()), "Trả lại: pipeline tự chạy lại sau khi tắt hoặc chưa đọc được trạng thái")

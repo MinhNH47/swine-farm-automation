@@ -251,14 +251,14 @@ class VehiclePassTest : VehiclePassSupport() {
         val plate = newPlates("72B-1").single()
         val before = openFlow(area)
         val unknown = pass(area, plate, 2, "pass-1", "Biển chưa đăng ký, không phun. Xác nhận lúc phiên đóng",
-            Live("Bước 4: khối biển số chưa đăng ký hiện") { gate.unregisteredBlock() != null }, boxesUp(before, 5, Box.DENIED), recentStep = 5)
+            Live("Bước 4: khối biển số chưa đăng ký hiện") { gate.showsUnregistered() }, boxesUp(before, 5, Box.DENIED), recentStep = 5)
         assertBoxesKept(before, 5, Box.UNKNOWN)
         val block = gate.unregisteredBlock()
         val button = gate.unregisteredButton()
         assertNotNull(block, "Bước 4: có khối biển số chưa đăng ký")
         assertNotNull(button, "Bước 4: có nút đến tab đăng ký")
         assertAll(
-            { assertTrue(gate.plateShown()?.lines?.contains(plate) == true, "Bước 3: biển số") },
+            { assertTrue(plate in gate.plateLines(), "Bước 3: biển số") },
             { assertFalse(gate.plateField("Vehicle Type").isNullOrEmpty(), "Bước 3: Vehicle Type") },
             { assertEquals(listOf(DASH, DASH), PLATE_FIELDS.drop(1).map(gate::plateField), "Bước 3: Driver, Vendor") },
             { assertNotNull(gate.plateTag("Not Scheduled"), "Bước 3: nhãn Not Scheduled") },
@@ -377,7 +377,7 @@ class VehiclePassTest : VehiclePassSupport() {
         val area = flowGate()
         val plate = flowPlate()
         openFlow(area)
-        if (area.codes.any { gate.camera(it)?.checked != true }) blocked(1, "cả 4 camera của khu vực cần được tick")
+        if (!area.codes.all(gate::isTicked)) blocked(1, "cả 4 camera của khu vực cần được tick")
         openLog()
         val badge = accessLog.badgeCount()
         assertNotNull(badge, "Bước 1: badge có số")

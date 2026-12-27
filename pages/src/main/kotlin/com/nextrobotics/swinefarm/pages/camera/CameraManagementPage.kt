@@ -111,6 +111,10 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
         .filter { it.evaluate("e => getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth) > 0") == true }
         .map(::badge)
 
+    /** Chữ trạng thái của camera [id], đọc bằng một lệnh nên dùng được trong lúc chờ; null khi chưa có. */
+    fun statusText(id: String): String? =
+        cell(cameraRow(id), Column.STATUS).locator("span:visible").first().allInnerTexts().firstOrNull()?.trim()
+
     fun rowStatus(id: String): RowStatus? {
         val cell = cell(cameraRow(id), Column.STATUS)
         val label = cell.locator("span").first()

@@ -16,7 +16,7 @@ private const val DIM_WATCH = 3_000L
  */
 internal fun assertStartStopped(gate: VehicleGatePage, step: Int, press: (() -> Unit) -> Unit, assertReason: () -> Unit) {
     assertNotNull(gate.startZone(), "Bước $step: có nút bật pipeline")
-    val usable = gate.waitUntil(DIM_WATCH) { gate.startZone()?.enabled == true }
+    val usable = gate.waitUntil(DIM_WATCH) { gate.canStart() }
     press { gate.pressStartZone() }
     if (usable) assertReason()
 }

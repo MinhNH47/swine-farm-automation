@@ -81,6 +81,8 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     fun error(field: Field): FieldError? = errorOf(control(field))
 
+    fun hasError(field: Field): Boolean = hasError(control(field))
+
     /** Ô ngày kiểu trình duyệt hiện ngày theo ngôn ngữ của máy, không theo `dd/mm/yyyy`. */
     fun usesBrowserDate(field: Field): Boolean = control(field).getAttribute("type") == "date"
 
@@ -105,10 +107,8 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     /** Kích thước ảnh đang xem trước; null khi chưa có ảnh. */
     fun previewSize(): Pair<Int, Int>? {
-        val image = photo().locator("img").first()
-        if (!image.isVisible) return null
-        val size = image.evaluate("e => [e.naturalWidth, e.naturalHeight]") as List<*>
-        return (size[0] as Number).toInt() to (size[1] as Number).toInt()
+        val sizes = photo().locator("img:visible").first().evaluateAll("es => es.map(e => [e.naturalWidth, e.naturalHeight])") as List<*>
+        return (sizes.firstOrNull() as List<*>?)?.let { (width, height) -> (width as Number).toInt() to (height as Number).toInt() }
     }
 
     fun adviceBackground(): CssColor.Rgba? = advice().takeIf { it.isVisible }?.let { colorOf(it, "background-color") }

@@ -122,7 +122,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
         val row = rowOf(first, camera, 2)
         val userColumn = userColumn()
         assertNotNull(userColumn, "Bước 2: bảng có một cột mã người dùng")
-        assertEquals(oldName, row.text(FaceLogPage.PERSON), "Bước 2: PERSON của lượt")
+        assertSame(oldName, row.text(FaceLogPage.PERSON), "Bước 2: PERSON của lượt")
         assertTrue(row.text(userColumn).any(Char::isLetterOrDigit), "Bước 2: lượt có mã người dùng")
         val photo = readEvidence(row, 3)
         assertTrue(oldName in photo.title, "Bước 3: tiêu đề hộp ghi $oldName")
@@ -136,6 +136,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
         val since = Instant.now()
         saveEdit(4)
         assertUpdated(findNamed(newName, 4), since, 4)
+        renamedFrom(oldName)
 
         openLog(5)
         val moment = FaceLogPage.moment(row)
@@ -145,7 +146,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
         }
         assertNotNull(kept, "Bước 5: lượt cũ còn trong Access Log")
         val columns = listOf(FaceLogPage.TIME, FaceLogPage.PERSON, userColumn)
-        assertEquals(columns.map(row::text), columns.map(kept::text), "Bước 5: giờ, PERSON, mã người dùng của lượt cũ")
+        assertSame(columns.map(row::text), columns.map(kept::text), "Bước 5: giờ, PERSON, mã người dùng của lượt cũ")
         assertSamePhoto(photo, readEvidence(kept, 6), 6)
 
         val second = arrival(7, "person-a-new-name", "Người A đứng lại trong hình bầu dục rồi rời đi", listOf(returnToCamera(camera, 7)))
@@ -179,7 +180,7 @@ class FaceProfilePassTest : FaceRecordSupport() {
     }
 
     private fun assertSamePhoto(expected: Photo, actual: Photo, step: Int) {
-        assertEquals(expected.title, actual.title, "Bước $step: tiêu đề hộp giữ họ tên cũ")
+        assertSame(expected.title, actual.title, "Bước $step: tiêu đề hộp giữ họ tên cũ")
         assertSame(expected.path, actual.path, "Bước $step: đường dẫn ảnh giữ nguyên")
         if (expected.fingerprint == null || actual.fingerprint == null) block("Bước $step cần xem tay ảnh: trang không đọc lại được tệp ảnh để so")
         else assertEquals(expected.fingerprint, actual.fingerprint, "Bước $step: nội dung ảnh giữ nguyên")

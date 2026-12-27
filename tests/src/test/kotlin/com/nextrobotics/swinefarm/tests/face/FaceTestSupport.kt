@@ -189,7 +189,7 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun isStatus(actual: String?, expected: String): Boolean = actual.equals(expected, ignoreCase = true)
 
     /** So dữ liệu có thể là tên, số điện thoại hoặc đường dẫn ảnh của người thật: khi lệch không in giá trị. */
-    protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")
+    protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertSameUnprinted(expected, actual, what)
 
     /** Chỗ ghi người của lượt không gắn hồ sơ: để trống, "—", hoặc chữ dev cung cấp thay cho "$UNKNOWN_FACE". */
     protected fun isNobody(name: String): Boolean = name.isEmpty() || name == DASH || name == (EnvConfig.optional(NOBODY_KEY) ?: UNKNOWN_FACE)
@@ -342,3 +342,6 @@ abstract class FaceTestSupport : AccessTestSupport() {
         private const val STOP_STABLE = 3_000L
     }
 }
+
+/** Như `assertEquals` nhưng thông báo không có hai giá trị: báo cáo không được mang tên, số điện thoại của người thật. */
+internal fun assertSameUnprinted(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")

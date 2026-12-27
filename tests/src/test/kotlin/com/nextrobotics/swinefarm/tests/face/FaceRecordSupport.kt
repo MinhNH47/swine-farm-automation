@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
+import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
@@ -43,6 +44,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
     /** Hồ sơ test có thể đã nằm trên web. */
     private val created = linkedSetOf<String>()
 
+    /** Tên cũ của hồ sơ test đã đổi tên thành công. */
+    private val renamed = mutableSetOf<String>()
+
     /** Đã có chữ của nút khóa nên khóa lại được hồ sơ ca tạo. */
     private val canLock: Boolean get() = EnvConfig.optional(LOCK) != null
 
@@ -66,11 +70,19 @@ abstract class FaceRecordSupport : FacePassSupport() {
             }
         }
         if (canLock) onTeardown("khóa hồ sơ test của ca $code") {
-            if (created.isNotEmpty()) LeftoverProfiles(code, { profileRows(0) }) { name ->
-                reopenProfiles()
-                if (findNamed(name, 0).text(Column.STATUS) != FaceProfilesPage.DISABLED) setLocked(name, locked = true, step = 0)
-            }.lockAll(created)
+            if (created.isNotEmpty()) {
+                val absent = LeftoverProfiles(code, ::allProfiles, { done -> face.waitUntil(REFUSED_WINDOW, done) }) { name ->
+                    reopenProfiles()
+                    if (findNamed(name, 0).text(Column.STATUS) != FaceProfilesPage.DISABLED) setLocked(name, locked = true, step = 0)
+                }.lockAll(created, renamed)
+                if (absent.isNotEmpty()) log.warn("API hồ sơ không có các tên ca có thể đã tạo, nhờ kiểm tay khi rà hồ sơ: {}", absent.joinToString())
+            }
         }
+    }
+
+    private fun allProfiles(): ProfileListing = readProfiles { offset ->
+        val result = api { profiles(offset) }
+        rowsOf(result, 0, "API hồ sơ") to ResponseSpec.total(result.json)
     }
 
     protected fun requireCapture() {
@@ -90,6 +102,11 @@ abstract class FaceRecordSupport : FacePassSupport() {
     protected fun assertNotSaved(name: String, before: Int, step: Int) {
         assertFalse(face.waitUntil(REFUSED_WINDOW) { profileRows(step).size != before }, "Bước $step: web không được lưu hồ sơ")
         notCreated(name)
+    }
+
+    /** Hồ sơ [name] đã mang tên khác. Tên cũ vẫn được theo dõi, để thấy trường hợp web tạo hồ sơ mới thay vì đổi tên. */
+    protected fun renamedFrom(name: String) {
+        renamed += name
     }
 
     /** API xác nhận không có hồ sơ [name], nên không cần gỡ. */

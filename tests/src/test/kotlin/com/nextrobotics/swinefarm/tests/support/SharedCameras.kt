@@ -26,6 +26,7 @@ internal object SharedCameras {
         "SF_TCROLE_CAMERA_ID", "SF_TCROLE_DELETE_CAMERA_ID", "SF_TCROLE_FACE_CAMERA_ID", "SF_TCPIG_CAMERA", "SF_TCPIG_CAMERA2", "SF_TCPIG_FILTER_CAMERA",
         "SF_TCCOMPAT_CAMERA_ID", "SF_TCPPE_CAMERA_ID", "SF_TCPPE_SECOND_CAMERA_ID",
         "SF_DASH_OUTAGE_IP_CAMERA_ID", "SF_DASH_OUTAGE_ANALOG_CAMERA_ID",
+        "SF_EDGE_PPE_CAMERA_ID",
     )
 
     /** Khóa chứa nhiều mã camera cách nhau bằng `|`. */

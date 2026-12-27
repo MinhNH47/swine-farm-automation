@@ -61,7 +61,7 @@ Tổng: gỡ 2, đổi mã 0, sửa 14, kiểm chuẩn bị 1, đổi riêng ti�
 - **TCEVT_003 bước 7.** Mọi event hôm nay đều khớp bộ lọc thì box tính theo bộ lọc cũng ra số cũ, nên phần này là Blocked.
 - **TCEVT_013 bước 8.** Đọc `newEvents` trước bước 5, sau bước 6 so giảm 2. Xem câu hỏi 1.
 - **Loa, đèn.** Người quan sát ghi giờ bật và tắt của từng thiết bị vào tệp confirmed, ví dụ `loa = 21:14:32.4 -> 21:14:36.5` và `den = 21:14:33 -> 21:15:50`. Loa phải có phần mười giây kể cả số 0, ghi `21:14:32 -> 21:14:36` thì tệp không được nhận và log báo ghi lại. Đèn ghi tới giây. Test so loa phát, đèn sáng trong 5 giây, loa phát đúng 1 lần dài 3 đến 5 giây, đèn sáng tới lúc web mở hoặc xử lý event rồi tắt trong 10 giây. Thiết bị đã bật từ trước lượt thì Blocked, cần quan sát lại.
-- **TCEVT_033 bước 2.** Lúc đèn đang tắt, test đọc tên các nút ở header, hộp chuông, Dashboard, AI Events. Lúc đèn sáng đọc lại, có nút mới là Fail kèm tên nút. Trước mỗi lần đọc, test chờ API yên 1 giây. Số trên chuông, ngày giờ, mã event không tính là nút mới. Nút có chữ hoặc icon về loa, đèn thì Fail dù đã có sẵn từ lúc đèn tắt. Nút có giờ `hh:mm:ss` hoặc ngày `dd/mm/yyyy` là dòng event, chỉ xét phần nút mới. Đọc đủ các nơi rồi mới so.
+- **TCEVT_033 bước 2.** Lúc đèn đang tắt, test đọc tên các nút ở header, hộp chuông, Dashboard, AI Events. Lúc đèn sáng đọc lại, có nút mới là Fail kèm tên nút. Trước mỗi lần đọc, test chờ API yên 1 giây. Số trên chuông, ngày giờ, mã event không tính là nút mới. Nút có chữ hoặc icon về loa, đèn thì Fail dù đã có sẵn từ lúc đèn tắt. Nút có giờ `hh:mm:ss` hoặc ngày `dd/mm/yyyy` là dòng event, chỉ xét phần nút mới. Riêng nút có mã event của lượt thì bỏ mã đi rồi xét chữ còn lại, dù nút có giờ. Đọc đủ các nơi rồi mới so.
 - **Thông báo nổi ở TCEVT_033.** Nút Close, Dismiss, Đóng, × hoặc chỉ có icon `lucide-x` nằm trong thông báo thì không tính là nút mới. Test bấm đóng, chờ thêm 11 giây rồi mới mở event ở bước 3. Nút đó làm đèn tắt thì ca Fail vì đèn tắt trước lúc mở event. Mọi nút mới khác, kể cả trong cùng thông báo, vẫn Fail.
 - **TCEVT_032.** API phải báo camera mất kết nối sau khi rút dây, vẫn Online thì Fail ở bước 1. Nhận tệp cắm lại dây muộn hơn 60 giây kể từ lúc cắm mà camera đã Online thì bước 6 là Blocked, camera chưa Online thì Fail.
 - **TCEVT_037.** Event 2 publish khi event 1 đã vào API. Có `SF_TCEVT_SIREN_DELAY_SECONDS` thì chờ thêm tới lúc loa chắc chắn đang phát. Số này lấy ở dòng log "Loa phát sau ... giây" của TCEVT_036. Nếu giờ publish không nằm trong khoảng loa phát thì Blocked và nêu số giây cần khai.
@@ -160,6 +160,14 @@ Bỏ:
 - Locator mới chưa đối chiếu DOM thật: lớp icon cột Actions, chấm đỏ trên chuông, khung bằng chứng khi hết ảnh, bảng Access Log của PPE.
 
 ## Đã xử lý review
+
+Lượt 3, `REVIEW_TCEVT_TC2138.md` tại `cecda03`: Đạt, 3 lỗi Thấp. Sửa ở `fff2061` trên `sua/loi-thap-dot1-tc2138`, chờ review.
+
+| Mã lỗi | Sửa / Không sửa | Lý do hoặc commit |
+|---|---|---|
+| R20 | Sửa | Nút có mã event của lượt luôn được xét chữ còn lại sau khi bỏ mã, dù có giờ hoặc ngày. Icon không xét, vì dòng của chính event đó có thể có icon còi. Bài `eventRowsAreNotAlarmControls` thêm nút "Turn off alarm" có mã và giờ, và dòng của chính event |
+| R21 | Chưa sửa | Chờ người dùng trả lời Q119 |
+| R22 | Sửa | Bấm nút View trong thông báo ở bài `noticesAreClosedWithoutTouchingOtherControls` thì trang bị xóa và bài Fail |
 
 Lượt 2, `REVIEW_TCEVT_TC2138.md` tại `3b2d6c6`. Mọi mục sửa trong `b0c2e4d`.
 

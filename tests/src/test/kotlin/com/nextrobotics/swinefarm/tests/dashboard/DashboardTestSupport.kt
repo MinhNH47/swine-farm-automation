@@ -50,9 +50,6 @@ abstract class DashboardTestSupport : BlockerTest() {
     protected val layout = LayoutPage()
     protected val events = EventsPage()
 
-    /** Dùng `streams.clear()` thay cho `clearNetwork()` khi TC có đếm kết nối SSE. */
-    internal val streams = StreamCounter({ startedRequests().map { it.type } }, { clearNetwork() })
-
     protected fun monthLabels(end: LocalDate) = (5L downTo 0L).map { end.minusMonths(it).format(MONTH) }
 
     protected fun openDashboard(role: Role = Role.SYSTEM_ADMIN) {
@@ -99,7 +96,7 @@ abstract class DashboardTestSupport : BlockerTest() {
 
     private fun selectWeek() {
         if (dashboard.selectedPeriod() == DashboardPage.WEEK) return
-        streams.clear()
+        clearNetwork()
         dashboard.selectPeriod(DashboardPage.WEEK)
         expectRange(0, DashboardApiClient.Range.WEEK)
         assertTrue(dashboard.waitUntil { dashboard.selectedPeriod() == DashboardPage.WEEK && dashboard.chartDates().size == 7 },

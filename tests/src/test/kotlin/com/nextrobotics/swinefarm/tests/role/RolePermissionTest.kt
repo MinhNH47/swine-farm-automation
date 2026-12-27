@@ -114,6 +114,7 @@ class RolePermissionTest : RolePermissionSupport() {
                 )
             },
             {
+                assertRevoked(revoked, 6)
                 assertAll(
                     { assertDenied(changeStatus(e2Id, RESOLVED, second), 6, "Pigpro thứ hai đổi Status") },
                     { assertEquals(listOf(NEW), eventStatuses(6, listOf(e2)), "Bước 6: E2 giữ New") },
@@ -182,7 +183,10 @@ class RolePermissionTest : RolePermissionSupport() {
                 val current = cameraName(camera.id, 11)
                 independently(
                     { assertOnlyChanged(revoked, 10) },
-                    { assertDenied(renameByApi(camera.id, "$TEST_NAME op2 $runId", token), 11, "Operator sửa tên camera") },
+                    {
+                        assertRevoked(revoked, 11)
+                        assertDenied(renameByApi(camera.id, "$TEST_NAME op2 $runId", token), 11, "Operator sửa tên camera")
+                    },
                     { assertEquals(current, cameraName(camera.id, 11), "Bước 11: tên camera không đổi") },
                     { assertPermissionsRestored(12) },
                 )
@@ -207,9 +211,6 @@ class RolePermissionTest : RolePermissionSupport() {
         fun assertNotCreated(step: Int) =
             assertEquals(null, VehicleWhitelistSpec.find(records.whitelist(step), first)?.plate, "Bước $step: không có xe $first trên server")
 
-        fun assertRegisterOff(step: Int) =
-            permissions.assertApplied(Role.OPERATOR.ordinal, Permission.REGISTER_PROFILES, "false", permissionMatrices(step), step)
-
         val revoked = changePermission(Role.OPERATOR, Permission.REGISTER_PROFILES, on = false, step = 2, openStep = 1)
         var locked = false
         independently(
@@ -223,7 +224,7 @@ class RolePermissionTest : RolePermissionSupport() {
                         assertPageSettled(form, 3)
                         assertStaysLocked(form, "Bước 3: nút Register Vehicle không bấm được") { form.submit()?.enabled == true }
                         // Xe không xóa được: nút đã khóa và quyền đã tắt ở API thì mới bấm thử. Request ở bước 5 cũng dùng đúng biển này.
-                        assertRegisterOff(3)
+                        assertRevoked(revoked, 3)
                         form.forceSubmit()
                         form.waitUntil(SETTLE) { VehicleWhitelistSpec.find(records.whitelist(3), first) != null }
                         assertNotCreated(3)
@@ -234,7 +235,7 @@ class RolePermissionTest : RolePermissionSupport() {
                     },
                     {
                         val call = confirmedCall("SF_TCROLE_API_REGISTER_VEHICLE", 5, vehicleValues(first), "plate")
-                        assertRegisterOff(5)
+                        assertRevoked(revoked, 5)
                         assertAll(
                             { assertDenied(ConfiguredApiClient(token, qaOrigin()).use { it.send(call) }, 5, "Operator đăng ký xe $first") },
                             { assertNotCreated(5) },

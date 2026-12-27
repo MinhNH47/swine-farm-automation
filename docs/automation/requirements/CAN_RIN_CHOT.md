@@ -214,7 +214,7 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q89** | TCLANG_003 bước 3, 8 | TC ghi không có lúc nào cả 2 nút EN, VI cùng nền xanh. Khi bấm nhanh, nút cũ mờ dần trong lúc nút mới đậm lên, có thể tính là "cùng xanh" trong một khoảnh khắc. | Không tính lúc đang chuyển màu, chỉ Fail khi cả 2 nút cùng xanh đậm. Code tạm theo đề xuất. | 25/12: đồng ý, đã sửa trên sheet |
 | **Q90** | TCVEH_017 bước 5 · TCVEH_020 cột F | 017 đòi 4 box ở AI Events không tăng vì lượt đạt, nhưng cột F không yêu cầu dừng camera khác. 020 có yêu cầu này. Có event khác đến giữa chừng thì 017 khó kết luận. | Thêm vào cuối F450 câu như 020: "Trong lúc chạy TC không có event nào khác (dev tạm dừng pipeline AI của các camera khác)." | 25/12: đồng ý, đã sửa trên sheet |
 | **Q91** | TCEDG_001 · Review UI v2 EDG-OVERVIEW-02 · TCLANG_019, 020 | TCEDG_001 ghi trang Thiết bị Edge có đúng 3 tab. Review UI v2 ghi thêm tab "Lịch sử thao tác". | Giữ 3 tab theo Testcases, sửa EDG-OVERVIEW-02 khi làm tới TCEDG. Code đang theo 3 tab. | □ |
-| **Q92** | TCVEH_019, 051 | Pre-condition vừa ghi pipeline chưa chạy, vừa ghi đang chạy. | Bỏ câu "chưa chạy". Code đang tự bật và tắt pipeline. | □ |
+| **Q92** | TCVEH_019, 051 | Pre-condition vừa ghi pipeline chưa chạy, vừa ghi đang chạy. | Giữ "chưa chạy", bỏ câu "đang chạy". Code đang tự bật rồi tắt pipeline. | □ |
 | **Q93** | TCVEH_037 | Data input thiếu Vendor dù ô này cần nhập. | Thêm Vendor "An Phát". | □ |
 | **Q94** | TCVEH_013, 014, 053–057 · 022, 023 | Nhóm đầu ghi "Vùng phun thuốc", 022 và 023 ghi "vùng khử trùng". | Dùng "vùng khử trùng" ở mọi ca. | □ |
 | **Q95** | TCVEH_001, 002 | Nhãn box ghi "(in the loaded log)" nhưng 002 yêu cầu số không phụ thuộc phần nhật ký đã tải. | Bỏ cụm này khỏi nhãn. | □ |
@@ -246,6 +246,16 @@ Chỉ chuyển lại cho Rin nếu câu trả lời làm đổi nghĩa yêu cầ
 | **Q121** | TCEDG_020 | Giá trị bằng đúng ngưỡng có tính là vượt ngưỡng không? | Có tính. Code đang làm như vậy. | □ |
 | **Q122** | TCEDG_017 | Dịch vụ AI gặp sự cố thì cảnh báo phải hiện trên chuông trong bao lâu? | Dùng `<T cảnh báo>` như TCEDG_020. Code tạm dùng thời gian tự khởi động lại cộng 10 giây. | □ |
 | **Q123** | TCEDG_017, 020 | Giờ của event được lệch bao nhiêu so với giờ người thao tác ghi? | Sớm nhất 1 phút trước, muộn nhất bằng thời gian dev cấp. Code đang làm như vậy. | □ |
+| **Q124** | TCEDG_013 | Bước 3 tính 10 giây từ lúc chạy `docker stop`. Lệnh này có thể mất tới 10 giây mới dừng xong dịch vụ, nên web làm đúng vẫn có thể bị tính là trễ. | Tính từ lúc dịch vụ dừng hẳn (`State.FinishedAt`), như TCEDG_009, 012. | □ |
+| **Q125** | TCFACE_010 | Bước 7 gõ mã camera vào ô tìm của Access Log, nhưng bộ lọc nhật ký đã bỏ. Ô tìm này còn không? | Bỏ ô tìm khỏi bước 7, so theo cột CAMERA. Hiện web không có ô thì riêng phần gõ Blocked. | □ |
+| **Q126** | TCFACE_046 | Camera chưa vẽ vùng mà API trả về một vùng nhỏ thì đó là vùng mặc định hay lỗi? | Dev xác nhận giá trị API trả khi chưa vẽ vùng. Chưa có thì bước 1 Blocked, các bước sau vẫn chạy. | □ |
+| **Q127** | TCFACE_026, 027, 029, 030 | Có thêm bước khóa hồ sơ vừa tạo vào cuối TC như 045 không? | Có. Code đang tự khóa khi đã khai chữ của nút khóa. | □ |
+| **Q128** | TCVEH_059, 060 | TCVEH_009 bước 6 đòi ô "Zone" khóa khi pipeline chạy. Hai ca này lại cần hai khu vực cùng chạy và đặt thời gian riêng cho từng nơi. | Ghi trong TC: đặt thời gian của cả hai khu vực trước khi bật pipeline. Hiện không chọn được khu vực thì ca Blocked ở bước 1. | □ |
+| **Q129** | TCEDG_008, 020 | Hai ca cần đọc giờ máy Edge qua SSH để đo thời gian, nhưng Pre-condition chưa ghi tài khoản này. | Bổ sung tài khoản SSH chỉ đọc vào Pre-condition, như 009, 012, 013. | □ |
+| **Q130** | TCFACE_038 | Hồ sơ "Expired" nằm ở nhóm nào khi lọc "Active" hoặc "Disabled"? | Chỉ hiện ở "All Status". Trong lúc chờ, ca không kết luận điểm này. | □ |
+| **Q131** | TCFACE_041 | Ca thay ảnh hồ sơ test bằng mặt người A rồi để hồ sơ Active, nên camera có thể ghi nhầm tên ở các ca sau. Có thêm bước khóa hồ sơ này vào cuối TC không? | Có, chốt cùng Q127. | □ |
+| **Q132** | TCFACE_028, 035, 036 | Người trong ảnh của 13 hồ sơ này có phải khác người test A, B, C, H không? Cuối ca có khóa các hồ sơ này không? | Phải khác, ghi vào Pre-condition. Khóa ở cuối ca. | □ |
+| **Q133** | TCVEH_013 | Bước 7 kiểm cổng không tự mở. Có tín hiệu nào của cổng (API, log) để test tự đọc không? | Trong lúc chờ dev, người trực ở cổng ghi có hoặc không. | □ |
 
 ### Đối chiếu Q80–Q84 với SRS · 25/12/2026
 

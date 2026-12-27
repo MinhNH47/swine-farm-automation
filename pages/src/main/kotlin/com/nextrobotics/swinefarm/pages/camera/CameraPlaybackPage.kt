@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.pages.camera
 
 import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Mouse
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Response
 import com.microsoft.playwright.options.AriaRole
@@ -10,11 +11,12 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
+import com.nextrobotics.swinefarm.core.utils.TextMatch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
 
-class CameraPlaybackPage : BasePage() {
+class CameraPlaybackPage(tab: Page? = null) : BasePage(tab) {
     private var workspaceResponse: Response? = null
     data class Option(val value: String, val label: String)
     data class Style(val background: CssColor.Rgba, val text: CssColor.Rgba, val dashed: Boolean)
@@ -95,92 +97,38 @@ class CameraPlaybackPage : BasePage() {
     fun nextMonthDisabled(): Boolean = monthButton(true).isDisabled
     fun changeMonth(next: Boolean, attemptDisabled: Boolean = false) = click(monthButton(next), force = attemptDisabled)
     fun selectDay(day: LocalDate, attemptDisabled: Boolean = false) = click(dayButton(day), force = attemptDisabled)
-    fun tapToday(day: LocalDate) {
-        click(todayButton(day), touch = true)
-    }
-
-    fun selectWorkspaceDay(day: LocalDate, today: LocalDate) {
-        if (calendar().isVisible) {
-            selectDay(day)
-        } else {
-            val button = if (day == today) todayButton(day) else date().getByRole(
-                AriaRole.BUTTON, Locator.GetByRoleOptions().setName(day.format(SHORT_DATE)).setExact(true),
-            )
-            click(button, touch = true)
-        }
-    }
-
-    fun todayStyle(day: LocalDate): Style = style(todayButton(day))
-    fun todaySelected(day: LocalDate): Boolean = todayButton(day).let {
-        it.getAttribute("aria-selected") == "true" || it.getAttribute("aria-pressed") == "true"
-    }
     fun day(day: LocalDate): Day = readDay(dayButton(day))
     fun monthDays(): List<Day> = calendar().locator(DAYS).all().map(::readDay)
 
     fun blocks(): Blocks = Blocks(boxOf(camera()), boxOf(date()), boxOf(player()), boxOf(timeline()))
-    fun horizontallyFits(): Boolean = !hasHorizontalScroll() && listOf(player(), timeline()).all { block ->
-        block.evaluate("""e => {
-            const r = e.getBoundingClientRect();
-            return r.width > 0 && r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth;
-        }""") == true
-    }
 
     fun playerHeading(): String? = text(player().locator("xpath=./div[1]").locator("span").first())
     fun playerMessage(): String? = text(screen().locator("p").first())
+
+    /** Chữ đang hiện trong khung phát, bỏ giờ, tốc độ và chữ báo đang tải; null khi không có thông báo. Kiểm lại vùng đọc khi chạy lần đầu. */
+    fun playerNotice(): String? = text(playerArea())?.lines()?.map(String::trim)
+        ?.filterNot { it.isEmpty() || VIDEO_CLOCK.matcher(it).matches() || SPEED_LABEL.matcher(it).matches() || LOADING.matcher(it).find() }
+        ?.joinToString("\n")?.takeIf(String::isNotEmpty)
+
+    fun loadingVisible(): Boolean =
+        playerArea().locator(SPINNER).filter(Locator.FilterOptions().setVisible(true)).first().isVisible ||
+            text(playerArea())?.let { LOADING.matcher(it).find() } == true
+
     fun playIconVisible(): Boolean = screen().locator("svg.lucide-circle-play").isVisible
     fun controlsVisible(): Boolean = control(Control.PLAY).isVisible || control(Control.PAUSE).isVisible
     fun progressVisible(): Boolean = progress().isVisible
-    private fun downloadButton() = root().locator("[download], button:has(svg.lucide-download)")
-        .or(root().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DOWNLOAD)))
-        .filter(Locator.FilterOptions().setVisible(true))
 
-    fun downloadVisible(): Boolean = downloadButton().isVisible
+    /** Nút tải clip và nút thừa trên trang, theo dõi trong [windowMs] vì nút có thể hiện sau khi video đã phát. */
+    fun downloadControls(windowMs: Long): DownloadControls {
+        var controls = readDownloadControls()
+        waitUntil(windowMs) { controls.found.isNotEmpty().also { if (!it) controls = readDownloadControls() } }
+        return controls
+    }
 
-    data class Clip(val downloads: Int, val decoded: Boolean, val sameFrame: Boolean?)
-
-    /** Chỉ mở bản tải tạm trong trang trắng cục bộ. Không lưu clip vào báo cáo. */
-    fun inspectDownloadedClip(): Clip {
-        val sample = screen().locator("video").evaluate("""v => {
-            const sample = $SAMPLE_FRAME;
-            return [v.currentTime, sample(v)];
-        }""") as List<*>
-        val downloads = mutableListOf<com.microsoft.playwright.Download>()
-        val observer = java.util.function.Consumer<com.microsoft.playwright.Download> { downloads.add(it) }
-        page.onDownload(observer)
-        try {
-            val file = page.waitForDownload { downloadButton().click() }
-            if (file.failure() != null) return Clip(downloads.size, false, null)
-            val local = page.context().newPage()
-            try {
-                local.setContent("""<input type="file"><video muted></video>""")
-                local.locator("input").setInputFiles(file.path())
-                val result = local.evaluate("""async ([time, expected]) => {
-                    const sample = $SAMPLE_FRAME;
-                    const v = document.querySelector('video');
-                    const url = URL.createObjectURL(document.querySelector('input').files[0]);
-                    try {
-                        const ready = new Promise(resolve => {
-                            v.onerror = () => resolve(false);
-                            v.onloadeddata = () => {
-                                v.onseeked = () => resolve(true);
-                                v.currentTime = time;
-                            };
-                            setTimeout(() => resolve(false), 10000);
-                        });
-                        v.src = url;
-                        if (!await ready || !v.videoWidth || !v.videoHeight) return [false, null];
-                        const frame = sample(v);
-                        return [true, frame && expected ? frame === expected : null];
-                    } finally { URL.revokeObjectURL(url); }
-                }""", sample) as List<*>
-                return Clip(downloads.size, result[0] == true, result[1] as? Boolean)
-            } finally {
-                local.close()
-            }
-        } finally {
-            page.offDownload(observer)
-            downloads.forEach { it.delete() }
-        }
+    private fun readDownloadControls(): DownloadControls {
+        val (found, unsure) = (root().evaluate(DownloadControls.FIND, Control.entries.map { it.icon }) as List<*>)
+            .map { list -> (list as List<*>).map(Any?::toString) }
+        return DownloadControls(found, unsure)
     }
 
     fun timelineHeading(): String? = text(timeline().locator("h3"))
@@ -191,8 +139,7 @@ class CameraPlaybackPage : BasePage() {
     fun slots(): List<Slot> = strip().locator(SLOT_BUTTON).all().map(::readSlot)
     fun slotCount(): Int = strip().locator(SLOT_BUTTON).count()
     fun slot(range: String): Slot = readSlot(slotButton(range))
-    fun clickSlot(range: String, touch: Boolean = false, attemptDisabled: Boolean = false) =
-        click(slotButton(range), touch, attemptDisabled)
+    fun clickSlot(range: String, attemptDisabled: Boolean = false) = click(slotButton(range), force = attemptDisabled)
     fun hoverSlot(range: String): String? {
         slotButton(range).locator("xpath=..").hover()
         val tooltip = page.locator("[data-slot=tooltip-content]:visible").last()
@@ -245,14 +192,60 @@ class CameraPlaybackPage : BasePage() {
     }
 
     fun clickProgress(fraction: Double) {
-        val bar = progress()
-        bar.scrollIntoViewIfNeeded()
-        val box = bar.boundingBox() ?: return
-        val inset = box.height / 2
-        page.mouse().click(box.x + inset + fraction * (box.width - 2 * inset), box.y + box.height / 2)
+        val (x, y) = progressPoint(fraction) ?: return
+        page.mouse().click(x, y)
     }
 
-    fun clickControl(which: Control, touch: Boolean = false) = click(control(which), touch)
+    /** Giữ nút trượt ở vị trí đang phát, kéo tới [fraction] của ô rồi thả. */
+    fun dragProgress(fraction: Double) {
+        val current = progress().evaluate("""e => {
+            const read = (own, aria) => Number(e.getAttribute(aria) ?? e[own] ?? NaN);
+            const min = read('min', 'aria-valuemin') || 0, max = read('max', 'aria-valuemax'), now = Number(e.value ?? e.getAttribute('aria-valuenow'));
+            return max > min && Number.isFinite(now) ? (now - min) / (max - min) : 0;
+        }""") as Number
+        val (fromX, y) = progressPoint(current.toDouble()) ?: return
+        val (toX, _) = progressPoint(fraction) ?: return
+        page.mouse().move(fromX, y)
+        page.mouse().down()
+        page.mouse().move(toX, y, Mouse.MoveOptions().setSteps(10))
+        page.mouse().up()
+    }
+
+    private fun progressPoint(fraction: Double): Pair<Double, Double>? {
+        val bar = progress()
+        bar.scrollIntoViewIfNeeded()
+        val box = bar.boundingBox() ?: return null
+        val inset = box.height / 2
+        return box.x + inset + fraction * (box.width - 2 * inset) to box.y + box.height / 2
+    }
+
+    /** Tải tệp video cùng máy chủ bằng phiên đang đăng nhập và giải mã khung hình đầu. Tệp chỉ nằm trong bộ nhớ của tab. */
+    fun opensVideoFile(path: String, timeoutMs: Long): Boolean = page.evaluate("""async ([path, limit]) => {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), limit);
+        let url = null;
+        try {
+            const headers = {Authorization: 'Bearer ' + localStorage.getItem('cpf_token')};
+            const response = await fetch(path, {headers, signal: stop.signal});
+            if (!response.ok) return false;
+            url = URL.createObjectURL(await response.blob());
+            const video = document.createElement('video');
+            video.muted = true;
+            return await new Promise(resolve => {
+                stop.signal.addEventListener('abort', () => resolve(false));
+                video.onerror = () => resolve(false);
+                video.onloadeddata = () => resolve(video.videoWidth > 0 && video.videoHeight > 0);
+                video.src = url;
+            });
+        } catch (e) {
+            return false;
+        } finally {
+            clearTimeout(timer);
+            if (url) URL.revokeObjectURL(url);
+        }
+    }""", listOf(path, timeoutMs.toDouble())) == true
+
+    fun clickControl(which: Control) = click(control(which))
     fun clickSeekControl(which: Control): Double? {
         val button = control(which)
         button.evaluate("""e => {
@@ -330,6 +323,11 @@ class CameraPlaybackPage : BasePage() {
     private fun date(): Locator = root().locator("section:has(.rdp)")
     private fun player(): Locator = root().locator("div.overflow-hidden:has(video)").last()
     private fun screen(): Locator = player().locator("video").locator("xpath=..")
+
+    /** Khung phát kể cả khi web gỡ thẻ video lúc báo lỗi: khi đó lấy khối ngay trên Dòng thời gian. */
+    private fun playerArea(): Locator =
+        if (screen().isVisible) screen() else timeline().locator("xpath=preceding-sibling::*[1]")
+
     private fun timeline(): Locator = root().locator("section").filter(Locator.FilterOptions().setHas(
         page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName(TIMELINE_TITLE)),
     ))
@@ -341,12 +339,8 @@ class CameraPlaybackPage : BasePage() {
     private fun monthButton(next: Boolean): Locator = calendar().locator(if (next) "button[name=next-month]" else "button[name=previous-month]")
     private fun dayButton(day: LocalDate): Locator =
         calendar().locator(DAYS).filter(Locator.FilterOptions().setHasText(Regex("^" + day.dayOfMonth + "$").toPattern()))
-    private fun todayButton(day: LocalDate): Locator =
-        if (calendar().isVisible) dayButton(day) else date().getByRole(
-            AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Today").setExact(true),
-        )
     private fun slotButton(range: String): Locator =
-        strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Regex("^" + Regex.escape(range) + "(?: |$)").toPattern()))
+        strip().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^" + TextMatch.escape(range) + "(?: |$)")))
     private fun control(which: Control): Locator = player().locator("button:has(svg.lucide-" + which.icon + ")").first()
     private fun speedGroup(): Locator = player().getByRole(AriaRole.GROUP).filter(Locator.FilterOptions().setHasText(SPEED_LABEL))
     private fun speedCaption(): Locator = speedGroup().locator("xpath=preceding-sibling::span[1]")
@@ -386,10 +380,8 @@ class CameraPlaybackPage : BasePage() {
 
     private fun text(locator: Locator): String? = locator.takeIf { it.isVisible }?.innerText()?.trim()
 
-    private fun click(locator: Locator, touch: Boolean = false, force: Boolean = false) {
-        if (touch) locator.tap(Locator.TapOptions().setTimeout(10_000.0))
-        else locator.click(Locator.ClickOptions().setForce(force).setTimeout(10_000.0))
-    }
+    private fun click(locator: Locator, force: Boolean = false) =
+        locator.click(Locator.ClickOptions().setForce(force).setTimeout(10_000.0))
 
     companion object {
         const val PATH = "/playback"
@@ -397,25 +389,13 @@ class CameraPlaybackPage : BasePage() {
         const val TITLE_EN = "Camera Playback"
         const val TITLE_VI = "Xem lại camera"
         private val DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-        private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM")
         private val DATE_VALUE = Regex("""\d{2}/\d{2}/\d{4}""")
         private val HEADINGS = Regex("^(?:$TITLE_EN|$TITLE_VI)$").toPattern()
         private val TIMELINE_TITLE = Pattern.compile("timeline|dòng thời gian", Pattern.CASE_INSENSITIVE)
         private val RECORDING = Pattern.compile("save recordings?|recording (?:on|off)|lưu bản ghi|ghi hình", Pattern.CASE_INSENSITIVE)
         private val FARM_NAME = Pattern.compile("^(?:Farm|Trang trại|Trại)$", Pattern.CASE_INSENSITIVE)
-        private const val SAMPLE_FRAME = """v => {
-            const c = document.createElement('canvas');
-            c.width = 64; c.height = 36;
-            const ctx = c.getContext('2d');
-            ctx.drawImage(v, 0, 0, c.width, c.height);
-            try {
-                const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
-                if (new Set(pixels).size <= 2) return null;
-                // Chỉ trả dấu vân tay để trace không giữ ảnh camera.
-                return String(pixels.reduce((h, p) => Math.imul(h ^ p, 16777619), 2166136261));
-            } catch (e) { if (e.name === 'SecurityError') return null; throw e; }
-        }"""
-        private val DOWNLOAD = Pattern.compile("download|tải xuống", Pattern.CASE_INSENSITIVE)
+        private const val SPINNER = "[class*=animate-spin], [role=progressbar], svg[class*=lucide-loader]"
+        private val LOADING = Pattern.compile("^(?:loading|buffering|đang tải)", Pattern.CASE_INSENSITIVE or Pattern.MULTILINE or Pattern.UNICODE_CASE)
         private val CLOCK = Regex("""\b\d{2}:\d{2}\b""")
         private val VIDEO_CLOCK = Regex("""^(?:\d{2}/\d{2}/\d{4}\s+)?\d{2}:\d{2}:\d{2}$""").toPattern()
         private val SPEED_LABEL = Regex("""\d+(?:\.\d+)?×""").toPattern()

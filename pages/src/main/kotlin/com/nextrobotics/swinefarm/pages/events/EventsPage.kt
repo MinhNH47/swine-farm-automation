@@ -264,6 +264,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
         return true
     }
 
+    /** Bấm icon mắt ở dòng của event [id]; false khi trang đang hiện không có đúng một dòng đó. */
+    fun clickViewById(id: String): Boolean {
+        val row = dataRows().all().singleOrNull { eventId(it) == id } ?: return false
+        viewLink(row).click()
+        return true
+    }
+
     fun hasEventId(id: String): Boolean = dataRows().all().count { eventId(it) == id } == 1
 
     private fun eventId(row: Locator): String? = codeLink(row).getAttribute("href")?.substringAfterLast('/')

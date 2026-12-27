@@ -6,9 +6,10 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.ControlState
 import com.nextrobotics.swinefarm.pages.common.Frame
 import com.nextrobotics.swinefarm.pages.common.Paint
+import java.nio.file.Path
 import java.util.regex.Pattern
 
-/** Khối chụp khuôn mặt ở form đăng ký thủ công và trong hộp sửa hồ sơ. */
+/** Khối chụp, tải ảnh khuôn mặt ở form đăng ký thủ công và trong hộp sửa hồ sơ. */
 class FaceCapturePage(tab: Page? = null) : FaceScreenPage(tab) {
 
     enum class Button(internal val text: Pattern) { CAPTURE(exactly("Capture Face")), RETAKE(exactly("Retake")) }
@@ -58,7 +59,22 @@ class FaceCapturePage(tab: Page? = null) : FaceScreenPage(tab) {
     /** Ảnh vừa chụp đang hiện thay cho video. */
     fun showsPhoto(): Boolean = screen().locator("img, canvas").first().isVisible
 
+    // ── Tải ảnh lên ───────────────────────────────────────────────────────────
+
+    /** Có ô chọn tệp, kể cả khi ô nằm ẩn sau nút của web. */
+    fun acceptsUpload(): Boolean = fileInput().count() > 0
+
+    fun upload(photo: Path) = chooseFile(fileInput().first(), photo)
+
+    /** Lý do ảnh bị từ chối: nhãn nền đỏ trong khung ảnh, hoặc dòng chữ đỏ trong khối; null khi không có. */
+    fun problem(): String? = label()?.takeIf { it.paint.background.isRed }?.text
+        ?: area().locator("p:visible, span:visible, small:visible, div:visible, li:visible").all().firstOrNull {
+            it.innerText().trim().length > 1 && it.evaluate("e => e.childElementCount === 0 && !e.closest('button')") == true && colorOf(it, "color").isRed
+        }?.innerText()?.trim()
+
     // ── Locator ───────────────────────────────────────────────────────────────
+
+    private fun fileInput(): Locator = area().locator("input[type=file]")
 
     override fun area(): Locator {
         val dialog = page.locator("[role=dialog]:visible").first()

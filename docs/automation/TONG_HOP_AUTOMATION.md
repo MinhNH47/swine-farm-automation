@@ -45,7 +45,7 @@ Nền d8e39fe. Đối chiếu [Testcases A193:I317](https://docs.google.com/spre
 |TCWALL|13/17|6|[3990df2](handoff/CAM22.md) · [38fd92a](handoff/REVIEW_CAM22.md)|014 cần ngắt và nối lại camera. Chưa có 008–010, 015|
 |TCCPB|13/13|0|3990df2 · 38fd92a|006 đối chứng dấu giờ trong clip. 010 đã theo TC mới trên `fix/tc25-ins-dash-cpb-veh`, ngày còn hạn cùng tháng hiện tại là hợp lệ|
 |TCCAM|21/36|13|3990df2 · 38fd92a|015 cần camera thật. Thiếu 010, 013, 016–018, 023–031, 033 gồm kiểm 403 khi xóa và điều kiện thêm camera|
-|TCEDG|25/25|4|[a6f4743](handoff/EDGE22.md) · [846233e](handoff/REVIEW_EDGE22.md)|Kiểm 403, checkpoint và restart trên QA cô lập. 13 là số dịch vụ|
+|TCEDG|25/25|4|[a6f4743](handoff/EDGE22.md) · [846233e](handoff/REVIEW_EDGE22.md)|Kiểm 403, checkpoint và restart trên QA cô lập. 13 là số dịch vụ. Bản 20 ca theo sheet 21:38 xem [TCEDG_TC2138](handoff/TCEDG_TC2138.md)|
 
 Bản gộp c538d4f dùng AppTest.assertAdminMenu cho 001 desktop EN ở cả năm module theo NAV-SHELL-05/11/20. System Admin có 7 mục chính và 5 ứng dụng. TCUXUI kiểm ranh giới nhóm. Các role khác theo phân quyền. Review tích hợp [a993bb3](handoff/REVIEW_INTEGRATION22.md).
 
@@ -90,7 +90,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCCPB · Camera Playback | `TCCPB_001–013` | 13 | `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Có |
 | TCWALL · Camera Wall | `TCWALL_001–017` | 17 | `fix/tcwall-complete23` · code `7aa896d` · [review](handoff/REVIEW_WALL_COMPLETE23.md) Đạt lượt 3 `5dad464`. Bản 13 ca trước đó `3990df2`, review `38fd92a` | Có |
 | TCCAM · Camera Management | `TCCAM_001–036` | 36 | `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Có |
-| TCEDG · Edge Devices | `TCEDG_001–025` | 25 | `a6f4743` · review `846233e` · tích hợp `c538d4f` | Có |
+| TCEDG · Edge Devices | `TCEDG_001–020` | 20 | [Theo Testcases 21:38 ngày 25/12](handoff/TCEDG_TC2138.md) trên `sua/tcedg-tc2138`, code `a615744` (sửa theo review lượt 1 `6a8cf9f`), dry-run 20 mã (2 ca `manual`), chờ review lượt 2, chưa chạy web. Bản 25 ca trước đó: `a6f4743` · review `846233e` · tích hợp `c538d4f` | Bản 25 ca: có. Bản 20 ca: chưa |
 | TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
 | TCUSER · User Management | `TCUSER_001–029` | 29 | [Theo Testcases 21:38 ngày 25/12](handoff/TCUSER_TC2138.md) đã gộp vào `integration/automation`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, dry-run 29 mã (4 ca `manual`). Review lượt 1 `b6345b4` Cần sửa, đã sửa ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`, [review Đạt lượt 2](handoff/REVIEW_TCUSER_TC2138.md) `4ccc8b7`, chưa chạy web. Bản 15 ca trước đó: [bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Bản 15 ca: có. Bản 29 ca: chưa |
 | TCVEH · Vehicle Access Control | `TCVEH_001–052` | 52 | `tcveh` · code `095aad5` · [Bàn giao](handoff/TCVEH_001_052.md) · review [Đạt lượt 3](handoff/REVIEW_TCVEH_001_052.md) `dedcc07`, chưa chạy trên web | Có |

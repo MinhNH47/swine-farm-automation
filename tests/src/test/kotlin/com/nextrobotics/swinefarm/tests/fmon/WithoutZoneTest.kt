@@ -14,14 +14,14 @@ class WithoutZoneTest : PipelineSupport() {
     @Tag("TCFMON_013") @Tag("EdgeCase")
     @DisplayName("TCFMON_013 Chưa vẽ vùng hoạt động vẫn bật được pipeline và giám sát toàn khung hình; vẽ vùng xong thì chỉ giám sát trong vùng")
     fun TCFMON_013() {
-        requirePeople()
-        requireDedicatedPipeline()
-        val visitor = listOf(registered(person))
         open()
         val camera = camera()
         select(camera = camera)
         openZone(1)
         val original = originalZone(1)
+        requirePeople()
+        requireDedicatedPipeline()
+        val visitor = listOf(registered(person))
         keepZone(original, camera)
 
         clearZone(2)

@@ -78,15 +78,15 @@ class RecognitionTest : PassEventSupport() {
         val unknown = nobody(Kind.STRANGER)
         open()
         select(active = true)
-        val before = numbers(1)
+        val boxes = Boxes(1)
         val old = eventIds(1)
         val alone = observePass(2, "person-a", "Người A có hồ sơ Active đi vào vùng hoạt động, đứng 3 giây rồi đi ra", listOf(known)).entries.single()
         val stranger = observePass(3, "person-b", "Người B chưa đăng ký đi vào vùng, thấy rõ mặt, rồi đi ra", listOf(unknown)).entries.single()
         val together = observePass(4, "a-and-b", "Người A và người B cùng đi vào vùng rồi cùng đi ra", listOf(known, unknown)).entries
         val masked = observePass(5, "masked", "Người A đeo khẩu trang đi vào vùng rồi đi ra", listOf(nobody(Kind.UNCLEAR))).entries.single()
 
-        assertIncreases(before, listOf(5, 2, 2), 6)
         independently(
+            { boxes.assertGrown(mapOf(SIGHTINGS to 5, REGISTERED to 2, STRANGERS to 2), 6) },
             {
                 openLog(7)
                 (listOf(alone, stranger, masked) + together).forEach { assertLogged(it, 7) }

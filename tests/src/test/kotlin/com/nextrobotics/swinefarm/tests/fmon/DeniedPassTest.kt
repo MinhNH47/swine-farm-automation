@@ -20,13 +20,13 @@ class DeniedPassTest : PassEventSupport() {
         requirePeople()
         open()
         select(active = true)
-        val before = numbers(1)
+        val boxes = Boxes(1)
         val old = eventIds(1)
         val expired = observePass(2, "person-h", "Người H có hồ sơ hết hạn (nhãn Expired) đi vào vùng hoạt động, đứng 3 giây rồi đi ra", listOf(NOT_REGISTERED)).entries.single()
         val locked = observePass(3, "person-k", "Người K có hồ sơ còn hạn nhưng đã khóa (nhãn Disabled) đi vào vùng, đứng 3 giây rồi đi ra", listOf(NOT_REGISTERED)).entries.single()
         val passes = listOf(locked, expired)
-        assertIncreases(before, listOf(2, 0, 2), 4)
         independently(
+            { boxes.assertGrown(mapOf(SIGHTINGS to 2, REGISTERED to 0, STRANGERS to 2), 4) },
             {
                 assertFirstDenied(passes, 5)
                 devTexts("SF_TCFMON_DENIED_REASONS", 5, "lý do của hồ sơ đã khóa|hồ sơ hết hạn")?.let { reasons ->
@@ -52,7 +52,7 @@ class DeniedPassTest : PassEventSupport() {
         val stranger = listOf(nobody(Kind.STRANGER))
         open()
         select(active = true)
-        val strangers = numbers(1)[STRANGERS]
+        val boxes = Boxes(1)
         val old = eventIds(1)
         val stay = observePass(
             2, "stranger-30s", "Người B chưa đăng ký đi vào vùng hoạt động, đứng liên tục 30 giây, luôn thấy rõ mặt, rồi ra hẳn khỏi khung hình", stranger, stay = STAY,
@@ -73,13 +73,14 @@ class DeniedPassTest : PassEventSupport() {
         assertEvents(old, passes.map { it to CRITICAL }, 5).forEach { assertListed(events, it, CRITICAL, 5) }
 
         switchToTab(0)
-        view.waitUntil(LIVE_LIMIT) { numbers(6)[STRANGERS] == strangers + 2 }
-        assertEquals(strangers + 2, numbers(6)[STRANGERS], "Bước 6: box Strangers")
-        listOf(back, stay).forEach { pass ->
-            val away = Duration.between(pass.entered, pass.entries.single().at)
-            assertTrue(away in CLOCK_SKEW.negated()..(PASS_LIMIT + CLOCK_SKEW), "Bước 6: thời điểm lượt cách lúc vào vùng ${away.toMillis()} ms")
-        }
         independently(
+            { boxes.assertGrown(mapOf(STRANGERS to 2), 6) },
+            {
+                listOf(back, stay).forEach { pass ->
+                    val away = Duration.between(pass.entered, pass.entries.single().at)
+                    assertTrue(away in CLOCK_SKEW.negated()..(PASS_LIMIT + CLOCK_SKEW), "Bước 6: thời điểm lượt cách lúc vào vùng ${away.toMillis()} ms")
+                }
+            },
             { assertFirstDenied(passes, 6) },
             {
                 assertDenied(passes, 7)
@@ -111,8 +112,6 @@ class DeniedPassTest : PassEventSupport() {
         val NOT_REGISTERED = PassSupport.Visitor(setOf(Kind.STRANGER, Kind.UNCLEAR)) { _, _ -> }
         const val NEW = "New"
 
-        /** Vị trí box Strangers. */
-        const val STRANGERS = 2
         val STAY: Duration = Duration.ofSeconds(30)
         val AWAY: Duration = Duration.ofSeconds(10)
     }

@@ -23,7 +23,6 @@ class PipelineTest : PipelineSupport() {
     @Tag("TCFMON_005") @Tag("E2ECase")
     @DisplayName("TCFMON_005 Bật pipeline: khung xanh ghi đúng camera, Zone và Camera khóa, Start mờ; F5, rời trang, đóng tab vẫn chạy; tắt thì mở khóa")
     fun TCFMON_005() {
-        requireDedicatedPipeline()
         open()
         val camera = camera()
         select(camera = camera)
@@ -33,11 +32,13 @@ class PipelineTest : PipelineSupport() {
         assertColor(BLUE, start?.paint?.background, "Bước 2: nền Start Pipeline")
         assertTrue(view.buttonState(STOP)?.let { !it.enabled && it.dimmed } == true, "Bước 2: Stop Pipeline mờ")
 
+        requireDedicatedPipeline()
         keepStopped(camera)
         val before = view.setupNotices().toSet()
         val notices = mutableSetOf<String>()
         startPipeline(3) { notices += view.setupNotices() }
-        assertEquals(emptySet<String>(), notices - before - view.setupNotices().toSet(), "Bước 3: không có khung chờ")
+        val frame = view.runningFrame()?.lines.orEmpty()
+        assertEquals(emptyList<String>(), (notices - before).filter { notice -> frame.none { notice in it } }, "Bước 3: không có khung chờ")
         assertRunningFrame(4)
         assertRunningControls(4)
 

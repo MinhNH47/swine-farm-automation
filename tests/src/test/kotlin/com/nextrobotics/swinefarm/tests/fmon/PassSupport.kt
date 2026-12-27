@@ -3,12 +3,14 @@ package com.nextrobotics.swinefarm.tests.fmon
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec.Entry
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /** Kết luận về hạn 5 giây khi mốc vào vùng do người thao tác ghi. */
 internal enum class Timing { ON_TIME, LATE, UNSURE }
@@ -89,6 +91,7 @@ abstract class PassSupport : MonitoringSupport() {
         step: Int, label: String, instruction: String, visitors: List<Visitor>, screen: Screen = recentScreen(step),
         stay: Duration = Duration.ZERO, earliest: Instant = Instant.MIN,
     ): Pass {
+        val day = today
         val base = entries(step, recent = true)
         val document = view.documentIdentity()
         val before = screen.rows()
@@ -115,6 +118,7 @@ abstract class PassSupport : MonitoringSupport() {
         assertVisitors(rows, visitors, step)
         assertEquals(document, view.documentIdentity(), "Bước $step: không tải lại trang")
         val shown = seen
+        if (shown == null) requireSameDay(day, step)
         assertNotNull(shown, "Bước $step: box và badge tăng theo lượt mới mà không cần F5")
         val timing = timingOf(entered, shown)
         val delay = Duration.between(entered, shown).toMillis()
@@ -166,11 +170,23 @@ abstract class PassSupport : MonitoringSupport() {
         return { table.passes().take(LOG_ROWS).map { it.key() + it.text(MonitoringLogPage.CAMERA) } }
     }
 
-    /** Số 3 box Sightings Today, Registered, Strangers tăng đúng [expected] từ [before] mà không cần F5. */
-    protected fun assertIncreases(before: List<Int>, expected: List<Int>, step: Int) {
-        fun increases() = numbers(step).zip(before) { now, then -> now - then }.take(expected.size)
-        view.waitUntil(LIVE_LIMIT) { increases() == expected }
-        assertEquals(expected, increases(), "Bước $step: mức tăng của Sightings Today, Registered, Strangers")
+    /** Box đếm theo ngày Việt Nam: ca chạy qua 0 giờ thì box về 0, không so được với mốc ghi từ [day]. */
+    private fun requireSameDay(day: LocalDate, step: Int) {
+        if (today != day) blocked(step, "ca chạy qua 0 giờ nên các box đã đếm lại, cần chạy lại")
+    }
+
+    /** Số các box ở bước đầu của ca. */
+    internal inner class Boxes(step: Int) {
+        private val day = today
+        private val before = numbers(step)
+
+        /** Mức tăng theo vị trí box (Sightings Today, Registered, Strangers) đúng [expected] mà không cần F5. */
+        fun assertGrown(expected: Map<Int, Int>, step: Int) {
+            fun growth() = numbers(step).let { now -> expected.mapValues { (box, _) -> now[box] - before[box] } }
+            if (view.waitUntil(LIVE_LIMIT) { growth() == expected }) return
+            requireSameDay(day, step)
+            assertEquals(expected.mapKeys { MonitoringPage.LABELS[it.key] }, growth().mapKeys { MonitoringPage.LABELS[it.key] }, "Bước $step: mức tăng của các box")
+        }
     }
 
     /** Dòng của [entry] trên trang đang hiện của Access Log, nhận theo thời điểm, camera, Loại. */
@@ -193,6 +209,10 @@ abstract class PassSupport : MonitoringSupport() {
     }
 
     protected companion object {
+        /** Vị trí 3 box đếm lượt trong ngày. */
+        const val SIGHTINGS = 0
+        const val REGISTERED = 1
+        const val STRANGERS = 2
         private const val KEY_SIZE = 3
         private const val TYPE_AT = 2
         private const val LOG_ROWS = 10

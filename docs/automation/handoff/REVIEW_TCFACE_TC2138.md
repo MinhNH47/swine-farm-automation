@@ -60,6 +60,7 @@ Gộp `671acc5` vào `integration/automation` `2cb5197` trên bản clone tạm,
 - Xung đột chỉ ở `PLAYBOOK.md`, `TRANG_THAI.md`, `RESULT_MAPPING.md`, không có xung đột code. Cần giữ phần thêm của cả hai nhánh.
 - Compile đạt. Dry-run TCFACE đủ 46 ca, 46 mã.
 - 32 lớp offline: 212/213 Pass, 1 Fail là R10. Sau khi thêm khóa còn thiếu, chỉ chạy lại lớp `SharedCamerasOfflineTest`, 5/5 Pass; chưa chạy lại cả 32 lớp.
+- Nhánh tích hợp sau đó lên `b08babd` (gộp TCEDG). Chỉ kiểm xung đột với mốc này: vẫn ba file tài liệu trên, R10 vẫn còn. Chưa compile, chưa chạy bài offline ở mốc này.
 
 ## Web lệch TC
 

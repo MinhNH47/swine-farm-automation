@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Field
+import com.nextrobotics.swinefarm.tests.support.OfflineConfig
 import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import com.nextrobotics.swinefarm.tests.support.withMarkup
 import org.junit.jupiter.api.Assertions.assertAll
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import java.util.zip.ZipFile
 
 /** Cách đọc form đăng ký, khối chụp, đăng ký hàng loạt và bảng hồ sơ trên trang tự viết, ở những chỗ đọc sai thì ca vẫn đạt. */
@@ -166,6 +168,35 @@ class FaceRecordOfflineTest {
         fun absent(name: String) = SavedProfiles.absentFields(rows, mapOf(ProfileField.VALID_TO to name), listOf(ProfileField.VALID_TO))
         assertEquals(emptyList<ProfileField>(), absent("validTo"))
         assertEquals(listOf(ProfileField.VALID_TO), absent("valid_to"))
+    }
+
+    @Test
+    @DisplayName("Lọc sót hoặc thừa một hồ sơ Disabled thì lệch số với API; hồ sơ quá hạn không làm lệch vì chưa chốt nhóm lọc")
+    fun countsLockedProfiles() {
+        val today = LocalDate.of(2026, 12, 27)
+        val expired = "Expired" to LocalDate.of(2026, 12, 26)
+        val api = listOf("disabled" to null, "disabled" to today, "active" to null, "disabled" to expired.second)
+        fun shown(vararg rows: Pair<String?, LocalDate?>) = SavedProfiles.lockedInDate(rows.toList(), today)
+        val saved = SavedProfiles.lockedInDate(api, today)
+        assertAll(
+            { assertEquals(saved, shown("Disabled" to null, "Disabled" to today)) },
+            { assertEquals(saved, shown("Disabled" to null, "Disabled" to today, expired)) },
+            { assertNotEquals(saved, shown("Disabled" to null), "web lọc sót") },
+        )
+    }
+
+    @Test
+    @DisplayName("Hồ sơ sửa khai trùng hồ sơ của ca khác thì bị thấy; khóa còn trống không tính là trùng")
+    fun seesSharedFixtures() {
+        val config = OfflineConfig()
+        val keys = listOf("SF_TCFACE_EXPIRED_PROFILE_NAME", "SF_TCFACE_PROFILE_NAME")
+        try {
+            config.set(keys[0] to "TC Hết hạn", keys[1] to null)
+            assertEquals(listOf(keys[0]), SavedProfiles.keysSharing("TC hết hạn", keys))
+            assertEquals(emptyList<String>(), SavedProfiles.keysSharing("TC Sửa", keys))
+        } finally {
+            config.restore()
+        }
     }
 
     private fun profile(name: String, validTo: String? = "2027-12-31") = JsonObject().apply {

@@ -89,6 +89,11 @@ abstract class FaceRecordSupport : FacePassSupport() {
      */
     protected fun assertNotSaved(name: String, before: Int, step: Int) {
         assertFalse(face.waitUntil(REFUSED_WINDOW) { profileRows(step).size != before }, "Bước $step: web không được lưu hồ sơ")
+        notCreated(name)
+    }
+
+    /** API xác nhận không có hồ sơ [name], nên không cần gỡ. */
+    protected fun notCreated(name: String) {
         created -= name
     }
 
@@ -229,10 +234,15 @@ abstract class FaceRecordSupport : FacePassSupport() {
 
     // ── Danh sách, hộp sửa ────────────────────────────────────────────────────
 
-    /** Full Name của hồ sơ test có sẵn khai ở [key], dùng thay cho tạo mới để không thêm hồ sơ không xóa được. */
-    protected fun fixtureName(key: String = "SF_TCFACE_PROFILE_NAME"): String {
+    /**
+     * Full Name của hồ sơ test có sẵn khai ở [key], dùng thay cho tạo mới để không thêm hồ sơ không xóa được.
+     * Ca làm hồ sơ này không dùng lại được cho việc khác thì nêu ở [apartFrom] các khóa không được khai cùng hồ sơ.
+     */
+    protected fun fixtureName(key: String = PROFILE, apartFrom: List<String> = emptyList()): String {
         val name = requireConfig(key)
         if (!name.startsWith(FIXTURE_PREFIX)) blocked(1, "hồ sơ của $key cần là hồ sơ test, Full Name bắt đầu bằng \"$FIXTURE_PREFIX\"")
+        val shared = SavedProfiles.keysSharing(name, apartFrom)
+        if (shared.isNotEmpty()) blocked(1, "hồ sơ của $key cần khác hồ sơ của ${shared.joinToString()}")
         if (profileRows(1).count { it.holds(name) } != 1) blocked(1, "cần đúng một hồ sơ có Full Name khai ở $key")
         return name
     }
@@ -338,11 +348,31 @@ abstract class FaceRecordSupport : FacePassSupport() {
         assertSaved(name, mapOf(ProfileField.STATUS to wanted), step)
     }
 
-    /** Đăng ký đưa hồ sơ [name] về Active nếu ca dừng khi hồ sơ đang khóa. */
+    /** Đăng ký đưa hồ sơ [name] về Active nếu ca dừng khi hồ sơ đang khóa. Lệnh khóa gửi ngay trước lúc ca dừng có thể được lưu muộn nên theo dõi thêm. */
     protected fun keepActive(name: String) = onTeardown("hồ sơ của người test về Active") {
         reopenProfiles()
-        if (findNamed(name, 0).text(Column.STATUS) == FaceProfilesPage.DISABLED) setLocked(name, locked = false, step = 0)
+        val locked = findNamed(name, 0).text(Column.STATUS) == FaceProfilesPage.DISABLED ||
+            face.waitUntil(REFUSED_WINDOW) { savedJson(name, 0).holds(FaceProfilesPage.DISABLED, ignoreCase = true) }
+        if (locked) {
+            settleProfiles { profiles.searchFor("") }
+            setLocked(name, locked = false, step = 0)
+        }
         assertEquals(FaceProfilesPage.ACTIVE, findNamed(name, 0).text(Column.STATUS), "Trả lại: trạng thái hồ sơ của người test")
+    }
+
+    /**
+     * Hồ sơ [name] sắp bị thay ảnh bằng mặt người A: khóa lại khi xong ca để người A không có hai hồ sơ Active ở cổng, và mở lại ở đầu lần chạy sau.
+     * Thiếu SF_TCFACE_EN_LOCK thì không khóa được, chỉ nhắc trong log.
+     */
+    protected fun useThenLock(name: String) {
+        if (!canLock) return onTeardown("nhắc khóa tay hồ sơ vừa thay ảnh") {
+            log.warn("Thiếu {} nên hồ sơ của {} còn Active và có thể mang khuôn mặt người A: khóa tay trước khi chạy ca qua cổng", LOCK, EDIT_PROFILE)
+        }
+        onTeardown("khóa hồ sơ của $EDIT_PROFILE") {
+            reopenProfiles()
+            if (findNamed(name, 0).text(Column.STATUS) != FaceProfilesPage.DISABLED) setLocked(name, locked = true, step = 0)
+        }
+        if (findNamed(name, 1).text(Column.STATUS) == FaceProfilesPage.DISABLED) setLocked(name, locked = false, step = 1)
     }
 
     /** Ô ngày của trình duyệt trả ISO, còn thao tác nhập dùng dd/mm/yyyy. */
@@ -420,6 +450,9 @@ abstract class FaceRecordSupport : FacePassSupport() {
         val FILE_ACCEPTED = listOf("#F0FDF4", "#008236", "#05DF72")
         const val EMPLOYEE = "Employee"
         const val CREATE_PROFILES = "SF_TCFACE_CREATE_PROFILES"
+        const val PROFILE = "SF_TCFACE_PROFILE_NAME"
+        const val EDIT_PROFILE = "SF_TCFACE_EDIT_PROFILE_NAME"
+        const val EXPIRED_PROFILE = "SF_TCFACE_EXPIRED_PROFILE_NAME"
         private const val IMAGE_DIR = "SF_TCFACE_IMAGE_DIR"
         private const val API_EDIT = "SF_TCFACE_API_EDIT"
         const val READY = "Ready"

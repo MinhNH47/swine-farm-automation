@@ -107,9 +107,9 @@ class FaceProfilesTest : FaceRecordSupport() {
         openRegistration(SubTab.PROFILES)
         val total = footer(1).total
         val row = findNamed(name, 1)
-        if (row.text(Column.STATUS) != FaceProfilesPage.ACTIVE) blocked(1, "hồ sơ của SF_TCFACE_PROFILE_NAME cần Active")
+        if (row.text(Column.STATUS) != FaceProfilesPage.ACTIVE) blocked(1, "hồ sơ của $PROFILE cần Active")
         val description = row.text(Column.DESCRIPTION)
-        if (description.isEmpty() || description == DASH) blocked(1, "hồ sơ của SF_TCFACE_PROFILE_NAME cần Description riêng, có dấu tiếng Việt")
+        if (description.isEmpty() || description == DASH) blocked(1, "hồ sơ của $PROFILE cần Description riêng, có dấu tiếng Việt")
         listOf(name to 2, description to 3).forEach { (text, step) ->
             search("")
             assertEquals(total, footer(step).total, "Bước $step: xóa chữ tìm thì hiện lại toàn bộ")
@@ -119,21 +119,40 @@ class FaceProfilesTest : FaceRecordSupport() {
         search("")
         assertEquals(STATUSES, profiles.statusOptions(), "Bước 4: 3 giá trị lọc")
         filter(FaceProfilesPage.DISABLED)
-        assertStatus(FaceProfilesPage.DISABLED, 4)
+        assertOnlyLocked(4)
+        firstPage()
         search(name)
         assertEquals(0, profiles.rows().size, "Bước 5: không còn dòng nào")
         assertEquals(0, footer(5).total, "Bước 5: chân bảng ghi 0")
         search("")
-        mapOf(FaceProfilesPage.ACTIVE to GREEN_TAG, FaceProfilesPage.DISABLED to DISABLED_TAG).forEach { (status, colors) ->
-            filter(status)
-            assertStatus(status, 6)
-            assertPaint(colors, profiles.statusPaint(profiles.rows().first()), "Bước 6: nhãn $status")
-            assertTrue(profiles.statusIsOutlined(profiles.rows().first()), "Bước 6: nhãn $status bo góc, viền 1 px")
-        }
         filter(FaceProfilesPage.ALL_STATUS)
         assertEquals(total, footer(6).total, "Bước 6: bảng hiện lại toàn bộ")
+        mapOf(FaceProfilesPage.ACTIVE to GREEN_TAG, FaceProfilesPage.DISABLED to DISABLED_TAG).forEach { (status, colors) ->
+            val shown = findRow(6) { it.text(Column.STATUS) == status }
+            assertNotNull(shown, "Bước 6: danh sách ghi nhãn $status")
+            assertPaint(colors, profiles.statusPaint(shown), "Bước 6: nhãn $status")
+            assertTrue(profiles.statusIsOutlined(shown), "Bước 6: nhãn $status bo góc, viền 1 px")
+        }
         assertExpiredLabel(6)
         finishWithBlockers()
+    }
+
+    /**
+     * Lọc Disabled chỉ còn hồ sơ đã khóa, đủ số so với API. Hồ sơ quá hạn chưa chốt nằm ở nhóm lọc nào (Q130) nên không tính vào hai phép so,
+     * ca dừng ở Blocked tới khi chốt.
+     */
+    private fun assertOnlyLocked(step: Int) {
+        val listed = allRows(step).toList()
+        assertEquals(emptySet<String>(), listed.map { it.text(Column.STATUS) }.toSet() - STATUSES_WHEN_LOCKED, "Bước $step: lọc Disabled còn nhãn khác")
+        assertEquals(listed.size, footer(step).total, "Bước $step: chân bảng khi lọc Disabled")
+        profileNames(step)?.let { names ->
+            val saved = profileRows(step).map { Record(it, names) }.map { it.text(ProfileField.STATUS) to dateOf(it.text(ProfileField.VALID_TO)) }
+            val shown = listed.map { it.text(Column.STATUS) to dateOf(it.text(Column.VALID_TO)) }
+            assertEquals(SavedProfiles.lockedInDate(saved, today), SavedProfiles.lockedInDate(shown, today), "Bước $step: số hồ sơ Disabled so với API")
+        }
+        if (listed.none { it.text(Column.STATUS) == FaceProfilesPage.DISABLED }) blocked(step, "cần ít nhất 1 hồ sơ Disabled")
+        val place = if (listed.any { it.text(Column.STATUS) == FaceProfilesPage.EXPIRED }) "đang có" else "không có"
+        block("Bước $step chờ chốt Q130: hồ sơ quá hạn thuộc nhóm lọc nào, web $place hồ sơ Expired khi chọn Disabled")
     }
 
     /** Tìm hồ sơ quá hạn theo ngày, không theo nhãn, để thấy cả trường hợp web không đổi nhãn. */
@@ -144,21 +163,25 @@ class FaceProfilesTest : FaceRecordSupport() {
         devTexts("SF_TCFACE_EXPIRED_COLORS", step, "màu nền, chữ, viền nhãn Expired")?.let { assertPaint(it, profiles.statusPaint(expired), "Bước $step: nhãn Expired") }
     }
 
-    /** Dòng đầu tiên thỏa [matches], đọc lần lượt các trang. */
-    private fun findRow(step: Int, matches: (Profile) -> Boolean): Profile? {
+    /** Dòng đầu tiên thỏa [matches]; bảng dừng ở trang có dòng đó. */
+    private fun findRow(step: Int, matches: (Profile) -> Boolean): Profile? = allRows(step).firstOrNull(matches)
+
+    /** Mọi dòng của danh sách đang lọc, đọc lần lượt từ trang đầu. */
+    private fun allRows(step: Int): Sequence<Profile> = sequence {
+        firstPage()
         while (true) {
-            profiles.rows().firstOrNull(matches)?.let { return it }
+            val rows = profiles.rows()
+            if (rows.isEmpty()) return@sequence
+            yieldAll(rows)
             val (current, last) = profiles.page() ?: blocked(step, "không đọc được Page x of y")
-            if (current >= last) return null
+            if (current >= last) return@sequence
             settleProfiles { profiles.turnPage(PageMove.NEXT) }
             if (profiles.page()?.first != current + 1) blocked(step, "nút trang sau không mở trang ${current + 1}")
         }
     }
 
-    private fun assertStatus(status: String, step: Int) {
-        val rows = profiles.rows()
-        if (rows.isEmpty()) blocked(step, "cần ít nhất 1 hồ sơ $status")
-        assertEquals(setOf(status), rows.map { it.text(Column.STATUS) }.toSet(), "Bước $step: chỉ còn hồ sơ $status")
+    private fun firstPage() {
+        if (profiles.pageButton(PageMove.FIRST)?.enabled == true) settleProfiles { profiles.turnPage(PageMove.FIRST) }
     }
 
     private fun search(text: String) = settleProfiles { profiles.searchFor(text) }
@@ -204,7 +227,7 @@ class FaceProfilesTest : FaceRecordSupport() {
         openRegistration(SubTab.PROFILES)
         val row = findNamed(name, 1)
         val userId = generatedId(row, 1)
-        if (row.text(Column.STATUS) != FaceProfilesPage.ACTIVE || !hasBothDates(row)) blocked(1, "hồ sơ của SF_TCFACE_PROFILE_NAME cần Active và có đủ 2 ngày hiệu lực")
+        if (row.text(Column.STATUS) != FaceProfilesPage.ACTIVE || !hasBothDates(row)) blocked(1, "hồ sơ của $PROFILE cần Active và có đủ 2 ngày hiệu lực")
         openEdit(row, 2)
         val lines = profiles.editLines()
         assertAll(
@@ -276,19 +299,21 @@ class FaceProfilesTest : FaceRecordSupport() {
         }
     }
 
-    /** Ảnh khuôn mặt của hồ sơ dùng cho ca này bị thay và không trả lại được, nên cần hồ sơ riêng của ca. */
+    /** Ảnh khuôn mặt của hồ sơ dùng cho ca này bị thay bằng mặt người A và không trả lại được, nên cần hồ sơ riêng và khóa lại khi xong. */
     @Test
     @Tag("TCFACE_041") @Tag("NegativeCase")
     @DisplayName("TCFACE_041 Hộp sửa: trống Full Name, ngày sai không lưu; trống 2 ngày lưu được; chụp ảnh mới mới được Save")
     fun TCFACE_041() {
         qaOrigin()
         requireCapture()
-        val name = fixtureName("SF_TCFACE_EDIT_PROFILE_NAME")
+        requireConfig(EXPIRED_PROFILE)
+        val name = fixtureName(EDIT_PROFILE, apartFrom = listOf(EXPIRED_PROFILE, PROFILE, PERSON_A, PERSON_C))
         openModule()
         openRegistration(SubTab.PROFILES)
+        useThenLock(name)
         val row = findNamed(name, 1)
         if (row.text(Column.STATUS) != FaceProfilesPage.ACTIVE || !hasBothDates(row)) {
-            blocked(1, "hồ sơ của SF_TCFACE_EDIT_PROFILE_NAME cần Active và có đủ 2 ngày hiệu lực")
+            blocked(1, "hồ sơ của $EDIT_PROFILE cần Active và có đủ 2 ngày hiệu lực; đang khóa thì cần SF_TCFACE_EN_LOCK để test tự mở lại")
         }
         openEdit(row, 1)
         keepProfile(generatedId(row, 1), listOf(EditField.FULL_NAME, EditField.VALID_FROM, EditField.VALID_TO).associateWith(profiles::editValue))
@@ -344,7 +369,7 @@ class FaceProfilesTest : FaceRecordSupport() {
         val name = fixtureName()
         openModule(Role.OPERATOR)
         openRegistration(SubTab.PROFILES)
-        findNamed(name, 2)
+        if (findNamed(name, 2).text(Column.STATUS) != FaceProfilesPage.ACTIVE) blocked(1, "hồ sơ của $PROFILE cần Active")
         filter(FaceProfilesPage.ACTIVE)
         val row = profiles.rows().singleOrNull()
         assertNotNull(row, "Bước 2: chỉ còn một hồ sơ khi tìm và lọc Active")
@@ -369,6 +394,8 @@ class FaceProfilesTest : FaceRecordSupport() {
         const val WRONG_FROM = "04/11/2026"
         const val WRONG_TO = "01/11/2026"
         val STATUSES = listOf(FaceProfilesPage.ALL_STATUS, FaceProfilesPage.ACTIVE, FaceProfilesPage.DISABLED)
+        /** Nhãn được phép còn khi lọc Disabled: hồ sơ quá hạn chờ chốt Q130. */
+        val STATUSES_WHEN_LOCKED = setOf(FaceProfilesPage.DISABLED, FaceProfilesPage.EXPIRED)
         val DISABLED_TAG = listOf("#F3F4F6", "#364153", "#E5E7EB")
         val REMOVED_COLUMNS = setOf("REG. METHOD", "REG METHOD", "DEPARTMENT", "PHONE NUMBER", "FARM")
         val DELETE_HINT = Regex("delete|remove|xóa|xoá", RegexOption.IGNORE_CASE)

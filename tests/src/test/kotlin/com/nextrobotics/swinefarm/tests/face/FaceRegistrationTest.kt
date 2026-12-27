@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Box
 import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.Column
+import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage.EditField
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.Field
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage.SubTab
@@ -407,9 +408,15 @@ class FaceRegistrationTest : FaceRecordSupport() {
         openSubTab(SubTab.PROFILES, 3)
         val row = findNamed(old, 3)
         assertCannotEdit(row, 3)
-        renameCall(row.text(Column.USER_ID), changed, 4)?.let { assertForbidden(it, 4, "API sửa hồ sơ") }
+        val userId = row.text(Column.USER_ID)
+        renameCall(userId, changed, 4)?.let { call ->
+            keepProfile(userId, mapOf(EditField.FULL_NAME to old))
+            mayCreate(listOf(changed))
+            assertForbidden(call, 4, "API sửa hồ sơ")
+        }
         val rows = profileRows(5, Role.OPERATOR)
         assertEquals(listOf(1, 0), listOf(old, changed).map { name -> rows.count { it.holds(name) } }, "Bước 5: hồ sơ $old giữ Full Name cũ")
+        notCreated(changed)
         finishWithBlockers()
     }
 

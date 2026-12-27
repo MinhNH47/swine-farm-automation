@@ -11,10 +11,6 @@ object FaceRoiSpec {
     /** Mọi số đo của vùng theo đường dẫn trường. Số lớn hơn [MAX_PIXELS] là mốc thời gian, không phải số đo. */
     fun numbers(result: ApiResult): Map<String, Double> = buildMap { collect(result.json, "") }
 
-    /** Giá trị trường [field] của vùng; null khi không có đúng một trường tên đó. */
-    fun value(result: ApiResult, field: String): Double? =
-        numbers(result).filterKeys { it.substringAfterLast('.') == field }.values.singleOrNull()
-
     fun percentages(result: ApiResult, fields: List<String>, scale: Double): List<Double>? =
         percentages(numbers(result), fields, scale)
 

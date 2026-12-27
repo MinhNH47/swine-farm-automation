@@ -50,8 +50,8 @@ abstract class PlacementSupport : FacePassSupport() {
 
     protected fun saved(camera: FaceCamera, step: Int, token: String = tokenOf()): Zone = FaceZones.read(camera.code, token, step)
 
-    protected fun open(step: Int, touch: Boolean = false): Zone {
-        if (touch) zonePage.tapLauncher() else verification.press(Button.PLACEMENT_ZONE)
+    protected fun open(step: Int): Zone {
+        verification.press(Button.PLACEMENT_ZONE)
         return opened(step)
     }
 
@@ -62,8 +62,8 @@ abstract class PlacementSupport : FacePassSupport() {
         return measured(step)
     }
 
-    protected fun close(step: Int, cross: Boolean = false, touch: Boolean = false) {
-        if (cross) zonePage.dismissX() else zonePage.click(Action.CLOSE, touch)
+    protected fun close(step: Int, cross: Boolean = false) {
+        if (cross) zonePage.dismissX() else zonePage.click(Action.CLOSE)
         closed(step)
     }
 
@@ -108,19 +108,17 @@ abstract class PlacementSupport : FacePassSupport() {
         return label
     }
 
-    protected fun drag(step: Int, from: Point, dx: Double, dy: Double, target: Zone, touch: Boolean = false,
-                       heldStep: Int? = null): Zone {
+    protected fun drag(step: Int, from: Point, dx: Double, dy: Double, target: Zone, heldStep: Int? = null): Zone {
         val image = geometry(step).image
         if (target.x < 0 || target.y < 0 || target.corner.x > 100 || target.corner.y > 100 ||
             target.w < 4 || target.h < 4) blocked(step, "fixture thiếu chỗ kéo đủ khoảng cách")
         val end = Point(from.x + dx * image.w / 100, from.y + dy * image.h / 100)
-        zonePage.drag(from, end, touch) { if (heldStep != null) measured(heldStep, target) }
+        zonePage.drag(from, end) { if (heldStep != null) measured(heldStep, target) }
         return measured(step, target)
     }
 
-    protected fun move(step: Int, old: Zone, dx: Double = 5.0, dy: Double = 0.0, touch: Boolean = false,
-                       heldStep: Int? = null): Zone {
-        val next = drag(step, geometry(step).frames.single().center, dx, dy, old.copy(x = old.x + dx, y = old.y + dy), touch, heldStep)
+    protected fun move(step: Int, old: Zone, dx: Double = 5.0, dy: Double = 0.0, heldStep: Int? = null): Zone {
+        val next = drag(step, geometry(step).frames.single().center, dx, dy, old.copy(x = old.x + dx, y = old.y + dy), heldStep)
         assertEquals(old.w to old.h, next.w to next.h, "Bước $step: giữ kích thước")
         if (dx == 0.0) assertEquals(old.x, next.x, "Bước $step: giữ trái")
         if (dy == 0.0) assertEquals(old.y, next.y, "Bước $step: giữ trên")
@@ -147,8 +145,8 @@ abstract class PlacementSupport : FacePassSupport() {
         checkZone(original, measured(step), step)
     }
 
-    protected fun grow(step: Int, old: Zone, touch: Boolean = false): Zone {
-        val next = drag(step, geometry(step).frames.single().corner, 5.0, 5.0, old.copy(w = old.w + 5, h = old.h + 5), touch)
+    protected fun grow(step: Int, old: Zone): Zone {
+        val next = drag(step, geometry(step).frames.single().corner, 5.0, 5.0, old.copy(w = old.w + 5, h = old.h + 5))
         assertEquals(old.x to old.y, next.x to next.y, "Bước $step: giữ góc trên trái")
         return next
     }

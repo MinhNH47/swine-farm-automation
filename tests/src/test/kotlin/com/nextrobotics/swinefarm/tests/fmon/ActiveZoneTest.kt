@@ -85,7 +85,7 @@ class ActiveZoneTest : MonitoringSupport() {
         assertTrue(original != null && zone.count() == 4 && zone.edgesFollowVertices() && zone.state(SAVE)?.enabled == true, "Bước 3: cho lưu")
         val fixed = (0..2).map(zone::center)
         val target = point(.25, .65)
-        zone.photo.drag(zone.center(3), target, false) {}
+        zone.photo.drag(zone.center(3), target) {}
         val moved = zone.center(3)
         assertTrue(near(moved.x, target.x, 2.0) && near(moved.y, target.y, 2.0) && zone.shape() != original &&
             zone.edgesFollowVertices() && fixed == (0..2).map(zone::center), "Bước 4: kéo đỉnh và hai cạnh kề")

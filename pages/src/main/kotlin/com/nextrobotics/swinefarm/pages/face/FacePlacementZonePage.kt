@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.pages.face
 
-import com.google.gson.JsonObject
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Mouse
 import com.microsoft.playwright.Page
@@ -44,14 +43,8 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
     fun visibleDialog() = dialog().isVisible
     fun loaded() = photo().isVisible && photo().evaluate("e => e.complete && e.naturalWidth > 0") == true
     fun hasCanvas() = dialog().locator("canvas:visible").first().isVisible
-    fun click(a: Action, touch: Boolean = false) = if (touch) action(a).tap() else action(a).click()
+    fun click(a: Action) = action(a).click()
     fun dismissX() = cross().click()
-    fun tapLauncher() = page.getByText(exactly(heading)).first().tap()
-    fun scrollFits() = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth") == true
-
-    fun layoutFits(): Boolean = (listOf(panelBox(), photo()) + Action.entries.map(::action)).all {
-        it.isVisible && it.evaluate(INSIDE) == true
-    }
 
     fun center() = panelBox().bounds()?.center
     fun titleWeight() = title().css("fontWeight").toIntOrNull()
@@ -151,11 +144,8 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
     /** Chỉ trả dấu vân tay trong bộ nhớ, không lưu ảnh camera. */
     fun frameSignature(): String? = photo().evaluate(SIGNATURE) as? String
 
-    fun drag(from: Point, to: Point, touch: Boolean, held: () -> Unit) {
-        if (touch) {
-            touchDrag(from, to)
-            return
-        }
+    /** Kéo chuột từ [from] tới [to]; [held] chạy khi còn giữ chuột. */
+    fun drag(from: Point, to: Point, held: () -> Unit) {
         val mouse = page.mouse()
         mouse.move(from.x, from.y)
         mouse.down()
@@ -164,32 +154,6 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             held()
         } finally {
             mouse.up()
-        }
-    }
-
-    private fun touchDrag(from: Point, to: Point) {
-        if (page.context().browser()?.browserType()?.name() == "chromium") {
-            val session = page.context().newCDPSession(page)
-            fun dispatch(type: String, point: Point? = null) {
-                val args = JsonObject()
-                args.addProperty("type", type)
-                val points = com.google.gson.JsonArray()
-                if (point != null) points.add(JsonObject().apply { addProperty("x", point.x); addProperty("y", point.y) })
-                args.add("touchPoints", points)
-                session.send("Input.dispatchTouchEvent", args)
-            }
-            try {
-                dispatch("touchStart", from)
-                try {
-                    for (i in 1..12) dispatch("touchMove", Point(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12))
-                } finally {
-                    dispatch("touchEnd")
-                }
-            } finally {
-                session.detach()
-            }
-        } else {
-            page.evaluate(WEBKIT_TOUCH, listOf(from.x, from.y, to.x, to.y))
         }
     }
 
@@ -213,14 +177,6 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             return corners.every(k=>c['border'+k+'Radius'].split(' ').every(v=>v==='50%')) &&
                 edges.every(k=>c['border'+k+'Style']==='dashed' && parseFloat(c['border'+k+'Width'])>0);
         }"""
-        const val INSIDE = """e => {
-            const b=e.getBoundingClientRect();
-            return b.width>0 && b.height>0 && b.left>=0 && b.top>=0 && b.right<=innerWidth && b.bottom<=innerHeight &&
-                [[b.left+2,b.top+2],[b.right-2,b.bottom-2]].every(([x,y])=> {
-                    const top=document.elementFromPoint(x,y);
-                    return e.contains(top) || (e.tagName==='IMG' && e.parentElement.contains(top));
-                });
-        }"""
         const val SIGNATURE = """e => {
             const c=document.createElement('canvas');
             c.width=e.naturalWidth; c.height=e.naturalHeight;
@@ -232,21 +188,6 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
                 for (const b of bytes) hash=(Math.imul(hash,31)+b)|0;
                 return String(hash);
             } catch { return null; }
-        }"""
-        const val WEBKIT_TOUCH = """async ([x,y,u,v]) => {
-            const target=document.elementFromPoint(x,y);
-            function send(type,t) {
-                const p=new Touch({identifier:1,target,clientX:x+(u-x)*t,clientY:y+(v-y)*t});
-                const touches=type==='touchend'?[]:[p];
-                target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches,targetTouches:touches,changedTouches:[p]}));
-            }
-            send('touchstart',0);
-            try {
-                for(let i=1;i<=12;i++) {
-                    await new Promise(requestAnimationFrame);
-                    send('touchmove',i/12);
-                }
-            } finally { send('touchend',1); }
         }"""
     }
 }

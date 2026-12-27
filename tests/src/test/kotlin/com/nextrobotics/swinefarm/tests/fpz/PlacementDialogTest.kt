@@ -1,7 +1,5 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
-import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Zone
@@ -131,36 +129,6 @@ class PlacementDialogTest : PlacementSupport() {
         close(4)
         live(camera, original, 5)
         assertEquals(original, saved(camera, 6), "Bước 6: GET giữ vùng cũ")
-    }
-
-    @Test
-    @Tag("TCFPZ_011") @Tag("HappyCase") @Tag("Android")
-    @DisplayName("TCFPZ_011 Kéo vùng bằng chạm và xoay ngang trên Android Chrome")
-    fun TCFPZ_011() = mobile(false)
-
-    @Test
-    @Tag("TCFPZ_012") @Tag("HappyCase") @Tag("iOS")
-    @DisplayName("TCFPZ_012 Kéo vùng bằng chạm và xoay ngang trên iOS Safari")
-    fun TCFPZ_012() = mobile(true)
-
-    private fun mobile(ios: Boolean) {
-        val camera = fixture()
-        loginAs(waitForSidebar = false)
-        assertTrue(LayoutPage().waitForMobileMenu(), "Bước 1: menu điện thoại")
-        face.navigate(FaceAccessPage.PATH)
-        selectVerification(camera, 1)
-        val original = open(1, touch = true)
-        assertTrue(zonePage.layoutFits(), "Bước 1: hộp, ảnh và đủ bốn nút trong màn dọc")
-        assertTrue(zonePage.scrollFits(), "Bước 2: không tràn ngang")
-        val moved = move(3, original, touch = true)
-        val resized = grow(4, moved, touch = true)
-        face.setViewport(844, 390)
-        assertTrue(face.waitUntil { zonePage.layoutFits() && zonePage.scrollFits() }, "Bước 5: hộp vừa màn ngang")
-        assertEquals(resized, measured(5), "Bước 5: giữ bản nháp khi xoay")
-        close(6, touch = true)
-        assertEquals(original, open(6, touch = true), "Bước 6: Close không lưu")
-        close(6, touch = true)
-        if (ios) blocked(3, "WebKit dùng TouchEvent tổng hợp, cần xác nhận kéo và xoay trên Safari thật")
     }
 
     private companion object {

@@ -30,6 +30,12 @@ Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của
 
 Kết quả lưu dưới mã TCDASH_029, 037–040 trong các bảng dưới là của ca đã bỏ khỏi sheet hoặc đã đổi mã, không gán cho TCDASH_029, 037–040 hiện tại. TCDASH_041 cũ (khối Live có đúng 1 event) nay là 037. TCDASH_041 hiện tại là ca hai ô thời gian trung bình, chưa có kết quả. TCDASH_042 là ca mới. 25 ca khác đổi Steps, Data input hoặc Expected nên kết quả cũ chỉ giữ làm lịch sử, xem [bàn giao](../handoff/TCDASH_TC2138.md).
 
+## Mã TCCPB đổi ngày 25/12/2026
+
+Kết quả lưu dưới mã TCCPB_012, 013 trong bảng dưới là của hai ca điện thoại đã bỏ khỏi Testcases, không gán cho mã hiện tại: 012 kiểm ghi hình liên tục và quyền bật tắt, 013 kiểm hạn lưu video. TCCPB_014–016 là ca mới. TCCPB_006 bỏ bước tải clip nên kết quả cũ chỉ giữ làm lịch sử. Năm ca 012–016 chưa có kết quả. Dấu vân tay của 001–005, 007–011 không đổi so với bản mốc của lần sửa này.
+
+TCCPB nay ở dòng 239–254 của Testcases, số dòng trong bảng dưới là của lần đồng bộ ngày 11/12.
+
 ## Mã TCUSER đổi ngày 25/12/2026
 
 TCUSER chưa chạy trên web nên chưa có kết quả nào để chuyển. TCUSER_019 cũ (hộp xác nhận xóa) và 020 cũ (xóa người dùng) đã bỏ khỏi Testcases. 019 hiện tại kiểm web không có chức năng khóa, xóa tài khoản, 020 hiện tại kiểm đổi mật khẩu làm hết phiên cũ. 030, 031 cũ (điện thoại) đã bỏ.

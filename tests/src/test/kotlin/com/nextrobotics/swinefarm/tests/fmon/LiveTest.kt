@@ -1,14 +1,19 @@
 package com.nextrobotics.swinefarm.tests.fmon
 
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.ZONE
+import java.time.LocalDate
 
 class LiveTest : MonitoringSupport() {
     @Test
@@ -63,19 +68,42 @@ class LiveTest : MonitoringSupport() {
 
     @Test
     @Tag("TCFMON_003") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCFMON_003 Đếm theo lượt trong ngày Việt Nam và camera đang chạy")
+    @DisplayName("TCFMON_003 Sightings Today bằng tổng 3 Loại trong ngày Việt Nam, Registered đếm Approved, Strangers đếm Denied; Cameras Watching bằng số camera đang chạy")
     fun TCFMON_003() {
         open()
-        val boxes = numbers(1)
-        assertEquals(boxes[0], boxes[1] + boxes[2], "Bước 1: tổng hai nhóm")
-        summary(2, boxes)
-        val rows = entries(3)
-        assertTrue(rows.all { it.type == types[if (it.result == "Unknown") 1 else 0] }, "Bước 3: Loại theo kết quả")
-        assertEquals(boxes.take(3), MonitoringSpec.counts(rows, today), "Bước 3: số lượt hôm nay")
-        val count = watching(4, cameras(4)).size
-        assertTrue(count in 0..1 && count == boxes.last(), "Bước 4: 0 hoặc 1 camera")
-        openLog(5, false)
-        assertTrue(table.waitUntil { table.day() == today.toString() && table.badge() == boxes.first() }, "Bước 5: badge hôm nay")
+        whileSteady(1) { boxes, day ->
+            assertTrue(boxes[0] >= boxes[1] + boxes[2], "Bước 1: Sightings Today không nhỏ hơn Registered + Strangers")
+            independently(
+                { summary(2, boxes) },
+                { assertCounts(boxes, day, 3) },
+                { assertEquals(watching(4, cameras(4)).size, boxes.last(), "Bước 4: số camera đang chạy pipeline") },
+                { assertRowsOfDay(boxes.first(), day, 5) },
+            )
+        }
+    }
+
+    private fun assertCounts(boxes: List<Int>, day: LocalDate, step: Int) {
+        val rows = entries(step, from = day).filter { it.day == day }
+        if (rows.isNotEmpty() && rows.none { row -> Kind.entries.any { it.result == row.result } }) blocked(step, "cần đúng tên trường kết quả trong SF_TCFMON_LOG_FIELDS")
+        val byResult = MonitoringSpec.counts(rows, day)
+        assertNotNull(byResult, "Bước $step: lượt hôm nay chỉ có 3 giá trị kết quả")
+        val shown = rows.map { typeOf(it, step) }
+        val byType = types.map { type -> shown.count { it == type } }
+        assertAll(
+            { assertEquals(boxes[0], byType.sum(), "Bước $step: tổng 3 Loại trong ngày bằng Sightings Today") },
+            { assertEquals(boxes[1], byResult[1], "Bước $step: lượt Approved bằng Registered") },
+            { assertEquals(boxes[2], byResult[2], "Bước $step: lượt Denied bằng Strangers") },
+            { assertEquals(boxes[0] - boxes[1] - boxes[2], byType[Kind.UNCLEAR.ordinal], "Bước $step: lượt không xác định chỉ nằm trong Sightings Today") },
+        )
+    }
+
+    /** Đếm từng dòng có ngày [day] trên bảng; bảng xếp mới nhất trước nên dừng ở dòng đầu tiên của ngày trước. */
+    private fun assertRowsOfDay(expected: Int, day: LocalDate, step: Int) {
+        openLog(step, rows = expected > 0)
+        val reading = walk().find(passed = { MonitoringLogPage.moment(it)?.toLocalDate()?.isBefore(day) == true }) { MonitoringLogPage.moment(it) == null }
+        assertNull(reading.match, "Bước $step: dòng nào cũng có ngày dd/mm/yyyy và giờ hh:mm:ss")
+        if (!reading.complete) blocked(step, "đã đọc ${reading.read} dòng, chưa tới lượt của ngày trước")
+        assertEquals(expected, reading.read, "Bước $step: số dòng của hôm nay bằng Sightings Today")
     }
 
     @Test

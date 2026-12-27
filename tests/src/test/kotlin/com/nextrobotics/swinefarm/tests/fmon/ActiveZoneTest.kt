@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.Companion.CLEAR
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage.Companion.CLOSE
@@ -49,24 +50,37 @@ class ActiveZoneTest : MonitoringSupport() {
 
     @Test
     @Tag("TCFMON_009") @Tag("HappyCase")
-    @DisplayName("TCFMON_009 Hộp vùng hoạt động và mặc định ba khung")
+    @DisplayName("TCFMON_009 Hộp Active zone: tiêu đề, mã camera, vùng nhiều cạnh đúng màu, hướng dẫn, nút, chú thích; vùng khớp API; không có ô điểm neo, số khung")
     fun TCFMON_009() {
         val close = edit(last = 6)
         assertTrue(zone.centered() && zone.darkOverlay(), "Bước 1: hộp giữa màn hình và nền tối")
-        assertColor("#22D3EE", zone.stroke(), "Bước 2: viền vùng")
-        assertColor("#22D3EE", zone.fill(), "Bước 2: nền vùng")
-        assertTrue(near(zone.opacity().toDouble(), .18, .001), "Bước 2: độ mờ")
-        zone.vertexColors().forEach { assertColor("#0EA5E9", it, "Bước 2: đỉnh") }
-        assertColor("#F3F4F6", zone.background(), "Bước 2: nền ảnh")
-        assertTrue(view.shows("Click the frame to add corners, drag a corner to move it. Right-click (or Alt-click) a corner to remove it."),
-            "Bước 3: hướng dẫn")
-        assertEquals("3", zone.frames(), "Bước 4: số khung")
-        assertDevText("SF_TCFMON_ANCHOR", listOf(zone.anchor()), 4, "tâm mặt")
-        assertDevShown("SF_TCFMON_ZONE_HELP", 5, "giải thích và chú thích cuối hộp")
-        assertTrue(zone.tools(), "Bước 5: nút viền và icon Save")
-        assertColor(BLUE, zone.state(SAVE)?.paint?.background, "Bước 5: Save")
+        independently(
+            {
+                assertColor("#22D3EE", zone.stroke(), "Bước 2: viền vùng")
+                assertColor("#22D3EE", zone.fill(), "Bước 2: nền vùng")
+                assertTrue(near(zone.opacity().toDouble(), .18, .001), "Bước 2: độ mờ")
+                zone.vertexColors().forEach { assertColor("#0EA5E9", it, "Bước 2: đỉnh") }
+                assertColor("#F3F4F6", zone.background(), "Bước 2: nền ảnh")
+            },
+            {
+                assertTrue(view.shows("Click the frame to add corners, drag a corner to move it. Right-click (or Alt-click) a corner to remove it."),
+                    "Bước 3: hướng dẫn")
+            },
+            {
+                val response = assertOk(api { zone(code) }, 4, "vùng Monitoring")
+                assertEquals(MonitoringSpec.cornerCount(response), zone.count(), "Bước 4: số đỉnh ở trường zone bằng số đỉnh trong hộp")
+                assertEquals("faceCenter", MonitoringSpec.anchor(response), "Bước 4: anchor")
+                assertEquals(3, MonitoringSpec.minFrames(response), "Bước 4: minFrames")
+            },
+            {
+                assertPageSettled(zone, 5)
+                assertTrue(zone.tools(), "Bước 5: nút viền và icon Save")
+                assertColor(BLUE, zone.state(SAVE)?.paint?.background, "Bước 5: Save")
+                assertTrue(zone.isBelowButtons(ZONE_NOTE), "Bước 5: câu chú thích cuối hộp")
+                assertEquals(0, zone.fieldCount(), "Bước 5: không có ô chọn điểm neo, ô số khung")
+            },
+        )
         close()
-        finishWithBlockers()
     }
 
     @Test
@@ -145,5 +159,9 @@ class ActiveZoneTest : MonitoringSupport() {
         assertTrue(zone.count() == 0 && zone.state(SAVE)?.enabled == true, "Bước 2: cho lưu khi Clear vùng cũ")
         close()
         blocked(2, "chờ hợp đồng phục hồi vùng, Start và Stop trước lần ghi đầu")
+    }
+
+    private companion object {
+        const val ZONE_NOTE = "Only faces inside the active zone are recognised and logged. Without a zone, the whole frame is monitored."
     }
 }

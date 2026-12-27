@@ -12,7 +12,8 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.function.Consumer
 
-class FacePlacementZonePage(tab: Page? = null) : PanelPage(tab) {
+/** [heading] là tiêu đề hộp, để hộp vẽ vùng khác dùng lại phép đo ảnh và thao tác chuột. */
+class FacePlacementZonePage(tab: Page? = null, private val heading: String = TITLE) : PanelPage(tab) {
     enum class Action(val label: String, val icon: String? = null) {
         NEW("New frame", ".lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-ccw"),
         RESET("Reset to default", ".lucide-rotate-ccw, .lucide-undo-2"),
@@ -26,8 +27,8 @@ class FacePlacementZonePage(tab: Page? = null) : PanelPage(tab) {
     )
 
     private fun dialog() = page.locator("div.fixed.inset-0:visible, [role=dialog]:visible")
-        .filter(Locator.FilterOptions().setHasText(TITLE)).last()
-    private fun title() = dialog().getByText(TITLE, Locator.GetByTextOptions().setExact(true)).first()
+        .filter(Locator.FilterOptions().setHasText(heading)).last()
+    private fun title() = dialog().getByText(heading, Locator.GetByTextOptions().setExact(true)).first()
     private fun panelBox() = title().locator("xpath=ancestor::*[.//button and .//img][1]")
     private fun cross() = dialog().locator("button:has(svg.lucide-x):visible").first()
     private fun action(a: Action) = dialog().button(exactly(a.label)).first()
@@ -45,7 +46,7 @@ class FacePlacementZonePage(tab: Page? = null) : PanelPage(tab) {
     fun hasCanvas() = dialog().locator("canvas:visible").first().isVisible
     fun click(a: Action, touch: Boolean = false) = if (touch) action(a).tap() else action(a).click()
     fun dismissX() = cross().click()
-    fun tapLauncher() = page.getByText(exactly(TITLE)).first().tap()
+    fun tapLauncher() = page.getByText(exactly(heading)).first().tap()
     fun scrollFits() = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth") == true
 
     fun layoutFits(): Boolean = (listOf(panelBox(), photo()) + Action.entries.map(::action)).all {

@@ -1,15 +1,17 @@
 package com.nextrobotics.swinefarm.pages.fmon
 
 import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.KeyboardModifier
 import com.microsoft.playwright.options.MouseButton
 import com.nextrobotics.swinefarm.pages.common.PanelPage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.Point
 
-class ActiveZonePage : PanelPage(null) {
+/** Hộp vẽ vùng nhiều cạnh có tiêu đề [name]. */
+class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null) : PanelPage(tab) {
     // Chỉ dùng phép đo ảnh và thao tác chuột độc lập với hình dạng vùng.
-    val photo = FacePlacementZonePage()
+    val photo = FacePlacementZonePage(tab, name)
     private fun modal() = page.locator("[role=dialog]:visible, div.fixed.inset-0:visible").last()
     private fun action(text: String) = modal().button(exactly(text))
     private fun vertices() = modal().locator("svg:not(.lucide) circle:visible")
@@ -41,16 +43,31 @@ class ActiveZonePage : PanelPage(null) {
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
         action(SAVE).locator("svg.lucide-save").isVisible
-    fun title(code: String) = modal().getByText(exactly("Active zone")).isVisible &&
+    fun title(code: String) = modal().getByText(exactly(name)).isVisible &&
         modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
-    fun frames() = modal().locator("input[type=number]").inputValue()
-    fun anchor() = shownValue(modal().locator("select"))
+
+    /** Ô nhập, ô chọn đang hiện trong hộp. */
+    fun fieldCount() = modal().locator("input:visible, select:visible, textarea:visible, [role=combobox]:visible, [role=spinbutton]:visible").count()
+
+    /** Chữ [text] nằm dưới các nút của hộp. */
+    fun isBelowButtons(text: String): Boolean {
+        val note = shownBox(modal().getByText(exactly(text)).first()) ?: return false
+        return listOf(NEW, UNDO, CLEAR).all { name -> shownBox(action(name).first())?.let { it.y + it.height <= note.y + 1 } == true }
+    }
+
     fun stroke() = colorOf(polygon(), "stroke")
     fun fill() = colorOf(polygon(), "fill")
     fun opacity() = polygon().evaluate("e=>+getComputedStyle(e).fillOpacity") as Number
     fun vertexColors() = vertices().all().map { colorOf(it, "fill") }
     fun background() = effectiveBackground(modal().locator("img:visible").first())
     fun point(x: Double, y: Double) = photo.imageBox()?.let { Point(it.x + it.w * x, it.y + it.h * y) }
+
+    /** Các đỉnh theo tỉ lệ 0–1 của phần ảnh thực, cùng hệ với [point]; null khi ảnh chưa đo được. */
+    fun corners(): List<Point>? {
+        val image = photo.imageBox() ?: return null
+        return (0 until count()).map(::center).map { Point((it.x - image.x) / image.w, (it.y - image.y) / image.h) }
+    }
+
     fun add(point: Point) = page.mouse().click(point.x, point.y)
     fun center(i: Int) = vertices().nth(i).boundingBox().let { Point(it.x + it.width / 2, it.y + it.height / 2) }
     fun remove(i: Int, alt: Boolean) {

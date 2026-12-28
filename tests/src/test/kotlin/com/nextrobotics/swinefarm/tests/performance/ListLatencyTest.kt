@@ -102,7 +102,10 @@ class ListLatencyTest : PerformanceSupport() {
             ?: blocked(1, "không đọc được ngày cuối bảng")
         val oldest = runCatching { LocalDate.parse(date, DateTimeFormatter.ofPattern("d/M/uuuu")) }.getOrNull()
             ?: blocked(1, "ngày cuối bảng sai định dạng")
-        if (ChronoUnit.DAYS.between(oldest, LocalDate.now(VN_ZONE)) < 180) blocked(1, "chưa đủ dữ liệu 180 ngày")
+        val days = ChronoUnit.DAYS.between(oldest, LocalDate.now(VN_ZONE))
+        log.info("Bước 1 sự kiện cũ nhất cách ngày chạy {} ngày", days)
+        // Tính cả ngày chạy và ngày đầu tiên có dữ liệu.
+        if (days < 179) blocked(1, "chưa đủ khoảng 180 ngày dữ liệu")
         // Bước 2
         val token = tokenOf()
         EventApiClient(token).use { request(0) { it.list(50) } }

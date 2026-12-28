@@ -34,27 +34,28 @@ class ResponseTimeTest : PerformanceSupport() {
     fun TCPERF_001() {
         login()
         val error = config("ERROR", 1)
-        routes.forEachIndexed { index, path ->
+        fun route(index: Int, path: String): () -> Unit = {
             // Bước 1
             val data = ready(index, if (index == 0) 1 else 3)
             // Bước 2
             val samples = List(5) { round ->
-                val step = if (index > 0) 3 else if (round == 0) 1 else 2
                 if (round == 0) view.navigate(path) else view.reload()
-                verify(view.waitUntil(5000) { data() || view.shown(error) } &&
-                    !view.shown(error) && view.currentPath() == path, step, "trang trắng, lỗi hoặc thiếu dữ liệu $path")
+                val shown = view.waitUntil(5000) { data() || view.shown(error) } &&
+                    !view.shown(error) && view.currentPath() == path
                 val elapsed = view.elapsedMs()
                 val loaded = view.loadedMs()
-                log.info("{} lần {} load {} ms, dữ liệu {} ms", path, round + 1, loaded, elapsed)
-                verify(loaded > 0, step, "thiếu loadEventEnd")
-                // Bước 3
-                verify(loaded <= 5000 && elapsed <= 5000, 4, "$path quá 5 giây")
-                maxOf(loaded.toDouble(), elapsed)
+                log.info("{} lần {} load {} ms, dữ liệu {} ms, hiện đủ {}", path, round + 1, loaded, elapsed, shown)
+                if (shown && loaded > 0) maxOf(loaded.toDouble(), elapsed) else null
             }
-            verify(samples.size == 5, if (index == 0) 2 else 3, "cần 5 số")
+            // Bước 3
+            val maximum = samples.filterNotNull().maxOrNull()
+            log.info("{} lớn nhất {} ms, đủ dữ liệu {}/5 lần", path, maximum, samples.count { it != null })
+            verify(samples.first() != null, if (index == 0) 1 else 3, "trang trắng, lỗi hoặc thiếu dữ liệu $path")
+            verify(samples.none { it == null }, if (index == 0) 2 else 3, "cần 5 số cho $path")
             // Bước 4
-            log.info("{} lớn nhất {} ms", path, samples.max())
+            verify(maximum != null && maximum <= 5000, 4, "$path quá 5 giây")
         }
+        independently(*routes.mapIndexed(::route).toTypedArray())
     }
 
     @Test

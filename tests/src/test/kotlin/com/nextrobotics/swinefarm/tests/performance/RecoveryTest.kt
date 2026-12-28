@@ -153,19 +153,22 @@ class RecoveryTest : EdgePerformanceSupport() {
     @DisplayName("TCPERF_008 Xác minh phục hồi được hệ thống từ bản sao lưu trên môi trường kiểm thử: dữ liệu, cấu hình và bằng chứng trở về đúng thời điểm sao lưu; web không có chức năng sao lưu.")
     fun TCPERF_008() {
         if (config("ISOLATED", 1) != "true") blocked(1, "cần SF_TCPERF_ISOLATED=true")
-        requireLimits("backup", "loss", "restore-start", "restore-end", "zone", "permissions", "no-backup")
+        requireLimits("baseline", "backup", "loss", "restore-start", "restore-end", "zone", "permissions", "no-backup")
         // Bước 1
         login()
         val event = config("EVENT_ID", 1)
         val empty = config("EMPTY", 3)
         val media = config("EVIDENCE", 6)
         val before = inventory(tokenOf(), 1, event)
+        confirm(1, "baseline", "Ghi lại vùng đã vẽ của camera và bảng quyền hiện tại để đối chiếu ở bước 7 trước khi sao lưu")
         // Bước 2
         val backup = confirm(2, "backup", "Đã sao lưu CSDL, cấu hình và bằng chứng trên môi trường riêng")
         log.info("Bước 2 giờ sao lưu {}", backup)
         // Bước 3
         confirm(3, "loss", "Dev xác nhận đã làm mất dữ liệu trên môi trường riêng")
-        verify(!view.available(routes.first()) || view.waitUntil { view.shown(empty) }, 3, "vẫn còn dữ liệu cũ")
+        verify(!view.available(routes.first()) || view.waitUntil {
+            view.shown(empty) || (view.currentPath() == LoginPage.PATH && loginPage.isFormVisible())
+        }, 3, "vẫn còn dữ liệu cũ")
         // Bước 4
         val start = confirm(4, "restore-start", "Bắt đầu phục hồi bản sao lưu")
         val end = confirm(4, "restore-end", "Phục hồi hoàn tất, không bước nào lỗi")

@@ -118,7 +118,10 @@ class EnduranceTest : EdgePerformanceSupport() {
             }
         }, {
             // Bước 5
-            val limits = config("LIMITS", 5).split(',').map { it.toDouble().also { v -> require(v.isFinite()) } }
+            val limits = config("LIMITS", 5).split(',').map {
+                it.trim().toDoubleOrNull()?.takeIf(Double::isFinite)
+                    ?: blocked(5, "SF_TCPERF_LIMITS cần 5 số hữu hạn cách nhau bằng dấu phẩy")
+            }
             if (limits.size != 5) blocked(5, "SF_TCPERF_LIMITS cần ba ngưỡng nhiệt và hai xung tối thiểu")
             val keys = arrayOf("cpuTemp", "gpuTemp", "ssdTemp", "cpuMHz", "gpuMHz")
             minutes("THERMAL", 5, first.start, 96, *keys) { i, r ->

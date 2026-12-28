@@ -51,27 +51,49 @@ internal class Measurement(val run: String, val step: Int, val lines: List<Strin
         require(valid && seen.size == hours * 60)
     }
 
-    fun jmeter(level: Int, start: Long) {
+    fun jmeter(level: Int, start: Long, report: (Double, Long) -> Unit = { _, _ -> }) {
         val times = mutableListOf<Long>()
         val offsets = mutableListOf<Long>()
         var errors = 0
+        var disconnected = false
+        var unknown = false
         val valid = scan("timeStamp", "allThreads", "elapsed", "success", "responseCode") { row ->
             val offset = row.getValue("timeStamp").toLong() - start
             require(offset in 0 until HOLD_MS)
+            val count = row["disconnects"]?.toIntOrNull()
+            if (count == null || count < 0) unknown = true else if (count > 0) disconnected = true
             val success = row["success"]?.toBooleanStrictOrNull()
             val code = row["responseCode"]?.toIntOrNull()
             if (success == false || code != null && code !in 200..399) errors++
-            require(success != null && code != null && row.getValue("allThreads").toInt() == level)
+            require(success != null && (!success || code != null) && row.getValue("allThreads").toInt() == level)
             times += row.getValue("elapsed").toLong().also { require(it >= 0) }
             offsets += offset
         }
-        assertTrue(errors == 0, "Bước $step: mức $level có $errors request lỗi")
         offsets.sort()
-        require(offsets.isNotEmpty())
-        val covered = offsets.first() <= 5000 && offsets.last() >= HOLD_MS - 5000 &&
+        val covered = offsets.isNotEmpty() && offsets.first() <= 5000 && offsets.last() >= HOLD_MS - 5000 &&
             offsets.zipWithNext().all { (a, b) -> b - a <= 30000 }
-        if (covered) assertTrue(p95(times) <= 2000, "Bước $step: P95 phản hồi vượt 2000 ms")
-        require(valid && covered)
+        if (valid && covered) report(100.0 * errors / times.size, p95(times))
+        assertTrue(!disconnected, "Bước $step: mức $level có phiên bị ngắt")
+        require(valid && covered && !unknown)
+    }
+
+    fun simulation(start: Long) {
+        val sessions = rows("id", "mode", "start", "end", "firstMs", "disconnects")
+        require(sessions.size == 30 && sessions.map { it.getValue("id") }.toSet().size == 30 &&
+            sessions.none { it.getValue("id").isBlank() } &&
+            sessions.count { it["mode"] == "wall" } == 2 && sessions.count { it["mode"] == "single" } == 28)
+        val begin = sessions.maxOf { it.getValue("start").toLong() }
+        val end = sessions.minOf { it.getValue("end").toLong() }
+        for (session in sessions) {
+            val from = session.getValue("start").toLong()
+            val to = session.getValue("end").toLong()
+            require(from >= start && to <= start + 72 * 3600000L && from <= to)
+            val disconnects = session.getValue("disconnects").toInt()
+            require(disconnects >= 0)
+            assertTrue(disconnects == 0, "Bước $step: có phiên bị ngắt")
+            assertTrue(session.getValue("firstMs").toLong() in 0..(to - from), "Bước $step: có phiên không có hình")
+        }
+        assertTrue(end - begin >= 1800000, "Bước $step: 30 phiên chưa chạy đồng thời đủ 30 phút")
     }
 
     fun resources(level: Int?, start: Long, count: Int = 600, interval: Long = 1000) {

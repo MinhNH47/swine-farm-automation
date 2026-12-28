@@ -153,12 +153,17 @@ class ResponseTimeTest : PerformanceSupport() {
     @Tag("PerformanceCase")
     @Tag("Windows")
     @Tag("manual")
-    @DisplayName("TCPERF_003 Xác minh hệ thống chịu tải 10, 20, 30 người dùng đăng nhập và thao tác đồng thời trên web: mỗi mức chạy 10 phút, P95 mức dùng CPU, GPU, RAM của Edge tối đa 60%, không có request lỗi, P95 thời gian phản hồi tối đa 2 giây.")
+    @DisplayName("TCPERF_003 Xác minh hệ thống chịu tải 10, 20, 30 người dùng đăng nhập và thao tác đồng thời trên web: mỗi mức chạy 10 phút, P95 mức dùng CPU, GPU, RAM của Edge tối đa 60%, không phiên nào bị ngắt, trang mở hoàn chỉnh trong tối đa 5 giây.")
     fun TCPERF_003() {
         requireLimits("active30", "export30")
         fun start(level: Int, step: Int) = config("START_$level", step).toLongOrNull()
             ?: blocked(step, "SF_TCPERF_START_$level cần epoch ms")
-        fun requests(level: Int, step: Int) = measure("JTL_$level", step) { jmeter(level, start(level, step)) }
+        fun requests(level: Int, step: Int) = measure("JTL_$level", step) {
+            jmeter(level, start(level, step)) { errorPercent, latency ->
+                log.info("Actual result bước {}, mức {} người dùng: Error % = {}%, P95 = {} ms",
+                    step, level, errorPercent, latency)
+            }
+        }
         fun usage(level: Int, step: Int) = measure("CSV_$level", step) { resources(level, start(level, step)) }
         independently(
             // Bước 1

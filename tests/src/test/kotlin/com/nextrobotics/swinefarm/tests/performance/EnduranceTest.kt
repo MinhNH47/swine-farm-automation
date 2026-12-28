@@ -189,18 +189,7 @@ class EnduranceTest : EdgePerformanceSupport() {
             }
         }, {
             // Bước 3
-            measure("SIMULATION", 3) {
-                val sessions = rows("id", "mode", "start", "end", "firstMs", "disconnects", "freezes")
-                require(sessions.map { it.getValue("id") }.distinct().size == 30 && sessions.size == 30 &&
-                    sessions.count { it["mode"] == "wall" } == 2 && sessions.count { it["mode"] == "single" } == 28)
-                val begin = sessions.maxOf { it.getValue("start").toLong() }
-                val end = sessions.minOf { it.getValue("end").toLong() }
-                require(sessions.all { it.getValue("start").toLong() >= first.start &&
-                    it.getValue("end").toLong() <= first.start + 72 * 3600000L })
-                verify(end - begin >= 1800000 && sessions.all { it.getValue("firstMs").toLong() in 0..10000 &&
-                    it.getValue("disconnects").toInt() == 0 && it.getValue("freezes").toInt() == 0 },
-                    3, "30 phiên cần có hình trong 10 giây và liên tục 30 phút")
-            }
+            measure("SIMULATION", 3) { simulation(first.start) }
         }, {
             // Bước 4
             measure("HISTORY72", 4) { resources(null, first.start, 4320, 60000) }

@@ -16,12 +16,13 @@ class MeasurementsTest {
 
     @Test
     fun hold() {
-        val header = "timeStamp,allThreads,elapsed,success,responseCode"
+        val header = "timeStamp,allThreads,elapsed,success,responseCode,disconnects"
         fun sample(ms: Int = 2000, code: Int = 200, n: Int = 600) =
-            data(header, List(n) { "${it * 1000},10,$ms,true,$code" })
+            data(header, List(n) { "${it * 1000},10,$ms,true,$code,0" })
         sample().jmeter(10, 0)
-        assertThrows(AssertionError::class.java) { sample(2001).jmeter(10, 0) }
-        assertThrows(AssertionError::class.java) { sample(code = 429).jmeter(10, 0) }
+        val results = mutableListOf<Pair<Double, Long>>()
+        sample(2001, 429).jmeter(10, 0) { error, ms -> results += error to ms }
+        assertEquals(listOf(100.0 to 2001L), results)
         assertThrows(IllegalArgumentException::class.java) { sample(n = 550).jmeter(10, 0) }
         assertThrows(IllegalArgumentException::class.java) { sample().jmeter(20, 0) }
         assertThrows(IllegalArgumentException::class.java) { sample(-1).jmeter(10, 0) }
@@ -53,15 +54,50 @@ class MeasurementsTest {
 
     @Test
     fun spacedRequestsAndQuotedMessages() {
-        val header = "timeStamp,allThreads,elapsed,success,responseCode,failureMessage"
-        val records = List(120) { "${it * 5000},10,50,true,200,\"note, \"\"quoted\"\"\"" }
+        val header = "timeStamp,allThreads,elapsed,success,responseCode,disconnects,failureMessage"
+        val records = List(120) { "${it * 5000},10,50,true,200,0,\"note, \"\"quoted\"\"\"" }
         data(header, records).jmeter(10, 0)
         assertThrows(IllegalArgumentException::class.java) {
             data(header, records.filterIndexed { i, _ -> i !in 10..20 }).jmeter(10, 0)
         }
-        assertThrows(AssertionError::class.java) {
-            data(header, listOf("0,9,20,true,200,", "bad", "5000,10,20,false,429,\"retry, later\"")).jmeter(10, 0)
+        val failed = records.toMutableList()
+        failed[0] = "0,10,20,false,Non HTTP response code,0,\"retry, later\""
+        val results = mutableListOf<Pair<Double, Long>>()
+        data(header, failed).jmeter(10, 0) { error, ms -> results += error to ms }
+        assertEquals(listOf(100.0 / 120 to 50L), results)
+        failed[1] = "bad"
+        assertThrows(IllegalArgumentException::class.java) { data(header, failed).jmeter(10, 0) }
+        failed[2] = "10000,9,20,true,200,1,"
+        assertThrows(AssertionError::class.java) { data(header, failed).jmeter(10, 0) }
+    }
+
+    @Test
+    fun sessionEvidence() {
+        val header = "timeStamp,allThreads,elapsed,success,responseCode"
+        val records = List(120) { (it * 5000).toString() + ",10,3000,false,429" }
+        assertThrows(IllegalArgumentException::class.java) { data(header, records).jmeter(10, 0) }
+        fun sample(value: String) = data("$header,disconnects", records.map { "$it,$value" })
+        for (value in listOf("", "-1", "unknown")) {
+            assertThrows(IllegalArgumentException::class.java) { sample(value).jmeter(10, 0) }
         }
+        val results = mutableListOf<Pair<Double, Long>>()
+        assertThrows(AssertionError::class.java) {
+            sample("1").jmeter(10, 0) { error, ms -> results += error to ms }
+        }
+        assertEquals(listOf(100.0 to 3000L), results)
+    }
+
+    @Test
+    fun simultaneousVideo() {
+        val header = "id,mode,start,end,firstMs,disconnects"
+        fun sample(first: Int = 15000, dropped: Int = 0, end: Int = 1800000) =
+            List(30) { "$it," + (if (it < 2) "wall" else "single") + ",0,$end,$first,$dropped" }
+        data(header, sample()).simulation(0)
+        data("$header,freezes", sample().map { "$it,3" }).simulation(0)
+        for (rows in listOf(sample(-1), sample(dropped = 1), sample(end = 1799999))) {
+            assertThrows(AssertionError::class.java) { data(header, rows).simulation(0) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { data(header, sample().drop(1)).simulation(0) }
     }
 
     @Test

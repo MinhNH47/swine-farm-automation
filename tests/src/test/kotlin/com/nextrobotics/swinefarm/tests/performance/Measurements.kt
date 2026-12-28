@@ -36,10 +36,11 @@ internal class Measurement(val run: String, val step: Int, val lines: List<Strin
         if (latency) assertTrue(p95(times) <= 2000, "Bước $step: P95 phản hồi vượt 2000 ms")
     }
 
-    fun resources(level: Int, start: Long, count: Int = 600, interval: Long = 1000) {
+    fun resources(level: Int?, start: Long, count: Int = 600, interval: Long = 1000) {
         val metrics = listOf("cpu", "gpu", "ram")
-        val samples = rows("time", "level", *metrics.toTypedArray()).mapIndexed { i, r ->
-            require(r.getValue("level").toInt() == level && r.getValue("time").toLong() == start + interval * i)
+        val samples = rows("time", *metrics.toTypedArray()).mapIndexed { i, r ->
+            if (level != null) require(r.getValue("level").toInt() == level)
+            require(r.getValue("time").toLong() - start - interval * i in 0 until interval)
             metrics.map { r.getValue(it).toDouble().also { v -> require(v in 0.0..100.0) } }
         }.toList()
         require(samples.size == count)

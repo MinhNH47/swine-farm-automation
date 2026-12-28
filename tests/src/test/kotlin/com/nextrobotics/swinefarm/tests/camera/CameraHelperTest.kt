@@ -31,6 +31,20 @@ import java.time.Instant
 class CameraHelperTest {
 
     @Test
+    fun badStreamChangesOnlyPrimaryInputAndAddMustBeDisabled() {
+        com.nextrobotics.swinefarm.tests.support.withMarkup("""<div role="dialog"><h2>Add New Camera</h2>
+            <div><label>Main Stream URL</label><input value="main"></div>
+            <div><label>Sub Stream URL</label><input value="sub"></div>
+            <button disabled>Add Camera &amp; Deploy to Edge</button></div>""") {
+            val editor = com.nextrobotics.swinefarm.pages.camera.CameraWizardPage(it)
+            editor.replaceMainStream("main-sai")
+            assertEquals("main-sai", editor.fieldValue("Main Stream URL"))
+            assertEquals("sub", editor.fieldValue("Sub Stream URL"))
+            assertTrue(editor.submitDisabled())
+        }
+    }
+
+    @Test
     fun comparesOnlyTheDeclaredSettingsOfACamera() {
         fun settings(json: String) = CameraListSpec.managementCameras(ApiResult(200, """{"items":[$json]}""")).single().settings
         val before = settings("""{"cameraId":"C1","name":"Cong","vendor":"Hikvision","cameraStatus":"offline","pipelines":[{"service":"PPE","state":"running"}]}""")

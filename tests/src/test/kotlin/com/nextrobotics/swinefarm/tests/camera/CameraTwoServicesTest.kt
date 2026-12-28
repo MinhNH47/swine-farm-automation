@@ -39,10 +39,10 @@ class CameraTwoServicesTest : CameraFlowSupport() {
 
     @Test
     @Tag("TCCAM_037") @Tag("EdgeCase")
-    @DisplayName("TCCAM_037 Một camera chạy hai dịch vụ theo vùng riêng, dừng và bật pipeline camera này không ảnh hưởng camera khác")
+    @DisplayName("TCCAM_037 Xác minh 1 camera gán 2 AI service thì cả 2 cùng chạy và trả kết quả theo vùng riêng; bật hoặc tắt pipeline của 1 camera thì các camera còn lại tự chạy tiếp, không cần thao tác tay.")
     fun TCCAM_037() {
         qaOrigin()
-        if (!EnvConfig.boolean(CONFIRMED, false)) blocked(1, "cần $CONFIRMED=true: được điều khiển 3 camera và có heo, người đi qua khi chạy")
+        if (!EnvConfig.boolean(CONFIRMED, false)) blocked(1, "cần $CONFIRMED=true: được điều khiển 3 camera và có video 10 phút với heo qua vùng đếm, người qua vùng PPE")
         openManagement()
         independently(::checkTwoServices, ::checkOtherCamera, ::finishWithBlockers)
     }

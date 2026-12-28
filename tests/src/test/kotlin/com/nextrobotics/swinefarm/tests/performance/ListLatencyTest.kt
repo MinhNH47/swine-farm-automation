@@ -5,6 +5,14 @@ import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
+import com.nextrobotics.swinefarm.pages.common.PpeResultsPage
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage
+import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -28,16 +36,35 @@ class ListLatencyTest : PerformanceSupport() {
         }
     }
 
-    private fun page(index: Int, target: String, step: Int, action: () -> Unit) {
-        val prefix = "TABLE_${index + 1}"
-        val rows = config("${prefix}_ROWS", step)
-        val ready = config("${prefix}_${target}_READY", step)
-        val sizes = if (target == "LAST") 1..50 else 50..50
-        val previous = view.texts(rows)
+    private val events = EventsPage()
+    private val history = PigCountingHistoryPage()
+    private val ppe = PpeResultsPage()
+    private val logs = listOf(FaceLogPage(), MonitoringLogPage(), VehicleLogPage(), ppe)
+    private val openTabs = listOf<() -> Unit>(
+        { FaceAccessPage().openTab(FaceAccessPage.Tab.LOG) },
+        { MonitoringPage().openLog() },
+        { VehicleAccessPage().openTab(VehicleAccessPage.Tab.LOG) },
+        { ppe.openLog() },
+        { history.openHistory() }
+    )
+
+    private fun rows(index: Int): List<String> = when (index) {
+        0 -> events.rows().map { it.id }
+        5 -> history.rows().map { it.id }
+        else -> logs[index - 1].rows().map { row -> row.cells.values.flatten().joinToString("").trim() }
+    }
+
+    private fun lastEventsPage(): Boolean = events.count()?.let {
+        it.to == it.total && it.to > 0 && events.hasButton(LAST) && events.paging(LAST).disabled
+    } == true
+
+    private fun page(index: Int, target: String, step: Int, ready: () -> Boolean, action: () -> Unit) {
+        val sizes = if (target == LAST) 1..50 else 50..50
+        val previous = if (index > 0 && target == FIRST) emptyList() else rows(index)
         val start = System.nanoTime()
         action()
         verify(observeWithin(view, start, 5000) {
-            view.currentPath() == routes[tables[index]] && view.shown(ready) && view.texts(rows).let { data ->
+            view.currentPath() == routes[tables[index]] && ready() && rows(index).let { data ->
                 data.size in sizes && previous != data && data.none(String::isBlank)
             }
         }, step, "bảng ${index + 1} $target cần $sizes dòng trong 5 giây")
@@ -46,9 +73,11 @@ class ListLatencyTest : PerformanceSupport() {
         maxima[index] = maxOf(maxima[index], elapsed)
     }
 
-    private fun turn(index: Int, target: String, step: Int) {
-        val control = config("TABLE_${index + 1}_$target", step)
-        page(index, target, step) { view.click(control) }
+    private companion object {
+        const val FIRST = "First page"
+        const val LAST = "Last page"
+        const val SORT = "Severity (High to low)"
+        const val CAMERAS = "All Cameras"
     }
 
     @Test
@@ -59,19 +88,20 @@ class ListLatencyTest : PerformanceSupport() {
     fun TCPERF_009() {
         // Bước 1
         login()
-        val events = EventsPage().open()
+        events.open()
         verify(events.waitUntil { events.isTableVisible() } && events.chooseAllTime() && events.chooseMostRecent(), 1, "lọc và sắp xếp AI Events")
         assertPageSettled(events, 1)
         if (!events.waitForRows()) blocked(1, "chưa có sự kiện để kiểm 180 ngày")
-        val last = config("TABLE_1_LAST", 1)
-        val ready = config("TABLE_1_LAST_READY", 1)
-        val date = config("LAST_DATE", 1)
-        val format = config("DATE_FORMAT", 1)
-        view.click(last)
-        verify(view.waitUntil { view.shown(ready) && view.shown(date) }, 1, "không tới trang cuối")
-        val oldest = runCatching {
-            LocalDate.parse(view.texts(date).single(), DateTimeFormatter.ofPattern(format))
-        }.getOrNull() ?: blocked(1, "kiểm SF_TCPERF_LAST_DATE và SF_TCPERF_DATE_FORMAT")
+        if (events.count()?.total?.let { it <= 50 } == true) blocked(1, "không đủ dữ liệu phân trang")
+        events.clickPage(LAST)
+        verify(view.waitUntil { lastEventsPage() && events.rows().isNotEmpty() }, 1, "không tới trang cuối")
+        assertPageSettled(events, 1)
+        val timeColumn = events.columns().indexOfFirst { it.equals("Time", true) }
+        val date = events.rows().lastOrNull()?.values?.getOrNull(timeColumn)?.lines()
+            ?.map(String::trim)?.firstOrNull { it.matches(Regex("""\d{1,2}/\d{1,2}/\d{4}""")) }
+            ?: blocked(1, "không đọc được ngày cuối bảng")
+        val oldest = runCatching { LocalDate.parse(date, DateTimeFormatter.ofPattern("d/M/uuuu")) }.getOrNull()
+            ?: blocked(1, "ngày cuối bảng sai định dạng")
         if (ChronoUnit.DAYS.between(oldest, LocalDate.now(VN_ZONE)) < 180) blocked(1, "chưa đủ dữ liệu 180 ngày")
         // Bước 2
         val token = tokenOf()
@@ -84,18 +114,30 @@ class ListLatencyTest : PerformanceSupport() {
             request(5) { api.sessions(50) }
         }
         // Bước 3
-        for (target in listOf("FIRST", "SECOND", "LAST")) turn(0, target, 3)
+        page(0, FIRST, 3, { events.count()?.from == 1 }) { events.clickPage(FIRST) }
+        page(0, "2", 3, { events.count()?.from == 51 }) { events.clickPage("2") }
+        page(0, LAST, 3, ::lastEventsPage) { events.clickPage(LAST) }
         // Bước 4
-        page(0, "SORT", 4) { events.selectFilter("Most recent", "Severity (High to low)") }
-        page(0, "FILTER", 4) { actions("FILTER_ACTIONS", 4) }
+        page(0, SORT, 4, { events.hasSelectedFilter(SORT) }) { events.selectFilter("Most recent", SORT) }
+        if (events.advancedFilterCount() == 0) events.toggleFilters("Filter")
+        val camera = config("FILTER_LABEL", 4)
+        page(0, CAMERAS, 4, { events.hasSelectedFilter(camera) }) { events.selectFilter(CAMERAS, camera) }
         // Bước 5
         for (index in 1..5) {
-            page(index, "FIRST", 5) {
+            val logPage = logs.getOrNull(index - 1)
+            val last = config("TABLE_${index + 1}_LAST", 5)
+            val next = if (index == 5) config("HISTORY_NEXT", 5) else null
+            page(index, FIRST, 5, { logPage?.nextPageEnabled() ?: history.hasNext() }) {
                 view.navigate(routes[tables[index]])
-                actions("TABLE_${index + 1}_OPEN", 5)
+                openTabs[index - 1]()
             }
-            turn(index, "SECOND", 5)
-            turn(index, "LAST", 5)
+            page(index, "2", 5, { true }) {
+                if (logPage != null) verify(logPage.openNextPage(), 5, "không sang được trang 2")
+                else view.turn(requireNotNull(next))
+            }
+            page(index, LAST, 5, { view.atEnd(last) && !(logPage?.nextPageEnabled() ?: history.hasNext()) }) {
+                view.turn(last)
+            }
         }
         // Bước 6
         log.info("Bước 6 cực đại sáu bảng (ms) {}", maxima.map { it / 1e6 })

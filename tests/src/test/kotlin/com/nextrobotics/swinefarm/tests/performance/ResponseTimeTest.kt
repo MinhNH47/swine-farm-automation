@@ -12,11 +12,19 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import com.nextrobotics.swinefarm.pages.face.FaceLogPage
-import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
+import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.performance.PipelinePage
 
 @Tag("TCPERF")
 class ResponseTimeTest : PerformanceSupport() {
-    private fun ready(index: Int, step: Int) = config("READY_${index + 1}", step).split("&&")
+    private fun ready(index: Int, step: Int): () -> Boolean {
+        if (index != 11) return { view.ready(index) }
+        val ppe = config("READY_12", step).split("&&")
+        return { ppe.all(view::shown) }
+    }
+
+    private fun pipeline(service: String, step: Int) =
+        PipelinePage(service, config("${service}_ZONE", step), config("${service}_LABEL", step))
 
     @Test
     @Tag("TCPERF_001")
@@ -33,7 +41,7 @@ class ResponseTimeTest : PerformanceSupport() {
             val samples = List(5) { round ->
                 val step = if (index > 0) 3 else if (round == 0) 1 else 2
                 if (round == 0) view.navigate(path) else view.reload()
-                verify(view.waitUntil(5000) { data.all(view::shown) || view.shown(error) } &&
+                verify(view.waitUntil(5000) { data() || view.shown(error) } &&
                     !view.shown(error) && view.currentPath() == path, step, "trang trắng, lỗi hoặc thiếu dữ liệu $path")
                 val elapsed = view.elapsedMs()
                 val loaded = view.loadedMs()
@@ -100,15 +108,12 @@ class ResponseTimeTest : PerformanceSupport() {
 
     private fun exercise(service: String, route: Int, step: Int, state: (String) -> ApiResult) {
         val id = fixture(service, step)
-        val start = config("${service}_START", step)
-        val stop = config("${service}_STOP", step)
-        val green = config("${service}_GREEN", step)
-        val selected = config("${service}_SELECTED", step)
+        val panel = pipeline(service, step)
+        val frame = if (service == "FMON") config("FMON_GREEN", step) else null
         fun select() {
             view.navigate(routes[route])
-            actions("${service}_SELECT", step)
-            verify(view.waitUntil { view.shown(start) && view.shown(stop) &&
-                view.shown(selected) }, step, "chưa chọn đúng camera")
+            verify(panel.select() && view.waitUntil { panel.control(true) != null && panel.control(false) != null },
+                step, "chưa chọn đúng camera hoặc thiếu nút pipeline")
         }
         select()
         initial(step, state(id))
@@ -120,12 +125,12 @@ class ResponseTimeTest : PerformanceSupport() {
                 val pace = Pace()
                 var sent = false
                 verify(view.waitUntil(15000) {
-                    if (!sent && view.enabled(stop)) {
-                        view.click(stop)
+                    if (!sent && panel.control(false)?.enabled == true) {
+                        panel.press(false)
                         sent = true
                     }
                     pace.due() && state(id).let { it.status == 200 && VehicleGateSpec.pipelineState(it) == STOPPED } &&
-                        view.enabled(start) && !view.enabled(stop)
+                        panel.matches(false, frame)
                 }, step, "chưa tắt $service")
             }
         }
@@ -134,15 +139,14 @@ class ResponseTimeTest : PerformanceSupport() {
             val pace = Pace()
             var reached = false
             val started = System.nanoTime()
-            view.click(if (running) start else stop)
+            panel.press(running)
             verify(observeWithin(view, started, 3000) {
                 if (!reached && pace.due()) {
                     val result = state(id)
                     verify(result.status == 200, n, "camera-state không trả 200")
                     reached = VehicleGateSpec.pipelineState(result) == if (running) RUNNING else STOPPED
                 }
-                reached && view.enabled(start) != running && view.enabled(stop) == running &&
-                    view.shown(green) == running && document == view.documentIdentity() && view.currentPath() == routes[route]
+                reached && panel.matches(running, frame) && document == view.documentIdentity() && view.currentPath() == routes[route]
             }, n, "$service API, nút và khung xanh phải đổi trong 3 giây trên cùng trang")
         }
         restored = true
@@ -187,7 +191,7 @@ class ResponseTimeTest : PerformanceSupport() {
                         val tick = System.nanoTime()
                         if (index == 0) view.navigate(routes.first()) else navBar.clickMenu(NavBarPage.MENU_EN[index], 0)
                         verify(observeWithin(view, tick, 5000) {
-                            view.currentPath() == routes[index] && data.all(view::shown)
+                            view.currentPath() == routes[index] && data()
                         }, 7, "trang $index chưa đủ dữ liệu sau 5 giây")
                         if (begin < time || System.currentTimeMillis() >= time + 600_000) blocked(7, "ngoài mức 30")
                     }
@@ -212,11 +216,8 @@ class ResponseTimeTest : PerformanceSupport() {
         // Bước 1
         login()
         navBar.clickMenu(NavBarPage.FACEID_MENU_EN)
-        actions("FACE_SELECT", 1)
-        val video = config("VIDEO", 1)
-        val selected = config("FACE_SELECTED", 1)
-        val face = FaceVerificationPage()
-        verify(view.waitUntil { view.shown(selected) && face.runningFrame() != null && view.playing(video) },
+        val panel = pipeline("FACE", 1)
+        verify(panel.select() && panel.face.waitForLiveVideo(10000) && panel.face.runningFrame() != null,
             1, "cần luồng trực tiếp và pipeline đang chạy")
         // Bước 2
         val recent = config("RECENT_IDS", 2)
@@ -230,7 +231,7 @@ class ResponseTimeTest : PerformanceSupport() {
             ids += added.single()
         }
         // Bước 3
-        actions("ACCESS_LOG", 3)
+        FaceAccessPage().openTab(FaceAccessPage.Tab.LOG)
         val logIds = config("LOG_IDS", 3)
         verify(FaceLogPage().waitForRows(5000), 3, "thiếu Access Log")
         assertPageSettled(view, 3)

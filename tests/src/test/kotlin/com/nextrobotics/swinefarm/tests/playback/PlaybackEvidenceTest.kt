@@ -41,6 +41,17 @@ class PlaybackEvidenceTest {
     }
 
     @Test
+    fun acceptsRecoveryBetweenPlugAndOnlineAndAllowsForEarlyClock() {
+        fun errors(restart: String) = RecordedParts.gapProblems(
+            Coverage(listOf(part("10:30", "11:06"), part(restart, "11:30"))),
+            at("11:07:20"), at("11:16"), at("11:30"), Duration.ofMinutes(10), at("11:20"),
+        )
+        assertEquals(emptyList<String>(), errors("11:18"))
+        assertEquals(listOf(GAP), errors("11:14"))
+        assertEquals(listOf(AFTER), errors("11:22"))
+    }
+
+    @Test
     fun reportsEachWrongPartOfTheTimeline() {
         assertAll(
             { assertEquals(listOf(GAP), problems(part("10:30", "11:30"))) },

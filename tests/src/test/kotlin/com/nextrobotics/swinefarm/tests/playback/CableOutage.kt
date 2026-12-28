@@ -52,6 +52,15 @@ internal class CableOutage(
         val start = ActionTime.of(unplugged, lost, clockLead)
             ?: blockedAt(STEP, "API đã báo camera mất kết nối trước giờ rút dây được ghi nên không biết khoảng mất ghi bắt đầu lúc nào")
         // Camera Online là kết quả đang đo nên không cho giờ cắm dây muộn hơn: ghi muộn vài giây là thời gian kết nối lại ra gần 0.
+        // R22: lấy thêm mẫu API khi chưa có bằng chứng quá hạn. Giữ nguyên mốc tính reconnect.
+        if (watch.backAt == null && watch.lostUntil?.let { it >= plugged + reconnect } != true) {
+            for (attempt in 1..3) {
+                watch.observe()
+                if (watch.backAt != null || watch.lostUntil?.let { it >= plugged + reconnect } == true) break
+            }
+            assertTrue(watch.backAt != null || watch.lostUntil?.let { it >= plugged + reconnect } == true,
+                "Bước $STEP: lỗi API, không xác định được trạng thái camera ở hạn kết nối lại")
+        }
         val back = watch.backAt
         if (watch.firstBackAt?.let { it < plugged } == true || (back != null && watch.lostUntil?.let { it < plugged } == true)) {
             blockedAt(STEP, "giờ cắm dây được ghi muộn hơn lúc API đã trả Online nên không đo được thời gian kết nối lại")

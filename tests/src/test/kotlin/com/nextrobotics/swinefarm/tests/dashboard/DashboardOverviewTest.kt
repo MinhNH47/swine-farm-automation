@@ -83,7 +83,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_002")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_002 Toàn bộ nhãn Dashboard ở chế độ EN")
+    @DisplayName("TCDASH_002 Xác minh ở chế độ EN, mọi chữ của Dashboard (tiêu đề, bộ lọc thời gian, nhãn 8 ô hàng 1, tiêu đề 6 biểu đồ, khối Live, Bảng Sự kiện High, chú thích) hiện tiếng Anh, tiêu đề biểu đồ không có đuôi khoảng thời gian và 2 box thời gian dùng dạng \"0.82 s\".")
     fun TCDASH_002() {
         mqtt(5)
         openWeekDashboard()
@@ -101,7 +101,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_003")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_003 Nhãn Dashboard ở chế độ VI, giữ nguyên số và không gọi lại API khi đổi ngôn ngữ")
+    @DisplayName("TCDASH_003 Xác minh ở chế độ VI, mọi chữ của Dashboard hiện đúng chữ tiếng Việt đã chốt (bộ lọc, 8 ô hàng 1, 6 biểu đồ, khối Live, Bảng Sự kiện High), nhãn mức là \"Nghiêm trọng\", \"Cao\", \"Trung bình\" và số liệu giữ nguyên như ở chế độ EN, riêng 2 box thời gian dùng dấu thập phân \",\".")
     fun TCDASH_003() {
         mqtt(6)
         openWeekDashboard()
@@ -510,10 +510,10 @@ class DashboardOverviewTest : DashboardTestSupport() {
         assertSectionTexts(at.others, Panel.FACE, if (vi) listOf("Đã chấp thuận", "Bị từ chối", "Không xác định") else FACE_LABELS, vi)
         if (vi) {
             assertSectionTexts(at.others, Panel.BIO, listOf("Khử trùng", "Cách ly"), true)
-            assertSectionTexts(at.others, Panel.PPE, listOf("Đạt", "Không đạt"), true)
+            assertSectionTexts(at.others, Panel.PPE, listOf("Đạt", "Vi phạm"), true)
         } else {
             devTexts(at.others, "SF_DASH_BIO_LABELS", "chú thích 2 đường của Biosecurity", 2)?.let { assertSectionTexts(at.others, Panel.BIO, it, false) }
-            devTexts(at.others, "SF_DASH_PPE_LABELS", "chú thích Đạt, Không đạt của PPE Compliance", 2)?.let { assertSectionTexts(at.others, Panel.PPE, it, false) }
+            devTexts(at.others, "SF_DASH_PPE_LABELS", "chú thích Đạt, Vi phạm của PPE Compliance", 2)?.let { assertSectionTexts(at.others, Panel.PPE, it, false) }
         }
         devTexts(at.others, if (vi) "SF_DASH_BIO_RATE_LABELS_VI" else "SF_DASH_BIO_RATE_LABELS_EN", "nhãn tỉ lệ rửa xe, khử trùng, cách ly", 3)
             ?.let { assertSectionTexts(at.others, Panel.BIO, it, vi) }
@@ -570,7 +570,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
         private val VI_COPY = listOf(
             "Toàn cảnh giám sát trại", "Camera hoạt động", "Camera ngoại tuyến", "Tổng sự kiện nghiêm trọng", "7 ngày qua",
             "Heo nhập / xuất", "Sự kiện vi phạm", "Trực tiếp", "Xem chi tiết sự kiện", "Tình trạng camera", "An toàn sinh học",
-            "Tuân thủ PPE", "Giám sát khuôn mặt", "Thời gian hiển thị cảnh báo", "Thời gian xử lý sự kiện", "Hôm nay", "30 ngày", "6 tháng",
+            "Tuân thủ PPE", "Giám sát khuôn mặt", "Thời gian phản hồi cảnh báo", "Thời gian xử lý sự kiện", "Hôm nay", "30 ngày", "6 tháng",
         )
     }
 }

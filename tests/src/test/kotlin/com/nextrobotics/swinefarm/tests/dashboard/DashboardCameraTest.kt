@@ -41,11 +41,12 @@ class DashboardCameraTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_042")
     @Tag("RecoveryCase")
-    @DisplayName("TCDASH_042 Ngắt cùng lúc 1 camera IP và 1 camera analog: hai ô đổi trong 60 giây, mỗi camera 1 event Camera Offline, nối lại thì tự về")
+    @DisplayName("TCDASH_042 Xác minh khi ngắt cùng lúc luồng của 1 camera IP và 1 camera analog từ phòng máy chủ thì cả 2 chuyển sang ngoại tuyến trên Dashboard trong tối đa 60 giây, mỗi camera có 1 event \"Camera Offline\"; nối lại thì cả 2 tự về Online.")
     fun TCDASH_042() {
+        val keys = com.nextrobotics.swinefarm.tests.support.SharedCameras.acceptanceKeys("SF_DASH_OUTAGE")
         val ids = listOf(
-            fixture(1, "SF_DASH_OUTAGE_IP_CAMERA_ID", "Cần mã camera IP đang Online"),
-            fixture(1, "SF_DASH_OUTAGE_ANALOG_CAMERA_ID", "Cần mã camera analog đang Online, lấy hình qua đầu ghi"),
+            fixture(1, keys.first, "Cần mã camera IP đang Online"),
+            fixture(1, keys.second, "Cần mã camera analog đang Online, lấy hình qua đầu ghi"),
         )
         if (ids.distinct().size != ids.size) blocked(1, "cần hai camera khác nhau")
         verifyOutage(ids, OutageSteps(events = 4, restore = 5, poll = 6, back = 7))

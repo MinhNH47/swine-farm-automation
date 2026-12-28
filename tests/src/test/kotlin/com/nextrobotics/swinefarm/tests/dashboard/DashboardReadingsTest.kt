@@ -18,6 +18,11 @@ import java.util.concurrent.Executors
 
 /** Các hàm đọc và đối chiếu số liệu của Dashboard, chạy không cần web. */
 class DashboardReadingsTest {
+    @Test
+    fun allThreePpeResultsAreDistinct() {
+        assertEquals(listOf("Compliant", "Violation", "Unknown"), DashboardAcceptanceTest.PPE_RESULTS)
+    }
+
     /** Đồng hồ giả: mỗi lần đọc trang mất 100 ms, vòng chờ dừng khi hết hạn. */
     private class Clock(var ms: Long) {
         fun wait(budgetMs: Long, check: () -> Boolean): Boolean {

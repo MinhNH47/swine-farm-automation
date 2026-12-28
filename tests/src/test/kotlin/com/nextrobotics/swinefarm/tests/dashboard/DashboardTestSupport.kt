@@ -39,7 +39,7 @@ abstract class DashboardTestSupport : BlockerTest() {
         PIG(DashboardPage.LABELS[3], DashboardPage.LABELS_VI[3]),
         DIFFERENCE("SF_DASH_DIFFERENCE_EN", "SF_DASH_DIFFERENCE_VI"),
         BIOSECURITY("SF_DASH_BIOSECURITY_EN", "SF_DASH_BIOSECURITY_VI"),
-        ALERT_TIME("SF_DASH_ALERT_TIME_EN", "Thời gian hiển thị cảnh báo"),
+        ALERT_TIME("SF_DASH_ALERT_TIME_EN", "Thời gian phản hồi cảnh báo"),
         PROCESS_TIME("SF_DASH_PROCESS_TIME_EN", "Thời gian xử lý sự kiện");
 
         fun textOrKey(languageVi: Boolean): String = if (languageVi) vi else en

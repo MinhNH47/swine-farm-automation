@@ -344,3 +344,27 @@ Giữ riêng ID và loại thời gian của từng đợt. P95 của 100 số l
 ### PB-190 · Nghiệm thu theo cặp
 
 Dùng SF_ACCEPTANCE_PAIR chọn 1 hoặc 2, kiểm ID khác nhau và giữ cùng quy ước cho Dashboard và Playback.
+
+### PB-191 · Chọn đúng tài khoản
+
+Kiểm chưa có email trước khi tạo, sau đó ghép ID và email. Ngay lúc bấm phải có đúng một dòng khớp email phân biệt hoa thường.
+
+### PB-192 · Hộp xác nhận
+
+So toàn bộ chữ đã thay {email} và đúng nút. Sai đối tượng thì hủy và giữ lỗi gốc.
+
+### PB-193 · Dọn khi lỗi
+
+Dùng lại luồng xóa thông thường. Dọn thành công không thay đổi kết quả bước xóa đã lỗi. Chỉ báo dev bản ghi còn lại hoặc chưa xác minh được.
+
+### PB-194 · Quyền xóa tài khoản
+
+Quyền thứ 12 tách khỏi mức thêm và sửa. So đủ bốn nhóm bằng khóa API và nhãn ở cả hai ngôn ngữ.
+
+### PB-195 · Tài khoản quản trị thử
+
+Chỉ dùng cặp riêng đã xác nhận. Đối chiếu mọi định danh với tài khoản cấu hình, kiểm nhóm, ID duy nhất và chủ phiên trước khi thử.
+
+### PB-196 · Đăng nhập lần đầu
+
+Thiếu sidebar chưa đủ để kết luận web yêu cầu đổi mật khẩu. Kiểm tiêu đề và ô mật khẩu, loại màn trắng và trang lỗi.

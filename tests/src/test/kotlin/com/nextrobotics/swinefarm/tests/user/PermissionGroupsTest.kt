@@ -90,7 +90,7 @@ class PermissionGroupsTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_024") @Tag("HappyCase")
-    @DisplayName("TCUSER_024 Bảng quyền theo nhóm: chữ, icon, 11 chức năng đúng ma trận mặc định, không có quyền xóa, khớp API")
+    @DisplayName("TCUSER_024 Xác minh bảng quyền theo nhóm: tiêu đề, phụ đề, chú thích được phép và không được phép, cột quyền và 4 cột nhóm, giá trị mặc định của từng nhóm đúng ma trận phân quyền, chỉ System Admin có quyền xóa tài khoản; khớp API.")
     fun TCUSER_024() {
         openUsers()
         openGroupsTab(1)
@@ -115,8 +115,7 @@ class PermissionGroupsTest : UserTestSupport() {
             {
                 assertAll(
                     { assertEquals(emptyList<String>(), rows.filter { it.description.isEmpty() }.map { it.name }, "Bước 4: dòng quyền thiếu mô tả") },
-                    { assertEquals(emptyList<String>(), rows.map { it.name }.filter(REMOVED_PERMISSION::containsMatchIn), "Bước 4: dòng quyền xóa hoặc tắt loa, đèn") },
-                    { assertEquals(emptyList<String>(), rows.flatMap { row -> row.cells.map { it.text } }.filter(DELETE_WORD::containsMatchIn), "Bước 5: ô ghi quyền xóa") },
+                    { assertEquals(emptyList<String>(), rows.map { it.name }.filter(REMOVED_PERMISSION::containsMatchIn), "Bước 4: dòng quyền xóa camera, dữ liệu đăng ký hoặc tắt loa, đèn") },
                     { assertEquals(emptyList<String>(), rows.filter { it.cells.first().allowed == false }.map { it.name }, "Bước 5: quyền System Admin không có") },
                 )
             },
@@ -126,7 +125,7 @@ class PermissionGroupsTest : UserTestSupport() {
         )
     }
 
-    /** 11 chức năng có thể dùng chung dòng; dòng ngoài 11 chức năng thì chưa có giá trị mặc định để so. */
+    /** 12 chức năng có thể dùng chung dòng; dòng ngoài 12 chức năng thì chưa có giá trị mặc định để so. */
     private fun assertDefaultMatrix(rows: List<PermissionRow>) {
         val names = permissionList(PermissionMatrix.VI_NAMES, 4)
         fun cells(permission: Permission) = rows.singleOrNull { it.name == names[permission] }?.cells
@@ -148,7 +147,7 @@ class PermissionGroupsTest : UserTestSupport() {
             },
             {
                 val unknown = rows.map { it.name } - names.values.toSet()
-                if (unknown.isNotEmpty()) blocked(4, "dòng quyền ngoài 11 chức năng, cần dev xác nhận: ${unknown.joinToString()}")
+                if (unknown.isNotEmpty()) blocked(4, "dòng quyền ngoài 12 chức năng, cần dev xác nhận: ${unknown.joinToString()}")
             },
         )
     }
@@ -244,7 +243,7 @@ class PermissionGroupsTest : UserTestSupport() {
         const val VI_PIGPRO_SCOPE = "SF_TCUSER_VI_PIGPRO_SCOPE"
         const val PIGPRO_SWITCHES = "SF_TCUSER_PIGPRO_SWITCHES"
 
-        /** Dòng quyền không được có: xóa camera, tài khoản, dữ liệu đăng ký và tắt loa, đèn. */
-        val REMOVED_PERMISSION = Regex("""(?iu)(?<!\p{L})(xóa|xoá|loa|đèn|còi)(?!\p{L})""")
+        /** Dòng quyền không được có: xóa camera, dữ liệu đăng ký và tắt loa, đèn. */
+        val REMOVED_PERMISSION = Regex("""(?iu)(?<!\p{L})(xóa (?:camera|dữ liệu)|xoá (?:camera|dữ liệu)|loa|đèn|còi)(?!\p{L})""")
     }
 }

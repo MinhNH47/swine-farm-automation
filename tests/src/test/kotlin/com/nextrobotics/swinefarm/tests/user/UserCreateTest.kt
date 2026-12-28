@@ -66,7 +66,7 @@ class UserCreateTest : AccountTestSupport() {
 
     @Test
     @Tag("TCUSER_014") @Tag("NegativeCase")
-    @DisplayName("TCUSER_014 Email sai quy tắc Gmail bị báo tại ô và không tạo; email chữ HOA hợp lệ được tạo và đổi về chữ thường")
+    @DisplayName("TCUSER_014 Xác minh ô email theo quy tắc chuẩn Gmail: phần trước @ dài 6–30 ký tự, chỉ a–z, 0–9 và dấu chấm, không có 2 dấu chấm liền, không bắt đầu hoặc kết thúc bằng dấu chấm; email chữ HOA hợp lệ được tạo và đổi về chữ thường.")
     fun TCUSER_014() {
         requireAccountRun()
         openUsers()
@@ -87,7 +87,7 @@ class UserCreateTest : AccountTestSupport() {
                     { assertEquals(email, apiAccount(email)?.email, "Bước 5: email trong API là chữ thường toàn bộ") },
                 )
             },
-            { assertRemovedByDev(6) },
+            { removeCreated(6) },
             ::finishWithBlockers,
         )
     }
@@ -95,7 +95,7 @@ class UserCreateTest : AccountTestSupport() {
     /** Lớp phủ của hộp che sidebar nên bước 3 đóng hộp, bấm VI rồi mở lại hộp và nhập lại dữ liệu. */
     @Test
     @Tag("TCUSER_015") @Tag("NegativeCase")
-    @DisplayName("TCUSER_015 Mật khẩu sai quy tắc bị báo dưới ô và không tạo, kể cả gọi API; mật khẩu 8 và 32 ký tự đúng quy tắc tạo được")
+    @DisplayName("TCUSER_015 Xác minh ô mật khẩu theo quy tắc: dài 8 đến 32 ký tự, có đủ chữ cái không dấu, chữ số và ký hiệu, không bắt đầu hoặc kết thúc bằng khoảng trắng; thiếu 1 trong 3 loại ký tự thì không tạo được, kể cả khi gọi thẳng API.")
     fun TCUSER_015() {
         requireAccountRun()
         openUsers()
@@ -122,7 +122,7 @@ class UserCreateTest : AccountTestSupport() {
             { create(PASSWORD_NAME, shortest, validPassword(8), 4, GROUPS_VI.last()) },
             { create(PASSWORD_NAME, longest, validPassword(32), 5, GROUPS_VI.last()) },
             { assertApiRefusesLettersOnly(byApi) },
-            { assertRemovedByDev(7) },
+            { removeCreated(7) },
             ::finishWithBlockers,
         )
     }
@@ -141,7 +141,7 @@ class UserCreateTest : AccountTestSupport() {
 
     @Test
     @Tag("TCUSER_016") @Tag("E2ECase")
-    @DisplayName("TCUSER_016 Tạo người dùng hợp lệ: hộp đóng, dòng mới có đăng nhập cuối \"—\", Total Users và số ở tab tăng 1, đăng nhập được")
+    @DisplayName("TCUSER_016 Xác minh tạo người dùng hợp lệ: hộp đóng, tài khoản mới hiện trong bảng với đăng nhập cuối \"—\", box Total Users và số ở tab tăng 1, tài khoản mới đăng nhập được.")
     fun TCUSER_016() {
         requireAccountRun()
         openUsers()
@@ -171,8 +171,13 @@ class UserCreateTest : AccountTestSupport() {
                     { assertTrue(created.reportsLastLogin && created.lastLogin == null, "Bước 4: lastLogin là null") },
                 )
             },
-            { assertPasswordChangeAsked(firstLogin(account.credentials, 5), 5) },
-            { assertRemovedByDev(6) },
+            { val first = firstLogin(account.credentials, 5)
+                try {
+                    assertPasswordChangeAsked(first, 5)
+                } finally {
+                    first.window.closeIsolatedWindow()
+                } },
+            { removeCreated(6) },
         )
     }
 

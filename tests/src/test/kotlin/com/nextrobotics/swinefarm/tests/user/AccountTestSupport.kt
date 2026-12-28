@@ -10,24 +10,24 @@ import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LoginPage
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.pages.user.UserManagementPage
+import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage.UserRow
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import com.nextrobotics.swinefarm.tests.support.temporaryPassword
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.function.Executable
+import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * TC có tạo tài khoản. Web không có thao tác xóa nên mỗi TC chỉ tạo đúng số tài khoản TC yêu cầu,
- * ghi lại dấu nhận biết trước khi bấm tạo và nhờ dev gỡ ở bước cuối, kể cả khi TC dừng giữa chừng.
- */
+/** Ghi dấu trước khi tạo. Chỉ tự xóa khi xác nhận được bản ghi mới của lượt chạy. */
 abstract class AccountTestSupport : UserTestSupport() {
 
     /** Mã chạy của riêng TC này. Nhiều TC dùng chung mẫu email `tcuser<mã chạy>` nên mã của cả lượt chạy sẽ trùng nhau. */
@@ -43,17 +43,16 @@ abstract class AccountTestSupport : UserTestSupport() {
     protected class FirstLogin(val window: LoginPage, val pressedAt: Instant, val entered: Boolean)
 
     private val tracked = linkedMapOf<String, (Account) -> Boolean>()
-    private var removalAsked = false
+    internal val createdUsers = com.nextrobotics.swinefarm.tests.support.CreatedUsers()
 
     /** Dùng chung cho mọi bước của TC để phần sau không bấm tạo lại với dữ liệu sai. [submitForm] xóa bản ghi mạng nên chỉ còn request của lần bấm đó. */
     private val wrongData = WrongDataAttempts { mayHaveSaved(dialog.isOpen(), apiCalls(), pendingRequests()) }
 
     protected fun newAccount() = NewAccount("TC User $caseId", "tcuser$caseId@cpf.co.th")
 
-    /** Chỉ tạo tài khoản trên đúng web QA và khi đã bật cờ, vì tài khoản nằm lại tới lúc dev gỡ. */
     protected fun requireAccountRun(step: Int = 1) {
         qaOrigin()
-        if (!EnvConfig.boolean(CREATE_ACCOUNTS, false)) blocked(step, "cần $CREATE_ACCOUNTS=true: tài khoản do TC tạo chỉ dev gỡ được")
+        if (!EnvConfig.boolean(CREATE_ACCOUNTS, false)) blocked(step, "cần $CREATE_ACCOUNTS=true: cho phép tạo và dọn tài khoản thử")
     }
 
     /**
@@ -125,10 +124,13 @@ abstract class AccountTestSupport : UserTestSupport() {
 
     /** Điền đủ 4 ô (mở hộp nếu đang đóng), bấm tạo; hộp đóng và API có đúng một tài khoản. */
     protected fun create(name: String, email: String, password: String, step: Int, group: String = OPERATOR) {
+        val canonical = email.lowercase()
+        createdUsers.before(canonical, allAccounts(), step)
         if (!dialog.isOpen()) openAddDialog(step)
         fillForm(name, email, password, step, group)
         submitForm()
         assertDialogClosed(step)
+        createdUsers.record(canonical, allAccounts(), step)
         assertTrue(users.waitUntil { rowOf(email) != null }, "Bước $step: bảng có dòng tài khoản mới")
         assertEquals(1, allAccounts().count { it.matches(email) }, "Bước $step: số tài khoản API có email vừa tạo")
     }
@@ -180,18 +182,38 @@ abstract class AccountTestSupport : UserTestSupport() {
 
     protected fun assertPasswordChangeAsked(login: FirstLogin, step: Int) {
         assertFalse(login.entered, "Bước $step: vào thẳng web, không yêu cầu đổi mật khẩu khởi tạo")
-        blocked(step, UNKNOWN_CHANGE_SCREEN)
+        val title = devList("SF_FIRST_CHANGE", step, 2).first()
+        assertTrue(login.window.changeScreen(title), "Bước $step: thiếu màn đổi mật khẩu")
     }
 
-    /** Đăng nhập và phải vào được web; web ra màn khác thì Blocked vì chưa nhận diện được màn đó. */
+    protected fun changeInitial(window: LoginPage, step: Int, password: String = temporaryPassword()) {
+        val (title, button) = devList("SF_FIRST_CHANGE", step, 2)
+        assertTrue(window.changeScreen(title), "Bước $step: kiểm tra màn đổi mật khẩu")
+        window.submitNewPassword(password, button)
+        assertTrue(window.onSameTab(::NavBarPage).waitForSidebar(OPEN_LIMIT),
+            "Bước $step: vào trang chính sau khi đổi")
+    }
+
     protected fun enterWith(account: Credentials, step: Int): LoginPage {
         val login = firstLogin(account, step)
-        if (!login.entered) blocked(step, UNKNOWN_CHANGE_SCREEN)
+        if (!login.entered) changeInitial(login.window, step)
         return login.window
     }
 
-    // ── Nhờ dev gỡ ────────────────────────────────────────────────────────────
+    protected fun removeCreated(step: Int) {
+        val pending = createdUsers.pending
+        assertTrue(pending.isNotEmpty(), "Bước $step: chưa xác nhận được tài khoản đã tạo")
+        pending.forEach { removeOne(it, step) }
+    }
 
+    private fun removeOne(email: String, step: Int) {
+        val admin = UserManagementPage(newSecondSession(Role.SYSTEM_ADMIN))
+        admin.navigate(UserManagementPage.PATH)
+        assertTrue(admin.waitForRows(OPEN_LIMIT), "Bước $step: System Admin mở bảng tài khoản")
+        createdUsers.remove(admin, email, step, ::allAccounts)
+    }
+
+    private var removalAsked = false
     /** Bước cuối: dev gỡ tài khoản test, F5 thì bảng và API không còn. */
     protected fun assertRemovedByDev(step: Int) {
         val left = awaitRemoval(step)
@@ -232,7 +254,10 @@ abstract class AccountTestSupport : UserTestSupport() {
 
     /** TC dừng trước bước cuối: ghi lại tài khoản còn trên web để dev gỡ. */
     private fun reportLeftovers() {
-        if (removalAsked) return
+        for (email in createdUsers.pending) {
+            runCatching { if (allAccounts().any { it.matches(email) }) removeOne(email, 1) }
+                .onFailure { log.warn("Chưa tự gỡ được tài khoản thử, kiểm lại API") }
+        }
         val left = leftovers()
         if (left.isEmpty()) return
         askDev("accounts-to-remove", "gỡ tài khoản test", left)
@@ -249,10 +274,9 @@ abstract class AccountTestSupport : UserTestSupport() {
         const val NEVER = "—"
         const val CREATE_ACCOUNTS = "SF_TCUSER_CREATE_ACCOUNTS"
 
-        /** Đường dẫn xóa tài khoản và mã từ chối với token System Admin, Farm Manager, Pigpro. */
-        const val DELETE_PATH = "SF_TCUSER_API_DELETE_USER"
+        /** Đường dẫn xóa tài khoản. */
         const val DELETE_STATUS = "SF_TCUSER_DELETE_STATUS"
-        private const val UNKNOWN_CHANGE_SCREEN = "chưa có màn đổi mật khẩu khởi tạo để nhận diện, dev cần cung cấp chữ và các ô của màn này"
+        const val DELETE_PATH = "SF_TCUSER_API_DELETE_USER"
         private const val CREATE_CALL = "SF_TCUSER_API_CREATE_OPERATOR"
         private const val SUBMIT_WINDOW = 1_500L
         private const val CLOSE_WINDOW = 1_000L

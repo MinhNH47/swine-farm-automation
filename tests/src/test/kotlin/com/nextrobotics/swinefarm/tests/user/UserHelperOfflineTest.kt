@@ -27,6 +27,23 @@ import org.opentest4j.TestAbortedException
 class UserHelperOfflineTest {
 
     @Test
+    fun bothAdminsMustBeDisposableAndTokenOwnerMustBeFirst() {
+        val emails = listOf("first@offline.test", "second@offline.test")
+        val pair = emails.mapIndexed { i, e -> Account(setOf(e, "alias$i"), null, "System Admin", e, id = "$i") }
+        fun ok(rows: List<Account> = pair, reserved: Set<String> = emptySet(), owner: String = emails.first(), flag: Boolean = true) =
+            disposableAdmins(rows, emails, reserved, owner, flag)
+        assertTrue(ok())
+        assertFalse(ok(flag = false))
+        assertFalse(ok(owner = emails.last()))
+        assertFalse(ok(reserved = setOf("ALIAS1")))
+        assertFalse(ok(reserved = setOf(emails.first())))
+        assertFalse(ok(pair.take(1)))
+        assertFalse(ok(pair + pair.last()))
+        assertFalse(ok(listOf(pair.first(), pair.last().copy(role = "Operator"))))
+        assertFalse(ok(listOf(pair.first(), pair.last().copy(id = "0"))))
+    }
+
+    @Test
     fun removalControlsAreFoundInRowsOnlyWhenTheyExist() {
         val kept = """<button><svg class="lucide lucide-pencil"></svg></button><svg class="lucide lucide-clock"></svg>"""
         fun found(actions: String): List<String> {

@@ -31,7 +31,7 @@ class UserLifecycleTest : AccountTestSupport() {
 
     @Test
     @Tag("TCUSER_006") @Tag("HappyCase")
-    @DisplayName("TCUSER_006 Đăng nhập cuối ghi \"—\" khi chưa đăng nhập, sau đó ghi dd/mm/yyyy hh:mm:ss đúng giờ đăng nhập, khớp API")
+    @DisplayName("TCUSER_006 Xác minh cột đăng nhập cuối ghi thời điểm đăng nhập gần nhất dạng dd/mm/yyyy hh:mm:ss, tài khoản chưa đăng nhập lần nào ghi \"—\"; khớp lastLogin của API.")
     fun TCUSER_006() {
         requireAccountRun()
         openUsers()
@@ -45,15 +45,11 @@ class UserLifecycleTest : AccountTestSupport() {
             },
             {
                 val login = firstLogin(account.credentials, 3)
-                independently(
-                    { assertPasswordChangeAsked(login, 3) },
-                    {
-                        if (!login.entered) blocked(4, "cần đổi xong mật khẩu khởi tạo mới có giờ đăng nhập")
-                        assertLastLogin(account.email, login.pressedAt)
-                    },
-                )
+                assertPasswordChangeAsked(login, 3)
+                changeInitial(login.window, 3)
+                assertLastLogin(account.email, login.pressedAt)
             },
-            { assertRemovedByDev(6) },
+            { removeCreated(6) },
         )
     }
 
@@ -79,7 +75,7 @@ class UserLifecycleTest : AccountTestSupport() {
     /** Lớp phủ của hộp che sidebar nên tiêu đề ở chế độ VI được kiểm sau bước 5, khi mở lại hộp. */
     @Test
     @Tag("TCUSER_018") @Tag("E2ECase")
-    @DisplayName("TCUSER_018 Hộp sửa người dùng điền sẵn thông tin, báo lỗi như hộp thêm, lưu họ tên và nhóm mới, để trống mật khẩu thì giữ mật khẩu cũ")
+    @DisplayName("TCUSER_018 Xác minh hộp sửa người dùng: điền sẵn thông tin, ô nhóm quyền có 3 nhóm Farm Manager, Pigpro, Operator khi đăng nhập System Admin, lỗi như hộp thêm, mật khẩu để trống thì giữ mật khẩu cũ, \"Lưu thay đổi\" cập nhật bảng; trả lại giá trị cũ.")
     fun TCUSER_018() {
         requireAccountRun()
         openUsers()
@@ -121,7 +117,7 @@ class UserLifecycleTest : AccountTestSupport() {
                 assertEquals(listOf("Sửa người dùng", "Hủy", "Lưu thay đổi"), shown, "Bước 2: tiêu đề và 2 nút ở chế độ VI")
             },
             { assertPasswordChangeAsked(firstLogin(account.credentials, 6), 6) },
-            { assertRemovedByDev(7) },
+            { removeCreated(7) },
             ::finishWithBlockers,
         )
     }
@@ -145,7 +141,7 @@ class UserLifecycleTest : AccountTestSupport() {
      */
     @Test
     @Tag("TCUSER_020") @Tag("E2ECase")
-    @DisplayName("TCUSER_020 System Admin đổi mật khẩu của tài khoản thì phiên đang mở hết hiệu lực, mật khẩu cũ bị từ chối, mật khẩu mới đăng nhập được")
+    @DisplayName("TCUSER_020 Xác minh cấp trên đổi mật khẩu của tài khoản thì phiên đang mở của tài khoản đó hết hiệu lực (API 401), mật khẩu cũ không đăng nhập được, mật khẩu mới đăng nhập được.")
     fun TCUSER_020() {
         requireAccountRun()
         openUsers()
@@ -174,7 +170,7 @@ class UserLifecycleTest : AccountTestSupport() {
                 assertFalse(rejected.hasStoredToken(), "Bước 5: không có phiên mới")
             },
             { enterWith(changed, 6) },
-            { assertRemovedByDev(7) },
+            { removeCreated(7) },
         )
     }
 
@@ -193,7 +189,7 @@ class UserLifecycleTest : AccountTestSupport() {
     /** Phần đổi mật khẩu khởi tạo trước bước 1 áp dụng như TCUSER_020. */
     @Test
     @Tag("TCUSER_021") @Tag("SecurityPermissionCase")
-    @DisplayName("TCUSER_021 Không tự đổi nhóm của mình; đổi nhóm của tài khoản đang đăng nhập thì API áp nhóm mới tức thì, giao diện đổi sau F5")
+    @DisplayName("TCUSER_021 Xác minh không tự đổi nhóm của mình; đổi nhóm của tài khoản đang đăng nhập thì API áp nhóm mới tức thì, giao diện theo quyền mới sau khi tải lại trang.")
     fun TCUSER_021() {
         requireAccountRun()
         openUsers()
@@ -227,7 +223,7 @@ class UserLifecycleTest : AccountTestSupport() {
                     { assertClosedAfterReload(view) },
                 )
             },
-            { assertRemovedByDev(6) },
+            { removeCreated(6) },
             ::finishWithBlockers,
         )
     }

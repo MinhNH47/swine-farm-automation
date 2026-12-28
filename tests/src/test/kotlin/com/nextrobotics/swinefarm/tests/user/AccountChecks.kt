@@ -84,3 +84,19 @@ internal fun refusedInTurn(step: Int, what: String, calls: List<Pair<String, () 
         assertTrue(RefusedDeletes.isRefusal(status), "Bước $step: API phải từ chối $what của $who, đang trả $status")
         status
     }
+
+/** Không nhận bí danh của tài khoản đang dùng, ID lặp hoặc token sai chủ. */
+internal fun disposableAdmins(
+    accounts: List<com.nextrobotics.swinefarm.api.spec.UserListSpec.Account>,
+    emails: List<String>, protectedUsers: Set<String>, owner: String?, confirmed: Boolean,
+): Boolean {
+    if (!confirmed || emails.size != 2 || emails.any(String::isBlank) || emails.first() != owner ||
+        emails.first().equals(emails.last(), true)) return false
+    val pair = emails.map { email ->
+        val account = accounts.singleOrNull { it.matches(email) } ?: return false
+        if (account.email != email || account.role != "System Admin" || account.id.isNullOrBlank() ||
+            accounts.count { it.id == account.id } != 1 || protectedUsers.any(account::matches)) return false
+        account
+    }
+    return pair.first().id != pair.last().id
+}

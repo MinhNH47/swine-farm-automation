@@ -46,6 +46,7 @@ object PigHistorySpec {
         return listOf(saved.size.toLong(), saved.sumOf { it.session.count.toLong() }, saved.count { it.diff != 0 }.toLong())
     }
 
-    fun withinTolerance(actual: Int, sample: Int): Boolean =
-        sample > 0 && actual >= 0 && 100L * kotlin.math.abs(actual.toLong() - sample) <= 2L * sample
+    /** Hai trường API phải cùng thuộc đúng một phiên đã lưu. */
+    fun resultFields(result: ApiResult, id: String, status: String, reason: String): Pair<String?, String?>? =
+        ResponseSpec.items(result.json).singleOrNull { it.text("sessionId") == id }?.let { it.text(status) to it.text(reason) }
 }

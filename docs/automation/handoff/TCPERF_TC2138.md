@@ -1,6 +1,6 @@
 # TCPERF — Hiệu năng và độ ổn định
 
-28/12/2026 · Đọc Testcases lúc 12 giờ 00 (GMT+7), A560:I568. Bản đầu đối chiếu với [bản 21 giờ 38 ngày 25/12](tc/TCPERF.md). Nhánh `sua/tcperf-tc2138` từ `fcbfce1a`. Commit `0d56d210`, `62667a70`, `d8ff77a3`. Lượt bổ sung `f0705883` đối chiếu lại A562:I562 và A565:I565 với dòng “+” trong `doi_tc/doi_tc_281226.md` ngày 28/12/2026. Hai dòng này thay cho bản 25/12.
+28/12/2026 · Đọc Testcases lúc 12 giờ 00 (GMT+7), A560:I568. Bản đầu đối chiếu với [bản 21 giờ 38 ngày 25/12](tc/TCPERF.md). Nhánh `sua/tcperf-tc2138` từ `fcbfce1a`. Commit `0d56d210`, `62667a70`, `d8ff77a3`. Lượt bổ sung `f0705883` đối chiếu lại A562:I562 và A565:I565 với dòng “+” trong `doi_tc/doi_tc_281226.md` ngày 28/12/2026. Bản 15:24 ngày 28/12 trong `tc_281226.md` và `doi_tc_281226.md` thay các nội dung trước cho 003, 006 và 007.
 
 ## Testcase
 
@@ -13,8 +13,8 @@ Mỗi hàm có tên đúng bằng TC_ID ở cột đầu. Tất cả đã viết
 | TCPERF_003 | 562 | ResponseTimeTest.kt | Hash mới `3980509a`. Manual. Chờ JTL, CSV và người chạy tải. Cần mở ba trang trong lúc giữ tải 30. |
 | TCPERF_004 | 563 | EnduranceTest.kt | manual. Chờ máy Edge, file 96 giờ, giới hạn nhiệt và xung, kiểm vật lý và bật nguội. |
 | TCPERF_005 | 564 | RecoveryTest.kt | manual. Chờ danh sách đầy đủ theo dịch vụ, dev khởi động lại và SF_EDGE_RESTART_SECONDS. |
-| TCPERF_006 | 565 | EnduranceTest.kt | Hash mới `c78a614e`. Manual. Chờ nhãn từng pipeline, lịch sử 72 giờ và 30 phiên mô phỏng. |
-| TCPERF_007 | 566 | ResponseTimeTest.kt | manual. Chờ 50 lượt, ID duy nhất trên hai danh sách và file cặp thời điểm. |
+| TCPERF_006 | 565 | EnduranceTest.kt | Hash mới `99a707e3`. Manual. Chạy riêng từng trại. Bước 6 Blocked chờ gộp TCPPE. |
+| TCPERF_007 | 566 | ResponseTimeTest.kt | Hash mới `8d681dcb`. Mặc định dùng 50 lượt TCACC_001 và nhật ký hệ thống. Chạy thủ công riêng khi thiếu dữ liệu TCACC_001. |
 | TCPERF_008 | 567 | RecoveryTest.kt | manual. Cần môi trường riêng, dev sao lưu và khôi phục, event có bằng chứng, vùng và bảng quyền. |
 | TCPERF_009 | 568 | ListLatencyTest.kt | Chờ dữ liệu khoảng 180 ngày, nhãn camera và tên các nút phân trang. |
 
@@ -32,9 +32,13 @@ Dùng cấu hình đăng nhập sẵn có, Chrome trên LAN, EN, 1440×900. Khô
 - 002 đổi trạng thái pipeline. FACE, FMON, VEH dùng FIXTURE (tên khóa ID trong SharedCameras), ZONE và LABEL của cùng camera. Với VEH dùng mã trên giao diện, chuẩn bị vùng riêng chỉ có camera thử. FMON_GREEN chỉ khớp khung xanh đang chạy. Đăng ký tắt trước bấm bật, xác minh lại cả API và UI khi dọn sau lỗi. PPE_FIXTURE chỉ đọc trạng thái.
 - 003–008 dùng thư mục `SF_CAMERA_CHECKPOINTS`. Đọc từng tệp `<nhãn>.ready` của lượt mới, ghi thời điểm thực hiện ISO 8601 vào `<nhãn>.confirmed` trong hạn WAIT_<NHÃN>_SECONDS. Dùng chữ hoa, đổi dấu gạch ngang thành gạch dưới, TURN cho từng lượt. Đặt số giây nguyên dương đủ cho từng việc, kể cả xuất file, chờ nguội và khôi phục. Trừ restart do ServerWatch theo dõi riêng, khi kiểm tay thấy sai, tạo thêm `<nhãn>.failed` trước khi ghi giờ để test Fail. Không xác nhận khi chưa quan sát. Lệnh thao tác hạ tầng do người thực hiện.
 - 003 chuẩn bị sẵn báo cáo mức 10 và 20. Tăng tải trong 60 giây theo TC, xác nhận active30 khi đã giữ tải 30. Xác nhận export30 khi ghi xong file. Không chạy JMeter từ test.
-- 004 và 006 dùng RUN mới chỉ gồm chữ Latin, số, gạch ngang và gạch dưới. Chạy cùng mã hai lần. PHASE=start ghi mốc tại `reports/performance/<TC_ID>-<RUN>.properties` rồi Blocked chờ. PHASE=end đọc lại cùng RUN sau 96 hoặc 72 giờ. Mốc thời gian là giờ xác nhận record hoặc pipelines. Không lưu thông tin đăng nhập. 004 cần người chuyển tải sau 24 giờ, dừng tải, tắt và bật máy, kiểm riêng vỏ, tụ, linh kiện, mùi. 006 cần người bật mọi pipeline, chuẩn bị ALL_RUNNING và PPE_RUNNING theo đủ danh sách camera và trả cấu hình về như cũ sau đợt đo.
+- 004 và 006 dùng RUN mới chỉ gồm chữ Latin, số, gạch ngang và gạch dưới. Chạy cùng mã hai lần. PHASE=start ghi mốc tại `reports/performance/<TC_ID>-<RUN>.properties` cho 004 và `reports/performance/<TC_ID>-<FARM>-<RUN>.properties` cho 006 rồi Blocked chờ. PHASE=end đọc lại cùng RUN sau 96 hoặc 72 giờ. Mốc thời gian là giờ xác nhận record hoặc pipelines. Không lưu thông tin đăng nhập. 004 cần người chuyển tải sau 24 giờ, dừng tải, tắt và bật máy, kiểm riêng vỏ, tụ, linh kiện, mùi. 006 cần người bật mọi pipeline, chuẩn bị ALL_RUNNING và PPE_RUNNING theo đủ danh sách camera và trả cấu hình về như cũ sau đợt đo.
 - 005 dev khởi động lại máy. WAIT_RESTART_SECONDS là hạn xác nhận, SF_EDGE_RESTART_SECONDS là hạn phục hồi tính từ lúc bắt đầu khởi động lại. Mỗi dịch vụ FACE, FMON, VEH, PPE có SERVICE để lọc API danh sách camera và LABELS theo thứ tự ID tăng dần (so chuỗi), mỗi nhãn đọc được trên trang dịch vụ. STOPPED là nhãn tắt. Không bật lại pipeline bằng tay.
-- 007 tạo dữ liệu nhận dạng. Cần FACE_ZONE, FACE_LABEL, RECENT_IDS, LOG_IDS và PAIRS. RECENT_IDS và LOG_IDS trả chữ là mã lượt, bảng đã lọc đúng 50 lượt. Xác nhận từng lượt, cách nhau ít nhất 10 giây.
+- 006 chạy cả TC1 và TC2. Khai SF_TCPERF_FARM bằng TC1 hoặc TC2 và dùng RUN riêng từng trại. Kiểm log Actual result ghi đúng trại. PPE_RUNNING cần 20 selector riêng ở TC1, 28 ở TC2. Trong 72 giờ dev lấy thủ công thời gian xử lý của 100 event cho TCEVT_026 gồm người lạ, vi phạm PPE, phun khử trùng thiếu thời gian và xe rời khu cách ly sớm.
+- 006 bước 4 đặt SF_TCPERF_WAIT_REPORT72_SECONDS. Chỉ xác nhận report72 khi đã kiểm báo cáo đúng trại gửi hai bên có đủ P95 CPU, GPU, RAM và kết quả 30 phiên. Thiếu mục thì tạo report72.failed trước khi xác nhận. Không nhận được báo cáo để kiểm thì để Blocked. Kiểm file tài nguyên độc lập với xác nhận này.
+- 006 bước 6 đọc SF_TCPERF_UNIFORMS. Khi gộp TCPPE, nối readUniforms với PpePage và UniformColoursPage để chọn từng camera, mở Uniform colours, đọc khu vực và bộ đồng phục rồi Close. Hiện thao tác này Blocked, các lỗi bước khác vẫn Fail.
+- 007 dùng FACE_ZONE, FACE_LABEL, LOG_IDS và PAIRS. LOG_IDS lấy mã của từng dòng trên mỗi trang Access Log. Đọc đến trang cuối để phát hiện cả lượt trùng ở trang sau. Mặc định khai SF_TCPERF_TCACC_001, để trống SF_TCPERF_STANDALONE. File hỏng hoặc thiếu không tự chuyển sang thu lại dữ liệu.
+- Chỉ khi không có dữ liệu TCACC_001, để trống SF_TCPERF_TCACC_001 và đặt SF_TCPERF_STANDALONE=true. Khai thêm RECENT_IDS, WAIT_TURN_SECONDS, WAIT_PAIRS_SECONDS. Xác nhận từng lượt trong 50 lượt mới, cách nhau ít nhất 10 giây, sau đó xác nhận xuất PAIRS.
 - 008 bắt buộc ISOLATED=true trước bước 1. Xác nhận baseline sau khi ghi lại vùng và quyền. Dev thực hiện sao lưu, làm mất dữ liệu, khôi phục trên môi trường riêng. EVENT_ID nằm trong 50 sự kiện đầu, EVIDENCE trỏ tới ảnh hoặc video, EMPTY là dấu hiệu mất dữ liệu cũ. ZONE và PERMISSIONS mở đúng vùng, bảng quyền để người kiểm so với trước. BACKUP_UI nhận diện nút hoặc liên kết sao lưu. Người kiểm rà thêm các trang con.
 - 009 dùng FILTER_LABEL, HISTORY_NEXT và TABLE_2_LAST tới TABLE_6_LAST. Khai tên nút theo giao diện EN. Chọn camera có ít nhất 50 dòng và dữ liệu phân biệt được khi đổi sort.
 
@@ -52,6 +56,8 @@ Dùng cấu hình đăng nhập sẵn có, Chrome trên LAN, EN, 1440×900. Khô
 | JMETER96 | time,users,samples,errors. Tổng hợp mỗi phút, 30 người trong 1.440 phút đầu, 5 người trong 4.320 phút sau. |
 | HISTORY72 | time,cpu,gpu,ram,web,manual,unrecovered. 4.320 dòng theo phút, hai cột cuối đếm lần can thiệp và lỗi không tự phục hồi. |
 | SIMULATION | id,mode,start,end,firstMs,disconnects. firstMs tính từ đầu phiên đến khi có hình, giá trị âm biểu thị không có hình. Bỏ qua cột freezes nếu có. Mỗi phiên một dòng, hai wall và 28 single, giao thời gian đủ 30 phút. |
+| UNIFORMS | farm,camera,area,uniform. Danh sách CP theo trại, mỗi camera đúng một dòng, đủ mã camera, khu vực và bộ đồng phục. |
+| TCACC_001 | id,recentRows. Chọn 50 mã lượt riêng biệt. recentRows là số dòng thêm vào danh sách nhận dạng gần đây cho từng lượt, phải bằng 1. |
 | PAIRS | id,frame,shown. ID khớp bảng, 50 cặp. P95 là phần tử 48 sau khi sắp chênh lệch tăng dần. |
 
 ## Lệnh chạy
@@ -73,6 +79,10 @@ git diff --check fcbfce1a
 bash $G/gradle1.sh $WT :tests:secretScan
 ```
 
+## Kết quả cập nhật 15:24 ngày 28/12/2026
+
+Code `7ee2c5fe` trên nền `390f7b79`. Đã kiểm lại 003, cập nhật 006 và 007. Cả 9 mã khớp tên hàm, tag và DisplayName, đủ 58 bước theo bản mới. Build đạt. split.js chia 53 lớp, hai lượt offline đạt 171/171 và 188/188, tổng 359/359, không Skip. Dry-run TCPERF mặc định 16 bài gồm 3 mã và 13 bài offline, bật manual nhận đủ 9 mã. Dry-run toàn dự án mặc định 830 bài gồm 471 mã, manual 28 bài gồm 26 mã. Có 497 mã duy nhất, không trùng. Diff sạch, Secret scan đạt. Chưa chạy web, tạo tải hoặc đo 72 giờ. Chờ review lại toàn module, lưu ý dữ liệu CP, recentRows và phân trang Access Log.
+
 ## Kết quả sau sửa lượt 1
 
 Ngày 28/12/2026 · Code `d6990590`. Build đạt. split.js chia 53 lớp, hai lượt đạt 197/197 và 159/159, tổng 356/356, không Skip. Dry-run TCPERF mặc định 13 bài gồm 3 mã và 10 bài offline, bật manual đủ 9 mã. Toàn dự án mặc định 827 bài với 471 mã, manual 28 bài với 26 mã, tổng 497 mã không trùng. Đối chiếu A560:I568 live khớp 9 hàm, tag, DisplayName và 57 bước. Diff sạch và secretScan đạt. Chưa chạy web hoặc tạo tải.
@@ -93,7 +103,7 @@ Ngày 28/12/2026 · Code `d6990590`. Build đạt. split.js chia 53 lớp, hai l
 
 ## Đã xử lý review
 
-Đối chiếu review lượt 1 `38e161fa` trên bản bàn giao `f9121f1f`. Đã sửa cả 11 mục. Mốc code đề nghị review lại là `d6990590`, bao gồm thay đổi Testcases ngày 28/12 tại `f0705883`. Kết luận cho riêng 003 và 006 không thay cho review lại toàn module.
+Đối chiếu review lượt 1 `38e161fa` trên bản bàn giao `f9121f1f`. Đã sửa cả 11 mục. Mốc code sửa lượt 1 là `d6990590`, bao gồm thay đổi Testcases ngày 28/12 tại `f0705883`. Kết luận cho riêng 003 và 006 không thay cho review lại toàn module.
 
 | Mã | Xử lý | Bằng chứng và commit |
 |---|---|---|

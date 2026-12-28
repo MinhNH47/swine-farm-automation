@@ -11,6 +11,21 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EventMarkupTest {
+    @Test
+    fun distinguishesPhotoClipAndMissingEvidence() {
+        fun check(html: String, photo: Boolean, loaded: Boolean, clip: Boolean) =
+            withEventMarkup("""<div class="aspect-video">$html</div>""") {
+                val detail = EventDetailPage(it)
+                assertEquals(photo, detail.hasPhoto())
+                assertEquals(loaded, detail.photosLoaded())
+                assertEquals(clip, detail.hasClip())
+            }
+        check("", false, false, false)
+        check("<img width=20 height=20 src='data:,'>", true, false, false)
+        check("<img src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>", true, true, false)
+        check("<video></video>", false, false, true)
+    }
+
 
     @Test
     fun alarmControlsAreFoundByTextOrIcon() {

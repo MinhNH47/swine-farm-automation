@@ -93,6 +93,14 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun open(id: String) = navigate(EventsPage.PATH + "/" + java.net.URLEncoder.encode(id, Charsets.UTF_8))
 
     fun waitForContent(timeoutMs: Number): Boolean = appears(information(), timeoutMs)
+    fun hasClip() = evidence().locator("video").count() > 0 || playAvailable()
+
+    fun hasPhoto() = evidence().locator("img:visible").count() > 0
+
+    fun photosLoaded() = evidence().locator("img:visible").evaluateAll(
+        "images => images.length > 0 && images.every(i => i.complete && i.naturalWidth > 0 && i.naturalHeight > 0)"
+    ) == true
+
     fun evidenceVisible(): Boolean = evidence().isVisible
     fun actionsVisible(): Boolean = actions().isVisible
     fun missingEvent(): Boolean = page.getByText(MISSING_EVENT).filter(Locator.FilterOptions().setVisible(true)).first().isVisible

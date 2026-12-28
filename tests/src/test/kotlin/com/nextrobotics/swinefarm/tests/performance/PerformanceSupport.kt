@@ -31,7 +31,9 @@ abstract class PerformanceSupport : BlockerTest() {
     private val checkpoints by lazy { OperatorWatch.directory(testId, 1) }
     protected fun confirm(step: Int, label: String, instruction: String): Instant {
         val request = checkpoints.request(label, listOf(instruction))
-        return checkpoints.await(request) ?: blocked(step, "thiếu xác nhận $label")
+        val time = checkpoints.await(request)
+        verify(!Files.exists(request.confirmed.resolveSibling("$label.failed")), step, "kiểm tra tay $label không đạt")
+        return time ?: blocked(step, "thiếu xác nhận $label")
     }
 
     internal fun <T> measure(name: String, step: Int, read: Measurement.() -> T): T {

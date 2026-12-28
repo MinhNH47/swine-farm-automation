@@ -4,6 +4,8 @@ import com.nextrobotics.swinefarm.api.client.*
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState.*
 import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.tests.edge.Pace
 import org.junit.jupiter.api.DisplayName
@@ -56,23 +58,39 @@ class ResponseTimeTest : PerformanceSupport() {
         login()
         val token = tokenOf()
         independently(
-            // Bước 1
-            { FaceApiClient(token).use { api ->
-                // Bước 2
-                // Bước 3
+            {
+                // Bước 1
+                val api = FaceApiClient(token)
+                onTeardown("đóng API FaceID", api::close)
+                // Bước 2 và bước 3 dùng chung đồng hồ cho API và giao diện sau từng lần bấm.
+                // Bước 3 trả pipeline về trạng thái tắt.
                 exercise("FACE", 7, 1, api::cameraState)
-            } },
+            },
             // Bước 4
-            { MonitoringClient(token).use { exercise("FMON", 8, 4, it::state) } },
+            {
+                val api = MonitoringClient(token)
+                onTeardown("đóng API FMON", api::close)
+                exercise("FMON", 8, 4, api::state)
+            },
             // Bước 5
-            { VehicleApiClient(token).use { exercise("VEH", 9, 5, it::cameraState) } },
+            {
+                val api = VehicleApiClient(token)
+                onTeardown("đóng API VEH", api::close)
+                exercise("VEH", 9, 5, api::cameraState)
+            },
             // Bước 6
             {
-                val camera = config("PPE_ID", 6)
+                val camera = fixture("PPE", 6)
                 EdgeSystemApiClient(token).use { initial(6, it.ppeCameraState(camera)) }
                 blocked(6, "chờ gộp TCPPE")
             }
         )
+    }
+
+    private fun fixture(service: String, step: Int): String {
+        val key = config("${service}_FIXTURE", step)
+        if (key !in SharedCameras.keys || key.endsWith("_NAME")) blocked(step, "SF_TCPERF_${service}_FIXTURE cần khóa ID đã đăng ký")
+        return EnvConfig.optional(key)?.takeUnless { it.contains('|') } ?: blocked(step, "cần một ID trong $key")
     }
 
     private fun initial(step: Int, result: ApiResult) {
@@ -81,15 +99,16 @@ class ResponseTimeTest : PerformanceSupport() {
     }
 
     private fun exercise(service: String, route: Int, step: Int, state: (String) -> ApiResult) {
-        val id = config("${service}_ID", step)
+        val id = fixture(service, step)
         val start = config("${service}_START", step)
         val stop = config("${service}_STOP", step)
         val green = config("${service}_GREEN", step)
+        val selected = config("${service}_SELECTED", step)
         fun select() {
             view.navigate(routes[route])
             actions("${service}_SELECT", step)
             verify(view.waitUntil { view.shown(start) && view.shown(stop) &&
-                view.shown(config("${service}_SELECTED", step)) }, step, "chưa chọn đúng camera")
+                view.shown(selected) }, step, "chưa chọn đúng camera")
         }
         select()
         initial(step, state(id))
@@ -98,9 +117,16 @@ class ResponseTimeTest : PerformanceSupport() {
         onTeardown("tắt lại $service") {
             if (!restored) {
                 select()
-                verify(view.waitUntil { view.enabled(stop) || view.enabled(start) }, step, "thiếu nút trả lại")
-                if (view.enabled(stop)) view.click(stop)
-                verify(view.waitUntil { view.enabled(start) && !view.enabled(stop) }, step, "chưa tắt $service")
+                val pace = Pace()
+                var sent = false
+                verify(view.waitUntil(15000) {
+                    if (!sent && view.enabled(stop)) {
+                        view.click(stop)
+                        sent = true
+                    }
+                    pace.due() && state(id).let { it.status == 200 && VehicleGateSpec.pipelineState(it) == STOPPED } &&
+                        view.enabled(start) && !view.enabled(stop)
+                }, step, "chưa tắt $service")
             }
         }
         for (running in listOf(true, false)) {

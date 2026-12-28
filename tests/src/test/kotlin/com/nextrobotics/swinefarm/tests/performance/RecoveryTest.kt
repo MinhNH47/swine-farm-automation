@@ -50,7 +50,16 @@ class RecoveryTest : EdgePerformanceSupport() {
         val states = mutableMapOf<Pair<String, String>, Boolean>()
         fun read(name: String, route: Int, state: (String) -> ApiResult) {
             if (step == 6) view.navigate(routes[route])
-            val cameras = config("${name}_CAMERAS", step).split('|')
+            val service = config("${name}_SERVICE", step)
+            val response = CameraApiClient(token).use { it.ofService(service) }
+            verify(response.status == 200, step, "danh sách camera $name")
+            val cameras = CameraListSpec.cameras(response).map {
+                it.identity ?: blocked(step, "thiếu ID camera $name")
+            }.sorted()
+            val count = ResponseSpec.total(response.json)
+            if (cameras.isEmpty() || cameras.distinct().size != cameras.size ||
+                (count != null && count != cameras.size) || (count == null && cameras.size >= 200))
+                blocked(step, "chưa đủ danh sách camera $name")
             val labels = config("${name}_LABELS", step).split("&&")
             if (labels.size != cameras.size) blocked(step, "kiểm SF_TCPERF_${name}_LABELS")
             cameras.forEachIndexed { index, id ->

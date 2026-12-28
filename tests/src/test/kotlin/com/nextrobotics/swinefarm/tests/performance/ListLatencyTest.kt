@@ -61,8 +61,9 @@ class ListLatencyTest : PerformanceSupport() {
         // Bước 1
         login()
         val events = EventsPage().open()
-        verify(events.waitForRows() && events.chooseAllTime() && events.chooseMostRecent(), 1, "lọc và sắp xếp AI Events")
+        verify(events.waitUntil { events.isTableVisible() } && events.chooseAllTime() && events.chooseMostRecent(), 1, "lọc và sắp xếp AI Events")
         assertPageSettled(events, 1)
+        if (!events.waitForRows()) blocked(1, "chưa có sự kiện để kiểm 180 ngày")
         val last = config("TABLE_1_LAST", 1)
         val ready = config("TABLE_1_LAST_READY", 1)
         val date = config("LAST_DATE", 1)
@@ -87,7 +88,7 @@ class ListLatencyTest : PerformanceSupport() {
         for (target in listOf("FIRST", "SECOND", "LAST")) turn(0, target, 3)
         // Bước 4
         page(0, "SORT", 4) { events.selectFilter("Most recent", "Severity (High to low)") }
-        page(0, "FILTER", 4) { actions("FILTER_CAMERA", 4) }
+        page(0, "FILTER", 4) { actions("FILTER_ACTIONS", 4) }
         // Bước 5
         for (index in 1..5) {
             page(index, "FIRST", 5) {

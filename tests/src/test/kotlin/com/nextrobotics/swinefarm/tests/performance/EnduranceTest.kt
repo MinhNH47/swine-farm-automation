@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.time.Instant
 import java.util.Properties
 
 
@@ -47,7 +48,7 @@ class EnduranceTest : EdgePerformanceSupport() {
         return Baseline(System.currentTimeMillis(), uptime, counts)
     }
 
-    private fun baseline(hours: Int, begin: () -> Unit): Baseline {
+    private fun baseline(hours: Int, begin: () -> Instant): Baseline {
         val run = config("RUN", 1)
         if (!run.matches(Regex("[a-zA-Z0-9_-]{1,48}"))) blocked(1, "SF_TCPERF_RUN không hợp lệ")
         val file = Path.of("reports", "performance", "$testId-$run.properties")
@@ -57,8 +58,8 @@ class EnduranceTest : EdgePerformanceSupport() {
                 if (Files.exists(file)) blocked(1, "SF_TCPERF_RUN đã dùng")
                 login()
                 val first = snapshot(1, hours == 96)
-                begin()
-                props.setProperty("start", System.currentTimeMillis().toString())
+                val started = begin()
+                props.setProperty("start", started.toEpochMilli().toString())
                 props.setProperty("uptime", first.uptime.toString())
                 first.restarts.forEach { (service, count) -> props.setProperty("svc.$service", count.toString()) }
                 Files.createDirectories(file.parent)
@@ -151,10 +152,12 @@ class EnduranceTest : EdgePerformanceSupport() {
         })
         // Bước 9
         confirm(9, "cold", "Đã tắt máy và chờ nguội hoàn toàn theo thời gian dev cấp")
-        confirm(9, "case", "Vỏ không biến dạng")
-        confirm(9, "capacitors", "Tụ không phồng rộp")
-        confirm(9, "parts", "Linh kiện không phồng rộp")
-        confirm(9, "odor", "Không có mùi khét")
+        independently(
+            { confirm(9, "case", "Vỏ không biến dạng") },
+            { confirm(9, "capacitors", "Tụ không phồng rộp") },
+            { confirm(9, "parts", "Linh kiện không phồng rộp") },
+            { confirm(9, "odor", "Không có mùi khét") }
+        )
         // Bước 10
         confirm(10, "boot", "Máy khởi động nguội bình thường")
         view.setLocalStorageItem("cpf_token", null)
@@ -171,8 +174,9 @@ class EnduranceTest : EdgePerformanceSupport() {
     fun TCPERF_006() {
         // Bước 1
         val first = baseline(72) {
-            confirm(1, "pipelines", "Bật mọi pipeline đã gán, giữ nguyên cho tới khi kết thúc")
+            val started = confirm(1, "pipelines", "Bật mọi pipeline đã gán, giữ nguyên cho tới khi kết thúc")
             checkLabels(1, "ALL_RUNNING")
+            started
         }
         independently({
             // Bước 2

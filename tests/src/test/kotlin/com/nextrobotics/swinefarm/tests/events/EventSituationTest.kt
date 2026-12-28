@@ -32,7 +32,7 @@ class EventSituationTest : EventsTestSupport() {
     @Tag("real-data")
     @Tag("AccuracyAcceptanceCase")
     @Tag("Windows")
-    @DisplayName("TCEVT_035 Xác minh mỗi tình huống do AI và hệ thống phát hiện sinh event đúng mức theo bảng phân mức: 3 tình huống Critical, 3 High, 3 Medium hiện ở AI Events, 3 lượt Low chỉ có trong nhật ký.")
+    @DisplayName("TCEVT_035 Xác minh mỗi tình huống do AI và hệ thống phát hiện sinh event đúng mức theo bảng phân mức: 3 tình huống Critical, 3 High, 3 Medium hiện ở AI Events, 3 lượt Low chỉ có trong nhật ký; event mở được ảnh hoặc video bằng chứng.")
     fun TCEVT_035() {
         isolatedFeed(1)
         openList(1)
@@ -48,16 +48,36 @@ class EventSituationTest : EventsTestSupport() {
                 "Bước $step: 3 event mới đều có mức $severity")
         }
 
+        // Bước 4
+        val numbers = EventSamples.evidenceIds(eventIds.keys.map { it.number })
+        assertEquals(5, numbers.size, "Bước 4: đủ 5 tình huống có bằng chứng")
+        for (number in numbers) {
+            val situation = eventIds.keys.single { it.number == number }
+            openDetail(4, eventIds.getValue(situation))
+            assertTrue(detail.waitUntil(OPEN_LIMIT) { detail.hasClip() || detail.photosLoaded() }, "Bước 4: thiếu ảnh hoặc clip")
+            if (detail.hasClip()) {
+                assertTrue(detail.playAvailable(), "Bước 4: thiếu nút phát clip")
+                detail.play()
+                assertTrue(detail.waitUntil(OPEN_LIMIT) { (detail.evidencePlaybackPosition() ?: 0.0) > 0 },
+                    "Bước 4: clip không phát")
+            }
+            operatorDone(4, "bang-chung-$number", "Xác nhận bằng chứng đúng tình huống $number: ${situation.text}")
+        }
+        events.open()
+        assertTrue(events.waitForRows(), "Bước 4: quay lại AI Events")
+        // Bước 5
         val issued = Instant.now().truncatedTo(ChronoUnit.SECONDS)
-        assertLowStaysOut(4)
+        assertLowStaysOut(5)
         independently(
-            *SOURCE_LOGS.map { source -> { assertLogged(5, source, issued) } }.toTypedArray(),
+            // Bước 6
+            *SOURCE_LOGS.map { source -> { assertLogged(6, source, issued) } }.toTypedArray(),
             {
-                val items = firstPage(6).items
+                // Bước 7
+                val items = firstPage(7).items
                 val shown = items.associate { EventResponseSpec.id(it) to EventResponseSpec.severity(it) }
                 val expected = LEVELS.flatMap { (severity, situations) -> situations.map { eventIds.getValue(it) to severity } }
-                assertEquals(expected, expected.map { (id, _) -> id to shown[id] }, "Bước 6: mức của 9 event trong API")
-                assertFalse(LOW in shown.values, "Bước 6: API không có event mức Low")
+                assertEquals(expected, expected.map { (id, _) -> id to shown[id] }, "Bước 7: mức của 9 event trong API")
+                assertFalse(LOW in shown.values, "Bước 7: API không có event mức Low")
             },
         )
         finishWithBlockers()

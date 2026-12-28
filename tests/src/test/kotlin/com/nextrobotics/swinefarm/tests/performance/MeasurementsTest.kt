@@ -22,7 +22,7 @@ class MeasurementsTest {
         sample().jmeter(10, 0)
         assertThrows(AssertionError::class.java) { sample(2001).jmeter(10, 0) }
         assertThrows(AssertionError::class.java) { sample(code = 429).jmeter(10, 0) }
-        assertThrows(IllegalArgumentException::class.java) { sample(n = 599).jmeter(10, 0) }
+        assertThrows(IllegalArgumentException::class.java) { sample(n = 550).jmeter(10, 0) }
         assertThrows(IllegalArgumentException::class.java) { sample().jmeter(20, 0) }
         assertThrows(IllegalArgumentException::class.java) { sample(-1).jmeter(10, 0) }
     }
@@ -49,5 +49,27 @@ class MeasurementsTest {
         assertThrows(AssertionError::class.java) { sample().pairs(ids.drop(1) + "x") }
         assertThrows(IllegalArgumentException::class.java) { sample(-1).pairs(ids) }
         assertThrows(IllegalArgumentException::class.java) { Measurement("b", 4, sample().lines).pairs(ids) }
+    }
+
+    @Test
+    fun spacedRequestsAndQuotedMessages() {
+        val header = "timeStamp,allThreads,elapsed,success,responseCode,failureMessage"
+        val records = List(120) { "${it * 5000},10,50,true,200,\"note, \"\"quoted\"\"\"" }
+        data(header, records).jmeter(10, 0)
+        assertThrows(IllegalArgumentException::class.java) {
+            data(header, records.filterIndexed { i, _ -> i !in 10..20 }).jmeter(10, 0)
+        }
+        assertThrows(AssertionError::class.java) {
+            data(header, listOf("0,9,20,true,200,", "bad", "5000,10,20,false,429,\"retry, later\"")).jmeter(10, 0)
+        }
+    }
+
+    @Test
+    fun malformedSamplesDoNotHideExcessUsage() {
+        val header = "time,level,cpu,gpu,ram"
+        val records = List(600) { "${it * 1000},10,60,61,60" }.toMutableList()
+        records[0] = "bad"
+        assertThrows(AssertionError::class.java) { data(header, records).resources(10, 0) }
+        assertThrows(IllegalArgumentException::class.java) { data(header, records).resources(20, 0) }
     }
 }

@@ -90,11 +90,7 @@ class EnduranceTest : EdgePerformanceSupport() {
 
     private fun minutes(file: String, step: Int, start: Long, hours: Int, vararg fields: String,
                         check: (Int, Map<String, String>) -> Unit) = measure(file, step) {
-        val size = rows("time", *fields).mapIndexed { i, row ->
-            require(row.getValue("time").toLong() - start - i * 60000L in 0 until 60000L)
-            check(i, row)
-        }.count()
-        require(size == hours * 60)
+        minutes(start, hours, fields, check)
     }
 
     @Test
@@ -194,7 +190,7 @@ class EnduranceTest : EdgePerformanceSupport() {
         }, {
             // Bước 3
             measure("SIMULATION", 3) {
-                val sessions = rows("id", "mode", "start", "end", "firstMs", "disconnects", "freezes").toList()
+                val sessions = rows("id", "mode", "start", "end", "firstMs", "disconnects", "freezes")
                 require(sessions.map { it.getValue("id") }.distinct().size == 30 && sessions.size == 30 &&
                     sessions.count { it["mode"] == "wall" } == 2 && sessions.count { it["mode"] == "single" } == 28)
                 val begin = sessions.maxOf { it.getValue("start").toLong() }

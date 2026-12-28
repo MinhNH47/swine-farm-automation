@@ -28,7 +28,7 @@ abstract class PerformanceSupport : BlockerTest() {
     protected fun actions(name: String, step: Int) =
         config(name, step).split(">>").forEach { view.click(it.trim()) }
 
-    private val checkpoints by lazy { OperatorWatch.directory(testId, 1) }
+    internal val checkpoints by lazy { OperatorWatch.directory(testId, 1) }
     protected fun confirm(step: Int, label: String, instruction: String): Instant {
         val request = checkpoints.request(label, listOf(instruction))
         val time = checkpoints.await(request)

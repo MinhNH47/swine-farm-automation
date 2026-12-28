@@ -9,16 +9,27 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.time.Instant
+import java.time.Duration
 import java.util.Properties
 
 
 abstract class EdgePerformanceSupport : PerformanceSupport() {
-    protected fun services(step: Int, overview: (EdgeDevicesPage) -> Unit = {}): Map<String, Int> {
+    protected fun uptime(edge: EdgeDevicesPage, step: Int, timeout: Long = 10000): Long {
+        verify(timeout > 0 && edge.waitUntil(timeout) { edge.infoLabels().lastOrNull() == "Host uptime" },
+            step, "thiếu Host uptime trong hạn")
+        val parts = Regex("""(\d+)d (\d+)h (\d+)m""").matchEntire(edge.infoValues().last())
+            ?: blocked(step, "không đọc được Host uptime")
+        val (d, h, m) = parts.groupValues.drop(1).map(String::toLong)
+        return d * 1440 + h * 60 + m
+    }
+
+    protected fun services(step: Int, deadline: Instant? = null, overview: (EdgeDevicesPage) -> Unit = {}): Map<String, Int> {
         view.navigate(routes[5])
         overview(EdgeDevicesPage())
         val table = EdgeServicesPage()
         table.openServices()
-        verify(table.waitUntil { table.rowCount() == 13 && table.groups().flatten().let { rows ->
+        val remaining = deadline?.let { Duration.between(Instant.now(), it).toMillis() } ?: 10000L
+        verify(remaining > 0 && table.waitUntil(remaining) { table.rowCount() == 13 && table.groups().flatten().let { rows ->
             rows.size == 13 && rows.all { it.status == "Running" }
         } }, step, "cần 13 dịch vụ Running")
         return table.groups().flatten().associate {
@@ -37,13 +48,7 @@ class EnduranceTest : EdgePerformanceSupport() {
     private fun snapshot(step: Int, host: Boolean): Baseline {
         var uptime = 0L
         val counts = services(step) { edge ->
-            if (host) {
-                verify(edge.waitUntil { edge.infoLabels().lastOrNull() == "Host uptime" }, step, "thiếu Host uptime")
-                val parts = Regex("""(\d+)d (\d+)h (\d+)m""").matchEntire(edge.infoValues().last())
-                    ?: blocked(step, "không đọc được Host uptime")
-                val (d, h, m) = parts.groupValues.drop(1).map(String::toLong)
-                uptime = d * 1440 + h * 60 + m
-            }
+            if (host) uptime = uptime(edge, step)
         }
         return Baseline(System.currentTimeMillis(), uptime, counts)
     }

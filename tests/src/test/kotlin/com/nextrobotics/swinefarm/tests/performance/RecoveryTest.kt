@@ -14,7 +14,11 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.playback.poll
-import com.nextrobotics.swinefarm.tests.support.ActionTime
+import com.nextrobotics.swinefarm.tests.playback.ServerWatch
+import com.nextrobotics.swinefarm.tests.playback.OperatorWatch
+import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
+import com.nextrobotics.swinefarm.tests.edge.Pace
+
 import java.time.Duration
 import java.time.Instant
 
@@ -96,21 +100,38 @@ class RecoveryTest : EdgePerformanceSupport() {
         login()
         val before = inventory(tokenOf(), 1)
         // Bước 2
+        view.navigate(routes[5])
+        val previous = uptime(EdgeDevicesPage(), 2)
+        if (previous == 0L) blocked(2, "uptime ban đầu dưới một phút, chưa phân biệt được lần khởi động")
         val states = pipelines(tokenOf(), 2)
         if (states.values.none { it }) blocked(2, "cần pipeline đang chạy")
         view.setLocalStorageItem("cpf_token", null)
-        val start = confirm(2, "restart", "Dev xác nhận thời điểm máy bắt đầu khởi động lại, không can thiệp tiếp")
-        val clock = ActionTime(start, start)
+        val operator = OperatorWatch(view, checkpoints, log)
+        val pace = Pace(30000)
+        val watch = ServerWatch({
+            try {
+                CameraApiClient(null).use { it.list(1) }.status < 500
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }, { pace.due() && view.available(LoginPage.PATH) && loginPage.isFormVisible() })
+        val request = operator.ask("restart", 2, "Khởi động lại Edge, ghi giờ bắt đầu, không can thiệp tiếp")
         // Bước 3
-        val up = view.poll(Duration.between(Instant.now(), start + limit).coerceAtLeast(Duration.ZERO), 30000) {
-            if (view.available(LoginPage.PATH) && loginPage.isFormVisible()) Instant.now() else null
-        }
+        val start = operator.follow(request, Duration.ofMinutes(10), limit, { watch.reopenedAt != null }, watch::observe)
+            ?: blocked(2, "thiếu xác nhận restart")
+        val clock = restartClock(start, watch)
+        val up = watch.reopenedAt
         verify(clock.within(limit, null, up) == true, 3, "web không mở lại trong hạn")
         log.info("Bước 3 web phục hồi sau {} ms", Duration.between(start, up).toMillis())
         loginAs()
         // Bước 4
-        services(4)
-        verify(clock.within(limit, null, Instant.now()) == true, 4, "13 dịch vụ quá hạn")
+        val deadline = clock.earliest + limit
+        services(4, deadline) { edge ->
+            val now = uptime(edge, 4, Duration.between(Instant.now(), deadline).toMillis())
+            verify(resetObserved(previous, now, Duration.between(start, Instant.now())), 4,
+                "Host uptime chưa đặt lại sau khởi động")
+        }
+        verify(Instant.now() <= deadline, 4, "13 dịch vụ quá hạn")
         // Bước 5
         val until = Instant.now().plusSeconds(120)
         view.poll(Duration.ofSeconds(121), 500) { true.takeIf { Instant.now() >= until } }

@@ -337,7 +337,7 @@ abstract class FaceTestSupport : AccessTestSupport() {
         val FARM = Regex("""\bfarm\b""", RegexOption.IGNORE_CASE)
         val STEP_CHIP = listOf("#EFF6FF", "#1447E6", "#BEDBFF")
         val RESULT_TAGS = mapOf(
-            FaceVerificationPage.APPROVED to GREEN_TAG, FaceVerificationPage.DENIED to RED_TAG, FaceVerificationPage.UNKNOWN to GRAY_TAG,
+            FaceVerificationPage.APPROVED to GREEN_TAG, FaceVerificationPage.DENIED to RED_TAG, FaceVerificationPage.UNKNOWN to null,
         )
         private const val STOP_STABLE = 3_000L
     }

@@ -85,7 +85,7 @@ class FacePipelineTest : FaceTestSupport() {
 
     @Test
     @Tag("TCFACE_010") @Tag("HappyCase")
-    @DisplayName("TCFACE_010 Nhận dạng gần đây: tối đa 5 lượt mới nhất của camera, đúng màu, khớp API và Access Log")
+    @DisplayName("TCFACE_010 Xác minh danh sách \"Recent recognitions on this camera\": chỉ lượt của camera đang chọn, tối đa 5 dòng mới nhất ở trên, giờ hh:mm:ss, nhãn kết quả đúng màu, trùng 5 dòng đầu ở Access Log của camera đó; nút làm mới tải lại danh sách.")
     fun TCFACE_010() {
         val camera = faceCamera()
         if (rowsOf(api { accessLog(6, camera.code) }, 1, "API nhật ký").size < 6) blocked(1, "camera cần ít nhất 6 lượt nhận dạng")
@@ -107,12 +107,13 @@ class FacePipelineTest : FaceTestSupport() {
                 Executable { assertTrue(row.time.matches(CLOCK_TEXT), "Bước 3: $place có giờ hh:mm:ss") },
                 Executable { if (row.badge == FaceVerificationPage.UNKNOWN) assertNobody(row.name, 3, "lượt Unknown ở $place") },
                 Executable { if (row.badge == FaceVerificationPage.APPROVED) assertFalse(isNobody(row.name), "Bước 3: $place có tên") },
+                Executable { assertTrue(row.badge in RESULT_TAGS, "Bước 4: chữ trạng thái ở $place") },
                 Executable { RESULT_TAGS[row.badge]?.let { assertPaint(it.take(2), row.badgePaint, "Bước 4: nhãn ${row.badge} ở $place") } },
                 Executable { assertColor(GRAY_TEXT, row.timeColor, "Bước 4: giờ ở $place") },
                 Executable { assertTrue(row.timeMonospace, "Bước 4: giờ ở $place là chữ đơn cách") },
             )
         })
-        (RESULT_TAGS.keys - rows.map { it.badge }.toSet()).forEach { block("Bước 4 cần 5 lượt gần nhất có cả lượt $it để kiểm màu nhãn") }
+        (RESULT_TAGS.keys - rows.map { it.badge }.toSet()).forEach { block("Bước 4 cần 5 lượt gần nhất có cả lượt $it để kiểm nhãn") }
         assertRecentMatchesApi(rows, camera, 5)
         val refresh = verification.refresh(FaceApiClient.ACCESS_LOG)
         assertNotNull(refresh, "Bước 6: có request GET ${FaceApiClient.ACCESS_LOG}")

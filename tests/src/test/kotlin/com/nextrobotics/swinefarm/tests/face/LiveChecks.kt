@@ -13,6 +13,8 @@ class Live(val what: String, val limitMs: Long, private val now: () -> Instant =
         if (!seen && shown()) seenAt = now()
     }
 
+    fun elapsed(entered: Instant): Long? = seenAt?.let { Duration.between(entered, it).toMillis() }
+
     fun inTime(entered: Instant): Boolean = seenAt?.isAfter(entered.plusMillis(limitMs)) == false
 }
 

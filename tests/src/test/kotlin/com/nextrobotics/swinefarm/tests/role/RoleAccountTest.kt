@@ -3,7 +3,6 @@ package com.nextrobotics.swinefarm.tests.role
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
-import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Cell
@@ -27,7 +26,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
-/** Quyền thêm, sửa, xóa tài khoản theo cấp. Các ca có tạo tài khoản trên QA, chỉ dev gỡ được. */
+/** Quyền thêm, sửa, xóa tài khoản theo cấp. Chỉ xóa bản ghi vừa tạo trên QA. */
 @Tag("TCROLE")
 class RoleAccountTest : AccountTestSupport() {
 
@@ -44,13 +43,14 @@ class RoleAccountTest : AccountTestSupport() {
 
     @Test
     @Tag("TCROLE_004") @Tag("SecurityPermissionCase")
-    @DisplayName("TCROLE_004 Mỗi nhóm chỉ thêm được tài khoản nhóm thấp hơn qua API; thêm cùng cấp hoặc cao hơn, Operator thêm tài khoản và mọi lệnh xóa đều bị từ chối")
+    @io.qameta.allure.Issue("BUG-042")
+    @DisplayName("TCROLE_004 Xác minh quản lý tài khoản theo cấp ở API: mỗi nhóm chỉ thêm được tài khoản nhóm thấp hơn; thêm tài khoản cùng cấp hoặc cao hơn, Operator thêm tài khoản đều bị từ chối; chỉ System Admin xóa được tài khoản, 3 nhóm còn lại bị từ chối.")
     fun TCROLE_004() {
         requireAccountRun()
         requireDefaultPermissions()
-        // Đủ mọi điều kiện, kể cả của lệnh xóa ở bước 6, rồi mới gửi request đầu tiên vì tài khoản tạo ra không tự gỡ được.
-        val refusals = RefusedDeletes.expectedCodes(6, DELETE_STATUS, DELETERS.size)
-        requireConfig(DELETE_PATH)
+        val refusals = List(3) { 403 }
+        val path = requireConfig(DELETE_PATH).replace("{id}", "{userId}")
+        if (!UserApiClient.isRemovePath(path)) blocked(6, "$DELETE_PATH cần dạng /api/.../{id}")
         val pigpro = newUser("tcrpp$caseId@cpf.co.th", PIGPRO)
         val manager = newUser("tcrfs$caseId@cpf.co.th", FARM_MANAGER)
         val sameLevel = listOf(
@@ -75,10 +75,23 @@ class RoleAccountTest : AccountTestSupport() {
                 { assertCreated(manager, tokens.getValue(Role.SYSTEM_ADMIN), 7, "System Admin thêm tài khoản Farm Manager") },
                 {
                     val emails = (sameLevel.map { it.second } + manager).map { it.email }
-                    val found = allAccounts().flatMap { account -> emails.filter(account::matches).map { "$it: ${UserListSpec.roleKey(account.role)}" } }
-                    assertEquals(listOf(pigpro, manager).map { "${it.email}: ${UserListSpec.roleKey(it.group)}" }.sorted(), found.sorted(), "Bước 8: tài khoản của lượt chạy và nhóm quyền")
+                    val found = allAccounts().filter { row -> emails.any(row::matches) }
+                    assertTrue(found.size == 2 && listOf(pigpro, manager).all { u ->
+                        found.singleOrNull { it.email == u.email }?.role == u.group
+                    }, "Bước 8: tài khoản của lượt chạy và nhóm quyền")
                 },
-                { assertRemovedFromApi(awaitRemoval(9), allAccounts(), 10) },
+                {
+                    for (user in listOf(pigpro, manager)) {
+                        val id = createdUsers.checkedId(user.email, allAccounts(), 9)
+                        val removed = UserApiClient(tokens.getValue(Role.SYSTEM_ADMIN), qaOrigin()).use { it.remove(path, id) }
+                        assertTrue(removed.status in 200..299, "Bước 9: API xóa phải trả 2xx, nhận ${removed.status}")
+                        createdUsers.verifyGone(user.email, allAccounts(), 9)
+                    }
+                },
+                {
+                    val emails = (sameLevel.map { it.second } + manager).map { it.email }
+                    assertTrue(allAccounts().none { account -> emails.any(account::matches) }, "Bước 10: không còn email của lượt chạy")
+                },
             )
         })
     }
@@ -86,7 +99,7 @@ class RoleAccountTest : AccountTestSupport() {
     /** Hộp sửa quyền ở chế độ VI để đọc được chữ "Không" của TC; lớp phủ của hộp che sidebar nên đổi ngôn ngữ trước khi mở. */
     @Test
     @Tag("TCROLE_009") @Tag("E2ECase")
-    @DisplayName("TCROLE_009 Pigpro ở mức không có quyền quản lý người dùng thì không mở được trang tài khoản, API thêm trả 403; về mức thêm, sửa thì thêm, sửa được tài khoản Operator; không mức nào cho xóa")
+    @DisplayName("TCROLE_009 Xác minh đổi mức quyền Quản lý người dùng của nhóm Pigpro: ở mức không có quyền thì Pigpro không mở được trang quản lý tài khoản, API thêm tài khoản trả 403; trả về mức thêm, sửa thì Pigpro thêm, sửa được tài khoản Operator; không mức nào cho xóa tài khoản.")
     fun TCROLE_009() {
         requireAccountRun()
         val editor = permissionEditor(groups, 1, PermissionMatrix.VI_NAMES).also { it.nameOf(Permission.ACCOUNTS) }
@@ -135,7 +148,7 @@ class RoleAccountTest : AccountTestSupport() {
             { assertEquals(emptyList<String>(), editor.offBaseline(permissionMatrices(8)), "Bước 8: quyền 4 nhóm về mặc định") },
             {
                 users.openTab(Tab.USERS)
-                assertRemovedByDev(9)
+                removeCreated(9)
             },
             ::finishWithBlockers,
         )
@@ -176,6 +189,7 @@ class RoleAccountTest : AccountTestSupport() {
 
     /** Ghi lại email trước khi gửi: mất kết nối giữa chừng thì tài khoản vẫn có thể đã được tạo. */
     private fun send(user: NewUser, token: String): Int {
+        createdUsers.before(user.email, allAccounts(), 1)
         track(user.email)
         lastStatus = null
         return ConfiguredApiClient(token, qaOrigin()).use { it.send(user.request) }.status.also { lastStatus = it }
@@ -188,18 +202,18 @@ class RoleAccountTest : AccountTestSupport() {
     private fun assertCreated(user: NewUser, token: String, step: Int, what: String) {
         val status = send(user, token)
         assertTrue(status in 200..299, "Bước $step: $what phải thành công, API trả $status")
-        assertEquals(1, allAccounts().count { it.matches(user.email) }, "Bước $step: số tài khoản có email ${user.email}")
+        createdUsers.record(user.email, allAccounts(), step)
     }
 
     private fun deleteTarget(user: NewUser): DeleteTarget {
         val response = UserApiClient(tokenOf(), qaOrigin()).use { it.list() }
-        val id = UserListSpec.directory(response)?.find(user.email)?.id ?: blocked(6, "API không trả mã của tài khoản vừa tạo")
+        val id = createdUsers.checkedId(user.email, allAccounts(), 6)
         return DeleteTarget(DELETE_PATH, id, response, listOf(user.email))
     }
 
     private companion object {
         /** Thứ tự gửi lệnh xóa, cũng là thứ tự mã trong khóa cấu hình. */
-        val DELETERS = listOf(Role.SYSTEM_ADMIN, Role.FARM_MANAGER, Role.PIGPRO)
+        val DELETERS = listOf(Role.FARM_MANAGER, Role.PIGPRO, Role.OPERATOR)
         const val CREATE_USER = "SF_TCROLE_API_CREATE_USER"
         const val GROUP_VALUES = "SF_TCROLE_API_GROUP_VALUES"
     }

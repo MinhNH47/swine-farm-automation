@@ -21,8 +21,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.function.Executable
-import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
-import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -213,39 +211,6 @@ abstract class AccountTestSupport : UserTestSupport() {
         createdUsers.remove(admin, email, step, ::allAccounts)
     }
 
-    private var removalAsked = false
-    /** Bước cuối: dev gỡ tài khoản test, F5 thì bảng và API không còn. */
-    protected fun assertRemovedByDev(step: Int) {
-        val left = awaitRemoval(step)
-        if (left.isEmpty()) return
-        users.reload()
-        assertTrue(users.waitForRows(OPEN_LIMIT), "Bước $step: bảng tài khoản tải lại")
-        val accounts = allAccounts()
-        assertAll(
-            { assertRemovedFromApi(left, accounts, step) },
-            { assertTrue(users.rows().none { row -> accounts.none { it.matches(row.email) } }, "Bước $step: bảng còn dòng của tài khoản đã gỡ") },
-        )
-    }
-
-    protected fun assertRemovedFromApi(labels: List<String>, accounts: List<Account>, step: Int) =
-        assertEquals(emptyList<String>(), labels.filter { label -> accounts.any(tracked.getValue(label)) }, "Bước $step: tài khoản test còn trong API")
-
-    /** Nhờ dev gỡ các tài khoản test còn trên web và chờ xác nhận; trả danh sách đã nhờ gỡ. Chưa có xác nhận là Blocked, kèm danh sách cần gỡ. */
-    protected fun awaitRemoval(step: Int): List<String> {
-        val left = leftovers()
-        if (left.isEmpty()) return left
-        val folder = EnvConfig.optional(CHECKPOINTS)
-        if (folder == null) {
-            removalAsked = true
-            blocked(step, "cần dev gỡ tài khoản test ${left.joinToString()}; khai $CHECKPOINTS nếu muốn test chờ dev xác nhận")
-        }
-        val checkpoints = InstallationCheckpoints(Path.of(folder), testId)
-        val request = checkpoints.request("accounts-removed", left)
-        removalAsked = true
-        checkpoints.await(request) ?: blocked(step, "dev chưa xác nhận đã gỡ ${left.joinToString()}")
-        return left
-    }
-
     /** Dấu nhận biết của các tài khoản test còn trên web. Chưa đọc được API thì coi như còn đủ. */
     private fun leftovers(): List<String> {
         val accounts = readForRestore { UserApiClient(tokenOf(), apiOrigin).use { it.list() } }?.let(UserListSpec::directory)?.accounts
@@ -275,7 +240,6 @@ abstract class AccountTestSupport : UserTestSupport() {
         const val CREATE_ACCOUNTS = "SF_TCUSER_CREATE_ACCOUNTS"
 
         /** Đường dẫn xóa tài khoản. */
-        const val DELETE_STATUS = "SF_TCUSER_DELETE_STATUS"
         const val DELETE_PATH = "SF_TCUSER_API_DELETE_USER"
         private const val CREATE_CALL = "SF_TCUSER_API_CREATE_OPERATOR"
         private const val SUBMIT_WINDOW = 1_500L

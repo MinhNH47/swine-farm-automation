@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.time.Duration
 
 abstract class PerformanceSupport : BlockerTest() {
     protected val view = PerformancePage()
@@ -29,9 +30,21 @@ abstract class PerformanceSupport : BlockerTest() {
         config(name, step).split(">>").forEach { view.click(it.trim()) }
 
     internal val checkpoints by lazy { OperatorWatch.directory(testId, 1) }
+    protected fun waitLimit(label: String): Duration {
+        val name = if (label.startsWith("turn-")) "turn" else label
+        val key = "WAIT_${name.uppercase().replace('-', '_')}_SECONDS"
+        val seconds = config(key, 1).toLongOrNull()?.takeIf { it in 1..Int.MAX_VALUE.toLong() }
+            ?: blocked(1, "SF_TCPERF_$key cần số giây nguyên dương")
+        return Duration.ofSeconds(seconds)
+    }
+
+    protected fun requireLimits(vararg labels: String) {
+        labels.forEach { waitLimit(it) }
+    }
+
     protected fun confirm(step: Int, label: String, instruction: String): Instant {
         val request = checkpoints.request(label, listOf(instruction))
-        val time = checkpoints.await(request)
+        val time = checkpoints.await(request, waitLimit(label))
         verify(!Files.exists(request.confirmed.resolveSibling("$label.failed")), step, "kiểm tra tay $label không đạt")
         return time ?: blocked(step, "thiếu xác nhận $label")
     }

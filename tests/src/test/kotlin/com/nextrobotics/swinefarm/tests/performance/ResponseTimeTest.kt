@@ -155,6 +155,7 @@ class ResponseTimeTest : PerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_003 Xác minh hệ thống chịu tải 10, 20, 30 người dùng đăng nhập và thao tác đồng thời trên web: mỗi mức chạy 10 phút, P95 mức dùng CPU, GPU, RAM của Edge tối đa 60%, không có request lỗi, P95 thời gian phản hồi tối đa 2 giây.")
     fun TCPERF_003() {
+        requireLimits("active30", "export30")
         fun start(level: Int, step: Int) = config("START_$level", step).toLongOrNull()
             ?: blocked(step, "SF_TCPERF_START_$level cần epoch ms")
         fun requests(level: Int, step: Int) = measure("JTL_$level", step) { jmeter(level, start(level, step)) }
@@ -202,6 +203,7 @@ class ResponseTimeTest : PerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_007 Xác minh kết quả nhận diện ở cổng FaceID hiện trên web trong tối đa 3 giây (P95), tính từ khung hình đầu tiên thấy rõ mặt, đo trên 50 lượt.")
     fun TCPERF_007() {
+        requireLimits("turn", "pairs")
         // Bước 1
         login()
         navBar.clickMenu(NavBarPage.FACEID_MENU_EN)

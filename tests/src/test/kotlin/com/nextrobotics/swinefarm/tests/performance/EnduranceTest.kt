@@ -104,6 +104,7 @@ class EnduranceTest : EdgePerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_004 Xác minh máy Edge chạy ổn định 96 giờ liên tục (24 giờ đầy tải với CPU, RAM, GPU/NPU ở 85% – 100%, rồi 72 giờ tải bình thường): không treo, không tự khởi động lại, không lỗi dữ liệu, nhiệt độ trong ngưỡng an toàn, máy không hư hỏng vật lý và khởi động nguội bình thường.")
     fun TCPERF_004() {
+        requireLimits("record", "cold", "case", "capacitors", "parts", "odor", "boot")
         // Bước 1
         val first = baseline(96) {
             // Bước 2
@@ -177,6 +178,7 @@ class EnduranceTest : EdgePerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_006 Xác minh hệ thống chạy 72 giờ liên tục ở tải thiết kế: P95 của CPU, GPU và RAM tối đa 60%, 30 người dùng xem đồng thời trong 30 phút (2 phiên Camera Wall, 28 phiên xem 1 camera) không bị ngắt, dịch vụ gặp lỗi thì tự chạy lại.")
     fun TCPERF_006() {
+        requireLimits("pipelines")
         // Bước 1
         val first = baseline(72) {
             val started = confirm(1, "pipelines", "Bật mọi pipeline đã gán, giữ nguyên cho tới khi kết thúc")

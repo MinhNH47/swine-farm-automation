@@ -94,6 +94,7 @@ class RecoveryTest : EdgePerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_005 Xác minh hệ thống phục hồi sau khi khởi động lại máy Edge: web truy cập lại được, 13 dịch vụ và pipeline AI đang chạy trước đó tự chạy lại mà không cần thao tác tay, camera về Online, dữ liệu trước khi khởi động lại còn nguyên.")
     fun TCPERF_005() {
+        requireLimits("restart")
         val limit = EnvConfig.optional("SF_EDGE_RESTART_SECONDS")?.toLongOrNull()?.takeIf { it > 0 }
             ?.let(Duration::ofSeconds) ?: blocked(1, "thiếu SF_EDGE_RESTART_SECONDS")
         // Bước 1
@@ -117,7 +118,7 @@ class RecoveryTest : EdgePerformanceSupport() {
         }, { pace.due() && view.available(LoginPage.PATH) && loginPage.isFormVisible() })
         val request = operator.ask("restart", 2, "Khởi động lại Edge, ghi giờ bắt đầu, không can thiệp tiếp")
         // Bước 3
-        val start = operator.follow(request, Duration.ofMinutes(10), limit, { watch.reopenedAt != null }, watch::observe)
+        val start = operator.follow(request, waitLimit("restart"), limit, { watch.reopenedAt != null }, watch::observe)
             ?: blocked(2, "thiếu xác nhận restart")
         val clock = restartClock(start, watch)
         val up = watch.reopenedAt
@@ -152,6 +153,7 @@ class RecoveryTest : EdgePerformanceSupport() {
     @DisplayName("TCPERF_008 Xác minh phục hồi được hệ thống từ bản sao lưu trên môi trường kiểm thử: dữ liệu, cấu hình và bằng chứng trở về đúng thời điểm sao lưu; web không có chức năng sao lưu.")
     fun TCPERF_008() {
         if (config("ISOLATED", 1) != "true") blocked(1, "cần SF_TCPERF_ISOLATED=true")
+        requireLimits("backup", "loss", "restore-start", "restore-end", "zone", "permissions", "no-backup")
         // Bước 1
         login()
         val event = config("EVENT_ID", 1)

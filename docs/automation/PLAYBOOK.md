@@ -328,3 +328,19 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-135] Request tạo bản ghi phải bị từ chối: chỉ mã 4xx mới chắc là chưa tạo, 5xx, 3xx hoặc mất kết nối thì coi như đã tạo và không gửi request tạo nào sau đó (`mayHaveCreated`, `WrongDataAttempts`). Dựng đủ request, token, khóa của mọi bước rồi mới gửi request đầu tiên. Request giống nhau gửi lại ở bước sau thì chỉ gửi khi lần trước đã chắc bị từ chối. Bổ sung cho PB-125, PB-126. Phạm vi TCROLE_004, 009. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-136] Ca vừa đổi tên vừa thử lệnh xóa trên cùng một bản ghi thì gọi `RefusedDeletes.prepare` trước lần đổi tên đầu tiên, vì tên là dấu nhận biết để chứng minh đường dẫn, rồi mới `sendAll` ở đúng bước của TC. Phạm vi TCROLE_002. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-137] Kiểm nút bật pipeline đang khóa thì bấm rồi theo dõi hết thời gian khởi động tối đa: pipeline đang khởi động vẫn trả "chưa chạy" nên theo dõi ngắn hơn sẽ đạt sai. Đăng ký tắt pipeline trước lần bấm. Phạm vi TCROLE_008, cùng cách với TCFACE. Viết ngày 26/12/2026, chưa chạy web.
+
+### PB-187 · Bằng chứng ảnh và clip
+
+Kiểm ảnh bằng complete và naturalWidth. Với clip, kiểm thời gian phát tiến lên. Không suy ra clip chạy được từ nút phát.
+
+### PB-188 · Thời hạn từng camera
+
+Đo từ lúc mở từng ô. Một ô chậm phải bị phát hiện ngay cả khi các ô khác nhanh.
+
+### PB-189 · Hai bộ thời gian
+
+Giữ riêng ID và loại thời gian của từng đợt. P95 của 100 số là số thứ 95 sau sắp tăng. Kiểm cả 5 và 6 mẫu chậm.
+
+### PB-190 · Nghiệm thu theo cặp
+
+Dùng SF_ACCEPTANCE_PAIR chọn 1 hoặc 2, kiểm ID khác nhau và giữ cùng quy ước cho Dashboard và Playback.

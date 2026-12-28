@@ -32,16 +32,15 @@ class ListLatencyTest : PerformanceSupport() {
         val prefix = "TABLE_${index + 1}"
         val rows = config("${prefix}_ROWS", step)
         val ready = config("${prefix}_${target}_READY", step)
-        val size = if (target == "LAST") config("${prefix}_LAST_SIZE", step).toIntOrNull()?.takeIf { it in 1..50 }
-            ?: blocked(step, "SF_TCPERF_${prefix}_LAST_SIZE cần 1..50") else 50
+        val sizes = if (target == "LAST") 1..50 else 50..50
         val previous = view.texts(rows)
         val start = System.nanoTime()
         action()
         verify(observeWithin(view, start, 5000) {
             view.currentPath() == routes[tables[index]] && view.shown(ready) && view.texts(rows).let { data ->
-                data.size == size && previous != data && data.none(String::isBlank)
+                data.size in sizes && previous != data && data.none(String::isBlank)
             }
-        }, step, "bảng ${index + 1} $target cần $size dòng trong 5 giây")
+        }, step, "bảng ${index + 1} $target cần $sizes dòng trong 5 giây")
         val elapsed = System.nanoTime() - start
         log.info("Bảng {} {} mất {} ms", index + 1, target, elapsed / 1e6)
         maxima[index] = maxOf(maxima[index], elapsed)

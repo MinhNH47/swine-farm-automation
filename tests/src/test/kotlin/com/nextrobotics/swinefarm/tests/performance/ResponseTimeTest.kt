@@ -1,0 +1,212 @@
+package com.nextrobotics.swinefarm.tests.performance
+
+import com.nextrobotics.swinefarm.api.client.*
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState.*
+import com.nextrobotics.swinefarm.core.base.ApiResult
+import com.nextrobotics.swinefarm.pages.common.NavBarPage
+import com.nextrobotics.swinefarm.tests.edge.Pace
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import com.nextrobotics.swinefarm.pages.face.FaceLogPage
+import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
+
+@Tag("TCPERF")
+class ResponseTimeTest : PerformanceSupport() {
+    private fun ready(index: Int, step: Int) = config("READY_${index + 1}", step).split("&&")
+
+    @Test
+    @Tag("TCPERF_001")
+    @Tag("PerformanceCase")
+    @Tag("Windows")
+    @DisplayName("TCPERF_001 Xác minh thời gian tải 12 trang trên mạng LAN của trại: mỗi trang tải xong và hiện dữ liệu trong tối đa 5 giây ở cả 5 lần đo.")
+    fun TCPERF_001() {
+        login()
+        val error = config("ERROR", 1)
+        routes.forEachIndexed { index, path ->
+            // Bước 1
+            val data = ready(index, if (index == 0) 1 else 3)
+            // Bước 2
+            val samples = List(5) { round ->
+                val step = if (index > 0) 3 else if (round == 0) 1 else 2
+                if (round == 0) view.navigate(path) else view.reload()
+                verify(view.waitUntil(5000) { data.all(view::shown) || view.shown(error) } &&
+                    !view.shown(error) && view.currentPath() == path, step, "trang trắng, lỗi hoặc thiếu dữ liệu $path")
+                val elapsed = view.elapsedMs()
+                val loaded = view.loadedMs()
+                log.info("{} lần {} load {} ms, dữ liệu {} ms", path, round + 1, loaded, elapsed)
+                verify(loaded > 0, step, "thiếu loadEventEnd")
+                // Bước 3
+                verify(loaded <= 5000 && elapsed <= 5000, 4, "$path quá 5 giây")
+                maxOf(loaded.toDouble(), elapsed)
+            }
+            verify(samples.size == 5, if (index == 0) 2 else 3, "cần 5 số")
+            // Bước 4
+            log.info("{} lớn nhất {} ms", path, samples.max())
+        }
+    }
+
+    @Test
+    @Tag("TCPERF_002")
+    @Tag("PerformanceCase")
+    @Tag("Windows")
+    @DisplayName("TCPERF_002 Xác minh bật, tắt pipeline ở 4 trang AI service (FaceID Access Control, Face Monitoring, Vehicle Access Control, PPE Compliance) có hiệu lực trong tối đa 3 giây; nút và khung trạng thái đổi theo ngay trên trang, không cần chuyển trang hay F5.")
+    fun TCPERF_002() {
+        login()
+        val token = tokenOf()
+        independently(
+            // Bước 1
+            { FaceApiClient(token).use { api ->
+                // Bước 2
+                // Bước 3
+                exercise("FACE", 7, 1, api::cameraState)
+            } },
+            // Bước 4
+            { MonitoringClient(token).use { exercise("FMON", 8, 4, it::state) } },
+            // Bước 5
+            { VehicleApiClient(token).use { exercise("VEH", 9, 5, it::cameraState) } },
+            // Bước 6
+            {
+                val camera = config("PPE_ID", 6)
+                EdgeSystemApiClient(token).use { initial(6, it.ppeCameraState(camera)) }
+                blocked(6, "chờ gộp TCPPE")
+            }
+        )
+    }
+
+    private fun initial(step: Int, result: ApiResult) {
+        verify(result.status == 200, step, "API camera-state không trả 200")
+        if (VehicleGateSpec.pipelineState(result) != STOPPED) blocked(step, "cần pipeline đang tắt")
+    }
+
+    private fun exercise(service: String, route: Int, step: Int, state: (String) -> ApiResult) {
+        val id = config("${service}_ID", step)
+        val start = config("${service}_START", step)
+        val stop = config("${service}_STOP", step)
+        val green = config("${service}_GREEN", step)
+        fun select() {
+            view.navigate(routes[route])
+            actions("${service}_SELECT", step)
+            verify(view.waitUntil { view.shown(start) && view.shown(stop) &&
+                view.shown(config("${service}_SELECTED", step)) }, step, "chưa chọn đúng camera")
+        }
+        select()
+        initial(step, state(id))
+        val document = view.documentIdentity()
+        var restored = false
+        onTeardown("tắt lại $service") {
+            if (!restored) {
+                select()
+                verify(view.waitUntil { view.enabled(stop) || view.enabled(start) }, step, "thiếu nút trả lại")
+                if (view.enabled(stop)) view.click(stop)
+                verify(view.waitUntil { view.enabled(start) && !view.enabled(stop) }, step, "chưa tắt $service")
+            }
+        }
+        for (running in listOf(true, false)) {
+            val n = if (step != 1) step else if (running) 2 else 3
+            val pace = Pace()
+            var reached = false
+            val started = System.nanoTime()
+            view.click(if (running) start else stop)
+            verify(observeWithin(view, started, 3000) {
+                if (!reached && pace.due()) {
+                    val result = state(id)
+                    verify(result.status == 200, n, "camera-state không trả 200")
+                    reached = VehicleGateSpec.pipelineState(result) == if (running) RUNNING else STOPPED
+                }
+                reached && view.enabled(start) != running && view.enabled(stop) == running &&
+                    view.shown(green) == running && document == view.documentIdentity() && view.currentPath() == routes[route]
+            }, n, "$service API, nút và khung xanh phải đổi trong 3 giây trên cùng trang")
+        }
+        restored = true
+    }
+
+    @Test
+    @Tag("TCPERF_003")
+    @Tag("PerformanceCase")
+    @Tag("Windows")
+    @Tag("manual")
+    @DisplayName("TCPERF_003 Xác minh hệ thống chịu tải 10, 20, 30 người dùng đăng nhập và thao tác đồng thời trên web: mỗi mức chạy 10 phút, P95 mức dùng CPU, GPU, RAM của Edge tối đa 60%, không có request lỗi, P95 thời gian phản hồi tối đa 2 giây.")
+    fun TCPERF_003() {
+        fun start(level: Int, step: Int) = config("START_$level", step).toLongOrNull()
+            ?: blocked(step, "SF_TCPERF_START_$level cần epoch ms")
+        fun requests(level: Int, step: Int) = measure("JTL_$level", step) { jmeter(level, start(level, step)) }
+        fun usage(level: Int, step: Int) = measure("CSV_$level", step) { resources(level, start(level, step)) }
+        independently(
+            // Bước 1
+            { requests(10, 1) },
+            // Bước 2
+            { usage(10, 2) },
+            // Bước 3
+            { requests(20, 3) },
+            // Bước 4
+            { usage(20, 4) },
+            // Bước 5
+            {
+                val time = start(30, 5)
+                independently({
+                    confirm(5, "active30", "Đang giữ tải 30 người dùng")
+                    login()
+                    // Bước 7
+                    for (index in 0..2) {
+                        val data = ready(index, 7)
+                        val begin = System.currentTimeMillis()
+                        val tick = System.nanoTime()
+                        if (index == 0) view.navigate(routes.first()) else navBar.clickMenu(NavBarPage.MENU_EN[index], 0)
+                        verify(observeWithin(view, tick, 5000) {
+                            view.currentPath() == routes[index] && data.all(view::shown)
+                        }, 7, "trang $index chưa đủ dữ liệu sau 5 giây")
+                        if (begin < time || System.currentTimeMillis() >= time + 600_000) blocked(7, "ngoài mức 30")
+                    }
+                }, {
+                    confirm(5, "export30", "Đã xuất JTL và CSV mức 30")
+                    independently({ requests(30, 5) },
+                        // Bước 6
+                        { usage(30, 6) })
+                })
+            }
+        )
+    }
+
+    @Test
+    @Tag("TCPERF_007")
+    @Tag("PerformanceCase")
+    @Tag("Windows")
+    @Tag("manual")
+    @DisplayName("TCPERF_007 Xác minh kết quả nhận diện ở cổng FaceID hiện trên web trong tối đa 3 giây (P95), tính từ khung hình đầu tiên thấy rõ mặt, đo trên 50 lượt.")
+    fun TCPERF_007() {
+        // Bước 1
+        login()
+        navBar.clickMenu(NavBarPage.FACEID_MENU_EN)
+        actions("FACE_SELECT", 1)
+        val video = config("VIDEO", 1)
+        val selected = config("FACE_SELECTED", 1)
+        val face = FaceVerificationPage()
+        verify(view.waitUntil { view.shown(selected) && face.runningFrame() != null && view.playing(video) },
+            1, "cần luồng trực tiếp và pipeline đang chạy")
+        // Bước 2
+        val recent = config("RECENT_IDS", 2)
+        val ids = mutableListOf<String>()
+        repeat(50) { i ->
+            val before = view.texts(recent)
+            confirm(2, "turn-$i", "Một lượt nhận dạng, cách lượt trước ít nhất 10 giây")
+            verify(view.waitUntil { view.texts(recent) != before }, 2, "không có lượt mới")
+            val added = view.texts(recent) - before.toSet()
+            verify(added.size == 1, 2, "cần đúng một dòng mới")
+            ids += added.single()
+        }
+        // Bước 3
+        actions("ACCESS_LOG", 3)
+        val logIds = config("LOG_IDS", 3)
+        verify(FaceLogPage().waitForRows(5000), 3, "thiếu Access Log")
+        assertPageSettled(view, 3)
+        val actual = view.texts(logIds)
+        verify(actual.size == 50 && actual.sorted() == ids.sorted(), 3, "Access Log không khớp 50 lượt")
+        // Bước 4
+        confirm(4, "pairs", "Đã xuất file 50 cặp thời điểm")
+        val latency = measure("PAIRS", 4) { pairs(actual) }
+        // Bước 5
+        verify(latency <= 3000, 5, "P95 $latency ms vượt 3 giây")
+    }
+}

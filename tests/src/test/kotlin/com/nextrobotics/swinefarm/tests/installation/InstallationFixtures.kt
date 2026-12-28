@@ -10,6 +10,9 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 internal object InstallationFixtures {
+    fun onTime(elapsedNanos: Long?): Boolean =
+        elapsedNanos != null && elapsedNanos in 0..Duration.ofSeconds(10).toNanos()
+
     data class Camera(
         val cpCode: String, val webId: String, val name: String, val zone: String, val ip: String,
         val hardwareDown: Boolean,

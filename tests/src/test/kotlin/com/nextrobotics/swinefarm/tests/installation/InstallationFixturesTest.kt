@@ -11,6 +11,13 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 class InstallationFixturesTest {
+    @Test
+    fun everyTileMustAdvanceWithinTenSeconds() {
+        assertTrue(InstallationFixtures.onTime(10_000_000_000L))
+        assertFalse(InstallationFixtures.onTime(10_000_000_001L))
+        assertFalse(InstallationFixtures.onTime(null))
+    }
+
     @TempDir
     private lateinit var files: Path
 

@@ -189,7 +189,7 @@ abstract class InstallationTest : AppTest() {
         s.menu.clickMenu(NavBarPage.WALL_MENU_EN, 0, TEN_SECONDS)
         val wall = s.browser.onSameTab(::CameraWallPage)
         val firstPositions = mutableMapOf<CameraTile, Double>()
-        val advancing = mutableSetOf<CameraTile>()
+        val advancing = mutableMapOf<CameraTile, Long>()
         val ready = wall.waitUntil(remaining(started)) {
             val tiles = wall.tiles()
             val identities = tiles.map { CameraTile(it.name, it.location) }
@@ -199,13 +199,13 @@ abstract class InstallationTest : AppTest() {
                 val position = sample.playbackPosition ?: continue
                 val tile = CameraTile(sample.name, sample.location)
                 val first = firstPositions.getOrPut(tile) { position }
-                if (position > first) advancing += tile
+                if (position > first) advancing.putIfAbsent(tile, System.nanoTime() - started)
             }
             val stillStreaming = tiles.filter { it.status == CameraWallPage.Status.STREAMING }
                 .map { CameraTile(it.name, it.location) }.toSet()
             s.browser.at(s.origin, CameraWallPage.PATH) && wall.headingVisible() && hasFixture && active.isNotEmpty() &&
                 (expected == null || identities.size == expected.size && identities.toSet() == expected) &&
-                stillStreaming.containsAll(active) && advancing.containsAll(active)
+                stillStreaming.containsAll(active) && active.all { InstallationFixtures.onTime(advancing[it]) }
         }
         assertTrue(ready && remaining(started) > 1) { "Bước $step: Camera Wall thiếu tile đúng danh sách hoặc chưa có video tiến thời gian" }
         return wall

@@ -37,7 +37,7 @@ class InstallationFarmTest : InstallationTest() {
     @Test
     @Tag("TCINS_008")
     @Tag("EdgeCase")
-    @DisplayName("TCINS_008 · Web, camera, AI, loa đèn và video bằng chứng tại máy chủ biên vẫn chạy khi trại mất Internet")
+    @DisplayName("TCINS_008 Xác minh web, xử lý AI và lưu bằng chứng tại máy chủ biên vẫn chạy đủ khi mạng trại không có Internet.")
     fun TCINS_008() {
         val s = session(farm(1), 1)
         val checkpoints = checkpoints("TCINS_008", 1)
@@ -103,7 +103,7 @@ class InstallationFarmTest : InstallationTest() {
     @Test
     @Tag("TCINS_010")
     @Tag("HappyCase")
-    @DisplayName("TCINS_010 · Web mỗi trại đủ camera (TC1 30, TC2 38), đúng Edge, đúng AI service, không có camera của trại kia")
+    @DisplayName("TCINS_010 Xác minh sau cài đặt, web của mỗi trại (URL riêng) có đủ camera của trại theo phạm vi (TC1 30, TC2 38), mỗi camera đúng edge device, gán đúng AI service và không có camera của trại kia.")
     fun TCINS_010() {
         farm(1)
         val tc1 = session(Site.TC1, 1)
@@ -111,7 +111,9 @@ class InstallationFarmTest : InstallationTest() {
         assertDistinctOrigins(tc1, tc2)
         val inventory1 = inventory(Site.TC1, 2)
         val inventory2 = inventory(Site.TC2, 8)
+        // Bước 1–4: tổng số, từng dòng CP, từng tile và API trại 1
         auditFarm(tc1, inventory1, 1, 2, 3, 4, 1, 1)
+        // Bước 5–10: mở trại 2, đăng nhập rồi đối chiếu cùng danh sách CP trại 2
         auditFarm(tc2, inventory2, 7, 8, 9, 10, 5, 6)
         val missing = listOf(WASH_SERVICE, ISOLATION_SERVICE).filter { EnvConfig.optional(it) == null }
         if (missing.isNotEmpty()) blocked(2, "thiếu ${missing.joinToString()}, mới kiểm được số AI service và các tên đã biết của hai trại")
@@ -344,6 +346,12 @@ class InstallationFarmTest : InstallationTest() {
             InstallationFixtures.near(InstallationFixtures.uiTime(information.detectedAt), occurred)) {
             "Bước 8: camera hoặc thời điểm trên trang chi tiết không khớp"
         }
+        assertTrue(detail.waitUntil(TEN_SECONDS) { detail.hasPhoto() || detail.hasClip() },
+            "Bước 8: không có ảnh hoặc video bằng chứng")
+        if (detail.hasPhoto()) {
+            assertTrue(detail.waitUntil(TEN_SECONDS) { detail.photosLoaded() }, "Bước 9: ảnh bằng chứng không tải được")
+        }
+        if (!detail.hasClip()) return
         assertTrue(detail.playAvailable()) { "Bước 9: thiếu nút phát video bằng chứng" }
         detail.play()
         var first: Double? = null

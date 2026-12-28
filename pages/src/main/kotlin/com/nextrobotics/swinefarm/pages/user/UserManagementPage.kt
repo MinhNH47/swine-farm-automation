@@ -142,6 +142,52 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
     /** Nút, icon xóa hoặc khóa tài khoản ở mọi dòng; rỗng khi không có. */
     fun removalControls(): List<String> = RemovalControls.within(rowLocators())
 
+    /** Kiểm email ở ô đầu và bấm trong cùng một lượt DOM, không lưu chỉ số dòng qua lần render. */
+    fun deleteEnabled(email: String): Boolean? = deleteAction(email, false)
+
+    private fun deleteAction(email: String, click: Boolean): Boolean? =
+        rowLocators().evaluateAll("""(rows, args) => {
+            const data = ($READ_ROWS)(rows);
+            const matches = rows.filter((_, i) => data[i].email === args.email);
+            if (matches.length !== 1) return null;
+            const buttons = [...matches[0].querySelectorAll('button')].filter(b =>
+                b.getClientRects().length && getComputedStyle(b).visibility === 'visible' &&
+                b.querySelector('svg[class*="lucide-trash"],svg.lucide-user-minus,svg.lucide-user-x'));
+            if (buttons.length !== 1) return null;
+            const button = buttons[0];
+            if (button.matches(':disabled,[aria-disabled=true]') || getComputedStyle(button).pointerEvents === 'none') return false;
+            if (args.click) button.click();
+            return true;
+        }""", mapOf("email" to email, "click" to click)) as? Boolean
+
+    /** Mẫu bao gồm toàn bộ chữ trong hộp và cả hai nút, do dev cung cấp. */
+    fun deleteConfirmed(email: String, template: String, confirm: String, cancel: String): Boolean {
+        if (email.isBlank() || "{email}" !in template || confirm == cancel) return false
+        if (deleteAction(email, true) != true) return false
+        val dialog = page.locator("[role=dialog]:visible, [role=alertdialog]:visible, dialog[open]:visible")
+        if (!appears(dialog)) return false
+        val accepted = dialog.evaluate("""(box, args) => {
+            const norm = s => s.trim().replace(/\s+/g, ' ');
+            const buttons = [...box.querySelectorAll('button')].filter(b => b.getClientRects().length && !b.disabled);
+            const matches = label => buttons.filter(b => norm(b.innerText) === label);
+            const submit = matches(args.confirm);
+            if (norm(box.innerText) !== norm(args.expected) || submit.length !== 1) {
+                const back = matches(args.cancel);
+                if (back.length === 1) back[0].click();
+                return false;
+            }
+            submit[0].click();
+            return true;
+        }""", mapOf("expected" to template.replace("{email}", email), "confirm" to confirm, "cancel" to cancel)) == true
+        if (!accepted && dialog.isVisible) page.keyboard().press("Escape")
+        return accepted && waitUntil { !dialog.isVisible }
+    }
+
+    fun loginEntries(email: String, label: String): List<String> =
+        page.locator("tbody tr:visible").allInnerTexts().filter { text ->
+            label in text && text.split(Regex("""\s+""")).contains(email)
+        }
+
     fun contentText(): String = content().innerText()
 
     // ── Locator ───────────────────────────────────────────────────────────────

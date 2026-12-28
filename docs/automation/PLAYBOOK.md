@@ -368,3 +368,27 @@ Chỉ dùng cặp riêng đã xác nhận. Đối chiếu mọi định danh v�
 ### PB-196 · Đăng nhập lần đầu
 
 Thiếu sidebar chưa đủ để kết luận web yêu cầu đổi mật khẩu. Kiểm tiêu đề và ô mật khẩu, loại màn trắng và trang lỗi.
+
+### PB-197 · Cắm dây và Online
+
+t2 là lúc cắm dây. Camera có thể ghi lại trước lần API báo Online. Kiểm khoảng mất ghi và hạn có lại bản ghi bằng hai mốc riêng.
+
+### PB-198 · Sai số giờ rút dây
+
+Khi nhãn chỉ hiện phút và đồng hồ người thao tác có thể nhanh, trừ cả hai sai số ở đầu khoảng trước khi mất ghi.
+
+### PB-199 · Không có mẫu API
+
+Không đồng nhất mất phản hồi với camera Offline. Lấy thêm mẫu kiểm chứng khi cần và giữ nguyên hạn kết nối ban đầu.
+
+### PB-200 · Phân biệt xác thực và luồng
+
+Giữ mật khẩu đúng khi làm sai URL. Kiểm riêng kết quả xác thực, lỗi luồng và thuộc tính disabled, không bấm thử nút tạo.
+
+### PB-201 · Nhãn Unknown
+
+So chữ ở nhận dạng gần đây, thêm nền và viền ở Access Log. Giữ chuẩn màu riêng cho Approved và Denied.
+
+### PB-202 · Thử lại khi đếm
+
+Chỉ so số đếm sau khi các kiểm tra độc lập đã qua. Dùng mã lô riêng, ghi số lần và lấy lại ba tổng trước từng lượt. Không bắt lỗi giao diện hoặc API để chạy lại.

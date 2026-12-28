@@ -213,7 +213,15 @@ class ResponseTimeTest : PerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_007 Xác minh kết quả nhận diện ở cổng FaceID hiện trên web trong tối đa 3 giây (P95), tính từ khung hình đầu tiên thấy rõ mặt, đo trên 50 lượt.")
     fun TCPERF_007() {
-        requireLimits("turn", "pairs")
+        val standalone = when (EnvConfig.optional("SF_TCPERF_STANDALONE")) {
+            null, "false" -> false
+            "true" -> true
+            else -> blocked(1, "SF_TCPERF_STANDALONE cần true hoặc false")
+        }
+        if (standalone) {
+            if (EnvConfig.optional("SF_TCPERF_TCACC_001") != null) blocked(1, "đã có file TCACC_001, bỏ chế độ chạy riêng")
+            requireLimits("turn", "pairs")
+        }
         // Bước 1
         login()
         navBar.clickMenu(NavBarPage.FACEID_MENU_EN)
@@ -221,6 +229,29 @@ class ResponseTimeTest : PerformanceSupport() {
         verify(panel.select() && panel.face.waitForLiveVideo(10000) && panel.face.runningFrame() != null,
             1, "cần luồng trực tiếp và pipeline đang chạy")
         // Bước 2
+        val ids = if (standalone) manualTurns() else measure("TCACC_001", 2) { exportedTurns() }
+        // Bước 3
+        FaceAccessPage().openTab(FaceAccessPage.Tab.LOG)
+        val logIds = config("LOG_IDS", 3)
+        val table = FaceLogPage()
+        verify(table.waitForRows(5000), 3, "thiếu Access Log")
+        val actual = mutableListOf<String>()
+        while (true) {
+            assertPageSettled(view, 3)
+            actual += view.texts(logIds)
+            if (!table.nextPageEnabled()) break
+            verify(table.openNextPage(), 3, "không mở được trang Access Log tiếp theo")
+        }
+        verifyAccessLog(ids, actual)
+        // Bước 4
+        if (standalone) confirm(4, "pairs", "Đã xuất file 50 cặp thời điểm")
+        val latency = measure("PAIRS", 4) { pairs(ids, standalone) }
+        // Bước 5
+        log.info("TCPERF_007 P95 của 50 lượt: {} ms", latency)
+        verify(latency <= 3000, 5, "P95 $latency ms vượt 3 giây")
+    }
+
+    private fun manualTurns(): List<String> {
         val recent = config("RECENT_IDS", 2)
         val ids = mutableListOf<String>()
         repeat(50) { i ->
@@ -231,17 +262,6 @@ class ResponseTimeTest : PerformanceSupport() {
             verify(added.size == 1, 2, "cần đúng một dòng mới")
             ids += added.single()
         }
-        // Bước 3
-        FaceAccessPage().openTab(FaceAccessPage.Tab.LOG)
-        val logIds = config("LOG_IDS", 3)
-        verify(FaceLogPage().waitForRows(5000), 3, "thiếu Access Log")
-        assertPageSettled(view, 3)
-        val actual = view.texts(logIds)
-        verify(actual.size == 50 && actual.sorted() == ids.sorted(), 3, "Access Log không khớp 50 lượt")
-        // Bước 4
-        confirm(4, "pairs", "Đã xuất file 50 cặp thời điểm")
-        val latency = measure("PAIRS", 4) { pairs(actual) }
-        // Bước 5
-        verify(latency <= 3000, 5, "P95 $latency ms vượt 3 giây")
+        return ids
     }
 }

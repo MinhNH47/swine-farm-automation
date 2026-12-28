@@ -53,10 +53,11 @@ class EnduranceTest : EdgePerformanceSupport() {
         return Baseline(System.currentTimeMillis(), uptime, counts)
     }
 
-    private fun baseline(hours: Int, begin: () -> Instant): Baseline {
+    private fun baseline(hours: Int, farm: Farm? = null, begin: () -> Instant): Baseline {
         val run = config("RUN", 1)
         if (!run.matches(Regex("[a-zA-Z0-9_-]{1,48}"))) blocked(1, "SF_TCPERF_RUN không hợp lệ")
-        val file = Path.of("reports", "performance", "$testId-$run.properties")
+        val scope = if (farm == null) testId else "$testId-$farm"
+        val file = Path.of("reports", "performance", "$scope-$run.properties")
         val props = Properties()
         when (config("PHASE", 1)) {
             "start" -> {
@@ -177,9 +178,12 @@ class EnduranceTest : EdgePerformanceSupport() {
     @Tag("manual")
     @DisplayName("TCPERF_006 Xác minh hệ thống chạy 72 giờ liên tục ở tải thiết kế: P95 của CPU, GPU và RAM tối đa 60%, 30 người dùng xem đồng thời trong 30 phút (2 phiên Camera Wall, 28 phiên xem 1 camera) không bị ngắt, dịch vụ gặp lỗi thì tự chạy lại.")
     fun TCPERF_006() {
+        val site = config("FARM", 1)
+        val farm = Farm.entries.find { it.name == site } ?: blocked(1, "SF_TCPERF_FARM cần TC1 hoặc TC2")
+        log.info("TCPERF_006 Actual result trại {}, giai đoạn {}", farm, config("PHASE", 1))
         requireLimits("pipelines")
         // Bước 1
-        val first = baseline(72) {
+        val first = baseline(72, farm) {
             val started = confirm(1, "pipelines", "Bật mọi pipeline đã gán, giữ nguyên cho tới khi kết thúc")
             checkLabels(1, "ALL_RUNNING")
             started
@@ -197,17 +201,28 @@ class EnduranceTest : EdgePerformanceSupport() {
             // Bước 4
             measure("HISTORY72", 4) { resources(null, first.start, 4320, 60000) }
         }, {
+            confirm(4, "report72", "Báo cáo $farm gửi hai bên có đủ P95 CPU, GPU, RAM và kết quả 30 phiên xem")
+        }, {
             // Bước 5
             login()
             val end = services(5)
             verify(end.keys == first.restarts.keys, 5, "khác danh sách dịch vụ")
-            checkLabels(5, "PPE_RUNNING")
+            checkLabels(5, "PPE_RUNNING", farm.ppeCount)
+        }, {
+            // Bước 6
+            val expected = measure("UNIFORMS", 6) { uniforms(farm) }
+            verifyUniforms(expected, readUniforms())
         })
     }
 
-    private fun checkLabels(step: Int, key: String) {
+    private fun readUniforms(): List<Uniform> = blocked(6, "chờ gộp TCPPE")
+
+    private fun checkLabels(step: Int, key: String, count: Int? = null) {
         view.navigate(routes[4])
         val labels = config(key, step).split("&&")
+        if (count != null && (labels.size != count || labels.distinct().size != count)) {
+            blocked(step, "SF_TCPERF_$key cần $count selector khác nhau")
+        }
         verify(view.waitUntil { labels.all { view.texts(it) == listOf("Running") } }, step, "pipeline chưa Running")
     }
 }

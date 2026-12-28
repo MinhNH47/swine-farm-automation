@@ -123,13 +123,51 @@ internal class Measurement(val run: String, val step: Int, val lines: List<Strin
         const val HOLD_MS = 600000L
     }
 
-    fun pairs(ids: List<String>): Long {
+    fun uniforms(farm: Farm): List<Uniform> {
+        val assignments = rows("farm", "camera", "area", "uniform").map {
+            require(it["farm"] == farm.name)
+            Uniform(it.getValue("camera").trim(), it.getValue("area").trim(), it.getValue("uniform").trim())
+        }
+        require(assignments.size == farm.ppeCount && assignments.map { it.camera }.distinct().size == farm.ppeCount)
+        require(assignments.all { it.camera.isNotBlank() && it.area.isNotBlank() && it.outfit.isNotBlank() })
+        return assignments
+    }
+
+    fun exportedTurns(): List<String> {
+        val records = rows("id", "recentRows")
+        val ids = records.map { it.getValue("id") }
+        assertTrue(distinctTurns(ids), "Bước $step: cần 50 mã lượt khác nhau của TCACC_001")
+        for (record in records) {
+            assertTrue(record.getValue("recentRows").toInt() == 1, "Bước $step: mỗi lượt phải thêm đúng một dòng gần đây")
+        }
+        return ids
+    }
+
+    fun pairs(ids: List<String>, standalone: Boolean = true): Long {
         val records = rows("id", "frame", "shown")
         val keys = records.map { it.getValue("id") }
-        assertTrue(keys.size == 50 && keys.toSet().size == 50 && keys.none(String::isBlank) &&
+        assertTrue(distinctTurns(keys) &&
             keys.sorted() == ids.sorted(), "Bước $step: 50 cặp phải khớp từng lượt Access Log")
         val frames = records.map { it.getValue("frame").toLong() }
-        require(frames.sorted().zipWithNext().all { (a, b) -> b - a >= 10_000 })
+        if (standalone) require(frames.sorted().zipWithNext().all { (a, b) -> b - a >= 10_000 })
         return p95(records.mapIndexed { i, r -> (r.getValue("shown").toLong() - frames[i]).also { require(it >= 0) } })
     }
+}
+
+internal enum class Farm(val ppeCount: Int) { TC1(20), TC2(28) }
+
+internal data class Uniform(val camera: String, val area: String, val outfit: String)
+
+internal fun verifyUniforms(expected: List<Uniform>, observed: List<Uniform>) {
+    assertTrue(observed.size == expected.size && observed.toSet() == expected.toSet(),
+        "Bước 6: danh sách camera, khu vực hoặc bộ đồng phục khác danh sách CP")
+}
+
+private fun distinctTurns(ids: List<String>) =
+    ids.size == 50 && ids.none(String::isBlank) && ids.toSet().size == 50
+
+internal fun verifyAccessLog(ids: List<String>, actual: List<String>) {
+    val counts = actual.groupingBy { it }.eachCount()
+    assertTrue(distinctTurns(ids) && ids.all { counts[it] == 1 },
+        "Bước 3: mỗi lượt trong 50 lượt đo phải có đúng một dòng Access Log")
 }

@@ -108,4 +108,53 @@ class MeasurementsTest {
         assertThrows(AssertionError::class.java) { data(header, records).resources(10, 0) }
         assertThrows(IllegalArgumentException::class.java) { data(header, records).resources(20, 0) }
     }
+
+    @Test
+    fun farmUniforms() {
+        for ((farm, size) in listOf(Farm.TC1 to 20, Farm.TC2 to 28)) {
+            val rows = List(size) { "$farm,$it,area-$it,set-$it" }
+            fun read(input: List<String>) = data("farm,camera,area,uniform", input).uniforms(farm)
+            val expected = read(rows)
+            val actual = List(size) { Uniform(it.toString(), "area-$it", "set-$it") }
+            verifyUniforms(expected, actual.reversed())
+            val rest = actual.drop(1)
+            for (invalid in listOf(rest, actual + Uniform("extra", "a", "b"), rest + rest.first(),
+                rest + actual.first().copy(outfit = "wrong"), rest + actual.first().copy(area = "wrong"))) {
+                assertThrows(AssertionError::class.java) { verifyUniforms(expected, invalid) }
+            }
+            for (invalid in listOf(rows.drop(1), rows + "$farm,extra,a,b", rows.drop(1) + "$farm,1,a,b",
+                rows.drop(1) + "unknown,0,a,b")) {
+                assertThrows(IllegalArgumentException::class.java) { read(invalid) }
+            }
+        }
+    }
+
+    @Test
+    fun exportedTurnsAndAccessLog() {
+        val ids = List(50) { it.toString() }
+        fun export(rows: List<String>) = data("id,recentRows", rows).exportedTurns()
+        val records = ids.map { "$it,1" }
+        val turns = export(records)
+        assertEquals(ids, turns)
+        verifyAccessLog(turns, listOf("unrelated") + ids.reversed() + "other")
+        for (invalid in listOf(records.drop(1), records + "extra,1", records.drop(1) + records.last(),
+            records.drop(1) + "0,2", records.drop(1) + "0,0")) {
+            assertThrows(AssertionError::class.java) { export(invalid) }
+        }
+        assertThrows(AssertionError::class.java) { verifyAccessLog(ids, ids.drop(1) + "other") }
+        assertThrows(AssertionError::class.java) { verifyAccessLog(ids, ids + ids.last()) }
+        assertThrows(AssertionError::class.java) { verifyAccessLog(ids.drop(1) + ids.last(), ids) }
+    }
+
+    @Test
+    fun importedTimingUsesRank48WithoutManualSpacing() {
+        val ids = List(50) { it.toString() }
+        val records = ids.map { "$it,$it," + (it.toInt() * 2 + 2953) }
+        val sample = data("id,frame,shown", records.reversed())
+        assertEquals(3000L, sample.pairs(ids, standalone = false))
+        assertThrows(IllegalArgumentException::class.java) { sample.pairs(ids, standalone = true) }
+        assertThrows(AssertionError::class.java) {
+            data("id,frame,shown", records.drop(1) + records.last()).pairs(ids, standalone = false)
+        }
+    }
 }

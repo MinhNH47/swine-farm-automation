@@ -1,6 +1,6 @@
 # TCPERF — Hiệu năng và độ ổn định
 
-28/12/2026 · Đọc Testcases lúc 12 giờ 00 (GMT+7), A560:I568. Chín mã và nội dung C–I khớp [bản 21 giờ 38 ngày 25/12](tc/TCPERF.md). Nhánh `sua/tcperf-tc2138` từ `fcbfce1a`. Commit `0d56d210`, `62667a70`, `d8ff77a3`. Chờ review độc lập.
+28/12/2026 · Đọc Testcases lúc 12 giờ 00 (GMT+7), A560:I568. Bản đầu đối chiếu với [bản 21 giờ 38 ngày 25/12](tc/TCPERF.md). Nhánh `sua/tcperf-tc2138` từ `fcbfce1a`. Commit `0d56d210`, `62667a70`, `d8ff77a3`. Lượt bổ sung `f0705883` đối chiếu lại A562:I562 và A565:I565 với dòng “+” trong `doi_tc/doi_tc_281226.md` ngày 28/12/2026. Hai dòng này thay cho bản 25/12.
 
 ## Testcase
 
@@ -10,10 +10,10 @@ Mỗi hàm có tên đúng bằng TC_ID ở cột đầu. Tất cả đã viết
 |---|---:|---|---|
 | TCPERF_001 | 560 | ResponseTimeTest.kt | Chờ selector khối dữ liệu và lỗi. Đo 12 × 5 lần theo thứ tự route, lấy cực đại của cả hai mốc. |
 | TCPERF_002 | 561 | ResponseTimeTest.kt | Ba trang cần camera, vùng và nút. Bước 6 có API, UI Blocked chờ gộp TCPPE. |
-| TCPERF_003 | 562 | ResponseTimeTest.kt | manual. Chờ JTL, CSV và người chạy tải. Cần mở ba trang trong lúc giữ tải 30. |
+| TCPERF_003 | 562 | ResponseTimeTest.kt | Hash mới `3980509a`. Manual. Chờ JTL, CSV và người chạy tải. Cần mở ba trang trong lúc giữ tải 30. |
 | TCPERF_004 | 563 | EnduranceTest.kt | manual. Chờ máy Edge, file 96 giờ, giới hạn nhiệt và xung, kiểm vật lý và bật nguội. |
 | TCPERF_005 | 564 | RecoveryTest.kt | manual. Chờ danh sách đầy đủ theo dịch vụ, dev khởi động lại và SF_EDGE_RESTART_SECONDS. |
-| TCPERF_006 | 565 | EnduranceTest.kt | manual. Chờ nhãn từng pipeline, lịch sử 72 giờ và 30 phiên mô phỏng. |
+| TCPERF_006 | 565 | EnduranceTest.kt | Hash mới `c78a614e`. Manual. Chờ nhãn từng pipeline, lịch sử 72 giờ và 30 phiên mô phỏng. |
 | TCPERF_007 | 566 | ResponseTimeTest.kt | manual. Chờ 50 lượt, ID duy nhất trên hai danh sách và file cặp thời điểm. |
 | TCPERF_008 | 567 | RecoveryTest.kt | manual. Cần môi trường riêng, dev sao lưu và khôi phục, event có bằng chứng, vùng và bảng quyền. |
 | TCPERF_009 | 568 | ListLatencyTest.kt | Chờ dữ liệu 180 ngày, định dạng ngày, điều hướng và số dòng trang cuối từng bảng. |
@@ -44,14 +44,14 @@ Dùng cấu hình đăng nhập sẵn có, Chrome trên LAN, EN, 1440×900. Khô
 
 | Khóa đường dẫn | Cột ngoài run và cách lấy |
 |---|---|
-| JTL_10, JTL_20, JTL_30 | timeStamp,allThreads,elapsed,success,responseCode. Xuất từng request trong 600 giây giữ tải, bỏ ramp-up. Cần mẫu mỗi giây. START_10, START_20, START_30 là đầu từng khoảng. HTTP 429 tính lỗi. |
+| JTL_10, JTL_20, JTL_30 | timeStamp,allThreads,elapsed,success,responseCode,disconnects. Mỗi dòng ghi số lần ngắt phiên do công cụ đo xác nhận. Xuất từng request trong 600 giây giữ tải, bỏ ramp-up. START_10, START_20, START_30 là đầu từng khoảng. Mẫu đầu và cuối cách biên tối đa 5 giây, khoảng cách giữa hai mẫu tối đa 30 giây. HTTP 429 và success=false tính vào Error %. |
 | CSV_10, CSV_20, CSV_30 | time,level,cpu,gpu,ram. Một dòng mỗi giây cùng khoảng JTL, tài nguyên tính %. |
 | THERMAL | time,cpu,gpu,ram,disk,web,cpuTemp,gpuTemp,ssdTemp,cpuMHz,gpuMHz. 5.760 dòng theo phút. LIMITS gồm nhiệt CPU,GPU,SSD và xung tối thiểu CPU,GPU sau mức giảm cho phép, cách nhau bằng dấu phẩy. |
 | SYSTEM | time,bsod,panic,reboot,ecc,ram,disk,lan,com. Số lỗi từng loại theo phút, xuất từ log hệ thống, ghi 0 cả phút không lỗi. |
 | PING | time,sent,received. Tổng gói gửi và nhận mỗi phút. |
 | JMETER96 | time,users,samples,errors. Tổng hợp mỗi phút, 30 người trong 1.440 phút đầu, 5 người trong 4.320 phút sau. |
 | HISTORY72 | time,cpu,gpu,ram,web,manual,unrecovered. 4.320 dòng theo phút, hai cột cuối đếm lần can thiệp và lỗi không tự phục hồi. |
-| SIMULATION | id,mode,start,end,firstMs,disconnects,freezes. Mỗi phiên một dòng, hai wall và 28 single, giao thời gian đủ 30 phút. |
+| SIMULATION | id,mode,start,end,firstMs,disconnects. firstMs tính từ đầu phiên đến khi có hình, giá trị âm biểu thị không có hình. Bỏ qua cột freezes nếu có. Mỗi phiên một dòng, hai wall và 28 single, giao thời gian đủ 30 phút. |
 | PAIRS | id,frame,shown. ID khớp bảng, 50 cặp. P95 là phần tử 48 sau khi sắp chênh lệch tăng dần. |
 
 ## Lệnh chạy
@@ -82,11 +82,14 @@ bash $G/gradle1.sh $WT :tests:secretScan
 ## Muốn reviewer soi kỹ
 
 1. 002 dùng cùng mốc từ lúc bấm cho API và giao diện. Kiểm lại định nghĩa selector khung xanh và thứ tự teardown khi lỗi giữa lúc bật. Bước 6 chờ TCPPE.
-2. 003, 004, 006, 007 cần dev xác nhận định dạng xuất. Đặc biệt JTL mức 10 có đủ request mỗi giây không, log và ping có xuất đầy đủ cả phút không lỗi không. Kiểm đồng hồ giữa máy đo và Edge. Cần xác nhận ID liên kết hai danh sách và file cặp, tránh dùng tên người.
+2. 003, 004, 006, 007 cần dev xác nhận định dạng xuất. Cần xác nhận JTL xuất được disconnects cho từng mẫu, log và ping có xuất đầy đủ cả phút không lỗi không. Kiểm đồng hồ giữa máy đo và Edge. Cần xác nhận ID liên kết hai danh sách và file cặp, tránh dùng tên người.
 3. 005 kiểm đủ danh sách dịch vụ và camera đã gán, cả trạng thái sau khi khởi động. Cần xác nhận selector nhãn trên trang khi có nhiều camera và mã lọc service.
 4. 008 phần kiểm vùng, quyền và trang con dựa vào người xác nhận. 009 cần bảo đảm khi lọc và đổi sort dữ liệu thực sự thay đổi, các selector READY không bắt nhầm trang cũ.
 5. Giữ TC hiện tại trong khi Q15, Q49, Q51, Q64 chờ chốt. Không thay đổi sheet. Đề xuất dev gửi một bộ file mẫu đã bỏ dữ liệu nhạy cảm để kiểm trước khi xếp lịch.
 
 ## Đã xử lý review
 
-Chưa có kết luận review.
+- R4 và TCPERF_003 bước 1, 3, 5 tại f0705883. Giữ CSV có ngoặc kép. Ghi Error % và P95 phản hồi vào log Actual result theo mức tải. Request lỗi hoặc P95 trên 2000 ms không làm Fail. Có bằng chứng ngắt phiên thì Fail kể cả khi dòng khác hỏng. Thiếu cột disconnects hoặc giá trị không xác định thì Blocked nếu chưa thấy ngắt phiên. Giữ giới hạn tài nguyên 60% và mở trang 5 giây.
+- TCPERF_006 bước 3 kiểm 30 phiên đều có hình và không ngắt trong 30 phút đồng thời. Đã bỏ giới hạn 10 giây và kiểm đứng hình.
+- Kiểm offline ngày 28/12 bằng `gradlew.bat :tests:test --tests "*MeasurementsTest" --tests "*RestartEvidenceTest" :tests:secretScan`. Đạt 10/10 và quét bí mật đạt. Chưa chạy tải hoặc đo 72 giờ.
+- Bổ sung 28/12 cho TCPERF_003, TCPERF_006 và R4 tại `f0705883` được review Đạt ở `36b8ebf1` trên `review/tcperf-281226`. Chạy lại 10/10 bài offline đạt trên `b4f1cf55`, quét bí mật đạt. Chờ review lại toàn module.

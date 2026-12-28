@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-28/12/2026 · TCPERF_001–009 đã viết trên `sua/tcperf-tc2138` (`0d56d210`, `62667a70`, `d8ff77a3`). Chờ review, chưa gộp, chưa chạy web. Cần file đo và cấu hình từ dev. TCPERF_002 bước 6 chờ gộp TCPPE để kiểm giao diện. [Bàn giao](handoff/TCPERF_TC2138.md).
+28/12/2026 · TCPERF_001–009 đã viết trên `sua/tcperf-tc2138` (`0d56d210`, `62667a70`, `d8ff77a3`). Bổ sung 28/12 cho TCPERF_003, TCPERF_006 và R4 tại `f0705883` được review Đạt ở `36b8ebf1` trên `review/tcperf-281226`. Chạy lại 10/10 bài offline đạt trên `b4f1cf55`, quét bí mật đạt. Chờ review lại toàn module. Chưa gộp, chưa chạy web. Cần file đo và cấu hình từ dev. TCPERF_002 bước 6 chờ gộp TCPPE để kiểm giao diện. [Bàn giao](handoff/TCPERF_TC2138.md).
 
 27/12/2026 19:45 · Tạm dừng đợt cập nhật theo Testcases 21:38. Đã gộp 12/22 module vào `integration/automation`: TCLOG, TCUXUI, TCLANG, TCNAV, TCDASH (còn 040 chờ TCVEH), TCEVT, TCUSER, TCROLE, TCEDG, TCCAM, TCCPB, TCFACE. Đã có code, chưa review Đạt nên chưa gộp: `sua/tcfmon-tc2138` `cb4f2eb1` (chờ review lượt 2), `sua/tcfpz-tc2138` `786ec6e7` (chờ review lượt 1), `fix/tcveh-tc25` `b3af3a0a` (đã commit phần sửa lượt 2, chưa kiểm đủ và chưa cập nhật bàn giao), `sua/tcwall-tc2138` `93cb5fb6` (chưa sửa theo review lượt 1). Chưa mở: TCPIG, TCPPE, TCINS, TCCOMPAT, TCSEC, TCPERF. Chưa chạy web.
 

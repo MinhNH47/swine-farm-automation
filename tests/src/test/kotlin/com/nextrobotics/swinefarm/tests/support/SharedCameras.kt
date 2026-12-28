@@ -10,6 +10,17 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
  * Module thêm khóa camera mới thì thêm khóa vào đây.
  */
 internal object SharedCameras {
+    /** Một lượt trên trại đang cấu hình. Hai cặp phải độc lập để chạy nghiệm thu lần 2. */
+    fun acceptanceKeys(prefix: String): Pair<String, String> {
+        val round = EnvConfig.optional("SF_ACCEPTANCE_PAIR")
+        if (round !in listOf("1", "2")) blockedAt(1, "cần SF_ACCEPTANCE_PAIR=1 hoặc 2")
+        val keys = listOf("IP", "ANALOG", "SECOND_IP", "SECOND_ANALOG").map { "${prefix}_${it}_CAMERA_ID" }
+        val ids = keys.map { key -> EnvConfig.optional(key) ?: blockedAt(1, "thiếu $key") }
+        if (ids.distinct().size != 4) blockedAt(1, "cần bốn camera khác nhau trong $prefix")
+        val index = if (round == "1") 0 else 2
+        return keys[index] to keys[index + 1]
+    }
+
     /** Khóa chứa một mã camera. */
     private val ID_KEYS = listOf(
         "SF_CAMERA_ID", "SF_TEST_CAMERA_ID",
@@ -25,6 +36,8 @@ internal object SharedCameras {
         "SF_TCFACE_CAMERA_ID", "SF_TCFACE_NO_ZONE_CAMERA_ID", "SF_TCFACE_CAPTURE_CAMERA_ID", "SF_TCFPZ_CAMERA_B", "SF_TCFMON_CAMERA_ID",
         "SF_TCROLE_CAMERA_ID", "SF_TCROLE_DELETE_CAMERA_ID", "SF_TCROLE_FACE_CAMERA_ID", "SF_TCPIG_CAMERA", "SF_TCPIG_CAMERA2", "SF_TCPIG_FILTER_CAMERA",
         "SF_TCCOMPAT_CAMERA_ID", "SF_TCPPE_CAMERA_ID", "SF_TCPPE_SECOND_CAMERA_ID",
+        "SF_CPB_SECOND_IP_CAMERA_ID", "SF_CPB_SECOND_ANALOG_CAMERA_ID",
+        "SF_DASH_OUTAGE_SECOND_IP_CAMERA_ID", "SF_DASH_OUTAGE_SECOND_ANALOG_CAMERA_ID",
         "SF_DASH_OUTAGE_IP_CAMERA_ID", "SF_DASH_OUTAGE_ANALOG_CAMERA_ID",
         "SF_EDGE_PPE_CAMERA_ID",
     )

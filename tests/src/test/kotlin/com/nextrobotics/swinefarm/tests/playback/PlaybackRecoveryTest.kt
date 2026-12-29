@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 import com.nextrobotics.swinefarm.pages.camera.CameraPlaybackPage
 import com.nextrobotics.swinefarm.pages.common.InstallationPage
+import com.nextrobotics.swinefarm.tests.support.NETWORK_RECOVERY_LIMIT
 import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
 import com.nextrobotics.swinefarm.tests.support.settled
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +34,6 @@ class PlaybackRecoveryTest : PlaybackOperatorSupport() {
     @DisplayName("TCCPB_014 Xác minh camera mất kết nối rồi có lại, hoặc máy Edge khởi động lại, thì hệ thống tự ghi hình tiếp mà không cần thao tác tay; khoảng không ghi được hiện là không có bản ghi trên Dòng thời gian.")
     fun TCCPB_014() {
         requireTime(LocalTime.of(1, 30), end = LocalTime.of(22, 0))
-        val reconnect = cameraReconnectLimit(1)
         val restart = restartLimit()
         val operator = operator(1)
         val camera = ownCamera("SF_CPB_RECOVERY_CAMERA_ID", 1)
@@ -42,13 +42,16 @@ class PlaybackRecoveryTest : PlaybackOperatorSupport() {
         login()
         openPlayback()
         independently(
-            { checkCableOutage(camera, operator, reconnect) },
-            { checkEdgeRestart(camera, operator, restart, reconnect) },
+            { checkCableOutage(camera, operator) },
+            { checkEdgeRestart(camera, operator, restart, cameraReconnectLimit(6)) },
         )
     }
 
-    private fun checkCableOutage(camera: CameraFixture, operator: OperatorWatch, reconnect: Duration) {
-        val times = CableOutage(operator, CameraStatusWatch { statusOf(camera, 1) }, reconnect).measure(camera.id)
+    private fun checkCableOutage(camera: CameraFixture, operator: OperatorWatch) {
+        val wall = watchWall(listOf(camera.name to camera.zone), 1)
+        val times = CableOutage(operator, CameraStatusWatch { statusOf(camera, 1) }, NETWORK_RECOVERY_LIMIT)
+            .measure(camera.id, wall::observe)
+        wall.verify(1, times.plugTime)
         val t1 = times.unplugged
         val t2 = times.plugged
         log.info("{} bước 1: t1 {}, t2 {}, Online {}", testId, clock(t1), clock(t2), clock(times.back))

@@ -103,7 +103,7 @@ class DashboardOverviewTest : DashboardTestSupport() {
     @Tag("HappyCase")
     @DisplayName("TCDASH_003 Xác minh ở chế độ VI, mọi chữ của Dashboard hiện đúng chữ tiếng Việt đã chốt (bộ lọc, 8 ô hàng 1, 6 biểu đồ, khối Live, Bảng Sự kiện High), nhãn mức là \"Nghiêm trọng\", \"Cao\", \"Trung bình\" và số liệu giữ nguyên như ở chế độ EN, riêng 2 box thời gian dùng dấu thập phân \",\".")
     fun TCDASH_003() {
-        mqtt(6)
+        mqtt(6, isolated = true)
         openWeekDashboard()
         val critical = event("chu seed VI 1")
         val high = event("chu seed VI 2", HIGH)

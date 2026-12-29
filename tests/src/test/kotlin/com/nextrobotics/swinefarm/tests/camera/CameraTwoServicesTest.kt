@@ -44,12 +44,15 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         qaOrigin()
         if (!EnvConfig.boolean(CONFIRMED, false)) blocked(1, "cần $CONFIRMED=true: được điều khiển 3 camera và có video 10 phút với heo qua vùng đếm, người qua vùng PPE")
         openManagement()
-        independently(::checkTwoServices, ::checkOtherCamera, ::finishWithBlockers)
+        var restoreZone: (() -> Unit)? = null
+        independently({ restoreZone = checkTwoServices() }, {
+            checkOtherCamera { (restoreZone ?: blocked(5, "chưa hoàn tất chỉnh vùng PPE ở bước 2"))() }
+        }, ::finishWithBlockers)
     }
 
     // ── Bước 1, 2 ─────────────────────────────────────────────────────────────
 
-    private fun checkTwoServices() {
+    private fun checkTwoServices(): () -> Unit {
         val timeField = EnvConfig.optional(PPE_LOG_TIME) ?: blocked(1, "cần dev cung cấp $PPE_LOG_TIME để đọc nhật ký PPE")
         val camera = fixture(TWO_SERVICES, 1, PPE, PIG_COUNTING)
         val countingZone = countingZone(openPig(camera, 1), 1)
@@ -75,8 +78,9 @@ class CameraTwoServicesTest : CameraFlowSupport() {
             },
         )
         endSession(pig, camera, batch, 2)
-        movePpeCorner(camera, ppeZone)
+        val restore = movePpeCorner(camera, ppeZone)
         assertTrue(countingZone.matches(countingZone(openPig(camera, 2), 2), TOLERANCE), "Bước 2: vùng đếm heo giữ nguyên sau khi sửa vùng PPE")
+        return restore
     }
 
     private fun openPig(camera: Fixture, step: Int): PigCountingPage {
@@ -176,38 +180,40 @@ class CameraTwoServicesTest : CameraFlowSupport() {
      * Kéo đỉnh trái nhất của vùng PPE sang phải rồi lưu, cuối ca kéo về chỗ cũ. [before] đọc ở bước 1; đọc lại mà khác thì không sửa,
      * vì không biết chắc vùng cũ thì bước trả lại có thể ghi vùng sai lên camera thật.
      */
-    private fun movePpeCorner(camera: Fixture, before: DrawnZone) {
+    private fun movePpeCorner(camera: Fixture, before: DrawnZone): () -> Unit {
         if (!readZone(openPpeZone(camera, 2), 2).matches(before, TOLERANCE)) blocked(2, "hai lần đọc vùng PPE của $TWO_SERVICES ra khác nhau, không sửa vùng")
         val corner = before.corners.minBy(Point::x)
         val after = before.withCorner(corner, Point(corner.x + CORNER_SHIFT / before.frame.w, corner.y))
         log.info("Vùng PPE ban đầu của {}, theo tỉ lệ khung vẽ: {}", TWO_SERVICES, before.corners)
-        fun saved(): String = readZone(openPpeZone(camera, 2), 2).let { zone ->
+        fun saved(step: Int): String = readZone(openPpeZone(camera, step), step).let { zone ->
             when {
                 zone.matches(before, TOLERANCE) -> OLD_ZONE
                 zone.matches(after, TOLERANCE) -> MOVED_ZONE
                 else -> "vùng lạ"
             }
         }
-        onTeardown("vùng PPE của $TWO_SERVICES") {
+        fun restore() {
             // Ảnh có thể tới chậm ở bất kỳ lần mở hộp nào. Mỗi lần làm lại đều đọc vùng đang lưu trước khi kéo.
             retryRestore(RESTORE_TIMES, log) {
-                putBack(management, PPE_ZONE, OLD_ZONE, OPEN_LIMIT, 2, ::saved) { redraw(camera, after, before, OLD_ZONE) }
+                putBack(management, PPE_ZONE, OLD_ZONE, OPEN_LIMIT, 5, { saved(5) }) { redraw(camera, after, before, OLD_ZONE, 5) }
             }
         }
-        redraw(camera, before, after, MOVED_ZONE)
-        assertEquals(MOVED_ZONE, saved(), "Bước 2: vùng PPE mới đã lưu")
+        onTeardown("vùng PPE của $TWO_SERVICES", ::restore)
+        redraw(camera, before, after, MOVED_ZONE, 2)
+        assertEquals(MOVED_ZONE, saved(2), "Bước 2: vùng PPE mới đã lưu")
+        return ::restore
     }
 
     /**
      * Kéo một đỉnh để vùng [from] thành [to], là [state], rồi lưu. Hộp phải đang có đúng [from] và ngay trước khi lưu có đúng [to];
      * lệch thì dừng, chưa ghi gì lên camera.
      */
-    private fun redraw(camera: Fixture, from: DrawnZone, to: DrawnZone, state: String) {
-        val editor = openPpeZone(camera, 2)
-        val current = readZone(editor, 2)
-        assertTrue(current.matches(from, TOLERANCE), "Bước 2: vùng PPE trong hộp khác vùng đã đọc nên không lưu, cần xem lại vùng ban đầu ghi trong log")
+    private fun redraw(camera: Fixture, from: DrawnZone, to: DrawnZone, state: String, step: Int) {
+        val editor = openPpeZone(camera, step)
+        val current = readZone(editor, step)
+        assertTrue(current.matches(from, TOLERANCE), "Bước $step: vùng PPE trong hộp khác vùng đã đọc nên không lưu, cần xem lại vùng ban đầu ghi trong log")
         editor.photo.drag(current.onScreen(from.corners.first { it !in to.corners }), current.onScreen(to.corners.first { it !in from.corners }), touch = false) {}
-        assertTrue(readZone(editor, 2).matches(to, TOLERANCE), "Bước 2: kéo một đỉnh thì chỉ đỉnh đó tới chỗ mới, chưa lưu")
+        assertTrue(readZone(editor, step).matches(to, TOLERANCE), "Bước $step: kéo một đỉnh thì chỉ đỉnh đó tới chỗ mới, chưa lưu")
         sending(PPE_ZONE, state, OPEN_LIMIT)
         settle(editor, "/api/", editor::shape) { editor.click(ActiveZonePage.SAVE) }
     }
@@ -232,7 +238,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
 
     // ── Bước 3 tới 5 ──────────────────────────────────────────────────────────
 
-    private fun checkOtherCamera() {
+    private fun checkOtherCamera(restoreZone: () -> Unit) {
         val first = fixture(CAMERA_A, 3, PPE)
         val second = fixture(CAMERA_B, 3, PPE)
         val ids = setOf(first.id, second.id, EnvConfig.optional(TWO_SERVICES))
@@ -252,6 +258,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         assertKeepsProcessing(frames, targetB, 3)
         command(management, targetA, PipelineAction.START, 30_000, stopped, RUNNING_LABEL, 4)
         assertKeepsProcessing(frames, targetB, 4)
+        restoreZone()
         val result = CameraApiClient(tokenOf()).use { it.list() }
         assertEquals(200, result.status, "Bước 5: GET /api/cameras?limit=500")
         val cameras = CameraListSpec.managementCameras(result)

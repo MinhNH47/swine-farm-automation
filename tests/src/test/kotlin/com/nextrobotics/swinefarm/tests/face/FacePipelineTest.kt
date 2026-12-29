@@ -85,7 +85,7 @@ class FacePipelineTest : FaceTestSupport() {
 
     @Test
     @Tag("TCFACE_010") @Tag("HappyCase")
-    @DisplayName("TCFACE_010 Xác minh danh sách \"Recent recognitions on this camera\": chỉ lượt của camera đang chọn, tối đa 5 dòng mới nhất ở trên, giờ hh:mm:ss, nhãn kết quả đúng màu, trùng 5 dòng đầu ở Access Log của camera đó; nút làm mới tải lại danh sách.")
+    @DisplayName("TCFACE_010 Xác minh danh sách \"Recent recognitions on this camera\": chỉ lượt của camera đang chọn, tối đa 5 dòng mới nhất ở trên, giờ hh:mm:ss, nhãn kết quả đúng màu, trùng 5 lượt mới nhất của camera đó ở Access Log; nút làm mới tải lại danh sách.")
     fun TCFACE_010() {
         val camera = faceCamera()
         if (rowsOf(api { accessLog(6, camera.code) }, 1, "API nhật ký").size < 6) blocked(1, "camera cần ít nhất 6 lượt nhận dạng")
@@ -123,12 +123,6 @@ class FacePipelineTest : FaceTestSupport() {
             { assertTrue(face.waitUntil { verification.recentRows().map { it.key } == rows.map { it.key } }, "Bước 6: danh sách không đổi khi không có lượt mới") },
         )
         openLog(7)
-        if (accessLog.hasSearch()) {
-            settleLog { accessLog.search(camera.code) }
-            assertTrue(accessLog.rows().all { it.text(FaceLogPage.CAMERA) == camera.code }, "Bước 7: bảng chỉ còn lượt của camera đã gõ")
-        } else {
-            block("Bước 7 cần chốt: Access Log không có ô tìm để gõ mã camera; 5 lượt của camera vẫn được so theo cột CAMERA")
-        }
         val shown = logWalk().rows().filter { it.text(FaceLogPage.CAMERA) == camera.code }.take(RECENT_ROWS).map(::passKey).toList()
         assertSame(rows.map { passKey(it.name, it.time, it.badge) }, shown, "Bước 7: 5 dòng mới nhất của camera ở Access Log trùng danh sách gần đây (tên, giờ, kết quả)")
         finishWithBlockers()

@@ -30,10 +30,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
     fun hasTabNamed(name: String): Boolean = content().button(Pattern.compile(name, Pattern.CASE_INSENSITIVE)).first().isVisible
 
-    fun hasSearch(): Boolean = search().isVisible
-
-    fun search(text: String) = search().fill(text)
-
     // ── Bảng ──────────────────────────────────────────────────────────────────
 
     fun timeHeaderHasIcon(): Boolean =
@@ -99,8 +95,6 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
     private fun subTabButtons(): Locator = content().locator("button:not(.border-b-2)").getByText(exactly("Access Log", "Watchlist"))
         .or(content().locator("button:not(.border-b-2)").filter(Locator.FilterOptions().setHasText(exactly("Access Log", "Watchlist"))))
         .filter(visible())
-
-    private fun search(): Locator = content().locator("input[type=text]:visible, input[type=search]:visible").first()
 
     private fun footer(): Locator = content().getByText(COUNT).filter(visible()).last()
 

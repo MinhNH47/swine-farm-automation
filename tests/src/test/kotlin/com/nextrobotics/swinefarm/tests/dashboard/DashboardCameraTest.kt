@@ -10,7 +10,9 @@ import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.ActionTime
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.NETWORK_RECOVERY_LIMIT
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 @Tag("TCDASH")
@@ -49,17 +52,17 @@ class DashboardCameraTest : DashboardTestSupport() {
             fixture(1, keys.second, "Cần mã camera analog đang Online, lấy hình qua đầu ghi"),
         )
         if (ids.distinct().size != ids.size) blocked(1, "cần hai camera khác nhau")
-        verifyOutage(ids, OutageSteps(events = 4, restore = 5, poll = 6, back = 7))
+        verifyOutage(ids, OutageSteps(events = 4, restore = 5, poll = 6, back = 7, checkWall = true))
         finishWithBlockers()
     }
 
     /** Số thứ tự bước của phần kiểm event, nối lại, hỏi API và hai ô trở về; các bước trước đó trùng nhau ở TCDASH_006 và 042. */
-    private class OutageSteps(val events: Int, val restore: Int, val poll: Int, val back: Int)
+    private class OutageSteps(val events: Int, val restore: Int, val poll: Int, val back: Int, val checkWall: Boolean = false)
 
     /** Kỹ thuật viên ngắt rồi nối lại [ids] theo tệp checkpoint. [whileOffline] nhận số Active và Offline mong đợi khi đang ngắt. */
     private fun verifyOutage(ids: List<String>, at: OutageSteps, whileOffline: (Int, Int) -> Unit = { _, _ -> }) {
         val checkpoints = cameraCheckpoints(2)
-        val limitSeconds = devText(at.poll, "SF_CAMERA_RECONNECT_SECONDS", "số giây tối đa để camera tự kết nối lại")?.let { text ->
+        val limitSeconds = if (at.checkWall) NETWORK_RECOVERY_LIMIT.seconds else devText(at.poll, "SF_CAMERA_RECONNECT_SECONDS", "số giây tối đa để camera tự kết nối lại")?.let { text ->
             text.toLongOrNull()?.takeIf { it > 0 } ?: blocked(at.poll, "SF_CAMERA_RECONNECT_SECONDS phải là số giây")
         }
         openDashboard()
@@ -69,6 +72,13 @@ class DashboardCameraTest : DashboardTestSupport() {
         assertEquals(total, active + offline, "Bước 1: Tổng camera")
         val token = tokenOf()
         if (!online(token, ids, 1)) blocked(1, "cần camera test đang Online")
+        val wall = if (at.checkWall) {
+            val cameras = cameraResponse(token, 1)
+            watchWall(ids.map { id ->
+                val row = CameraListSpec.managementCamera(cameras, id)
+                present(row?.name, "Bước 1: thiếu tên camera") to present(row?.zone, "Bước 1: thiếu khu vực camera")
+            }, 1)
+        } else null
         val eventsBefore = offlineEvents(token, ids, 1).mapNotNull(EventResponseSpec::id).toSet()
         val document = dashboard.documentIdentity()
         fun boxes(a: Int, c: Int): Boolean =
@@ -86,9 +96,11 @@ class DashboardCameraTest : DashboardTestSupport() {
         }
 
         if (limitSeconds == null) return
+        val restored = Instant.now().minusNanos(System.nanoTime() - restoredAt)
         var nextPoll = restoredAt
         var back = false
         assertConfirmedWithin(at.poll, restoredAt, TimeUnit.SECONDS.toMillis(limitSeconds), "Camera chưa Online lại trong $limitSeconds giây") {
+            wall?.observe()
             val now = System.nanoTime()
             if (now >= nextPoll) {
                 nextPoll = now + POLL_NANOS
@@ -98,7 +110,11 @@ class DashboardCameraTest : DashboardTestSupport() {
         }
         val onlineAt = System.nanoTime()
         log.info("Bước {}: camera Online lại sau {} giây", at.poll, TimeUnit.NANOSECONDS.toSeconds(onlineAt - restoredAt))
-        assertTrue(observedWithin(onlineAt) { boxes(active, offline) }, "Bước ${at.back}: Hai ô chưa về giá trị ban đầu trong 5 giây")
+        assertTrue(observedWithin(onlineAt) {
+            wall?.observe()
+            boxes(active, offline)
+        }, "Bước ${at.back}: Hai ô chưa về giá trị ban đầu trong 5 giây")
+        wall?.verify(at.poll, ActionTime(restored, restored))
         assertEquals(document, dashboard.documentIdentity(), "Bước ${at.back}: Trang tự tải lại")
     }
 

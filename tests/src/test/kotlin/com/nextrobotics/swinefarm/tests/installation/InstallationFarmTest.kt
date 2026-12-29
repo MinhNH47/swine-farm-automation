@@ -212,9 +212,34 @@ class InstallationFarmTest : InstallationTest() {
         val broken = inventory.cameras.filter { it.hardwareDown }
         log.info("{}: {} camera đã được IT xác nhận hỏng, miễn kiểm Online và phát hình", s.site, broken.size)
         broken.forEach { log.info("{}: camera CP {} đã xác nhận hỏng", s.site, it.cpCode) }
-        cameraWall(s, wallStep, inventory.tiles(), broken.map { it.tile() }.toSet())
+        checkFrames(s, inventory, broken.map { it.tile() }.toSet(), wallStep)
         val token = responseToken(apiLogin(s, apiStep), apiStep)
         verifyCameras(s, token, inventory, total, apiStep, services)
+    }
+
+    private fun checkFrames(s: FarmSession, inventory: InstallationFixtures.Inventory, broken: Set<CameraTile>, step: Int) {
+        val site = s.site
+        val active = inventory.cameras.filterNot { it.hardwareDown }.associate { it.cpCode to it.webId }
+        if (active.isEmpty()) {
+            cameraWall(s, step, inventory.tiles(), broken, measureFromMenu = false)
+            return
+        }
+        val checkpoints = checkpoints("TCINS_010", step)
+        val request = request(checkpoints, "frames-$site", listOf(
+            "Đo khung hình đầu tiên của từng camera khi mở Camera Wall $site, đồng bộ giờ với máy test.",
+            "Ghi vào frames-$site.frames mỗi dòng mã CP|webId|ID gửi|giờ gửi ISO UTC|ID hiện|giờ hiện ISO UTC.",
+            "Ghi giờ hoàn tất ISO UTC vào .confirmed sau khi xuất xong.",
+        ) + active.map { (code, id) -> "$code|$id" })
+        cameraWall(s, step, inventory.tiles(), broken, measureFromMenu = false)
+        val confirmed = confirm(checkpoints, request, step)
+        val path = request.confirmed.resolveSibling("frames-$site.frames")
+        val lines = try { Files.readAllLines(path) } catch (_: java.io.IOException) {
+            blocked(step, "chưa đọc được tệp đo khung hình $site")
+        }
+        val delays = InstallationFixtures.frameDelays(lines, active, request.issued, confirmed)
+            ?: blocked(step, "cần đủ từng camera của $site, đúng mã khung hình và mốc giờ trong lượt đo")
+        val late = delays.filterValues { !InstallationFixtures.onTime(it) }.keys
+        assertTrue(late.isEmpty(), "Bước $step: camera $site quá 10 giây từ lúc gửi đến lúc hiện hình: $late")
     }
 
     private fun inventory(site: Site, step: Int): InstallationFixtures.Inventory {

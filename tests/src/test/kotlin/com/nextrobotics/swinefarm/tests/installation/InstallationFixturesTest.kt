@@ -3,14 +3,35 @@ package com.nextrobotics.swinefarm.tests.installation
 import com.nextrobotics.swinefarm.tests.installation.InstallationFixtures.Service
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Instant
 
 class InstallationFixturesTest {
+    @Test
+    fun framesRequireMatchingCamerasAndCurrentSourceTimes() {
+        val start = Instant.parse("2026-12-29T01:00:00Z")
+        val a = "A|01|f1|$start|f1|" + start.plusSeconds(10)
+        val b = "B|02|f2|" + start.plusSeconds(5) + "|f2|" + start.plusSeconds(16)
+        fun delays(vararg rows: String) = InstallationFixtures.frameDelays(
+            rows.toList(), mapOf("A" to "01", "B" to "02"), start, start.plusSeconds(17))
+        val result = delays(b, a).orEmpty()
+        assertTrue(InstallationFixtures.onTime(result["A"]))
+        assertEquals(11_000_000_000L, result["B"])
+        assertFalse(InstallationFixtures.onTime(result["B"]))
+        for (invalid in listOf(a, b.replace("|02|", "|03|"), b.replaceFirst("f2", "f3"),
+            b.replace(start.plusSeconds(5).toString(), start.minusSeconds(1).toString()),
+            b.replace(start.plusSeconds(16).toString(), start.plusSeconds(18).toString()))) {
+            assertNull(delays(a, invalid))
+        }
+        assertNull(delays(a))
+    }
+
     @Test
     fun everyTileMustAdvanceWithinTenSeconds() {
         assertTrue(InstallationFixtures.onTime(10_000_000_000L))

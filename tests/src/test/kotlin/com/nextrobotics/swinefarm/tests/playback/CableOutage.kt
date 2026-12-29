@@ -19,9 +19,11 @@ internal class CableOutage(
     private val unplugLimit: Duration = Duration.ofMinutes(15), private val replugLimit: Duration = Duration.ofMinutes(30),
     private val offlineLimit: Duration = CAMERA_OFFLINE_LIMIT, private val clockLead: Duration = OPERATOR_CLOCK_LEAD,
 ) {
-    class Times(val unplugged: Instant, val plugged: Instant, val back: Instant)
+    class Times(val unplugged: Instant, val plugTime: ActionTime, val back: Instant) {
+        val plugged: Instant get() = plugTime.latest
+    }
 
-    fun measure(cameraId: String): Times {
+    fun measure(cameraId: String, observeWall: () -> Unit = {}): Times {
         var unplugged: Instant? = null
         var plugged: Instant? = null
         val unplugProblem = runCatching {
@@ -34,7 +36,10 @@ internal class CableOutage(
                 "Cắm lại dây mạng của camera $cameraId sau khi rút khoảng 10 phút, ghi giờ cắm. Không thao tác gì trên web.")
             // Chưa ai xác nhận và API chưa báo mất kết nối thì dây chưa được rút, không có gì để chờ.
             if (unplugged != null || watch.lostAt != null) {
-                plugged = operator.follow(request, replugLimit, reconnect, { watch.backAt != null }, watch::observe)
+                plugged = operator.follow(request, replugLimit, reconnect, { watch.backAt != null }) {
+                    watch.observe()
+                    if (watch.lostAt != null) observeWall()
+                }
             }
         }.exceptionOrNull()
         throwFailureFirst(listOfNotNull(unplugProblem, replugProblem))
@@ -71,7 +76,7 @@ internal class CableOutage(
             ?: blockedAt(STEP, "API trả Online gần lúc hết hạn ${reconnect.toSeconds()} giây, sai số của giờ ghi và nhịp đọc không đủ để kết luận")
         assertTrue(inTime, "Bước $STEP: camera chưa về Online trong ${reconnect.toSeconds()} giây từ lúc cắm dây")
         assertNotNull(back)
-        return Times(start.latest, plugged, back)
+        return Times(start.latest, plug, back)
     }
 
     private companion object {

@@ -114,14 +114,15 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
     }
 
     @Test
+    @io.qameta.allure.Issue("BUG-101")
+    @io.qameta.allure.Issue("BUG-067")
     @Tag("TCDASH_030")
-    @DisplayName("TCDASH_030 PPE Compliance cộng lượt đạt, không đạt trong 60 giây, bỏ lượt không xác định, tỉ lệ đạt khớp Access Log và API")
+    @DisplayName("TCDASH_030 Xác minh biểu đồ \"PPE Compliance\": mỗi mốc 1 cột chồng Đạt (lượt Compliant) và Vi phạm (lượt Violation), kèm tỉ lệ đạt trung bình của khoảng đang chọn; lượt không xác định không tính; tự cập nhật trong tối đa 60 giây không cần F5; khớp Access Log của PPE Compliance và API.")
     fun TCDASH_030() {
         val day = duringDay(1)
         val names = dayLabels(day)
-        val labels = devTexts(1, "SF_DASH_PPE_LABELS", "chú thích Đạt, Không đạt của PPE Compliance", 2) ?: blocked(1, "chờ chú thích biểu đồ PPE")
-        val undetermined = fixture(2, "SF_TCPPE_EN_UNDETERMINED", "Cần chữ EN của lượt không xác định")
-        val statuses = listOf(COMPLIANT, NON_COMPLIANT, undetermined)
+        val labels = devTexts(1, "SF_DASH_PPE_LABELS", "chú thích Đạt, Vi phạm của PPE Compliance", 2) ?: blocked(1, "chờ chú thích biểu đồ PPE")
+        val statuses = PPE_RESULTS
         val checkpoints = InstallationCheckpoints(Path.of(fixture(2, "SF_DASH_CHECKPOINTS", "Dev phát video mẫu theo tín hiệu")), testId)
         openWeekDashboard()
         val initial = tooltipCounts(1, Panel.PPE, labels, names, 6)
@@ -149,16 +150,17 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         assertNoReload(3)
         val colors = dashboard.legendColors(Panel.PPE)
         val passed = present(colors[labels[0]], "Bước 3: Thiếu màu lượt đạt")
-        assertTrue(passed.g > maxOf(passed.r, passed.b) && colors[labels[1]]?.isRed == true, "Bước 3: Đạt màu xanh, Không đạt màu đỏ")
+        assertTrue(passed.g > maxOf(passed.r, passed.b) && colors[labels[1]]?.isRed == true, "Bước 3: Đạt màu xanh, Vi phạm màu đỏ")
         val week = names.indices.map { tooltipCounts(4, Panel.PPE, labels, names, it) }
         val average = Tally(week.sumOf { it[0] }, week.sumOf { it[1] }).rate(1)
         assertShownFigures(4, Panel.PPE, "Tỉ lệ đạt trung bình", listOf("$average%"))
 
         switchToTab(1)
         results.openLog()
-        val rows = dayRows(5, results, day).map { it["PPE STATUS"].orEmpty() }
-        assertEquals(expected, listOf(COMPLIANT, NON_COMPLIANT).map { status -> rows.count { it == status } }, "Bước 5: Số lượt của hôm nay ở Access Log")
-        assertPpeApi(6, since)
+        val rows = dayRows(5, results, day)
+        val until = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        assertEquals(expected, listOf(COMPLIANT, VIOLATION).map { status -> rows.count { it["PPE STATUS"] == status } }, "Bước 5: Số lượt của hôm nay ở Access Log")
+        assertPpeApi(6, since, until, rows)
         switchToTab(0)
         assertSeriesPoint(7, "SF_DASH_PPE_SERIES", Panel.PPE.en, names.last(), expected, response(7))
         finishWithBlockers()
@@ -292,12 +294,17 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         }
     }
 
-    private fun assertPpeApi(step: Int, since: Instant) {
+    private fun assertPpeApi(step: Int, since: Instant, until: Instant, rows: List<Map<String, String>>) {
         val result = ConfiguredApiClient(tokenOf()).use { it.send(ApiCall("GET", PPE_LOG, null)) }
         assertEquals(200, result.status, "Bước $step: GET $PPE_LOG")
         val fields = devTexts(step, "SF_TCPPE_LOG_FIELDS", "7 trường của nhật ký PPE", 7) ?: return
         val values = devTexts(step, "SF_TCPPE_STATUS_VALUES", "giá trị đạt, vi phạm, không xác định", 3) ?: return
-        assertPasses(step, passesSince(step, result, since, fields[2], fields[4]), values, "PPE")
+        val passes = passesSince(step, result, since, fields[2], fields[4]).filter { it.at.epochSecond <= until.epochSecond }
+        assertPasses(step, passes, values, "PPE")
+        val labels = values.map { it.lowercase() }.zip(PPE_RESULTS).toMap()
+        assertEquals(3, labels.size, "Bước $step: ba trạng thái API riêng biệt")
+        val api = passes.groupingBy { labels.getValue(it.result.lowercase()) }.eachCount()
+        assertEquals(api, ppeLogCounts(rows, since, until), "Bước $step: số lượt từng trạng thái PPE trên Access Log và API")
     }
 
     /** null khi dev chưa cung cấp tên trường; response vẫn được kiểm. */
@@ -352,7 +359,8 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         private const val LOG_PAGE = 200
         private const val VIDEO_LIMIT = 600_000L
         private const val COMPLIANT = "Compliant"
-        private const val NON_COMPLIANT = "Non-compliant"
+        private const val VIOLATION = "Violation"
+        internal val PPE_RESULTS = listOf(COMPLIANT, VIOLATION, "Unknown")
         private const val PPE_LOG = "/api/pig-counting/ppe-events?limit=100"
         private val RATE_OR_NAN = Regex("""\d\s*%|NaN""")
     }

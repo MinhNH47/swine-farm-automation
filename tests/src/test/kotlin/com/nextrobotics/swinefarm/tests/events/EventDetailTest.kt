@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class EventDetailTest : EventsTestSupport() {
@@ -145,47 +144,78 @@ class EventDetailTest : EventsTestSupport() {
     @Tag("TCEVT_026")
     @Tag("PerformanceCase")
     @Tag("real-data")
-    @DisplayName("TCEVT_026 Xác minh P95 thời gian xử lý tối đa 3 giây và P95 thời gian phản hồi cảnh báo tối đa 5 giây trên 100 event do pipeline AI thật sinh.")
+    @DisplayName("TCEVT_026 Xác minh P95 thời gian xử lý tối đa 3 giây trên 100 event của đợt chạy 72 giờ và P95 thời gian phản hồi cảnh báo tối đa 5 giây trên 100 event của đợt nghiệm thu, số liệu lấy tự động từ nhật ký hệ thống.")
     fun TCEVT_026() {
-        val file = Path.of(config(1, "SF_TCEVT_AI_SAMPLE", "Cần file 100 event từ pipeline AI thật theo cửa sổ Last hour, đủ người lạ, vi phạm PPE, phun khử trùng thiếu thời gian, xe rời khu cách ly sớm"))
-        needs(1, Files.isRegularFile(file), "Chưa có file mẫu AI thật")
-        val data = readTimingSample(file)
-        val process = config(2, PROCESS_LABEL, "Cần nhãn mục thời gian xử lý từ dev")
-        val alert = config(2, ALERT_LABEL, "Cần nhãn mục thời gian phản hồi từ dev")
+        measureSamples(
+            { sampleFile("SF_TCEVT_AI_SAMPLE", 1) { EventSamples.timings(it, "processingSeconds") } },
+            { sampleFile("SF_TCEVT_ALERT_SAMPLE", 1) { EventSamples.timings(it, "alertResponseSeconds") } },
+            ::checkHistory, ::compareSamples,
+        )
+        finishWithBlockers()
+    }
+
+    internal fun measureSamples(
+        loadProcessing: () -> Map<String, Double>, loadResponse: () -> Map<String, Double>,
+        history: () -> Unit, compare: (Map<String, Double>, Map<String, Double>) -> Unit,
+    ) {
+        var processing = emptyMap<String, Double>()
+        var response = emptyMap<String, Double>()
+        independently({
+            processing = loadProcessing()
+            assertTrue(EventSamples.p95(processing.values) <= 3, "Bước 4: P95 xử lý tối đa 3 giây")
+        }, {
+            response = loadResponse()
+            assertTrue(EventSamples.p95(response.values) <= 5, "Bước 5: P95 phản hồi tối đa 5 giây")
+        }, history, {
+            needs(1, processing.keys.intersect(response.keys).isEmpty(), "Hai mẫu cần hai đợt riêng")
+            if (processing.isNotEmpty() || response.isNotEmpty()) compare(processing, response)
+        })
+    }
+
+    private fun historyStart(): Long = config(4, "SF_TCEVT_HISTORY_START", "mốc start của TCPERF_006").toLongOrNull()
+        ?: blocked(4, "SF_TCEVT_HISTORY_START cần epoch ms")
+
+    private fun checkHistory() {
+        val run = config(4, "SF_TCPERF_RUN", "mã đợt TCPERF_006")
+        val start = historyStart()
+        val usage = sampleFile("SF_TCPERF_HISTORY72", 4) { EventSamples.history(it, run, start) }
+        assertTrue(usage.values.all { it <= 60 }, "Bước 4: P95 CPU, GPU, RAM tối đa 60%, thực tế $usage")
+    }
+
+    private fun compareSamples(processing: Map<String, Double>, response: Map<String, Double>) {
         openList(1)
         events.toggleFilters(FILTER)
-        val until = Instant.now()
-        val from = until.minusSeconds(3600)
-        val lastHour = serverList(1) { events.selectFilter(ALL_TIME, LAST_HOUR) }
-        assertTrue(lastHour.total >= 100, "Bước 1: có tối thiểu 100 event trong Last hour")
-        val sources = lastHour.items.toMutableList()
-        var offset = lastHour.items.size
-        val lastHourIds = sources.mapNotNull(EventResponseSpec::id).toMutableSet()
-        while (!lastHourIds.containsAll(data.keys) && offset < lastHour.total) {
-            val page = serverList(1, "offset" to offset.toString()) { events.clickPage("Next") }
-            assertTrue(page.items.isNotEmpty(), "Bước 1: phân trang Last hour có dữ liệu")
+        assertTrue(events.chooseAllTime(), "Bước 1: chọn All time")
+        assertPageSettled(events, 1)
+        val required = processing.keys + response.keys
+        val sources = mutableListOf<JsonObject>()
+        var page = firstPage(1)
+        while (true) {
+            assertEquals(page.items.map(EventResponseSpec::id), events.rows().map { it.id }, "Bước 1: mã trên bảng khớp API")
             sources.addAll(page.items)
-            lastHourIds.addAll(page.items.mapNotNull(EventResponseSpec::id))
-            offset += page.items.size
+            if (sources.mapNotNull(EventResponseSpec::id).containsAll(required) || sources.size >= page.total) break
+            page = serverList(1, "offset" to sources.size.toString()) { events.clickPage("Next") }
+            assertTrue(page.items.isNotEmpty(), "Bước 1: trang tiếp theo có dữ liệu")
         }
-        assertTrue(lastHourIds.containsAll(data.keys), "Bước 1: 100 mã trong file đều nằm trong kết quả Last hour")
-        val sample = sources.filter { EventResponseSpec.id(it) in data.keys }
-        assertEquals(100, sample.size, "Bước 1: mỗi mã mẫu phải xuất hiện đúng một lần")
-        assertTrue(sample.all { event ->
-            val timestamp = EventResponseSpec.time(event)
-            timestamp != null && !timestamp.isBefore(from) && !timestamp.isAfter(until)
-        }, "Bước 1: cả 100 event mẫu đều nằm trong giờ trước khi lọc")
-        assertSampleKinds(1, sample)
-        val observed = sample.take(3).associate { event ->
-            val id = requiredValue(EventResponseSpec.id(event), "Bước 2: mã event mẫu")
-            openDetail(2, id)
-            id to timingValues(2, process, alert)
-        }
-        assertEquals(100, data.size, "Bước 3: đủ 100 cặp, 100 ID khác nhau")
-        assertEquals(observed, data.filterKeys { it in observed }, "Bước 3: ba cặp đối chiếu trùng với dữ liệu xuất")
-        assertTrue(data.values.map { it.first }.sorted()[94] <= 3.0, "Bước 4: P95 xử lý tối đa 3 giây")
-        assertTrue(data.values.map { it.second }.sorted()[94] <= 5.0, "Bước 5: P95 phản hồi tối đa 5 giây")
-        finishWithBlockers()
+        val sample = sources.filter { EventResponseSpec.id(it) in required }
+        assertEquals(required, sample.mapNotNull(EventResponseSpec::id).toSet(), "Bước 1: thiếu event của hai đợt đo")
+        independently({
+            if (processing.isNotEmpty()) assertSampleKinds(1, sample.filter { EventResponseSpec.id(it) in processing })
+        }, {
+            // Bước 2
+            val process = config(2, PROCESS_LABEL, "Cần nhãn thời gian xử lý")
+            val alert = config(2, ALERT_LABEL, "Cần nhãn thời gian phản hồi")
+            val observed = (processing.keys.take(3) + response.keys.take(3)).associateWith { id ->
+                openDetail(2, id)
+                timingValues(2, process, alert).also { log.info("Bước 2 xử lý {} s, phản hồi {} s", it.first, it.second) }
+            }
+            // Bước 3
+            assertEquals(minOf(3, processing.size) + minOf(3, response.size), observed.size, "Bước 3: ba event mỗi đợt")
+            observed.forEach { (id, pair) ->
+                if (id in processing) assertEquals(processing[id], pair.first, "Bước 3: xử lý lệch file")
+                else assertEquals(response[id], pair.second, "Bước 3: phản hồi lệch file")
+            }
+        })
     }
 
     @Test
@@ -197,9 +227,16 @@ class EventDetailTest : EventsTestSupport() {
     fun TCEVT_027() {
         val id = config(1, "SF_TCEVT_EVIDENCE_ID", "Cần ID event AI thật PPE hoặc Disinfection có clip và giờ ghi hình")
         loginAs()
+        val data = byId(1, id)
+        val field = config(1, "SF_TCEVT_EVIDENCE_FIELD", "Cần trường API link video")
+        val image = config(1, "SF_TCEVT_IMAGE_FIELD", "Cần trường API link ảnh")
+        val media = requiredValue(EventResponseSpec.evidence(data, id, image, field),
+            "Bước 1: sai ID hoặc thiếu trường ảnh, clip trong API")
         var overlay: String? = null
         val playback = detail.observeEvidence {
             openDetail(1, id)
+            assertTrue(detail.waitForEvidence(media.photo, media.clip, BOX_LIMIT), "Bước 1: thiếu bằng chứng, ảnh lỗi hoặc clip không có nút phát")
+            if (media.photo && !media.clip && !detail.hasClip()) blocked(1, "SF_TCEVT_EVIDENCE_ID chỉ có ảnh, kiểm ở TCEVT_035")
             overlay = detail.videoTimestamp()
             assertTrue(detail.playAvailable(), "Bước 1: có nút phát trong khung")
             val rendered = requiredValue(DURATION.find(detail.durationText().orEmpty()), "Bước 2: thời lượng dạng m:ss")
@@ -215,13 +252,13 @@ class EventDetailTest : EventsTestSupport() {
         }
         assertFalse(playback.openedTab, "Bước 3: không mở tab mới trong lúc phát")
         assertFalse(playback.downloaded, "Bước 3: không tải file trong lúc phát")
-        val data = byId(5, id)
-        val timestamp = requiredValue(EventResponseSpec.time(data), "Bước 5: API có giờ phát hiện")
+        val confirmed = byId(5, id)
+        assertEquals(id, EventResponseSpec.id(confirmed), "Bước 5: ID event trong API")
+        val timestamp = requiredValue(EventResponseSpec.time(confirmed), "Bước 5: API có giờ phát hiện")
         assertTrue((-5L..5L).any { TimeText.vietnamLines(timestamp.plusSeconds(it)).joinToString(" ") == overlay },
             "Bước 4: giờ trên lớp phủ khớp giờ phát hiện, lệch tối đa 5 giây")
-        assertTrue(EventResponseSpec.type(data) in setOf(DISINFECTION, PPE), "Bước 5: loại event của fixture")
-        val field = config(5, "SF_TCEVT_EVIDENCE_FIELD", "Cần xác nhận trường API link video", "videoClipUrl")
-        val source = requiredValue(EventResponseSpec.string(data, field), "Bước 5: API có link video bằng chứng")
+        assertTrue(EventResponseSpec.type(confirmed) in setOf(DISINFECTION, PPE), "Bước 5: loại event của fixture")
+        val source = requiredValue(EventResponseSpec.string(confirmed, field), "Bước 5: API có link video bằng chứng")
         assertTrue(detail.evidenceSourceLoaded(playback, source), "Bước 5: trình phát đã mở và phát hết link trong API")
     }
 
@@ -368,18 +405,23 @@ class EventDetailTest : EventsTestSupport() {
         val kept = config(1, "SF_TCEVT_179_ID", "Cần event cách đây 179 ngày")
         val expired = config(1, "SF_TCEVT_181_ID", "Cần event Resolved cách đây 181 ngày")
         val image = config(1, "SF_TCEVT_179_IMAGE", "Cần đường dẫn ảnh E179")
-        val video = config(1, "SF_TCEVT_179_VIDEO", "Cần đường dẫn video E179")
+        val photosOnly = when (config(1, "SF_TCEVT_PHOTOS_ONLY", "true hoặc false")) {
+            "true" -> true
+            "false" -> false
+            else -> blocked(1, "SF_TCEVT_PHOTOS_ONLY cần true hoặc false")
+        }
+        val video = if (photosOnly) null else config(1, "SF_TCEVT_179_VIDEO", "Cần đường dẫn video E179")
         val oldImage = config(1, "SF_TCEVT_181_IMAGE", "Cần đường dẫn ảnh E181 trước dọn dữ liệu")
-        val oldVideo = config(1, "SF_TCEVT_181_VIDEO", "Cần đường dẫn video E181 trước dọn dữ liệu")
-        needs(1, kept != expired && setOf(image, video, oldImage, oldVideo).size == 4,
-            "Cần hai event và bốn đường dẫn bằng chứng riêng")
+        val oldVideo = if (photosOnly) null else config(1, "SF_TCEVT_181_VIDEO", "Cần đường dẫn video E181 trước dọn dữ liệu")
+        needs(1, kept != expired && listOfNotNull(image, video, oldImage, oldVideo).distinct().size == (if (photosOnly) 2 else 4),
+            "Cần hai event và các đường dẫn bằng chứng riêng")
         checkRole(1, Role.SYSTEM_ADMIN)
         val files = EventEvidenceClient(tokenOf())
         loginAs()
         independently(
             { assertKeptEvidence(kept, files, image, video) },
             { assertGone(6, files, oldImage) },
-            { assertGone(7, files, oldVideo) },
+            { if (oldVideo != null) assertGone(7, files, oldVideo) },
             { assertExpiredContent(8, expired) },
         )
         finishWithBlockers()
@@ -443,11 +485,15 @@ class EventDetailTest : EventsTestSupport() {
         else if (error != null) assertTrue(failed, "Bước $step: web báo $error")
     }
 
-    private fun assertKeptEvidence(id: String, files: EventEvidenceClient, image: String, video: String) {
+    private fun assertKeptEvidence(id: String, files: EventEvidenceClient, image: String, video: String?) {
         val playback = detail.observeEvidence {
             openDetail(1, id)
-            assertTrue(detail.playAvailable(), "Bước 1: có nút phát")
-            playInFrame(2)
+            if (video == null) {
+                assertTrue(detail.waitUntil(BOX_LIMIT) { detail.photosLoaded() } && !detail.hasClip(), "Bước 1: E179 chỉ có ảnh tải được")
+            } else {
+                assertTrue(detail.playAvailable(), "Bước 1: có nút phát")
+                playInFrame(2)
+            }
         }
         assertFalse(playback.openedTab || playback.downloaded, "Bước 2: phát ngay trong khung")
         val data = byId(3, id)
@@ -455,15 +501,16 @@ class EventDetailTest : EventsTestSupport() {
         independently(
             {
                 val imageField = config(3, "SF_TCEVT_IMAGE_FIELD", "Cần tên trường ảnh")
-                val videoField = config(3, "SF_TCEVT_EVIDENCE_FIELD", "Cần tên trường video")
                 val imageLink = requiredValue(EventResponseSpec.string(data, imageField), "Bước 3: thiếu link ảnh")
-                val videoLink = requiredValue(EventResponseSpec.string(data, videoField), "Bước 3: thiếu link video")
-                assertTrue(files.sameFile(imageLink, image) && files.sameFile(videoLink, video),
-                    "Bước 3: link ảnh và video trùng với fixture E179")
-                assertTrue(detail.evidenceSourceLoaded(playback, videoLink), "Bước 3: phát đúng video trong API")
+                assertTrue(files.sameFile(imageLink, image), "Bước 3: link ảnh E179")
+                if (video != null) {
+                    val field = config(3, "SF_TCEVT_EVIDENCE_FIELD", "Cần tên trường video")
+                    val link = requiredValue(EventResponseSpec.string(data, field), "Bước 3: thiếu link video")
+                    assertTrue(files.sameFile(link, video) && detail.evidenceSourceLoaded(playback, link), "Bước 3: phát đúng video")
+                }
             },
             { assertReadable(4, files, image, "image/") },
-            { assertReadable(5, files, video, "video/") },
+            { if (video != null) assertReadable(5, files, video, "video/") },
         )
     }
 
@@ -516,9 +563,12 @@ class EventDetailTest : EventsTestSupport() {
             block("Bước $step cần dev xác nhận $key (eventType của người lạ, vi phạm PPE, phun khử trùng thiếu thời gian, xe rời khu cách ly sớm)")
             return
         }
-        needs(step, kinds.size == 4, "$key cần đủ 4 giá trị cách nhau bằng |")
-        val missing = kinds - sample.mapNotNull(EventResponseSpec::type).toSet()
-        needs(step, missing.isEmpty(), "Mẫu 100 event còn thiếu loại $missing")
+        needs(step, kinds.distinct().size == 4 && kinds.size == 4 && kinds.none { it.isBlank() }, "$key cần 4 giá trị riêng biệt")
+        val run = config(step, "SF_TCPERF_RUN", "mã đợt TCPERF_006")
+        needs(step, config(step, "SF_TCEVT_AI_PIPELINE_RUN", "dev xác nhận mã đợt từ pipeline") == run,
+            "Nguồn pipeline khác đợt TCPERF_006")
+        needs(step, EventSamples.belongsToRun(sample, kinds.toSet(), historyStart()),
+            "Cần đúng 100 event thuộc bốn loại trong 72 giờ của TCPERF_006")
     }
 
     private fun playInFrame(step: Int) {
@@ -580,20 +630,10 @@ class EventDetailTest : EventsTestSupport() {
         return value(process) to value(alert)
     }
 
-    private fun readTimingSample(file: Path): Map<String, Pair<Double, Double>> {
-        val lines = Files.readAllLines(file).filter(String::isNotBlank)
-        assertEquals(SAMPLE_HEADER, lines.firstOrNull(), "Bước 3: header của file mẫu")
-        val entries = lines.drop(1).map { line ->
-            val columns = line.split(',').map(String::trim)
-            assertEquals(3, columns.size, "Bước 3: mỗi dòng có ID và hai thời gian")
-            val process = requiredValue(columns[1].toDoubleOrNull(), "Bước 3: thời gian xử lý là số")
-            val alert = requiredValue(columns[2].toDoubleOrNull(), "Bước 3: thời gian phản hồi là số")
-            assertTrue(columns[0].isNotBlank() && process.isFinite() && alert.isFinite() && process >= 0 && alert >= 0,
-                "Bước 3: ID và hai thời gian hợp lệ")
-            columns[0] to (process to alert)
-        }
-        assertEquals(100, entries.size, "Bước 3: file có chính xác 100 dòng dữ liệu")
-        return entries.toMap().also { assertEquals(100, it.size, "Bước 3: không lặp mã event") }
+    private fun <T> sampleFile(key: String, step: Int, parse: (String) -> T): T {
+        val file = config(step, key, "đường dẫn CSV")
+        val text = runCatching { Files.readString(Path.of(file)) }.getOrNull() ?: blocked(step, "không đọc được $key")
+        return runCatching { parse(text) }.getOrNull() ?: blocked(step, "$key sai mẫu, sai lượt hoặc thiếu số liệu")
     }
 
     companion object {
@@ -606,7 +646,6 @@ class EventDetailTest : EventsTestSupport() {
         private const val ALERT_LABEL = "SF_TCEVT_ALERT_LABEL"
         private const val PROCESS_FIELD = "SF_TCEVT_PROCESS_FIELD"
         private const val ALERT_FIELD = "SF_TCEVT_ALERT_FIELD"
-        private const val SAMPLE_HEADER = "eventId,processingSeconds,alertResponseSeconds"
         private val DURATION = Regex("""(?<!\d)(\d+):([0-5]\d)(?!\d)""")
         private val SECONDS = Regex("""\s*(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?\s*""", RegexOption.IGNORE_CASE)
     }

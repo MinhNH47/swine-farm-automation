@@ -18,6 +18,7 @@ import com.nextrobotics.swinefarm.core.driver.DriverManager
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.RunId
 import com.nextrobotics.swinefarm.data.model.EventPayload
+import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -131,6 +132,17 @@ abstract class AppTest : BaseTest() {
         val deadline = started + TimeUnit.MILLISECONDS.toNanos(limitMs)
         val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
         return remaining > 0 && view.waitUntil(remaining) { condition() && System.nanoTime() <= deadline }
+    }
+
+    internal fun watchWall(targets: List<Pair<String, String>>, step: Int): WallRecovery {
+        if (targets.distinct().size != targets.size) blockedAt(step, "trùng tên và khu vực camera trên Camera Wall")
+        val wall = CameraWallPage(openNewTab())
+        return try {
+            wall.navigate(CameraWallPage.PATH)
+            WallRecovery(wall, targets.toSet()).also { it.requireLive(step) }
+        } finally {
+            switchToTab(0)
+        }
     }
 
     /** TCWALL_014 và TCCAM_015 dùng cùng mốc đo. Kỹ thuật viên thao tác dây mạng. */

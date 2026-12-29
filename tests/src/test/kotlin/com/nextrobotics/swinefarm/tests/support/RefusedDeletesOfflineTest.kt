@@ -204,6 +204,26 @@ class RefusedDeletesOfflineTest {
         assertEquals(2, deletes().size)
     }
 
+    @Test
+    fun adminDeletionRequiresFreshMatchingUserDetailForEachId() {
+        val email = "a@farm.test"
+        details["$CAMERAS/7"] = """{"id":7,"name":"Gate"}"""
+        details["$USERS/7"] = """{"id":7,"email":"$email","role":"Pigpro"}"""
+        details["$USERS/8"] = """{"id":8,"email":"$email","role":"Pigpro"}"""
+        deleteStatus["$USERS/7"] = 204
+        com.nextrobotics.swinefarm.api.client.RecordDeleteClient("offline", origin()).use { api ->
+            fun remove(path: String, id: String, address: String, role: String) =
+                com.nextrobotics.swinefarm.tests.role.removeVerifiedUser(api, "$path/{id}", id, address, role)
+            assertThrows(TestAbortedException::class.java) { remove(CAMERAS, "7", email, "Pigpro") }
+            assertThrows(TestAbortedException::class.java) { remove(USERS, "7", email, "Farm Manager") }
+            assertEquals(emptyList<String>(), deletes())
+            remove(USERS, "7", email, "Pigpro")
+            assertThrows(TestAbortedException::class.java) { remove(USERS, "8", "b@farm.test", "Pigpro") }
+            assertThrows(TestAbortedException::class.java) { remove(USERS, "9", email, "Pigpro") }
+            assertEquals(listOf("$USERS/7"), deletes())
+        }
+    }
+
     private fun run(vararg requests: DeleteRequest) {
         val expected = RefusedDeletes.expectedCodes(3, CODES, requests.size)
         RefusedDeletes.prepare(3, origin(), DISPOSABLE, "read-token", requests.toList(), expected).sendAll()

@@ -91,6 +91,27 @@ class PigCountingPage(tab: Page? = null) : BasePage(tab) {
     fun value(name: String) = field(name).inputValue()
     fun count() = parent(label("AI Count")).getByText(Pattern.compile("^[0-9,]+$")).first()
         .innerText().trim().takeIf { COUNT.matches(it) }?.replace(",", "")?.toIntOrNull()
+    private fun resultPanel() = label("Difference").locator(
+        "xpath=ancestor::*[.//*[normalize-space()='Duration'] and .//*[normalize-space()='AI Count']][1]")
+
+    private fun resultCell(key: String) = resultPanel().getByText(key, Locator.GetByTextOptions().setExact(true))
+        .locator("xpath=following-sibling::*[1]")
+
+    fun resultValue(key: String) = resultCell(key).innerText().trim()
+    fun resultX(key: String) = resultCell(key).boundingBox()?.x
+    fun differenceColor() = colorOf(resultCell("Difference"), "color")
+    fun resultTickColor() = colorOf(resultPanel().locator("svg.lucide-circle-check, svg.lucide-circle-check-big").first(), "color")
+    fun showsConfidence() = resultPanel().innerText().contains("confidence", ignoreCase = true)
+
+    fun countStaysReadOnly(): Boolean {
+        val number = resultCell("AI Count")
+        val before = number.innerText()
+        number.click()
+        return number.isVisible && number.innerText() == before &&
+            !parent(number).locator("input:enabled:not([readonly]):visible, [contenteditable=true]:visible, [role=spinbutton]:visible").first().isVisible &&
+            !dialogOpen()
+    }
+
     private fun dialogIcon() = icon(dialog())
     private fun summary(camera: String) = dialog().getByText(camera).first()
         .locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")

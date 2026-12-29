@@ -70,13 +70,15 @@ class FacePassTest : FacePassSupport() {
 
     @Test
     @Tag("TCFACE_011") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCFACE_011 Hồ sơ Active ra Approved, chưa đăng ký ra Denied, đeo khẩu trang ra Unknown; mỗi người 1 lượt, hiện trong 5 giây")
+    @DisplayName("TCFACE_011 Xác minh kết quả nhận diện với người thật: hồ sơ Active ra Approved; người chưa đăng ký, thấy rõ mặt ra Denied; người đeo khẩu trang ra Unknown; mỗi người đứng trước camera chỉ ghi 1 lượt; dòng mới tự hiện trong tối đa 5 giây ở danh sách nhận dạng gần đây và ở Access Log đang mở, box tự tăng.")
     fun TCFACE_011() {
         requirePeople()
         requireDedicatedPipeline()
         val personA = requireConfig(PERSON_A)
         requireActiveProfile(personA)
-        val camera = runningCamera()
+        val camera = faceCamera(running = true)
+        openModule()
+        chooseCamera(camera)
         val before = boxes(1)
         val screens = listOf(recentScreen(), secondTabLog(camera))
         val document = face.documentIdentity()
@@ -96,7 +98,7 @@ class FacePassTest : FacePassSupport() {
         assertAll(
             { assertEquals(RECOGNISED, rows[2].text(FaceLogPage.REASON), "Bước 6: lý do của người A") },
             { assertDevText(UNREGISTERED_KEY, listOf(rows[1].text(FaceLogPage.REASON)), 6, "lý do người chưa đăng ký") },
-            { assertEquals(MASKED, rows[0].text(FaceLogPage.REASON), "Bước 6: lý do đeo khẩu trang") },
+            { assertDevText("SF_TCFACE_EN_REASON_UNKNOWN", listOf(rows[0].text(FaceLogPage.REASON)), 6, "lý do Unknown") },
             { assertEquals(FaceLogPage.PHOTO, rows[2].text(FaceLogPage.EVIDENCE), "Bước 6: lượt của người A có ảnh bằng chứng") },
         )
         val total = accessLog.count()?.total
@@ -119,14 +121,16 @@ class FacePassTest : FacePassSupport() {
 
     @Test
     @Tag("TCFACE_012") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCFACE_012 Đeo khẩu trang ra Unknown, event Medium; hồ sơ hết hạn, chưa đăng ký ra Denied, event Critical; 3 lượt có ảnh")
+    @DisplayName("TCFACE_012 Xác minh mức event theo kết quả ở cổng: người đeo khẩu trang ra Unknown và sinh event Medium; hồ sơ hết hạn và người chưa đăng ký ra Denied và sinh event Critical; cả 3 lượt đều có ảnh bằng chứng.")
     fun TCFACE_012() {
         requirePeople()
         requireDedicatedPipeline()
         requireActiveProfile(requireConfig(PERSON_A))
         val personC = requireConfig(PERSON_C)
         requireProfile(personC, "đã qua Access Valid To") { dateOf(it.text(ProfileField.VALID_TO))?.isBefore(today) == true }
-        val camera = runningCamera()
+        val camera = faceCamera(running = true)
+        openModule()
+        chooseCamera(camera)
         val oldEvents = eventIds(camera, 1)
         val screens = listOf(recentScreen())
         val masked = arrival(2, "person-a-masked", "Người A đeo khẩu trang đứng trong hình bầu dục rồi rời đi", screens)

@@ -22,6 +22,9 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.tests.support.BlockerTest
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.CreatedUsers
+import com.nextrobotics.swinefarm.tests.support.temporaryPassword
+import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.tests.support.near
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -44,6 +47,7 @@ import java.util.Locale
 class LoginSessionTest : BlockerTest() {
     /** Màn hình lúc lỗi có thể còn form đăng nhập đã điền tài khoản. */
     override val captureVisualArtifacts: Boolean get() = false
+    override val captureSessionArtifacts: Boolean get() = testId != "TCLOG_033" && super.captureSessionArtifacts
 
     private val layout = LayoutPage()
 
@@ -1021,18 +1025,57 @@ class LoginSessionTest : BlockerTest() {
     @Tag("Windows")
     @DisplayName("TCLOG_033 Xác minh đăng nhập lần đầu bằng mật khẩu khởi tạo thì web yêu cầu đổi mật khẩu trước khi vào hệ thống, đổi xong mới dùng được các trang.")
     fun TCLOG_033() {
-        val account = Credentials(FirstLoginData.usernameFor(runId), FirstLoginData.INITIAL_PASSWORD)
+        qaOrigin()
+        val email = FirstLoginData.usernameFor(runId)
+        val account = Credentials(email, requireConfig("SF_TCLOG_INITIAL_PASS"))
         val checkpoints = InstallationCheckpoints(Path.of(requireConfig(CHECKPOINTS_KEY)), testId)
-        val created = checkpoints.request("operator-created",
-            listOf(account.username, OPERATOR_ROLE_LABEL, "Mật khẩu khởi tạo theo Data input của TCLOG_033, chưa đăng nhập lần nào"))
-        checkpoints.await(created) ?: blocked(1, "System Admin chưa xác nhận đã tạo tài khoản thử. Nếu đã tạo thì nhờ dev gỡ")
-        onTeardown("Bước 7: gỡ tài khoản thử") {
-            val removed = checkpoints.await(checkpoints.request("operator-removed", listOf(account.username)))
-            assertNotNull(removed, "Bước 7: dev chưa xác nhận đã gỡ tài khoản thử")
+        val owned = CreatedUsers()
+        fun accounts() = userDirectory().also {
+            assertTrue(it.isComplete, "Bước 7: API phải trả đủ tài khoản")
+        }.accounts
+        owned.before(email, accounts(), 1)
+        fun remove() {
+            val admin = UserManagementPage(newSecondSession(Role.SYSTEM_ADMIN))
+            admin.navigate(UserManagementPage.PATH)
+            assertTrue(admin.waitForRows(SIGN_IN_TIMEOUT_MS), "Bước 7: System Admin mở User Management")
+            owned.remove(admin, email, 7, ::accounts)
         }
+        onTeardown("Bước 7: dọn tài khoản thử") {
+            val left = runCatching {
+                if (owned.pending.isNotEmpty() && accounts().any { it.matches(email) }) remove()
+                accounts().any { it.matches(email) }
+            }.getOrDefault(true)
+            if (left) checkpoints.request("accounts-to-remove", listOf(email))
+        }
+        val request = checkpoints.request("operator-created", listOf(email, OPERATOR_ROLE_LABEL, "Chưa đăng nhập lần nào"))
+        checkpoints.await(request) ?: blocked(1, "System Admin chưa xác nhận tạo tài khoản thử")
+        val records = accounts()
+        assertTrue(records.singleOrNull { it.email == email }?.role == OPERATOR_ROLE_LABEL, "Bước 1: cần Operator vừa tạo")
+        owned.record(email, records, 1)
         openLogin()
         assertPasswordChangeRequired(account)
-        blocked(1, "chưa có màn đổi mật khẩu lần đầu để nhận diện. Bước 3–6 cần màn này và chữ báo lỗi do dev cung cấp")
+        val (title, button) = devList("SF_FIRST_CHANGE", 3, 2)
+        val error = requireConfig("SF_FIRST_CHANGE_ERROR")
+        loginPage.submitNewPassword(com.nextrobotics.swinefarm.data.fixture.AccountFormData.LETTERS_ONLY, button)
+        assertTrue(loginPage.waitUntil { loginPage.changeScreen(title) && loginPage.feedbackVisible(error) },
+            "Bước 3: báo quy tắc còn thiếu và giữ màn đổi mật khẩu")
+        val changed = account.copy(password = temporaryPassword())
+        loginPage.submitNewPassword(changed.password, button)
+        assertTrue(loginPage.waitForPath(DASHBOARD_PATH) && navBar.waitForSidebar() && navBar.accountCard().role == OPERATOR_ROLE_LABEL,
+            "Bước 4: Dashboard và thẻ tài khoản Operator")
+        independently(
+            {
+                assertLogout(loginPage, "Bước 5")
+                assertSignedIn(loginPage, "Bước 5", credentials = changed)
+                assertFalse(loginPage.changeScreen(title), "Bước 5: không đổi mật khẩu lần nữa")
+            },
+            {
+                val rejected = loginApi(account)
+                assertDeniedApi(rejected, "Bước 6")
+                assertEquals(loginApi(wrongAdminCredentials()).status, rejected.status, "Bước 6: mã lỗi như đăng nhập sai")
+            },
+            { remove() },
+        )
     }
 
     @Test
@@ -1062,6 +1105,7 @@ class LoginSessionTest : BlockerTest() {
 
     /** Mật khẩu khởi tạo đúng nhưng chưa đổi: web chưa cho vào Dashboard và /events. */
     private fun assertPasswordChangeRequired(account: Credentials) {
+        val title = devList("SF_FIRST_CHANGE", 1, 2).first()
         independently(
             {
                 fillLogin(account, "Bước 1")
@@ -1071,13 +1115,14 @@ class LoginSessionTest : BlockerTest() {
                 loginPage.waitUntil(SIGN_IN_TIMEOUT_MS) { shellVisible() || loginPage.feedbackVisible(ERROR_EN) }
                 assertFalse(loginPage.feedbackVisible(ERROR_EN), "Bước 1: tài khoản thử hoặc mật khẩu khởi tạo bị từ chối")
                 assertFalse(shellVisible(), "Bước 1: vào thẳng web, không yêu cầu đổi mật khẩu")
-                assertFalse(loginPage.isSubmitVisible(), "Bước 1: còn ở form đăng nhập, chưa mở màn đổi mật khẩu")
+                assertTrue(loginPage.changeScreen(title) && loginPage.currentPath() != DASHBOARD_PATH, "Bước 1: yêu cầu đổi mật khẩu")
             },
             {
                 loginPage.watchProtectedUi()
                 loginPage.navigate(EventsPage.PATH)
                 loginPage.waitUntil(SIGN_IN_TIMEOUT_MS) { loginPage.isFormVisible() || shellVisible() }
                 assertFalse(loginPage.didShowProtectedUi(), "Bước 2: mở được /events khi chưa đổi mật khẩu")
+                assertTrue(loginPage.changeScreen(title), "Bước 2: vẫn yêu cầu đổi mật khẩu")
             },
         )
     }

@@ -86,6 +86,15 @@ class PlaybackOperatorOfflineTest {
     }
 
     @Test
+    fun missingApiSamplesDoNotProveLateRecovery() {
+        val failure = assertThrows(AssertionError::class.java) {
+            outage(writes = { _, waited -> if (waited > 0.2) now() else null }, offline = after(0.5),
+                online = after(0.7), unread = after(0.4))
+        }
+        assertTrue("lỗi API" in failure.message.orEmpty())
+    }
+
+    @Test
     fun slowCameraFails() {
         val failure = assertThrows(AssertionError::class.java) {
             outage(writes = { _, waited -> if (waited > 0.2) now() else null }, offline = after(0.5), online = after(4.0))

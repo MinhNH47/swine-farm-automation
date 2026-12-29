@@ -20,7 +20,7 @@ class PlaybackClockTest : PlaybackOperatorSupport() {
     @Tag("AccuracyAcceptanceCase")
     @Tag("manual")
     @Tag("real-data")
-    @DisplayName("TCCPB_016 Xác minh giờ trên video xem lại lệch tối đa 5 giây so với đồng hồ chuẩn ở camera IP và camera analog")
+    @DisplayName("TCCPB_016 Xác minh giờ trên video xem lại lệch tối đa 5 giây so với đồng hồ chuẩn, kiểm tra ở 1 camera IP và 1 camera analog, mỗi camera 2 mốc trong 7 ngày gần nhất.")
     fun TCCPB_016() {
         requireFixture(!EnvConfig.headless, 1, "đặt SF_HEADLESS=false để người kiểm đọc được đồng hồ trong hình")
         requireFixture(EnvConfig.boolean("SF_CPB_NTP_CONFIRMED", false), 1, "dev xác nhận máy Edge, camera và đầu ghi đã đồng bộ NTP bằng SF_CPB_NTP_CONFIRMED=true")
@@ -68,9 +68,9 @@ class PlaybackClockTest : PlaybackOperatorSupport() {
             "$MARKS cần 4 mốc yyyy-MM-ddTHH:mm trong 7 ngày gần nhất, theo thứ tự M1|M2|M3|M4")
         requireFixture(times[0].toLocalDate() != times[1].toLocalDate() && times[2].toLocalDate() != times[3].toLocalDate(), 1,
             "hai mốc của cùng một camera cần ở hai ngày khác nhau")
-        requireFixture(fixtureConfig(IP_CAMERA, 1) != fixtureConfig(ANALOG_CAMERA, 1), 1, "cần một camera IP và một camera analog khác nhau")
-        val ip = configuredCamera(IP_CAMERA, 1)
-        val analog = configuredCamera(ANALOG_CAMERA, 4)
+        val (ipKey, analogKey) = com.nextrobotics.swinefarm.tests.support.SharedCameras.acceptanceKeys("SF_CPB")
+        val ip = configuredCamera(ipKey, 1)
+        val analog = configuredCamera(analogKey, 4)
         return listOf(
             Mark("M1", ip, times[0], step = 1, compareStep = 2), Mark("M2", ip, times[1], step = 3),
             Mark("M3", analog, times[2], step = 4), Mark("M4", analog, times[3], step = 5),
@@ -78,8 +78,6 @@ class PlaybackClockTest : PlaybackOperatorSupport() {
     }
 
     companion object {
-        private const val IP_CAMERA = "SF_CPB_IP_CAMERA_ID"
-        private const val ANALOG_CAMERA = "SF_CPB_ANALOG_CAMERA_ID"
         private const val MARKS = "SF_CPB_CLOCK_MARKS"
         private const val LIMIT_SECONDS = 5L
         private const val INTO_MARK = 10L

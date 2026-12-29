@@ -18,6 +18,17 @@ import java.nio.file.Path
 class SharedCamerasOfflineTest {
     private val config = OfflineConfig()
 
+    @Test
+    fun twoAcceptancePairsCannotReuseTheSameCamera() {
+        val keys = listOf("IP", "ANALOG", "SECOND_IP", "SECOND_ANALOG").map { "SF_CPB_${it}_CAMERA_ID" }
+        config.set("SF_ACCEPTANCE_PAIR" to "2", *keys.mapIndexed { i, key -> key to "id$i" }.toTypedArray())
+        assertEquals(keys[2] to keys[3], SharedCameras.acceptanceKeys("SF_CPB"))
+        config.set("SF_ACCEPTANCE_PAIR" to "1")
+        assertEquals(keys[0] to keys[1], SharedCameras.acceptanceKeys("SF_CPB"))
+        config.set(keys[2] to "id0")
+        assertThrows(TestAbortedException::class.java) { SharedCameras.acceptanceKeys("SF_CPB") }
+    }
+
     @AfterEach
     fun restore() = config.restore()
 

@@ -298,7 +298,7 @@ class DashboardEventsTest : DashboardTestSupport() {
     @Test
     @Tag("TCDASH_025")
     @Tag("HappyCase")
-    @DisplayName("TCDASH_025 Nội dung, màu, ngày giờ và đích điều hướng của dòng Live; event High không có trong Live")
+    @DisplayName("TCDASH_025 Xác minh mỗi dòng của khối Live hiện icon cảnh báo, tên event, vị trí, nhãn mức, nhãn Status, ngày ở dòng trên và giờ ở dòng dưới, và bấm dòng thì mở trang chi tiết /events/<id> của đúng event đó.")
     fun TCDASH_025() {
         mqtt(1)
         val high = event("dong High", HIGH)
@@ -315,6 +315,27 @@ class DashboardEventsTest : DashboardTestSupport() {
         val stored = EventApiClient(tokenOf()).use { it.list(50) }
         assertTrue(NavEventSpec.find(stored, high.detectedObject) != null, "Bước 4: Hệ thống chưa nhận event High để kiểm khối Live")
         assertTrue(dashboard.liveRow(high.detectedObject) == null, "Bước 4: Khối Live có dòng event High")
+        highTitle(4)?.let { title ->
+            assertTrue(dashboard.waitUntil(OPEN_LIMIT) {
+                dashboard.highRows(title).any { high.detectedObject in it && HIGH in it }
+            }, "Bước 4: thiếu event High ở Bảng Sự kiện High")
+        }
+        val bell = com.nextrobotics.swinefarm.pages.common.BellPanel()
+        bell.toggle()
+        try {
+            assertTrue(bell.waitUntil(OPEN_LIMIT) { bell.isOpen() && high.detectedObject in bell.panelText() },
+                "Bước 4: thiếu event High ở chuông")
+        } finally {
+            if (bell.isOpen()) bell.toggle()
+        }
+        openNewTab()
+        try {
+            val list = EventsPage().open()
+            assertTrue(list.waitForEvent(critical.detectedObject, OPEN_LIMIT), "Bước 4: đối chiếu tên Critical khớp AI Events")
+            assertTrue(list.waitForEvent(high.detectedObject, OPEN_LIMIT), "Bước 4: thiếu event High ở AI Events")
+        } finally {
+            switchToTab(0)
+        }
         dashboard.clickLiveRow(critical.detectedObject)
         val detail = EventDetailPage()
         val id = present(detail.waitForDetail(), "Bước 5: Không mở chi tiết")
@@ -327,6 +348,7 @@ class DashboardEventsTest : DashboardTestSupport() {
                 ResponseSpec.hasValue(rowJson, it, ignoreCase = true)
             }
         }, "Bước 6: API không có đủ mã, tên, mức và khu vực của dòng đã mở")
+        finishWithBlockers()
     }
 
     @Test

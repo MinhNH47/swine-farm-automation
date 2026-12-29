@@ -76,6 +76,7 @@ class CameraWizardPage(tab: Page) : BasePage(tab) {
     fun cancel() = footer(CANCEL).click()
     fun ipValue(): String = field(IP).inputValue()
     fun portValue(): String = field(PORT).inputValue()
+    fun replaceMainStream(value: String) = withRedactedInput { field(MAIN_STREAM).fill(value) }
     fun enterIp(value: String) = field(IP).fill(value)
     fun enterPort(value: String) = field(PORT).fill(value)
     fun ipErrorVisible(text: String): Boolean = field(IP).locator("..").getByText(text).isVisible

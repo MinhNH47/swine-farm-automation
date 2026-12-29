@@ -184,13 +184,13 @@ abstract class InstallationTest : AppTest() {
 
     protected fun cameraWall(s: FarmSession, step: Int, expected: Set<CameraTile>? = null,
                              broken: Set<CameraTile> = emptySet(), knownOnline: CameraTile? = null,
-                             onlineTiles: Set<CameraTile> = emptySet()): CameraWallPage {
+                             onlineTiles: Set<CameraTile> = emptySet(), measureFromMenu: Boolean = true): CameraWallPage {
         val started = System.nanoTime()
         s.menu.clickMenu(NavBarPage.WALL_MENU_EN, 0, TEN_SECONDS)
         val wall = s.browser.onSameTab(::CameraWallPage)
         val firstPositions = mutableMapOf<CameraTile, Double>()
-        val advancing = mutableSetOf<CameraTile>()
-        val ready = wall.waitUntil(remaining(started)) {
+        val advancing = mutableMapOf<CameraTile, Long>()
+        val ready = wall.waitUntil(if (measureFromMenu) remaining(started) else WALL_READY_MS) {
             val tiles = wall.tiles()
             val identities = tiles.map { CameraTile(it.name, it.location) }
             val active = expected?.minus(broken) ?: onlineTiles
@@ -199,15 +199,15 @@ abstract class InstallationTest : AppTest() {
                 val position = sample.playbackPosition ?: continue
                 val tile = CameraTile(sample.name, sample.location)
                 val first = firstPositions.getOrPut(tile) { position }
-                if (position > first) advancing += tile
+                if (position > first) advancing.putIfAbsent(tile, System.nanoTime() - started)
             }
             val stillStreaming = tiles.filter { it.status == CameraWallPage.Status.STREAMING }
                 .map { CameraTile(it.name, it.location) }.toSet()
-            s.browser.at(s.origin, CameraWallPage.PATH) && wall.headingVisible() && hasFixture && active.isNotEmpty() &&
+            s.browser.at(s.origin, CameraWallPage.PATH) && wall.headingVisible() && hasFixture && (active.isNotEmpty() || !measureFromMenu) &&
                 (expected == null || identities.size == expected.size && identities.toSet() == expected) &&
-                stillStreaming.containsAll(active) && advancing.containsAll(active)
+                stillStreaming.containsAll(active) && active.all { it in advancing && (!measureFromMenu || InstallationFixtures.onTime(advancing[it])) }
         }
-        assertTrue(ready && remaining(started) > 1) { "Bước $step: Camera Wall thiếu tile đúng danh sách hoặc chưa có video tiến thời gian" }
+        assertTrue(ready && (!measureFromMenu || remaining(started) > 1)) { "Bước $step: Camera Wall thiếu tile đúng danh sách hoặc chưa có video tiến thời gian" }
         return wall
     }
 
@@ -221,6 +221,7 @@ abstract class InstallationTest : AppTest() {
     }
 
     companion object {
+        private const val WALL_READY_MS = 60_000L
         const val TEN_SECONDS = 10_000L
         const val USERS_PATH = "/users"
         const val SYSTEM_ADMIN = "System Admin"

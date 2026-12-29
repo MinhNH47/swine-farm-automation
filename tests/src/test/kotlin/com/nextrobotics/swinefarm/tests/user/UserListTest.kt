@@ -69,7 +69,7 @@ class UserListTest : UserTestSupport() {
 
     @Test
     @Tag("TCUSER_002") @Tag("HappyCase")
-    @DisplayName("TCUSER_002 Chữ tiếng Việt của trang, hộp thêm và tab nhóm quyền; không dòng nào có icon xóa, khóa")
+    @DisplayName("TCUSER_002 Xác minh chữ tiếng Việt của User Management: đầu trang, tab, box, thanh lọc, dòng nhóm đang đăng nhập, bảng, hộp thêm người dùng và tab nhóm quyền.")
     fun TCUSER_002() {
         openUsers()
         val own = emailOf(Role.SYSTEM_ADMIN)
@@ -84,7 +84,7 @@ class UserListTest : UserTestSupport() {
             { assertEquals(listOf("Tổng người dùng", "Hoạt động"), users.metrics().map { it.label }, "Bước 2: đúng 2 box, không có box \"Đã khoá\"") },
             { assertEquals("Tìm theo tên hoặc email...", users.searchPlaceholder()?.withThreeDots(), "Bước 2: ô tìm") },
             { assertEquals("Tất cả nhóm quyền", users.selectedFilter(Filter.GROUP), "Bước 2: ô lọc nhóm quyền") },
-            { verifyStatusFilterVi() },
+            { assertFalse(users.hasFilter(Filter.STATUS), "Bước 2: không có ô lọc trạng thái") },
             { assertEquals("Đặt lại", users.resetText(), "Bước 2: nút đặt lại") },
             { assertInfoNames(GROUPS_VI, 3) },
             { assertDevText(VI_ADMIN_INFO, listOf(users.infoText()), 3, "chữ VI khung System Admin") },
@@ -92,7 +92,9 @@ class UserListTest : UserTestSupport() {
             { assertEquals("Bạn", assertOwnRow(own, 3), "Bước 3: nhãn dòng của mình") },
             { assertEquals("Hiển thị ${rows.size} người dùng", users.shownText(), "Bước 3: dòng số người dùng") },
             { verifyAddDialogVi() },
-            { assertNoRemovalControls(5) },
+            { assertTrue("khóa" !in users.removalControls() && rows.all {
+                if (it.group == SYSTEM_ADMIN) users.deletionUnavailable(it.email) else users.deleteEnabled(it.email) == true
+            }, "Bước 5: chỉ ba nhóm dưới có nút Xóa, không dòng nào có khóa") },
             { assertEquals(GROUPS_VI.toSet(), rows.map { it.group }.toSet(), "Bước 7: tên nhóm trong bảng ở chế độ VI") },
             { assertEquals(GROUPS_VI, users.filterOptions(Filter.GROUP).drop(1), "Bước 7: tên nhóm trong ô lọc ở chế độ VI") },
             {
@@ -113,12 +115,6 @@ class UserListTest : UserTestSupport() {
             },
         )
         finishWithBlockers()
-    }
-
-    /** TCUSER_002 còn liệt kê ô trạng thái, TCUSER_001 và 004 thì ghi không có ô này. Chưa chốt nên không tính là lỗi web khi ô không hiện. */
-    private fun verifyStatusFilterVi() {
-        if (users.hasFilter(Filter.STATUS)) assertEquals(ALL_STATUS_VI, users.selectedFilter(Filter.STATUS), "Bước 2: ô lọc trạng thái")
-        else block("Bước 2: chờ chốt ô \"$ALL_STATUS_VI\", TCUSER_002 có còn TCUSER_001, 004 thì không")
     }
 
     private fun verifyAddDialogVi() {
@@ -355,7 +351,6 @@ class UserListTest : UserTestSupport() {
 
     private companion object {
         const val SUBTITLE_EN = "Manage users and permission groups (System Admin → Farm Manager → Pigpro → Operator)"
-        const val ALL_STATUS_VI = "Tất cả trạng thái"
         const val EN_TABS = "SF_TCUSER_EN_TABS"
         const val EN_ADMIN_INFO = "SF_TCUSER_EN_ADMIN_INFO"
         const val EN_PIGPRO_INFO = "SF_TCUSER_EN_PIGPRO_INFO"

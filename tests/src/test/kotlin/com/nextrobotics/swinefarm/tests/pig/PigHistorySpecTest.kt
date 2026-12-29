@@ -18,6 +18,19 @@ class PigHistorySpecTest {
         ApiResult(200, """{"items":[${rows.joinToString()}]}"""), fields)
 
     @Test
+    fun wrongBatchFailsEvenWhenCountWouldTriggerRetry() {
+        var attempts = 0
+        assertThrows(AssertionError::class.java) {
+            measuredSessions(50) { attempt ->
+                attempts++
+                if (attempt == 1) 49 to { assertEquals("batch", "wrong") } else 50 to {}
+            }
+        }
+        assertEquals(1, attempts)
+        assertEquals(2, measuredSessions(50) { attempt -> (48 + attempt) to {} })
+    }
+
+    @Test
     fun midnightAndSameBatch() {
         val other = sample.replace("CNT-1", "CNT-2").replace("\"in\"", "\"out\"").replace(":3,", ":7,")
         val matched = sample.replace("CNT-1", "CNT-3").replace(":3,", ":5,")
@@ -78,13 +91,39 @@ class PigHistorySpecTest {
     }
 
     @Test
-    fun exactTolerance() {
-        assertTrue(PigHistorySpec.withinTolerance(49, 50))
-        assertTrue(PigHistorySpec.withinTolerance(51, 50))
-        assertFalse(PigHistorySpec.withinTolerance(48, 49))
-        assertFalse(PigHistorySpec.withinTolerance(50, 49))
-        assertFalse(PigHistorySpec.withinTolerance(0, 0))
-        assertFalse(PigHistorySpec.withinTolerance(0, Int.MAX_VALUE))
-        assertTrue(PigHistorySpec.withinTolerance(Int.MAX_VALUE, Int.MAX_VALUE))
+    fun exactSampleOnlyAndAtMostThreeAttempts() {
+        var attempts = 0
+        assertThrows(AssertionError::class.java) {
+            measuredCounts(50) { attempts++; 49 to 0 }
+        }
+        assertEquals(3, attempts)
+        assertEquals(2, measuredCounts(50) { 50 to if (it == 1) 1 else 0 })
+        assertEquals(1, measuredCounts(50) { 50 to 0 })
+        var errors = 0
+        assertThrows(IllegalStateException::class.java) { measuredCounts(50) { errors++; error("UI") } }
+        assertEquals(1, errors)
+    }
+
+    @Test
+    fun reasonAndStatusBelongToOneSession() {
+        fun read(rows: String) = PigHistorySpec.resultFields(ApiResult(200, "[$rows]"), "a", "result", "reason")
+        val row = """{"sessionId":"a","result":"Discrepancy","reason":"ok"}"""
+        assertEquals("Discrepancy" to "ok", read(row))
+        assertNull(read("$row,$row"))
+        assertNull(read(row.replace("\"a\"", "\"b\"")))
+    }
+
+    @Test
+    fun clickMustNotUnlockCount() {
+        for (editable in listOf(true, false)) {
+            val action = if (editable) "this.contentEditable='true'" else ""
+            com.nextrobotics.swinefarm.tests.support.withMarkup("""<section>
+                <div><span>Difference</span><b>-5</b></div><div><span>Duration</span><b>01:20</b></div>
+                <div><span>AI Count</span><b onclick="$action">50</b></div></section>""") {
+                val page = com.nextrobotics.swinefarm.pages.pig.PigCountingPage(it)
+                assertEquals("-5", page.resultValue("Difference"))
+                assertEquals(!editable, page.countStaysReadOnly())
+            }
+        }
     }
 }

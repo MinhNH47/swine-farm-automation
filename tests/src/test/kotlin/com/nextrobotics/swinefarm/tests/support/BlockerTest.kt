@@ -134,7 +134,7 @@ abstract class BlockerTest : AppTest() {
     /** Đúng [size] giá trị do dev cung cấp trong [key], cách nhau bằng `|`; thiếu hoặc sai số lượng thì Blocked. */
     protected fun devList(key: String, step: Int, size: Int): List<String> = devValues(key, step, size)
 
-    /** Giá trị của 11 chức năng trong [key]. */
+    /** Giá trị của 12 chức năng trong [key]. */
     internal fun permissionList(key: String, step: Int): Map<Permission, String> = PermissionMatrix.values(key, step)
 
     /** Mọi quyền của 4 nhóm theo khóa API. */

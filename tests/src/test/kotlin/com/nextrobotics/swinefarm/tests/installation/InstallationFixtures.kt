@@ -10,6 +10,27 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 internal object InstallationFixtures {
+    fun onTime(elapsedNanos: Long?): Boolean =
+        elapsedNanos != null && elapsedNanos in 0..Duration.ofSeconds(10).toNanos()
+
+    /** Mỗi camera hoạt động có một cặp khung hình lấy độc lập từ nguồn gửi và tile trên trình duyệt. */
+    fun frameDelays(
+        lines: List<String>, expected: Map<String, String>, issued: Instant, confirmed: Instant,
+    ): Map<String, Long>? {
+        val delays = mutableMapOf<String, Long>()
+        for (line in lines) {
+            val fields = line.split('|').map(String::trim)
+            if (fields.size != 6 || fields.any(String::isBlank)) return null
+            val code = fields[0]
+            if (code in delays || expected[code] != fields[1] || fields[2] != fields[4]) return null
+            val sent = TimeText.parseInstant(fields[3]) ?: return null
+            val shown = TimeText.parseInstant(fields[5]) ?: return null
+            if (sent < issued || shown < sent || shown > confirmed) return null
+            delays[code] = Duration.between(sent, shown).toNanos()
+        }
+        return delays.takeIf { it.isNotEmpty() && it.keys == expected.keys }
+    }
+
     data class Camera(
         val cpCode: String, val webId: String, val name: String, val zone: String, val ip: String,
         val hardwareDown: Boolean,

@@ -5,7 +5,7 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage.Companion.GROUPS_EN
 
-/** 11 chức năng theo thứ tự ở Data input của TCUSER_024. [allowed] là mặc định của System Admin, Farm Manager, Pigpro, Operator. */
+/** 12 chức năng theo thứ tự ở Data input của TCUSER_024. [allowed] là mặc định của System Admin, Farm Manager, Pigpro, Operator. */
 internal enum class Permission(vararg allowed: Boolean) {
     VIEW_SCREENS(true, true, true, true),
     REGISTER_PROFILES(true, true, true, true),
@@ -18,6 +18,7 @@ internal enum class Permission(vararg allowed: Boolean) {
     PERMISSION_TABLE(true, false, false, false),
     RESTART_EDGE(true, true, true, false),
     OPERATION_LOG(true, false, false, false),
+    DELETE_ACCOUNTS(true, false, false, false),
     ;
 
     val allowed: List<Boolean> = allowed.toList()
@@ -25,13 +26,13 @@ internal enum class Permission(vararg allowed: Boolean) {
 
 /** Ma trận phân quyền theo khóa của `GET /api/permission-groups`, dùng chung cho mọi module cần biết quyền mặc định. */
 internal object PermissionMatrix {
-    /** Tên dòng EN của 11 chức năng, cách nhau bằng `|`. Chức năng dùng chung dòng thì lặp lại tên. */
+    /** Tên dòng EN của 12 chức năng, cách nhau bằng `|`. Chức năng dùng chung dòng thì lặp lại tên. */
     const val EN_NAMES = "SF_TCUSER_EN_PERMISSIONS"
 
     /** Như [EN_NAMES], ở chế độ VI. */
     const val VI_NAMES = "SF_TCUSER_VI_PERMISSIONS"
 
-    /** Khóa trong `matrix` của 11 chức năng, cách nhau bằng `|`. Chức năng có nhiều khóa thì nối bằng `+`. */
+    /** Khóa trong `matrix` của 12 chức năng, cách nhau bằng `|`. Chức năng có nhiều khóa thì nối bằng `+`. */
     const val API_KEYS = "SF_TCUSER_API_PERMISSIONS"
 
     /** Mức quản lý tài khoản mà API trả cho System Admin, Farm Manager, Pigpro, Operator, cách nhau bằng `|`. */
@@ -39,7 +40,7 @@ internal object PermissionMatrix {
 
     private val OPERATOR = GROUPS_EN.last()
 
-    /** Giá trị của 11 chức năng trong khóa cấu hình [key]; thiếu hoặc sai số lượng thì Blocked tại [step]. */
+    /** Giá trị của 12 chức năng trong khóa cấu hình [key]; thiếu hoặc sai số lượng thì Blocked tại [step]. */
     fun values(key: String, step: Int): Map<Permission, String> = Permission.entries.zip(devValues(key, step, Permission.entries.size)).toMap()
 
     /** Các khóa API của [permission] theo [keys] đọc từ [API_KEYS]. */

@@ -22,6 +22,14 @@ class FacePassOfflineTest {
     private val entered: Instant = Instant.parse("2026-12-27T01:00:00Z")
     private var clock = entered
 
+    @Test
+    fun unknownRequiresVisiblePaintButNoFixedShade() {
+        assertTrue(visibleUnknownTag(0.4, 1))
+        assertTrue(visibleUnknownTag(1, 0.7))
+        assertFalse(visibleUnknownTag(0, 1))
+        assertFalse(visibleUnknownTag(1, 0))
+    }
+
     @AfterEach
     fun restore() = config.restore()
 
@@ -38,6 +46,7 @@ class FacePassOfflineTest {
         assertAll(
             { assertFalse(strict.inTime(entered)) },
             { assertTrue(free.inTime(entered)) },
+            { assertEquals(6000L, free.elapsed(entered)) },
             { assertFalse(Live("chưa hiện", 5_000) { false }.apply { observe() }.inTime(entered)) },
         )
     }

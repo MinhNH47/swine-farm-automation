@@ -2,6 +2,8 @@ package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.spec.UserListSpec.Account
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Credentials
+import com.nextrobotics.swinefarm.tests.support.temporaryPassword
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -9,6 +11,17 @@ import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
 import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+
+/** Chỉ trả thông tin đăng nhập mới sau khi vào được trang chính. */
+internal fun changeFirstPassword(
+    initial: Credentials, window: LoginPage, title: String, button: String, step: Int, limit: Number,
+): Credentials {
+    val current = initial.copy(password = temporaryPassword())
+    assertTrue(window.changeScreen(title), "Bước $step: kiểm tra màn đổi mật khẩu")
+    window.submitNewPassword(current.password, button)
+    assertTrue(window.onSameTab(::NavBarPage).waitForSidebar(limit), "Bước $step: vào trang chính sau khi đổi")
+    return current
+}
 
 internal const val INVALID_LOGIN = "Invalid username or password."
 
@@ -84,3 +97,19 @@ internal fun refusedInTurn(step: Int, what: String, calls: List<Pair<String, () 
         assertTrue(RefusedDeletes.isRefusal(status), "Bước $step: API phải từ chối $what của $who, đang trả $status")
         status
     }
+
+/** Không nhận bí danh của tài khoản đang dùng, ID lặp hoặc token sai chủ. */
+internal fun disposableAdmins(
+    accounts: List<com.nextrobotics.swinefarm.api.spec.UserListSpec.Account>,
+    emails: List<String>, protectedUsers: Set<String>, owner: String?, confirmed: Boolean,
+): Boolean {
+    if (!confirmed || emails.size != 2 || emails.any(String::isBlank) || emails.first() != owner ||
+        emails.first().equals(emails.last(), true)) return false
+    val pair = emails.map { email ->
+        val account = accounts.singleOrNull { it.matches(email) } ?: return false
+        if (account.email != email || account.role != "System Admin" || account.id.isNullOrBlank() ||
+            accounts.count { it.id == account.id } != 1 || protectedUsers.any(account::matches)) return false
+        account
+    }
+    return pair.first().id != pair.last().id
+}

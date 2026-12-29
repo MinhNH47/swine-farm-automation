@@ -191,6 +191,7 @@ abstract class FacePassSupport : FaceTestSupport() {
         val left = Duration.between(Instant.now(), entered.plusMillis(checks.maxOf { it.limitMs })).toMillis()
         if (left > 0) face.waitUntil(left) { look(); checks.all { it.seen } }
         assertAll(checks.map { check -> Executable {
+            log.info("Bước {}: sau {} ms thấy tín hiệu (hạn {} ms)", step, check.elapsed(entered), check.limitMs)
             assertTrue(check.inTime(entered), "Bước $step: ${check.what} trong ${check.limitMs / 1000} giây từ lúc người bước vào")
         } })
         // Người đã rời đi: chờ thêm để thấy lượt ghi lặp nếu có.

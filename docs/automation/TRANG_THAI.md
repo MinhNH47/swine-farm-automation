@@ -1,5 +1,15 @@
 # Tình trạng project automation Swine Farm
 
+29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
+
+Bản gộp gồm 20 module, 488 TC_ID. Build và secretScan đạt. Chạy offline 9 lớp liên quan đạt 87/87, không lỗi hoặc bỏ qua. Dry-run mặc định 849 bài (468 mã), manual 22 bài (20 mã), không thiếu hoặc trùng mã. Đã bổ sung bàn giao TCCOMPAT ở `4fd1dc6a`. Chưa chạy web.
+
+Rà 8 ca thay đổi trên sheet ngày 29/12. Đã sửa TCINS_010, TCDASH_003, TCDASH_042, TCCPB_014, TCCAM_037 và TCFACE_010. TCINS_008, TCUSER_019 chỉ đổi cách diễn đạt điều kiện MFA. Khi chạy thật cần thông tin MFA, đầu dò khung hình ở hai trại và môi trường cách ly sự kiện. TCCPB_014 dùng t2 là lúc cắm dây theo bước 1, Data input còn ghi giờ Online.
+
+Còn chờ sửa hoặc review trước khi gộp TCVEH, TCFMON, TCFPZ, TCWALL, TCPPE và TCPERF. TCPERF có bản `996cd074`, chưa duyệt toàn module. TCPERF_002 và TCPERF_006 bước 6 còn chờ TCPPE.
+
+Đã gỡ FaceLogPage.hasSearch và search vì TCFACE_010 đọc cột CAMERA qua nhiều trang.
+
 27/12/2026 19:45 · Tạm dừng đợt cập nhật theo Testcases 21:38. Đã gộp 12/22 module vào `integration/automation`: TCLOG, TCUXUI, TCLANG, TCNAV, TCDASH (còn 040 chờ TCVEH), TCEVT, TCUSER, TCROLE, TCEDG, TCCAM, TCCPB, TCFACE. Đã có code, chưa review Đạt nên chưa gộp: `sua/tcfmon-tc2138` `cb4f2eb1` (chờ review lượt 2), `sua/tcfpz-tc2138` `786ec6e7` (chờ review lượt 1), `fix/tcveh-tc25` `b3af3a0a` (đã commit phần sửa lượt 2, chưa kiểm đủ và chưa cập nhật bàn giao), `sua/tcwall-tc2138` `93cb5fb6` (chưa sửa theo review lượt 1). Chưa mở: TCPIG, TCPPE, TCINS, TCCOMPAT, TCSEC, TCPERF. Chưa chạy web.
 
 27/12/2026 · Gộp TCFACE theo Testcases 21:38 (`05ea2d8a`, review Đạt lượt 2 `5aff8933`) vào `integration/automation` tại `7bced330`. Build, 346/346 bài offline, dry-run 814 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R11–R13 mức Thấp, sửa trước lần chạy web đầu.

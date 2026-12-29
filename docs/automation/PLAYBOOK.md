@@ -328,3 +328,73 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 - [PB-135] Request tạo bản ghi phải bị từ chối: chỉ mã 4xx mới chắc là chưa tạo, 5xx, 3xx hoặc mất kết nối thì coi như đã tạo và không gửi request tạo nào sau đó (`mayHaveCreated`, `WrongDataAttempts`). Dựng đủ request, token, khóa của mọi bước rồi mới gửi request đầu tiên. Request giống nhau gửi lại ở bước sau thì chỉ gửi khi lần trước đã chắc bị từ chối. Bổ sung cho PB-125, PB-126. Phạm vi TCROLE_004, 009. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-136] Ca vừa đổi tên vừa thử lệnh xóa trên cùng một bản ghi thì gọi `RefusedDeletes.prepare` trước lần đổi tên đầu tiên, vì tên là dấu nhận biết để chứng minh đường dẫn, rồi mới `sendAll` ở đúng bước của TC. Phạm vi TCROLE_002. Viết ngày 26/12/2026, chưa chạy web.
 - [PB-137] Kiểm nút bật pipeline đang khóa thì bấm rồi theo dõi hết thời gian khởi động tối đa: pipeline đang khởi động vẫn trả "chưa chạy" nên theo dõi ngắn hơn sẽ đạt sai. Đăng ký tắt pipeline trước lần bấm. Phạm vi TCROLE_008, cùng cách với TCFACE. Viết ngày 26/12/2026, chưa chạy web.
+
+### PB-187 · Bằng chứng ảnh và clip
+
+Kiểm ảnh bằng complete và naturalWidth. Với clip, kiểm thời gian phát tiến lên. Không suy ra clip chạy được từ nút phát. Đọc loại bằng chứng từ đúng ID trước và chờ đủ từng loại, vì ảnh và clip có thể xuất hiện ở hai thời điểm khác nhau.
+
+### PB-188 · Thời hạn từng camera
+
+Đo từ lúc mở từng ô. Một ô chậm phải bị phát hiện ngay cả khi các ô khác nhanh.
+
+### PB-189 · Hai bộ thời gian
+
+Giữ riêng ID và loại thời gian của từng đợt. P95 của 100 số là số thứ 95 sau sắp tăng. Kiểm cả 5 và 6 mẫu chậm. Đối chiếu toàn bộ ID xử lý với cửa sổ 72 giờ, loại event và đợt pipeline. Đo từng tệp độc lập để thiếu một tệp không che P95 vượt ngưỡng ở tệp khác.
+
+### PB-190 · Nghiệm thu theo cặp
+
+Dùng SF_ACCEPTANCE_PAIR chọn 1 hoặc 2, kiểm ID khác nhau và giữ cùng quy ước cho Dashboard và Playback.
+
+### PB-191 · Chọn đúng tài khoản
+
+Kiểm chưa có email trước khi tạo, sau đó ghép ID và email. Ngay lúc bấm phải có đúng một dòng khớp email phân biệt hoa thường.
+
+### PB-192 · Hộp xác nhận
+
+So toàn bộ chữ đã thay {email} và đúng nút. Sai đối tượng thì hủy và giữ lỗi gốc.
+
+### PB-193 · Dọn khi lỗi
+
+Dùng lại luồng xóa thông thường. Dọn thành công không thay đổi kết quả bước xóa đã lỗi. Trước mỗi lệnh xóa tài khoản qua API, đọc chi tiết ngay tại đường dẫn đích và đối chiếu ID, email, nhóm. Khi bước xác minh trước bị chặn, không gửi lệnh tiếp theo dù các khối chạy độc lập. Chỉ báo dev bản ghi còn lại hoặc chưa xác minh được.
+
+### PB-194 · Quyền xóa tài khoản
+
+Quyền thứ 12 tách khỏi mức thêm và sửa. So đủ bốn nhóm bằng khóa API và nhãn ở cả hai ngôn ngữ.
+
+### PB-195 · Tài khoản quản trị thử
+
+Chỉ dùng cặp riêng đã xác nhận. Đối chiếu mọi định danh với tài khoản cấu hình, kiểm nhóm, ID duy nhất và chủ phiên trước khi thử.
+
+### PB-196 · Đăng nhập lần đầu
+
+Thiếu sidebar chưa đủ để kết luận web yêu cầu đổi mật khẩu. Kiểm tiêu đề và ô mật khẩu, loại màn trắng và trang lỗi. Sau khi lưu phải thấy sidebar. Khi kiểm đặt lại mật khẩu, dùng mật khẩu có hiệu lực ngay trước lúc đặt lại.
+
+### PB-197 · Cắm dây và Online
+
+t2 là lúc cắm dây. Camera có thể ghi lại trước lần API báo Online. Kiểm khoảng mất ghi và hạn có lại bản ghi bằng hai mốc riêng.
+
+### PB-198 · Sai số giờ rút dây
+
+Khi nhãn chỉ hiện phút và đồng hồ người thao tác có thể nhanh, trừ cả hai sai số ở đầu khoảng trước khi mất ghi.
+
+### PB-199 · Không có mẫu API
+
+Không đồng nhất mất phản hồi với camera Offline. Lấy thêm mẫu kiểm chứng khi cần và giữ nguyên hạn kết nối ban đầu.
+
+### PB-200 · Phân biệt xác thực và luồng
+
+Giữ mật khẩu đúng khi làm sai URL. Kiểm riêng kết quả xác thực, lỗi luồng và thuộc tính disabled, không bấm thử nút tạo.
+
+### PB-201 · Nhãn Unknown
+
+So chữ ở nhận dạng gần đây, thêm nền và viền ở Access Log. Giữ chuẩn màu riêng cho Approved và Denied. Lý do Unknown lấy theo từng kịch bản đã xác nhận.
+
+### PB-202 · Thử lại khi đếm
+
+Chỉ so số đếm sau khi các kiểm tra độc lập đã qua. Dùng mã lô riêng, ghi số lần và lấy lại ba tổng trước từng lượt. Không bắt lỗi giao diện hoặc API để chạy lại. So Difference, trạng thái và tổng theo số thực tế ngay cả khi khác mẫu.
+
+### PB-203 · Đo hình theo mốc đã chốt ngày 29/12
+
+TCINS_010 lấy khung đầu khi mở Camera Wall. Ghép mã CP, webId và mã khung gửi với mã khung hiển thị tại từng trại. TCDASH_042, TCCPB_014 dùng một hạn hai phút cho cả API và hình từ lúc có mạng. Dashboard tính riêng năm giây sau khi API Online. TCCAM_037 phải đọc lại vùng đã khôi phục trước GET bước 5, vẫn giữ thao tác dự phòng cuối ca. Offline 69/69 đạt trên nhánh cap-nhat-tc-2812.
+
+PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ xác nhận, rồi bỏ mẫu trước mốc khôi phục. Hai vị trí phát giống nhau sau hạn chưa đủ kết luận video mất hình. Phân biệt trường hợp này với tile vẫn Offline ở hạn.

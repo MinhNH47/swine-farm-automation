@@ -18,6 +18,22 @@ import java.util.concurrent.Executors
 
 /** Các hàm đọc và đối chiếu số liệu của Dashboard, chạy không cần web. */
 class DashboardReadingsTest {
+    @Test
+    fun comparesUnknownWithinTheSameSeconds() {
+        val start = java.time.Instant.parse("2026-12-28T01:00:01Z")
+        val rows = listOf("Unknown", "Compliant", "Violation", "Unknown", "Violation").mapIndexed { i, label ->
+            mapOf("TIME" to "28/12/2026 08:00:0$i", "PPE STATUS" to label)
+        }
+        val api = mapOf("Compliant" to 1, "Violation" to 1, "Unknown" to 1)
+        assertEquals(api, ppeLogCounts(rows, start, start.plusSeconds(2)))
+        assertNotEquals(api, ppeLogCounts(rows.take(3), start, start.plusSeconds(2)))
+    }
+
+    @Test
+    fun allThreePpeResultsAreDistinct() {
+        assertEquals(listOf("Compliant", "Violation", "Unknown"), DashboardAcceptanceTest.PPE_RESULTS)
+    }
+
     /** Đồng hồ giả: mỗi lần đọc trang mất 100 ms, vòng chờ dừng khi hết hạn. */
     private class Clock(var ms: Long) {
         fun wait(budgetMs: Long, check: () -> Boolean): Boolean {

@@ -26,13 +26,13 @@ internal object RecordedParts {
     }
 
     /**
-     * Khoảng mất ghi từ [lost] tới [back] phải nằm ngoài phần có bản ghi, sau [back] có bản ghi tới [until].
+     * Khoảng mất ghi từ [lost] tới [back] phải nằm ngoài phần có bản ghi, ghi lại từ [back] tới chậm nhất [online] và duy trì tới [until].
      * [before] khác null thì phần [before] ngay trước [lost] cũng phải có bản ghi. Trả các điểm sai.
      */
-    fun gapProblems(shown: Coverage, lost: Instant, back: Instant, until: Instant, before: Duration?): List<String> = listOfNotNull(
+    fun gapProblems(shown: Coverage, lost: Instant, back: Instant, until: Instant, before: Duration?, online: Instant = back): List<String> = listOfNotNull(
         "khoảng mất ghi vẫn nằm trong phần có bản ghi".takeIf { shown.intersects(lost + TOLERANCE, back - TOLERANCE) },
-        "phần trước lúc mất ghi không có bản ghi".takeIf { before != null && !shown.covers(lost - before, lost - TOLERANCE) },
-        "phần sau khi camera Online không có bản ghi".takeIf { !shown.covers(back + TOLERANCE, until) },
+        "phần trước lúc mất ghi không có bản ghi".takeIf { before != null && !shown.covers(lost - before, lost - TOLERANCE - com.nextrobotics.swinefarm.tests.support.OPERATOR_CLOCK_LEAD) },
+        "phần sau khi camera Online không có bản ghi".takeIf { !shown.covers(online + TOLERANCE, until) },
     )
 
     /**

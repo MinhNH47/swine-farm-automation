@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.dashboard
 
 import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
+import com.nextrobotics.swinefarm.core.utils.TimeText
+import java.time.Instant
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -129,3 +131,11 @@ internal fun numberOfLabel(lines: List<String>, label: String, expected: String)
 internal fun cellMismatches(row: Map<String, String>, expected: Map<String, String>): List<String> =
     expected.filterNot { (column, text) -> text.equals(row[column.uppercase()], ignoreCase = true) }
         .map { (column, text) -> "$column là ${row[column.uppercase()]}, cần $text" }
+
+/** dayRows đã lọc ngày Việt Nam. Đồng hồ UI chính xác tới giây. */
+internal fun ppeLogCounts(rows: List<Map<String, String>>, since: Instant, until: Instant): Map<String, Int> {
+    val window = TimeText.vietnamLines(since).last()..TimeText.vietnamLines(until).last()
+    val clock = Regex("""\b\d{2}:\d{2}:\d{2}\b""")
+    return rows.filter { clock.findAll(it.getValue("TIME")).single().value in window }
+        .groupingBy { it.getValue("PPE STATUS") }.eachCount()
+}

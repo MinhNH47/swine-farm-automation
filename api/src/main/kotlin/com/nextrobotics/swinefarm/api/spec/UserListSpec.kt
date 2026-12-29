@@ -46,6 +46,15 @@ object UserListSpec {
     private fun idOf(user: JsonObject): String? =
         listOf("id", "userId").firstNotNullOfOrNull { key -> user.get(key)?.takeIf { it.isJsonPrimitive }?.asString }
 
+    /** GET chi tiết tại chính đường dẫn sắp xóa, không nhận mã hoặc email tham chiếu ở bản ghi con. */
+    fun matchesDetail(result: ApiResult, id: String, email: String, group: String): Boolean {
+        if (result.status != 200 || id.isBlank() || email.isBlank()) return false
+        val root = result.json?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
+        val row = if (root.has("data") && !root.has("id") && !root.has("userId")) root.objectAt("data") ?: return false else root
+        val role = row.text("roleName") ?: row.text("role") ?: row.objectAt("role")?.text("name")
+        return idOf(row) == id && row.text("email") == email && roleKey(role) == roleKey(group)
+    }
+
     /** Chuẩn hóa tên nhóm quyền để so UI với API: "Farm Manager", "farm_manager" → "farmmanager". */
     fun roleKey(role: String?): String? = role?.lowercase()?.filter { it.isLetterOrDigit() }
 

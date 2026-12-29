@@ -49,7 +49,7 @@ abstract class PigSessionSupport : PigSupport() {
         return Attempt(camera, code, before.map { it.id }.toSet(), tab, Instant.now()).also(attempts::add)
     }
 
-    private fun owned(a: Attempt, step: Int): Entry {
+    protected fun owned(a: Attempt, step: Int): Entry {
         val rows = sessions(step).filter { it.camera == a.camera && it.id !in a.before }
         val row = rows.singleOrNull { it.batch == a.code && !it.session.start.toInstant().isBefore(a.issued.minusSeconds(1)) }
             ?: fail<Entry>("Bước $step: Không xác định duy nhất phiên mới, kiểm tra thủ công")
@@ -141,35 +141,29 @@ abstract class PigSessionSupport : PigSupport() {
         a.finished = true
     }
 
-    protected fun save(a: Attempt, step: Int, note: Boolean = false, watch: () -> Unit = {}): Entry {
-        val saveName = fixture("SAVE", step)
+    protected fun save(a: Attempt, step: Int, automatic: Boolean = false, watch: () -> Unit = {}): Entry {
+        val saveName = if (automatic) null else fixture("SAVE", step)
         confirmation(a, step, false)
         assertTrue(owned(a, step).session.stop == null, "Bước $step: Phiên chưa dừng")
         a.submitted = true
         ui.accept()
         assertTrue(ui.waitUntil { !ui.dialogOpen() && ui.visible(STOPPED) }, "Bước $step: STOPPED")
-        assertFalse(ui.visible(LIVE), "Bước $step: Còn LIVE")
-        assertColor("#DBEAFE", ui.textStyle(STOPPED, "background-color"), "Bước $step: Nền")
-        assertColor("#1447E6", ui.textStyle(STOPPED, "color"), "Bước $step: Chữ")
+        val frameStep = if (automatic) 3 else step
+        assertFalse(ui.visible(LIVE), "Bước $frameStep: Còn LIVE")
+        assertColor("#DBEAFE", ui.textStyle(STOPPED, "background-color"), "Bước $frameStep: Nền")
+        assertColor("#1447E6", ui.textStyle(STOPPED, "color"), "Bước $frameStep: Chữ")
         val finalCount = ui.count() ?: fail<Int>("Bước $step: Thiếu AI Count khi dừng")
         val status = if (finalCount == a.expected) "Matched" else "Discrepancy"
         val opposite = if (finalCount == a.expected) "Discrepancy" else "Matched"
         assertTrue(ui.waitUntil { ui.visible(status) && !ui.visible(opposite) }, "Bước $step: Trạng thái sau Stop")
-        if (note) {
-            assertTrue(ui.enabled(START) && ui.locked(STOP), "Bước 3: Start mở và Stop khóa")
-            assertTrue(ui.visible(a.camera) && ui.dashed() && !ui.visible(fixture("AI_TAG", 3)),
-                "Bước 3: Giữ mã camera và ROI, bỏ tag AI")
-            if (finalCount != a.expected) {
-                assertColor("#FFE2E2", ui.textStyle(status, "background-color"), "Bước 4: Nền Discrepancy")
-                assertColor("#9F0712", ui.textStyle(status, "color"), "Bước 4: Chữ Discrepancy")
-            }
-            val label = fixture("NOTE", step)
-            ui.fill(label, "Ghi chu ${a.code}")
-            assertEquals("Ghi chu ${a.code}", ui.value(label), "Bước 5: Ghi chú")
-        }
+        if (saveName == null) return awaitSaved(a, step, finalCount)
         assertTrue(ui.enabled(saveName), "Bước $step: Lưu kết quả")
         watch()
         ui.press(saveName)
+        return awaitSaved(a, step, finalCount)
+    }
+
+    private fun awaitSaved(a: Attempt, step: Int, finalCount: Int): Entry {
         var saved = owned(a, step)
         assertTrue(ui.waitUntil {
             if (!saved.session.saved) saved = owned(a, step)

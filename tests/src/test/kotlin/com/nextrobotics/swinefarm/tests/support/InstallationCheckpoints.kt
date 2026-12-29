@@ -23,11 +23,12 @@ internal class InstallationCheckpoints(root: Path, testId: String) {
         return Request(directory.resolve("$label.confirmed"), issued, directory.resolve(label).toString())
     }
 
-    fun await(request: Request, timeout: Duration = Duration.ofMinutes(10)): Instant? {
+    fun await(request: Request, timeout: Duration = Duration.ofMinutes(10), observe: () -> Unit = {}): Instant? {
         val deadline = System.nanoTime() + timeout.toNanos()
         directory.fileSystem.newWatchService().use { watcher ->
             directory.register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
             while (true) {
+                observe()
                 confirmation(request)?.let { return it }
                 val remaining = deadline - System.nanoTime()
                 if (remaining <= 0) return null

@@ -112,7 +112,7 @@ abstract class UserTestSupport : BlockerTest() {
         { assertTrue(form.note(field).isNotEmpty(), "Bước $step: chữ lỗi dưới ô ${field.name}") },
     )
 
-    /** Web không có chức năng xóa, khóa tài khoản nên mọi dòng đều không có nút, icon này. */
+    /** Dùng cho nhóm không được xóa hoặc khóa tài khoản. */
     protected fun assertNoRemovalControls(step: Int, who: String = SYSTEM_ADMIN) =
         assertEquals(emptyList<String>(), users.removalControls(), "Bước $step: điều khiển xóa, khóa tài khoản trong bảng của $who")
 
@@ -173,7 +173,7 @@ abstract class UserTestSupport : BlockerTest() {
         val GROUPS_EN = PermissionGroupsPage.GROUPS_EN
         val GROUPS_VI = listOf(SYSTEM_ADMIN, "Quản lý trại", PIGPRO, "Nhân viên vận hành")
 
-        /** Chữ xóa, kể cả viết hoa; các nhóm quyền không còn quyền xóa nào. */
+        /** Chữ xóa, kể cả viết hoa. */
         val DELETE_WORD = Regex("""(?iu)(?<!\p{L})(xóa|xoá|delete|remove)(?!\p{L})""")
         private const val DIALOG_WINDOW = 1_000L
         private const val ACCESS_WINDOW = 5_000L

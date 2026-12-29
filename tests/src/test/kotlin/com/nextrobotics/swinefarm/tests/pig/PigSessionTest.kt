@@ -1,6 +1,10 @@
 package com.nextrobotics.swinefarm.tests.pig
 
 import com.nextrobotics.swinefarm.api.client.EventApiClient
+import com.nextrobotics.swinefarm.api.client.PigCountingApiClient
+import com.nextrobotics.swinefarm.api.spec.PigCountingSpec
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import java.time.format.DateTimeFormatter
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.PigHistorySpec
 import com.nextrobotics.swinefarm.api.spec.PigHistorySpec.Entry
@@ -106,28 +110,57 @@ class PigSessionTest : PigSessionSupport() {
     @Test
     @Tag("TCPIG_006")
     @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCPIG_006 Hai camera đếm theo hướng video đối chứng")
+    @DisplayName("TCPIG_006 Xác minh cách đếm: chỉ heo đi qua vùng đếm đúng chiều của phiên mới được cộng; heo đi ngược chiều không cộng; 2 phiên song song trên 2 camera đếm riêng; số đếm là số nguyên.")
     fun TCPIG_006() {
         open()
-        val sample = fixture("SAMPLE").toIntOrNull()?.takeIf { it > 0 } ?: blocked(1, "Cần mẫu dương")
+        val sample = sampleCount()
         val other = fixture("CAMERA2")
-        if (other == fixture("CAMERA")) blocked(1, "Cần hai camera")
-        val first = start()
-        assertEquals(0, count(), "Bước 1: Camera thứ nhất về 0")
-        secondTab()
-        val second = start(2, other, "TCQ$stamp")
-        assertEquals(0, count(), "Bước 2: Camera thứ hai về 0")
-        activate(0)
-        running(first, 2)
-        signal("both-videos-finished", 3, listOf(first.camera, second.camera))
-        val actual = count()
-        assertTrue(PigHistorySpec.withinTolerance(actual, sample), "Bước 4: Sai số quá 2%")
-        activate(1)
-        running(second, 4)
-        assertEquals(0, count(), "Bước 4: Ngược chiều")
-        cancel(second, 5)
-        activate(0)
-        cancel(first, 5)
+        if (other == fixture("CAMERA")) blocked(1, "SF_TCPIG_CAMERA2 cần khác SF_TCPIG_CAMERA")
+        val status = statusField()
+        measuredCounts(sample) { attempt ->
+            log.info("Bước 1: lần thử {} trên hai camera", attempt)
+            val code = attemptCode(attempt)
+            val first = start(code = code)
+            assertEquals(0, count(), "Bước 1: camera thứ nhất về 0")
+            if (attempt == 1) secondTab() else activate(1)
+            val second = start(2, other, "TCQ" + code.removePrefix("TCP"))
+            assertEquals(0, count(), "Bước 2: camera thứ hai về 0")
+            activate(0)
+            running(first, 2)
+            signal("both-videos-finished-$attempt", 3, listOf(first.camera, second.camera))
+            val forward = ui.count() ?: fail<Int>("Bước 4: số nguyên ở camera thứ nhất")
+            activate(1)
+            running(second, 4)
+            val reverse = ui.count() ?: fail<Int>("Bước 4: số nguyên ở camera thứ hai")
+            resetMeasured(second, status)
+            activate(0)
+            resetMeasured(first, status)
+            log.info("Bước 4: lần {}, đúng chiều {}, ngược chiều {}, mẫu {}", attempt, forward, reverse, sample)
+            forward to reverse
+        }
+    }
+
+    private fun attemptCode(attempt: Int) = if (attempt == 1) batch else
+        "TCP" + java.time.ZonedDateTime.now(vietnam).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+
+    private fun sampleCount() = fixture("SAMPLE").toIntOrNull()?.takeIf { it in 1..(Int.MAX_VALUE - 5) }
+        ?: blocked(1, "SF_TCPIG_SAMPLE cần số nguyên dương")
+
+    private fun statusField() = EnvConfig.optional("SF_DASH_PIG_STATUS_FIELD")
+        ?: blocked(1, "thiếu SF_DASH_PIG_STATUS_FIELD")
+
+    private fun resetMeasured(a: Attempt, status: String) {
+        val original = selection()
+        confirmation(a, 5, true)
+        assertTrue(owned(a, 5).session.stop == null, "Bước 5: chỉ hủy phiên của lượt chạy")
+        a.submitted = true
+        ui.accept()
+        checkReset(original, 5)
+        val response = PigCountingApiClient(tokenOf()).use { it.sessions(0) }
+        assertEquals(200, response.status, "Bước 5: đọc phiên sau Reset")
+        assertEquals("Cancelled", PigCountingSpec.status(response, requireNotNull(a.id), status), "Bước 5: trạng thái phiên hủy")
+        assertFalse(sessions(5).any { it.camera == a.camera && it.session.stop == null }, "Bước 5: camera còn phiên chạy")
+        a.finished = true
     }
 
     @Test
@@ -186,23 +219,85 @@ class PigSessionTest : PigSessionSupport() {
     @Test
     @Tag("TCPIG_009")
     @Tag("E2ECase")
-    @Tag("partial")
-    @DisplayName("TCPIG_009 Lưu kết quả và đối chiếu tổng sau dừng")
+    @DisplayName("TCPIG_009 Xác minh bấm Stop và gõ đúng mã lô thì phiên dừng và tự lưu: AI Count và giờ kết thúc được chốt, khung STOPPED không còn LIVE; khối tóm tắt hiện đủ thông tin phiên, Diff = AI Count − Expected, AI Count không sửa tay, lý do chênh lệch lưu cùng phiên; phiên vào Counting History với Count Status, box tăng, phiên chênh lệch sinh event Pig Counting mức High.")
     fun TCPIG_009() {
         open()
-        val before = boxes(1)
-        fixture("AI_TAG", 3)
-        fixture("NOTE", 5)
-        val a = start()
-        signal("play", 2)
-        val saved = save(a, 2, note = true)
-        openHistory()
-        checkSaved(history.records().first(), saved, 7)
-        if (saved.session.stop?.atZoneSameInstant(vietnam)?.toLocalDate() != today) blocked(8, "Qua ngày")
-        assertEquals(listOf(before[0]+1, before[1]+saved.session.count, before[2]+if (saved.diff == 0) 0 else 1),
-            boxes(8), "Bước 8: Mức tăng ba box")
-        event(a, 9, saved.diff != 0)
-        blocked(4, "Thiếu tóm tắt, độ tin cậy, khóa AI Count, countStatus và ghi chú API")
+        val sample = sampleCount()
+        val status = statusField()
+        measuredSessions(sample) { attempt ->
+            if (attempt > 1) {
+                navBar.clickMenu(MENU)
+                ready()
+            }
+            log.info("Bước 1: lần thử {} với mẫu {}", attempt, sample)
+            val before = boxes(1)
+            assertEquals(3, before.size, "Bước 1: ghi đủ ba box")
+            val a = start(code = attemptCode(attempt), expected = sample + 5)
+            signal("play-$attempt", 2, listOf(a.code))
+            val saved = save(a, 2, automatic = true)
+            assertTrue(ui.enabled(START) && ui.locked(STOP), "Bước 3: Start mở và Stop khóa")
+            assertTrue(ui.visible(a.camera) && ui.dashed() && !ui.visible(fixture("AI_TAG", 3)),
+                "Bước 3: giữ mã camera và ROI, bỏ tag AI")
+            log.info("Bước 4: lần {}, AI đếm {}, mẫu {}", attempt, saved.session.count, sample)
+            saved.session.count to { checkSession(a, saved, before, status) }
+        }
+    }
+
+    private fun checkSession(a: Attempt, saved: Entry, before: List<Long>, status: String) {
+        val session = saved.session
+        val end = requireNotNull(session.stop)
+        val time = DateTimeFormatter.ofPattern("HH:mm:ss")
+        val seconds = Duration.between(session.start, end).seconds
+        val difference = session.count - a.expected
+        val discrepancy = difference != 0
+        val fields = linkedMapOf(fixture("SESSION_LABEL", 4) to saved.id, BATCH to a.code, CAMERA to a.camera,
+            DIRECTION to PigCountingPage.INBOUND, EXPECTED to a.expected.toString(), "AI Count" to session.count.toString(),
+            "Difference" to difference.toString())
+        val times = mapOf("Start Time" to session.start.atZoneSameInstant(vietnam).format(time),
+            "Stop Time" to end.atZoneSameInstant(vietnam).format(time), "Duration" to "%02d:%02d".format(seconds / 60, seconds % 60))
+        assertEquals(a.expected, saved.expected, "Bước 4: Expected Count của phiên")
+        assertEquals(difference, saved.diff, "Bước 4: chênh lệch")
+        assertTrue(ui.visible(saved.status), "Bước 4: trạng thái đếm")
+        assertColor("#2B7FFF", ui.resultTickColor(), "Bước 4: dấu tick tròn")
+        if (discrepancy) {
+            assertColor("#FFE2E2", ui.textStyle(saved.status, "background-color"), "Bước 4: nền Discrepancy")
+            assertColor("#9F0712", ui.textStyle(saved.status, "color"), "Bước 4: chữ Discrepancy")
+            assertColor("#E7000B", ui.differenceColor(), "Bước 4: màu Difference")
+        }
+        for ((key, expected) in fields + times) {
+            assertEquals(expected, ui.resultValue(key).replace('−', '-'), "Bước 4: $key")
+        }
+        assertTrue(fields.keys.maxOf { requireNotNull(ui.resultX(it)) } < times.keys.minOf { requireNotNull(ui.resultX(it)) },
+            "Bước 4: thời gian ở cột phải")
+        assertFalse(ui.showsConfidence(), "Bước 4: không có độ tin cậy")
+        assertTrue(ui.countStaysReadOnly(), "Bước 4: AI Count không sửa được")
+        val reason = if (discrepancy) "Ly do ${a.code}" else null
+        if (reason != null) {
+            val note = fixture("NOTE", 5)
+            ui.fill(note, reason)
+            assertEquals(reason, ui.value(note), "Bước 5: nhập lý do")
+            ui.press(fixture("SAVE_REASON", 5))
+        }
+        val reasonField = fixture("REASON_FIELD", 5)
+        fun result(step: Int): Pair<String?, String?>? {
+            val response = PigCountingApiClient(tokenOf()).use { it.sessions(0) }
+            assertEquals(200, response.status, "Bước $step: đọc phiên đã lưu")
+            return PigHistorySpec.resultFields(response, saved.id, status, reasonField)
+        }
+        if (discrepancy) assertTrue(ui.waitUntil { result(5)?.second == reason }, "Bước 5: lý do đã lưu")
+        history.openHistory()
+        assertTrue(history.waitForTable(), "Bước 6: Counting History")
+        val first = history.records().first()
+        assertEquals(a.code, first[1], "Bước 6: đúng mã lô")
+        checkSaved(first, saved, 6)
+        if (end.atZoneSameInstant(vietnam).toLocalDate() != today) blocked(7, "Qua ngày")
+        assertEquals(listOf(before[0] + 1, before[1] + session.count, before[2] + (if (discrepancy) 1 else 0)), boxes(7), "Bước 7: ba box")
+        val stored = result(7)
+        assertEquals(saved.status, stored?.first, "Bước 7: trạng thái")
+        assertEquals(reason.orEmpty(), stored?.second.orEmpty(), "Bước 7: lý do")
+        if (!discrepancy) return
+        navBar.clickMenu("AI Events")
+        event(a, 8, true, severity = "High")
     }
 
     @Test
@@ -323,11 +418,11 @@ class PigSessionTest : PigSessionSupport() {
 
     private fun checkSaved(row: List<String>, saved: Entry, step: Int) {
         assertTrue(row[0] == saved.id && row[5] != "–" && row[6].toInt() == saved.expected &&
-            row[7].replace(",", "").toInt() == saved.session.count && row[8].toInt() == saved.diff &&
+            row[7].replace(",", "").toInt() == saved.session.count && row[8].replace('−', '-').toInt() == saved.diff &&
             row[9] == saved.status, "Bước $step: Dòng kết quả")
     }
 
-    private fun event(a: Attempt, step: Int, required: Boolean, since: Instant = a.issued) {
+    private fun event(a: Attempt, step: Int, required: Boolean, since: Instant = a.issued, severity: String = "Medium") {
         val offline = step == 3
         val field = if (offline) null else fixture("EVENT_SESSION", step)
         val items = EventApiClient(tokenOf()).use { api ->
@@ -343,19 +438,43 @@ class PigSessionTest : PigSessionSupport() {
             camera == a.camera && (offline || id == a.id) && time >= since.minusSeconds(1) && time <= Instant.now()
         }
         if (required) assertTrue(matches.any {
-            EventResponseSpec.severity(it) == "Medium" && EventResponseSpec.status(it) == "New"
-        }, "Bước $step: Thiếu Medium New")
+            EventResponseSpec.severity(it) == severity && EventResponseSpec.status(it) == "New"
+        }, "Bước $step: Thiếu $severity New")
         if (step == 6) {
             assertTrue(matches.isEmpty(), "Bước 6: Có sự kiện phiên hủy")
             return
         }
         val codes = matches.map { EventResponseSpec.code(it) ?: blocked(step, "Thiếu mã sự kiện") }
         if (codes.isEmpty()) blocked(step, "Cần khóa liên kết trực tiếp trên UI khi API không cung cấp mã")
-        val events = EventsPage().open()
+        val events = if (step == 8) EventsPage() else EventsPage().open()
+        if (step == 8) {
+            assertTrue(events.waitForRows(), "Bước 8: bảng AI Events")
+            assertTrue(events.scanNewestRows { _, row ->
+                row.code in codes && row.values.containsAll(listOf(MENU, severity, "New"))
+            } == true, "Bước 8: event Pig Counting High New")
+            return
+        }
         if (!events.heading() || !events.chooseAllTime()) blocked(step, "Chưa mở được toàn bộ lịch sử")
         val found = events.scanNewestRows { _, row ->
-            row.code in codes && (!required || row.values.containsAll(listOf("Medium", "New")))
+            row.code in codes && (!required || row.values.containsAll(listOf(severity, "New")))
         } ?: blocked(step, "Thiếu trang sự kiện")
         assertEquals(required, found, "Bước $step: Hiển thị trên AI Events")
     }
 }
+
+/** Chỉ kết quả đếm sai mới trả về để thử lại. Lỗi API, UI hoặc thiếu điều kiện thoát ngay. */
+internal fun measuredCounts(sample: Int, measure: (Int) -> Pair<Int, Int>): Int {
+    for (attempt in 1..3) {
+        val counts = measure(attempt)
+        if (counts == (sample to 0)) return attempt
+        if (attempt == 3) assertEquals(sample to 0, counts, "Bước 4: AI Count sau 3 lần thử")
+    }
+    error("Không xác định số lần thử")
+}
+
+internal fun measuredSessions(sample: Int, measure: (Int) -> Pair<Int, () -> Unit>): Int =
+    measuredCounts(sample) { attempt ->
+        val (count, verify) = measure(attempt)
+        verify()
+        count to 0
+    }

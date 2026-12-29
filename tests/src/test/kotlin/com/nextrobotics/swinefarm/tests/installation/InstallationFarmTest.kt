@@ -37,7 +37,7 @@ class InstallationFarmTest : InstallationTest() {
     @Test
     @Tag("TCINS_008")
     @Tag("EdgeCase")
-    @DisplayName("TCINS_008 · Web, camera, AI, loa đèn và video bằng chứng tại máy chủ biên vẫn chạy khi trại mất Internet")
+    @DisplayName("TCINS_008 Xác minh web, xử lý AI và lưu bằng chứng tại máy chủ biên vẫn chạy đủ khi mạng trại không có Internet.")
     fun TCINS_008() {
         val s = session(farm(1), 1)
         val checkpoints = checkpoints("TCINS_008", 1)
@@ -92,7 +92,7 @@ class InstallationFarmTest : InstallationTest() {
             if (early.isNotEmpty()) blocked(6, "$early có giờ bật trước giờ event, cần quan sát lại")
             val events = events(offline, 7)
             val row = matchingEvent(events, fixture, occurred, 7, firstOnly = true)
-            verifyEvidence(events, row, fixture, occurred)
+            verifyEvidence(offline, token, events, row, fixture, occurred)
             assertApiEvent(offline, token, row.id, fixture, occurred, 10)
         } finally {
             restoredAt = awaitRestoration(checkpoints, INTERNET_RESTORE)
@@ -103,7 +103,7 @@ class InstallationFarmTest : InstallationTest() {
     @Test
     @Tag("TCINS_010")
     @Tag("HappyCase")
-    @DisplayName("TCINS_010 · Web mỗi trại đủ camera (TC1 30, TC2 38), đúng Edge, đúng AI service, không có camera của trại kia")
+    @DisplayName("TCINS_010 Xác minh sau cài đặt, web của mỗi trại (URL riêng) có đủ camera của trại theo phạm vi (TC1 30, TC2 38), mỗi camera đúng edge device, gán đúng AI service và không có camera của trại kia.")
     fun TCINS_010() {
         farm(1)
         val tc1 = session(Site.TC1, 1)
@@ -111,7 +111,9 @@ class InstallationFarmTest : InstallationTest() {
         assertDistinctOrigins(tc1, tc2)
         val inventory1 = inventory(Site.TC1, 2)
         val inventory2 = inventory(Site.TC2, 8)
+        // Bước 1–4: tổng số, từng dòng CP, từng tile và API trại 1
         auditFarm(tc1, inventory1, 1, 2, 3, 4, 1, 1)
+        // Bước 5–10: mở trại 2, đăng nhập rồi đối chiếu cùng danh sách CP trại 2
         auditFarm(tc2, inventory2, 7, 8, 9, 10, 5, 6)
         val missing = listOf(WASH_SERVICE, ISOLATION_SERVICE).filter { EnvConfig.optional(it) == null }
         if (missing.isNotEmpty()) blocked(2, "thiếu ${missing.joinToString()}, mới kiểm được số AI service và các tên đã biết của hai trại")
@@ -210,9 +212,34 @@ class InstallationFarmTest : InstallationTest() {
         val broken = inventory.cameras.filter { it.hardwareDown }
         log.info("{}: {} camera đã được IT xác nhận hỏng, miễn kiểm Online và phát hình", s.site, broken.size)
         broken.forEach { log.info("{}: camera CP {} đã xác nhận hỏng", s.site, it.cpCode) }
-        cameraWall(s, wallStep, inventory.tiles(), broken.map { it.tile() }.toSet())
+        checkFrames(s, inventory, broken.map { it.tile() }.toSet(), wallStep)
         val token = responseToken(apiLogin(s, apiStep), apiStep)
         verifyCameras(s, token, inventory, total, apiStep, services)
+    }
+
+    private fun checkFrames(s: FarmSession, inventory: InstallationFixtures.Inventory, broken: Set<CameraTile>, step: Int) {
+        val site = s.site
+        val active = inventory.cameras.filterNot { it.hardwareDown }.associate { it.cpCode to it.webId }
+        if (active.isEmpty()) {
+            cameraWall(s, step, inventory.tiles(), broken, measureFromMenu = false)
+            return
+        }
+        val checkpoints = checkpoints("TCINS_010", step)
+        val request = request(checkpoints, "frames-$site", listOf(
+            "Đo khung hình đầu tiên của từng camera khi mở Camera Wall $site, đồng bộ giờ với máy test.",
+            "Ghi vào frames-$site.frames mỗi dòng mã CP|webId|ID gửi|giờ gửi ISO UTC|ID hiện|giờ hiện ISO UTC.",
+            "Ghi giờ hoàn tất ISO UTC vào .confirmed sau khi xuất xong.",
+        ) + active.map { (code, id) -> "$code|$id" })
+        cameraWall(s, step, inventory.tiles(), broken, measureFromMenu = false)
+        val confirmed = confirm(checkpoints, request, step)
+        val path = request.confirmed.resolveSibling("frames-$site.frames")
+        val lines = try { Files.readAllLines(path) } catch (_: java.io.IOException) {
+            blocked(step, "chưa đọc được tệp đo khung hình $site")
+        }
+        val delays = InstallationFixtures.frameDelays(lines, active, request.issued, confirmed)
+            ?: blocked(step, "cần đủ từng camera của $site, đúng mã khung hình và mốc giờ trong lượt đo")
+        val late = delays.filterValues { !InstallationFixtures.onTime(it) }.keys
+        assertTrue(late.isEmpty(), "Bước $step: camera $site quá 10 giây từ lúc gửi đến lúc hiện hình: $late")
     }
 
     private fun inventory(site: Site, step: Int): InstallationFixtures.Inventory {
@@ -333,7 +360,7 @@ class InstallationFarmTest : InstallationTest() {
         return InstallationFixtures.near(time, occurred)
     }
 
-    private fun verifyEvidence(events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
+    private fun verifyEvidence(s: FarmSession, token: String, events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
         assertTrue(events.viewById(row.id)) { "Bước 8: dòng event đã đổi trước khi mở bằng chứng" }
         val detail = events.onSameTab(::EventDetailPage)
         assertEquals(row.id, detail.waitForDetail(TEN_SECONDS), "Bước 8: chi tiết đang mở sai event")
@@ -344,6 +371,16 @@ class InstallationFarmTest : InstallationTest() {
             InstallationFixtures.near(InstallationFixtures.uiTime(information.detectedAt), occurred)) {
             "Bước 8: camera hoặc thời điểm trên trang chi tiết không khớp"
         }
+        val result = EventApiClient(token, s.origin.toString()).use { it.byId(row.id) }
+        assertEquals(200, result.status, "Bước 8: GET chi tiết event")
+        val data = EventResponseSpec.event(result)
+        assertNotNull(data, "Bước 8: thiếu chi tiết event")
+        fun field(key: String) = EnvConfig.optional(key) ?: blocked(8, "thiếu $key")
+        val media = EventResponseSpec.evidence(data, row.id, field("SF_TCEVT_IMAGE_FIELD"), field("SF_TCEVT_EVIDENCE_FIELD"))
+        assertNotNull(media, "Bước 8: sai ID hoặc thiếu trường ảnh, clip trong API")
+        assertTrue(detail.waitForEvidence(media.photo, media.clip, TEN_SECONDS),
+            "Bước 9: thiếu bằng chứng, ảnh không tải được hoặc thiếu nút phát")
+        if (!media.clip && !detail.hasClip()) return
         assertTrue(detail.playAvailable()) { "Bước 9: thiếu nút phát video bằng chứng" }
         detail.play()
         var first: Double? = null

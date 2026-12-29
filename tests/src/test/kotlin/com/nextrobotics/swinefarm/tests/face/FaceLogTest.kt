@@ -178,7 +178,7 @@ class FaceLogTest : FaceTestSupport() {
 
     @Test
     @Tag("TCFACE_016") @Tag("HappyCase")
-    @DisplayName("TCFACE_016 Nhãn trạng thái Access Log chỉ có Approved, Denied, Unknown, đúng màu và khớp API")
+    @DisplayName("TCFACE_016 Xác minh nhãn trạng thái ở Access Log: chỉ có 3 loại \"Approved\", \"Denied\", \"Unknown\", đúng chữ, đúng màu và khớp API.")
     fun TCFACE_016() {
         openModule()
         openLog()
@@ -187,7 +187,10 @@ class FaceLogTest : FaceTestSupport() {
         assertEquals(emptySet<String>(), statuses.toSet() - RESULT_TAGS.keys, "Bước 2: không có nhãn ngoài 3 loại")
         RESULT_TAGS.forEach { (status, colors) ->
             val row = rows.firstOrNull { it.text(FaceLogPage.STATUS) == status } ?: return@forEach block("Bước 3 cần lượt $status trong 50 lượt mới nhất")
-            assertPaint(colors.take(2), accessLog.paint(row, FaceLogPage.STATUS, status), "Bước 3: nhãn $status")
+            val paint = accessLog.paint(row, FaceLogPage.STATUS, status)
+            if (colors != null) assertPaint(colors.take(2), paint, "Bước 3: nhãn $status")
+            else assertTrue(paint != null && visibleUnknownTag(paint.background.a, paint.border.a),
+                "Bước 3: Unknown có nền và viền nhìn thấy")
             assertTrue(accessLog.statusLabelIsOutlined(row), "Bước 3: nhãn $status bo góc, viền 1 px")
         }
         if (rows.size < COMPARED_ROWS) blocked(4, "cần ít nhất $COMPARED_ROWS lượt")
@@ -414,3 +417,5 @@ class FaceLogTest : FaceTestSupport() {
         val FILE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuuMMdd")
     }
 }
+
+internal fun visibleUnknownTag(background: Number, border: Number) = background.toDouble() > 0 && border.toDouble() > 0

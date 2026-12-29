@@ -153,6 +153,20 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun usernameValue(): String = usernameInput().inputValue()
+    private fun changeFields() = page.locator("input[type=password]:visible")
+
+    fun changeScreen(title: String): Boolean = changeFields().count() in 1..2 &&
+        page.getByText(title, Page.GetByTextOptions().setExact(true)).first().isVisible
+
+    fun submitNewPassword(password: String, button: String) = withRedactedPlaywrightError("Không đổi được mật khẩu") {
+        val fields = changeFields()
+        require(fields.count() in 1..2)
+        fields.all().forEach { it.fill(password) }
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(button).setExact(true)).click()
+    }
+
+    fun closeIsolatedWindow() = page.close()
+
     fun passwordLength(): Int = (passwordInput().evaluate("e => e.value.length") as Number).toInt()
     fun passwordMatches(value: String): Boolean =
         withRedactedPlaywrightError("Không so sánh được ô mật khẩu") {

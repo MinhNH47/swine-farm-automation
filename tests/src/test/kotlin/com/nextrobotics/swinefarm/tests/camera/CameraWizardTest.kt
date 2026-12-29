@@ -133,7 +133,7 @@ class CameraWizardTest : CameraFlowSupport() {
 
     @Test
     @Tag("TCCAM_024") @Tag("NegativeCase")
-    @DisplayName("TCCAM_024 Lỗi xác thực và luồng khóa xác nhận thêm")
+    @DisplayName("TCCAM_024 Xác minh 2 nút \"Test Authentications\", \"Test Stream\" ở bước 3 (Authentications) lỗi thì hiện khung lỗi ghi loại lỗi (sai tài khoản, sai luồng, không kết nối được camera) và nút \"Add Camera & Deploy to Edge\" ở bước 5 (Confirm) bị khóa, không thêm được camera.")
     fun TCCAM_024() {
         openManagement()
         val fixture = addFixture()
@@ -162,8 +162,24 @@ class CameraWizardTest : CameraFlowSupport() {
         next(wizard, Step.AUTH, 6)
         wizard.enterCredentials(fixture.username, fixture.password)
         checkResult(wizard, true, connectionError, 7)
-        closeEditor(step = 8)
-        assertFalse(management.hasCamera(fixture.id), "Bước 8: chưa tạo camera")
+        wizard.previous(previous)
+        assertStep(wizard, Step.CONNECTION, 8)
+        wizard.enterIp(fixture.ip)
+        val badStream = (fixture.mainStream ?: blocked(8, "thiếu SF_TEST_CAMERA_RTSP_URL")) + "-sai"
+        wizard.replaceMainStream(badStream)
+        next(wizard, Step.AUTH, 8)
+        wizard.fillAuthentication(fixture)
+        checkResult(wizard, true, authOk, 9)
+        val style = wizard.resultStyle(authOk)
+        assertNotNull(style, "Bước 9: có khung xác thực thành công")
+        assertColor(RESULT_BACKGROUND, style.background, "Bước 9: khung xanh")
+        assertFalse(wizard.resultVisible(streamError), "Bước 9: kết quả cũ phải được xóa khi đổi luồng")
+        checkResult(wizard, false, streamError, 9)
+        toConfirm(wizard, Step.AUTH, 10)
+        assertTrue(wizard.summaryCheckHasState(checkLabels.last(), failedStates.last()), "Bước 10: dòng luồng báo lỗi")
+        assertTrue(wizard.submitDisabled(), "Bước 10: nút thêm có disabled")
+        closeEditor(step = 11)
+        assertFalse(management.hasCamera(fixture.id), "Bước 11: chưa tạo camera")
     }
 
     @Test

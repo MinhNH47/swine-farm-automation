@@ -93,6 +93,22 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun open(id: String) = navigate(EventsPage.PATH + "/" + java.net.URLEncoder.encode(id, Charsets.UTF_8))
 
     fun waitForContent(timeoutMs: Number): Boolean = appears(information(), timeoutMs)
+    fun hasClip() = evidence().locator("video").count() > 0 || playAvailable()
+
+    private fun evidencePhotos() = evidence().locator("img:visible")
+
+    fun hasPhoto() = evidencePhotos().count() > 0
+
+    /** Chờ đầy đủ các loại được khai báo trong chi tiết API, dùng chung một hạn. */
+    fun waitForEvidence(photo: Boolean, clip: Boolean, limit: Number): Boolean =
+        (photo || clip) && waitUntil(limit) {
+            (!photo || photosLoaded()) && (!clip || playAvailable())
+        }
+
+    fun photosLoaded() = evidencePhotos().evaluateAll(
+        "images => images.length > 0 && images.every(i => i.complete && i.naturalWidth > 0 && i.naturalHeight > 0)"
+    ) == true
+
     fun evidenceVisible(): Boolean = evidence().isVisible
     fun actionsVisible(): Boolean = actions().isVisible
     fun missingEvent(): Boolean = page.getByText(MISSING_EVENT).filter(Locator.FilterOptions().setVisible(true)).first().isVisible

@@ -1,5 +1,13 @@
 # Tổng hợp automation Swine Farm
 
+29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
+
+Bản gộp gồm 20 module, 488 TC_ID. Build và secretScan đạt. Chạy offline 9 lớp liên quan đạt 87/87, không lỗi hoặc bỏ qua. Dry-run mặc định 849 bài (468 mã), manual 22 bài (20 mã), không thiếu hoặc trùng mã. Đã bổ sung bàn giao TCCOMPAT ở `4fd1dc6a`. Chưa chạy web.
+
+Rà 8 ca thay đổi trên sheet ngày 29/12. Đã sửa TCINS_010, TCDASH_003, TCDASH_042, TCCPB_014, TCCAM_037 và TCFACE_010. TCINS_008, TCUSER_019 chỉ đổi cách diễn đạt điều kiện MFA. Khi chạy thật cần thông tin MFA, đầu dò khung hình ở hai trại và môi trường cách ly sự kiện. TCCPB_014 dùng t2 là lúc cắm dây theo bước 1, Data input còn ghi giờ Online.
+
+Còn chờ sửa hoặc review trước khi gộp TCVEH, TCFMON, TCFPZ, TCWALL, TCPPE và TCPERF. TCPERF có bản `996cd074`, chưa duyệt toàn module. TCPERF_002 và TCPERF_006 bước 6 còn chờ TCPPE.
+
 Cập nhật 27/12/2026 · `integration/automation` có **20 module, 488 TC_ID**, dry-run mặc định 814 bài, thu 468 ca có TC_ID, 20 ca cần bật manual (TCLOG 5, TCEVT 5, TCUSER 4, TCEDG 2, TCCPB 4). Đã gộp theo Testcases 21:38 ngày 25/12: TCNAV (15 ca, review Đạt `edb8dc7`), TCDASH (41 ca, review Đạt `5d2fc6d`, còn 040 chờ TCVEH), TCEVT (38 ca, `3d1f2b7`, review Đạt `cecda03`), TCUSER (29 ca, `cbdde69`, review Đạt `4ccc8b7`), TCROLE (13 ca, `27cb3d9`, review Đạt `775a690`), TCEDG (20 ca, `b633ac1`, review Đạt `06291b7`), TCCAM (35 ca, `b9153b4`, review Đạt `4650eb9`), TCCPB (16 ca, `a31583f`, review Đạt `f232117`), TCFACE (46 ca, `05ea2d8a`, review Đạt `5aff8933`). Lỗi Thấp đợt 1 của TCROLE, TCUSER, TCEVT, TCDASH đã sửa (`3b4c7f6`, review Đạt `d11a040`). Chưa chạy web.
 
 Cập nhật 25/12/2026 · `integration/automation` có **20 module, 477 TC_ID**, dry-run mặc định thu 472 ca có TC_ID, TCLOG_018, 019, 032–034 cần bật manual. Đã gộp bản cập nhật theo Testcases ngày 25/12 của TCLOG (30 ca), TCUXUI (30 ca), TCLANG (21 ca) và 7 ca TCINS, TCDASH, TCCPB, TCVEH. Bỏ các ca mobile không còn trên sheet.

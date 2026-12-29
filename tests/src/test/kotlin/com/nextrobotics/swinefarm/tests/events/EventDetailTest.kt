@@ -207,11 +207,16 @@ class EventDetailTest : EventsTestSupport() {
     fun TCEVT_027() {
         val id = config(1, "SF_TCEVT_EVIDENCE_ID", "Cần ID event AI thật PPE hoặc Disinfection có clip và giờ ghi hình")
         loginAs()
+        val data = byId(1, id)
+        val field = config(1, "SF_TCEVT_EVIDENCE_FIELD", "Cần trường API link video")
+        val image = config(1, "SF_TCEVT_IMAGE_FIELD", "Cần trường API link ảnh")
+        val media = requiredValue(EventResponseSpec.evidence(data, id, image, field),
+            "Bước 1: sai ID hoặc thiếu trường ảnh, clip trong API")
         var overlay: String? = null
         val playback = detail.observeEvidence {
             openDetail(1, id)
-            assertTrue(detail.waitUntil(BOX_LIMIT) { detail.hasClip() || detail.hasPhoto() }, "Bước 1: thiếu bằng chứng")
-            if (!detail.hasClip() && detail.hasPhoto()) blocked(1, "SF_TCEVT_EVIDENCE_ID chỉ có ảnh, kiểm ở TCEVT_035")
+            assertTrue(detail.waitForEvidence(media.photo, media.clip, BOX_LIMIT), "Bước 1: thiếu bằng chứng, ảnh lỗi hoặc clip không có nút phát")
+            if (media.photo && !media.clip && !detail.hasClip()) blocked(1, "SF_TCEVT_EVIDENCE_ID chỉ có ảnh, kiểm ở TCEVT_035")
             overlay = detail.videoTimestamp()
             assertTrue(detail.playAvailable(), "Bước 1: có nút phát trong khung")
             val rendered = requiredValue(DURATION.find(detail.durationText().orEmpty()), "Bước 2: thời lượng dạng m:ss")
@@ -227,13 +232,13 @@ class EventDetailTest : EventsTestSupport() {
         }
         assertFalse(playback.openedTab, "Bước 3: không mở tab mới trong lúc phát")
         assertFalse(playback.downloaded, "Bước 3: không tải file trong lúc phát")
-        val data = byId(5, id)
-        val timestamp = requiredValue(EventResponseSpec.time(data), "Bước 5: API có giờ phát hiện")
+        val confirmed = byId(5, id)
+        assertEquals(id, EventResponseSpec.id(confirmed), "Bước 5: ID event trong API")
+        val timestamp = requiredValue(EventResponseSpec.time(confirmed), "Bước 5: API có giờ phát hiện")
         assertTrue((-5L..5L).any { TimeText.vietnamLines(timestamp.plusSeconds(it)).joinToString(" ") == overlay },
             "Bước 4: giờ trên lớp phủ khớp giờ phát hiện, lệch tối đa 5 giây")
-        assertTrue(EventResponseSpec.type(data) in setOf(DISINFECTION, PPE), "Bước 5: loại event của fixture")
-        val field = config(5, "SF_TCEVT_EVIDENCE_FIELD", "Cần xác nhận trường API link video", "videoClipUrl")
-        val source = requiredValue(EventResponseSpec.string(data, field), "Bước 5: API có link video bằng chứng")
+        assertTrue(EventResponseSpec.type(confirmed) in setOf(DISINFECTION, PPE), "Bước 5: loại event của fixture")
+        val source = requiredValue(EventResponseSpec.string(confirmed, field), "Bước 5: API có link video bằng chứng")
         assertTrue(detail.evidenceSourceLoaded(playback, source), "Bước 5: trình phát đã mở và phát hết link trong API")
     }
 

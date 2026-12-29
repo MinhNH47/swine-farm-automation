@@ -35,6 +35,20 @@ object EventResponseSpec {
     fun decimal(event: JsonObject, field: String): Double? = event.number(field)
     fun string(event: JsonObject, field: String): String? = event.text(field)
 
+    data class Evidence(val photo: Boolean, val clip: Boolean)
+
+    /** Một trường vắng hoặc sai kiểu không chứng minh được event chỉ có ảnh. */
+    fun evidence(event: JsonObject, expectedId: String, imageField: String, clipField: String): Evidence? {
+        if (id(event) != expectedId || imageField == clipField) return null
+        fun present(key: String): Boolean? {
+            val value = event.get(key) ?: return null
+            if (value.isJsonNull) return false
+            if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return null
+            return value.asString.isNotBlank()
+        }
+        return Evidence(present(imageField) ?: return null, present(clipField) ?: return null)
+    }
+
     fun isMissingValue(event: JsonObject, field: String): Boolean {
         val value = event.get(field) ?: return true
         return value.isJsonNull || (value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString.isBlank())

@@ -95,9 +95,17 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     fun waitForContent(timeoutMs: Number): Boolean = appears(information(), timeoutMs)
     fun hasClip() = evidence().locator("video").count() > 0 || playAvailable()
 
-    fun hasPhoto() = evidence().locator("img:visible").count() > 0
+    private fun evidencePhotos() = evidence().locator("img:visible")
 
-    fun photosLoaded() = evidence().locator("img:visible").evaluateAll(
+    fun hasPhoto() = evidencePhotos().count() > 0
+
+    /** Chờ đầy đủ các loại được khai báo trong chi tiết API, dùng chung một hạn. */
+    fun waitForEvidence(photo: Boolean, clip: Boolean, limit: Number): Boolean =
+        (photo || clip) && waitUntil(limit) {
+            (!photo || photosLoaded()) && (!clip || playAvailable())
+        }
+
+    fun photosLoaded() = evidencePhotos().evaluateAll(
         "images => images.length > 0 && images.every(i => i.complete && i.naturalWidth > 0 && i.naturalHeight > 0)"
     ) == true
 

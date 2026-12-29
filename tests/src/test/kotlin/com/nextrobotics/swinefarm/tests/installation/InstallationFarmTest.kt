@@ -92,7 +92,7 @@ class InstallationFarmTest : InstallationTest() {
             if (early.isNotEmpty()) blocked(6, "$early có giờ bật trước giờ event, cần quan sát lại")
             val events = events(offline, 7)
             val row = matchingEvent(events, fixture, occurred, 7, firstOnly = true)
-            verifyEvidence(events, row, fixture, occurred)
+            verifyEvidence(offline, token, events, row, fixture, occurred)
             assertApiEvent(offline, token, row.id, fixture, occurred, 10)
         } finally {
             restoredAt = awaitRestoration(checkpoints, INTERNET_RESTORE)
@@ -335,7 +335,7 @@ class InstallationFarmTest : InstallationTest() {
         return InstallationFixtures.near(time, occurred)
     }
 
-    private fun verifyEvidence(events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
+    private fun verifyEvidence(s: FarmSession, token: String, events: EventsPage, row: EventsPage.Row, fixture: EventFixture, occurred: Instant) {
         assertTrue(events.viewById(row.id)) { "Bước 8: dòng event đã đổi trước khi mở bằng chứng" }
         val detail = events.onSameTab(::EventDetailPage)
         assertEquals(row.id, detail.waitForDetail(TEN_SECONDS), "Bước 8: chi tiết đang mở sai event")
@@ -346,12 +346,16 @@ class InstallationFarmTest : InstallationTest() {
             InstallationFixtures.near(InstallationFixtures.uiTime(information.detectedAt), occurred)) {
             "Bước 8: camera hoặc thời điểm trên trang chi tiết không khớp"
         }
-        assertTrue(detail.waitUntil(TEN_SECONDS) { detail.hasPhoto() || detail.hasClip() },
-            "Bước 8: không có ảnh hoặc video bằng chứng")
-        if (detail.hasPhoto()) {
-            assertTrue(detail.waitUntil(TEN_SECONDS) { detail.photosLoaded() }, "Bước 9: ảnh bằng chứng không tải được")
-        }
-        if (!detail.hasClip()) return
+        val result = EventApiClient(token, s.origin.toString()).use { it.byId(row.id) }
+        assertEquals(200, result.status, "Bước 8: GET chi tiết event")
+        val data = EventResponseSpec.event(result)
+        assertNotNull(data, "Bước 8: thiếu chi tiết event")
+        fun field(key: String) = EnvConfig.optional(key) ?: blocked(8, "thiếu $key")
+        val media = EventResponseSpec.evidence(data, row.id, field("SF_TCEVT_IMAGE_FIELD"), field("SF_TCEVT_EVIDENCE_FIELD"))
+        assertNotNull(media, "Bước 8: sai ID hoặc thiếu trường ảnh, clip trong API")
+        assertTrue(detail.waitForEvidence(media.photo, media.clip, TEN_SECONDS),
+            "Bước 9: thiếu bằng chứng, ảnh không tải được hoặc thiếu nút phát")
+        if (!media.clip && !detail.hasClip()) return
         assertTrue(detail.playAvailable()) { "Bước 9: thiếu nút phát video bằng chứng" }
         detail.play()
         var first: Double? = null

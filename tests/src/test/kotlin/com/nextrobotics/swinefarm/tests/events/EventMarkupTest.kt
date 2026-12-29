@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.events
 
+import com.google.gson.JsonParser
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.pages.common.BellPanel
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
@@ -11,6 +13,32 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EventMarkupTest {
+    @Test
+    fun waitsForBothSourcesInEitherOrder() {
+        val photo = "<img src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>"
+        val play = "<button>Play</button>"
+        fun ready(first: String, later: String, expected: Boolean) {
+            withEventMarkup("""<div class="aspect-video">$first</div>
+                <script>setTimeout(() => document.querySelector('.aspect-video').insertAdjacentHTML("beforeend", "$later"), 150)</script>""") {
+                assertEquals(expected, EventDetailPage(it).waitForEvidence(true, true, if (expected) 3000 else 350))
+            }
+        }
+        ready(photo, play, true)
+        ready(play, photo, true)
+        ready(photo, "", false)
+        ready(play, "<img src='data:,'>", false)
+    }
+
+    @Test
+    fun onlyExplicitAbsenceProvesPhotoOnly() {
+        fun evidence(fields: String) = EventResponseSpec.evidence(
+            JsonParser.parseString("""{"photo":"p",$fields}""").asJsonObject, "E1", "photo", "clip")
+        assertEquals(EventResponseSpec.Evidence(true, false), evidence(""""id":"E1","clip":null"""))
+        assertNull(evidence(""""id":"E1""""))
+        assertNull(evidence(""""id":"E2","clip":null"""))
+        assertNull(evidence(""""id":"E1","clip":false"""))
+    }
+
     @Test
     fun distinguishesPhotoClipAndMissingEvidence() {
         fun check(html: String, photo: Boolean, loaded: Boolean, clip: Boolean) =

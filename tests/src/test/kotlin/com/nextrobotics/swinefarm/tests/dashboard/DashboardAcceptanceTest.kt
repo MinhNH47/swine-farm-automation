@@ -157,9 +157,10 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
 
         switchToTab(1)
         results.openLog()
-        val rows = dayRows(5, results, day).map { it["PPE STATUS"].orEmpty() }
-        assertEquals(expected, listOf(COMPLIANT, VIOLATION).map { status -> rows.count { it == status } }, "Bước 5: Số lượt của hôm nay ở Access Log")
-        assertPpeApi(6, since)
+        val rows = dayRows(5, results, day)
+        val until = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        assertEquals(expected, listOf(COMPLIANT, VIOLATION).map { status -> rows.count { it["PPE STATUS"] == status } }, "Bước 5: Số lượt của hôm nay ở Access Log")
+        assertPpeApi(6, since, until, rows)
         switchToTab(0)
         assertSeriesPoint(7, "SF_DASH_PPE_SERIES", Panel.PPE.en, names.last(), expected, response(7))
         finishWithBlockers()
@@ -293,12 +294,17 @@ class DashboardAcceptanceTest : DashboardTestSupport() {
         }
     }
 
-    private fun assertPpeApi(step: Int, since: Instant) {
+    private fun assertPpeApi(step: Int, since: Instant, until: Instant, rows: List<Map<String, String>>) {
         val result = ConfiguredApiClient(tokenOf()).use { it.send(ApiCall("GET", PPE_LOG, null)) }
         assertEquals(200, result.status, "Bước $step: GET $PPE_LOG")
         val fields = devTexts(step, "SF_TCPPE_LOG_FIELDS", "7 trường của nhật ký PPE", 7) ?: return
         val values = devTexts(step, "SF_TCPPE_STATUS_VALUES", "giá trị đạt, vi phạm, không xác định", 3) ?: return
-        assertPasses(step, passesSince(step, result, since, fields[2], fields[4]), values, "PPE")
+        val passes = passesSince(step, result, since, fields[2], fields[4]).filter { it.at.epochSecond <= until.epochSecond }
+        assertPasses(step, passes, values, "PPE")
+        val labels = values.map { it.lowercase() }.zip(PPE_RESULTS).toMap()
+        assertEquals(3, labels.size, "Bước $step: ba trạng thái API riêng biệt")
+        val api = passes.groupingBy { labels.getValue(it.result.lowercase()) }.eachCount()
+        assertEquals(api, ppeLogCounts(rows, since, until), "Bước $step: số lượt từng trạng thái PPE trên Access Log và API")
     }
 
     /** null khi dev chưa cung cấp tên trường; response vẫn được kiểm. */

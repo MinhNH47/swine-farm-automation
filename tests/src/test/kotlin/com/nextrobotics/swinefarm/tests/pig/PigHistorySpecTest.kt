@@ -18,6 +18,19 @@ class PigHistorySpecTest {
         ApiResult(200, """{"items":[${rows.joinToString()}]}"""), fields)
 
     @Test
+    fun wrongBatchFailsEvenWhenCountWouldTriggerRetry() {
+        var attempts = 0
+        assertThrows(AssertionError::class.java) {
+            measuredSessions(50) { attempt ->
+                attempts++
+                if (attempt == 1) 49 to { assertEquals("batch", "wrong") } else 50 to {}
+            }
+        }
+        assertEquals(1, attempts)
+        assertEquals(2, measuredSessions(50) { attempt -> (48 + attempt) to {} })
+    }
+
+    @Test
     fun midnightAndSameBatch() {
         val other = sample.replace("CNT-1", "CNT-2").replace("\"in\"", "\"out\"").replace(":3,", ":7,")
         val matched = sample.replace("CNT-1", "CNT-3").replace(":3,", ":5,")

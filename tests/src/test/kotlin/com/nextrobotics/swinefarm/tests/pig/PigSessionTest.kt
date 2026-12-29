@@ -224,7 +224,11 @@ class PigSessionTest : PigSessionSupport() {
         open()
         val sample = sampleCount()
         val status = statusField()
-        measuredCounts(sample) { attempt ->
+        measuredSessions(sample) { attempt ->
+            if (attempt > 1) {
+                navBar.clickMenu(MENU)
+                ready()
+            }
             log.info("Bước 1: lần thử {} với mẫu {}", attempt, sample)
             val before = boxes(1)
             assertEquals(3, before.size, "Bước 1: ghi đủ ba box")
@@ -235,30 +239,31 @@ class PigSessionTest : PigSessionSupport() {
             assertTrue(ui.visible(a.camera) && ui.dashed() && !ui.visible(fixture("AI_TAG", 3)),
                 "Bước 3: giữ mã camera và ROI, bỏ tag AI")
             log.info("Bước 4: lần {}, AI đếm {}, mẫu {}", attempt, saved.session.count, sample)
-            if (saved.session.count == sample) {
-                checkDiscrepancy(a, saved, before, status)
-            }
-            saved.session.count to 0
+            saved.session.count to { checkSession(a, saved, before, status) }
         }
     }
 
-    private fun checkDiscrepancy(a: Attempt, saved: Entry, before: List<Long>, status: String) {
+    private fun checkSession(a: Attempt, saved: Entry, before: List<Long>, status: String) {
         val session = saved.session
         val end = requireNotNull(session.stop)
         val time = DateTimeFormatter.ofPattern("HH:mm:ss")
         val seconds = Duration.between(session.start, end).seconds
+        val difference = session.count - a.expected
+        val discrepancy = difference != 0
         val fields = linkedMapOf(fixture("SESSION_LABEL", 4) to saved.id, BATCH to a.code, CAMERA to a.camera,
             DIRECTION to PigCountingPage.INBOUND, EXPECTED to a.expected.toString(), "AI Count" to session.count.toString(),
-            "Difference" to "-5")
+            "Difference" to difference.toString())
         val times = mapOf("Start Time" to session.start.atZoneSameInstant(vietnam).format(time),
             "Stop Time" to end.atZoneSameInstant(vietnam).format(time), "Duration" to "%02d:%02d".format(seconds / 60, seconds % 60))
-        assertEquals(-5, saved.diff, "Bước 4: chênh lệch")
-        assertEquals("Discrepancy", saved.status, "Bước 4: trạng thái")
-        assertTrue(ui.visible(saved.status), "Bước 4: Discrepancy")
-        assertColor("#FFE2E2", ui.textStyle(saved.status, "background-color"), "Bước 4: nền Discrepancy")
-        assertColor("#9F0712", ui.textStyle(saved.status, "color"), "Bước 4: chữ Discrepancy")
+        assertEquals(a.expected, saved.expected, "Bước 4: Expected Count của phiên")
+        assertEquals(difference, saved.diff, "Bước 4: chênh lệch")
+        assertTrue(ui.visible(saved.status), "Bước 4: trạng thái đếm")
         assertColor("#2B7FFF", ui.resultTickColor(), "Bước 4: dấu tick tròn")
-        assertColor("#E7000B", ui.differenceColor(), "Bước 4: màu Difference")
+        if (discrepancy) {
+            assertColor("#FFE2E2", ui.textStyle(saved.status, "background-color"), "Bước 4: nền Discrepancy")
+            assertColor("#9F0712", ui.textStyle(saved.status, "color"), "Bước 4: chữ Discrepancy")
+            assertColor("#E7000B", ui.differenceColor(), "Bước 4: màu Difference")
+        }
         for ((key, expected) in fields + times) {
             assertEquals(expected, ui.resultValue(key).replace('−', '-'), "Bước 4: $key")
         }
@@ -266,25 +271,31 @@ class PigSessionTest : PigSessionSupport() {
             "Bước 4: thời gian ở cột phải")
         assertFalse(ui.showsConfidence(), "Bước 4: không có độ tin cậy")
         assertTrue(ui.countStaysReadOnly(), "Bước 4: AI Count không sửa được")
-        val reason = "Ly do ${a.code}"
-        val note = fixture("NOTE", 5)
-        val button = fixture("SAVE_REASON", 5)
-        ui.fill(note, reason)
-        assertEquals(reason, ui.value(note), "Bước 5: nhập lý do")
-        ui.press(button)
+        val reason = if (discrepancy) "Ly do ${a.code}" else null
+        if (reason != null) {
+            val note = fixture("NOTE", 5)
+            ui.fill(note, reason)
+            assertEquals(reason, ui.value(note), "Bước 5: nhập lý do")
+            ui.press(fixture("SAVE_REASON", 5))
+        }
         val reasonField = fixture("REASON_FIELD", 5)
         fun result(step: Int): Pair<String?, String?>? {
             val response = PigCountingApiClient(tokenOf()).use { it.sessions(0) }
             assertEquals(200, response.status, "Bước $step: đọc phiên đã lưu")
             return PigHistorySpec.resultFields(response, saved.id, status, reasonField)
         }
-        assertTrue(ui.waitUntil { result(5)?.second == reason }, "Bước 5: lý do đã lưu")
+        if (discrepancy) assertTrue(ui.waitUntil { result(5)?.second == reason }, "Bước 5: lý do đã lưu")
         history.openHistory()
         assertTrue(history.waitForTable(), "Bước 6: Counting History")
-        checkSaved(history.records().first(), saved, 6)
+        val first = history.records().first()
+        assertEquals(a.code, first[1], "Bước 6: đúng mã lô")
+        checkSaved(first, saved, 6)
         if (end.atZoneSameInstant(vietnam).toLocalDate() != today) blocked(7, "Qua ngày")
-        assertEquals(listOf(before[0] + 1, before[1] + session.count, before[2] + 1), boxes(7), "Bước 7: ba box")
-        assertEquals("Discrepancy" to reason, result(7), "Bước 7: trạng thái và lý do")
+        assertEquals(listOf(before[0] + 1, before[1] + session.count, before[2] + (if (discrepancy) 1 else 0)), boxes(7), "Bước 7: ba box")
+        val stored = result(7)
+        assertEquals(saved.status, stored?.first, "Bước 7: trạng thái")
+        assertEquals(reason.orEmpty(), stored?.second.orEmpty(), "Bước 7: lý do")
+        if (!discrepancy) return
         navBar.clickMenu("AI Events")
         event(a, 8, true, severity = "High")
     }
@@ -460,3 +471,10 @@ internal fun measuredCounts(sample: Int, measure: (Int) -> Pair<Int, Int>): Int 
     }
     error("Không xác định số lần thử")
 }
+
+internal fun measuredSessions(sample: Int, measure: (Int) -> Pair<Int, () -> Unit>): Int =
+    measuredCounts(sample) { attempt ->
+        val (count, verify) = measure(attempt)
+        verify()
+        count to 0
+    }

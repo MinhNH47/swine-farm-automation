@@ -98,7 +98,7 @@ class FacePassTest : FacePassSupport() {
         assertAll(
             { assertEquals(RECOGNISED, rows[2].text(FaceLogPage.REASON), "Bước 6: lý do của người A") },
             { assertDevText(UNREGISTERED_KEY, listOf(rows[1].text(FaceLogPage.REASON)), 6, "lý do người chưa đăng ký") },
-            { assertEquals(MASKED, rows[0].text(FaceLogPage.REASON), "Bước 6: lý do đeo khẩu trang") },
+            { assertDevText("SF_TCFACE_EN_REASON_UNKNOWN", listOf(rows[0].text(FaceLogPage.REASON)), 6, "lý do Unknown") },
             { assertEquals(FaceLogPage.PHOTO, rows[2].text(FaceLogPage.EVIDENCE), "Bước 6: lượt của người A có ảnh bằng chứng") },
         )
         val total = accessLog.count()?.total

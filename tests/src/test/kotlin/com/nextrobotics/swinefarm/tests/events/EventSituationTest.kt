@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -61,7 +62,25 @@ class EventSituationTest : EventsTestSupport() {
                 assertTrue(detail.waitUntil(OPEN_LIMIT) { (detail.evidencePlaybackPosition() ?: 0.0) > 0 },
                     "Bước 4: clip không phát")
             }
-            operatorDone(4, "bang-chung-$number", "Xác nhận bằng chứng đúng tình huống $number: ${situation.text}")
+            val id = eventIds.getValue(situation)
+            val request = handOver(4, "bang-chung-$number", listOf(
+                "Event $id, tình huống $number: ${situation.text}",
+                "Ghi một dòng $id|giờ ISO-8601 có múi giờ|đúng hoặc sai vào tệp .confirmed",
+            ))
+            var answer: Boolean? = null
+            var warned = false
+            detail.waitUntil(600_000) {
+                if (Files.isRegularFile(request.confirmed)) {
+                    val text = try { Files.readString(request.confirmed) } catch (_: java.io.IOException) { "" }
+                    answer = evidenceAnswer(text, id, request.issued, Instant.now())
+                    if (answer == null && !warned) {
+                        log.warn("Bước 4: kiểm tra ID, giờ và kết luận ở {}", request.label)
+                        warned = true
+                    }
+                }
+                answer != null
+            }
+            assertTrue(answer ?: blocked(4, "chưa có xác nhận hợp lệ cho $id"), "Bước 4: bằng chứng sai tình huống $number, event $id")
         }
         events.open()
         assertTrue(events.waitForRows(), "Bước 4: quay lại AI Events")
@@ -164,5 +183,17 @@ class EventSituationTest : EventsTestSupport() {
             SourceLog(Situation(12, "phiên đếm heo có số AI đếm bằng số dự kiến"), PIG_COUNTING,
                 EventSourceLogPage.COUNTING_HISTORY, "START TIME", "COUNT STATUS", "Matched"),
         )
+    }
+}
+
+internal fun evidenceAnswer(text: String, id: String, issued: Instant, now: Instant): Boolean? {
+    val fields = text.trim().split('|').map(String::trim)
+    if (fields.size != 3 || fields.first() != id) return null
+    val time = runCatching { Instant.parse(fields[1]) }.getOrNull() ?: return null
+    if (time !in issued.truncatedTo(ChronoUnit.SECONDS)..now) return null
+    return when (fields.last().lowercase()) {
+        "đúng", "dung" -> true
+        "sai" -> false
+        else -> null
     }
 }

@@ -146,10 +146,43 @@ class EventDetailTest : EventsTestSupport() {
     @Tag("real-data")
     @DisplayName("TCEVT_026 Xác minh P95 thời gian xử lý tối đa 3 giây trên 100 event của đợt chạy 72 giờ và P95 thời gian phản hồi cảnh báo tối đa 5 giây trên 100 event của đợt nghiệm thu, số liệu lấy tự động từ nhật ký hệ thống.")
     fun TCEVT_026() {
-        // Bước 1
-        val processing = sampleFile("SF_TCEVT_AI_SAMPLE", 1) { EventSamples.timings(it, "processingSeconds") }
-        val response = sampleFile("SF_TCEVT_ALERT_SAMPLE", 1) { EventSamples.timings(it, "alertResponseSeconds") }
-        needs(1, processing.keys.intersect(response.keys).isEmpty(), "SF_TCEVT_AI_SAMPLE và SF_TCEVT_ALERT_SAMPLE cần hai đợt riêng")
+        measureSamples(
+            { sampleFile("SF_TCEVT_AI_SAMPLE", 1) { EventSamples.timings(it, "processingSeconds") } },
+            { sampleFile("SF_TCEVT_ALERT_SAMPLE", 1) { EventSamples.timings(it, "alertResponseSeconds") } },
+            ::checkHistory, ::compareSamples,
+        )
+        finishWithBlockers()
+    }
+
+    internal fun measureSamples(
+        loadProcessing: () -> Map<String, Double>, loadResponse: () -> Map<String, Double>,
+        history: () -> Unit, compare: (Map<String, Double>, Map<String, Double>) -> Unit,
+    ) {
+        var processing = emptyMap<String, Double>()
+        var response = emptyMap<String, Double>()
+        independently({
+            processing = loadProcessing()
+            assertTrue(EventSamples.p95(processing.values) <= 3, "Bước 4: P95 xử lý tối đa 3 giây")
+        }, {
+            response = loadResponse()
+            assertTrue(EventSamples.p95(response.values) <= 5, "Bước 5: P95 phản hồi tối đa 5 giây")
+        }, history, {
+            needs(1, processing.keys.intersect(response.keys).isEmpty(), "Hai mẫu cần hai đợt riêng")
+            if (processing.isNotEmpty() || response.isNotEmpty()) compare(processing, response)
+        })
+    }
+
+    private fun historyStart(): Long = config(4, "SF_TCEVT_HISTORY_START", "mốc start của TCPERF_006").toLongOrNull()
+        ?: blocked(4, "SF_TCEVT_HISTORY_START cần epoch ms")
+
+    private fun checkHistory() {
+        val run = config(4, "SF_TCPERF_RUN", "mã đợt TCPERF_006")
+        val start = historyStart()
+        val usage = sampleFile("SF_TCPERF_HISTORY72", 4) { EventSamples.history(it, run, start) }
+        assertTrue(usage.values.all { it <= 60 }, "Bước 4: P95 CPU, GPU, RAM tối đa 60%, thực tế $usage")
+    }
+
+    private fun compareSamples(processing: Map<String, Double>, response: Map<String, Double>) {
         openList(1)
         events.toggleFilters(FILTER)
         assertTrue(events.chooseAllTime(), "Bước 1: chọn All time")
@@ -166,8 +199,9 @@ class EventDetailTest : EventsTestSupport() {
         }
         val sample = sources.filter { EventResponseSpec.id(it) in required }
         assertEquals(required, sample.mapNotNull(EventResponseSpec::id).toSet(), "Bước 1: thiếu event của hai đợt đo")
-        assertSampleKinds(1, sample.filter { EventResponseSpec.id(it) in processing })
         independently({
+            if (processing.isNotEmpty()) assertSampleKinds(1, sample.filter { EventResponseSpec.id(it) in processing })
+        }, {
             // Bước 2
             val process = config(2, PROCESS_LABEL, "Cần nhãn thời gian xử lý")
             val alert = config(2, ALERT_LABEL, "Cần nhãn thời gian phản hồi")
@@ -176,26 +210,12 @@ class EventDetailTest : EventsTestSupport() {
                 timingValues(2, process, alert).also { log.info("Bước 2 xử lý {} s, phản hồi {} s", it.first, it.second) }
             }
             // Bước 3
-            assertTrue(processing.size == 100 && response.size == 100 && observed.size == 6,
-                "Bước 3: hai bộ 100 giá trị và sáu event đối chiếu")
+            assertEquals(minOf(3, processing.size) + minOf(3, response.size), observed.size, "Bước 3: ba event mỗi đợt")
             observed.forEach { (id, pair) ->
                 if (id in processing) assertEquals(processing[id], pair.first, "Bước 3: xử lý lệch file")
                 else assertEquals(response[id], pair.second, "Bước 3: phản hồi lệch file")
             }
-        }, {
-            // Bước 4
-            assertTrue(EventSamples.p95(processing.values) <= 3, "Bước 4: P95 xử lý tối đa 3 giây")
-        }, {
-            val run = config(4, "SF_TCPERF_RUN", "mã đợt TCPERF_006")
-            val start = config(4, "SF_TCEVT_HISTORY_START", "mốc start của TCPERF_006").toLongOrNull()
-                ?: blocked(4, "SF_TCEVT_HISTORY_START cần epoch ms")
-            val usage = sampleFile("SF_TCPERF_HISTORY72", 4) { EventSamples.history(it, run, start) }
-            assertTrue(usage.values.all { it <= 60 }, "Bước 4: P95 CPU, GPU, RAM tối đa 60%, thực tế $usage")
-        }, {
-            // Bước 5
-            assertTrue(EventSamples.p95(response.values) <= 5, "Bước 5: P95 phản hồi tối đa 5 giây")
         })
-        finishWithBlockers()
     }
 
     @Test
@@ -543,9 +563,12 @@ class EventDetailTest : EventsTestSupport() {
             block("Bước $step cần dev xác nhận $key (eventType của người lạ, vi phạm PPE, phun khử trùng thiếu thời gian, xe rời khu cách ly sớm)")
             return
         }
-        needs(step, kinds.size == 4, "$key cần đủ 4 giá trị cách nhau bằng |")
-        val missing = kinds - sample.mapNotNull(EventResponseSpec::type).toSet()
-        needs(step, missing.isEmpty(), "Mẫu 100 event còn thiếu loại $missing")
+        needs(step, kinds.distinct().size == 4 && kinds.size == 4 && kinds.none { it.isBlank() }, "$key cần 4 giá trị riêng biệt")
+        val run = config(step, "SF_TCPERF_RUN", "mã đợt TCPERF_006")
+        needs(step, config(step, "SF_TCEVT_AI_PIPELINE_RUN", "dev xác nhận mã đợt từ pipeline") == run,
+            "Nguồn pipeline khác đợt TCPERF_006")
+        needs(step, EventSamples.belongsToRun(sample, kinds.toSet(), historyStart()),
+            "Cần đúng 100 event thuộc bốn loại trong 72 giờ của TCPERF_006")
     }
 
     private fun playInFrame(step: Int) {

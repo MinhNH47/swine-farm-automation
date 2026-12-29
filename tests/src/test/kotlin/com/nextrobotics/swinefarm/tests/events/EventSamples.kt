@@ -1,5 +1,7 @@
 package com.nextrobotics.swinefarm.tests.events
 
+import com.google.gson.JsonObject
+import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.tests.support.SampleFiles
 import kotlin.math.ceil
 
@@ -17,6 +19,13 @@ internal object EventSamples {
             cells.first().trim() to cells.last().trim().toDouble().also { require(it.isFinite() && it >= 0) }
         }.also { require(it.size == 100) }
     }
+
+    fun belongsToRun(events: List<JsonObject>, kinds: Set<String>, start: Long): Boolean =
+        events.size == 100 && events.mapNotNull(EventResponseSpec::id).distinct().size == 100 &&
+            events.map(EventResponseSpec::type).toSet() == kinds && events.all {
+                val time = EventResponseSpec.time(it) ?: return@all false
+                time.toEpochMilli() in start until start + 72 * 3600000L
+            }
 
     fun history(text: String, run: String, start: Long): Map<String, Double> {
         val rows = SampleFiles.parseCsv(text)

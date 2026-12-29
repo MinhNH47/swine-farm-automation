@@ -331,7 +331,7 @@ Tách GET face-monitoring khỏi faceid, kể cả preview. Danh sách gần đ�
 
 ### PB-187 · Bằng chứng ảnh và clip
 
-Kiểm ảnh bằng complete và naturalWidth. Với clip, kiểm thời gian phát tiến lên. Không suy ra clip chạy được từ nút phát.
+Kiểm ảnh bằng complete và naturalWidth. Với clip, kiểm thời gian phát tiến lên. Không suy ra clip chạy được từ nút phát. Đọc loại bằng chứng từ đúng ID trước và chờ đủ từng loại, vì ảnh và clip có thể xuất hiện ở hai thời điểm khác nhau.
 
 ### PB-188 · Thời hạn từng camera
 
@@ -339,7 +339,7 @@ Kiểm ảnh bằng complete và naturalWidth. Với clip, kiểm thời gian ph
 
 ### PB-189 · Hai bộ thời gian
 
-Giữ riêng ID và loại thời gian của từng đợt. P95 của 100 số là số thứ 95 sau sắp tăng. Kiểm cả 5 và 6 mẫu chậm.
+Giữ riêng ID và loại thời gian của từng đợt. P95 của 100 số là số thứ 95 sau sắp tăng. Kiểm cả 5 và 6 mẫu chậm. Đối chiếu toàn bộ ID xử lý với cửa sổ 72 giờ, loại event và đợt pipeline. Đo từng tệp độc lập để thiếu một tệp không che P95 vượt ngưỡng ở tệp khác.
 
 ### PB-190 · Nghiệm thu theo cặp
 
@@ -355,7 +355,7 @@ So toàn bộ chữ đã thay {email} và đúng nút. Sai đối tượng thì 
 
 ### PB-193 · Dọn khi lỗi
 
-Dùng lại luồng xóa thông thường. Dọn thành công không thay đổi kết quả bước xóa đã lỗi. Chỉ báo dev bản ghi còn lại hoặc chưa xác minh được.
+Dùng lại luồng xóa thông thường. Dọn thành công không thay đổi kết quả bước xóa đã lỗi. Trước mỗi lệnh xóa tài khoản qua API, đọc chi tiết ngay tại đường dẫn đích và đối chiếu ID, email, nhóm. Khi bước xác minh trước bị chặn, không gửi lệnh tiếp theo dù các khối chạy độc lập. Chỉ báo dev bản ghi còn lại hoặc chưa xác minh được.
 
 ### PB-194 · Quyền xóa tài khoản
 
@@ -367,7 +367,7 @@ Chỉ dùng cặp riêng đã xác nhận. Đối chiếu mọi định danh v�
 
 ### PB-196 · Đăng nhập lần đầu
 
-Thiếu sidebar chưa đủ để kết luận web yêu cầu đổi mật khẩu. Kiểm tiêu đề và ô mật khẩu, loại màn trắng và trang lỗi.
+Thiếu sidebar chưa đủ để kết luận web yêu cầu đổi mật khẩu. Kiểm tiêu đề và ô mật khẩu, loại màn trắng và trang lỗi. Sau khi lưu phải thấy sidebar. Khi kiểm đặt lại mật khẩu, dùng mật khẩu có hiệu lực ngay trước lúc đặt lại.
 
 ### PB-197 · Cắm dây và Online
 
@@ -387,8 +387,8 @@ Giữ mật khẩu đúng khi làm sai URL. Kiểm riêng kết quả xác thự
 
 ### PB-201 · Nhãn Unknown
 
-So chữ ở nhận dạng gần đây, thêm nền và viền ở Access Log. Giữ chuẩn màu riêng cho Approved và Denied.
+So chữ ở nhận dạng gần đây, thêm nền và viền ở Access Log. Giữ chuẩn màu riêng cho Approved và Denied. Lý do Unknown lấy theo từng kịch bản đã xác nhận.
 
 ### PB-202 · Thử lại khi đếm
 
-Chỉ so số đếm sau khi các kiểm tra độc lập đã qua. Dùng mã lô riêng, ghi số lần và lấy lại ba tổng trước từng lượt. Không bắt lỗi giao diện hoặc API để chạy lại.
+Chỉ so số đếm sau khi các kiểm tra độc lập đã qua. Dùng mã lô riêng, ghi số lần và lấy lại ba tổng trước từng lượt. Không bắt lỗi giao diện hoặc API để chạy lại. So Difference, trạng thái và tổng theo số thực tế ngay cả khi khác mẫu.

@@ -171,12 +171,7 @@ class UserCreateTest : AccountTestSupport() {
                     { assertTrue(created.reportsLastLogin && created.lastLogin == null, "Bước 4: lastLogin là null") },
                 )
             },
-            { val first = firstLogin(account.credentials, 5)
-                try {
-                    assertPasswordChangeAsked(first, 5)
-                } finally {
-                    first.window.closeIsolatedWindow()
-                } },
+            { changeAndClose(account.credentials, 5) },
             { removeCreated(6) },
         )
     }

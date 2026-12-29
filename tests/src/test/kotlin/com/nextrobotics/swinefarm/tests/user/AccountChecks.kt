@@ -2,6 +2,8 @@ package com.nextrobotics.swinefarm.tests.user
 
 import com.nextrobotics.swinefarm.api.spec.UserListSpec.Account
 import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.core.config.Credentials
+import com.nextrobotics.swinefarm.tests.support.temporaryPassword
 import com.nextrobotics.swinefarm.core.utils.NetworkRecorder
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
@@ -9,6 +11,17 @@ import com.nextrobotics.swinefarm.tests.support.RefusedDeletes
 import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+
+/** Chỉ trả thông tin đăng nhập mới sau khi vào được trang chính. */
+internal fun changeFirstPassword(
+    initial: Credentials, window: LoginPage, title: String, button: String, step: Int, limit: Number,
+): Credentials {
+    val current = initial.copy(password = temporaryPassword())
+    assertTrue(window.changeScreen(title), "Bước $step: kiểm tra màn đổi mật khẩu")
+    window.submitNewPassword(current.password, button)
+    assertTrue(window.onSameTab(::NavBarPage).waitForSidebar(limit), "Bước $step: vào trang chính sau khi đổi")
+    return current
+}
 
 internal const val INVALID_LOGIN = "Invalid username or password."
 

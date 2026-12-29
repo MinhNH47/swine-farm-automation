@@ -93,7 +93,7 @@ class UserListTest : UserTestSupport() {
             { assertEquals("Hiển thị ${rows.size} người dùng", users.shownText(), "Bước 3: dòng số người dùng") },
             { verifyAddDialogVi() },
             { assertTrue("khóa" !in users.removalControls() && rows.all {
-                if (it.group == SYSTEM_ADMIN) users.deleteEnabled(it.email) != true else users.deleteEnabled(it.email) == true
+                if (it.group == SYSTEM_ADMIN) users.deletionUnavailable(it.email) else users.deleteEnabled(it.email) == true
             }, "Bước 5: chỉ ba nhóm dưới có nút Xóa, không dòng nào có khóa") },
             { assertEquals(GROUPS_VI.toSet(), rows.map { it.group }.toSet(), "Bước 7: tên nhóm trong bảng ở chế độ VI") },
             { assertEquals(GROUPS_VI, users.filterOptions(Filter.GROUP).drop(1), "Bước 7: tên nhóm trong ô lọc ở chế độ VI") },

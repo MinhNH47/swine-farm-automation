@@ -44,10 +44,8 @@ class UserLifecycleTest : AccountTestSupport() {
                 assertTrue(created != null && created.reportsLastLogin && created.lastLogin == null, "Bước 2: lastLogin trong API là null")
             },
             {
-                val login = firstLogin(account.credentials, 3)
-                assertPasswordChangeAsked(login, 3)
-                changeInitial(login.window, 3)
-                assertLastLogin(account.email, login.pressedAt)
+                val pressedAt = changeAndClose(account.credentials, 3)
+                assertLastLogin(account.email, pressedAt)
             },
             { removeCreated(6) },
         )
@@ -147,7 +145,10 @@ class UserLifecycleTest : AccountTestSupport() {
         openUsers()
         val account = newAccount()
         createBeforehand(account)
-        val window = enterWith(account.credentials, 1)
+        val first = firstLogin(account.credentials, 1)
+        assertPasswordChangeAsked(first, 1)
+        val window = first.window
+        val current = changeInitial(account.credentials, window, 1)
         val token = browserToken(window)
         val changed = account.credentials.copy(password = temporaryPassword())
         assertEquals(200, EventApiClient(token).use { it.unreadCount() }.status, "Bước 1: phiên của tài khoản test đang còn")
@@ -165,7 +166,7 @@ class UserLifecycleTest : AccountTestSupport() {
             },
             { assertSessionEnded(window) },
             {
-                val rejected = submitLogin(account.credentials, 5)
+                val rejected = submitLogin(current, 5)
                 assertTrue(rejected.waitUntil(OPEN_LIMIT) { rejected.feedbackVisible(INVALID_LOGIN) }, "Bước 5: mật khẩu cũ bị từ chối với \"$INVALID_LOGIN\"")
                 assertFalse(rejected.hasStoredToken(), "Bước 5: không có phiên mới")
             },

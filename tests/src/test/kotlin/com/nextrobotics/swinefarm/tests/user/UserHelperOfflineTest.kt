@@ -44,6 +44,42 @@ class UserHelperOfflineTest {
     }
 
     @Test
+    fun firstLoginMustReachHomeAndRetainTheSubmittedPassword() {
+        val initial = com.nextrobotics.swinefarm.core.config.Credentials("first@offline.test",
+            com.nextrobotics.swinefarm.tests.support.temporaryPassword())
+        val screen = """<h1>Change</h1><input type="password"><input type="password">"""
+        withMarkup(screen + "<button>Save</button>") {
+            assertThrows(AssertionFailedError::class.java) {
+                changeFirstPassword(initial, LoginPage(it), "Change", "Save", 5, SHORT_WAIT)
+            }
+        }
+        withMarkup(screen + """<button onclick="document.querySelector('nav').hidden=false">Save</button>
+            <nav hidden><a href="#">Dashboard</a></nav>""") {
+            val window = LoginPage(it)
+            val current = changeFirstPassword(initial, window, "Change", "Save", 1, SHORT_WAIT)
+            assertTrue(current.password != initial.password && window.passwordMatches(current.password))
+        }
+    }
+
+    @Test
+    fun everyAdminDeleteControlMustBeDisabledAndDimmed() {
+        fun safe(actions: String, email: String = "a@b.vn"): Boolean {
+            var safe = false
+            withMarkup(usersPage(actions)) { safe = UserManagementPage(it).deletionUnavailable(email) }
+            return safe
+        }
+        val active = """<button><svg class="lucide-trash"></svg></button>"""
+        val faded = """<button disabled style="opacity:.4">Xóa</button>"""
+        assertTrue(safe(""))
+        assertTrue(safe(faded))
+        assertFalse(safe("", "missing@offline.test"))
+        assertFalse(safe(active + active))
+        assertFalse(safe(faded + active))
+        assertFalse(safe("""<button aria-label="Delete"><svg class="other"></svg></button>"""))
+        assertFalse(safe("<button disabled>Delete</button>"))
+    }
+
+    @Test
     fun removalControlsAreFoundInRowsOnlyWhenTheyExist() {
         val kept = """<button><svg class="lucide lucide-pencil"></svg></button><svg class="lucide lucide-clock"></svg>"""
         fun found(actions: String): List<String> {

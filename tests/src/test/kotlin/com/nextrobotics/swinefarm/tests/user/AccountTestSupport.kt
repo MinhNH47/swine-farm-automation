@@ -10,7 +10,6 @@ import com.nextrobotics.swinefarm.core.config.Credentials
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.LoginPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.user.UserManagementPage
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.user.UserFormPage.Field
@@ -184,17 +183,26 @@ abstract class AccountTestSupport : UserTestSupport() {
         assertTrue(login.window.changeScreen(title), "Bước $step: thiếu màn đổi mật khẩu")
     }
 
-    protected fun changeInitial(window: LoginPage, step: Int, password: String = temporaryPassword()) {
+    protected fun changeInitial(initial: Credentials, window: LoginPage, step: Int): Credentials {
         val (title, button) = devList("SF_FIRST_CHANGE", step, 2)
-        assertTrue(window.changeScreen(title), "Bước $step: kiểm tra màn đổi mật khẩu")
-        window.submitNewPassword(password, button)
-        assertTrue(window.onSameTab(::NavBarPage).waitForSidebar(OPEN_LIMIT),
-            "Bước $step: vào trang chính sau khi đổi")
+        return changeFirstPassword(initial, window, title, button, step, OPEN_LIMIT)
+    }
+
+    /** Đóng cửa sổ phụ trước khi kiểm tra lại bảng ở cửa sổ quản trị. */
+    protected fun changeAndClose(account: Credentials, step: Int): Instant {
+        val first = firstLogin(account, step)
+        try {
+            assertPasswordChangeAsked(first, step)
+            changeInitial(account, first.window, step)
+            return first.pressedAt
+        } finally {
+            first.window.closeIsolatedWindow()
+        }
     }
 
     protected fun enterWith(account: Credentials, step: Int): LoginPage {
         val login = firstLogin(account, step)
-        if (!login.entered) changeInitial(login.window, step)
+        if (!login.entered) changeInitial(account, login.window, step)
         return login.window
     }
 

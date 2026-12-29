@@ -143,6 +143,8 @@ class UserManagementPage(tab: Page? = null) : BasePage(tab) {
     fun removalControls(): List<String> = RemovalControls.within(rowLocators())
 
     /** Kiểm email ở ô đầu và bấm trong cùng một lượt DOM, không lưu chỉ số dòng qua lần render. */
+    fun deletionUnavailable(email: String) = RemovalControls.protectedRow(rowLocators(), email, READ_ROWS)
+
     fun deleteEnabled(email: String): Boolean? = deleteAction(email, false)
 
     private fun deleteAction(email: String, click: Boolean): Boolean? =

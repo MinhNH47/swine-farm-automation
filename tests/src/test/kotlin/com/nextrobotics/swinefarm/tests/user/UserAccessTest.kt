@@ -119,9 +119,8 @@ class UserAccessTest : AccountTestSupport() {
         val account = NewAccount("TC Xoa $caseId", "tcxoa$caseId@cpf.co.th")
         createBeforehand(account)
         val first = firstLogin(account.credentials, 1)
-        val changed = account.credentials.copy(password = temporaryPassword())
         assertPasswordChangeAsked(first, 1)
-        changeInitial(first.window, 1, changed.password)
+        val changed = changeInitial(account.credentials, first.window, 1)
         val token = browserToken(first.window)
         val email = account.email
         val id = createdUsers.checkedId(email, allAccounts(), 1)
@@ -151,7 +150,7 @@ class UserAccessTest : AccountTestSupport() {
                     {
                         assertTrue(users.deleteEnabled(email) == true && "khóa" !in users.removalControls(),
                             "Bước 4: tài khoản thử có Xóa và không dòng nào có khóa")
-                        assertTrue(admins.any { it.ownLabel != null } && admins.all { users.deleteEnabled(it.email) != true },
+                        assertTrue(admins.any { it.ownLabel != null } && admins.all { users.deletionUnavailable(it.email) },
                             "Bước 4: không thể xóa chính mình hoặc quản trị khác")
                         if (admins.none { it.ownLabel == null }) blocked(4, "cần System Admin thứ hai")
                     },

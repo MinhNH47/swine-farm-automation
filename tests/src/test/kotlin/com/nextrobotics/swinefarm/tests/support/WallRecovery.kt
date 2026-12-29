@@ -12,12 +12,16 @@ internal val NETWORK_RECOVERY_LIMIT: Duration = Duration.ofMinutes(2)
 internal class WallMotion(private val targets: Set<Pair<String, String>>) {
     private val previous = mutableMapOf<Pair<String, String>, Double>()
     private val advancing = mutableSetOf<Pair<String, String>>()
+    var missing = false
+        private set
 
     fun observe(tiles: List<CameraWallPage.Tile>): Boolean {
+        missing = false
         for (key in targets) {
             val tile = tiles.singleOrNull { it.name == key.first && it.location == key.second }
             val position = tile?.takeIf { it.status == CameraWallPage.Status.STREAMING }?.playbackPosition
             if (position == null) {
+                missing = true
                 previous.remove(key)
                 advancing.remove(key)
                 continue
@@ -30,9 +34,32 @@ internal class WallMotion(private val targets: Set<Pair<String, String>>) {
     }
 }
 
-internal class WallRecovery(private val wall: CameraWallPage, private val targets: Set<Pair<String, String>>) {
-    private var motion = WallMotion(targets)
+/** Giữ các mẫu trong lúc chờ người thao tác ghi giờ, kể cả khi video còn phát phần đệm trước khi cắm dây. */
+internal class WallHistory(private val targets: Set<Pair<String, String>>) {
+    private val pending = ArrayDeque<Pair<Instant, List<CameraWallPage.Tile>>>()
+    private val motion = WallMotion(targets)
     private var seen: Instant? = null
+    private var missingAt: Instant? = null
+
+    fun add(at: Instant, tiles: List<CameraWallPage.Tile>) {
+        pending.addLast(at to tiles.filter { (it.name to it.location) in targets })
+    }
+
+    /** Chỉ dùng hai lần đọc sau giờ khôi phục. Không suy ra mất hình từ hai mẫu cùng vị trí. */
+    fun result(since: ActionTime): Boolean? {
+        while (pending.isNotEmpty() && seen == null) {
+            val (at, tiles) = pending.removeFirst()
+            if (at < since.latest) continue
+            if (motion.observe(tiles)) seen = at
+            if (motion.missing) missingAt = at
+        }
+        if (missingAt?.let { it >= since.latest + NETWORK_RECOVERY_LIMIT } == true) return false
+        return seen?.let { since.within(NETWORK_RECOVERY_LIMIT, missingAt, it) }
+    }
+}
+
+internal class WallRecovery(private val wall: CameraWallPage, private val targets: Set<Pair<String, String>>) {
+    private val history = WallHistory(targets)
 
     fun requireLive(step: Int) {
         val baseline = WallMotion(targets)
@@ -42,22 +69,20 @@ internal class WallRecovery(private val wall: CameraWallPage, private val target
     }
 
     fun observe() {
-        if (seen == null && motion.observe(wall.tiles())) seen = Instant.now()
+        val tiles = wall.tiles()
+        history.add(Instant.now(), tiles)
     }
 
     fun verify(step: Int, since: ActionTime) {
-        if (seen?.let { it < since.latest } == true) {
-            seen = null
-            motion = WallMotion(targets)
-        }
         val remaining = Duration.between(Instant.now(), since.latest + NETWORK_RECOVERY_LIMIT).toMillis()
-        if (seen == null && remaining > 0) wall.waitUntil(remaining) {
+        if (history.result(since) == null && remaining > 0) wall.waitUntil(remaining) {
             observe()
-            seen != null
+            history.result(since) != null
         }
-        val inTime = since.within(NETWORK_RECOVERY_LIMIT, null, seen)
+        // Kiểm thêm ở hạn nếu chưa đủ bằng chứng để phân biệt mất hình với xác nhận muộn.
+        if (history.result(since) == null) observe()
+        val inTime = history.result(since)
             ?: blockedAt(step, "không xác định được thời điểm có hình do sai số giờ khôi phục hoặc nhịp lấy mẫu")
-        assertTrue(inTime && seen?.let { it >= since.earliest } == true,
-            "Bước $step: Camera Wall chưa phát lại đủ video trong 2 phút từ lúc có mạng")
+        assertTrue(inTime, "Bước $step: Camera Wall chưa phát lại đủ video trong 2 phút từ lúc có mạng")
     }
 }

@@ -1,5 +1,7 @@
 # Tổng hợp automation Swine Farm
 
+29/12/2026 · TC2912 · Bổ sung R1 sau faae09a1. Chạy lại WallRecoveryOfflineTest, PlaybackOperatorOfflineTest và DashboardReadingsTest đạt 45/45 bài, không có bài lỗi hoặc bỏ qua. Secret scan đạt. Chờ review lại, chưa chạy web.
+
 29/12/2026 · [Đợt TC2912](handoff/TC2912.md) trên cap-nhat-tc-2812 từ 42ccfae8. Rà 8 ca, sửa 6 ca thuộc TCINS, TCDASH, TCCPB, TCCAM, TCFACE. Không đổi tập TC_ID. 69/69 bài offline trong 7 lớp đạt, chờ review, chưa tích hợp, chưa chạy web.
 
 Cập nhật 27/12/2026 · `integration/automation` có **20 module, 488 TC_ID**, dry-run mặc định 814 bài, thu 468 ca có TC_ID, 20 ca cần bật manual (TCLOG 5, TCEVT 5, TCUSER 4, TCEDG 2, TCCPB 4). Đã gộp theo Testcases 21:38 ngày 25/12: TCNAV (15 ca, review Đạt `edb8dc7`), TCDASH (41 ca, review Đạt `5d2fc6d`, còn 040 chờ TCVEH), TCEVT (38 ca, `3d1f2b7`, review Đạt `cecda03`), TCUSER (29 ca, `cbdde69`, review Đạt `4ccc8b7`), TCROLE (13 ca, `27cb3d9`, review Đạt `775a690`), TCEDG (20 ca, `b633ac1`, review Đạt `06291b7`), TCCAM (35 ca, `b9153b4`, review Đạt `4650eb9`), TCCPB (16 ca, `a31583f`, review Đạt `f232117`), TCFACE (46 ca, `05ea2d8a`, review Đạt `5aff8933`). Lỗi Thấp đợt 1 của TCROLE, TCUSER, TCEVT, TCDASH đã sửa (`3b4c7f6`, review Đạt `d11a040`). Chưa chạy web.

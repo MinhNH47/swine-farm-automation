@@ -355,10 +355,12 @@ abstract class DashboardTestSupport : BlockerTest() {
     }
 
     /** Chờ dev hoặc kỹ thuật xác nhận thao tác [label]; [details] là nội dung gửi kèm. Trả mốc thời gian của xác nhận. */
-    internal fun signal(checkpoints: InstallationCheckpoints, label: String, step: Int, details: List<String> = emptyList()): Long {
+    internal fun signal(
+        checkpoints: InstallationCheckpoints, label: String, step: Int, details: List<String> = emptyList(), observe: () -> Unit = {},
+    ): Long {
         val request = checkpoints.request(label, details)
         log.info("Bước {}: chờ xác nhận {}", step, request.label)
-        val confirmed = checkpoints.await(request) ?: blocked(step, "Chưa nhận xác nhận $label")
+        val confirmed = checkpoints.await(request, observe = observe) ?: blocked(step, "Chưa nhận xác nhận $label")
         return System.nanoTime() - Duration.between(confirmed, Instant.now()).toNanos()
     }
 

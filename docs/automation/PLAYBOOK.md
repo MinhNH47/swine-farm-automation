@@ -396,3 +396,5 @@ Chỉ so số đếm sau khi các kiểm tra độc lập đã qua. Dùng mã l�
 ### PB-203 · Đo hình theo mốc đã chốt ngày 29/12
 
 TCINS_010 lấy khung đầu khi mở Camera Wall. Ghép mã CP, webId và mã khung gửi với mã khung hiển thị tại từng trại. TCDASH_042, TCCPB_014 dùng một hạn hai phút cho cả API và hình từ lúc có mạng. Dashboard tính riêng năm giây sau khi API Online. TCCAM_037 phải đọc lại vùng đã khôi phục trước GET bước 5, vẫn giữ thao tác dự phòng cuối ca. Offline 69/69 đạt trên nhánh cap-nhat-tc-2812.
+
+PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ xác nhận, rồi bỏ mẫu trước mốc khôi phục. Hai vị trí phát giống nhau sau hạn chưa đủ kết luận video mất hình. Phân biệt trường hợp này với tile vẫn Offline ở hạn.

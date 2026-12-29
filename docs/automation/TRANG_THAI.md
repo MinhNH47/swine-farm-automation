@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+29/12/2026 · TC2912 · Bổ sung R1 sau faae09a1. Chạy lại WallRecoveryOfflineTest, PlaybackOperatorOfflineTest và DashboardReadingsTest đạt 45/45 bài, không có bài lỗi hoặc bỏ qua. Secret scan đạt. Chờ review lại, chưa chạy web.
+
 29/12/2026 · Nhánh cap-nhat-tc-2812, sau 42ccfae8. Đọc 8 ca đổi trên Testcases, sửa TCINS_010, TCDASH_003, TCDASH_042, TCCPB_014, TCCAM_037, TCFACE_010. Offline 69/69 đạt. Chưa chạy web. TCINS_008 và TCUSER_019 chỉ đổi cách diễn đạt MFA, chờ dev cung cấp giao diện và API. Gỡ FaceLogPage.hasSearch và search vì TCFACE_010 đọc cột CAMERA qua nhiều trang. [Bàn giao](handoff/TC2912.md).
 
 27/12/2026 19:45 · Tạm dừng đợt cập nhật theo Testcases 21:38. Đã gộp 12/22 module vào `integration/automation`: TCLOG, TCUXUI, TCLANG, TCNAV, TCDASH (còn 040 chờ TCVEH), TCEVT, TCUSER, TCROLE, TCEDG, TCCAM, TCCPB, TCFACE. Đã có code, chưa review Đạt nên chưa gộp: `sua/tcfmon-tc2138` `cb4f2eb1` (chờ review lượt 2), `sua/tcfpz-tc2138` `786ec6e7` (chờ review lượt 1), `fix/tcveh-tc25` `b3af3a0a` (đã commit phần sửa lượt 2, chưa kiểm đủ và chưa cập nhật bàn giao), `sua/tcwall-tc2138` `93cb5fb6` (chưa sửa theo review lượt 1). Chưa mở: TCPIG, TCPPE, TCINS, TCCOMPAT, TCSEC, TCPERF. Chưa chạy web.

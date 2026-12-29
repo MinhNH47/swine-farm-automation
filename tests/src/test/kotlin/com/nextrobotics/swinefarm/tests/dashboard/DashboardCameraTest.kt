@@ -85,7 +85,9 @@ class DashboardCameraTest : DashboardTestSupport() {
             dashboard.metrics().take(2).map { it?.filterNot { char -> char == ',' || char == ' ' } } == listOf("$a/$total", "$c")
 
         var restoredAt = 0L
-        AutoCloseable { restoredAt = signal(checkpoints, "camera-reconnected", at.restore, ids) }.use {
+        AutoCloseable {
+            restoredAt = signal(checkpoints, "camera-reconnected", at.restore, ids) { wall?.observe() }
+        }.use {
             val cutAt = signal(checkpoints, "camera-disconnected", 2, ids)
             assertConfirmedWithin(3, cutAt, UPDATE_LIMIT, "Hai ô camera chưa đổi trong 60 giây kể từ lúc mất kết nối") {
                 boxes(active - ids.size, offline + ids.size)

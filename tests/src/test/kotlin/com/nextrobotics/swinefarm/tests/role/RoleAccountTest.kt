@@ -52,7 +52,6 @@ class RoleAccountTest : AccountTestSupport() {
         requireAccountRun()
         requireDefaultPermissions()
         var refusalsVerified = false
-        val refusals = List(3) { 403 }
         val path = requireConfig(DELETE_PATH)
         if (!RecordDeleteClient.isRecordPath(path)) blocked(6, "$DELETE_PATH cần dạng /api/.../{id}")
         val pigpro = newUser("tcrpp$caseId@cpf.co.th", PIGPRO)
@@ -73,11 +72,15 @@ class RoleAccountTest : AccountTestSupport() {
                 {
                     assertCreated(pigpro, tokens.getValue(Role.FARM_MANAGER), 5, "Farm Manager thêm tài khoản Pigpro")
                     val target = deleteTarget(pigpro)
-                    RecordDeleteClient(tokenOf(), qaOrigin()).use {
-                        verifyUserEndpoint(it, path, target.id, pigpro.email, pigpro.group, 6)
+                    val reader = tokenOf()
+                    RecordDeleteClient(reader, qaOrigin()).use { api ->
+                        for (role in DELETERS) {
+                            val request = DeleteRequest(role.name, tokens.getValue(role), target)
+                            val refusal = RefusedDeletes.prepare(6, qaOrigin(), CREATE_ACCOUNTS, reader, listOf(request), listOf(403))
+                            verifyUserEndpoint(api, path, target.id, pigpro.email, pigpro.group, 6)
+                            refusal.sendAll()
+                        }
                     }
-                    val requests = DELETERS.map { DeleteRequest(it.name, tokens.getValue(it), target) }
-                    RefusedDeletes.prepare(6, qaOrigin(), CREATE_ACCOUNTS, tokenOf(), requests, refusals).sendAll()
                     refusalsVerified = true
                 },
                 { assertCreated(manager, tokens.getValue(Role.SYSTEM_ADMIN), 7, "System Admin thêm tài khoản Farm Manager") },

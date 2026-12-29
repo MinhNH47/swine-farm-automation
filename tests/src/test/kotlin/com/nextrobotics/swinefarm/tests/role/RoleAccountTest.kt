@@ -1,6 +1,9 @@
 package com.nextrobotics.swinefarm.tests.role
 
 import com.nextrobotics.swinefarm.api.client.ApiCall
+import com.nextrobotics.swinefarm.api.client.RecordDeleteClient
+import com.nextrobotics.swinefarm.api.spec.UserListSpec
+import com.nextrobotics.swinefarm.tests.support.blockedAt
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.client.UserApiClient
 import com.nextrobotics.swinefarm.core.config.Role
@@ -48,9 +51,10 @@ class RoleAccountTest : AccountTestSupport() {
     fun TCROLE_004() {
         requireAccountRun()
         requireDefaultPermissions()
+        var refusalsVerified = false
         val refusals = List(3) { 403 }
-        val path = requireConfig(DELETE_PATH).replace("{id}", "{userId}")
-        if (!UserApiClient.isRemovePath(path)) blocked(6, "$DELETE_PATH cần dạng /api/.../{id}")
+        val path = requireConfig(DELETE_PATH)
+        if (!RecordDeleteClient.isRecordPath(path)) blocked(6, "$DELETE_PATH cần dạng /api/.../{id}")
         val pigpro = newUser("tcrpp$caseId@cpf.co.th", PIGPRO)
         val manager = newUser("tcrfs$caseId@cpf.co.th", FARM_MANAGER)
         val sameLevel = listOf(
@@ -69,8 +73,12 @@ class RoleAccountTest : AccountTestSupport() {
                 {
                     assertCreated(pigpro, tokens.getValue(Role.FARM_MANAGER), 5, "Farm Manager thêm tài khoản Pigpro")
                     val target = deleteTarget(pigpro)
+                    RecordDeleteClient(tokenOf(), qaOrigin()).use {
+                        verifyUserEndpoint(it, path, target.id, pigpro.email, pigpro.group, 6)
+                    }
                     val requests = DELETERS.map { DeleteRequest(it.name, tokens.getValue(it), target) }
                     RefusedDeletes.prepare(6, qaOrigin(), CREATE_ACCOUNTS, tokenOf(), requests, refusals).sendAll()
+                    refusalsVerified = true
                 },
                 { assertCreated(manager, tokens.getValue(Role.SYSTEM_ADMIN), 7, "System Admin thêm tài khoản Farm Manager") },
                 {
@@ -81,11 +89,13 @@ class RoleAccountTest : AccountTestSupport() {
                     }, "Bước 8: tài khoản của lượt chạy và nhóm quyền")
                 },
                 {
-                    for (user in listOf(pigpro, manager)) {
-                        val id = createdUsers.checkedId(user.email, allAccounts(), 9)
-                        val removed = UserApiClient(tokens.getValue(Role.SYSTEM_ADMIN), qaOrigin()).use { it.remove(path, id) }
-                        assertTrue(removed.status in 200..299, "Bước 9: API xóa phải trả 2xx, nhận ${removed.status}")
-                        createdUsers.verifyGone(user.email, allAccounts(), 9)
+                    if (!refusalsVerified) blocked(9, "chưa xác minh xong đường dẫn và ba lần từ chối ở bước 6")
+                    RecordDeleteClient(tokens.getValue(Role.SYSTEM_ADMIN), qaOrigin()).use { api ->
+                        for (user in listOf(pigpro, manager)) {
+                            val id = createdUsers.checkedId(user.email, allAccounts(), 9)
+                            removeVerifiedUser(api, path, id, user.email, user.group)
+                            createdUsers.verifyGone(user.email, allAccounts(), 9)
+                        }
                     }
                 },
                 {
@@ -217,4 +227,16 @@ class RoleAccountTest : AccountTestSupport() {
         const val CREATE_USER = "SF_TCROLE_API_CREATE_USER"
         const val GROUP_VALUES = "SF_TCROLE_API_GROUP_VALUES"
     }
+}
+
+private fun verifyUserEndpoint(api: RecordDeleteClient, path: String, id: String, email: String, group: String, step: Int) {
+    if (!UserListSpec.matchesDetail(api.record(path, id), id, email, group)) {
+        blockedAt(step, "SF_TCUSER_API_DELETE_USER: GET chi tiết không xác nhận đúng ID, email và nhóm tài khoản thử")
+    }
+}
+
+internal fun removeVerifiedUser(api: RecordDeleteClient, path: String, id: String, email: String, group: String) {
+    verifyUserEndpoint(api, path, id, email, group, 9)
+    val status = api.send(path, id).status
+    assertTrue(status in 200..299, "Bước 9: API xóa phải trả 2xx, nhận $status")
 }

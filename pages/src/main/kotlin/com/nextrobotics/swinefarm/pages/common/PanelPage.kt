@@ -76,7 +76,10 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
 
     protected fun having(selector: String): Locator.FilterOptions = Locator.FilterOptions().setHas(page.locator(selector))
 
-    protected fun havingText(text: String): Locator.FilterOptions = Locator.FilterOptions().setHasText(word(text))
+    /** Có phần tử ghi [text]. Tìm theo từng phần tử vì chữ của cả khối bị nối liền, ví dụ tên "Cổng 1" rồi tới mã "CAM-1" thành "Cổng 1CAM-1". */
+    protected fun havingText(text: String): Locator.FilterOptions = Locator.FilterOptions().setHas(page.getByText(word(text)))
+
+    protected fun withoutText(text: Pattern): Locator.FilterOptions = Locator.FilterOptions().setHasNot(page.getByText(text))
 
     protected fun Locator.button(name: Pattern): Locator =
         getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name)).filter(visible())
@@ -98,6 +101,26 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
     }
 
     protected fun frame(locator: Locator): Frame = Frame(locator.visibleLines(), paintOf(locator), locator.locator("svg").first().isVisible)
+
+    // ── Đọc bằng một lệnh, không chờ phần tử hiện ─────────────────────────────
+    // Đọc nhiều lệnh trong `waitUntil` thì phần tử mất giữa chừng làm cả lần chờ trả false, nên điều kiện chờ dùng các hàm này, `isVisible` hoặc `count`.
+
+    /** Chữ của phần tử đầu tiên đang hiện; null khi không có. */
+    protected fun textOf(locator: Locator): String? = locator.filter(visible()).first().allInnerTexts().firstOrNull()?.trim()
+
+    /** Các dòng chữ của phần tử đầu tiên đang hiện; rỗng khi không có. */
+    protected fun linesOf(locator: Locator): List<String> = splitLines(textOf(locator).orEmpty())
+
+    protected fun splitLines(text: String): List<String> = text.lines().map(String::trim).filter(String::isNotEmpty)
+
+    /** Nút đang hiện và bấm được. */
+    protected fun isReady(button: Locator): Boolean =
+        button.first().and(page.locator(":not(:disabled):not([aria-disabled='true'])")).isVisible
+
+    /** Ô [control] đang báo lỗi, hiểu như [errorOf]. */
+    protected fun hasError(control: Locator): Boolean =
+        CssColor.texts(notesUnder(control).filter(Locator.FilterOptions().setHasNot(page.locator("*")))).any { (text, color) -> text.length > 1 && color.isRed } ||
+            control.evaluateAll("es => es.some(e => document.activeElement === e && !!e.validationMessage)") == true
 
     fun chips(texts: List<String>): List<Chip> = texts.mapNotNull { text ->
         val chip = chip(text)
@@ -164,8 +187,9 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
     }
 
     /** Dòng ngay sau [label] trong [scope]; null khi không có nhãn. */
-    protected fun valueAfter(scope: Locator, label: String): String? {
-        val lines = scope.visibleLines()
+    protected fun valueAfter(scope: Locator, label: String): String? = valueAfter(scope.visibleLines(), label)
+
+    protected fun valueAfter(lines: List<String>, label: String): String? {
         val index = lines.indexOfFirst { it.trimEnd(':', ' ').equals(label, ignoreCase = true) }
         return if (index < 0) null else lines.getOrNull(index + 1)
     }
@@ -183,13 +207,16 @@ abstract class PanelPage(tab: Page?) : BasePage(tab) {
     protected fun optionTexts(control: Locator): List<String> = control.locator("option").allTextContents().map(String::trim)
 
     protected fun errorOf(control: Locator): FieldError? {
-        val alone = control.locator("xpath=ancestor::*[count(.//input|.//select|.//textarea)=1][last()]")
-        val shown = alone.locator("p:visible, span:visible, small:visible, div:visible").all()
+        val shown = notesUnder(control).all()
             .firstOrNull { it.innerText().trim().length > 1 && it.locator("*").count() == 0 && colorOf(it, "color").isRed }
         if (shown != null) return FieldError(shown.innerText().trim(), native = false)
         val message = control.evaluate("e => document.activeElement === e ? e.validationMessage : ''") as String
         return message.takeIf { it.isNotEmpty() }?.let { FieldError(it, native = true) }
     }
+
+    /** Chữ quanh ô [control], trong khối lớn nhất chỉ có ô đó. */
+    private fun notesUnder(control: Locator): Locator = control.locator("xpath=ancestor::*[count(.//input|.//select|.//textarea)=1][last()]")
+        .locator("p:visible, span:visible, small:visible, div:visible")
 
     /** Lỗi Playwright khi điền mang theo giá trị đã điền như biển số, tên người, nên thay bằng câu chỉ nêu [what]. */
     protected fun withoutValue(what: String, fill: () -> Unit) {

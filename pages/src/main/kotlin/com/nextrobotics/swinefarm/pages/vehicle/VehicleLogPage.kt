@@ -18,17 +18,11 @@ class VehicleLogPage(tab: Page? = null) : AccessLogPage(tab) {
     fun titleIconColor(): CssColor.Rgba? =
         header().locator("svg[class*='lucide-shield']").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
-    fun badgeText(): String? = badge().takeIf { it.isVisible }?.innerText()?.trim()
+    fun badgeText(): String? = textOf(badge())
 
     fun badgeCount(): Int? = badgeText()?.filter(Char::isDigit)?.toIntOrNull()
 
     fun badgePaint(): Paint = paintOf(badge())
-
-    fun exportIsRightOfTitle(): Boolean {
-        val button = boxOf(exportButton()) ?: return false
-        val heading = boxOf(title()) ?: return false
-        return button.x > heading.x + heading.width
-    }
 
     fun plateStyle(row: Row): PlateStyle? {
         val plate = cell(row, PLATE).getByText(row.first(PLATE), Locator.GetByTextOptions().setExact(true)).first()
@@ -40,11 +34,15 @@ class VehicleLogPage(tab: Page? = null) : AccessLogPage(tab) {
     /** Số dòng có icon mắt ở cột ACTION. */
     fun rowsWithEye(): Int = rows().count { row -> eye(row).isVisible }
 
+    /** Số nút trong khung xem bằng chứng, không tính nút phát video. */
+    fun evidenceButtons(): Int = viewer().locator("button:visible, a:has(svg):visible")
+        .filter(Locator.FilterOptions().setHasNot(page.locator("svg.lucide-play"))).count()
+
     // ── Locator ───────────────────────────────────────────────────────────────
 
     private fun title(): Locator = content().getByText(exactly("Vehicle Access Log", "Nhật ký ra/vào của xe")).first()
 
-    private fun header(): Locator = title().locator("xpath=ancestor::*[.//button][1]")
+    private fun header(): Locator = title().locator("xpath=ancestor::*[.//*[name()='svg']][1]")
 
     private fun badge(): Locator = content().getByText(ENTRIES).first()
 

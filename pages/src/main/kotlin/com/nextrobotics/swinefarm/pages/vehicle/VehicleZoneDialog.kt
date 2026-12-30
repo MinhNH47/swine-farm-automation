@@ -15,7 +15,8 @@ import java.util.regex.Pattern
 /** Hộp Draw zone. Tọa độ điểm tính theo phần trăm khung hình (0–100). Vị trí hộp, lớp phủ đọc bằng `ConfirmDialogPage`. */
 class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
-    enum class Type { VEHICLE, ALGORITHM }
+    /** Bốn nút loại vùng theo thứ tự hiển thị. */
+    enum class Type { VEHICLE, WASH, DISINFECTION, ISOLATION }
 
     data class Shape(val stroke: CssColor.Rgba, val labelBackground: CssColor.Rgba?)
 
@@ -25,7 +26,9 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
     fun hasCloseButton(): Boolean = closeButton().isVisible
 
-    /** Màu chấm của 2 nút loại vùng, theo thứ tự hiển thị. */
+    fun typeNames(): List<String> = typeButtons().allInnerTexts().map(String::trim)
+
+    /** Màu chấm của các nút loại vùng, theo thứ tự hiển thị. */
     fun typeDots(): List<CssColor.Rgba> = typeButtons().all().map { colorOf(it.locator("span[class*='rounded-full']").first(), "background-color") }
 
     fun chooseType(type: Type) = press(typeButtons().nth(type.ordinal))
@@ -51,6 +54,8 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
     fun pressSave() = press(saveButton())
 
     fun cancel() = cancelButton().first().click()
+
+    fun closeByX() = closeButton().click()
 
     // ── Vẽ ────────────────────────────────────────────────────────────────────
 
@@ -88,6 +93,10 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
     fun removeVertex(index: Int) =
         vertices().nth(index).click(Locator.ClickOptions().setButton(MouseButton.RIGHT).setForce(true))
 
+    fun shapeCount(): Int = canvas().locator("polygon").count()
+
+    fun shapeStrokes(): List<CssColor.Rgba> = CssColor.all(canvas().locator("polygon"), "stroke")
+
     fun shapes(): List<Shape> = canvas().locator("polygon").all().map { shape ->
         val label = shape.locator("xpath=following-sibling::*[self::rect or self::g//rect][1]")
         Shape(colorOf(shape, "stroke"), if (label.count() > 0) colorOf(label.first(), "fill") else null)
@@ -97,6 +106,8 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
     /** Chữ mỗi dòng trong danh sách vùng, gồm loại vùng và số điểm. */
     fun zoneRows(): List<String> = zoneRowLocators().map { it.visibleLines().joinToString(" ") }
+
+    fun zoneCount(): Int = trashButtons().count()
 
     fun zoneName(index: Int): String = nameInput(index).inputValue()
 
@@ -108,9 +119,9 @@ class VehicleZoneDialog(tab: Page? = null) : PanelPage(tab) {
 
     fun deleteAllZones() {
         while (trashButtons().first().isVisible) {
-            val before = trashButtons().count()
+            val before = zoneCount()
             deleteZone(0)
-            if (!waitUntil(DRAW_WINDOW) { trashButtons().count() < before }) return
+            if (!waitUntil(DRAW_WINDOW) { zoneCount() < before }) return
         }
     }
 

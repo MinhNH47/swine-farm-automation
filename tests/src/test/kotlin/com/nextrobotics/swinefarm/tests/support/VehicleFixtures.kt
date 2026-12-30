@@ -51,9 +51,9 @@ class VehicleFixtures(private val view: BasePage, private val log: Logger, priva
 
     /** Tìm [plate] ở Registered Vehicles, bảng phải còn đúng một dòng. */
     fun find(fleet: RegisteredVehiclesPage, plate: String, step: Int): RegisteredVehiclesPage.Vehicle {
-        fleet.search(plate)
+        fleet.searchFor(plate)
         fun plates() = fleet.rows().map { it.text(RegisteredVehiclesPage.Column.PLATE) }
-        assertTrue(view.waitUntil { plates() == listOf(plate) }, "Bước $step: tìm $plate còn đúng 1 dòng")
+        assertTrue(view.waitUntil { plates() == listOf(plate) }, "Bước $step: tìm theo biển số còn đúng 1 dòng của xe")
         return fleet.rows().single()
     }
 

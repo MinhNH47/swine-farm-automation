@@ -30,7 +30,6 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
         VALID_FROM("Valid from", "Hiệu lực từ"),
         VALID_TO("Valid to", "Hiệu lực đến"),
         NOTE("Note", "Ghi chú"),
-        POLICY("Access Policy", "Chính sách ra/vào"),
     }
 
     data class SubTabState(val text: String, val paint: Paint)
@@ -48,6 +47,10 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
     fun has(field: Field): Boolean = control(field).isVisible
 
     fun labelText(field: Field): String = labelOf(field).innerText().trim()
+
+    /** Ô được đánh dấu cần nhập, kể cả khi trình duyệt chỉ báo lỗi ở ô đầu tiên. */
+    fun isRequired(field: Field): Boolean =
+        control(field).evaluate("e => e.required || e.getAttribute('aria-required') === 'true'") == true
 
     fun box(field: Field) = boxOf(control(field))
 
@@ -70,13 +73,15 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
         control(field).selectOption(SelectOption().setLabel(label))
     }
 
-    fun type(field: Field, value: String) {
+    fun type(field: Field, value: String) = withoutValue("ô ${field.en}") {
         if (field == Field.VALID_FROM || field == Field.VALID_TO) typeDate(control(field), value) else typeInto(control(field), value)
     }
 
     fun leave(field: Field) = control(field).blur()
 
     fun error(field: Field): FieldError? = errorOf(control(field))
+
+    fun hasError(field: Field): Boolean = hasError(control(field))
 
     /** Ô ngày kiểu trình duyệt hiện ngày theo ngôn ngữ của máy, không theo `dd/mm/yyyy`. */
     fun usesBrowserDate(field: Field): Boolean = control(field).getAttribute("type") == "date"
@@ -102,10 +107,8 @@ class VehicleRegistrationPage(tab: Page? = null) : PanelPage(tab) {
 
     /** Kích thước ảnh đang xem trước; null khi chưa có ảnh. */
     fun previewSize(): Pair<Int, Int>? {
-        val image = photo().locator("img").first()
-        if (!image.isVisible) return null
-        val size = image.evaluate("e => [e.naturalWidth, e.naturalHeight]") as List<*>
-        return (size[0] as Number).toInt() to (size[1] as Number).toInt()
+        val sizes = photo().locator("img:visible").first().evaluateAll("es => es.map(e => [e.naturalWidth, e.naturalHeight])") as List<*>
+        return (sizes.firstOrNull() as List<*>?)?.let { (width, height) -> (width as Number).toInt() to (height as Number).toInt() }
     }
 
     fun adviceBackground(): CssColor.Rgba? = advice().takeIf { it.isVisible }?.let { colorOf(it, "background-color") }

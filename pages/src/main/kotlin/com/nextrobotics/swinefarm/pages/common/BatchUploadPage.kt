@@ -31,8 +31,14 @@ abstract class BatchUploadPage(tab: Page?) : PanelPage(tab) {
         val shown = fileName(name)
         if (!shown.isVisible) return null
         val color = colorOf(shown, "color")
-        return paintOf(shown.locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")).copy(color = color)
+        return paintOf(fileBox(name)).copy(color = color)
     }
+
+    /** Trang có hiện tên file không. Hỏi bằng một lệnh nên dùng được lúc chờ file mất, khi [fileFrame] có thể đọc dở. */
+    fun showsFile(name: String): Boolean = fileName(name).isVisible
+
+    /** Màu nền khung file, đọc bằng một lệnh; null khi trang không hiện [name]. */
+    fun fileBackground(name: String): CssColor.Rgba? = CssColor.all(fileBox(name), "background-color").firstOrNull()
 
     fun waitForFile(name: String): Boolean = appears(fileName(name))
 
@@ -64,6 +70,8 @@ abstract class BatchUploadPage(tab: Page?) : PanelPage(tab) {
 
     /** Tên file đã nhận. Trang nào ghi sẵn tên file mẫu ở vùng thả thì thu hẹp về ô file. */
     protected open fun fileName(name: String): Locator = content().getByText(name).filter(visible()).first()
+
+    private fun fileBox(name: String): Locator = fileName(name).locator("xpath=ancestor-or-self::*[contains(@class,'border')][1]")
 
     private fun dropZone(): Locator = content().locator("[class*='border-dashed']:visible").first()
 

@@ -76,6 +76,10 @@ TCEDG_009, 012, 015, 018 đổi Steps hoặc Expected nên kết quả cũ chỉ
 
 TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
 
+## Mã TCVEH đổi ngày 25/12/2026
+
+TCVEH chưa chạy trên web nên chưa có kết quả nào để chuyển. Bốn mã đổi hẳn kịch bản: 029 cũ (Export nhật ký) nay là lượt xe không đọc được biển, 048 cũ (Export danh sách xe) nay là tệp quá 500 dòng, quá 500 MB và biển trùng trong tệp, 051, 052 cũ (điện thoại) nay là xe đã khóa hồ sơ và đếm đúng 10 lượt mỗi nhóm. 049 đổi ngược Expected: Operator chỉ xem được xe, không sửa. 015 đổi Expected sang 1 kết quả rửa sơ bộ chung cho cả xe. 053–062 là mã mới, 054 chưa có code. Các ca khác đổi nội dung nhưng giữ kịch bản, xem [bàn giao](../handoff/TCVEH_TC2138.md).
+
 ## REQ-RESULTS-20261211-100823
 
 Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng có cập nhật. 33 Passed, 58 Failed, 1 Skipped, 87 Blocked và 14 dòng chỉ ghi Note. Cột Z có trạng thái, AC có ngày chạy, AF có quan sát và AG có nguồn đối chiếu. Ô đích trống trước khi ghi. Final Result trả đúng cả 179 trạng thái. [Testcases, Round 2](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588&range=Z41:AG308)

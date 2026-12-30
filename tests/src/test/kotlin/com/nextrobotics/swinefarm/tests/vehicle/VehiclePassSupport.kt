@@ -9,7 +9,6 @@ import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
@@ -35,7 +34,6 @@ import java.time.Duration as Elapsed
  */
 abstract class VehiclePassSupport : VehicleTestSupport() {
     protected val events = EventsPage()
-    protected val layout = LayoutPage()
 
     protected enum class Outcome { PASSED, FAILED, NOT_APPLICABLE }
 
@@ -318,11 +316,6 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun requireNoOtherEvent(before: EventBoard, scope: PassScope, step: Int, nextPlate: String? = null) {
         val others = otherEvents(before, scope, step, nextPlate)
         if (others.isNotEmpty()) blocked(step, EventBoard.otherEventNote(others))
-    }
-
-    protected fun unreadBadge(step: Int): Int {
-        val text = layout.bellBadgeText() ?: return 0
-        return text.toIntOrNull() ?: blocked(step, "số chuông đang là $text, không đo được mức tăng 1")
     }
 
     protected fun returnToGate(area: Gate, step: Int) {

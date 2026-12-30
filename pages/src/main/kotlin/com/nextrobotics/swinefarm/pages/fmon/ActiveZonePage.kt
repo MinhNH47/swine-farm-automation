@@ -43,6 +43,8 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
     ) == true
 
     fun click(text: String) = action(text).click()
+    /** Bấm bằng chuột kể cả khi nút đang khóa. */
+    fun force(text: String) = press(action(text))
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
         action(SAVE).locator("svg.lucide-save").isVisible
@@ -50,6 +52,9 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
         modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
     fun frames() = modal().locator("input[type=number]").inputValue()
     fun anchor() = shownValue(modal().locator("select"))
+    fun anchors(): List<String> = optionTexts(modal().locator("select"))
+    /** Màu dòng [text] trong hộp; null khi không hiện. */
+    fun lineColor(text: String) = modal().getByText(exactly(text)).filter(visible()).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
     fun stroke() = colorOf(polygon(), "stroke")
     fun fill() = colorOf(polygon(), "fill")
     fun opacity() = polygon().evaluate("e=>+getComputedStyle(e).fillOpacity") as Number

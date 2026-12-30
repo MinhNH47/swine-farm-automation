@@ -7,6 +7,7 @@ import com.nextrobotics.swinefarm.api.spec.MonitoringSpec
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
+import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
@@ -16,6 +17,7 @@ import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringPage.Companion.ZONE
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringVideoPage
 import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import com.nextrobotics.swinefarm.tests.support.readAllPages
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -76,31 +78,24 @@ abstract class MonitoringSupport : AccessTestSupport() {
 
     protected fun entries(step: Int, recent: Boolean = false, filters: Map<String, String> = emptyMap()): List<MonitoringSpec.Entry> {
         val names = requireConfig("SF_TCFMON_LOG_FIELDS")
-        val all = mutableListOf<MonitoringSpec.Entry>()
-        val seen = mutableSetOf<String>()
-        var total: Int? = null
-        var query = filters
-        while (true) {
-            val response = assertOk(api { logPage(if (recent) code else null, query) }, step, "access-log")
-            if (MonitoringSpec.validService(response, names) == false) {
-                org.junit.jupiter.api.Assertions.fail<Unit>("Bước $step: trả lượt khác service Monitoring")
+        fun page(query: Map<String, String>) =
+            assertOk(api { logPage(if (recent) code else null, query) }, step, "access-log").also { response ->
+                if (MonitoringSpec.validService(response, names) == false) {
+                    org.junit.jupiter.api.Assertions.fail<Unit>("Bước $step: trả lượt khác service Monitoring")
+                }
             }
-            val rows = MonitoringSpec.entries(response, names)
-                ?: blocked(step, "cần schema lượt, service và ID duy nhất")
-            if (recent) {
-                assertTrue(rows.all { it.camera == code } && rows.size <= 5, "Bước $step: chỉ lượt của camera đã chọn")
-                return rows
-            }
-            val count = ResponseSpec.total(response.json) ?: blocked(step, "thiếu total")
-            if (total != null && count != total) blocked(step, "tổng thay đổi trong khi đọc")
-            total = count
-            if (rows.any { !seen.add(it.id) }) blocked(step, "các trang chồng ID")
-            all += rows
-            if (all.size == count) return all
-            if (rows.isEmpty() || all.size > count) blocked(step, "tổng không khớp dữ liệu")
+        fun parse(response: ApiResult) =
+            MonitoringSpec.entries(response, names) ?: blocked(step, "cần schema lượt, service và ID duy nhất")
+        if (recent) {
+            val rows = parse(page(filters))
+            assertTrue(rows.all { it.camera == code } && rows.size <= 5, "Bước $step: chỉ lượt của camera đã chọn")
+            return rows
+        }
+        return readAllPages(::parse, { it.id }, { blocked(step, it) }) { read ->
+            if (read == 0) return@readAllPages page(filters)
             val key = requireConfig("SF_TCFMON_OFFSET_PARAM")
             if (key in filters || key in setOf("service", "limit", "cameraId")) blocked(step, "tên tham số offset xung đột")
-            query = filters + (key to all.size.toString())
+            page(filters + (key to read.toString()))
         }
     }
 

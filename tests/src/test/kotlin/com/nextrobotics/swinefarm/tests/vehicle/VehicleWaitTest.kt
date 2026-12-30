@@ -3,7 +3,6 @@ package com.nextrobotics.swinefarm.tests.vehicle
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleBatchPage
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleEventPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
@@ -99,7 +98,6 @@ class VehicleWaitTest {
             Question("đăng ký", listOf(true, 1 to 1)) { listOf(registration.hasError(Field.PLATE), registration.previewSize()) },
             Question("xe đã đăng ký", listOf(3, true)) { listOf(fleet.count()?.shown, fleet.hasEditError(RegisteredVehiclesPage.EditField.VENDOR)) },
             Question("badge nhật ký", 12) { VehicleLogPage(tab).badgeCount() },
-            Question("keeps", false) { VehicleEventPage(tab).keeps("không có") },
             Question("trạng thái camera", "Online") { CameraManagementPage(tab).statusText("CAM-1") },
         )
         fun answered() = assertAll(questions.map { Executable { gate.waitUntil(LIMIT) { it.answer() == it.expected }; assertEquals(it.expected, it.answer(), it.name) } })

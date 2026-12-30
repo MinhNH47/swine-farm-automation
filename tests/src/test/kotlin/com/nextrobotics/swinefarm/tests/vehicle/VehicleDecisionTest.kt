@@ -11,7 +11,6 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Box
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleEventPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
@@ -34,12 +33,11 @@ import java.time.format.DateTimeFormatter
 @Tag("TCVEH") @Tag("partial")
 class VehicleDecisionTest : VehiclePassSupport() {
     private val detail = EventDetailPage()
-    private val review = VehicleEventPage()
     private val dashboard = DashboardPage()
 
     @Test
     @Tag("TCVEH_029") @Tag("E2ECase")
-    @DisplayName("TCVEH_029 Biển không đọc được: Unknown, event Medium; Operator nhập lý do và biển ở event, nhật ký vẫn Unknown")
+    @DisplayName("TCVEH_029 Biển không đọc được: Unknown, event Medium; Operator lưu Note rồi Resolve, nhật ký vẫn Unknown")
     fun TCVEH_029() {
         requireDefaultOperator()
         val area = flowGate()
@@ -55,7 +53,7 @@ class VehicleDecisionTest : VehiclePassSupport() {
         assertTrue(events.viewById(event), "Bước 4: mở được event của lượt trong bảng")
         assertEquals(event, detail.waitForDetail(), "Bước 4: trang chi tiết đúng event")
         assertTrue(detail.waitForContent(OPEN_LIMIT), "Bước 4: chi tiết event hiện")
-        assertFalse(listOf("Approve", "Deny").any(review::hasButton), "Bước 4: không có nút Approve, Deny")
+        assertFalse(listOf("Approve", "Deny").any(detail.actionNames()::contains), "Bước 4: không có nút Approve, Deny")
         reviewUnreadPlate(note, plate)
 
         navBar.clickMenu(VehicleAccessPage.TITLE_EN)
@@ -77,55 +75,40 @@ class VehicleDecisionTest : VehiclePassSupport() {
         finishWithBlockers()
     }
 
-    /** Bước 4–7: thiếu nhãn của khối nhập thì ghi blocker, các bước ở nhật ký vẫn chạy. */
-    private fun reviewUnreadPlate(note: String, plate: String) {
-        val (reasonField, plateField, save) = devTexts("SF_TCVEH_EN_EVENT_REVIEW", 4, "nhãn ô lý do, ô biển số và chữ nút lưu ở chi tiết event", 3) ?: return
-        val card = navBar.accountCard()
-        val names = listOfNotNull(card.fullName, credentialsOf(Role.OPERATOR).username)
-        val mentioned = names.map(review::countOf)
-        assertAll(
-            { assertTrue(review.hasField(reasonField), "Bước 4: có ô $reasonField") },
-            { assertTrue(review.hasField(plateField), "Bước 4: có ô $plateField") },
-            { assertTrue(review.hasButton(save), "Bước 4: có nút $save") },
-        )
-        review.type(plateField, plate)
-        val rejected = writesDuring { review.press(save) }
-        assertAll(
-            { assertEquals(emptyList<String>(), rejected, "Bước 5: thiếu lý do thì không gửi request lưu") },
-            { assertNotNull(review.error(reasonField), "Bước 5: ô $reasonField báo cần nhập") },
-        )
-        review.type(reasonField, note)
+    private fun reviewUnreadPlate(reason: String, plate: String) {
+        val note = "$reason · $plate"
+        val names = listOfNotNull(navBar.accountCard().fullName, credentialsOf(Role.OPERATOR).username)
+        assertTrue(detail.actionNames().containsAll(listOf(RESOLVE, FALSE_POSITIVE, NOTE)), "Bước 4: có Resolve, False Positive và Note")
+        detail.clickAction(NOTE)
+        detail.fillNote(note)
         val from = Instant.now().minusSeconds(CLOCK_DRIFT)
-        val sent = writesDuring { review.press(save) }
-        assertTrue(sent.isNotEmpty(), "Bước 6: bấm $save gửi request lưu")
-        fun answers() = apiCalls().filter { it.method != "GET" }
-        assertTrue(review.waitUntil(OPEN_LIMIT) { answers().size >= sent.size }, "Bước 6: request lưu có kết quả")
-        assertTrue(answers().all { it.status in 200..299 }, "Bước 6: lưu thành công, không lỗi quyền: ${answers()}")
-        assertEquals(null, review.error(reasonField), "Bước 6: ô $reasonField không còn báo lỗi")
+        detail.clickAction(SAVE_NOTE)
+        assertTrue(detail.waitUntil { !detail.noteEditorVisible() && detail.noteVisible(note) }, "Bước 5: ghi chú có lý do và biển số")
+        assertTrue(detail.waitForStatus(NEW), "Bước 5: sự kiện vẫn New")
+        detail.clickAction(RESOLVE)
+        assertTrue(detail.waitForStatus(RESOLVED), "Bước 6: sự kiện thành Resolved")
         val until = Instant.now().plusSeconds(CLOCK_DRIFT)
-        review.reload()
+        detail.reload()
         assertTrue(detail.waitForContent(OPEN_LIMIT), "Bước 7: chi tiết event hiện lại sau F5")
-        assertTrue(review.waitUntil { review.keeps(plate) }, "Bước 7: event còn biển số đã nhập")
         assertAll(
-            { assertTrue(review.keeps(note), "Bước 7: event còn lý do đã nhập") },
-            { assertTrue(names.map(review::countOf).zip(mentioned).any { (now, old) -> now > old }, "Bước 7: event ghi người nhập") },
-            { assertTrue(momentsIn(review.shownText()).any { it in from..until }, "Bước 7: event ghi thời điểm nhập") },
+            { assertTrue(detail.waitForStatus(RESOLVED), "Bước 7: sự kiện vẫn Resolved") },
+            { assertTrue(detail.noteVisible(note), "Bước 7: ghi chú còn lý do và biển số") },
+            { assertTrue(names.any { it in detail.noteText().replace(note, "") }, "Bước 7: ghi chú hiện người ghi") },
+            { assertTrue(momentsIn(detail.noteText()).any { it in from..until }, "Bước 7: ghi chú hiện thời điểm ghi") },
         )
     }
-
     @Test
     @Tag("TCVEH_051") @Tag("NegativeCase")
     @DisplayName("TCVEH_051 Xe đã khóa hồ sơ bị Denied dù còn hạn, Not Performed, event Medium; mở khóa thì lượt sau không bị từ chối vì lý do này")
     fun TCVEH_051() {
         requireVehicleCreation()
         requireDevReady()
-        val area = gateOf(GateSet.THREE_CAMERAS)
-        startLimit()
+        val area = gateOf(GateSet.THREE_CAMERAS, running = null)
         val plate = newPlates("60C-8").single()
         openModule()
         registerLocked(plate)
         vehicle.openTab(Tab.VERIFICATION)
-        startDrawn(area)
+        useRunningGate(area)
         val locked = pass(area, plate, 1, "pass-1", LOCKED_SCENARIO, plateShows(plate, 2))
         entryOf(area, locked, 1)
         assertNotApproved(2)
@@ -181,7 +164,7 @@ class VehicleDecisionTest : VehiclePassSupport() {
         val plate = flowPlate()
         val before = openFlow(area)
         val pass = pass(area, plate, 2, "pass",
-            "$OTHERS_STOPPED. $WASHED; trong nhà khử trùng hình bị tối hoặc mưa che, không thấy tia phun suốt 65 giây. Xác nhận lúc phiên đóng",
+            "$OTHERS_STOPPED. $WASHED; trong nhà khử trùng hình bị tối, mờ hoặc mưa che, không thấy rõ sương phun suốt 65 giây. Xác nhận lúc phiên đóng",
             plateShows(plate, 2), boxesUp(before, 4, Box.TODAY))
         assertStep(Step.PREWASH, Outcome.PASSED, 3)
         assertStep(Step.DISINFECTION, Outcome.UNDETERMINED, 3)
@@ -198,29 +181,39 @@ class VehicleDecisionTest : VehiclePassSupport() {
     @Test
     @Tag("TCVEH_061") @Tag("E2ECase")
     @DisplayName("TCVEH_061 Không đủ điều kiện quan sát rửa xe: rửa sơ bộ và quyết định Unknown, event Medium, không tính là không đạt")
-    fun TCVEH_061() {
-        val area = flowGate()
+    fun TCVEH_061() = checkUnobservable(Step.PREWASH, Reason.WASH_UNOBSERVED, "$WASH_UNSEEN; $SPRAYED; $ISOLATED")
+
+    @Test
+    @Tag("TCVEH_066") @Tag("E2ECase")
+    @DisplayName("TCVEH_066 Không quan sát được khu cách ly: kết quả và quyết định Unknown, event Medium, không tăng vi phạm")
+    fun TCVEH_066() = checkUnobservable(Step.ISOLATION, Reason.ISOLATION_UNOBSERVED, ISOLATION_UNSEEN)
+
+    private fun checkUnobservable(unseen: Step, reason: Reason, scenario: String) {
+        val area = if (unseen == Step.ISOLATION) {
+            requireDevReady()
+            gateOf(GateSet.THREE_STEPS, running = true)
+        } else flowGate()
         val plate = flowPlate()
         openFlow(area)
         val day = today
         val violations = biosecurityViolations(1)
         returnToGate(area, 2)
         val before = boxCounts(2)
-        val pass = pass(area, plate, 3, "pass", "$OTHERS_STOPPED. $WASH_UNSEEN; $SPRAYED; $ISOLATED. Xác nhận lúc xe rời khu cách ly",
-            plateShows(plate, 3), boxesUp(before, 4, Box.TODAY))
-        assertStep(Step.PREWASH, Outcome.UNDETERMINED, 3)
-        assertStep(Step.DISINFECTION, Outcome.PASSED, 3)
-        assertStep(Step.ISOLATION, Outcome.PASSED, 3)
+        val pass = pass(area, plate, 3, "pass", "$OTHERS_STOPPED. $scenario. Xác nhận lúc xe rời khu cách ly",
+            plateShows(plate, 3), boxesUp(before, 4, Box.TODAY), distinctTurn = true)
+        Step.entries.forEach { check ->
+            assertStep(check, if (check == unseen) Outcome.UNDETERMINED else Outcome.PASSED, 3)
+        }
         assertBoxesKept(before, 4, Box.APPROVED, Box.DENIED, Box.VIOLATIONS)
         val row = topRow(area, pass, 5)
         assertRow(row, 5, mapOf(VehicleLogPage.DECISION to UNKNOWN))
-        assertReason(row, Reason.WASH_UNOBSERVED, 5)
+        assertReason(row, reason, 5)
         assertEvent(pass, 6, MEDIUM)
         assertNoCritical(pass, 6)
         if (violations != null) assertViolationsKept(violations, day, pass)
         val entry = entryOf(area, pass, 8, LATEST_ROWS)
         assertApiDecision(entry, UNKNOWN, 8)
-        assertApiOutcomes(entry, 8, Outcome.UNDETERMINED)
+        assertApiOutcomes(entry, 8, *Step.entries.map { if (it == unseen) Outcome.UNDETERMINED else null }.toTypedArray())
         finishWithBlockers()
     }
 
@@ -309,6 +302,13 @@ class VehicleDecisionTest : VehiclePassSupport() {
     }.toList()
 
     private companion object {
+        const val RESOLVE = "Resolve"
+        const val FALSE_POSITIVE = "False Positive"
+        const val NOTE = "Note"
+        const val SAVE_NOTE = "Save Note"
+        const val NEW = "New"
+        const val RESOLVED = "Resolved"
+        const val ISOLATION_UNSEEN = "$WASHED; $SPRAYED; ở khu cách ly 130 giây, camera cách ly bị tối, mờ, mưa hoặc che khuất và không thấy được xe"
         const val DASHBOARD = "Dashboard"
         const val UNKNOWN = "Unknown"
         const val DENIED = "Denied"

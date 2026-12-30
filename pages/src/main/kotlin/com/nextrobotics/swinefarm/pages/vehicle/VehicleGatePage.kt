@@ -252,7 +252,7 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     fun plateField(label: String): String? = valueAfter(panelLines(Panel.PLATE), label)
 
-    fun plateTag(text: String): Paint? = plate().getByText(exactly(text)).first().takeIf { it.isVisible }?.let(::paintOf)
+    fun showsPlateBadge(text: String): Boolean = plate().getByText(exactly(text)).first().isVisible
 
     fun plateTextColor(text: String): CssColor.Rgba? =
         plate().getByText(exactly(text)).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
@@ -270,6 +270,8 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     /** Chữ của thẻ [step]; rỗng khi không có thẻ. */
     fun stepLines(step: Step): List<String> = linesOf(stepCard(step))
+
+    fun stepValue(step: Step, label: String): String? = valueAfter(stepLines(step), label)
 
     /** Nhãn kết quả chung cùng hàng với [label]. */
     fun compliance(label: String): String? = valueAfter(linesOf(safety()), label)

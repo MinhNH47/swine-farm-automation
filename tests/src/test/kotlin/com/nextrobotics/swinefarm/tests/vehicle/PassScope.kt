@@ -15,5 +15,5 @@ class PassScope(private val plate: String?, private val since: Instant, private 
     fun owns(event: JsonObject): Boolean =
         names(event.toString()) || (inArea(event) && EventResponseSpec.time(event)?.isBefore(since) == false)
 
-    private fun inArea(event: JsonObject) = EventResponseSpec.camera(event) in cameras || EventResponseSpec.zone(event) == zone
+    fun inArea(event: JsonObject) = EventResponseSpec.camera(event) in cameras || EventResponseSpec.zone(event) == zone
 }

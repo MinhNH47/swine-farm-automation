@@ -140,13 +140,16 @@ abstract class PassSupport : MonitoringSupport() {
     }
 
     /** [instruction] là việc người thao tác làm mà không được sinh lượt; theo dõi thêm [quietMs] sau khi người đó rời đi. */
-    protected fun assertNoPass(step: Int, label: String, instruction: String, quietMs: Long = REPEAT_WINDOW) {
+    protected fun assertNoPass(
+        step: Int, label: String, instruction: String, quietMs: Long = REPEAT_WINDOW, validateInput: () -> Unit = {},
+    ) {
         val base = entries(step, recent = true)
         val screen = recentScreen(step)
         val before = screen.rows()
         var most = 0
         fun sample() { most = maxOf(most, newRows(before, screen.rows()).size) }
         val entered = awaitPerson(step, label, instruction, ::sample)
+        validateInput()
         watchUntil(entered + PASS_LIMIT + CLOCK_SKEW) { sample(); most > 0 }
         view.waitUntil(quietMs) { sample(); most > 0 }
         assertEquals(0, most, "Bước $step: số dòng mới, không được có lượt nào")

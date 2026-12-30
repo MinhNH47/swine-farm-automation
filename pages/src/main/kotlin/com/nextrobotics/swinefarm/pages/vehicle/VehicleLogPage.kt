@@ -55,7 +55,6 @@ class VehicleLogPage(tab: Page? = null) : AccessLogPage(tab) {
         const val GATE = "GATE"
         const val VENDOR = "VENDOR"
         const val DRIVER = "DRIVER"
-        const val SCHEDULE = "SCHEDULE"
         const val DISINFECTION = "DISINFECTION"
         const val SPRAYING = "SPRAYING"
         const val COMPLIANCE = "COMPLIANCE"
@@ -63,7 +62,7 @@ class VehicleLogPage(tab: Page? = null) : AccessLogPage(tab) {
         const val EVIDENCE = "EVIDENCE"
         const val ACTION = "ACTION"
         val COLUMNS = listOf(
-            TIME, PLATE, VEHICLE, GATE, VENDOR, DRIVER, SCHEDULE, DISINFECTION, SPRAYING, COMPLIANCE, DECISION, EVIDENCE, ACTION,
+            TIME, PLATE, VEHICLE, GATE, VENDOR, DRIVER, DISINFECTION, SPRAYING, COMPLIANCE, DECISION, EVIDENCE, ACTION,
         )
         private val ENTRIES = Pattern.compile("^\\s*\\d[\\d,.]*\\s+(entries|entry|lượt)\\s*$", Pattern.CASE_INSENSITIVE)
     }

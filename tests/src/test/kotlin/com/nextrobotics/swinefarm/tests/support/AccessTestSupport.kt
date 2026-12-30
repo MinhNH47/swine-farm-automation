@@ -62,11 +62,11 @@ abstract class AccessTestSupport : BlockerTest() {
 
     /** Chờ người thao tác xác nhận [label] trong [timeout]; hết hạn thì Blocked. [requested] chạy ngay sau khi ghi tệp ready. */
     protected fun confirm(
-        step: Int, label: String, details: List<String>, timeout: Duration = Duration.ofMinutes(10), requested: () -> Unit = {},
+        step: Int, label: String, details: List<String>, timeout: Duration = Duration.ofMinutes(10), observe: () -> Unit = {}, requested: () -> Unit = {},
     ): Instant {
         val request = requestAction(label, details)
         requested()
-        return checkpoints().await(request, timeout) ?: blocked(step, "hết hạn chờ dev xác nhận $label")
+        return checkpoints().await(request, timeout, observe) ?: blocked(step, "hết hạn chờ dev xác nhận $label")
     }
 
     internal fun requestAction(label: String, details: List<String>): InstallationCheckpoints.Request =

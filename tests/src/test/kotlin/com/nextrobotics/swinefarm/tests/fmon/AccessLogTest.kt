@@ -63,7 +63,7 @@ class AccessLogTest : LogSupport() {
                     assertColor("#F9FAFB", it.background, "Bước 4: nền")
                 }
             },
-            { whileSteady(5) { boxes, _ -> assertBadge(boxes, 5) } },
+            { whileSteady(5) { _, _ -> assertBadge(5) } },
             ::finishWithBlockers,
         )
     }

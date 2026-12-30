@@ -24,7 +24,6 @@ class MonitoringControlsOfflineTest {
     @Test
     @DisplayName("Khung xanh mất đúng lúc đang được đọc: vẫn thấy pipeline đã tắt")
     fun stopsWhenTheFrameVanishesWhileBeingRead() = farm(LEFT) { farm ->
-        farm.page.setDefaultTimeout(1_000.0)
         assertTrue(farm.view.isWatching())
         farm.controls.stop("Bước 7", 5_000)
         assertFalse(farm.view.isWatching())

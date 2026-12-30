@@ -188,6 +188,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun noteVisible(text: String): Boolean = notes().locator("p, [class*=whitespace-pre]").all().any { it.visibleText() == text }
+    fun noteText(): String = notes().visibleText().orEmpty()
     fun placeholderVisible(): Boolean = notes().getByText(EMPTY_NOTE).first().isVisible
     fun placeholderColor() = colorOf(notes().getByText(EMPTY_NOTE).first(), "color")
     fun noteEditorVisible(): Boolean = editor().isVisible

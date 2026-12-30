@@ -88,7 +88,10 @@ abstract class PlacementSupport : FacePassSupport() {
         if (zonePage.hasCanvas() && !zonePage.loaded()) blocked(step, "cần đối chứng ảnh canvas")
         assertTrue(face.waitUntil(OPEN_LIMIT) { zonePage.loaded() }, "Bước $step: ảnh đã tải")
         // Vùng đang lưu có thể về sau ảnh: đọc hoặc kéo sớm thì gặp vùng tạm, sau đó bị vùng vừa tải ghi đè.
-        face.settled(ZONE_STILL, OPEN_LIMIT, ready = { allAnswered("/api/cameras/") }, read = zonePage::labelled)
+        assertNotNull(
+            face.settled(ZONE_STILL, OPEN_LIMIT, ready = { allAnswered("/api/cameras/") }, read = zonePage::labelled),
+            "Bước $step: nhãn vùng đã lưu ổn định sau khi tải",
+        )
         return measured(step)
     }
 

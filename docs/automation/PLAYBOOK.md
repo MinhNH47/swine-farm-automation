@@ -428,3 +428,9 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 - [PB-155] Ảnh giả trong bài offline dùng `data:image/png;base64`. Ảnh SVG có `xmlns` bị `secretScan` báo là URL viết cứng. Phạm vi mọi bài offline dùng `withMarkup`. Gặp ngày 27/12/2026 · Có ích: 1 · Có hại: 0.
 - [PB-156] Chờ một phần tử hiện hay mất thì chỉ hỏi có đang hiện không, bằng một lệnh. Hàm đọc chữ rồi màu qua nhiều lệnh mà phần tử mất giữa chừng thì lệnh sau chờ hết 10 giây rồi ném `TimeoutError`, `waitUntil` hiểu là hết giờ và ca Fail khi web làm đúng. Cần nhiều giá trị của cùng một phần tử hay cả bảng thì đọc trong một `evaluate`. Dùng `isWatching`, `outline`, `labels`, `eyes`. Phạm vi TCFMON_005, 012, 013, 017, 020. Đã dựng lại offline ngày 27/12/2026.
 - [PB-157] Hộp vẽ vùng: ảnh có thể hiện trước vùng đang lưu, vùng về sau ghi đè đỉnh vừa vẽ. Chờ request đọc vùng trả xong và đỉnh đứng yên rồi mới đếm, bấm Clear zone, vẽ (`MonitoringControls.openZone`). Trước khi xóa vùng thật thì vẽ thử lại vùng gốc mà chưa lưu, không đủ đỉnh hoặc sai chỗ thì Blocked. Đỉnh ở mép ảnh bấm lùi vào trong 1 px. Bổ sung cho PB-152. Phạm vi TCFMON_009–013. Đã dựng lại offline ngày 27/12/2026, chưa chạy web.
+
+## TC30A · 30/12/2026
+
+- Các lượt dùng chung biển số đối chiếu bằng khu vực, biển và giờ giữa hai lần phát. Chốt dòng nhật ký cho lượt trước khi phát lượt kế tiếp. Event đối chiếu thêm mã riêng, không suy từ mỗi tên hiển thị. Áp dụng TCVEH_054, 063–065, bổ sung PB-162.
+- TCVEH_058 dùng cùng mốc cắm lại dây cho Camera Management và Camera Wall. Giữ mẫu trong lúc chờ xác nhận, sau đó chỉ xét mẫu thuộc cửa sổ hai phút. Thiếu mốc phân biệt được thì Blocked, theo PB-203.
+- Đối chứng AI ngoài trang gửi kết quả thực tế cùng với mốc, kể cả khi sai kỳ vọng. TCFPZ_008 dùng số lượt tại hai điểm để phân biệt lỗi áp dụng vùng, thiếu bằng chứng và lỗi hoàn nguyên. TCFMON_014 ghi số frame liên tiếp có tâm mặt trong vùng để xác thực dữ liệu bước 3.

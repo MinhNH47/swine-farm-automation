@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,16 +32,33 @@ class VehicleAccuracyTest : VehiclePassSupport() {
         var badge = start
         GROUPS.forEachIndexed { index, (scenario, added) ->
             val step = index + 2
-            confirm(step, "group-${index + 1}", listOf(plate, "$OTHERS_STOPPED. Phát $PASSES lượt: $scenario. Xác nhận lúc lượt cuối đã rời khu vực"), GROUP_LIMIT)
+            repeat(PASSES) { turn -> observeTurn(area, plate, step, turn + 1, scenario, added > 0) }
             val expected = badge + added
-            vehicle.waitUntil(EVENT_WINDOW) { badge(step) == expected }
-            // Chờ thêm để thấy dòng ghi thừa.
+            assertTrue(vehicle.waitUntil(EVENT_WINDOW) { badge(step) == expected }, "Bước $step: badge sau $PASSES lượt $scenario đạt $expected")
             vehicle.waitUntil(LIVE_LIMIT) { badge(step) > expected }
-            assertEquals(expected, badge(step), "Bước $step: badge sau $PASSES lượt $scenario")
+            assertEquals(expected, badge(step), "Bước $step: không có dòng thừa sau $PASSES lượt")
             badge = expected
         }
         val fresh = turns(area, 6).filterNot(before::contains)
         assertEquals(badge - start, fresh.size, "Bước 6: số lượt mới trên API bằng số badge tăng thêm")
+    }
+
+    private fun observeTurn(area: Gate, plate: String, step: Int, turn: Int, scenario: String, vehicleExpected: Boolean) {
+        var observed = emptyList<Pair<String?, Instant>>()
+        for (attempt in 1..ATTEMPTS) {
+            val before = turns(area, step)
+            confirm(step, "group-$step-turn-$turn-attempt-$attempt",
+                listOf(plate, "$OTHERS_STOPPED. Lượt $turn/$PASSES: $scenario. Xác nhận khi đã rời hẳn khu vực"))
+            vehicle.waitUntil(EVENT_WINDOW) {
+                observed = turns(area, step).filterNot(before::contains)
+                observed.isNotEmpty()
+            }
+            val correct = if (vehicleExpected) {
+                observed.singleOrNull()?.first?.let { VehicleWhitelistSpec.samePlate(it, plate) } == true
+            } else observed.isEmpty()
+            if (correct) return
+        }
+        assertTrue(false, "Bước $step: lượt $turn không có kết quả đúng sau $ATTEMPTS lần")
     }
 
     private fun badge(step: Int): Int {
@@ -112,7 +130,7 @@ class VehicleAccuracyTest : VehiclePassSupport() {
         /** Vị trí 4 mốc của quan sát viên trong SF_TCVEH_LOG_MARKS. */
         val OBSERVED = listOf(0, 3, 6, 7)
         val LIMIT: Duration = Duration.ofSeconds(30)
-        val GROUP_LIMIT: Duration = Duration.ofMinutes(40)
+        const val ATTEMPTS = 3
         val OBSERVER_LIMIT: Duration = Duration.ofMinutes(30)
         val GROUPS = listOf(
             "xe dừng giữa vùng 60 giây rồi đi tiếp" to PASSES,

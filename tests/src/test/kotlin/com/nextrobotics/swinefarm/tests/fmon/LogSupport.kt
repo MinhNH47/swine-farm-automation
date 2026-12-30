@@ -50,15 +50,9 @@ abstract class LogSupport : MonitoringSupport() {
         assertTrue(isKept(before.map(Row::cells), after.map(Row::cells), added), "Bước $step: bảng giữ nguyên (không in dữ liệu)")
     }
 
-    /**
-     * Badge phải bằng tổng số lượt của API; trả về tổng này. Web ghi đúng số lượt trong ngày thì chưa kết luận,
-     * vì phạm vi của badge đang chờ chốt (Q134). [boxes] là số 4 box đang hiện.
-     */
-    protected fun assertBadge(boxes: List<Int>, step: Int): Int {
+    protected fun assertBadge(step: Int): Int {
         val total = logTotal(step)
-        val badge = table.badge()
-        if (badge != total && badge == boxes.first()) block("Bước $step chờ chốt Q134: badge ghi $badge lượt trong ngày, tổng của API là $total")
-        else assertEquals(total, badge, "Bước $step: badge bằng tổng số lượt của API")
+        assertEquals(total, table.badge(), "Bước $step: badge bằng tổng số lượt của API")
         return total
     }
 }

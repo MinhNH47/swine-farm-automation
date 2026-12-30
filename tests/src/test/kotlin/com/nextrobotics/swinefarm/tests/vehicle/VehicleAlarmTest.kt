@@ -2,11 +2,12 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleEventPage
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Duration
-import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Panel
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
+import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.tests.support.AlarmLog
 import com.nextrobotics.swinefarm.tests.support.AlarmLog.Companion.LIGHT_OFF_LIMIT
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
@@ -32,7 +33,10 @@ import java.time.Duration as Elapsed
 class VehicleAlarmTest : VehiclePassSupport() {
 
     /** Khu vực xe ở [spot] và 2 thời gian (phút) đang áp dụng trước khi chạy. */
-    private class Lane(val spot: AlarmSpot, val area: Gate, val disinfection: Int, val isolation: Int)
+    private class Lane(
+        val spot: AlarmSpot, val area: Gate, val view: VehicleGatePage, val disinfection: Int, val isolation: Int, val wasRunning: Boolean,
+    )
+    private var restored = false
 
     private val detail = EventDetailPage()
     private val eventText = VehicleEventPage()
@@ -156,17 +160,37 @@ class VehicleAlarmTest : VehiclePassSupport() {
 
     // ── Chuẩn bị, lượt xe ─────────────────────────────────────────────────────
 
-    /** Hai khu vực đang chạy, thời gian yêu cầu đều 1 phút, 3 người quan sát đã sẵn sàng. */
+    /** Chụp lại hai bộ cấu hình trước khi dừng pipeline và đặt cùng mốc một phút. */
     private fun prepareLanes(): List<Lane> {
-        val areas = listOf(AlarmSpot.TST to flowGate(GateSet.ISOLATION_TST), AlarmSpot.GATE to flowGate(GateSet.ISOLATION_GATE))
+        requireDevReady()
+        startLimit()
+        val areas = listOf(
+            AlarmSpot.TST to gateOf(GateSet.ISOLATION_TST, running = null),
+            AlarmSpot.GATE to gateOf(GateSet.ISOLATION_GATE, running = null),
+        )
         if (areas.first().second.areaId == areas.last().second.areaId) blocked(1, "hai khu vực xe cần khác nhau")
         openModule()
-        // Đăng ký trước phần trả thời gian nên chạy sau: trả thời gian không phải đợi người tại chỗ.
         onTeardown("loa, đèn ở 3 nơi tắt") {
             val waiting = if (alarmsInUse) AlarmSwitchOff(checkpoints()).ask("cuoi-ca", AlarmSpot.entries) else emptyList()
             assertTrue(waiting.isEmpty(), "Trả lại: chưa có xác nhận loa, đèn đã tắt ở ${titles(waiting)}")
         }
-        val lanes = areas.map { (spot, area) -> shortenTimes(spot, area) }
+        val lanes = areas.map { (spot, area) ->
+            val statuses = area.codes.map { pipeline(it, 1) }.distinct()
+            val state = statuses.singleOrNull() ?: blocked(1, "pipeline ở ${spot.title} chưa có trạng thái đồng nhất")
+            if (state == PipelineState.CHANGING) blocked(1, "pipeline ở ${spot.title} đang chuyển trạng thái")
+            val view = loginPage.newTab().onSameTab(::VehicleGatePage)
+            view.navigate(VehicleAccessPage.PATH)
+            if (!showZone(area, view)) blocked(1, "chưa chọn được khu vực ở ${spot.title} để đặt thời gian")
+            if (!view.waitUntil { area.codes.all(view::isTicked) }) blocked(1, "mọi camera ở ${spot.title} cần được tick")
+            Lane(spot, area, view, wholeMinutes(disinfectionSeconds(area, 1), 1), wholeMinutes(isolationSeconds(area, 1), 1),
+                state == PipelineState.RUNNING)
+        }
+        onTeardown("khôi phục thời gian và pipeline của hai khu vực") {
+            if (!restored) restoreTimes(lanes, emergency = true)
+        }
+        lanes.forEach { changePipeline(it, false, 1) }
+        lanes.forEach { saveTimes(it.area, 1, SHORT_MINUTES, SHORT_MINUTES, it.view) }
+        lanes.forEach { changePipeline(it, true, 1) }
         val ready = requestAtSpots(AlarmSpot.entries, "san-sang",
             listOf("Kiểm loa và đèn đang tắt. Đồng hồ chỉnh khớp máy chạy test.",
                 "Từ lúc xác nhận, ghi mọi lần loa phát, đèn sáng kèm giờ, loa ghi tới 0,1 giây. Sau mỗi lượt có tệp ready mới hướng dẫn cách ghi kết quả.",
@@ -176,22 +200,34 @@ class VehicleAlarmTest : VehiclePassSupport() {
         return lanes
     }
 
-    /** Ghi lại 2 thời gian đang áp dụng, đăng ký trả lại rồi đặt cả 2 về 1 phút. */
-    private fun shortenTimes(spot: AlarmSpot, area: Gate): Lane {
-        assertTrue(gate.waitForPanel(Panel.SETUP, OPEN_LIMIT), "Bước 1: khối thiết lập hiện")
-        if (!showZone(area)) blocked(1, "chưa chọn được khu vực ở ${spot.title} để đặt thời gian, ô Zone khóa khi khu vực khác đang chạy pipeline")
-        if (!vehicle.waitUntil { area.codes.all(gate::isTicked) }) blocked(1, "mọi camera của khu vực ở ${spot.title} cần được tick")
-        val lane = Lane(spot, area, wholeMinutes(disinfectionSeconds(area, 1), 1), wholeMinutes(isolationSeconds(area, 1), 1))
-        val default = isolationDefault()
-        keepDisinfection(area, lane.disinfection)
-        keepDuration(area, Duration.ISOLATION, lane.isolation, default)
-        saveTimes(area, 1, SHORT_MINUTES, SHORT_MINUTES)
-        return lane
+    private fun changePipeline(lane: Lane, running: Boolean, step: Int) {
+        val state = if (running) PipelineState.RUNNING else PipelineState.STOPPED
+        fun reached() = lane.area.codes.all { pipeline(it, step) == state }
+        if (reached()) return
+        val view = lane.view
+        fun ready() = if (running) view.canStart() else view.canStop()
+        assertTrue(view.waitUntil(startLimit()) { reached() || ready() }, "Bước $step: có thể đổi pipeline ở ${lane.spot.title}")
+        if (!reached()) {
+            if (running) issueStart { view.pressStartZone() } else view.pressStopZone()
+        }
+        assertTrue(view.waitUntil(startLimit(), ::reached), "Bước $step: pipeline ở ${lane.spot.title} về $state")
     }
 
-    private fun restoreTimes(lanes: List<Lane>) = lanes.forEach { lane ->
-        returnToGate(lane.area, 8)
-        saveTimes(lane.area, 8, lane.disinfection, lane.isolation)
+    private fun restoreTimes(lanes: List<Lane>, emergency: Boolean = false) {
+        if (emergency) {
+            independently(*lanes.map { lane ->
+                {
+                    changePipeline(lane, false, 8)
+                    saveTimes(lane.area, 8, lane.disinfection, lane.isolation, lane.view)
+                    if (lane.wasRunning) changePipeline(lane, true, 8)
+                }
+            }.toTypedArray())
+            return
+        }
+        lanes.forEach { changePipeline(it, false, 8) }
+        lanes.forEach { saveTimes(it.area, 8, it.disinfection, it.isolation, it.view) }
+        lanes.forEach { changePipeline(it, true, 8) }
+        restored = true
     }
 
     /** Nhờ dev phát lượt của [lane] rồi thêm vào [passes]. Lượt đầu chưa phát được thì không chờ lượt sau. */

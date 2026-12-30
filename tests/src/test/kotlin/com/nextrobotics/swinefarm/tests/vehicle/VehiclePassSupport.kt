@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import java.time.Duration as Elapsed
 
@@ -44,7 +45,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected enum class Outcome { PASSED, FAILED, NOT_APPLICABLE, UNDETERMINED }
 
     /** Thứ tự trùng với các chữ khai báo trong `SF_TCVEH_EN_REASONS`. */
-    protected enum class Reason { ALL_PASSED, PREWASH, DISINFECTION, ISOLATION, UNREGISTERED, EXPIRED, LOCKED, UNREADABLE, UNOBSERVED, WASH_UNOBSERVED }
+    protected enum class Reason { ALL_PASSED, PREWASH, DISINFECTION, ISOLATION, UNREGISTERED, EXPIRED, LOCKED, UNREADABLE, UNOBSERVED, WASH_UNOBSERVED, ISOLATION_UNOBSERVED }
 
     /**
      * [since] là lúc yêu cầu dev phát, [done] là mốc dev ghi khi xe rời khu của giai đoạn.
@@ -77,24 +78,21 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         requireConfig(checkpointKey)
     }
 
-    /** Khu vực đủ 3 bước, pipeline đang chạy, camera khử trùng có Vùng phun thuốc. */
-    protected fun flowGate(set: GateSet = GateSet.THREE_STEPS): Gate {
+    /** Khu vực đủ 3 bước, pipeline đang chạy, camera khử trùng có Vùng khử trùng. */
+    protected fun flowGate(set: GateSet = GateSet.THREE_STEPS, sprayZone: Boolean = true): Gate {
         requireDevReady()
         val area = gateOf(set, running = true)
-        if (zonesOf(area.codes[DISINFECTION_CAMERA], 1).map { it.type }.toSet() != ZoneType.entries.toSet()) {
-            blocked(1, "camera khử trùng cần đủ Vùng phương tiện và Vùng phun thuốc")
+        val expected = if (sprayZone) ZoneType.entries.toSet() else setOf(ZoneType.VEHICLE)
+        if (zonesOf(area.codes[DISINFECTION_CAMERA], 1).map { it.type }.toSet() != expected) {
+            blocked(1, if (sprayZone) "camera cần Vùng phương tiện và Vùng khử trùng" else "camera chỉ được có Vùng phương tiện")
         }
         return area
     }
 
-    /** Bật pipeline cho 2 camera đã vẽ vùng của khu vực chưa chạy ([GateSet.THREE_CAMERAS]); teardown dừng lại. */
-    protected fun startDrawn(area: Gate) {
-        val drawn = area.codes.dropLast(1)
+    /** TCVEH_019 và 051 dùng khu vực đã chạy; chỉ kiểm hai camera đã vẽ vùng. */
+    protected fun useRunningGate(area: Gate) {
+        if (area.codes.dropLast(1).any { !isRunning(it, 1) }) blocked(1, "pipeline của hai camera đã vẽ vùng cần đang chạy")
         chooseZone(area)
-        tickOnly(area, *drawn.toTypedArray())
-        keepStopped(area)
-        issueStart { gate.pressStartZone() }
-        drawn.forEach { assertTrue(waitRunning(it, true, 1), "Bước 1: pipeline của $it chạy") }
     }
 
     /** Mở trang, chọn khu vực và kiểm thời gian yêu cầu 1 phút, 2 phút; sai thì Blocked, không tự đổi. */
@@ -111,7 +109,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         return BoxCounts(day, boxes(step))
     }
 
-    /** Biển số xe tải dùng chung cho các lượt của xe đã đăng ký, có lịch hẹn hôm nay. */
+    /** Biển số xe tải dùng chung cho các lượt của xe đã đăng ký. */
     protected fun flowPlate(): String {
         val saved = requireVehicle(FLOW_PLATE)
         if (saved.status != "active" || saved.vendor != VENDOR || saved.driver != requireConfig(DRIVER)) {
@@ -128,9 +126,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun pass(
         area: Gate, plate: String, step: Int, label: String, scenario: String, vararg live: Live,
         recentStep: Int? = null, sameVehicle: Boolean = false, previous: Pass? = null,
+        distinctTurn: Boolean = false, observe: () -> Unit = {},
     ): Pass {
-        val since = previous?.since ?: Instant.now().minus(CLOCK_SKEW)
-        val known = previous?.known ?: if (plate == UNREAD_PLATE) recorded(area, step) else emptySet()
+        val known = previous?.known ?: if (plate == UNREAD_PLATE || distinctTurn) recorded(area, step) else emptySet()
+        val since = previous?.since ?: if (distinctTurn) Instant.now().truncatedTo(ChronoUnit.SECONDS) else Instant.now().minus(CLOCK_SKEW)
         fun requireFresh() {
             if (!sameVehicle && previous == null && plate in gate.plateLines()) blocked(step, "trang đang hiện lượt cũ của cùng xe, cần xe khác qua cổng trước")
             live.firstOrNull { it.shown() }?.let { blocked(step, "trang đã đúng trước khi phát lượt, không phân biệt được lượt mới (${it.what})") }
@@ -138,7 +137,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         if (gate.hasTitle(Panel.PLATE, Panel.PLATE.en) && !vehicle.waitUntil(OPEN_LIMIT, ::plateLoaded)) blocked(step, "khối biển số chưa tải xong")
         requireFresh()
         // Kiểm lại sau khi ghi tệp ready: kết quả của lượt cũ có thể vừa tải xong.
-        val pass = Pass(area, plate, since, confirm(step, label, listOf(plate, scenario), requested = ::requireFresh), known)
+        val pass = Pass(area, plate, since, confirm(step, label, listOf(plate, scenario), requested = ::requireFresh, observe = observe), known)
         val recent = recentStep?.let { Live("Bước $it: dòng đầu Recent results là lượt vừa phát") { recentIs(area, pass, it) } }
         assertLive(pass, step, live.toList() + listOfNotNull(recent))
         return pass
@@ -184,9 +183,10 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         VehicleLogSpec.entries(assertOk(api { log(limit, area.areaId) }, step, "API nhật ký"))
 
     /** Lượt tìm theo biển số và mốc giờ, có đúng một dòng. */
-    protected fun entryOf(area: Gate, pass: Pass, step: Int, limit: Int = LOG_LIMIT): VehicleLogSpec.Entry {
-        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { entries(area, pass, step, limit).isNotEmpty() }, "Bước $step: lượt vừa phát được ghi")
-        val found = entries(area, pass, step, limit)
+    protected fun entryOf(area: Gate, pass: Pass, step: Int, limit: Int = LOG_LIMIT, through: Instant? = null): VehicleLogSpec.Entry {
+        fun matches() = entries(area, pass, step, limit).filter { through == null || it.time?.isBefore(through) == true }
+        assertTrue(vehicle.waitUntil(OPEN_LIMIT) { matches().isNotEmpty() }, "Bước $step: lượt vừa phát được ghi")
+        val found = matches()
         assertEquals(1, found.size, "Bước $step: lượt vừa phát chỉ có 1 dòng")
         return found.single()
     }
@@ -211,8 +211,12 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun assertReason(row: Row, reason: Reason, step: Int) {
         val actual = reasonOf(row)
         assertTrue(actual.isNotEmpty(), "Bước $step: DECISION có lý do")
-        val texts = devTexts("SF_TCVEH_EN_REASONS", step, "các lý do Decision", Reason.entries.size) ?: return
-        assertEquals(texts[reason.ordinal], actual, "Bước $step: lý do DECISION")
+        val expected = if (reason == Reason.ISOLATION_UNOBSERVED) {
+            devTexts("SF_TCVEH_EN_ISOLATION_UNOBSERVED", step, "lý do không quan sát được khu cách ly", 1)?.single()
+        } else {
+            devTexts("SF_TCVEH_EN_REASONS", step, "các lý do Decision", Reason.entries.size - 1)?.get(reason.ordinal)
+        }
+        if (expected != null) assertEquals(expected, actual, "Bước $step: lý do DECISION")
     }
 
     /** Cột kết quả xịt rửa, kết quả cách ly, thời gian cách ly; null nghĩa là TC không nêu giá trị nên chỉ kiểm có cột. */
@@ -252,18 +256,23 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     // ── Khối giám sát, kết quả gần đây, box ───────────────────────────────────
 
+    protected fun assertNoSchedule() = assertFalse(
+        SCHEDULE_BADGES.any(gate::showsPlateBadge), "Bước 3: khối biển số không có nhãn lịch hẹn",
+    )
+
     /** Khối kết quả và banner không ghi lượt đang hiện là Approved. */
     protected fun assertNotApproved(step: Int) = assertAll(
         { assertFalse(gate.hasBanner("Entry APPROVED"), "Bước $step: không có banner Entry APPROVED") },
         { assertTrue(gate.panelLines(Panel.PLATE).none { it.equals("Approved", ignoreCase = true) }, "Bước $step: kết quả của lượt không phải Approved") },
     )
 
-    private fun outcomeTexts(step: Int): List<String>? = devTexts("SF_TCVEH_EN_OUTCOMES", step, "chữ trạng thái đạt, không đạt, không áp dụng", STEPS)
-
-    /** Chữ của [outcome] trên web; null khi dev chưa cung cấp. */
-    private fun textOf(outcome: Outcome, step: Int): String? =
-        if (outcome == Outcome.UNDETERMINED) devTexts("SF_TCVEH_EN_UNDETERMINED", step, "chữ kết quả không xác định", 1)?.single()
-        else outcomeTexts(step)?.get(outcome.ordinal)
+    /** Nhãn đã chốt trên Testcases, riêng chữ không áp dụng do dev cung cấp. */
+    private fun textOf(outcome: Outcome, step: Int): String? = when (outcome) {
+        Outcome.PASSED -> "Passed"
+        Outcome.FAILED -> "Failed"
+        Outcome.UNDETERMINED -> "Unknown"
+        Outcome.NOT_APPLICABLE -> devTexts("SF_TCVEH_EN_OUTCOMES", step, "chữ trạng thái không áp dụng", STEPS)?.last()
+    }
 
     /** Thẻ [kind] có đủ [times]; trạng thái theo chữ dev cung cấp, không đạt thì có chữ đỏ. */
     protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String) {
@@ -281,7 +290,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     /** Thẻ [kind] có đúng 1 dòng kết quả cho cả xe. */
     protected fun assertSingleOutcome(kind: Step, step: Int) {
-        val texts = outcomeTexts(step) ?: return
+        val texts = Outcome.entries.mapNotNull { textOf(it, step) }
         val results = gate.stepLines(kind).filter { it in texts }
         assertEquals(1, results.size, "Bước $step: ${kind.name} có 1 kết quả chung, không tách theo mặt xe, đang là $results")
     }
@@ -290,7 +299,8 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun assertPending(kind: Step, step: Int) {
         val state = gate.step(kind)
         assertNotNull(state, "Bước $step: có thẻ ${kind.name}")
-        outcomeTexts(step)?.let { texts -> assertTrue(texts.take(2).none { it in state.lines }, "Bước $step: ${kind.name} chưa có kết quả") }
+        val completed = listOf(textOf(Outcome.PASSED, step), textOf(Outcome.FAILED, step))
+        assertTrue(completed.none { it in state.lines }, "Bước $step: ${kind.name} chưa có kết quả")
     }
 
     protected fun assertCompliance(expected: String, step: Int) {
@@ -330,7 +340,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
     // ── AI Events ─────────────────────────────────────────────────────────────
 
-    private fun apiEvents(step: Int): List<JsonObject> =
+    protected fun apiEvents(step: Int): List<JsonObject> =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list(EVENT_LIMIT) }, step, "API events"))
 
     /** Event mức [severities] có giờ từ [since] mà [own] không nhận là của lượt đang kiểm. */
@@ -453,7 +463,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
         /** Mỗi lượt có 1 kết quả rửa sơ bộ chung cho cả xe. */
         const val WASHED = "Rửa sơ bộ đạt (tuân thủ rửa xung quanh xe)"
         const val NOT_WASHED = "Rửa sơ bộ không đạt (không tuân thủ rửa xung quanh xe)"
-        const val WASH_UNSEEN = "Camera đọc được biển số nhưng hình bị tối hoặc mưa che trong lúc rửa, không thấy được việc rửa xe"
+        const val WASH_UNSEEN = "Camera đọc được biển số nhưng hình bị tối, mờ, mưa hoặc camera bị che trong lúc rửa, không thấy được việc rửa xe"
         const val SPRAYED = "Phun khử trùng 65 giây"
         const val ISOLATED = "Ở khu cách ly 130 giây"
         const val OTHERS_STOPPED = "Trong lúc chạy TC, tạm dừng pipeline AI của các camera khác"
@@ -466,6 +476,7 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
 
         /** Số dòng của request nhật ký ở các TC chỉ xem lượt vừa phát. */
         const val LATEST_ROWS = 5
+        private val SCHEDULE_BADGES = listOf("Scheduled", "Not Scheduled")
         private const val STEPS = 3
         private const val BOARD_LIMIT = 30_000L
         private const val LATE_WINDOW = 1_000L

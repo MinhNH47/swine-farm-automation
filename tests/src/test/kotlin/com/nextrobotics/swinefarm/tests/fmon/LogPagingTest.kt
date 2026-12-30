@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.text.Normalizer
 
 /** Phân trang và số lượt của Access Log. */
 class LogPagingTest : LogSupport() {
@@ -24,17 +25,17 @@ class LogPagingTest : LogSupport() {
         openLog()
         independently(
             {
-                whileSteady(1) { boxes, _ -> assertThreePages(boxes) }
+                whileSteady(1) { _, _ -> assertThreePages() }
                 whileRowsSteady(4) { assertEvidenceKeepsPage(4) }
             },
-            { whileSteady(5) { boxes, _ -> assertBadge(boxes, 5) } },
+            { whileSteady(5) { _, _ -> assertBadge(5) } },
             ::finishWithBlockers,
         )
     }
 
     /** Dừng ở trang 3. Hai trang đầu là đúng 100 lượt mới nhất của API nên trang 3 bắt đầu sau lượt thứ 100. */
-    private fun assertThreePages(boxes: List<Int>) {
-        val total = assertBadge(boxes, 1)
+    private fun assertThreePages() {
+        val total = assertBadge(1)
         if (total <= MANY) blocked(1, "cần nhật ký có hơn $MANY lượt, đang có $total")
         val pages = walk().pages().onEach { page ->
             assertTrue(page.size <= PAGE_SIZE, "Bước 2: mỗi trang tối đa $PAGE_SIZE dòng, đang có ${page.size}")
@@ -59,33 +60,26 @@ class LogPagingTest : LogSupport() {
 
     @Test
     @Tag("TCFMON_021") @Tag("EdgeCase")
-    @DisplayName("TCFMON_021 Access Log phân trang 50 dòng, tổng các trang bằng badge, không lặp, không sót; trang cuối tới lượt đầu tiên trong ngày; từng trang khớp API")
+    @DisplayName("TCFMON_021 Access Log phân trang 50 dòng, tổng các trang bằng badge, không lặp, không sót; trang cuối tới lượt cũ nhất của nhật ký; từng trang khớp API")
     fun TCFMON_021() {
         open()
         openLog()
         independently(
-            { whileSteady(1) { _, day -> assertBadge(day, 1) } },
-            { whileSteady(2) { _, day -> assertEveryPage(day) } },
+            { whileSteady(1) { _, day -> assertHistory(day) } },
+            { whileSteady(2) { _, _ -> assertEveryPage() } },
             ::finishWithBlockers,
         )
     }
 
-    /** Badge là số lượt của ngày theo TC này, là tổng của mọi ngày theo TCFMON_016 và 018. Hai số khác nhau thì cần chốt phạm vi. */
-    private fun assertBadge(day: LocalDate, step: Int) {
-        val badge = table.badge()
-        val ofDay = entriesOf(day, step)
-        if (ofDay.size <= MANY) blocked(step, "cần hơn $MANY lượt trong ngày chạy, đang có ${ofDay.size}")
-        if (ofDay.none { entry -> entry.person.any { it.code > ASCII } }) block("Bước $step cần lượt của người có tên tiếng Việt có dấu trong ngày")
-        if (badge == ofDay.size) return
-        assertEquals(logTotal(step), badge, "Bước $step: badge bằng số lượt trong ngày (${ofDay.size}) hoặc tổng số lượt")
-        block("Bước $step chờ chốt Q134 về phạm vi badge: web ghi tổng số lượt của mọi ngày, TC ghi số lượt trong ngày")
+    private fun assertHistory(day: LocalDate) {
+        val total = assertBadge(1)
+        if (total <= MANY) blocked(1, "cần hơn $MANY lượt trong nhật ký")
+        if (entries(1, from = day).none { row -> row.day == day && VIETNAMESE_MARK.containsMatchIn(Normalizer.normalize(row.person, Normalizer.Form.NFC)) }) {
+            block("Bước 1 cần lượt có tên tiếng Việt có dấu trong ngày")
+        }
     }
 
-    private fun entriesOf(day: LocalDate, step: Int) = entries(step, filters = dayFilter(day, step)).also { rows ->
-        if (rows.any { it.day != day }) blocked(step, "SF_TCFMON_DATE_PARAM: API trả cả lượt ngày khác")
-    }
-
-    private fun assertEveryPage(day: LocalDate) {
+    private fun assertEveryPage() {
         val badge = table.badge()
         val pages = walk().pages().toList()
         if (pages.size >= MonitoringLogWalk.MAX_PAGES && pages.sumOf(List<Row>::size) < (badge ?: 0)) {
@@ -97,10 +91,9 @@ class LogPagingTest : LogSupport() {
         assertNoRepeats(pages.flatten(), 2)
         assertEnds(pages, 4)
 
-        val ofDay = entriesOf(day, 3)
-        val isDay = badge == ofDay.size
-        if (isDay) assertEquals(momentOf(ofDay.minOf { it.at }), pages.last().lastOrNull()?.let(MonitoringLogPage::moment), "Bước 3: dòng cuối là lượt đầu tiên trong ngày")
-        assertPagesOnApi(pages, badge, if (isDay) dayFilter(day, 5) else emptyMap(), 5)
+        val oldest = entries(3).minOfOrNull { it.at } ?: blocked(3, "API chưa có lượt")
+        assertEquals(momentOf(oldest), pages.last().lastOrNull()?.let(MonitoringLogPage::moment), "Bước 3: lượt cũ nhất của nhật ký")
+        assertPagesOnApi(pages, badge, 5)
     }
 
     /** Đang ở trang cuối: về trang đầu rồi tới trang cuối; ở mỗi đầu, 2 nút không chuyển được thì mờ. */
@@ -120,12 +113,12 @@ class LogPagingTest : LogSupport() {
         else assertTrue(state?.enabled == true && !state.dimmed, "Bước $step: nút trang $move bấm được")
     }
 
-    private fun assertPagesOnApi(pages: List<List<Row>>, total: Int?, filters: Map<String, String>, step: Int) {
-        val offset = offsetKey(filters.keys, step)
+    private fun assertPagesOnApi(pages: List<List<Row>>, total: Int?, step: Int) {
+        val offset = offsetKey(emptySet(), step)
         val names = requireConfig("SF_TCFMON_LOG_FIELDS")
         pages.forEachIndexed { index, rows ->
             val place = "Bước $step: trang ${index + 1}"
-            val response = assertOk(api { logPage(filters = filters + (offset to "${index * PAGE_SIZE}"), limit = PAGE_SIZE) }, step, "access-log trang ${index + 1}")
+            val response = assertOk(api { logPage(filters = mapOf(offset to "${index * PAGE_SIZE}"), limit = PAGE_SIZE) }, step, "access-log trang ${index + 1}")
             val entries = read(response, names, step)
             assertEquals(total, ResponseSpec.total(response.json), "$place, tổng số lượt của API")
             assertEquals(rows.size, entries.size, "$place, số lượt")
@@ -136,6 +129,6 @@ class LogPagingTest : LogSupport() {
     private companion object {
         /** API trả tối đa 100 lượt một lần; nhật ký phải xem được quá số này. */
         const val MANY = 100
-        const val ASCII = 127
+        val VIETNAMESE_MARK = Regex("[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]", RegexOption.IGNORE_CASE)
     }
 }

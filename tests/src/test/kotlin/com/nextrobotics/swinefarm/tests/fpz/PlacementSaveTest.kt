@@ -9,6 +9,7 @@ import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.tests.support.FaceZones
+import com.nextrobotics.swinefarm.tests.support.answer
 import com.nextrobotics.swinefarm.tests.support.retryRestore
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -79,12 +80,29 @@ class PlacementSaveTest : PlacementSupport() {
         newZoneLoaded = true
         restart(camera, 4)
         running(camera, draft, 5)
-        confirm(5, "new-region", listOf("Đối chứng trên camera QA bằng hai điểm chỉ thuộc từng oval. Chỉ xác nhận nếu AI nhận ở điểm mới và bỏ qua điểm cũ."))
-        val returned = returnOnPage(camera, initial, zone, 6)
-        restart(camera, 6)
-        newZoneLoaded = false
-        running(camera, returned, 6)
-        confirm(6, "original-region", listOf("Thử lại hai điểm sau hoàn nguyên. Chỉ xác nhận khi AI nhận ở điểm gốc và bỏ qua điểm chỉ thuộc vùng mới."))
+        independently(
+            { verifyAppliedRegion(5, "new-region", listOf(1, 0)) },
+            {
+                val returned = returnOnPage(camera, initial, zone, 6)
+                restart(camera, 6)
+                newZoneLoaded = false
+                running(camera, returned, 6)
+                verifyAppliedRegion(6, "original-region", listOf(0, 1))
+            },
+        )
+    }
+
+    private fun verifyAppliedRegion(step: Int, label: String, expected: List<Int>) {
+        val request = requestAction(label, listOf(
+            "Thử một lần tại điểm chỉ thuộc vùng mới và một lần tại điểm chỉ thuộc vùng gốc. Xem số lượt AI thực tế ở camera QA.",
+            "Ghi hai số vào tệp confirmed theo thứ tự điểm mới, điểm gốc. Ghi số thực tế kể cả khi kết quả sai.",
+        ))
+        fun observations(): List<Int>? = request.answer({}) { text ->
+            val tokens = text.trim().split(Regex("[,\\s]+"))
+            if (tokens.size != 2) null else tokens.mapNotNull(String::toIntOrNull).takeIf { it.size == 2 && it.all { n -> n >= 0 } }
+        }
+        if (!face.waitUntil(600_000) { observations() != null }) blocked(step, "thiếu đối chứng số lượt AI ở hai điểm")
+        assertEquals(expected, observations(), "Bước $step: số lượt AI tại điểm chỉ thuộc vùng mới và điểm chỉ thuộc vùng gốc")
     }
 
     @Test

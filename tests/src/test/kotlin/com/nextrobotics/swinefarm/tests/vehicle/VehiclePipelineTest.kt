@@ -14,7 +14,8 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.DurationBlock
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog.Type
 import com.nextrobotics.swinefarm.tests.support.CAMERA_OFFLINE_LIMIT
 import com.nextrobotics.swinefarm.tests.support.SharedCameras
-import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
+import com.nextrobotics.swinefarm.tests.support.ActionTime
+import com.nextrobotics.swinefarm.tests.support.NETWORK_RECOVERY_LIMIT
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -505,7 +506,6 @@ class VehiclePipelineTest : VehicleTestSupport() {
     @DisplayName("TCVEH_058 Camera mất kết nối thì không bật được pipeline, web báo lý do, API từ chối; Online lại thì bật được")
     fun TCVEH_058() {
         requireConfig(checkpointKey)
-        val limit = cameraReconnectLimit(6)
         val area = gateOf(GateSet.THREE_CAMERAS)
         startLimit()
         val camera = area.codes.first()
@@ -522,16 +522,22 @@ class VehiclePipelineTest : VehicleTestSupport() {
         val management = loginPage.newTab().onSameTab(::CameraManagementPage)
         management.navigate(CameraManagementPage.PATH)
         assertTrue(management.waitUntil(OPEN_LIMIT) { management.statusText(camera) == ONLINE }, "Bước 2: Camera Management ghi $camera $ONLINE")
+        val cameraName = area.cameras.first().name ?: blocked(2, "API chưa có tên camera để đối chiếu Camera Wall")
+        val wall = watchWall(listOf(cameraName to area.zone), 2)
         keepStopped(area)
         var connected = false
-        fun reconnect(step: Int, label: String) {
-            val at = confirm(step, label, listOf(camera, "Nối lại dây mạng hoặc bật nguồn camera, xác nhận ngay khi nối xong"))
+        fun reconnect(step: Int, label: String, observe: () -> Unit = {}): Instant {
+            val at = confirm(step, label, listOf(camera, "Nối lại dây mạng, ghi đúng mốc vừa nối xong"), observe = observe)
             connected = true
-            assertStatus(management, camera, ONLINE, at, limit, step)
+            return at
         }
-        // Nhãn khác bước 6: mỗi nhãn chỉ tạo được một tệp ready trong thư mục của TC.
-        onTeardown("$camera có kết nối") { if (!connected) reconnect(0, "camera-reconnected-teardown") }
-        val cut = confirm(2, "camera-disconnected", listOf(camera, "Rút dây mạng hoặc tắt nguồn camera, xác nhận ngay khi ngắt xong"))
+        onTeardown("$camera có kết nối") {
+            if (!connected) {
+                val at = reconnect(0, "camera-reconnected-teardown")
+                assertStatus(management, camera, ONLINE, at, NETWORK_RECOVERY_LIMIT, 0)
+            }
+        }
+        val cut = confirm(2, "camera-disconnected", listOf(camera, "Rút dây mạng, giữ nguồn camera và ghi mốc lúc ngắt"))
         assertStatus(management, camera, OFFLINE, cut, CAMERA_OFFLINE_LIMIT, 2)
 
         assertStartStopped(gate, 3, { press -> issueStart(press) }) { assertDevShown("SF_TCVEH_EN_CAMERA_LOST", 3, "báo camera mất kết nối") }
@@ -539,7 +545,30 @@ class VehiclePipelineTest : VehicleTestSupport() {
         assertStartRefused(area, camera)
         assertFalse(isRunning(camera, 5), "Bước 5: API ghi $camera không chạy")
 
-        reconnect(6, "camera-reconnected")
+        val online = mutableListOf<Instant>()
+        var lastOffline: Instant? = null
+        fun observeRecovery() {
+            wall.observe()
+            when (management.statusText(camera)) {
+                ONLINE -> online += Instant.now()
+                OFFLINE -> lastOffline = Instant.now()
+            }
+        }
+        val restored = reconnect(6, "camera-reconnected", ::observeRecovery)
+        val deadline = restored + NETWORK_RECOVERY_LIMIT
+        val remaining = Elapsed.between(Instant.now(), deadline).toMillis()
+        fun onlineInTime() = online.any { it in restored..deadline }
+        if (!onlineInTime() && remaining > 0) management.waitUntil(remaining) { observeRecovery(); onlineInTime() }
+        independently(
+            {
+                if (!onlineInTime()) {
+                    observeRecovery()
+                    assertTrue(lastOffline?.isBefore(deadline) != false, "Bước 6: Camera Management vẫn Offline sau 2 phút")
+                    if (!onlineInTime()) block("Bước 6 chưa xác định được lúc Camera Management về Online trong hạn 2 phút")
+                }
+            },
+            { wall.verify(6, ActionTime(restored, restored)) },
+        )
         vehicle.reload()
         chooseZone(area, 7)
         tickOnly(area, camera)

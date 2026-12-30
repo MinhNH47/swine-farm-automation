@@ -22,7 +22,7 @@ class VehicleLogTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_025") @Tag("HappyCase")
-    @DisplayName("TCVEH_025 Bố cục Access Log EN: đầu khối, 13 cột và cột cách ly, icon mắt, không có Export; badge khớp API")
+    @DisplayName("TCVEH_025 Bố cục Access Log EN: đầu khối, 12 cột và cột cách ly, icon mắt, không có Export; badge khớp API")
     fun TCVEH_025() {
         openModule()
         val before = boxes(1)
@@ -41,13 +41,13 @@ class VehicleLogTest : VehicleTestSupport() {
             { assertColor("#DBEAFE", accessLog.badgePaint().background, "Bước 2: nền badge") },
             { assertColor("#1447E6", accessLog.badgePaint().color, "Bước 2: chữ badge") },
             { assertNull(accessLog.export(), "Bước 2: không có nút Export") },
-            { assertEquals(VehicleLogPage.COLUMNS, headers.filter { it in VehicleLogPage.COLUMNS }, "Bước 3: 13 cột đúng thứ tự") },
+            { assertEquals(VehicleLogPage.COLUMNS, headers.filter { it in VehicleLogPage.COLUMNS }, "Bước 3: 12 cột đúng thứ tự") },
             { accessLog.headerStyles().forEachIndexed { index, style ->
                 assertColor("#F9FAFB", style.background, "Bước 3: nền tiêu đề ${headers[index]}")
                 assertColor(GRAY_TEXT, style.color, "Bước 3: chữ tiêu đề ${headers[index]}")
             } },
             { assertEquals(accessLog.rows().size, accessLog.rowsWithEye(), "Bước 3: mỗi dòng có icon mắt ở cột ACTION") },
-            { assertTrue(headers.none { it.uppercase() in REMOVED_COLUMNS }, "Bước 3: không có cột Camera, Confidence, Farm") },
+            { assertTrue(headers.none { it.uppercase() in REMOVED_COLUMNS }, "Bước 3: không có cột Schedule, Camera, Confidence, Farm") },
             { extraColumns(3)?.let { extra -> assertTrue(headers.containsAll(extra), "Bước 3: cột kết quả xịt rửa, kết quả và thời gian cách ly") } },
         )
         assertTrue(vehicle.waitUntil { logTotal(4) == accessLog.badgeCount() }, "Bước 4: tổng lượt trên API bằng số ở badge")
@@ -101,7 +101,6 @@ class VehicleLogTest : VehicleTestSupport() {
         )
         assertAll(
             { rows.forEach(::assertLabels) },
-            { paintOfFirst(rows, VehicleLogPage.SCHEDULE, "Not Scheduled", GRAY_TAG) },
             { paintOfFirst(rows, VehicleLogPage.COMPLIANCE, "Not Performed", ORANGE_TAG) },
         )
         finishWithBlockers()
@@ -112,7 +111,6 @@ class VehicleLogTest : VehicleTestSupport() {
         val decision = row.lines(VehicleLogPage.DECISION)
         val sprayed = row.text(VehicleLogPage.DISINFECTION).matches(SPRAY_TIME)
         assertAll(
-            { assertTrue(row.text(VehicleLogPage.SCHEDULE) in SCHEDULES, "Bước 5: SCHEDULE $line") },
             { assertTrue(sprayed || row.text(VehicleLogPage.DISINFECTION) == NO_SPRAY, "Bước 5: DISINFECTION $line") },
             { assertEquals(if (sprayed) DETECTED else NOT_APPLICABLE, row.text(VehicleLogPage.SPRAYING), "Bước 5: SPRAYING $line") },
             { assertTrue(row.text(VehicleLogPage.COMPLIANCE) in COMPLIANCES, "Bước 5: COMPLIANCE $line") },
@@ -199,9 +197,8 @@ class VehicleLogTest : VehicleTestSupport() {
     private companion object {
         const val DETECTED = "Detected"
         const val NOT_APPLICABLE = "N/A"
-        val REMOVED_COLUMNS = setOf("CAMERA", "CONFIDENCE", "FARM")
+        val REMOVED_COLUMNS = setOf("SCHEDULE", "CAMERA", "CONFIDENCE", "FARM")
         val REMOVED_PLATE_LABELS = Regex("simulated|unverified|giả lập|chưa xác minh", RegexOption.IGNORE_CASE)
-        val SCHEDULES = listOf("Scheduled", "Not Scheduled")
         val COMPLIANCES = listOf("Passed", "Failed", "Not Performed")
         val DECISIONS = listOf("Approved", "Denied", UNREAD_PLATE)
         val SPRAY_TIME = Regex("""(\d+m )?\d{1,2}s""")

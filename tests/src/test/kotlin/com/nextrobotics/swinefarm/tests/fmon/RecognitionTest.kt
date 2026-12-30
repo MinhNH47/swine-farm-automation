@@ -13,6 +13,7 @@ import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.pages.fmon.ActiveZonePage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringLogPage
 import com.nextrobotics.swinefarm.pages.fmon.MonitoringVideoPage
+import com.nextrobotics.swinefarm.tests.support.answer
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import java.time.Duration
 
@@ -158,7 +159,14 @@ class RecognitionTest : PassEventSupport() {
         val boxes = Boxes(1)
 
         assertNoPass(2, "right-half", "Người A đi qua nửa phải khung hình, ngoài vùng hoạt động, rồi ra khỏi khung hình")
-        assertNoPass(3, "zone-edge", "Người A lướt thật nhanh qua mép vùng hoạt động, dưới 3 khung hình, rồi ra khỏi khung hình")
+        val frameReport = requestAction("zone-edge-frame-count", listOf(
+            "Giữ clip hoặc dữ liệu từng frame của lượt qua mép vùng sắp phát. Đếm số frame liên tiếp tâm mặt trong vùng hoạt động.",
+            "Ghi số frame thực tế vào tệp confirmed rồi xác nhận lượt zone-edge, kể cả khi số frame ngoài khoảng 1–2.",
+        ))
+        assertNoPass(3, "zone-edge", "Người A lướt nhanh qua mép vùng hoạt động rồi ra khỏi khung hình") {
+            val count = frameReport.answer({}) { it.trim().toIntOrNull() }
+            if (count == null || count !in 1 until MIN_FRAMES) blocked(3, "cần đối chứng 1–2 frame liên tiếp có tâm mặt trong vùng, ghi nhận $count")
+        }
         observePass(4, "inside-3s", "Người A đi vào vùng hoạt động, đứng 3 giây rồi ra khỏi khung hình", listOf(registered(person)), stay = Duration.ofSeconds(3))
         boxes.assertGrown(mapOf(SIGHTINGS to 1), 5)
         finishWithBlockers()

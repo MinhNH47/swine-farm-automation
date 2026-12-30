@@ -94,6 +94,7 @@ object CssColor {
     /** Màu của thuộc tính CSS [prop] (dạng gạch nối: `background-color`, `color`, `border-color`). */
     fun of(locator: Locator, prop: String): Rgba = toRgba(locator.evaluate(OF_JS, prop))
 
+
     /** Màu [prop] của mọi phần tử đang khớp [locators], đọc bằng một lệnh; rỗng khi không có phần tử, không chờ phần tử hiện. */
     fun all(locators: Locator, prop: String): List<Rgba> = (locators.evaluateAll(
         "(es, prop) => { $TO_RGBA_FN return es.map(e => toRgba(getComputedStyle(e).getPropertyValue(prop))); }", prop,
@@ -103,6 +104,11 @@ object CssColor {
     fun texts(locators: Locator): List<Pair<String, Rgba>> = (locators.evaluateAll(
         "es => { $TO_RGBA_FN return es.map(e => [(e.innerText || '').trim(), toRgba(getComputedStyle(e).color)]); }",
     ) as List<*>).map { pair -> (pair as List<*>).let { (text, color) -> text.toString() to toRgba(color) } }
+
+    /** Đổi các giá trị màu đã đọc trước đó sang RGB trong một lệnh; [locator] là phần tử bất kỳ của trang. */
+    fun resolve(locator: Locator, values: List<String>): List<Rgba> =
+        (locator.evaluate("(e, values) => { $TO_RGBA_FN return values.map(toRgba); }", values) as List<*>).map(::toRgba)
+
 
     /** Màu nền nhìn thấy: nền gần nhất không trong suốt khi đi từ phần tử lên các phần tử cha. */
     fun effectiveBackground(locator: Locator): Rgba = toRgba(locator.evaluate(EFFECTIVE_BG_JS))

@@ -145,7 +145,7 @@ abstract class AccessLogPage(tab: Page?) : PanelPage(tab) {
 
     private fun headerCells(): Locator = table().getByRole(AriaRole.COLUMNHEADER)
 
-    private fun rowLocators(): Locator = table().locator("tbody tr:has(td:nth-child(5)):visible")
+    protected fun rowLocators(): Locator = table().locator("tbody tr:has(td:nth-child(5)):visible")
 
     protected fun cell(row: Row, column: String): Locator =
         rowLocators().nth(row.index).locator("td").nth(row.cells.keys.indexOf(column))

@@ -24,20 +24,6 @@ object PigCountingSpec {
         ))
     }
 
-    fun hasBatchInHistory(result: ApiResult, cameraId: String, batchCode: String): Boolean? {
-        val json = result.json ?: return null
-        val items = if (json.isJsonArray) {
-            if (json.asJsonArray.any { !it.isJsonObject }) return null
-            json.asJsonArray.map { it.asJsonObject }
-        } else {
-            val rows = ResponseSpec.rootItems(json) ?: return null
-            if (ResponseSpec.integerField(json, "total") != rows.size) return null
-            rows
-        }
-        val batches = items.map { row -> (row.text("cameraId") ?: return null) to (row.text("batchCode") ?: return null) }
-        return cameraId to batchCode in batches
-    }
-
     /** [id] null khi API không trả `sessionId`. [stopped] false khi `stopTime` là JSON null, null khi không đọc được `stopTime`. */
     data class BatchSession(val id: String?, val stopped: Boolean?)
 

@@ -12,6 +12,7 @@ Còn chờ sửa hoặc review trước khi gộp TCVEH, TCFMON, TCFPZ, TCWALL, 
 28/12/2026 · TCPERF_001–009 đã viết trên `sua/tcperf-tc2138` (`0d56d210`, `62667a70`, `d8ff77a3`). Bổ sung 28/12 cho TCPERF_003, TCPERF_006 và R4 tại `f0705883` được review Đạt ở `36b8ebf1` trên `review/tcperf-281226`. Chạy lại 10/10 bài offline đạt trên `b4f1cf55`, quét bí mật đạt. Đã sửa R1–R11 của review `38e161fa` tới `d6990590`, 356/356 offline đạt, dry-run đủ 9 mã, quét bí mật đạt. Bản 15:24 ngày 28/12 tại `7ee2c5fe` cập nhật 006, 007 và kiểm lại 003. Build đạt, 359/359 offline đạt, dry-run 9/9 mã và 497 mã toàn dự án không trùng, quét bí mật đạt. Chờ review lại toàn module. Chưa gộp, chưa chạy web. Cần file đo và cấu hình từ dev. TCPERF_002 và TCPERF_006 bước 6 chờ gộp TCPPE để kiểm giao diện. [Bàn giao](handoff/TCPERF_TC2138.md).
 
 27/12/2026 19:45 · Tạm dừng đợt cập nhật theo Testcases 21:38. Đã gộp 12/22 module vào `integration/automation`: TCLOG, TCUXUI, TCLANG, TCNAV, TCDASH (còn 040 chờ TCVEH), TCEVT, TCUSER, TCROLE, TCEDG, TCCAM, TCCPB, TCFACE. Đã có code, chưa review Đạt nên chưa gộp: `sua/tcfmon-tc2138` `cb4f2eb1` (chờ review lượt 2), `sua/tcfpz-tc2138` `786ec6e7` (chờ review lượt 1), `fix/tcveh-tc25` `b3af3a0a` (đã commit phần sửa lượt 2, chưa kiểm đủ và chưa cập nhật bàn giao), `sua/tcwall-tc2138` `93cb5fb6` (chưa sửa theo review lượt 1). Chưa mở: TCPIG, TCPPE, TCINS, TCCOMPAT, TCSEC, TCPERF. Chưa chạy web.
+27/12/2026 · TCWALL theo Testcases 21:38 trên `sua/tcwall-tc2138` từ `b8fda57`, code `cd1920f`, `97516ac`, `ab1cfb5`, `03afccc`, đủ 16 ca: gỡ 2 ca điện thoại, sửa 003, 010, 014, 015, viết mới 016. 014–016 gắn `manual`. `97516ac` sửa R14–R16 của TCCAM. Đã gộp `integration/automation` `3d1c87c` ở `c669825`. Chưa chạy web, chờ review lượt 1. [Bàn giao](handoff/TCWALL_TC2138.md)
 
 27/12/2026 · Gộp TCFACE theo Testcases 21:38 (`05ea2d8a`, review Đạt lượt 2 `5aff8933`) vào `integration/automation` tại `7bced330`. Build, 346/346 bài offline, dry-run 814 bài (468 mã, không trùng) và secretScan đạt trên bản gộp. Chưa chạy web. Còn R11–R13 mức Thấp, sửa trước lần chạy web đầu.
 
@@ -100,7 +101,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 - 26/12/2026 · TCEVT theo bản 21:38 ở nhánh `sua/tcevt-tc2138`, code `b0c2e4d`: 38 mã, sửa 14, viết mới 032, 033, 035–038, 5 ca `manual`. Review lượt 2 `3b2d6c6` cần sửa, đã sửa R13–R19 và phần còn lại của R6, độ lệch bấm giờ còn chờ Q109. Dry-run đủ 38 mã, 115 bài offline đạt, chưa chạy web, chờ review lượt 3. [Bàn giao](handoff/TCEVT_TC2138.md)
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
-- TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
+- TCWALL có 16 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCWALL_TC2138](handoff/TCWALL_TC2138.md). Trạng thái cũ của bản 17 ca: TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 - 23/12/2026 · `fix/tcwall-complete23` bổ sung TCWALL_008–010, 015 và rà đủ 13 ca cũ theo Testcases dòng 227–243. Cả 17 ca **Chưa chạy**. Thử nghiệm QA cần fixture phần cứng có Edge, phiên cô lập, endpoint bằng chứng PPE Low/Pig Counting và nhãn EN do dev xác nhận. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
@@ -126,7 +127,7 @@ Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module*
 | TCDASH | 36 | tcdash |
 | TCEVT | 38 | `sua/tcevt-tc2138` `b0c2e4d`, chờ review lượt 3 và gộp. Bản trước `tcevt` · merge `ae7117a` |
 | TCCPB | 13 | `tccpb` · merge `036942c` |
-| TCWALL | 7 | `tcwall` · `e632dd0` |
+| TCWALL | 16 | `sua/tcwall-tc2138` `03afccc`, chờ review và gộp. Bản trước `tcwall` · `e632dd0` |
 | TCCAM | 8 | `tccam` · `2771083` |
 | TCEDG | 21 | `tcedg` · `564f8cf` |
 | TCINS | 11 | `tcins` · `9f7aceb` |
@@ -279,6 +280,9 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `DefaultPermissions`, `PermissionGroupSpec.groups`, `KEYS`, `USER_MANAGEMENT_*`, `BlockerTest.permissionGroups`, `AccessTestSupport.OPERATOR_DEFAULTS`, `Permission`, `Change.savedAt`, `APPLY_LIMIT` của `RolePermissionSupport` (xóa 26/12/2026) | — | Bộ 6 quyền cũ. Dùng `PermissionMatrix`, `PermissionEditor`, `BlockerTest.permissionMatrices` |
 | `RoleTestSupport.assertAddLocked` (xóa 26/12/2026) | — | Nút tải chậm cũng tính là khóa. Dùng `assertAddCameraLocked`, `assertAddCameraOpensNothing` |
 | `EventResponseSpec.Summary`, `summary` (xóa 26/12/2026) | — | Tên trường box đã đổi theo ngày. Dùng `integers` với `SF_TCEVT_SUMMARY_FIELDS` và `falsePositiveRate` |
+| `CameraWallTest.mobileWall`, `mobilePanelsFit`, tham số `mobile` của `prepare`, `CameraWallPage.tableScrollable` (xóa 27/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCWALL. Bản cũ: `git show b8fda57:<đường dẫn file>` |
+| `AppTest.verifyCameraRecovery`, `CameraApiClient.remove` (xóa 27/12/2026) | — | Dùng `CameraRecovery`, `RefusedDeletes`. Bản cũ: `git show b8fda57:<đường dẫn file>` |
+| `CameraManagementPage.openDeleteById`, `deleteStyle`, `confirmDelete`, `CameraWallAlertTest.savedPigBatch`, `PigCountingSpec.hasBatchInHistory` (xóa 27/12/2026) | — | Web không có thao tác xóa camera. Phiên bị Reset nay nằm trong lịch sử với Status "Cancelled". Bản cũ: `git show b8fda57:<đường dẫn file>` |
 | `core/utils/WaitUtils`, `VideoUtils` | — | Không khôi phục: `WaitUtils.hardWait` dùng `Thread.sleep` (trái PB-002); `BaseTest` đã xử lý video |
 | `EnvConfig`: đọc `env/<ENV>.env` trên classpath | — | Muốn dùng file cấu hình khác: biến `ENV_FILE` |
 | `docs/automation/TCUXUI_tu_sheet_3011.md`, `TCNAV_tu_sheet_3011.md` | — | Đọc sheet online |

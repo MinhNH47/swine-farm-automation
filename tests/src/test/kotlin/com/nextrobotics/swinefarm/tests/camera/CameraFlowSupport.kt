@@ -146,7 +146,7 @@ abstract class CameraFlowSupport : CameraActionSupport() {
             }
             val record = owned ?: return
             assertTrue(record.reportedIp == fixture.ip, "Hoàn nguyên: camera mang mã của ca này không đúng IP fixture, chưa yêu cầu gỡ")
-            assertTrue(cameraRemoved(fixture), "Hoàn nguyên: camera test còn trên web vì chưa có xác nhận gỡ của dev")
+            assertTrue(cameraRemoved(fixture), "Hoàn nguyên: camera ${fixture.id} còn trên web vì chưa có xác nhận gỡ của dev")
             assertTrue(management.waitUntil(5_000) { findOwned(client, fixture.id) == null }, "Hoàn nguyên: API không còn camera QA")
         }
     }

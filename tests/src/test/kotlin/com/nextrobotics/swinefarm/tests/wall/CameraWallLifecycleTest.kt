@@ -18,8 +18,8 @@ import java.net.URI
 @Tag("TCWALL")
 class CameraWallLifecycleTest : CameraFlowSupport() {
     @Test
-    @Tag("TCWALL_015") @Tag("EdgeCase")
-    @DisplayName("TCWALL_015 Camera mới có hình trực tiếp và biến mất sau khi xóa")
+    @Tag("TCWALL_015") @Tag("EdgeCase") @Tag("manual")
+    @DisplayName("TCWALL_015 Camera mới thêm hiện trên Camera Wall không cần F5, có hình trong 10 giây, không có Alert, Total Cameras tăng 1 khớp Dashboard")
     fun TCWALL_015() {
         qaOrigin()
         openManagement()
@@ -49,10 +49,8 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
             assertTrue(observeWithin(management, submitted, APPEAR_MS) { management.hasCamera(fixture.id) },
                 "Bước 2: Camera Management hiện đúng mã fixture")
 
-            val openingWall = System.nanoTime()
             switchToTab(1)
-            assertTrue(observeWithin(wall, openingWall, UPDATE_MS) { total(wall) == before.size + 1 },
-                "Bước 3: Total Cameras tăng 1 trong 5 giây từ khi về tab Wall")
+            assertTrue(wall.waitUntil(APPEAR_MS) { total(wall) == before.size + 1 }, "Bước 3: Total Cameras tăng 1, không cần F5")
             assertEquals(document, wall.documentIdentity(), "Bước 3: Camera Wall giữ nguyên document")
             val viewingTile = System.nanoTime()
             var firstFrame: Double? = null
@@ -76,21 +74,17 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
             assertNotNull(totals, "Bước 5: Dashboard API có activeCameras và offlineCameras")
             assertEquals(before.size + 1, totals.active + totals.offline, "Bước 5: tổng số camera khớp Dashboard")
 
+            if (!cameraRemoved(fixture)) blocked(6, "cần dev gỡ camera ${fixture.id} khỏi dữ liệu test rồi xác nhận")
             switchToTab(0)
-            val current = completeCameraList(6).singleOrNull { it.identity == fixture.id }
-            assertTrue(current?.name == fixture.name && current.reportedIp == fixture.ip,
-                "Bước 6: xác nhận lại camera sở hữu bởi lượt ngay trước khi xóa")
-            management.openDeleteById(fixture.id)
-            assertTrue(management.dialogOpen(), "Bước 6: có hộp xác nhận xóa camera")
-            assertTrue(management.deleteStyle().background.isRed, "Bước 6: nút xác nhận xóa màu đỏ")
-            management.confirmDelete()
-            assertTrue(management.waitUntil { !management.hasCamera(fixture.id) },
-                "Bước 6: camera fixture biến mất khỏi Camera Management")
+            management.reload()
+            assertTrue(management.waitUntil {
+                management.isCameraTableVisible() && management.visibleRowIds().isNotEmpty() && !management.hasCamera(fixture.id)
+            }, "Bước 6: sau F5 Camera Management không còn camera test")
 
             switchToTab(1)
-            assertTrue(wall.waitUntil(UPDATE_MS) { !wall.tileVisible(fixture.name, fixture.zone) && total(wall) == before.size },
-                "Bước 7: ô fixture biến mất, Total Cameras về T0")
-            assertEquals(document, wall.documentIdentity(), "Bước 7: Camera Wall giữ nguyên document")
+            wall.reload()
+            assertTrue(wall.waitUntil(APPEAR_MS) { total(wall) == before.size && !wall.tileVisible(fixture.name, fixture.zone) },
+                "Bước 7: sau F5 ô của camera test không còn, Total Cameras về T0")
             val remaining = completeCameraList(8)
             assertFalse(remaining.any { it.identity == fixture.id }, "Bước 8: API không còn đúng camera của lượt")
             assertEquals(before.map { it.identity }.toSet(), remaining.map { it.identity }.toSet(),
@@ -110,7 +104,6 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
         const val TOTAL = "Total Cameras"
         const val LIVE = "LIVE"
         const val ADD_AND_DEPLOY = "Add Camera & Deploy to Edge"
-        const val UPDATE_MS = 5_000L
         const val APPEAR_MS = 10_000L
     }
 }

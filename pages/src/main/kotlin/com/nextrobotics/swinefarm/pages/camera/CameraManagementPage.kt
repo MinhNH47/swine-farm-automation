@@ -247,8 +247,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun openEditById(id: String) = editByIdButton(id).click()
-    fun openDeleteById(id: String) = actionCellById(id).locator("button:has(svg[class*='lucide-trash'])").click()
-
     private fun editByIdButton(id: String) = actionCellById(id).locator("button:has(svg[class*='lucide-settings'])")
     private fun actionCellById(id: String) = cell(cameraIdRow(id), Column.ACTIONS)
 
@@ -451,10 +449,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
 
     fun dialogBox(): BoundingBox? = boxOf(dialog())
 
-    fun deleteStyle(): ButtonStyle = style(confirmButton())
-
-    fun confirmDelete() = confirmButton().click()
-
     private fun style(button: Locator): ButtonStyle {
         val icon = button.locator("svg").first()
         return ButtonStyle(
@@ -464,8 +458,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     }
 
     private fun dialog(): Locator = page.getByRole(AriaRole.DIALOG).or(page.getByRole(AriaRole.ALERTDIALOG))
-
-    private fun confirmButton(): Locator = dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(DELETE_CAMERA))
 
     companion object {
         const val PATH = "/camera-management"
@@ -480,7 +472,6 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
             "(?:failed|unable|could not) to (?:load|fetch) (?:the )?cameras?|error (?:loading|fetching) (?:the )?cameras?",
             Pattern.CASE_INSENSITIVE,
         )
-        private val DELETE_CAMERA = Pattern.compile("^(?:(?:Xoá|Xóa) camera|(?:Delete|Remove)(?: Camera)?)$", Pattern.CASE_INSENSITIVE)
         private val CAMERA_COUNT = Pattern.compile("""^(?:[\d,.]+\s*/\s*[\d,.]+(?:\s+cameras?)?|[\d,.]+\s+cameras?)$""", Pattern.CASE_INSENSITIVE)
         private val FILTER_COUNT = Regex("""(\d+)\s*/\s*(\d+)(?:\s+cameras?)?""", RegexOption.IGNORE_CASE)
         private val ADDRESS_WITH_PORT = Regex("""^(?:\[[^\]]+]|[^:\s]+):\d+""")

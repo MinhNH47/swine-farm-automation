@@ -1,6 +1,5 @@
 package com.nextrobotics.swinefarm.pages.face
 
-import com.google.gson.JsonObject
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Mouse
 import com.microsoft.playwright.Page
@@ -10,6 +9,7 @@ import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.PanelPage
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.function.Consumer
 
 /** [heading] là tiêu đề hộp, để hộp vẽ vùng khác dùng lại phép đo ảnh và thao tác chuột. */
@@ -44,14 +44,8 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
     fun visibleDialog() = dialog().isVisible
     fun loaded() = photo().isVisible && photo().evaluate("e => e.complete && e.naturalWidth > 0") == true
     fun hasCanvas() = dialog().locator("canvas:visible").first().isVisible
-    fun click(a: Action, touch: Boolean = false) = if (touch) action(a).tap() else action(a).click()
+    fun click(a: Action) = action(a).click()
     fun dismissX() = cross().click()
-    fun tapLauncher() = page.getByText(exactly(heading)).first().tap()
-    fun scrollFits() = page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth") == true
-
-    fun layoutFits(): Boolean = (listOf(panelBox(), photo()) + Action.entries.map(::action)).all {
-        it.isVisible && it.evaluate(INSIDE) == true
-    }
 
     fun center() = panelBox().bounds()?.center
     fun titleWeight() = title().css("fontWeight").toIntOrNull()
@@ -96,10 +90,14 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
 
     fun drawing(): Drawing? {
         val image = imageBox() ?: return null
-        val label = dialog().visibleText().lines().firstOrNull { it.startsWith("Position ") }.orEmpty()
         return Drawing(image, frames().all().mapNotNull { it.bounds() }, ovals().all().mapNotNull { it.bounds() },
-            grips().all().mapNotNull { it.bounds()?.center }, label)
+            grips().all().mapNotNull { it.bounds()?.center }, label())
     }
+
+    private fun label() = dialog().visibleText().lines().firstOrNull { it.startsWith("Position ") }.orEmpty()
+
+    /** Vùng theo dòng Position, Size đang hiện; null khi dòng chưa đủ số. */
+    fun labelled(): Zone? = Zone.parse(label())
 
     fun ovalOutline(): Boolean {
         val oval = ovals().first()
@@ -119,14 +117,14 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             line(oval))
     }
 
-    /** Chỉ nhận response của request phát sau thao tác, không lấy response cũ còn trên mạng. */
-    fun preview(code: String, perform: () -> Unit): Pair<Int, Boolean>? {
-        val requests = mutableSetOf<Request>()
+    /** Chỉ nhận response của request phát sau thao tác, không lấy response cũ còn trên mạng. [requests] là các mẫu request lấy ảnh được chấp nhận. */
+    fun preview(code: String, requests: List<String> = listOf(PREVIEW), perform: () -> Unit): Pair<Int, Boolean>? {
+        val sent = mutableSetOf<Request>()
         var response: Response? = null
         val started = Consumer<Request> {
-            if (it.method() == "GET" && matchesCamera(it.url(), code)) requests.add(it)
+            if (it.method() == "GET" && requests.any { template -> isFrameRequest(it.url(), template, code) }) sent.add(it)
         }
-        val arrived = Consumer<Response> { if (it.request() in requests && response == null) response = it }
+        val arrived = Consumer<Response> { if (it.request() in sent && response == null) response = it }
         page.onRequest(started)
         page.onResponse(arrived)
         try {
@@ -142,20 +140,11 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
         }
     }
 
-    private fun matchesCamera(url: String, code: String): Boolean {
-        val uri = URI(url)
-        return uri.path == PREVIEW && uri.rawQuery.orEmpty().split('&').filter { it.startsWith("camera=") }
-            .map { URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) } == listOf(code)
-    }
-
     /** Chỉ trả dấu vân tay trong bộ nhớ, không lưu ảnh camera. */
     fun frameSignature(): String? = photo().evaluate(SIGNATURE) as? String
 
-    fun drag(from: Point, to: Point, touch: Boolean, held: () -> Unit) {
-        if (touch) {
-            touchDrag(from, to)
-            return
-        }
+    /** Kéo chuột từ [from] tới [to]; [held] chạy khi còn giữ chuột. */
+    fun drag(from: Point, to: Point, held: () -> Unit) {
         val mouse = page.mouse()
         mouse.move(from.x, from.y)
         mouse.down()
@@ -167,38 +156,12 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
         }
     }
 
-    private fun touchDrag(from: Point, to: Point) {
-        if (page.context().browser()?.browserType()?.name() == "chromium") {
-            val session = page.context().newCDPSession(page)
-            fun dispatch(type: String, point: Point? = null) {
-                val args = JsonObject()
-                args.addProperty("type", type)
-                val points = com.google.gson.JsonArray()
-                if (point != null) points.add(JsonObject().apply { addProperty("x", point.x); addProperty("y", point.y) })
-                args.add("touchPoints", points)
-                session.send("Input.dispatchTouchEvent", args)
-            }
-            try {
-                dispatch("touchStart", from)
-                try {
-                    for (i in 1..12) dispatch("touchMove", Point(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12))
-                } finally {
-                    dispatch("touchEnd")
-                }
-            } finally {
-                session.detach()
-            }
-        } else {
-            page.evaluate(WEBKIT_TOUCH, listOf(from.x, from.y, to.x, to.y))
-        }
-    }
-
-    private companion object {
-        const val TITLE = "Face placement zone"
-        const val PREVIEW = "/api/ai-services/faceid/preview"
-        val POLYGON = Regex("""(?im)anchor point|consecutive frames|undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
-        val SIDES = listOf("top", "right", "bottom", "left")
-        const val OVAL = """e => {
+    companion object {
+        private const val TITLE = "Face placement zone"
+        const val PREVIEW = "/api/ai-services/faceid/preview?camera={cameraId}"
+        private val POLYGON = Regex("""(?im)anchor point|consecutive frames|undo|remove last|delete zone|clear zone|close shape|polygon|^\s*#?\d+\s*$""")
+        private val SIDES = listOf("top", "right", "bottom", "left")
+        private const val OVAL = """e => {
             const c=getComputedStyle(e);
             for (let node=e; node; node=node.parentElement) {
                 if (+getComputedStyle(node).opacity === 0) return false;
@@ -213,15 +176,7 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
             return corners.every(k=>c['border'+k+'Radius'].split(' ').every(v=>v==='50%')) &&
                 edges.every(k=>c['border'+k+'Style']==='dashed' && parseFloat(c['border'+k+'Width'])>0);
         }"""
-        const val INSIDE = """e => {
-            const b=e.getBoundingClientRect();
-            return b.width>0 && b.height>0 && b.left>=0 && b.top>=0 && b.right<=innerWidth && b.bottom<=innerHeight &&
-                [[b.left+2,b.top+2],[b.right-2,b.bottom-2]].every(([x,y])=> {
-                    const top=document.elementFromPoint(x,y);
-                    return e.contains(top) || (e.tagName==='IMG' && e.parentElement.contains(top));
-                });
-        }"""
-        const val SIGNATURE = """e => {
+        private const val SIGNATURE = """e => {
             const c=document.createElement('canvas');
             c.width=e.naturalWidth; c.height=e.naturalHeight;
             const g=c.getContext('2d');
@@ -233,20 +188,18 @@ class FacePlacementZonePage(tab: Page? = null, private val heading: String = TIT
                 return String(hash);
             } catch { return null; }
         }"""
-        const val WEBKIT_TOUCH = """async ([x,y,u,v]) => {
-            const target=document.elementFromPoint(x,y);
-            function send(type,t) {
-                const p=new Touch({identifier:1,target,clientX:x+(u-x)*t,clientY:y+(v-y)*t});
-                const touches=type==='touchend'?[]:[p];
-                target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches,targetTouches:touches,changedTouches:[p]}));
-            }
-            send('touchstart',0);
-            try {
-                for(let i=1;i<=12;i++) {
-                    await new Promise(requestAnimationFrame);
-                    send('touchmove',i/12);
-                }
-            } finally { send('touchend',1); }
-        }"""
     }
+}
+
+/**
+ * [url] là request lấy ảnh của [camera] theo mẫu [template]: đúng đường dẫn, mỗi tham số trong mẫu có đúng một giá trị như mẫu.
+ * Tham số khác mẫu (mốc giờ chống cache) được bỏ qua.
+ */
+fun isFrameRequest(url: String, template: String, camera: String): Boolean {
+    fun params(uri: URI) = uri.rawQuery.orEmpty().split('&').filter { '=' in it }
+        .groupBy({ it.substringBefore('=') }, { URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) })
+    val sent = URI(url)
+    val wanted = URI(template.replace("{cameraId}", URLEncoder.encode(camera, Charsets.UTF_8)))
+    val actual = params(sent)
+    return sent.path == wanted.path && params(wanted).all { (name, values) -> actual[name] == values }
 }

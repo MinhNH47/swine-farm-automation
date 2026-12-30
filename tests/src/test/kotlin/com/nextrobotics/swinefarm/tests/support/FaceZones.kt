@@ -39,6 +39,20 @@ internal object FaceZones {
         if (savedIn(drawn, step) == null) blockedAt(step, "$FIELDS_KEY không đọc được vùng của camera đã có vùng, chưa phân biệt được \"chưa có vùng\" với \"khai sai tên trường\"")
     }
 
+    /**
+     * Vùng đang lưu của [camera]; camera chưa lưu vùng thì Blocked, không tạo thay.
+     * Khai sai tên trường cũng ra trống, nên thử đọc vùng của [others] để nêu đúng lý do.
+     */
+    fun requireSaved(camera: String, others: List<String>, token: String, step: Int): Zone =
+        requireSaved(response(camera, token, step), step) {
+            CameraApiClient(token).use { client -> others.map(client::faceRoi) }.filter { it.status == 200 }
+        }
+
+    internal fun requireSaved(result: ApiResult, step: Int, others: () -> List<ApiResult>): Zone = savedIn(result, step) ?: blockedAt(
+        step, if (others().any { savedIn(it, step) != null }) "camera chưa lưu vùng đặt mặt"
+        else "không đọc được vùng nào bằng $FIELDS_KEY, chưa phân biệt được \"chưa lưu vùng\" với \"khai sai tên trường\"",
+    )
+
     private fun response(camera: String, token: String, step: Int): ApiResult =
         CameraApiClient(token).use { it.faceRoi(camera) }.also { assertEquals(200, it.status, "Bước $step: GET face-roi trả 200") }
 

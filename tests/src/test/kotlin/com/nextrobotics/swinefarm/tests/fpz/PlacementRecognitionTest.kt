@@ -1,7 +1,6 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.LogField
-import com.nextrobotics.swinefarm.api.spec.FaceSpec.ProfileField
 import com.nextrobotics.swinefarm.api.spec.FaceSpec.Record
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage
@@ -21,12 +20,11 @@ class PlacementRecognitionTest : PlacementSupport() {
     fun TCFPZ_009() {
         requirePeople()
         val camera = fixture(true)
-        val zone = saved(camera, 1)
+        val zone = savedZone(camera)
         if (zone.corner.x > 50) blocked(1, "vùng phải nằm trong nửa trái")
         val person = requireConfig(PERSON_A)
-        val names = profileNames(1) ?: blocked(1, "thiếu trường hồ sơ")
-        val profile = profileRows(1).map { Record(it, names) }.singleOrNull { it.text(ProfileField.FULL_NAME) == person }
-        if (!isStatus(profile?.text(ProfileField.STATUS), "Active")) blocked(1, "cần một hồ sơ Active duy nhất")
+        profileNames(1) ?: blocked(1, "thiếu tên trường của hồ sơ")
+        requireActiveProfile(person)
         val idField = requireConfig("SF_TCFPZ_LOG_ID")
         val fields = logNames(1) ?: blocked(1, "thiếu trường nhật ký")
         select(camera)
@@ -76,6 +74,7 @@ class PlacementRecognitionTest : PlacementSupport() {
         observe()
         val seen = added.entries.singleOrNull()
         assertNotNull(seen, "Bước 5: đúng một dòng mới")
+        log.info("Bước 5: dòng mới hiện sau {} giây từ lúc người vào", Duration.between(entered, seen.value).toMillis() / 1000.0)
         assertTrue(seen.value in entered..deadline, "Bước 5: dòng hiện trong 5 giây từ lúc vào")
         val event = (events(5) - initial.keys).values.singleOrNull()
         assertNotNull(event, "Bước 5: đúng một ID lượt mới")

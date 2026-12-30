@@ -52,6 +52,29 @@ class FacePassOfflineTest {
     }
 
     @Test
+    @DisplayName("Lượt hiện ở giây thứ 29 vẫn đạt khi TC không đặt hạn, thời gian thực tế có trong báo cáo; chưa hiện thì ghi chưa thấy")
+    fun slowPassIsVisibleInTheReport() {
+        val slow = Live("lượt mới", limitMs = 30_000, now = { clock }) { clock >= entered.plusSeconds(29) }
+        assertEquals("chưa thấy", slow.took(entered))
+        listOf(1L, 29L, 30L).forEach { at(it); slow.observe() }
+        val watch = EventWatch(Duration.ofMillis(500), { clock }) { if (clock >= entered.plusSeconds(4)) setOf("moi") else emptySet() }
+        clock = entered.plusMillis(4_200); watch.observe()
+        assertAll(
+            { assertTrue(slow.inTime(entered)) },
+            { assertEquals("29.0 giây", slow.took(entered)) },
+            { assertEquals("chưa thấy", watch.took("khac", entered)) },
+        )
+    }
+
+    @Test
+    @DisplayName("So dữ liệu của người thật bị lệch thì báo lỗi nhưng thông báo không có giá trị nào")
+    fun mismatchHidesPersonalData() {
+        assertSameUnprinted(listOf("Người 1", "08:00:00"), listOf("Người 1", "08:00:00"), "lượt cũ")
+        val message = assertThrows(AssertionError::class.java) { assertSameUnprinted("Người 1", "Người 2", "tên của lượt") }.message.orEmpty()
+        assertAll({ assertTrue("tên của lượt" in message) }, { assertFalse("Người 1" in message || "Người 2" in message, message) })
+    }
+
+    @Test
     @DisplayName("Event có trên API ở giây thứ 3 thì đúng hạn dù lượt hiện trên trang muộn hơn; ở giây thứ 7 thì trễ; event cũ không tính")
     fun eventIsTimedOnItsOwn() {
         var ids = setOf("cu")

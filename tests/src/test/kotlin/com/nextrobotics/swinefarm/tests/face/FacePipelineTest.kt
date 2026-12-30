@@ -66,7 +66,7 @@ class FacePipelineTest : FaceTestSupport() {
         assertTrue(isRunning(camera, 6), "Bước 6: API báo pipeline đang chạy")
         verification.startWatching()
         verification.press(Button.STOP)
-        val stopped = face.waitUntil(startLimit()) { verification.runningFrame() == null && verification.button(Button.START)?.enabled == true }
+        val stopped = face.waitUntil(startLimit()) { !verification.showsRunning() && verification.button(Button.START)?.enabled == true }
         val stopping = verification.stopWatching()
         assertTrue(stopping.moments.any { !it.startEnabled && !it.stopEnabled }, "Bước 7: cả 2 nút khóa trong lúc tắt")
         assertTrue(stopped, "Bước 8: khung xanh không còn, Start Pipeline bấm được")

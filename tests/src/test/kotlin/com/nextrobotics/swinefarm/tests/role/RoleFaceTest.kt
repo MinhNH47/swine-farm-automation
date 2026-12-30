@@ -177,7 +177,7 @@ class RoleFaceTest : RolePermissionSupport() {
         if (drawing.frames.isEmpty() && face.dialog.hasCanvas()) blocked(4, "cần đối chứng hình học canvas")
         assertEquals(1, drawing.frames.size, "Bước 4: hộp có đúng một khung vùng")
         val from = drawing.frames.single().center
-        face.dialog.drag(from, Point(from.x + drawing.image.w * SHIFT / 100, from.y), touch = false) {}
+        face.dialog.drag(from, Point(from.x + drawing.image.w * SHIFT / 100, from.y)) {}
         val moved = face.shownZone(4)
         assertZone(shown.copy(x = shown.x + SHIFT), moved, DRAG_TOLERANCE, "Bước 4: vùng dời sang phải khoảng $SHIFT%")
         keepFaceZone(camera, original)

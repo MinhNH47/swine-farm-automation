@@ -189,7 +189,7 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun isStatus(actual: String?, expected: String): Boolean = actual.equals(expected, ignoreCase = true)
 
     /** So dữ liệu có thể là tên, số điện thoại hoặc đường dẫn ảnh của người thật: khi lệch không in giá trị. */
-    protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")
+    protected fun assertSame(expected: Any?, actual: Any?, what: String) = assertSameUnprinted(expected, actual, what)
 
     /** Chỗ ghi người của lượt không gắn hồ sơ: để trống, "—", hoặc chữ dev cung cấp thay cho "$UNKNOWN_FACE". */
     protected fun isNobody(name: String): Boolean = name.isEmpty() || name == DASH || name == (EnvConfig.optional(NOBODY_KEY) ?: UNKNOWN_FACE)
@@ -264,10 +264,10 @@ abstract class FaceTestSupport : AccessTestSupport() {
     protected fun isRunning(camera: FaceCamera, step: Int): Boolean = pipeline(camera, step) == PipelineState.RUNNING
 
     /** Chỉ bật, tắt pipeline trên camera QA dành riêng, ở đúng máy chủ QA. */
-    protected fun requireDedicatedPipeline() {
+    protected fun requireDedicatedPipeline(step: Int = 1) {
         qaOrigin()
         if (!EnvConfig.boolean("SF_TCFACE_PIPELINE_DEDICATED", false)) {
-            blocked(1, "cần xác nhận $CAMERA_KEY là camera QA dành riêng (SF_TCFACE_PIPELINE_DEDICATED=true)")
+            blocked(step, "cần xác nhận $CAMERA_KEY là camera QA dành riêng (SF_TCFACE_PIPELINE_DEDICATED=true)")
         }
         startLimit()
     }
@@ -342,3 +342,6 @@ abstract class FaceTestSupport : AccessTestSupport() {
         private const val STOP_STABLE = 3_000L
     }
 }
+
+/** Như `assertEquals` nhưng thông báo không có hai giá trị: báo cáo không được mang tên, số điện thoại của người thật. */
+internal fun assertSameUnprinted(expected: Any?, actual: Any?, what: String) = assertTrue(expected == actual, "$what (không in dữ liệu)")

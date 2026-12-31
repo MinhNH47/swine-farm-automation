@@ -84,7 +84,7 @@ class FaceWithoutZoneTest : FacePassSupport() {
         val drawing = zonePage.drawing() ?: blocked(step, "không đo được phần ảnh thực")
         val (from, to) = diagonal(drawing.frames.singleOrNull()?.relativeTo(drawing.image))
         fun onScreen(point: Point) = Point(drawing.image.x + point.x * drawing.image.w / 100, drawing.image.y + point.y * drawing.image.h / 100)
-        zonePage.drag(onScreen(from), onScreen(to), touch = false) {}
+        zonePage.drag(onScreen(from), onScreen(to)) {}
         val drawn = zonePage.drawing()?.let { Zone.parse(it.label) }
         assertNotNull(drawn, "Bước $step: hộp ghi Position, Size của vùng vừa vẽ")
         assertTrue(sameZone(TARGET, drawn, DRAW_TOLERANCE), "Bước $step: vùng vẽ khoảng $TARGET, đang là $drawn")

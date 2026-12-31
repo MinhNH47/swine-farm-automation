@@ -13,7 +13,7 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     enum class Action(internal val pattern: Pattern) {
         VALIDATE(exactly("Validate File", "Kiểm tra file")),
-        REGISTER(Pattern.compile("^\\s*(Register Valid Records|Đăng ký hồ sơ hợp lệ) \\(\\d+\\)\\s*$", Pattern.CASE_INSENSITIVE)),
+        REGISTER(Pattern.compile("^\\s*(Register Valid Records|Đăng ký hồ sơ hợp lệ)( \\(\\d+\\))?\\s*$", Pattern.CASE_INSENSITIVE)),
         ERROR_REPORT(exactly("Download Error Report", "Tải báo cáo lỗi")),
         CLEAR(exactly("Clear Upload", "Xoá file đã tải", "Xóa file đã tải")),
     }
@@ -22,6 +22,8 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
 
     fun action(action: Action): ControlState? = stateOf(actionButton(action))
 
+    fun canPress(action: Action): Boolean = isReady(actionButton(action))
+
     fun press(action: Action) = press(actionButton(action))
 
     // ── Tải lên ───────────────────────────────────────────────────────────────
@@ -29,6 +31,12 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
     fun attach(file: Path) = chooseFile(fileInput(), file)
 
     // ── File mẫu ──────────────────────────────────────────────────────────────
+
+    /** [text] hiện ở ngoài hàng chip bước: chip đầu tiên trùng chữ với tiêu đề khối tải mẫu. */
+    fun showsOutsideChips(text: String, chips: List<String>): Boolean {
+        fun shown(scope: Locator) = scope.getByText(exactly(text)).filter(visible()).count()
+        return shown(content()) > shown(chip(chips.first()).locator("xpath=ancestor::*[contains(., \"${chips.last()}\")][1]"))
+    }
 
     fun templateIconColor(): CssColor.Rgba? =
         templateCard().locator("svg").first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
@@ -59,8 +67,6 @@ class VehicleBatchPage(tab: Page? = null) : BatchUploadPage(tab) {
         )
         val CHIPS_VI = listOf("Tải mẫu", "Chuẩn bị CSV", "Tải file lên", "Kiểm tra file", "Xem lỗi", "Đăng ký hồ sơ hợp lệ")
         const val TEMPLATE_NAME = "vehicles_whitelist_template.csv"
-        val COLUMNS = listOf(
-            "plate", "vehicle_type", "vendor", "driver", "driver_phone", "gate", "access_policy", "valid_from", "valid_to", "note",
-        )
+        val COLUMNS = listOf("plate", "vehicle_type", "vendor", "driver", "driver_phone", "gate", "valid_from", "valid_to", "note")
     }
 }

@@ -46,8 +46,13 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     data class Labels(val severity: String, val status: String, val severityColors: List<CssColor.Rgba>,
         val statusColors: List<CssColor.Rgba>)
 
-    fun labels(detection: String): Labels? {
-        val row = rowForDetection(detection)
+    fun labels(detection: String): Labels? = labelsIn(rowForDetection(detection))
+
+    /** Như [labels] nhưng tìm theo mã event; null khi bảng không có đúng một dòng của event [id]. */
+    fun labelsById(id: String): Labels? =
+        dataRows().filter(Locator.FilterOptions().setHas(page.locator("a[href='$PATH/$id']"))).takeIf { it.count() == 1 }?.let(::labelsIn)
+
+    private fun labelsIn(row: Locator): Labels? {
         val severity = column(row, SEVERITY)?.locator("span").firstVisible() ?: return null
         val status = column(row, STATUS)?.locator("span").firstVisible() ?: return null
         return Labels(severity.innerText().trim(), status.innerText().trim(), labelColors(severity), labelColors(status))

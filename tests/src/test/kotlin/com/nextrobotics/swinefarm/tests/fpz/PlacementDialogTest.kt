@@ -1,7 +1,7 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
-import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Zone
@@ -21,6 +21,7 @@ class PlacementDialogTest : PlacementSupport() {
     @DisplayName("TCFPZ_001 Kiểm tra bố cục, màu sắc, nội dung và công cụ vùng đặt mặt")
     fun TCFPZ_001() {
         val camera = fixture()
+        savedZone(camera)
         select(camera)
         val response = zonePage.preview(camera.code) { verification.press(Button.PLACEMENT_ZONE) }
         opened(1)
@@ -66,31 +67,51 @@ class PlacementDialogTest : PlacementSupport() {
 
     private fun editWithoutSaving(step: Int, edit: (Zone) -> Unit) {
         val camera = fixture()
+        val original = savedZone(camera)
         select(camera)
         val initial = open(1)
         edit(initial)
         close(step)
-        assertEquals(initial, open(step), "Bước $step: mở lại giữ nguyên vùng")
-        close(step)
+        independently(
+            {
+                assertEquals(initial, open(step), "Bước $step: mở lại giữ nguyên vùng")
+                close(step)
+            },
+            { assertEquals(original, zoneNow(camera, step), "Bước $step: vùng đã lưu của ${camera.code} không đổi") },
+        )
     }
 
     @Test
     @Tag("TCFPZ_004") @Tag("HappyCase")
     @DisplayName("TCFPZ_004 Lấy khung hình mới đúng camera và giữ vùng đang chỉnh")
     fun TCFPZ_004() {
+        val custom = EnvConfig.optional(FRAME_KEY)
+        if (custom != null && !(custom.startsWith("/api/") && "{cameraId}" in custom)) blocked(3, "$FRAME_KEY cần là đường dẫn /api/ có {cameraId}")
         val camera = fixture()
+        savedZone(camera)
         select(camera)
         val draft = move(2, open(1))
         val before = zonePage.frameSignature()
-        val response = zonePage.preview(camera.code) { zonePage.click(Action.NEW) }
-        assertNotNull(response, "Bước 3: request preview đúng camera")
-        assertEquals(200, response.first, "Bước 3: preview trả 200")
-        if (!response.second || before == null) block("Bước 4 cần đối chứng frame hiển thị với response")
-        else if (!face.waitUntil { zonePage.loaded() && zonePage.frameSignature()?.let { it != before } == true }) {
-            blocked(4, "ảnh không phân biệt được, cần fixture có chuyển động kiểm soát")
-        }
-        assertEquals(draft, measured(4, draft), "Bước 4: giữ vùng và số đo")
+        clearNetwork()
+        val response = zonePage.preview(camera.code, listOfNotNull(FacePlacementZonePage.PREVIEW, custom)) { zonePage.click(Action.NEW) }
+        independently(
+            { assertFrameRequest(camera, response?.first, custom) },
+            {
+                val changed = before != null && face.waitUntil { zonePage.loaded() && zonePage.frameSignature()?.let { it != before } == true }
+                if (!changed) block("Bước 4 ảnh không phân biệt được với ảnh trước, cần camera có chuyển động kiểm soát")
+                assertEquals(draft, measured(4, draft), "Bước 4: giữ vùng và số đo")
+            },
+        )
         finishWithBlockers()
+    }
+
+    /** TC nhận request preview hoặc request do dev cung cấp. Web gửi request khác mà dev chưa cung cấp thì chưa kết luận được. */
+    private fun assertFrameRequest(camera: FaceCamera, status: Int?, custom: String?) {
+        if (status == null && custom == null && startedRequests().isNotEmpty()) {
+            return block("Bước 3 không thấy request preview, cần dev xác nhận $FRAME_KEY (request của nút New frame)")
+        }
+        assertNotNull(status, "Bước 3: có request lấy ảnh mới của ${camera.code}")
+        assertEquals(200, status, "Bước 3: request lấy ảnh mới trả 200")
     }
 
     @Test
@@ -98,19 +119,30 @@ class PlacementDialogTest : PlacementSupport() {
     @DisplayName("TCFPZ_005 Đưa bản nháp về mặc định rồi đóng không lưu")
     fun TCFPZ_005() {
         val camera = fixture()
-        val original = saved(camera, 1)
-        val defaults = requireConfig("SF_TCFPZ_DEFAULT").split('|').mapNotNull { it.trim().toDoubleOrNull() }
-        if (defaults.size != 4 || original.values.zip(defaults).all { near(it.first, it.second, 0.1) }) {
-            blocked(1, "cần bốn giá trị mặc định khác vùng đã lưu")
-        }
+        val original = savedZone(camera)
+        val default = defaultZone()
+        if (default != null && sameZone(default, original, 0.1)) blocked(1, "vùng đang lưu của ${camera.code} cần khác vùng mặc định")
         select(camera)
         val initial = open(1)
         checkZone(original, initial, 1)
         zonePage.click(Action.RESET)
-        checkZone(Zone.from(defaults), measured(2), 2)
+        face.waitUntil { zonePage.labelled()?.let { if (default == null) it != initial else sameZone(default, it) } == true }
+        val reset = measured(2)
+        if (default != null) checkZone(default, reset, 2)
         close(3)
-        assertEquals(initial, open(3), "Bước 3: vùng cũ")
-        assertEquals(original, saved(camera, 4), "Bước 4: GET giữ vùng cũ")
+        independently(
+            { assertEquals(initial, open(3), "Bước 3: hộp mở lại với vùng đang lưu") },
+            { assertEquals(original, zoneNow(camera, 4), "Bước 4: API giữ vùng đang lưu của ${camera.code}") },
+        )
+        finishWithBlockers()
+    }
+
+    /** Vùng mặc định do dev cung cấp; chưa có thì chỉ phần so số liệu mặc định bị chặn. */
+    private fun defaultZone(): Zone? {
+        val values = devTexts(DEFAULT_KEY, 2, "vùng mặc định theo %") ?: return null
+        val numbers = values.mapNotNull(String::toDoubleOrNull)
+        if (values.size != 4 || numbers.size != 4) blocked(2, "$DEFAULT_KEY cần bốn số trái|trên|rộng|cao")
+        return Zone.from(numbers)
     }
 
     @Test
@@ -118,7 +150,7 @@ class PlacementDialogTest : PlacementSupport() {
     @DisplayName("TCFPZ_006 Đóng bằng Close và X đều bỏ thay đổi")
     fun TCFPZ_006() {
         val camera = fixture()
-        val original = saved(camera, 1)
+        val original = savedZone(camera)
         select(camera)
         val initial = open(1)
         checkZone(original, initial, 1)
@@ -129,41 +161,15 @@ class PlacementDialogTest : PlacementSupport() {
         close(3, cross = true)
         assertEquals(initial, open(4), "Bước 4: X đã bỏ thay đổi")
         close(4)
-        live(camera, original, 5)
-        assertEquals(original, saved(camera, 6), "Bước 6: GET giữ vùng cũ")
-    }
-
-    @Test
-    @Tag("TCFPZ_011") @Tag("HappyCase") @Tag("Android")
-    @DisplayName("TCFPZ_011 Kéo vùng bằng chạm và xoay ngang trên Android Chrome")
-    fun TCFPZ_011() = mobile(false)
-
-    @Test
-    @Tag("TCFPZ_012") @Tag("HappyCase") @Tag("iOS")
-    @DisplayName("TCFPZ_012 Kéo vùng bằng chạm và xoay ngang trên iOS Safari")
-    fun TCFPZ_012() = mobile(true)
-
-    private fun mobile(ios: Boolean) {
-        val camera = fixture()
-        loginAs(waitForSidebar = false)
-        assertTrue(LayoutPage().waitForMobileMenu(), "Bước 1: menu điện thoại")
-        face.navigate(FaceAccessPage.PATH)
-        selectVerification(camera, 1)
-        val original = open(1, touch = true)
-        assertTrue(zonePage.layoutFits(), "Bước 1: hộp, ảnh và đủ bốn nút trong màn dọc")
-        assertTrue(zonePage.scrollFits(), "Bước 2: không tràn ngang")
-        val moved = move(3, original, touch = true)
-        val resized = grow(4, moved, touch = true)
-        face.setViewport(844, 390)
-        assertTrue(face.waitUntil { zonePage.layoutFits() && zonePage.scrollFits() }, "Bước 5: hộp vừa màn ngang")
-        assertEquals(resized, measured(5), "Bước 5: giữ bản nháp khi xoay")
-        close(6, touch = true)
-        assertEquals(original, open(6, touch = true), "Bước 6: Close không lưu")
-        close(6, touch = true)
-        if (ios) blocked(3, "WebKit dùng TouchEvent tổng hợp, cần xác nhận kéo và xoay trên Safari thật")
+        independently(
+            { live(camera, original, 5) },
+            { assertEquals(original, zoneNow(camera, 6), "Bước 6: API giữ vùng đã lưu của ${camera.code}") },
+        )
     }
 
     private companion object {
+        const val DEFAULT_KEY = "SF_TCFPZ_DEFAULT"
+        const val FRAME_KEY = "SF_TCFPZ_FRAME_PATH"
         const val CYAN = "#00D3F2"
         const val HELP = "Drag inside the box to move it, drag a corner or edge to resize it, or drag on an empty area " +
             "to draw a new box. The dashed oval is the guide people will see on the live view."

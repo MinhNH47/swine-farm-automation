@@ -2,7 +2,6 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.core.base.ApiResult
-import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage.Column
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage.Tab
@@ -23,7 +22,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 
-/** Đợt 1c: form đăng ký thủ công, đăng ký hàng loạt và chữ VI. Không TC nào ở đây được lưu xe. */
+/** Form đăng ký thủ công, đăng ký hàng loạt và chữ VI. Không TC nào ở đây được lưu xe. */
 @Tag("TCVEH")
 class VehicleRegistrationTest : VehicleTestSupport() {
 
@@ -47,8 +46,8 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { ROWS.forEach { (left, right) -> assertTrue(leftOf(registration.box(left), registration.box(right)), "Bước 3: ${left.en} và ${right.en} cùng hàng") } },
             { assertTrue(ROWS.map { registration.box(it.first) }.zipWithNext().all { (upper, lower) -> below(lower, upper) }, "Bước 3: các hàng đúng thứ tự") },
             { assertTrue(below(registration.box(Field.NOTE), registration.box(Field.VALID_FROM)), "Bước 3: Note ở hàng cuối") },
-            { assertDevText("SF_TCVEH_EN_GATE_POLICY", listOf(registration.labelText(Field.GATE), registration.labelText(Field.POLICY)) + registration.options(Field.POLICY), 3, "nhãn cổng, chính sách và 2 lựa chọn chính sách") },
-            { assertTrue(vehicle.fieldLabels().none { it in REMOVED_FIELDS }, "Bước 3: không có ô Farm, Linked Flow") },
+            { assertDevText("SF_TCVEH_EN_GATE_LABEL", listOf(registration.labelText(Field.GATE)), 3, "nhãn ô cổng") },
+            { assertEquals(emptyList<String>(), vehicle.fieldLabels().filter(REMOVED_FIELDS::containsMatchIn), "Bước 3: không có ô danh sách được phép, danh sách từ chối, Farm, Linked Flow") },
             { REQUIRED.forEach { assertTrue(registration.labelText(it).endsWith("*"), "Bước 4: ${it.en} có dấu *") } },
             { assertColor("#101828", registration.photoPanel().background, "Bước 5: nền khối ảnh") },
             { PHOTO_TEXTS.forEach { assertTrue(it in registration.photoLines(), "Bước 5: khối ảnh ghi $it") } },
@@ -97,15 +96,14 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         VALID_PLATES.forEach { plate ->
             registration.type(Field.PLATE, plate)
             registration.leave(Field.PLATE)
-            assertFalse(vehicle.waitUntil(ERROR_WINDOW) { registration.error(Field.PLATE) != null }, "Bước 6: $plate không báo lỗi định dạng")
+            assertFalse(vehicle.waitUntil(ERROR_WINDOW) { registration.hasError(Field.PLATE) }, "Bước 6: $plate không báo lỗi định dạng")
         }
         finishWithBlockers()
     }
 
-    /** Trình duyệt chỉ hiện thông báo ở ô lỗi đầu tiên, nên bước 3 điền dần từng ô rồi bấm lại. */
     @Test
     @Tag("TCVEH_034") @Tag("NegativeCase")
-    @DisplayName("TCVEH_034 Vendor và 2 ô ngày cần nhập, Valid to không sớm hơn Valid from, 6 loại xe")
+    @DisplayName("TCVEH_034 Để trống Vendor thì báo lỗi, 2 ô ngày không cần nhập; Valid to không sớm hơn Valid from, 6 loại xe")
     fun TCVEH_034() {
         val before = whitelist(1)
         openModule()
@@ -115,16 +113,16 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { assertEquals("Truck", registration.value(Field.TYPE), "Bước 2: mặc định Truck") },
         )
         registration.type(Field.PLATE, "60C-6${runId.takeLast(4)}")
-        fun assertRequired(field: Field) {
-            submitRejected(3, before)
-            assertNotNull(registration.error(field), "Bước 3: ${field.en} báo cần nhập tại ô")
-        }
-        assertRequired(Field.VENDOR)
+        submitRejected(3, before)
+        assertAll(
+            { assertNotNull(registration.error(Field.VENDOR), "Bước 3: Vendor báo cần nhập tại ô") },
+            { DATES.forEach { field ->
+                assertEquals(null, registration.error(field), "Bước 3: ${field.en} không báo lỗi")
+                assertFalse(registration.isRequired(field), "Bước 3: ${field.en} không bắt buộc nhập")
+            } },
+        )
         registration.type(Field.VENDOR, VENDOR)
-        assertRequired(Field.VALID_FROM)
-        registration.type(Field.VALID_FROM, "01/06/2026")
-        assertRequired(Field.VALID_TO)
-        registration.type(Field.VALID_TO, "31/05/2026")
+        fillDates("01/06/2026", "31/05/2026")
         submitRejected(4, before)
         val order = registration.error(Field.VALID_TO)
         assertNotNull(order, "Bước 4: Valid to báo lỗi tại ô")
@@ -160,7 +158,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_038") @Tag("HappyCase")
-    @DisplayName("TCVEH_038 Bố cục Batch Upload EN: 6 chip, khối tải lên, 4 nút, file mẫu 10 cột, bảng ví dụ")
+    @DisplayName("TCVEH_038 Bố cục Batch Upload EN: 6 chip, khối tải lên, 4 nút, file mẫu 9 cột, bảng ví dụ")
     fun TCVEH_038() {
         openModule()
         openRegistration(SubTab.BATCH)
@@ -183,10 +181,12 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             { assertColor(BLUE, actions[Action.VALIDATE]?.paint?.background, "Bước 3: nền Validate File") },
             { assertColor("#00A63E", actions[Action.REGISTER]?.paint?.background, "Bước 3: nền Register Valid Records") },
             { listOf(Action.ERROR_REPORT, Action.CLEAR).forEach { assertTrue(actions[it]?.paint?.border?.let { color -> color.a > 0 } == true, "Bước 3: nút ${it.name} có viền") } },
+            { assertTrue(batch.showsOutsideChips("Download Template", VehicleBatchPage.CHIPS_EN), "Bước 4: tiêu đề khối tải mẫu") },
             { assertTrue(batch.shows("Download CSV Template") && batch.shows(VehicleBatchPage.TEMPLATE_NAME), "Bước 4: thẻ tải mẫu và tên file") },
             { assertColor("#00A63E", batch.templateIconColor(), "Bước 4: icon file") },
-            { assertEquals(emptyList<String>(), VehicleBatchPage.COLUMNS.filterNot(batch::shows), "Bước 4: danh sách đủ 10 cột") },
+            { assertEquals(emptyList<String>(), VehicleBatchPage.COLUMNS.filterNot(batch::shows), "Bước 4: danh sách đủ 9 cột") },
             { assertTrue(batch.exampleHeaders().map(String::uppercase).containsAll(EXAMPLE_COLUMNS), "Bước 5: cột bảng ví dụ") },
+            { assertFalse(batch.exampleHeaders().any { it.equals("ACCESS_POLICY", ignoreCase = true) }, "Bước 5: không có cột ACCESS_POLICY") },
             { assertEquals(3, batch.exampleRows().size, "Bước 5: 3 dòng ví dụ") },
             { assertTrue(batch.exampleRows().flatten().let { cells -> cells.any(DATE_TEXT::matches) && cells.none(ISO_DATE::matches) }, "Bước 5: ngày ví dụ dd/mm/yyyy") },
             { assertFalse("Farm" in vehicle.fieldLabels(), "Bước 5: không có ô Farm") },
@@ -196,7 +196,7 @@ class VehicleRegistrationTest : VehicleTestSupport() {
 
     @Test
     @Tag("TCVEH_039") @Tag("HappyCase")
-    @DisplayName("TCVEH_039 File mẫu đủ 10 cột, ngày dd/mm/yyyy; chỉ nhận .csv và .xlsx")
+    @DisplayName("TCVEH_039 File mẫu đủ 9 cột, ngày dd/mm/yyyy; chỉ nhận .csv và .xlsx")
     fun TCVEH_039() {
         openModule()
         openRegistration(SubTab.BATCH)
@@ -207,12 +207,12 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         val dates = DATE_COLUMNS.map(header::indexOf)
         assertAll(
             { assertEquals(VehicleBatchPage.TEMPLATE_NAME, template.name, "Bước 2: tên file") },
-            { assertEquals(VehicleBatchPage.COLUMNS, header, "Bước 2: đủ 10 cột") },
+            { assertEquals(VehicleBatchPage.COLUMNS, header, "Bước 2: đủ 9 cột") },
             { assertTrue(rows.size > 1 && dates.all { it >= 0 } && rows.drop(1).all { row -> dates.all { row[it].matches(DATE_TEXT) } }, "Bước 2: ngày ví dụ dd/mm/yyyy") },
         )
         batch.drop(SampleFiles.pdf(files, "vehicles.pdf"), "application/pdf")
         // Thông báo từ chối có thể nêu tên file, nên chỉ ô file nền xanh mới là đã nhận.
-        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileFrame("vehicles.pdf")?.background?.matches("#F0FDF4") == true }, "Bước 3: không nhận vehicles.pdf")
+        assertFalse(vehicle.waitUntil(ERROR_WINDOW) { batch.fileBackground("vehicles.pdf")?.matches("#F0FDF4") == true }, "Bước 3: không nhận vehicles.pdf")
         batch.attach(SampleFiles.xlsx(files, "vehicles.xlsx", listOf(VehicleBatchPage.COLUMNS)))
         assertTrue(batch.waitForFile("vehicles.xlsx"), "Bước 4: ô file hiện vehicles.xlsx")
         assertPaint(listOf("#F0FDF4", "#008236", "#05DF72"), batch.fileFrame("vehicles.xlsx"), "Bước 4: ô file")
@@ -252,11 +252,9 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         val rows = fleet.rows()
         assertAll(
             { assertEquals("Tìm theo biển số, nhà cung cấp hoặc tài xế...", fleet.searchPlaceholder(), "Bước 5: ô tìm") },
-            { assertEquals("Tất cả chính sách", fleet.filterOptions(RegisteredVehiclesPage.Filter.POLICY).firstOrNull(), "Bước 5: lọc chính sách") },
-            { assertEquals("Tất cả trạng thái", fleet.filterOptions(RegisteredVehiclesPage.Filter.STATUS).firstOrNull(), "Bước 5: lọc trạng thái") },
-            { assertEquals("Xuất", fleet.export()?.text, "Bước 5: nút Xuất") },
-            { assertEquals(COLUMNS_VI, fleet.headers(), "Bước 5: 12 cột") },
-            { assertTrue(rows.any { it.text(Column.POLICY) == "Danh sách cho phép" }, "Bước 5: chính sách Danh sách cho phép") },
+            { assertEquals(listOf("Tất cả trạng thái"), fleet.filters().map { it.firstOrNull() }, "Bước 5: chỉ có lọc trạng thái") },
+            { assertEquals(null, fleet.export(), "Bước 5: không có nút Xuất") },
+            { assertEquals(COLUMNS_VI, fleet.headers(), "Bước 5: 11 cột") },
             { devTexts("SF_TCVEH_VI_LIST_LABELS", 5, "nhãn trạng thái và phương thức đăng ký")?.let { labels ->
                 assertTrue(rows.all { it.text(Column.STATUS) in labels && it.text(Column.METHOD) in labels }, "Bước 5: nhãn trạng thái, phương thức")
             } },
@@ -271,12 +269,13 @@ class VehicleRegistrationTest : VehicleTestSupport() {
         registration.type(Field.VALID_TO, to)
     }
 
-    /** Bấm Register Vehicle và kiểm danh sách xe không đổi. Xe lưu nhầm không xóa được nên nêu biển số để báo dev. */
+    /** Bấm Register Vehicle và kiểm danh sách xe không đổi. Xe lưu nhầm không xóa được trên web nên nêu id để báo dev gỡ. */
     private fun submitRejected(step: Int, before: ApiResult) {
         writesDuring { registration.pressSubmit() }
+        vehicle.waitUntil(OPEN_LIMIT) { allAnswered("/api/") }
         val known = VehicleWhitelistSpec.vehicles(before).map { it.plate to it.id }
         val added = VehicleWhitelistSpec.vehicles(whitelist(step)).map { it.plate to it.id } - known.toSet()
-        assertTrue(added.isEmpty(), "Bước $step: không được lưu, web đã đăng ký nhầm xe ${added.map { it.first }}")
+        assertTrue(added.isEmpty(), "Bước $step: không được lưu, web đã đăng ký nhầm xe có id ${added.map { it.second }}")
     }
 
     private companion object {
@@ -287,17 +286,17 @@ class VehicleRegistrationTest : VehicleTestSupport() {
             Field.PLATE to Field.TYPE, Field.VENDOR to Field.DRIVER, Field.PHONE to Field.GATE, Field.VALID_FROM to Field.VALID_TO,
         )
         val REQUIRED = listOf(Field.PLATE, Field.TYPE, Field.VENDOR)
-        val OPTIONAL = listOf(Field.DRIVER, Field.PHONE, Field.NOTE)
         val DATES = listOf(Field.VALID_FROM, Field.VALID_TO)
-        val FORM_FIELDS = Field.entries - listOf(Field.GATE, Field.POLICY)
-        val REMOVED_FIELDS = listOf("Farm", "Linked Flow")
+        val OPTIONAL = DATES + listOf(Field.DRIVER, Field.PHONE, Field.NOTE)
+        val FORM_FIELDS = Field.entries - Field.GATE
+        val REMOVED_FIELDS = Regex("^farm$|linked flow|policy|allow(ed)? ?list|deny ?list|white ?list|black ?list", RegexOption.IGNORE_CASE)
         val PHOTO_TEXTS = listOf("PLATE PHOTO (OPTIONAL)", "Click to attach a plate reference photo", "JPG / PNG")
         val BUTTONS_EN = listOf("Validate File", "Register Valid Records (0)", "Download Error Report", "Clear Upload")
-        val EXAMPLE_COLUMNS = listOf("PLATE", "VEHICLE_TYPE", "VENDOR", "GATE", "ACCESS_POLICY")
+        val EXAMPLE_COLUMNS = listOf("PLATE", "VEHICLE_TYPE", "VENDOR", "GATE")
         val DATE_COLUMNS = listOf("valid_from", "valid_to")
         val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
         val COLUMNS_VI = listOf(
-            "BIỂN SỐ", "LOẠI XE", "NHÀ CUNG CẤP", "LÁI XE", "CỔNG", "CHÍNH SÁCH RA/VÀO", "PHƯƠNG THỨC ĐĂNG KÝ",
+            "BIỂN SỐ", "LOẠI XE", "NHÀ CUNG CẤP", "LÁI XE", "CỔNG", "PHƯƠNG THỨC ĐĂNG KÝ",
             "HIỆU LỰC TỪ", "HIỆU LỰC ĐẾN", "TRẠNG THÁI", "CẬP NHẬT CUỐI", "THAO TÁC",
         )
     }

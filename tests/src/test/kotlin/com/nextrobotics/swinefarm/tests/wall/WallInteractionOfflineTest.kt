@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 class WallInteractionOfflineTest {
     @Test
     fun labelAndBorderDisappearTogether() = withMarkup(
-        """<main><div><h1>Camera Wall</h1></div><div class="grid grid-cols-1">
+        """<main><div><header><h1>Camera Wall</h1></header></div><div class="grid grid-cols-1">
             <div id="tile" style="border:2px solid red">
                 <div class="aspect-video"><span id="alert">Alert</span></div>
                 <div><p class="truncate">Camera A</p><span class="truncate">Zone A</span></div>

@@ -244,7 +244,7 @@ class PpeWorkZoneTest : PpeConfigSupport() {
     }
 
     private fun move(vertex: Int, target: Point, step: Int) {
-        zone.photo.drag(zone.center(vertex), target, touch = false) {}
+        zone.photo.drag(zone.center(vertex), target) {}
         val end = zone.center(vertex)
         assertTrue(near(end.x, target.x, 2.0) && near(end.y, target.y, 2.0), "Bước $step: đỉnh theo chuột")
     }

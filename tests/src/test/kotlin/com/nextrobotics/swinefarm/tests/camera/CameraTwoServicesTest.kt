@@ -212,7 +212,7 @@ class CameraTwoServicesTest : CameraFlowSupport() {
         val editor = openPpeZone(camera, step)
         val current = readZone(editor, step)
         assertTrue(current.matches(from, TOLERANCE), "Bước $step: vùng PPE trong hộp khác vùng đã đọc nên không lưu, cần xem lại vùng ban đầu ghi trong log")
-        editor.photo.drag(current.onScreen(from.corners.first { it !in to.corners }), current.onScreen(to.corners.first { it !in from.corners }), touch = false) {}
+        editor.photo.drag(current.onScreen(from.corners.first { it !in to.corners }), current.onScreen(to.corners.first { it !in from.corners })) {}
         assertTrue(readZone(editor, step).matches(to, TOLERANCE), "Bước $step: kéo một đỉnh thì chỉ đỉnh đó tới chỗ mới, chưa lưu")
         sending(PPE_ZONE, state, OPEN_LIMIT)
         settle(editor, "/api/", editor::shape) { editor.click(ActiveZonePage.SAVE) }

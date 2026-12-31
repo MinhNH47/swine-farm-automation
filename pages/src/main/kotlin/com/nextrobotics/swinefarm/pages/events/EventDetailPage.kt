@@ -110,6 +110,12 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     ) == true
 
     fun evidenceVisible(): Boolean = evidence().isVisible
+
+    /** Ảnh bằng chứng của event đã tải được nội dung. */
+    fun waitForEvidenceImage(): Boolean = waitUntil {
+        evidence().locator("img:visible").evaluateAll("images => images.some(image => image.complete && image.naturalWidth > 0)") == true
+    }
+
     fun actionsVisible(): Boolean = actions().isVisible
     fun missingEvent(): Boolean = page.getByText(MISSING_EVENT).filter(Locator.FilterOptions().setVisible(true)).first().isVisible
 
@@ -182,6 +188,7 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun noteVisible(text: String): Boolean = notes().locator("p, [class*=whitespace-pre]").all().any { it.visibleText() == text }
+    fun noteText(): String = notes().visibleText().orEmpty()
     fun placeholderVisible(): Boolean = notes().getByText(EMPTY_NOTE).first().isVisible
     fun placeholderColor() = colorOf(notes().getByText(EMPTY_NOTE).first(), "color")
     fun noteEditorVisible(): Boolean = editor().isVisible

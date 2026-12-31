@@ -34,7 +34,13 @@ object SampleFiles {
         Files.writeString(directory.resolve(name), rows.joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",", transform = ::quoted) })
 
     /** Sổ tính một trang, mọi ô là chữ. */
-    fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path {
+    fun xlsx(directory: Path, name: String, rows: List<List<String>>): Path = zip(directory, name, workbook(rows))
+
+    /** Sổ tính hợp lệ nặng hơn [bytes]: thêm một phần không nén mà trình đọc bảng bỏ qua. */
+    fun heavyXlsx(directory: Path, name: String, rows: List<List<String>>, bytes: Long): Path =
+        writeZip(directory.resolve(name), workbook(rows)) { it.pad("xl/media/padding.bin", (bytes / BYTES_PER_MB + 1).toInt()) }
+
+    private fun workbook(rows: List<List<String>>): Map<String, ByteArray> {
         val sheet = rows.joinToString("") { row ->
             row.joinToString("", "<row>", "</row>") { "<c t=\"inlineStr\"><is><t>${escaped(it)}</t></is></c>" }
         }
@@ -45,32 +51,37 @@ object SampleFiles {
             "xl/_rels/workbook.xml.rels" to """<Relationships xmlns="$PACKAGE/relationships"><Relationship Id="r1" Type="$DOCUMENT/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
             "xl/worksheets/sheet1.xml" to """<worksheet xmlns="$MAIN"><sheetData>$sheet</sheetData></worksheet>""",
         )
-        return zip(directory, name, parts.mapValues { (_, xml) -> """<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray() })
+        return parts.mapValues { (_, xml) -> """<?xml version="1.0" encoding="UTF-8"?>$xml""".toByteArray() }
     }
 
     /** Tệp nén có các [entries] theo đường dẫn → nội dung. */
     fun zip(directory: Path, name: String, entries: Map<String, ByteArray>): Path = writeZip(directory.resolve(name), entries)
 
-    /** Tệp nén có [entries] và phần đệm không nén nặng [megabytes] MB, ghi dần ra đĩa nên không giữ cả tệp trong bộ nhớ. */
+    /** Tệp nén có [entries] và phần đệm không nén nặng [megabytes] MB. */
     fun largeZip(directory: Path, name: String, entries: Map<String, ByteArray>, megabytes: Int): Path =
-        writeZip(directory.resolve(name), entries) { zip ->
-            zip.setLevel(Deflater.NO_COMPRESSION)
-            zip.putNextEntry(ZipEntry("filler.bin"))
-            val block = ByteArray(BYTES_PER_MB)
-            repeat(megabytes) { zip.write(block) }
-            zip.closeEntry()
-        }
+        writeZip(directory.resolve(name), entries) { it.pad("filler.bin", megabytes) }
 
     private fun writeZip(file: Path, entries: Map<String, ByteArray>, more: (ZipOutputStream) -> Unit = {}): Path {
         ZipOutputStream(Files.newOutputStream(file)).use { zip ->
-            entries.forEach { (path, bytes) ->
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
+            entries.forEach { (path, bytes) -> zip.add(path, bytes) }
             more(zip)
         }
         return file
+    }
+
+    /** Phần không nén nặng [megabytes] MB, ghi dần ra đĩa nên không giữ cả tệp trong bộ nhớ. */
+    private fun ZipOutputStream.pad(path: String, megabytes: Int) {
+        setLevel(Deflater.NO_COMPRESSION)
+        putNextEntry(ZipEntry(path))
+        val block = ByteArray(BYTES_PER_MB)
+        repeat(megabytes) { write(block) }
+        closeEntry()
+    }
+
+    private fun ZipOutputStream.add(path: String, bytes: ByteArray) {
+        putNextEntry(ZipEntry(path))
+        write(bytes)
+        closeEntry()
     }
 
     /** Đọc CSV theo cột: giữ dấu phẩy, xuống dòng và dấu nháy trong ô; bỏ BOM và dòng trống cuối tệp. */

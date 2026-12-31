@@ -56,7 +56,7 @@ abstract class FacePassSupport : FaceTestSupport() {
 
     protected fun stopPipeline(camera: FaceCamera, step: Int) {
         verification.press(Button.STOP)
-        val stopped = face.waitUntil(startLimit()) { verification.runningFrame() == null && verification.button(Button.START)?.enabled == true }
+        val stopped = face.waitUntil(startLimit()) { !verification.showsRunning() && verification.button(Button.START)?.enabled == true }
         assertTrue(stopped, "Bước $step: khung xanh không còn, Start Pipeline bấm được")
         assertEquals(false, isRunning(camera, step), "Bước $step: API báo pipeline đã tắt")
     }
@@ -132,7 +132,9 @@ abstract class FacePassSupport : FaceTestSupport() {
         val event = eventOf(pass, camera, watch.old, step)
         assertEquals(CRITICAL, EventResponseSpec.severity(event), "Bước $step: mức event của lượt Denied")
         val id = EventResponseSpec.id(event) ?: blocked(step, "API events không trả id")
-        assertTrue(watch.inTime(id, pass.entered, LIVE_LIMIT), "Bước ${step + 1}: event $CRITICAL có trên API trong 5 giây từ lúc người bước vào")
+        val took = watch.took(id, pass.entered)
+        log.info("Bước {}: event {} có trên API, từ lúc người bước vào: {}", step + 1, CRITICAL, took)
+        assertTrue(watch.inTime(id, pass.entered, LIVE_LIMIT), "Bước ${step + 1}: event $CRITICAL có trên API trong 5 giây từ lúc người bước vào, thực tế $took")
         return pass to id
     }
 
@@ -190,9 +192,9 @@ abstract class FacePassSupport : FaceTestSupport() {
         val entered = awaitPerson(step, label, instruction, ::look)
         val left = Duration.between(Instant.now(), entered.plusMillis(checks.maxOf { it.limitMs })).toMillis()
         if (left > 0) face.waitUntil(left) { look(); checks.all { it.seen } }
+        checks.forEach { log.info("Bước {}: {}, từ lúc người bước vào: {}", step, it.what, it.took(entered)) }
         assertAll(checks.map { check -> Executable {
-            log.info("Bước {}: sau {} ms thấy tín hiệu (hạn {} ms)", step, check.elapsed(entered), check.limitMs)
-            assertTrue(check.inTime(entered), "Bước $step: ${check.what} trong ${check.limitMs / 1000} giây từ lúc người bước vào")
+            assertTrue(check.inTime(entered), "Bước $step: ${check.what} trong ${check.limitMs / 1000} giây từ lúc người bước vào, thực tế ${check.took(entered)}")
         } })
         // Người đã rời đi: chờ thêm để thấy lượt ghi lặp nếu có.
         face.waitUntil(REPEAT_WINDOW) { observe(); screens.any { added(it).size > 1 } }

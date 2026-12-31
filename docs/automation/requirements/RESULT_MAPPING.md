@@ -26,7 +26,11 @@ TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đ
 
 TCWALL_016, 017 cũ (điện thoại) đã bỏ khỏi Testcases, chưa có kết quả nào. TCWALL_016 hiện tại là kịch bản khác: camera còn kết nối nhưng mất tín hiệu hình. TCWALL_003, 010, 014, 015 đổi Steps hoặc Expected, kết quả Blocked của 003 trong bảng dưới chỉ giữ làm lịch sử. Kết quả của 001, 002, 004–007 vẫn gán đúng mã.
 
-TCWALL nay ở dòng 223–238 của Testcases, số dòng trong bảng dưới là của lần đồng bộ ngày 11/12.
+Testcases live ngày 30/12/2026 đặt TCWALL ở dòng 224–239. Số dòng trong bảng dưới là của lần đồng bộ ngày 11/12.
+
+## Mã TCPPE dùng lại ngày 30/12/2026
+
+TCPPE_020 trước đây kiểm Export. TCPPE_023 và 024 trước đây kiểm Android, iOS. Ba mã hiện tại kiểm lần lượt tính độc lập của PPE và phiên đếm heo, camera chưa có vùng PPE, và bộ đồng phục riêng của từng camera. TCPPE_025 là ca mới cho trạng thái Unknown. Giữ kết quả kịch bản cũ trong lịch sử nếu có. Bản A–I ngày 30/12 nằm ở dòng 537–561, chưa chạy web cho các kịch bản mới.
 
 ## Mã TCNAV đổi ngày 25/12/2026
 
@@ -62,6 +66,10 @@ TCFACE chưa chạy trên web nên chưa có kết quả nào để chuyển. B�
 
 28 ca khác đổi Steps, Data input hoặc Expected, xem [bàn giao](../handoff/TCFACE_TC2138.md).
 
+## Mã TCFPZ đổi ngày 25/12/2026
+
+TCFPZ_011, 012 cũ (điện thoại) đã bỏ khỏi Testcases. 001–010 giữ mã và kịch bản. Kết quả ngày 24/12/2026 là 12 Blocked ở bước 1 của bản cũ, không chuyển sang bản hiện tại. Xem [bàn giao](../handoff/TCFPZ_TC2138.md).
+
 ## Mã TCEDG đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCEDG_006, 007, 008, 010, 016, 017, 020, 021 trong bảng dưới là của các ca đã bỏ khỏi Testcases, chạy ngày 09/12/2026 ở `35198df`. Không gán cho các mã này ở bản hiện tại, vì 006, 007, 008, 010, 016, 017, 020 nay là kịch bản khác, còn 021 không còn trong sheet.
@@ -81,6 +89,16 @@ TCEDG_009, 012, 015, 018 đổi Steps hoặc Expected nên kết quả cũ chỉ
 ## Mã TCROLE đổi ngày 25/12/2026
 
 TCROLE chưa chạy trên web nên chưa có kết quả nào để chuyển. TCROLE_014, 015 cũ (điện thoại) đã bỏ khỏi Testcases. 001–013 giữ mã, trong đó 002–011 đổi nội dung: quyền thêm, sửa camera, bật tắt pipeline và cấu hình vùng AI nay chung một quyền, không nhóm nào xóa được camera hay tài khoản. Dấu vân tay của 001, 012, 013 không đổi.
+
+
+## Mã TCVEH đổi ngày 25/12/2026
+
+TCVEH chưa chạy trên web nên chưa có kết quả nào để chuyển. Bốn mã đổi hẳn kịch bản: 029 cũ (Export nhật ký) nay là lượt xe không đọc được biển, 048 cũ (Export danh sách xe) nay là tệp quá 500 dòng, quá 500 MB và biển trùng trong tệp, 051, 052 cũ (điện thoại) nay là xe đã khóa hồ sơ và đếm đúng 10 lượt mỗi nhóm. 049 đổi ngược Expected: Operator chỉ xem được xe, không sửa. 015 đổi Expected sang 1 kết quả rửa sơ bộ chung cho cả xe. 053–062 là mã mới, 054 chưa có code. Các ca khác đổi nội dung nhưng giữ kịch bản, xem [bàn giao](../handoff/TCVEH_TC2138.md).
+
+## Mã TCFMON đổi ngày 25/12/2026
+
+TCFMON chưa chạy trên web nên chưa có kết quả nào để chuyển. Bốn mã 018, 021, 024, 025 nay là ca khác. 018 cũ (đổi ngày, lọc camera và Loại) và 021 cũ (xuất hơn một trăm lượt) đã bỏ khỏi Testcases, 024, 025 cũ là hai ca điện thoại. 018 hiện tại kiểm phân trang và badge, 021 kiểm đủ lượt qua mọi trang, 024 kiểm người có hồ sơ hết hạn hoặc bị khóa, 025 kiểm người lạ đứng lâu trong vùng. 003, 005, 007–009, 013, 016, 017, 020, 022, 023 giữ mã, đổi Steps, Data input hoặc Expected. 10 ca còn lại không đổi.
+
 
 ## REQ-RESULTS-20261211-100823
 

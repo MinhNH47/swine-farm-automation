@@ -52,9 +52,9 @@ abstract class PpeLiveSupport : PpeSupport() {
         start(camera, 1)
     }
 
-    protected fun start(camera: Camera, step: Int) {
+    protected fun start(camera: Camera, step: Int, tabIndex: Int = 0) {
         assertEquals(listOf(camera.zone, camera.label), selection(), "Bước $step: đúng camera trước khi bật pipeline")
-        keepStopped(camera)
+        keepStopped(camera, tabIndex)
         issueStart { ppe.pressButton(START) }
         assertTrue(ppe.waitUntil(startLimit()) { pipeline(camera.code, step) == PipelineState.RUNNING }, "Bước $step: API ghi pipeline đang chạy")
         assertRunning(camera, step)
@@ -86,10 +86,13 @@ abstract class PpeLiveSupport : PpeSupport() {
         )
     }
 
-    protected fun keepStopped(camera: Camera) = stopOnTeardown(
+    protected fun keepStopped(camera: Camera, tabIndex: Int = 0) = stopOnTeardown(
         "pipeline PPE của ${camera.code} tắt",
         active = { VehicleGateSpec.pipelineState(api { state(camera.code) }) != PipelineState.STOPPED },
-        reopen = { reopen(camera) },
+        reopen = {
+            switchToTab(tabIndex)
+            reopen(camera)
+        },
         stopReady = { ppe.buttonState(STOP)?.enabled == true },
         pressStop = { ppe.pressButton(STOP) },
     )

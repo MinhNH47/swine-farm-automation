@@ -82,6 +82,7 @@ abstract class BaseTest {
     fun startSession(testInfo: TestInfo) {
         failed.set(false)
         testId = testInfo.tags.firstOrNull { TC_ID.matches(it) } ?: sanitize(testInfo.displayName)
+        checkPreconditions()
         val profile = DeviceProfile.fromTags(testInfo.tags)
         val language = languageOf(testInfo)
         log.info("▶ {} [{}{}]", testInfo.displayName, profile, language?.let { ", cpf_lang=$it" } ?: "")
@@ -90,6 +91,9 @@ abstract class BaseTest {
         serverUrl?.let { ServerCheck.verify(testId, it) }
         DriverManager.start(profile, language, captureSessionArtifacts, captureVisualArtifacts, target)
     }
+
+    /** Kiểm điều kiện đã biết trước khi kiểm máy chủ và tạo phiên trình duyệt. */
+    protected open fun checkPreconditions() = Unit
 
     /** TC nhiều máy chủ kiểm từng địa chỉ khi chọn trại. */
     protected open fun browserTarget(profile: DeviceProfile): BrowserTarget? = null

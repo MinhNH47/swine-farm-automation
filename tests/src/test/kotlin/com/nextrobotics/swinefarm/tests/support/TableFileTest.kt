@@ -4,6 +4,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage.DownloadedFile
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -22,6 +23,13 @@ class TableFileTest {
         assertEquals(table, TableFile.rows(downloaded(SampleFiles.csv(directory, "a.csv", table))))
         assertEquals(table, TableFile.rows(downloaded(SampleFiles.xlsx(directory, "a.xlsx", table))))
         assertNull(TableFile.rows(DownloadedFile("a.pdf", ByteArray(0))))
+    }
+
+    @Test
+    fun heavyWorkbookIsStillReadable() {
+        val file = SampleFiles.heavyXlsx(directory, "heavy.xlsx", table, 3L shl 20)
+        assertTrue(Files.size(file) > 3L shl 20)
+        assertEquals(table, TableFile.rows(downloaded(file)))
     }
 
     /** Excel thật dùng chuỗi chung, bỏ ô trống khỏi dòng và ghi ngày bằng số kèm kiểu ô. */

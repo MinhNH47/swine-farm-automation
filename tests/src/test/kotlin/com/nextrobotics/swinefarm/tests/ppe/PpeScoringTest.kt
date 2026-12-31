@@ -10,6 +10,7 @@ import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.ppe.PpePage
 import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage
+import com.nextrobotics.swinefarm.tests.support.readAllPages
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -115,6 +116,7 @@ class PpeScoringTest : PpeConfigSupport() {
         val camera = sampledCamera()
         openAndStart(camera)
         val before = numbers(1)
+        val knownPpe = ppeEvents(camera, 1).mapNotNull(EventResponseSpec::id).toSet()
         val fresh = pass(camera, 2, "unknown", "Phát A bị che từ thắt lưng xuống, rồi B qua vùng trong hình đen trắng", count = 2)
         val colours = devParts("SF_TCPPE_UNDETERMINED_COLORS", 3, 2, "màu nhãn Unknown")
         assertAll(
@@ -144,12 +146,17 @@ class PpeScoringTest : PpeConfigSupport() {
                 assertNotNull(record, "Bước 5: chi tiết event hợp lệ")
                 assertAll(
                     { assertEquals(camera.code, EventResponseSpec.camera(record), "Bước 5: đúng camera PPE") },
+                    { assertEquals(PPE_EVENT, EventResponseSpec.type(record), "Bước 5: đúng loại sự kiện PPE") },
                     { assertEquals("Medium", EventResponseSpec.severity(record), "Bước 5: event mức Medium") },
                     { assertEquals("New", EventResponseSpec.status(record), "Bước 5: event ở trạng thái New") },
                 )
             }
         }
         assertTrue(events.waitUntil(OPEN_LIMIT) { linked.all(events::hasEventId) }, "Bước 5: cả hai event hiện trên AI Events")
+        fun newEventIds() = ppeEvents(camera, 5).mapNotNull(EventResponseSpec::id).toSet() - knownPpe
+        assertFalse(events.waitUntil(LIVE_LIMIT) { (newEventIds() - linked).isNotEmpty() },
+            "Bước 5: không sinh thêm event PPE, kể cả High, trên camera fixture")
+        assertEquals(linked, newEventIds(), "Bước 5: chỉ có hai event Medium đã xác nhận")
         val ids = fresh.map { it.id }.toSet()
         assertEquals(ids, recent(camera, 6).filter { it.status == Status.UNDETERMINED && it.id in ids }.map { it.id }.toSet(),
             "Bước 6: API trả hai lượt không xác định")
@@ -157,6 +164,22 @@ class PpeScoringTest : PpeConfigSupport() {
         stop(camera, 7)
         finishWithBlockers()
     }
+
+    private fun ppeEvents(camera: Camera, step: Int): List<JsonObject> =
+        EventApiClient(tokenOf()).use { client ->
+            readAllPages(
+                { result -> EventResponseSpec.list(result)?.items ?: blocked(step, "API events không có phân trang hợp lệ") },
+                { event -> EventResponseSpec.id(event) ?: blocked(step, "event PPE thiếu ID") },
+                { reason -> blocked(step, "không đọc đủ event PPE: $reason") },
+            ) { offset ->
+                val query = mapOf("camera" to camera.code, "eventType" to PPE_EVENT, "limit" to 50, "offset" to offset)
+                assertOk(client.list(query), step, "API event PPE").also { result ->
+                    assertTrue(EventResponseSpec.items(result).all {
+                        EventResponseSpec.camera(it) == camera.code && EventResponseSpec.type(it) == PPE_EVENT
+                    }, "Bước $step: API chỉ trả đúng event PPE của camera fixture")
+                }
+            }
+        }
 
     private fun latestEvents(step: Int) =
         EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list() }, step, "API events"))
@@ -199,6 +222,7 @@ class PpeScoringTest : PpeConfigSupport() {
     }
 
     private companion object {
+        const val PPE_EVENT = "PPE"
         const val HIGH = "High"
         const val LOW = "Low"
 

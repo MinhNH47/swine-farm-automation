@@ -40,7 +40,7 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
         val lines: List<String>, val value: String, val paint: Paint, val iconColor: CssColor.Rgba,
         val editable: Boolean, val save: ControlState?, val useDefault: ControlState?, val error: FieldError?,
     )
-    data class PerCamera(val lines: List<String>, val running: Boolean, val dot: CssColor.Rgba, val status: CssColor.Rgba?)
+    data class PerCamera(val lines: List<String>, val dot: CssColor.Rgba, val status: CssColor.Rgba?)
     data class LiveTile(
         val lines: List<String>, val box: BoundingBox?, val dot: CssColor.Rgba?,
         val zoneDashed: Boolean, val zoneStroke: CssColor.Rgba?, val zoneLabel: Paint?,
@@ -55,7 +55,7 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     fun panelBox(panel: Panel): BoundingBox? = boxOf(panel(panel))
 
-    fun panelLines(panel: Panel): List<String> = panel(panel).visibleLines()
+    fun panelLines(panel: Panel): List<String> = linesOf(panel(panel))
 
     fun hasTitle(panel: Panel, text: String): Boolean = title(panel).let { it.isVisible && it.innerText().trim() == text }
 
@@ -101,6 +101,10 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
     fun selectedCameraCount(): Int =
         drawButtons().locator("xpath=ancestor::*[.//input[@type='checkbox']][1]").locator("input[type=checkbox]:checked").count()
 
+    fun cameraLines(code: String): List<String> = linesOf(cameraRow(code))
+
+    fun isTicked(code: String): Boolean = checkbox(cameraRow(code)).and(page.locator(":checked")).count() > 0
+
     fun setCamera(code: String, checked: Boolean) = checkbox(cameraRow(code)).setChecked(checked)
 
     /** Bấm ô tick mà không chờ trạng thái đổi: khi pipeline đang chạy web thêm hoặc gỡ camera trước. */
@@ -140,6 +144,14 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
         )
     }
 
+    fun durationLines(kind: Duration): List<String> = linesOf(durationBlock(kind))
+
+    fun hasDurationValue(kind: Duration): Boolean = durationInput(kind).evaluateAll("es => es.some(e => e.value !== '')") == true
+
+    fun canSaveDuration(kind: Duration): Boolean = isReady(durationBlock(kind).button(SAVE))
+
+    fun canUseDefault(kind: Duration): Boolean = isReady(durationBlock(kind).button(USE_DEFAULT))
+
     fun typeDuration(kind: Duration, value: String) = typeInto(durationInput(kind), value)
 
     fun pressSaveDuration(kind: Duration) = press(durationBlock(kind).button(SAVE))
@@ -152,28 +164,42 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     fun stopZone(): ControlState? = stateOf(zoneButton(STOP_ZONE))
 
+    fun canStart(): Boolean = isReady(zoneButton(START_ZONE))
+
+    fun canStop(): Boolean = isReady(zoneButton(STOP_ZONE))
+
+    fun stopText(): String? = textOf(zoneButton(STOP_ZONE))
+
     fun pressStartZone() = press(zoneButton(START_ZONE))
 
     fun pressStopZone() = press(zoneButton(STOP_ZONE))
 
     /** Khung xanh báo pipeline đang chạy; null khi không có. */
-    fun runningFrame(): Frame? =
-        setup().locator("div[class*='bg-green-50']:visible").first().takeIf { it.isVisible }?.let(::frame)
+    fun runningFrame(): Frame? = running().takeIf { it.isVisible }?.let(::frame)
+
+    /** Khung xanh có đang hiện không. Hỏi bằng một lệnh nên dùng được lúc chờ khung mất, khi [runningFrame] có thể đọc dở. */
+    fun showsRunning(): Boolean = running().isVisible
+
+    /** Khung xanh đang hiện và ghi mã của mọi [codes]. */
+    fun showsRunning(vararg codes: String): Boolean = codes.fold(running()) { frame, code -> frame.filter(havingText(code)) }.isVisible
 
     fun setupLines(): List<String> = setup().visibleLines()
 
-    fun hasPerCameraSection(): Boolean = setup().getByText(exactly("Per camera", "Từng camera")).first().isVisible
+    fun hasPerCameraSection(): Boolean = perCameraTitle().isVisible
 
     fun perCamera(code: String): PerCamera? {
         val row = perCameraRow(code)
         if (!row.isVisible) return null
         val status = row.getByText(RUNNING).first()
         return PerCamera(
-            row.visibleLines(), row.button(STOP_CAMERA).first().isVisible,
-            colorOf(row.locator("span[class*='rounded-full']").first(), "background-color"),
+            row.visibleLines(), colorOf(row.locator("span[class*='rounded-full']").first(), "background-color"),
             status.takeIf { it.isVisible }?.let { colorOf(it, "color") },
         )
     }
+
+    /** Mục Per camera còn dòng của [code] và dòng đó không có nút tắt. */
+    fun listsStopped(code: String): Boolean = perCameraRow(code)
+        .filter(Locator.FilterOptions().setHasNot(page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(STOP_CAMERA)))).isVisible
 
     fun perCameraButton(code: String): ControlState? = stateOf(perCameraRow(code).button(CAMERA_ACTION))
 
@@ -189,37 +215,47 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
     fun idleFrame(): Frame? =
         live().locator("div[class*='bg-gray-900']:visible").first().takeIf { it.isVisible }?.let(::frame)
 
-    fun tile(code: String): LiveTile? {
-        val tile = innermost(live(), havingText(code), Locator.FilterOptions().setHas(page.getByText(LIVE)))
+    /** Ô video của [code]. [codes] là các camera của khu vực, để không lấy nhầm khối chung của nhiều ô. */
+    fun tile(code: String, codes: List<String>): LiveTile? {
+        val tile = labelledTile(code, codes)
         if (!tile.isVisible) return null
-        val zone = tile.locator("polygon, path[stroke-dasharray]").first()
+        val zone = drawnZone(tile)
         val label = tile.getByText(exactly("Vehicle zone", "Vùng phương tiện")).first()
         val dot = tile.getByText(LIVE).first().locator("xpath=ancestor-or-self::*[.//span[contains(@class,'rounded-full')]][1]")
             .locator("span[class*='rounded-full']").first()
         val drawn = zone.isVisible
         return LiveTile(
             tile.visibleLines(), boxOf(tile), if (dot.isVisible) colorOf(dot, "background-color") else null,
-            drawn && zone.evaluate("e => getComputedStyle(e).strokeDasharray") != "none",
-            if (drawn) colorOf(zone, "stroke") else null, if (label.isVisible) paintOf(label) else null,
+            drawn && isDashed(zone), if (drawn) colorOf(zone, "stroke") else null, if (label.isVisible) paintOf(label) else null,
         )
     }
 
-    /** true khi có video của [code] đang phát. */
-    fun isPlaying(code: String): Boolean {
-        val media = innermost(live(), havingText(code)).locator("video, img").first()
-        return media.isVisible && media.evaluate(
-            "e => e.tagName === 'IMG' ? e.complete && e.naturalWidth > 0 : !e.paused && e.readyState >= 2 && e.videoWidth > 0",
+    fun showsTile(code: String, codes: List<String>): Boolean = labelledTile(code, codes).isVisible
+
+    fun showsZone(code: String, codes: List<String>): Boolean = drawnZone(labelledTile(code, codes)).isVisible
+
+    fun showsDashedZone(code: String, codes: List<String>): Boolean = isDashed(drawnZone(labelledTile(code, codes)))
+
+    /** true khi ô của [code] có hình đang phát; [codes] như ở [tile]. */
+    fun isPlaying(code: String, codes: List<String>): Boolean =
+        tileWith(code, codes, having("video, img")).locator("video:visible, img:visible").evaluateAll(
+            """media => {
+                const videos = media.filter(e => e.tagName === 'VIDEO');
+                return (videos.length ? videos : media).some(e => e.tagName === 'IMG' ? e.complete && e.naturalWidth > 0
+                    : !e.paused && e.readyState >= 2 && e.videoWidth > 0);
+            }""",
         ) == true
-    }
 
     // ── Kết quả biển số, giám sát 3 bước ──────────────────────────────────────
 
-    fun plateShown(): Frame? =
-        plate().locator("[class*='bg-gray-900']:visible").first().takeIf { it.isVisible }?.let(::frame)
+    fun plateShown(): Frame? = plateFrame().takeIf { it.isVisible }?.let(::frame)
 
-    fun plateField(label: String): String? = valueAfter(plate(), label)
+    /** Chữ trong khung biển số; rỗng khi không có khung. */
+    fun plateLines(): List<String> = linesOf(plateFrame())
 
-    fun plateTag(text: String): Paint? = plate().getByText(exactly(text)).first().takeIf { it.isVisible }?.let(::paintOf)
+    fun plateField(label: String): String? = valueAfter(panelLines(Panel.PLATE), label)
+
+    fun showsPlateBadge(text: String): Boolean = plate().getByText(exactly(text)).first().isVisible
 
     fun plateTextColor(text: String): CssColor.Rgba? =
         plate().getByText(exactly(text)).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
@@ -229,19 +265,26 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
     fun safetyBox(): BoundingBox? = boxOf(safety())
 
     fun step(step: Step): StepState? {
-        val card = safety().getByText(step.label).first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
-        if (!card.isVisible) return null
-        val texts = card.locator("p, span, div").all().filter { it.isVisible && it.locator("*").count() == 0 }
-        return StepState(card.visibleLines(), texts.associate { it.innerText().trim() to colorOf(it, "color") })
+        val lines = stepLines(step)
+        if (lines.isEmpty()) return null
+        val texts = stepCard(step).locator("p:visible, span:visible, div:visible").filter(Locator.FilterOptions().setHasNot(page.locator("*")))
+        return StepState(lines, CssColor.texts(texts).toMap())
     }
 
+    /** Chữ của thẻ [step]; rỗng khi không có thẻ. */
+    fun stepLines(step: Step): List<String> = linesOf(stepCard(step))
+
+    fun stepValue(step: Step, label: String): String? = valueAfter(stepLines(step), label)
+
     /** Nhãn kết quả chung cùng hàng với [label]. */
-    fun compliance(label: String): String? = valueAfter(safety(), label)
+    fun compliance(label: String): String? = valueAfter(linesOf(safety()), label)
 
     fun hasBanner(text: String): Boolean = content().getByText(exactly(text)).filter(visible()).first().isVisible
 
     /** Khối thay cho giám sát 3 bước khi biển chưa đăng ký. */
     fun unregisteredBlock(): Frame? = unregistered().takeIf { it.isVisible }?.let(::frame)
+
+    fun showsUnregistered(): Boolean = unregistered().isVisible
 
     fun unregisteredIconColor(): CssColor.Rgba = colorOf(unregistered().locator("svg.lucide-ban").first(), "color")
 
@@ -253,11 +296,13 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     // ── Kết quả gần đây ───────────────────────────────────────────────────────
 
-    fun recentRows(): List<RecentRow> = recent().getByText(DATE).all()
-        .map { it.locator("xpath=ancestor::*[.//img][1]") }.filter { it.isVisible }.map { row ->
-            val badge = row.locator("[class*='border'][class*='bg-']:visible").last()
-            RecentRow(row.visibleLines(), row.locator("img").first().isVisible, badge.innerText().trim(), paintOf(badge))
-        }
+    fun recentRows(): List<RecentRow> = recentRowLocators().all().map { row ->
+        val badge = row.locator("[class*='border'][class*='bg-']:visible").last()
+        RecentRow(row.visibleLines(), row.locator("img").first().isVisible, badge.innerText().trim(), paintOf(badge))
+    }
+
+    /** Chữ từng dòng, mới nhất ở trên. */
+    fun recentLines(): List<List<String>> = recentRowLocators().allInnerTexts().map(::splitLines)
 
     fun recentMessageColor(text: String): CssColor.Rgba? =
         recent().getByText(text).last().takeIf { it.isVisible }?.let { colorOf(it, "color") }
@@ -283,7 +328,13 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     private fun plate(): Locator = panel(Panel.PLATE)
 
+    private fun plateFrame(): Locator = plate().locator("[class*='bg-gray-900']:visible").first()
+
     private fun recent(): Locator = panel(Panel.RECENT)
+
+    /** Mỗi dòng là khối chỉ có một ngày: khối nhỏ nhất có ảnh, dòng thiếu ảnh thì lấy khối lớn nhất. */
+    private fun recentRowLocators(): Locator = recent().getByText(DATE)
+        .locator("xpath=(ancestor::*[$ONE_DATE][.//img][1] | ancestor::*[$ONE_DATE][not(.//img)][last()])[1]").filter(visible())
 
     private fun zoneSelect(): Locator = setup().locator("select:visible").first()
 
@@ -292,27 +343,54 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
 
     private fun drawButtons(): Locator = setup().button(DRAW)
 
+    /** Dòng chỉ có một nút Draw zone, để không lấy khối chung của nhiều dòng. */
     private fun cameraRow(code: String): Locator =
-        innermost(setup(), having("input[type=checkbox]"), Locator.FilterOptions().setHas(page.getByText(DRAW)), havingText(code))
+        innermost(setup(), having("input[type=checkbox]"), *havingOneButton(DRAW), havingText(code))
+
+    private fun havingOneButton(name: Pattern): Array<Locator.FilterOptions> {
+        val button = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(name))
+        return arrayOf(Locator.FilterOptions().setHas(button), Locator.FilterOptions().setHasNot(button.nth(1)))
+    }
 
     private fun checkbox(row: Locator): Locator = row.locator("input[type=checkbox]").first()
 
     private fun selectAllLink(): Locator = setup().getByText(exactly("Select all", "Chọn tất cả")).first()
 
-    private fun durationBlock(kind: Duration): Locator =
-        setup().getByText(kind.label).first().locator("xpath=ancestor::*[.//input and .//button][1]")
+    /** Khối nhỏ nhất có nhãn, ô nhập và nút, không gồm khối thời gian còn lại. */
+    private fun durationBlock(kind: Duration): Locator = (Duration.entries - kind).fold(
+        setup().getByText(kind.label).first().locator("xpath=ancestor::*[.//input and .//button]"),
+    ) { blocks, other -> blocks.filter(withoutText(other.label)) }.last()
 
     private fun durationInput(kind: Duration): Locator = durationBlock(kind).locator("input").first()
 
     private fun zoneButton(name: Pattern): Locator = setup().button(name)
 
-    private fun perCameraRow(code: String): Locator =
-        innermost(setup(), Locator.FilterOptions().setHas(page.getByRole(
-            AriaRole.BUTTON, Page.GetByRoleOptions().setName(CAMERA_ACTION))), havingText(code))
+    private fun running(): Locator = setup().locator("div[class*='bg-green-50']:visible").first()
+
+    private fun perCameraTitle(): Locator = setup().getByText(exactly("Per camera", "Từng camera")).first()
+
+    /** Chỉ tìm phía sau tiêu đề Per camera, vì mã camera còn ở danh sách camera và khung xanh. */
+    private fun perCameraRow(code: String): Locator = listOf(visible(), *havingOneButton(CAMERA_ACTION), havingText(code))
+        .fold(perCameraTitle().locator("xpath=following::*[self::div or self::li or self::tr]"), Locator::filter).last()
+
+    /** Khối nhỏ nhất có [part] và mã [code] mà không có mã khác trong [codes]. Mã nằm ở thanh dưới của ô, ngoài phần có hình. */
+    private fun tileWith(code: String, codes: List<String>, part: Locator.FilterOptions): Locator =
+        innermost(live(), havingText(code), part, *(codes - code).map { withoutText(word(it)) }.toTypedArray())
+
+    private fun labelledTile(code: String, codes: List<String>): Locator = tileWith(code, codes, Locator.FilterOptions().setHas(page.getByText(LIVE)))
+
+    private fun drawnZone(tile: Locator): Locator = tile.locator("polygon, path[stroke-dasharray]").first()
+
+    private fun isDashed(zone: Locator): Boolean = zone.evaluateAll("es => es.some(e => getComputedStyle(e).strokeDasharray !== 'none')") == true
 
     private fun safety(): Locator = Step.entries.fold(content().locator("div:visible")) { found, step ->
         found.filter(Locator.FilterOptions().setHas(page.getByText(step.label)))
     }.last()
+
+    /** Thẻ bo góc gần nhất chỉ có tên bước [step]. */
+    private fun stepCard(step: Step): Locator = (Step.entries - step).fold(
+        safety().getByText(step.label).first().locator("xpath=ancestor::*[contains(@class,'rounded')]"),
+    ) { cards, other -> cards.filter(withoutText(other.label)) }.last()
 
     private fun unregistered(): Locator = innermost(content(), having("svg.lucide-ban"), having("button"))
 
@@ -330,6 +408,7 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
         private val LIVE = exactly("LIVE", "TRỰC TIẾP")
         private val RUNNING = exactly("Running", "Đang chạy")
         private val DATE = Pattern.compile("\\d{2}/\\d{2}/\\d{4}")
+        private const val ONE_DATE = "count(.//text()[starts-with(normalize-space(translate(., '123456789', '000000000')), '00/00/0000')]) = 1"
         private val START_ZONE = Pattern.compile("^\\s*(Start pipeline( for zone \\(\\d+\\))?|Bật pipeline( cho khu vực \\(\\d+\\))?)\\s*$", Pattern.CASE_INSENSITIVE)
         private val STOP_ZONE = Pattern.compile("^\\s*(Stop pipeline( for zone \\(\\d+\\))?|Tắt pipeline( cho khu vực \\(\\d+\\))?)\\s*$", Pattern.CASE_INSENSITIVE)
         private val STOP_CAMERA = exactly("Stop pipeline for this camera")

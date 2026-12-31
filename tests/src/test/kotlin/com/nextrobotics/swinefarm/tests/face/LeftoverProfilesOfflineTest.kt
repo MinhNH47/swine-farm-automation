@@ -63,7 +63,7 @@ class LeftoverProfilesOfflineTest {
         api[second] = "Active"
         val asked = mutableListOf<String>()
         val problem = assertThrows(AssertionError::class.java) {
-            LeftoverProfiles(CODE, ::rows) { asked += it; check(it != MINE) { "lỗi" }; api[it] = "Disabled" }.lockAll(listOf(OTHER, MINE, second))
+            LeftoverProfiles(CODE, ::listing) { asked += it; check(it != MINE) { "lỗi" }; api[it] = "Disabled" }.lockAll(listOf(OTHER, MINE, second))
         }
         assertEquals(listOf(MINE, second), asked)
         assertTrue(problem.message.orEmpty().contains(MINE) && second !in problem.message.orEmpty())
@@ -99,7 +99,7 @@ class LeftoverProfilesOfflineTest {
 
     /** Phần khóa cuối ca chạy trên [page]; trả lỗi của nó, null khi đã khóa xong. [locked] chạy sau khi bấm khóa. */
     private fun lockCreated(page: Page, locked: () -> Unit = {}): Throwable? = runCatching {
-        LeftoverProfiles(CODE, ::rows) { name ->
+        LeftoverProfiles(CODE, ::listing) { name ->
             val profiles = FaceProfilesPage(page)
             val found = profiles.searchExactly(name, listOf(name), WAIT)
             assertNotNull(found, "bảng còn đúng hồ sơ của ca")
@@ -107,6 +107,53 @@ class LeftoverProfilesOfflineTest {
             locked()
         }.lockAll(listOf(MINE))
     }.exceptionOrNull()
+
+    @Test
+    @DisplayName("API trả 2 hồ sơ mỗi lần, không có trường tổng: đọc tiếp tới hết nên hồ sơ của ca vẫn được khóa")
+    fun shortPagesAreReadToTheEnd() {
+        api[OTHER_RUN] = "Active"
+        api.remove(MINE)
+        api[MINE] = "Active"
+        val pages = { readProfiles { from -> rows().drop(from).take(2) to null } }
+        assertEquals(emptyList<String>(), LeftoverProfiles(CODE, pages) { api[it] = "Disabled" }.lockAll(listOf(MINE)))
+        assertAll({ assertEquals("Disabled", api[MINE]) }, { assertEquals("Active", api[OTHER_RUN]) }, { assertTrue(pages().complete) })
+    }
+
+    @Test
+    @DisplayName("Không thấy hồ sơ của ca mà API không cho biết đã trả đủ thì báo lỗi nêu tên; API trả đủ thì chỉ trả tên để ghi log")
+    fun absentNameNeedsAProof() {
+        val hidden = { readProfiles { rows().filterNot { it.holds(MINE) } to null } }
+        val problem = assertThrows(AssertionError::class.java) { LeftoverProfiles(CODE, hidden) {}.lockAll(listOf(MINE)) }
+        assertAll({ assertFalse(hidden().complete, "API bỏ qua vị trí bắt đầu") }, { assertTrue(MINE in problem.message.orEmpty()) })
+        api.remove(MINE)
+        assertEquals(listOf(MINE), LeftoverProfiles(CODE, ::listing) {}.lockAll(listOf(MINE)))
+        assertFalse(readProfiles { from -> rows().drop(from) to api.size + 1 }.complete, "ít hơn trường tổng")
+        assertFalse(readProfiles { from -> check(from == 0) { "API lỗi" }; rows() to null }.complete, "trang sau lỗi")
+    }
+
+    @Test
+    @DisplayName("Tên cũ của hồ sơ đã đổi tên không bị báo thiếu; web còn giữ hồ sơ tên cũ thì vẫn khóa")
+    fun renamedProfileIsNotMissing() {
+        val old = "TC Cu $CODE"
+        val shortened = { ProfileListing(rows(), complete = false) }
+        fun lockBoth() = LeftoverProfiles(CODE, shortened) { api[it] = "Disabled" }.lockAll(listOf(old, MINE), renamed = setOf(old))
+        assertEquals(emptyList<String>(), lockBoth())
+        api[old] = "Active"
+        lockBoth()
+        assertEquals("Disabled", api[old])
+    }
+
+    @Test
+    @DisplayName("Hồ sơ được ghi chậm sau khi ca dừng: chờ thấy trên API rồi khóa")
+    fun lateProfileIsLocked() {
+        api.remove(MINE)
+        var reads = 0
+        val late = { if (++reads == 3) api[MINE] = "Active"; listing() }
+        LeftoverProfiles(CODE, late, { done -> (1..5).any { done() } }) { api[it] = "Disabled" }.lockAll(listOf(MINE))
+        assertEquals("Disabled", api[MINE])
+    }
+
+    private fun listing() = ProfileListing(rows(), complete = true)
 
     private fun rows(): List<JsonObject> = api.map { (name, status) ->
         JsonObject().apply { addProperty("fullName", name); addProperty("status", status) }
@@ -131,6 +178,7 @@ class LeftoverProfilesOfflineTest {
         const val MINE = "TC Goc $CODE"
         const val OTHER = "Người khác 1"
         const val SECOND_OTHER = "Người khác 2"
+        const val OTHER_RUN = "TC Goc 20261226080000"
         const val LOCK = "Lock profile"
         const val FILTER = "rows.forEach(row => row.hidden = !row.innerText.includes(text))"
         const val WAIT = 1_000

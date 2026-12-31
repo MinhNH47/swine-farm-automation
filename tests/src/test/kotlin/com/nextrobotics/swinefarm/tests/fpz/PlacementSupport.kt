@@ -1,20 +1,24 @@
 package com.nextrobotics.swinefarm.tests.fpz
 
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage.Tab
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Action
 import com.nextrobotics.swinefarm.pages.face.FacePlacementZonePage.Drawing
+import com.nextrobotics.swinefarm.pages.face.FaceScreenPage.Guide
 import com.nextrobotics.swinefarm.pages.face.FaceVerificationPage.Button
 import com.nextrobotics.swinefarm.pages.face.Point
 import com.nextrobotics.swinefarm.pages.face.Zone
 import com.nextrobotics.swinefarm.tests.face.FacePassSupport
 import com.nextrobotics.swinefarm.tests.support.FaceZones
 import com.nextrobotics.swinefarm.tests.support.near
+import com.nextrobotics.swinefarm.tests.support.settled
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertNotNull
+import org.opentest4j.TestAbortedException
 
 abstract class PlacementSupport : FacePassSupport() {
     protected val zonePage = FacePlacementZonePage()
@@ -48,10 +52,34 @@ abstract class PlacementSupport : FacePassSupport() {
         assertTrue(face.waitUntil { verification.button(Button.PLACEMENT_ZONE) != null }, "Bước $step: có nút mở vùng")
     }
 
-    protected fun saved(camera: FaceCamera, step: Int, token: String = tokenOf()): Zone = FaceZones.read(camera.code, token, step)
+    /**
+     * Vùng đặt mặt riêng đang lưu của [camera] ở đầu ca. Chưa có vùng thì Blocked, ca không tự vẽ.
+     * Vùng phủ cả khung hình là chưa đặt vùng.
+     */
+    protected fun savedZone(camera: FaceCamera): Zone {
+        val zone = FaceZones.requireSaved(camera.code, referenceCameras(camera), tokenOf(), 1)
+        if (zone.isFullFrame) blocked(1, "vùng đang lưu của ${camera.code} phủ cả khung hình, chưa có vùng đặt mặt riêng")
+        return zone
+    }
 
-    protected fun open(step: Int, touch: Boolean = false): Zone {
-        if (touch) zonePage.tapLauncher() else verification.press(Button.PLACEMENT_ZONE)
+    /** Các camera FaceID khác đã khai, dùng để biết tên trường vùng có đúng không. */
+    protected fun referenceCameras(camera: FaceCamera): List<String> =
+        listOfNotNull(EnvConfig.optional(CAMERA_KEY), EnvConfig.optional(SECOND_CAMERA)) - camera.code
+
+    /** Vùng trên API sau khi đầu ca đã đọc được vùng. Lúc này thiếu trường hoặc sai số liệu là web làm mất vùng, không phải thiếu cấu hình. */
+    protected fun zoneNow(camera: FaceCamera, step: Int, token: String = tokenOf()): Zone {
+        val zone = try {
+            FaceZones.readIfSaved(camera.code, token, step)
+        } catch (e: TestAbortedException) {
+            log.info("Vùng của camera không còn hợp lệ: {}", e.message)
+            null
+        }
+        assertNotNull(zone, "Bước $step: API còn vùng hợp lệ của ${camera.code}")
+        return zone
+    }
+
+    protected fun open(step: Int): Zone {
+        verification.press(Button.PLACEMENT_ZONE)
         return opened(step)
     }
 
@@ -59,19 +87,24 @@ abstract class PlacementSupport : FacePassSupport() {
         assertTrue(face.waitUntil(OPEN_LIMIT) { zonePage.visibleDialog() }, "Bước $step: hộp mở")
         if (zonePage.hasCanvas() && !zonePage.loaded()) blocked(step, "cần đối chứng ảnh canvas")
         assertTrue(face.waitUntil(OPEN_LIMIT) { zonePage.loaded() }, "Bước $step: ảnh đã tải")
+        // Vùng đang lưu có thể về sau ảnh: đọc hoặc kéo sớm thì gặp vùng tạm, sau đó bị vùng vừa tải ghi đè.
+        assertNotNull(
+            face.settled(ZONE_STILL, OPEN_LIMIT, ready = { allAnswered("/api/cameras/") }, read = zonePage::labelled),
+            "Bước $step: nhãn vùng đã lưu ổn định sau khi tải",
+        )
         return measured(step)
     }
 
-    protected fun close(step: Int, cross: Boolean = false, touch: Boolean = false) {
-        if (cross) zonePage.dismissX() else zonePage.click(Action.CLOSE, touch)
+    protected fun close(step: Int, cross: Boolean = false) {
+        if (cross) zonePage.dismissX() else zonePage.click(Action.CLOSE)
         closed(step)
     }
 
     protected fun closed(step: Int) =
         assertTrue(face.waitUntil { !zonePage.visibleDialog() }, "Bước $step: hộp đóng")
 
-    protected fun checkZone(expected: Zone, actual: Zone, step: Int, tolerance: Double = 0.051) {
-        assertTrue(expected.values.zip(actual.values).all { (e, a) -> near(a, e, tolerance) },
+    protected fun checkZone(expected: Zone, actual: Zone, step: Int, tolerance: Double = LABEL_TOLERANCE) {
+        assertTrue(sameZone(expected, actual, tolerance),
             "Bước $step: vùng mong đợi $expected, thực tế $actual, sai số $tolerance điểm %")
     }
 
@@ -85,6 +118,8 @@ abstract class PlacementSupport : FacePassSupport() {
     }
 
     protected fun measured(step: Int, expected: Zone? = null): Zone {
+        // Số và khung vẽ lại sau thao tác chuột, không nhất thiết trong cùng một khung hình.
+        if (expected != null) face.waitUntil(REDRAW) { zonePage.labelled()?.let { sameZone(expected, it, 1.0) } == true }
         val d = geometry(step)
         val frame = d.frames.single()
         val region = frame.relativeTo(d.image)
@@ -98,7 +133,7 @@ abstract class PlacementSupport : FacePassSupport() {
         assertTrue(frame.grips.all { grip ->
             d.handles.count { near(it.x, grip.x, 1.5) && near(it.y, grip.y, 1.5) } == 1
         }, "Bước $step: bốn góc và bốn trung điểm")
-        val tolerance = 100 / minOf(d.image.w, d.image.h) + 0.051
+        val tolerance = 100 / minOf(d.image.w, d.image.h) + LABEL_TOLERANCE
         if (tolerance > 1) blocked(step, "ảnh quá nhỏ để phân biệt thao tác")
         checkZone(region, label, step, tolerance)
         if (expected != null) {
@@ -108,47 +143,35 @@ abstract class PlacementSupport : FacePassSupport() {
         return label
     }
 
-    protected fun drag(step: Int, from: Point, dx: Double, dy: Double, target: Zone, touch: Boolean = false,
-                       heldStep: Int? = null): Zone {
+    protected fun drag(step: Int, from: Point, dx: Double, dy: Double, target: Zone, heldStep: Int? = null): Zone {
         val image = geometry(step).image
         if (target.x < 0 || target.y < 0 || target.corner.x > 100 || target.corner.y > 100 ||
             target.w < 4 || target.h < 4) blocked(step, "fixture thiếu chỗ kéo đủ khoảng cách")
         val end = Point(from.x + dx * image.w / 100, from.y + dy * image.h / 100)
-        zonePage.drag(from, end, touch) { if (heldStep != null) measured(heldStep, target) }
+        zonePage.drag(from, end) { if (heldStep != null) measured(heldStep, target) }
         return measured(step, target)
     }
 
-    protected fun move(step: Int, old: Zone, dx: Double = 5.0, dy: Double = 0.0, touch: Boolean = false,
-                       heldStep: Int? = null): Zone {
-        val next = drag(step, geometry(step).frames.single().center, dx, dy, old.copy(x = old.x + dx, y = old.y + dy), touch, heldStep)
+    protected fun move(step: Int, old: Zone, dx: Double = 5.0, dy: Double = 0.0, heldStep: Int? = null): Zone {
+        val next = drag(step, geometry(step).frames.single().center, dx, dy, old.copy(x = old.x + dx, y = old.y + dy), heldStep)
         assertEquals(old.w to old.h, next.w to next.h, "Bước $step: giữ kích thước")
         if (dx == 0.0) assertEquals(old.x, next.x, "Bước $step: giữ trái")
         if (dy == 0.0) assertEquals(old.y, next.y, "Bước $step: giữ trên")
         return next
     }
 
-    /** Thu gọn trước khi dịch để không đụng biên, sau đó kéo góc ra đúng kích thước gốc. */
-    protected fun returnDraft(step: Int, stored: Zone, original: Zone) {
-        checkZone(stored, open(step), step)
-        var current = stored
-        fun resize(w: Double, h: Double) {
-            if (current.w == w && current.h == h) return
-            val target = current.copy(w = w, h = h)
-            drag(step, geometry(step).frames.single().corner, w - current.w, h - current.h, target)
-            current = target
-        }
-        resize(minOf(stored.w, original.w), minOf(stored.h, original.h))
-        if (stored.x != original.x || stored.y != original.y) {
-            val target = current.copy(x = original.x, y = original.y)
-            drag(step, geometry(step).frames.single().center, original.x - stored.x, original.y - stored.y, target)
-            current = target
-        }
-        resize(original.w, original.h)
-        checkZone(original, measured(step), step)
+    /** Mở hộp và kéo vùng về [original], chưa lưu. Trả vùng đang hiện, lệch [original] không quá 1 px của ảnh. */
+    protected fun returnDraft(step: Int, original: Zone): Zone {
+        dragBack(
+            original, open(step),
+            resize = { now, target -> drag(step, geometry(step).frames.single().corner, target.w - now.w, target.h - now.h, target) },
+            move = { now, target -> drag(step, geometry(step).frames.single().center, target.x - now.x, target.y - now.y, target) },
+        )
+        return measured(step, original)
     }
 
-    protected fun grow(step: Int, old: Zone, touch: Boolean = false): Zone {
-        val next = drag(step, geometry(step).frames.single().corner, 5.0, 5.0, old.copy(w = old.w + 5, h = old.h + 5), touch)
+    protected fun grow(step: Int, old: Zone): Zone {
+        val next = drag(step, geometry(step).frames.single().corner, 5.0, 5.0, old.copy(w = old.w + 5, h = old.h + 5))
         assertEquals(old.x to old.y, next.x to next.y, "Bước $step: giữ góc trên trái")
         return next
     }
@@ -169,11 +192,21 @@ abstract class PlacementSupport : FacePassSupport() {
         measured(5)
     }
 
+    /** Hình bầu dục trên khung trực tiếp đúng [expected]; chờ web vẽ lại sau khi hộp vừa đóng. */
     protected fun live(camera: FaceCamera, expected: Zone, step: Int) {
         assertTrue(verification.waitForLiveVideo(OPEN_LIMIT) && verification.showsCamera(camera.code), "Bước $step: live đúng camera")
+        fun Guide.zone() = Zone(x * 100, y * 100, width * 100, height * 100)
+        face.waitUntil { verification.guide()?.let { sameZone(expected, it.zone(), GUIDE_TOLERANCE) } == true }
         val guide = verification.guide()
         assertNotNull(guide, "Bước $step: có oval trực tiếp")
         assertColor("#FFFFFF", guide.stroke, "Bước $step: oval trắng")
-        checkZone(expected, Zone(guide.x * 100, guide.y * 100, guide.width * 100, guide.height * 100), step, 0.5)
+        checkZone(expected, guide.zone(), step, GUIDE_TOLERANCE)
+    }
+
+    protected companion object {
+        const val SECOND_CAMERA = "SF_TCFPZ_CAMERA_B"
+        private const val REDRAW = 1_000L
+        private const val ZONE_STILL = 500L
+        private const val GUIDE_TOLERANCE = 0.5
     }
 }

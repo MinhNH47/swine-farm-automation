@@ -13,7 +13,7 @@ class VehicleAccessPage(tab: Page? = null) : AccessModulePage(tab) {
     }
 
     enum class Box(val label: String) {
-        TODAY("Vehicles Today (in the loaded log)"),
+        TODAY("Vehicles Today"),
         APPROVED("Approved Entries"),
         DENIED("Denied Entries"),
         VIOLATIONS("Disinfection Violations"),

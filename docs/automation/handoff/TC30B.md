@@ -1,6 +1,6 @@
 # TC30B · PPE Compliance, hiệu năng và Camera Wall
 
-Ngày 30/12/2026. Đọc sheet live lúc 15:48 ICT. Nhánh `sua/ppe-perf-wall-3012`, nền gộp `92d25c18`. [Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588)
+Đọc sheet live lúc 15:48 ICT ngày 30/12/2026. Cập nhật kiểm chứng và tích hợp ngày 31/12/2026. Nhánh `sua/ppe-perf-wall-3012`, nền gộp `92d25c18`. Commit riêng nhóm B `da27da55`, gộp nhóm A `14dac996`. [Testcases](https://docs.google.com/spreadsheets/d/1iah6ya5nToD48TcxOgA8FqoHY7iWFxnQrD5yHuMEJ5k/edit#gid=737996588)
 
 ## Testcase
 
@@ -15,7 +15,7 @@ Giữ mã TCPPE_020, 023 và 024, thay toàn bộ kịch bản cũ theo sheet. T
 ## Code thay đổi
 
 - `tests/ppe`, `pages/ppe` và `PpeApiClient` kiểm Active Cameras theo trạng thái pipeline, thư viện màu và bộ đồng phục, nhật ký không Export và ảnh bằng chứng không có nút tải. TCPPE_013 và 015 yêu cầu dev gỡ dữ liệu của lượt rồi đọc API xác nhận. TCPPE_014 chỉ gửi yêu cầu DELETE do dev xác nhận trên fixture riêng và kiểm API giữ dữ liệu.
-- TCPPE_020 phối hợp một phiên đếm heo và pipeline PPE trên camera chung, gắn đúng mã lô để dọn. TCPPE_023 kiểm vùng mặc định toàn khung và vùng đã vẽ. TCPPE_024 kiểm hai camera bằng hai tab và sáu lượt. TCPPE_025 kiểm ảnh và event của hai lượt Unknown.
+- TCPPE_020 phối hợp một phiên đếm heo và pipeline PPE trên camera chung, gắn đúng mã lô để dọn. TCPPE_023 kiểm vùng mặc định toàn khung và vùng đã vẽ. TCPPE_024 kiểm hai camera bằng hai tab và sáu lượt. TCPPE_025 kiểm ảnh, hai event Medium và tập event PPE mới của camera để phát hiện High phát sinh thêm.
 - `tests/performance` dùng Page Object PPE để đo `002`, kiểm lựa chọn camera và đối chiếu trạng thái camera khác cùng vùng. `006` so toàn bộ số camera PPE, khu vực và tên bộ trong hộp Uniform colours với danh sách CP. `005` dùng ServerWatch, kiểm Host uptime và hạn dùng chung trên nền đã nhập.
 - `pages/camera/CameraWallPage.kt`, `pages/events/EventsPage.kt` và `tests/wall` đọc Alert, viền trong một lần. Thao tác AI Events dùng locator theo ID. Phân trang đọc lại nếu dữ liệu thay đổi, cleanup theo fixture của lượt.
 - `tests/support/CameraRecovery.kt` giảm nhịp đọc API khi chờ xác nhận, ghi thời gian giao diện theo API. TCWALL_014/016 thêm số liệu video cùng hạn phục hồi. `CssColor.isGreen` dùng chung tiêu chí xanh của Edge.
@@ -35,8 +35,8 @@ gradlew.bat :tests:secretScan
 | Phạm vi | Kết quả |
 | --- | --- |
 | Đối chiếu mã với sheet live | 50 mã theo 3 vùng A–I |
-| Compile test | Đạt trên mốc trước kiểm toàn bộ |
-| Build, offline trọng tâm, dry-run, secret scan | Đang kiểm |
+| Build và secret scan trên commit riêng `da27da55` | Đạt, quét 4 khóa |
+| Bản gộp 6 module | Đã kiểm tĩnh đủ 151 mã, đang chạy kiểm chứng |
 | Site QA, máy Edge, tải dài, camera và người thao tác | Chưa chạy |
 
 ## Review cần đối chiếu

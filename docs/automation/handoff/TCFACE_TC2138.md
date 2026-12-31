@@ -19,6 +19,10 @@ Nhánh `sua/tcface-tc2138` từ `integration/automation` `e03a20d`, đã gộp `
 | R9 | 044 cần hồ sơ mẫu Active, không thì Blocked ở bước 1. 015 đọc lại 3 dòng đầu ngay trước khi gọi API. 046 lấy mốc bước 8 bằng `recentScreen`. 019 so mức Medium cả trên bảng AI Events. `keepActive` theo dõi thêm 5 giây để thấy lệnh khóa lưu muộn | Không có, cần web | `1a04758`, `f6b0af4` |
 | R10 | Thêm `SF_TCFACE_NO_ZONE_CAMERA_ID` vào `SharedCameras.ID_KEYS` | `SharedCamerasOfflineTest` | `a5a5a6a` |
 
+## Đã xử lý review lượt 2
+
+R11, R12, R13 (mức Thấp) sửa trên nhánh `sua/tcfpz-tc2138` ở `97f97a26`, cùng lỗi chờ khung xanh mất của 008, 046. Cách sửa và bài offline ghi ở [TCFPZ_TC2138](TCFPZ_TC2138.md).
+
 ## Testcase
 
 46 ca, TCFACE_001–046. Đọc từ `tc/TCFACE.md` và `doi_tc/TCFACE.md`, không đọc lại sheet.

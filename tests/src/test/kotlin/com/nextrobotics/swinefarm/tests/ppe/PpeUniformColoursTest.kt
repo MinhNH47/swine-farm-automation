@@ -245,7 +245,7 @@ class PpeUniformColoursTest : PpeConfigSupport() {
         switchToTab(0)
         start(first, 1)
         switchToTab(1)
-        start(second, 1)
+        start(second, 1, tabIndex = 1)
 
         fun pair(camera: Camera, step: Int, a: Status, b: Status): List<Entry> {
             val entries = listOf(

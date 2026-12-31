@@ -1,6 +1,6 @@
 # Tổng hợp automation Swine Farm
 
-31/12/2026 · Nhánh `sua/ppe-perf-wall-3012` gộp nhóm A `14dac996` với nhóm B `da27da55`. Đối chiếu tên hàm, tag và DisplayName có 151 mã thuộc sáu module. TCPERF_002 và TCPERF_006 đã có phần kiểm PPE. TCFMON_012/014 Chờ xác nhận và dừng trước khi kết nối máy chủ, theo quyết định của Rin. Chưa tích hợp vào `integration/automation`. [Bàn giao TC30A](handoff/TC30A.md), [bàn giao TC30B](handoff/TC30B.md).
+31/12/2026 · Nhánh `sua/ppe-perf-wall-3012` gộp nhóm A `14dac996` với nhóm B `da27da55`. Bản gộp `148c070d` build và quét bí mật đạt, offline nhóm B đạt 82/82. Đối chiếu tên hàm, tag và DisplayName có 151 mã thuộc sáu module. TCPERF_002 và TCPERF_006 đã có phần kiểm PPE. TCFMON_012/014 Chờ xác nhận và dừng trước khi kết nối máy chủ, theo quyết định của Rin. Chưa tích hợp vào `integration/automation`. [Bàn giao TC30A](handoff/TC30A.md), [bàn giao TC30B](handoff/TC30B.md).
 
 29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
 

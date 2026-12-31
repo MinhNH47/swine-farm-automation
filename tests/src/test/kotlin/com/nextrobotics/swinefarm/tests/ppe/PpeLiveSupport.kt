@@ -17,7 +17,6 @@ import com.nextrobotics.swinefarm.pages.ppe.PpeVideoPage
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.time.Duration
 import java.time.Instant
@@ -62,7 +61,7 @@ abstract class PpeLiveSupport : PpeSupport() {
 
     /** Khung xanh, LIVE và đúng camera đang khóa, trong 10 giây. */
     protected fun assertRunning(camera: Camera, step: Int) {
-        assertTrue(ppe.waitUntil(OPEN_LIMIT) { ppe.runningFrame() != null && video.isLive() }, "Bước $step: có khung xanh và nhãn LIVE")
+        assertTrue(ppe.waitUntil(OPEN_LIMIT) { ppe.showsRunning() && video.isLive() }, "Bước $step: có khung xanh và nhãn LIVE")
         assertAll(
             { assertEquals(listOf(camera.zone, camera.label), selection(), "Bước $step: Zone và Camera đang theo dõi") },
             { assertFalse(ppe.canChoose(ZONE) || ppe.canChoose(CAMERA), "Bước $step: Zone và Camera bị khóa") },
@@ -82,7 +81,7 @@ abstract class PpeLiveSupport : PpeSupport() {
         val stop = ppe.buttonState(STOP)
         assertAll(
             { assertTrue(stop?.enabled == false && stop.dimmed, "Bước $step: Stop Pipeline mờ") },
-            { assertNull(ppe.runningFrame(), "Bước $step: khung xanh ẩn") },
+            { assertFalse(ppe.showsRunning(), "Bước $step: khung xanh ẩn") },
         )
     }
 

@@ -204,6 +204,19 @@ class CameraRecoveryOfflineTest {
     }
 
     @Test
+    fun pictureRecoveryUsesSameDeadlineForApiAndPage() {
+        config.set(SIGNAL_LOSS to "2", RECONNECT to "1")
+        val operator = Operator(root) { _, waited -> if (waited > 0.2) now() else null }
+        val failure = assertThrows(AssertionError::class.java) {
+            verify(operator, outage = CameraOutage.blackPicture(), uiMatches = { online ->
+                val ready = operator.ready(PICTURE_BACK)
+                !online || ready != null && operator.secondsSince(ready) > 1.35
+            }) { _, waited -> waited > 0.55 }
+        }
+        assertTrue(failure.message.orEmpty().startsWith("Bước 7: giao diện chưa chuyển Online"), failure.message)
+    }
+
+    @Test
     fun unusableTimeKeyStopsBeforeAnyRequest() {
         config.set(SIGNAL_LOSS to "0", RECONNECT to "2")
         assertBlocked("Bước 3", SIGNAL_LOSS) { CameraOutage.blackPicture() }
@@ -250,14 +263,14 @@ class CameraRecoveryOfflineTest {
     /** [reached] cho biết API đã trả trạng thái chờ hay chưa, theo số giây từ lúc gửi yêu cầu của phần đó. */
     private fun verify(
         operator: Operator, confirmLimit: Duration = Duration.ofSeconds(5), pollMs: Long = 50, onChange: (Boolean) -> Unit = {},
-        outage: CameraOutage = CameraOutage.cable(), reached: (Boolean, Double) -> Boolean,
+        outage: CameraOutage = CameraOutage.cable(), uiMatches: (Boolean) -> Boolean = { true }, reached: (Boolean, Double) -> Boolean,
     ) = withMarkup("<main>Camera</main>") {
         val recovery = CameraRecovery(DeleteControlsPage(it), InstallationCheckpoints(root, "OFFLINE"), listOf("CAM-01"), LOG, pollMs, confirmLimit, outage)
         operator.during {
             recovery.verify({ online ->
                 val ready = operator.ready((if (online) outage.restore else outage.lose).label)
                 ready != null && reached(online, operator.secondsSince(ready))
-            }, { true }, onChange = onChange)
+            }, uiMatches, onChange = onChange)
         }
     }
 

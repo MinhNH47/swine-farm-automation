@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-31/12/2026 · Nhóm B trên `sua/ppe-perf-wall-3012` đối chiếu 50 mã live gồm 25 TCPPE, 9 TCPERF và 16 TCWALL. Thay bốn kịch bản PPE, hoàn thành phần chọn camera và kiểm bộ đồng phục của PERF, sửa lỗi review WALL. Tích hợp nhóm A `14dac996` vào nhánh bàn giao, giải 12 xung đột. Chờ kiểm và review độc lập trước khi đưa vào `integration/automation`. [Bàn giao TC30B](handoff/TC30B.md).
+31/12/2026 · Nhóm B trên `sua/ppe-perf-wall-3012` đối chiếu 50 mã live gồm 25 TCPPE, 9 TCPERF và 16 TCWALL. Thay bốn kịch bản PPE, hoàn thành phần chọn camera và kiểm bộ đồng phục của PERF, sửa lỗi review WALL. Tích hợp nhóm A `14dac996` vào nhánh bàn giao, giải 12 xung đột. Bản gộp `148c070d` build và quét bí mật đạt, offline nhóm B đạt 82/82. Chờ kết luận review độc lập trước khi đưa vào `integration/automation`. [Bàn giao TC30B](handoff/TC30B.md).
 
 30/12/2026 · Nhóm A trên `sua/veh-fmon-fpz-3012` đã đối chiếu Testcases live A404:I504. Có 101 mã gồm TCVEH 66, TCFMON 25, TCFPZ 10. Build, dry-run và kiểm tên hàm/tag/DisplayName đạt. Chờ review độc lập. Chưa chạy web. 31/12, Rin chọn để TCFMON_012/014 Chờ xác nhận F425/F427. Hai ca giữ mã, Blocked trước khi kiểm máy chủ hoặc mở trình duyệt, không tính Đạt. TCVEH_059 bước 4/6 có checkpoint mở đúng lượt trên màn do dev xác nhận và đối chiếu mốc đèn tắt. Xem [TC30A](handoff/TC30A.md).
 

@@ -76,10 +76,10 @@ class PipelinePage(private val service: String, private val zone: String, privat
         val active = control(!running) ?: return false
         val locked = control(running) ?: return false
         val frame = when (service) {
-            "FACE" -> face.runningFrame() != null
-            "PPE" -> ppe.runningFrame() != null
+            "FACE" -> face.showsRunning()
+            "PPE" -> ppe.showsRunning()
             "FMON" -> page.locator(requireNotNull(monitoringFrame)).isVisible
-            else -> gate.runningFrame() != null
+            else -> gate.showsRunning()
         }
         return active.enabled && !locked.enabled && locked.dimmed && frame == running
     }

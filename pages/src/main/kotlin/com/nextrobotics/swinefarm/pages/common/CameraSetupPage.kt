@@ -29,7 +29,11 @@ abstract class CameraSetupPage(tab: Page?, private val setupTitle: String) : Acc
 
     /** Khung xanh báo pipeline đang chạy; null khi không có. */
     fun runningFrame(): Frame? =
-        setup().locator("div[class*='bg-green-50']:visible").first().takeIf { it.isVisible }?.let(::frame)
+        running().takeIf { it.isVisible }?.let(::frame)
+
+    fun showsRunning(): Boolean = running().isVisible
+
+    private fun running(): Locator = setup().locator("div[class*='bg-green-50']:visible").first()
 
     /** Màu của dòng [text] trong khối thiết lập; null khi không hiện. */
     fun lineColor(text: String): CssColor.Rgba? =

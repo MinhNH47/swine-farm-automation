@@ -64,7 +64,7 @@ internal fun throwFailureFirst(problems: List<Throwable>) {
  */
 internal class CameraAct(
     val label: String, val step: Int, val apiStep: Int, val pageStep: Int, val limit: Duration, val pageLimit: Duration,
-    val missing: String, val instructions: List<String>,
+    val missing: String, val instructions: List<String>, val pageFromAction: Boolean = false,
 )
 
 /** Cách làm camera mất rồi trở lại. Thiếu khóa thời gian thì Blocked ngay lúc tạo, trước khi nhờ thao tác. */
@@ -85,15 +85,16 @@ internal class CameraOutage private constructor(val lose: CameraAct, val restore
 
         /**
          * Luồng chuyển sang hình đen rồi có hình lại, kết nối RTSP vẫn giữ. Số bước theo TCWALL_016.
-         * Bước 7 của ca không nêu hạn cho giao diện nên dùng thời gian chờ chung 10 giây.
+         * Bước 7 áp cùng hạn kết nối lại cho API và Camera Wall, tính từ lúc trả luồng.
          */
         fun blackPicture(): CameraOutage {
             val note = "Ghi giờ đúng lúc đổi luồng, $WRITE_TIME"
+            val reconnect = cameraReconnectLimit(7)
             return CameraOutage(
                 CameraAct("picture-lost", 2, 3, 4, secondsOf(SIGNAL_LOSS_KEY, 3), PAGE_LIMIT, "chưa có xác nhận đã chuyển sang hình đen và kết nối RTSP vẫn giữ",
                     listOf("Chuyển luồng sang hình đen, giữ kết nối RTSP. Chỉ tạo tệp confirmed khi đã kiểm kết nối RTSP vẫn giữ.", note)),
-                CameraAct("picture-restored", 6, 7, 7, cameraReconnectLimit(7), Duration.ofSeconds(10),
-                    "chưa có xác nhận luồng đã có hình, camera có thể còn hình đen", listOf("Trả lại hình. Chỉ tạo tệp confirmed khi luồng đã có hình.", note)),
+                CameraAct("picture-restored", 6, 7, 7, reconnect, reconnect,
+                    "chưa có xác nhận luồng đã có hình, camera có thể còn hình đen", listOf("Trả lại hình. Chỉ tạo tệp confirmed khi luồng đã có hình.", note), pageFromAction = true),
             )
         }
     }
@@ -123,17 +124,26 @@ internal class CameraRecovery(
     ) {
         val document = view.documentIdentity()
         fun follow(act: CameraAct, online: Boolean) = runCatching {
-            follow(act, stateName(online), { apiMatches(online) }, if (online) observePicture else ({}),
-                if (online) verifyPicture else ({}), {
+            var pageUpdatedAt: Instant? = null
+            follow(act, stateName(online), { apiMatches(online) }, if (online) observePicture else ({}), { since ->
+                val observed = pageUpdatedAt
+                if (act.pageFromAction && observed != null) {
+                    assertTrue(observed <= since + act.pageLimit,
+                        "Bước ${act.pageStep}: giao diện chưa chuyển ${stateName(online)} trong ${act.pageLimit.seconds} giây từ thao tác")
+                }
+                if (online) verifyPicture(since)
+            }, {
                 val observedAt = System.nanoTime()
                 val updated = view.waitUntil(act.pageLimit.toMillis()) {
                     if (online) observePicture()
                     uiMatches(online)
                 }
+                if (updated) pageUpdatedAt = Instant.now()
                 log.info("Bước {}: giao diện theo API sau {} ms, đạt {}", act.pageStep,
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - observedAt), updated)
+                val reference = if (act.pageFromAction) "từ thao tác" else "từ khi API đổi"
                 assertTrue(updated,
-                    "Bước ${act.pageStep}: giao diện chưa chuyển ${stateName(online)} trong ${act.pageLimit.seconds} giây từ khi API đổi")
+                    "Bước ${act.pageStep}: giao diện chưa chuyển ${stateName(online)} trong ${act.pageLimit.seconds} giây $reference")
                 assertEquals(document, view.documentIdentity(), "Bước ${act.pageStep}: trang không tải lại")
             }, { onChange(online) })
         }.exceptionOrNull()

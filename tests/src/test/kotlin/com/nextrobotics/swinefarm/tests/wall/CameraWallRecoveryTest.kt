@@ -6,11 +6,14 @@ import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Mode
 import com.nextrobotics.swinefarm.pages.events.EventsPage
+import com.nextrobotics.swinefarm.tests.support.ActionTime
 import com.nextrobotics.swinefarm.tests.support.CameraOutage
 import com.nextrobotics.swinefarm.tests.support.CameraRecovery
 import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.cameraCheckpoints
 import com.nextrobotics.swinefarm.tests.support.cameraReached
+import com.nextrobotics.swinefarm.tests.support.WallRecovery
+import com.nextrobotics.swinefarm.tests.support.cameraReconnectLimit
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -38,6 +41,7 @@ class CameraWallRecoveryTest : WallAlertSupport() {
         val camera = recoveryCamera(inventory)
         val recovery = CameraRecovery(wall, checkpoints, describe(camera), log)
         val outage = Outage(camera, 8)
+        val picture = WallRecovery(wall, setOf(camera.name to camera.zone), cameraReconnectLimit(6))
         var listed: Boolean? = null
         CameraApiClient(browserToken(loginPage)).use { api ->
             recovery.verify({ online -> cameraReached(online, camera.id, if (online) 6 else 3, api.list()) }, { online ->
@@ -46,14 +50,17 @@ class CameraWallRecoveryTest : WallAlertSupport() {
                     wall.selectMode(Mode.LIST)
                 }
                 listed == online && wall.tableRows().singleOrNull { it.cameraId == camera.id }?.status == if (online) ONLINE else OFFLINE
-            }, { online ->
+            }, picture::observe, { since ->
+                wall.selectMode(Mode.GRID)
+                picture.verify(6, ActionTime(since, since))
+            }) { online ->
                 wall.selectMode(Mode.GRID)
                 if (!online) outage.happened = true
                 else if (outage.happened) {
                     assertTrue(wall.waitUntil(UPDATE_MS) { alertIs(camera, true) }, "Bước 7: ô còn nhãn Alert, viền đỏ vì event Camera Offline chưa xử lý")
                     outage.resolveOnPage(UPDATE_MS)
                 }
-            })
+            }
         }
     }
 
@@ -66,13 +73,15 @@ class CameraWallRecoveryTest : WallAlertSupport() {
         val checkpoints = cameraCheckpoints(testId, 2)
         val camera = recoveryCamera(openInventory())
         val recovery = CameraRecovery(wall, checkpoints, describe(camera), log, outage = blackPicture)
+        val picture = WallRecovery(wall, setOf(camera.name to camera.zone), cameraReconnectLimit(7))
         val outage = Outage(camera, 8)
         CameraApiClient(browserToken(loginPage)).use { api ->
-            recovery.verify({ online -> cameraReached(online, camera.id, if (online) 7 else 3, api.list()) }, outage::wallShows) { online ->
+            recovery.verify({ online -> cameraReached(online, camera.id, if (online) 7 else 3, api.list()) },
+                outage::wallShows, picture::observe, { since -> picture.verify(7, ActionTime(since, since)) }) { online ->
                 if (!online) {
                     outage.happened = true
                     outage.assertOneEvent(5)
-                } else if (outage.happened) outage.resolveOnPage(OPEN_LIMIT)
+                } else if (outage.happened) outage.resolveOnPage(OPEN_LIMIT, expectedCount = 1)
             }
         }
     }
@@ -163,13 +172,15 @@ class CameraWallRecoveryTest : WallAlertSupport() {
         }
 
         /** Bấm icon tick ở đúng event của ca, ô phải hết Alert và viền đỏ trong [limitMs] kể từ lần bấm cuối. */
-        fun resolveOnPage(limitMs: Long) {
+        fun resolveOnPage(limitMs: Long, expectedCount: Int? = null) {
             val events = awaitEvents()
             assertTrue(events.isNotEmpty(), "Bước $tickStep: có event Camera Offline mới của camera")
+            if (expectedCount != null) assertEquals(expectedCount, events.size, "Bước $tickStep: vẫn đúng một event Camera Offline mới")
             val clicked = events.map { changeThroughUi(camera, it, CAMERA_OFFLINE, CRITICAL, EventsPage.RESOLVED, tickStep) }.last()
             val left = Duration.between(Instant.now(), clicked.plusMillis(limitMs)).toMillis()
             assertTrue(left > 0 && wall.waitUntil(left) { alertIs(camera, false) }, "Bước $tickStep: ô không còn nhãn Alert và viền đỏ")
             events.forEach { awaitStatus(camera, it, CAMERA_OFFLINE, CRITICAL, EventsPage.RESOLVED, tickStep) }
+            if (expectedCount != null) assertEquals(expectedCount, newEvents().size, "Bước $tickStep: không sinh thêm event khi xử lý")
         }
 
         /** Ca dừng giữa chừng thì event còn New, ô còn Alert: xử lý qua API đúng các event của ca. */

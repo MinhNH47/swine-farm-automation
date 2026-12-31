@@ -104,7 +104,6 @@ abstract class PpeConfigSupport : PpeLiveSupport() {
     protected companion object {
         const val SAVE_ZONE = "SF_TCPPE_API_SAVE_ZONE"
         const val SAVE_RULES = "SF_TCPPE_API_SAVE_RULES"
-        const val DELETE_COLOUR = "SF_TCPPE_EN_DELETE_COLOUR"
         const val START_REQUEST = "SF_TCPPE_API_START"
     }
 }

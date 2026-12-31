@@ -9,6 +9,8 @@ import com.nextrobotics.swinefarm.api.spec.PpeSpec.Status
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.ppe.PpePage
+import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage
+import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -70,7 +72,7 @@ class PpeScoringTest : PpeConfigSupport() {
 
     @Test
     @Tag("TCPPE_009") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCPPE_009 Lượt Non-compliant sinh event High, lượt Compliant không lên AI Events; đứng 30 giây 1 vi phạm, vào lại tính lượt mới")
+    @DisplayName("TCPPE_009 Lượt Violation sinh event High, lượt Compliant không lên AI Events; đứng 30 giây 1 vi phạm, vào lại tính lượt mới")
     fun TCPPE_009() {
         val camera = sampledCamera()
         open()
@@ -101,6 +103,56 @@ class PpeScoringTest : PpeConfigSupport() {
         ppe.reload()
         assertHighEvents(camera, known, missed + again, 6)
 
+        navBar.clickMenu(PpePage.TITLE)
+        stop(camera, 7)
+        finishWithBlockers()
+    }
+
+    @Test
+    @Tag("TCPPE_025") @Tag("E2ECase") @Tag("manual")
+    @DisplayName("TCPPE_025 Hai lượt bị che hoặc mất màu ghi Unknown, có ảnh và event Medium")
+    fun TCPPE_025() {
+        val camera = sampledCamera()
+        openAndStart(camera)
+        val before = numbers(1)
+        val fresh = pass(camera, 2, "unknown", "Phát A bị che từ thắt lưng xuống, rồi B qua vùng trong hình đen trắng", count = 2)
+        val colours = devParts("SF_TCPPE_UNDETERMINED_COLORS", 3, 2, "màu nhãn Unknown")
+        assertAll(
+            { assertTrue(fresh.all { it.status == Status.UNDETERMINED && it.missing.isEmpty() }, "Bước 2: hai lượt Unknown, không có món thiếu") },
+            { assertEquals(listOf(UNKNOWN, UNKNOWN), shownRecent().take(2).map { it.status }, "Bước 2: hai nhãn Unknown") },
+        )
+        if (colours != null) shownRecent().take(2).forEach {
+            assertPaint(colours, it.badge, "Bước 2: màu nhãn Unknown")
+        }
+        assertTrue(ppe.waitUntil(LIVE_LIMIT) { ppe.numbers() == listOf(before[0] + 2, before[1], before[2]) },
+            "Bước 3: tổng lượt tăng hai, vi phạm giữ nguyên")
+        openLog(4)
+        fresh.forEach { entry ->
+            val row = rowOf(entry, 4)
+            assertEquals(UNKNOWN, row.text(PpeLogPage.STATUS), "Bước 4: dòng nhật ký ghi Unknown")
+            assertTrue(Item.entries.none { it.name in row.text(PpeLogPage.MISSING).uppercase() }, "Bước 4: không ghi món thiếu")
+            assertTrue(accessLog.openEvidence(row) && accessLog.waitForEvidenceContent() && accessLog.evidence().hasImage,
+                "Bước 4: ảnh bằng chứng hiện trong hộp")
+            assertTrue(accessLog.closeEvidence(), "Bước 4: đóng hộp bằng chứng")
+        }
+
+        navBar.clickMenu(NavBarPage.EVENTS_MENU_EN)
+        val linked = linkedEvents(camera, fresh, 5)
+        EventApiClient(tokenOf()).use { client ->
+            linked.forEach { id ->
+                val record = EventResponseSpec.event(assertOk(client.byId(id), 5, "API chi tiết event PPE"))
+                assertNotNull(record, "Bước 5: chi tiết event hợp lệ")
+                assertAll(
+                    { assertEquals(camera.code, EventResponseSpec.camera(record), "Bước 5: đúng camera PPE") },
+                    { assertEquals("Medium", EventResponseSpec.severity(record), "Bước 5: event mức Medium") },
+                    { assertEquals("New", EventResponseSpec.status(record), "Bước 5: event ở trạng thái New") },
+                )
+            }
+        }
+        assertTrue(events.waitUntil(OPEN_LIMIT) { linked.all(events::hasEventId) }, "Bước 5: cả hai event hiện trên AI Events")
+        val ids = fresh.map { it.id }.toSet()
+        assertEquals(ids, recent(camera, 6).filter { it.status == Status.UNDETERMINED && it.id in ids }.map { it.id }.toSet(),
+            "Bước 6: API trả hai lượt không xác định")
         navBar.clickMenu(PpePage.TITLE)
         stop(camera, 7)
         finishWithBlockers()
@@ -142,7 +194,7 @@ class PpeScoringTest : PpeConfigSupport() {
     private fun linkedEvents(camera: Camera, entries: List<Entry>, step: Int): Set<String> {
         val ids = entries.map { it.id }.toSet()
         fun linked() = recent(camera, step).filter { it.id in ids }.mapNotNull { it.event }
-        if (!ppe.waitUntil(OPEN_LIMIT) { linked().size == ids.size }) blocked(step, "lượt Non-compliant chưa có mã event trong API nhật ký")
+        if (!ppe.waitUntil(OPEN_LIMIT) { linked().size == ids.size }) blocked(step, "lượt Violation chưa có mã event trong API nhật ký")
         return linked().toSet().also { assertEquals(ids.size, it.size, "Bước $step: mỗi lượt có event riêng") }
     }
 

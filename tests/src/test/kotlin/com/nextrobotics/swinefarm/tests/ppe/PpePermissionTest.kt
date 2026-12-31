@@ -27,6 +27,7 @@ class PpePermissionTest : PpeConfigSupport() {
         val setsBefore = savedSets(camera, 1)
         val libraryBefore = library(1)
         open(Role.OPERATOR)
+        assertEquals(3, ppe.numbers().size, "Bước 1: 3 box")
         assertEquals(Tab.entries.map { it.en }, ppe.tabs().map { it.text }, "Bước 1: 2 tab")
         select(camera, 2)
 
@@ -41,16 +42,11 @@ class PpePermissionTest : PpeConfigSupport() {
         closeZone(4)
 
         openColours(camera, 5)
-        val colour = colours.colours().first().name
-        listOf(UniformColoursPage.ADD_COLOUR, UniformColoursPage.SAVE).forEach { name ->
+        val rows = colours.sets()
+        listOf(UniformColoursPage.ADD_COLOUR, UniformColoursPage.ADD_SET, UniformColoursPage.SAVE).forEach { name ->
             assertLocked(colours.state(name), name, 5)
             assertNoWrite(5, name) { colours.press(name) }
         }
-        assertLocked(colours.colourTrash(colour), "thùng rác của màu", 5)
-        assertNoWrite(5, "thùng rác của màu") { colours.trashColour(colour) }
-        val rows = colours.sets()
-        assertLocked(colours.setTrash(0), "thùng rác của bộ", 5)
-        assertNoWrite(5, "thùng rác của bộ") { colours.trashSet(0) }
         assertEquals(rows, colours.sets(), "Bước 5: bảng bộ đồng phục không đổi")
         closeColours(5)
         assertEquals(libraryBefore, library(5), "Bước 5: thư viện màu không đổi")

@@ -35,12 +35,12 @@ class PpeLogPage(tab: Page? = null) : CompactLogPage(tab) {
     /** Kiểu chữ của dòng [text] trong hộp bằng chứng. */
     fun evidenceLineStyle(text: String): CellStyle? = cellStyle(viewer().getByText(exactly(text)).first())
 
-    /** Icon tải và X nằm bên phải tiêu đề, cùng hàng đầu hộp. */
+    /** Chỉ có X nằm bên phải tiêu đề, cùng hàng đầu hộp. */
     fun evidenceControlsOnRight(): Boolean {
         val title = shownBox(viewer().getByRole(AriaRole.HEADING).first()) ?: return false
-        return listOf("lucide-download", "lucide-x").all { icon ->
-            shownBox(viewer().locator("svg.$icon").first())?.let { it.x >= title.x + title.width && it.y <= title.y + 2 * title.height } == true
-        }
+        val x = shownBox(viewer().locator("svg.lucide-x").first()) ?: return false
+        return evidenceDownload() == null && viewer().locator("svg.lucide-download:visible, a[download]:visible").count() == 0 &&
+            x.x >= title.x + title.width && x.y <= title.y + 2 * title.height
     }
 
     companion object {

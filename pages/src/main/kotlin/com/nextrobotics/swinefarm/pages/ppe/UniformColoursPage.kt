@@ -58,26 +58,15 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
 
     fun colourLooks(): List<ColourLook> = colourRows().map { row ->
         ColourLook(
-            row.locator("[style*='background']:visible").first().isVisible, isSingle(row),
+            row.locator("[style*='background']:visible").first().isVisible, row.locator(DELETE_ACTION).first().isVisible,
             cellStyle(row.getByText(RANGE.toPattern()).first()),
         )
     }
 
-    /** Bấm thùng rác của màu [name]; false và không bấm khi không xác định được đúng một nút, vì thư viện dùng chung. */
-    fun trashColour(name: String): Boolean = trashOf(name)?.let(::press) != null
-
-    fun colourTrash(name: String): ControlState? = trashOf(name)?.let(::stateOf)
-
-    private fun trashOf(name: String): Locator? =
-        colourRow().filter(Locator.FilterOptions().setHas(page.getByText(exactly(name)))).all().singleOrNull(::isSingle)?.locator(TRASH)
-
-    /** Hàng có đúng 1 màu và 1 thùng rác. Màu thiếu nút thì khối nhỏ nhất có nút là cả danh sách, chứa nút của màu khác. */
-    private fun isSingle(row: Locator): Boolean = row.getByText(RANGE.toPattern()).count() == 1 && row.locator(TRASH).count() == 1
-
-    private fun colourRows(): List<Locator> = colourRow().all()
-
-    /** Khối nhỏ nhất chứa cả khoảng màu và icon thùng rác. */
-    private fun colourRow(): Locator = column(LIBRARY).getByText(RANGE.toPattern()).filter(visible()).locator("xpath=ancestor::*[.//button][1]")
+    private fun colourRows(): List<Locator> =
+        column(LIBRARY).getByText(RANGE.toPattern()).filter(visible()).locator(
+            "xpath=ancestor::*[.//*[@style and contains(@style,'background')]][1]",
+        ).all()
 
     // ── Thêm màu ──────────────────────────────────────────────────────────────
 
@@ -98,14 +87,6 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
     private fun form(): Locator = column(LIBRARY).locator("[class*='border-dashed']:visible")
         .filter(Locator.FilterOptions().setHas(page.getByText(exactly(ADD_COLOUR)))).last()
 
-    /** Hộp xác nhận nằm trên hộp này đang hiện dòng [text]. */
-    fun asks(text: String): Boolean = confirmation(text).isVisible
-
-    fun answer(text: String, button: String) = confirmation(text).button(exactly(button)).click()
-
-    private fun confirmation(text: String): Locator = page.locator(OVERLAY)
-        .filter(Locator.FilterOptions().setHas(page.getByText(exactly(text)))).last()
-
     // ── Bộ đồng phục ──────────────────────────────────────────────────────────
 
     /** Tên cột theo chữ hoa vì CSS có thể đổi hoa thường (PB-072). */
@@ -115,7 +96,7 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
     fun sets(): List<SetRow> = setRows().all().map { row ->
         SetRow(
             row.locator(TEXT_INPUT).first().inputValue(), row.locator("select").all().map(::shownValue),
-            row.locator(TRASH).first().isVisible,
+            row.locator(DELETE_ACTION).first().isVisible,
         )
     }
 
@@ -128,9 +109,9 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
 
     fun optionsInLastSet(column: Int): List<String> = optionTexts(setRows().last().locator("select").nth(column))
 
-    fun trashSet(index: Int) = press(setRows().nth(index).locator(TRASH))
-
-    fun setTrash(index: Int): ControlState? = stateOf(setRows().nth(index).locator(TRASH))
+    fun chooseInSet(index: Int, column: Int, colour: String) {
+        setRows().nth(index).locator("select").nth(column).selectOption(SelectOption().setLabel(colour))
+    }
 
     private fun setRows(): Locator = column(SETS).locator("tr:visible, [role=row]:visible").filter(having("select"))
 
@@ -164,7 +145,7 @@ class UniformColoursPage(tab: Page? = null) : PanelPage(tab) {
         val METHODS = listOf("From a gamut", "From a code", "From a photo")
         val HEADERS = listOf("SET", "SHIRT", "TROUSERS", "BOOTS")
         private val RANGE = Regex("""^\s*(\d{1,3}–\d{1,3}°|$NO_HUE)\s*$""")
-        private const val TRASH = "button:has(svg[class*='lucide-trash'])"
+        private const val DELETE_ACTION = "button:has(svg[class*='lucide-trash']), button[aria-label*='delete' i], button[title*='delete' i], button:text-is('Delete'), button:text-is('Remove')"
         private const val TEXT_INPUT = "input:not([type]), input[type=text]"
         private const val OVERLAY = "[role=dialog]:visible, [role=alertdialog]:visible, div.fixed.inset-0:visible"
     }

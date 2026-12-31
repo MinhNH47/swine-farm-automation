@@ -98,6 +98,14 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
             bounds?.let { effectiveBackground(badge) }, bounds?.let { colorOf(badge, FOREGROUND) }, redBorder)
     }
 
+    /** Đọc nhãn và viền của cùng một ô trong cùng lần cập nhật DOM. */
+    fun alertMatches(name: String, zone: String?, active: Boolean): Boolean {
+        val snapshot = wallTile(name, zone).evaluateAll(ALERT_SNAPSHOT) as? Map<*, *> ?: return false
+        val hasLabel = snapshot["label"] == true
+        val red = (snapshot["edges"] as List<*>).any { CssColor.toRgba(it).isRed }
+        return hasLabel == active && red == active
+    }
+
     fun tileVisible(name: String, zone: String?): Boolean = wallTile(name, zone).isVisible
     fun tileBadge(name: String, zone: String?): String? = stateBadge(wallTile(name, zone)).textIfVisible()
     fun tileBadgeDotVisible(name: String, zone: String?): Boolean = badgeDot(stateBadge(wallTile(name, zone))).isVisible
@@ -338,6 +346,16 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
             const ring = css.getPropertyValue('--tw-ring-shadow').trim();
             if (css.boxShadow !== 'none' && ring && ring !== '0 0 #0000') result.push('--tw-ring-color');
             return result;
+        }"""
+        private const val ALERT_SNAPSHOT = """tiles => {
+            if (tiles.length !== 1 || !tiles[0].getClientRects().length) return null;
+            ${CssColor.TO_RGBA_FN}
+            const tile = tiles[0], css = getComputedStyle(tile);
+            const label = [...tile.querySelectorAll(':scope > .aspect-video *')].some(el =>
+                el.textContent.trim() === 'Alert' && el.getClientRects().length > 0 &&
+                getComputedStyle(el).visibility === 'visible');
+            const edges = ($ALERT_EDGES)(tile).map(prop => toRgba(css.getPropertyValue(prop)));
+            return {label, edges};
         }"""
         const val PATH = "/camera-wall"
         const val TITLE_EN = "Camera Wall"

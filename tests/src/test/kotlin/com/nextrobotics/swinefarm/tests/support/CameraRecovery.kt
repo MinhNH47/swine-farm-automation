@@ -107,18 +107,32 @@ internal class CameraOutage private constructor(val lose: CameraAct, val restore
  */
 internal class CameraRecovery(
     private val view: BasePage, private val checkpoints: InstallationCheckpoints, private val details: List<String>, private val log: Logger,
-    private val pollMs: Long = 2_000, private val confirmLimit: Duration = Duration.ofMinutes(10), private val outage: CameraOutage = CameraOutage.cable(),
+    private val pollMs: Long = 500, private val confirmLimit: Duration = Duration.ofMinutes(10), private val outage: CameraOutage = CameraOutage.cable(),
 ) {
     /**
      * [apiMatches], [uiMatches] nhận true khi chờ Online, false khi chờ Offline. Đã yêu cầu ngắt thì luôn yêu cầu trả lại, kể cả khi chưa có xác nhận ngắt.
      * [onChange] kiểm phần còn lại của ca ở mỗi lần API đổi trạng thái: chạy sau khi đo xong giao diện nên không làm sai mốc đó,
      * và vẫn chạy khi giao diện chưa đạt. API không đổi trạng thái thì không gọi.
      */
-    fun verify(apiMatches: (Boolean) -> Boolean, uiMatches: (Boolean) -> Boolean, onChange: (Boolean) -> Unit = {}) {
+    fun verify(
+        apiMatches: (Boolean) -> Boolean,
+        uiMatches: (Boolean) -> Boolean,
+        observePicture: () -> Unit = {},
+        verifyPicture: (Instant) -> Unit = {},
+        onChange: (Boolean) -> Unit = {},
+    ) {
         val document = view.documentIdentity()
         fun follow(act: CameraAct, online: Boolean) = runCatching {
-            follow(act, stateName(online), { apiMatches(online) }, {
-                assertTrue(view.waitUntil(act.pageLimit.toMillis()) { uiMatches(online) },
+            follow(act, stateName(online), { apiMatches(online) }, if (online) observePicture else ({}),
+                if (online) verifyPicture else ({}), {
+                val observedAt = System.nanoTime()
+                val updated = view.waitUntil(act.pageLimit.toMillis()) {
+                    if (online) observePicture()
+                    uiMatches(online)
+                }
+                log.info("Bước {}: giao diện theo API sau {} ms, đạt {}", act.pageStep,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - observedAt), updated)
+                assertTrue(updated,
                     "Bước ${act.pageStep}: giao diện chưa chuyển ${stateName(online)} trong ${act.pageLimit.seconds} giây từ khi API đổi")
                 assertEquals(document, view.documentIdentity(), "Bước ${act.pageStep}: trang không tải lại")
             }, { onChange(online) })
@@ -128,8 +142,12 @@ internal class CameraRecovery(
 
     private fun stateName(online: Boolean) = if (online) "Online" else "Offline"
 
-    private fun follow(act: CameraAct, state: String, matches: () -> Boolean, vararg checks: () -> Unit) {
-        val request = checkpoints.request(act.label, details + act.instructions)
+    private fun follow(
+        act: CameraAct, state: String, matches: () -> Boolean, observePicture: () -> Unit, verifyPicture: (Instant) -> Unit,
+        vararg checks: () -> Unit,
+    ) {
+        val request = checkpoints.request(act.label, details + act.instructions +
+            "Đồng bộ đồng hồ thao tác với máy chạy test theo mốc giờ UTC ở dòng đầu tệp ready trước khi thực hiện.")
         log.info("Bước {}: chờ xác nhận thao tác {}", act.step, request.label)
         val giveUp = System.nanoTime() + confirmLimit.toNanos()
         val watch = ApiWatch(matches)
@@ -138,27 +156,39 @@ internal class CameraRecovery(
             confirmed = confirmed ?: checkpoints.confirmation(request)
             return confirmed != null
         }
-        view.waitUntil(confirmLimit.toMillis()) { watch.observe() || hasConfirmation() }
+        view.waitUntil(confirmLimit.toMillis()) {
+            observePicture()
+            watch.observe() || hasConfirmation()
+        }
         var pageProblems = emptyList<Throwable>()
         fun checkPageOnce() {
             // Đo thời gian của giao diện ngay khi API đổi, dù xác nhận tới sau.
             if (watch.changedAt != null) pageProblems = checks.mapNotNull { runCatching(it).exceptionOrNull() }
         }
         checkPageOnce()
-        if (!hasConfirmation()) view.waitUntil(millisUntil(giveUp)) { hasConfirmation() }
+        if (!hasConfirmation()) view.waitUntil(millisUntil(giveUp)) {
+            observePicture()
+            hasConfirmation()
+        }
         val since = confirmed
         if (since != null && watch.changedAt == null) {
-            watchUntil(since + act.limit, watch)
+            watchUntil(since + act.limit, watch, observePicture)
             checkPageOnce()
         }
-        throwFailureFirst(listOfNotNull(runCatching { checkTime(act, state, since, watch) }.exceptionOrNull()) + pageProblems)
+        val timing = runCatching { checkTime(act, state, since, watch) }.exceptionOrNull()
+        val picture = if (since == null) null else runCatching { verifyPicture(since) }.exceptionOrNull()
+        throwFailureFirst(listOfNotNull(timing, picture) + pageProblems)
     }
 
-    private fun watchUntil(deadline: Instant, watch: ApiWatch) {
+    private fun watchUntil(deadline: Instant, watch: ApiWatch, observePicture: () -> Unit) {
+        fun observe(): Boolean {
+            observePicture()
+            return watch.observe()
+        }
         val budget = Duration.between(Instant.now(), deadline).toMillis()
-        if (budget > 0 && !view.waitUntil(budget) { watch.observe() }) watch.read(deadline)
+        if (budget > 0 && !view.waitUntil(budget, ::observe)) watch.read(deadline)
         // Lần đọc lúc hết hạn gặp lỗi, hoặc xác nhận tới sau hạn: đọc thêm vài nhịp để biết API đang trả gì.
-        view.waitUntil(pollMs * EXTRA_READS) { watch.observe() || watch.isOldAt(deadline) }
+        view.waitUntil(pollMs * EXTRA_READS) { observe() || watch.isOldAt(deadline) }
     }
 
     /** Thời gian thực tế ghi vào log để điền Actual result. */

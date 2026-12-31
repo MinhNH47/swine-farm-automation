@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 
-class PpeSetupTest : PpeSupport() {
+class PpeSetupTest : PpeLiveSupport() {
 
     @Test
     @Tag("TCPPE_001") @Tag("HappyCase")
@@ -90,22 +90,27 @@ class PpeSetupTest : PpeSupport() {
 
     @Test
     @Tag("TCPPE_002") @Tag("AccuracyAcceptanceCase")
-    @DisplayName("TCPPE_002 Ba box khớp nhật ký trong ngày Việt Nam và số camera PPE Online, không phụ thuộc pipeline")
+    @DisplayName("TCPPE_002 Ba box khớp nhật ký trong ngày và số camera đang chạy PPE; bật rồi tắt cập nhật số camera")
     fun TCPPE_002() {
-        val camera = stoppedCamera()
+        val camera = dedicatedCamera()
         open()
         val before = numbers(1)
         val day = today
         assertEquals(before, summary(2), "Bước 2: summary khớp 3 box")
         val counts = PpeSpec.counts(entries(3), day)
-        val online = onlineCameras(4)
-        if (numbers(5) != before || today != day) blocked(5, "có lượt mới hoặc qua ngày trong lúc đối chiếu, cần chạy lại khi nguồn lượt đứng yên")
+        val inventory = cameras(4)
+        val running = inventory.map { pipeline(it.identity ?: blocked(4, "camera PPE thiếu ID"), 4) }
+            .count { it == PipelineState.RUNNING }
+        if (numbers(5) != before || today != day) blocked(5, "dữ liệu đổi lúc đối chiếu, cần chạy lại khi nguồn lượt đứng yên")
         assertAll(
-            { assertEquals(counts, before.take(2), "Bước 5: tổng lượt và lượt Non-compliant hôm nay") },
-            { assertEquals(online.size, before.last(), "Bước 5: số camera PPE Online") },
+            { assertEquals(counts, before.take(2), "Bước 5: tổng lượt hôm nay và lượt Violation") },
+            { assertEquals(running, before.last(), "Bước 5: Active Cameras chỉ đếm pipeline đang chạy") },
         )
-        assertTrue(online.any { it.identity == camera.code }, "Bước 6: ${camera.code} được đếm trong Active Cameras")
-        assertEquals(PipelineState.STOPPED, pipeline(camera.code, 6), "Bước 6: pipeline của ${camera.code} vẫn tắt")
+        select(camera, 6)
+        start(camera, 6)
+        assertTrue(ppe.waitUntil(LIVE_LIMIT) { ppe.numbers().lastOrNull() == running + 1 }, "Bước 6: Active Cameras tăng một")
+        stop(camera, 7)
+        assertTrue(ppe.waitUntil(LIVE_LIMIT) { ppe.numbers().lastOrNull() == running }, "Bước 7: Active Cameras về số ban đầu")
     }
 
     /** Dùng hết một event New mỗi lần chạy: web không có cách đưa event về New nên trạng thái False Positive được giữ lại. */

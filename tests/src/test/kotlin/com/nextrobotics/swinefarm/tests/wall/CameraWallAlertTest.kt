@@ -34,13 +34,12 @@ import org.junit.jupiter.api.parallel.ExecutionMode
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 @Tag("TCWALL")
 @Execution(ExecutionMode.SAME_THREAD)
 class CameraWallAlertTest : WallAlertSupport() {
     private lateinit var checkpoints: InstallationCheckpoints
-    private val published = mutableMapOf<String, Instant>()
+    private val published = mutableSetOf<String>()
 
     private data class Seed(val target: Target, val type: String, val severity: String, val marker: String, val oldIds: Set<String>)
     private data class AlertBaseline(val alerts: Int, val document: Double)
@@ -54,57 +53,47 @@ class CameraWallAlertTest : WallAlertSupport() {
         val ppe = target(inventory, PPE_CAMERA, PPE, 1)
         val initial = baseline(ppe)
         val oldEvents = eventWindow(ppe, 1, PPE_EVENT)
-        var entered: Instant? = null
-        var exited: Instant? = null
         var captured: Evidence? = null
-        var needsExit = false
-        AutoCloseable {
-            AutoCloseable {
-                val known = captured
-                val enterTime = entered
-                val exitTime = exited
-                if (known != null) resolveOwned(ppe, known, PPE_EVENT, HIGH)
-                else if (enterTime != null && exitTime != null) cleanPhysicalHigh(ppe, oldEvents.ids, enterTime, exitTime)
-                else log.warn("Cần xác minh thủ công event PPE của lượt vì thiếu mốc thao tác ROI")
-            }.use {
-                if (needsExit) exited = checkpoint(6, "ppe-missing-boots-recovery-exit", ppe, "Rời ROI để trả lại fixture QA.")
-            }
-        }.use {
-            needsExit = true
-            val enteredAt = checkpoint(2, "ppe-missing-boots-entered", ppe, "Thiếu ủng. Vào ROI và đứng yên đến tín hiệu rời vùng.")
-            entered = enteredAt
-            awaitAlert(initial, ppe, 3, true, enteredAt)
-            val style = wall.alertStyle(ppe.name, ppe.zone)
-            assertTrue(style.triangle && sameRow(style.label, style.state), "Bước 3: Alert có tam giác cạnh LIVE")
-            assertColor(ALERT_RED, style.background, "Bước 4: nền nhãn Alert")
-            assertColor(WHITE, style.text, "Bước 4: chữ Alert")
-            assertTrue(style.redBorder, "Bước 4: viền ô đỏ")
-            wall.selectMode(Mode.LIST)
-            val row = wall.tableRows().singleOrNull { it.cameraId == ppe.id }
-            assertNotNull(row, "Bước 5: dòng camera PPE")
-            assertTrue(row.alertText == ACTIVE && row.alertIcon, "Bước 5: Active có icon tam giác")
-
-            exited = checkpoint(6, "ppe-missing-boots-exited", ppe, "Rời ROI.") {
-                val rowDuringExit = wall.tableRows().singleOrNull { it.cameraId == ppe.id }
-                assertTrue(rowDuringExit?.alertText == ACTIVE && alerts() == initial.alerts + 1,
-                    "Bước 6: Alert giữ tới khi xử lý event")
-            }
-            needsExit = false
-            wall.selectMode(Mode.GRID)
-            keepState(7) { state(initial, ppe, true) }
-            val added = eventWindow(ppe, 8, PPE_EVENT)
-            assertEquals(oldEvents.total + 1, added.total, "Bước 8: đúng một event PPE mới trước khi thao tác")
-            val freshHigh = fresh(added, oldEvents.ids, enteredAt, HIGH)
-                .singleOrNull { timeWithin(it, enteredAt, UPDATE_MS) }
-            assertNotNull(freshHigh, "Bước 8: đúng một event High của lượt vi phạm")
-            captured = freshHigh
-            assertEquals(NEW, EventResponseSpec.status(freshHigh.event), "Bước 8: event của lượt đang New")
-            val resolved = changeThroughUi(ppe, freshHigh, PPE_EVENT, HIGH, EventsPage.RESOLVED, 8)
-            awaitAlert(initial, ppe, 9, false, resolved)
-            awaitStatus(ppe, freshHigh, PPE_EVENT, HIGH, EventsPage.RESOLVED, 8)
-            assertEquals(oldEvents.total + 1, eventWindow(ppe, 10, PPE_EVENT).total,
-                "Bước 10: tổng PPE tăng đúng 1 sau Resolve")
+        var needsExit = true
+        onTeardown("event PPE High của lượt") {
+            val known = captured
+            if (known != null) resolveOwned(ppe, known, PPE_EVENT, HIGH)
+            else cleanPhysicalHigh(ppe, oldEvents.ids)
         }
+        onTeardown("người thử rời vùng PPE") {
+            if (needsExit) checkpoint(6, "ppe-missing-boots-recovery-exit", ppe, "Rời ROI để trả lại fixture QA.")
+        }
+        val enteredAt = checkpoint(2, "ppe-missing-boots-entered", ppe, "Thiếu ủng. Vào ROI và đứng yên đến tín hiệu rời vùng.")
+        awaitAlert(initial, ppe, 3, true, enteredAt)
+        val style = wall.alertStyle(ppe.name, ppe.zone)
+        assertTrue(style.triangle && sameRow(style.label, style.state), "Bước 3: Alert có tam giác cạnh LIVE")
+        assertColor(ALERT_RED, style.background, "Bước 4: nền nhãn Alert")
+        assertColor(WHITE, style.text, "Bước 4: chữ Alert")
+        assertTrue(style.redBorder, "Bước 4: viền ô đỏ")
+        wall.selectMode(Mode.LIST)
+        val row = wall.tableRows().singleOrNull { it.cameraId == ppe.id }
+        assertNotNull(row, "Bước 5: dòng camera PPE")
+        assertTrue(row.alertText == ACTIVE && row.alertIcon, "Bước 5: Active có icon tam giác")
+
+        checkpoint(6, "ppe-missing-boots-exited", ppe, "Rời ROI.") {
+            val rowDuringExit = wall.tableRows().singleOrNull { it.cameraId == ppe.id }
+            assertTrue(rowDuringExit?.alertText == ACTIVE && alerts() == initial.alerts + 1,
+                "Bước 6: Alert giữ tới khi xử lý event")
+        }
+        needsExit = false
+        wall.selectMode(Mode.GRID)
+        keepState(7) { state(initial, ppe, true) }
+        val added = eventWindow(ppe, 8, PPE_EVENT)
+        assertEquals(oldEvents.total + 1, added.total, "Bước 8: đúng một event PPE mới trước khi thao tác")
+        val freshHigh = fresh(added, oldEvents.ids, HIGH).singleOrNull()
+        assertNotNull(freshHigh, "Bước 8: đúng một event High của lượt vi phạm")
+        captured = freshHigh
+        assertEquals(NEW, EventResponseSpec.status(freshHigh.event), "Bước 8: event của lượt đang New")
+        val resolved = changeThroughUi(ppe, freshHigh, PPE_EVENT, HIGH, EventsPage.RESOLVED, 8)
+        awaitAlert(initial, ppe, 9, false, resolved)
+        awaitStatus(ppe, freshHigh, PPE_EVENT, HIGH, EventsPage.RESOLVED, 8)
+        assertEquals(oldEvents.total + 1, eventWindow(ppe, 10, PPE_EVENT).total,
+            "Bước 10: tổng PPE tăng đúng 1 sau Resolve")
     }
 
     @Test
@@ -120,43 +109,43 @@ class CameraWallAlertTest : WallAlertSupport() {
         val initial = baseline(ppe)
         val lowBefore = ppeEvidence(ppe, lowEvidence).ids
         val observePpe = { assertTrue(state(initial, ppe, false), "Bước 2: đủ PPE không bật Alert") }
-        val inside = AutoCloseable {
-            checkpoint(2, "ppe-compliant-exited", ppe, "Rời ROI.", observePpe)
-        }.use {
-            val entered = checkpoint(2, "ppe-compliant-entered", ppe, "Mặc đủ PPE, vào ROI và đứng ít nhất 10 giây.", observePpe)
-            keepState(2) { state(initial, ppe, false) }
-            entered
+        var needsExit = true
+        onTeardown("người thử rời vùng sau lượt đủ PPE") {
+            if (needsExit) checkpoint(2, "ppe-compliant-recovery-exit", ppe, "Rời ROI.")
         }
+        checkpoint(2, "ppe-compliant-entered", ppe, "Mặc đủ PPE, vào ROI và đứng ít nhất 10 giây.", observePpe)
+        keepState(2) { state(initial, ppe, false) }
+        checkpoint(2, "ppe-compliant-exited", ppe, "Rời ROI.", observePpe)
+        needsExit = false
         assertTrue(wall.waitUntil(EVENT_EVIDENCE_MS) {
             observePpe()
-            fresh(ppeEvidence(ppe, lowEvidence), lowBefore, inside, LOW).isNotEmpty()
+            fresh(ppeEvidence(ppe, lowEvidence), lowBefore, LOW).isNotEmpty()
         }, "Bước 2: dịch vụ PPE sinh kết quả Low mới cho lượt đủ PPE")
 
         val medium = seed(ppe, PIG_COUNTING, MEDIUM, "mqtt 1", 3)
         val high = seed(ppe, PPE_EVENT, HIGH, "mqtt 2", 5)
         val critical = seed(ppe, PPE_EVENT, CRITICAL, "mqtt 3", 5)
-        AutoCloseable { cleanSeeds(listOf(medium, high, critical)) }.use {
-            publish(medium, 3)
-            keepState(4) { state(initial, ppe, false) }
-            awaitSeed(medium, 4)
+        onTeardown("event MQTT của lượt") { cleanSeeds(listOf(medium, high, critical)) }
+        publish(medium, 3)
+        keepState(4) { state(initial, ppe, false) }
+        awaitSeed(medium, 4)
 
-            val sent = publish(high, 5)
-            publish(critical, 5)
-            awaitAlert(initial, ppe, 5, true, sent)
-            val highEvent = awaitSeed(high, 5)
-            val criticalEvent = awaitSeed(critical, 5)
-            assertEquals(NEW, EventResponseSpec.status(highEvent.event), "Bước 5: High còn New")
-            assertEquals(NEW, EventResponseSpec.status(criticalEvent.event), "Bước 5: Critical còn New")
-            changeThroughUi(ppe, highEvent, high.type, high.severity, EventsPage.FALSE_POSITIVE, 6)
-            awaitStatus(ppe, highEvent, high.type, high.severity, EventsPage.FALSE_POSITIVE, 6)
-            assertTrue(state(initial, ppe, true), "Bước 6: còn Critical New nên giữ Alert")
-            assertEquals(NEW, statusOf(ppe, criticalEvent, critical.type, critical.severity, 6),
-                "Bước 6: Critical vẫn New")
-            val resolved = changeThroughUi(ppe, criticalEvent, critical.type, critical.severity, EventsPage.RESOLVED, 7)
-            awaitAlert(initial, ppe, 7, false, resolved)
-            awaitStatus(ppe, criticalEvent, critical.type, critical.severity, EventsPage.RESOLVED, 7)
-            assertNoApiAlerts(8, listOf(ppe))
-        }
+        val sent = publish(high, 5)
+        publish(critical, 5)
+        awaitAlert(initial, ppe, 5, true, sent)
+        val highEvent = awaitSeed(high, 5)
+        val criticalEvent = awaitSeed(critical, 5)
+        assertEquals(NEW, EventResponseSpec.status(highEvent.event), "Bước 5: High còn New")
+        assertEquals(NEW, EventResponseSpec.status(criticalEvent.event), "Bước 5: Critical còn New")
+        changeThroughUi(ppe, highEvent, high.type, high.severity, EventsPage.FALSE_POSITIVE, 6)
+        awaitStatus(ppe, highEvent, high.type, high.severity, EventsPage.FALSE_POSITIVE, 6)
+        assertTrue(state(initial, ppe, true), "Bước 6: còn Critical New nên giữ Alert")
+        assertEquals(NEW, statusOf(ppe, criticalEvent, critical.type, critical.severity, 6),
+            "Bước 6: Critical vẫn New")
+        val resolved = changeThroughUi(ppe, criticalEvent, critical.type, critical.severity, EventsPage.RESOLVED, 7)
+        awaitAlert(initial, ppe, 7, false, resolved)
+        awaitStatus(ppe, criticalEvent, critical.type, critical.severity, EventsPage.RESOLVED, 7)
+        assertNoApiAlerts(8, listOf(ppe))
     }
 
     @Test
@@ -194,23 +183,20 @@ class CameraWallAlertTest : WallAlertSupport() {
         val pigBefore = pigEvidence(countPath, pig, batch).ids
 
         fun faceStaysQuiet(step: Int) = assertTrue(state(initial, face, false), "Bước $step: camera giám sát không bật Alert")
-        // Tìm event từ lúc gửi yêu cầu, không từ giờ người thao tác ghi: giờ ghi muộn sẽ bỏ sót event sinh ra ngay lúc vào vùng.
-        val faceFrom = Instant.now()
-        onTeardown("event của người đeo khẩu trang") { cleanFresh(face, faceType, faceBefore, faceFrom) }
+        onTeardown("event của người đeo khẩu trang") { cleanFresh(face, faceType, faceBefore) }
         val inside = runCatching {
             checkpoint(2, "masked-person-entered", face, "Người đeo khẩu trang vào vùng hoạt động và đứng yên.") { faceStaysQuiet(2) }
             keepState(2) { state(initial, face, false) }
             assertTrue(wall.waitUntil(EVENT_EVIDENCE_MS) {
                 faceStaysQuiet(2)
-                fresh(eventWindow(face, 2, faceType), faceBefore, faceFrom, MEDIUM).isNotEmpty()
+                fresh(eventWindow(face, 2, faceType), faceBefore, MEDIUM).isNotEmpty()
             }, "Bước 2: có event Medium mới của lượt không xác định")
         }.exceptionOrNull()
         val leaving = runCatching { checkpoint(3, "masked-person-exited", face, "Người đeo khẩu trang rời vùng hoạt động.") { faceStaysQuiet(3) } }.exceptionOrNull()
         throwFailureFirst(listOfNotNull(inside, leaving))
         keepState(3) { state(initial, face, false) }
 
-        val vehicleFrom = Instant.now()
-        onTeardown("event của xe $plate") { cleanFresh(vehicle, vehicleType, vehicleBefore, vehicleFrom) { ResponseSpec.hasValue(it, plate) } }
+        onTeardown("event của xe chưa đăng ký") { cleanFresh(vehicle, vehicleType, vehicleBefore) { ResponseSpec.hasValue(it, plate) } }
         checkpoint(4, "unregistered-vehicle-entered", vehicle,
             "Dùng công cụ giả lập dịch vụ với biển $plate chưa đăng ký. Giữ xe trong vùng 20 giây, báo ngay lúc xe vào.") {
             assertTrue(state(initial, vehicle, false), "Bước 4: camera khử trùng không bật Alert khi xe vào")
@@ -221,11 +207,10 @@ class CameraWallAlertTest : WallAlertSupport() {
         }
         keepState(5) { state(initial, vehicle, false) }
         assertTrue(wall.waitUntil(EVENT_EVIDENCE_MS) {
-            fresh(eventWindow(vehicle, 5, vehicleType), vehicleBefore, vehicleFrom, MEDIUM)
+            fresh(eventWindow(vehicle, 5, vehicleType), vehicleBefore, MEDIUM)
                 .any { ResponseSpec.hasValue(it.event, plate) }
         }, "Bước 5: có event Medium từ dịch vụ khử trùng cho đúng biển thử")
 
-        val pigFrom = Instant.now()
         checkpoint(6, "pig-crossed-roi", pig, "Cho heo test đi qua vùng đếm của phiên $batch. Xác nhận khi heo đã qua vùng.") {
             assertTrue(state(initial, pig, false), "Bước 6: camera đếm không bật Alert")
         }
@@ -234,7 +219,7 @@ class CameraWallAlertTest : WallAlertSupport() {
             val observed = activePig(activePath, pig, 6)
             assertTrue(state(initial, pig, false), "Bước 6: giữ nguyên trạng thái khi đối chiếu kết quả đếm")
             observed?.cameraId == pig.id && observed.batchCode == batch && observed.aiCount > startedSession.aiCount &&
-                fresh(pigEvidence(countPath, pig, batch), pigBefore, pigFrom, LOW).isNotEmpty()
+                fresh(pigEvidence(countPath, pig, batch), pigBefore, LOW).isNotEmpty()
         }, "Bước 6: phiên đếm ghi nhận heo và dịch vụ trả kết quả Low mới đúng camera/mã lô")
 
         publish(medium, 7)
@@ -336,25 +321,20 @@ class CameraWallAlertTest : WallAlertSupport() {
             EventWindow(evidencePage.total, evidence(evidencePage.items, target, PPE_EVENT, 2))
         }
 
-    /** Event mới từ lúc [action]; [severity] null là mọi mức. */
-    private fun fresh(window: EventWindow, old: Set<String>, action: Instant, severity: String? = null): List<Evidence> =
-        window.records.filter {
-            it.id !in old && (severity == null || EventResponseSpec.severity(it.event) == severity) &&
-                EventResponseSpec.time(it.event)?.isBefore(action.truncatedTo(ChronoUnit.SECONDS)) == false
-        }
+    /** Event mới theo ID trên camera fixture riêng; đồng hồ nguồn có thể lệch đồng hồ chạy test. */
+    private fun fresh(window: EventWindow, old: Set<String>, severity: String? = null): List<Evidence> =
+        window.records.filter { it.id !in old && (severity == null || EventResponseSpec.severity(it.event) == severity) }
 
-    private fun timeWithin(owned: Evidence, action: Instant, timeoutMs: Long): Boolean =
-        EventResponseSpec.time(owned.event)?.isAfter(action.plusMillis(timeoutMs)) == false
-
-    private fun cleanPhysicalHigh(target: Target, old: Set<String>, enterTime: Instant, exitTime: Instant) {
-        val until = exitTime.plusMillis(EVENT_EVIDENCE_MS)
-        val remaining = until.toEpochMilli() - Instant.now().toEpochMilli()
-        if (remaining > 0) wall.waitUntil(remaining) { false }
-        val owned = fresh(eventWindow(target, 10, PPE_EVENT), old, enterTime, HIGH).filter {
-            EventResponseSpec.time(it.event)?.isAfter(until) == false
+    private fun cleanPhysicalHigh(target: Target, old: Set<String>) {
+        var owned = emptyList<Evidence>()
+        wall.waitUntil(EVENT_EVIDENCE_MS) {
+            owned = fresh(eventWindow(target, 10, PPE_EVENT), old, HIGH)
+            owned.isNotEmpty()
         }
-        assertTrue(owned.size <= 1, "Bước 10: cần xác minh thủ công vì có nhiều event High mới trong cửa sổ thao tác")
-        owned.singleOrNull()?.let { resolveOwned(target, it, PPE_EVENT, HIGH) }
+        assertTrue(owned.size <= 1, "Bước 10: cần xác minh thủ công vì có nhiều event High mới")
+        val event = owned.singleOrNull()
+        if (event != null) resolveOwned(target, event, PPE_EVENT, HIGH)
+        else log.warn("Chưa thấy event PPE High của lượt; cần kiểm tra trên AI Events")
     }
 
     private fun seed(target: Target, type: String, severity: String, label: String, step: Int): Seed {
@@ -374,18 +354,17 @@ class CameraWallAlertTest : WallAlertSupport() {
 
     private fun publish(seed: Seed, step: Int): Instant {
         val start = Instant.now()
-        published[seed.marker] = start
+        published += seed.marker
         assertTrue(publishEvent(EventPayload(seed.type, seed.severity, seed.target.id, seed.target.zone, seed.marker,
             TestDataFactory.nowVnIso())), "Bước $step: broker xác nhận gửi fixture của lượt")
         return start
     }
 
     private fun findSeed(seed: Seed, step: Int): Evidence? {
-        val sentAt = published[seed.marker]?.truncatedTo(ChronoUnit.SECONDS) ?: return null
+        if (seed.marker !in published) return null
         return eventWindow(seed.target, step, seed.type).records.singleOrNull {
             it.id !in seed.oldIds && EventResponseSpec.title(it.event) == seed.marker && EventResponseSpec.severity(it.event) == seed.severity &&
-                EventResponseSpec.zone(it.event) == seed.target.zone &&
-                EventResponseSpec.time(it.event)?.isBefore(sentAt) == false
+                EventResponseSpec.zone(it.event) == seed.target.zone
         }
     }
 
@@ -399,29 +378,28 @@ class CameraWallAlertTest : WallAlertSupport() {
     }
 
     private fun cleanSeeds(seeds: List<Seed>) {
-        if (seeds.isEmpty()) return
-        AutoCloseable { cleanSeeds(seeds.drop(1)) }.use {
-            val seed = seeds.first()
-            if (seed.marker !in published) return@use
-            var owned: Evidence? = null
-            wall.waitUntil(EVENT_EVIDENCE_MS) {
-                owned = findSeed(seed, 10)
-                owned != null
+        assertAll(seeds.filter { it.marker in published }.map { seed ->
+            {
+                var owned: Evidence? = null
+                wall.waitUntil(EVENT_EVIDENCE_MS) {
+                    owned = findSeed(seed, 10)
+                    owned != null
+                }
+                val found = owned
+                if (found != null) resolveOwned(seed.target, found, seed.type, seed.severity)
+                else log.warn("Chưa tìm được đúng một event MQTT sau khi đợi ingest; cần kiểm tra trên AI Events")
             }
-            val found = owned
-            if (found != null) resolveOwned(seed.target, found, seed.type, seed.severity)
-            else log.warn("Cần xác minh thủ công fixture MQTT vì chưa tìm được đúng một event sau khi đợi ingest")
-        }
+        })
     }
 
     /**
-     * Xử lý event do dịch vụ sinh ra cho lượt của ca từ lúc [since], kể cả event sai mức. [own] nhận đúng lượt khi camera có nguồn event khác.
+     * Xử lý event do dịch vụ sinh ra cho lượt của ca theo ID, kể cả event sai mức. [own] nhận đúng lượt khi camera có nguồn event khác.
      * Event có thể vào API sau lúc ca dừng nên chờ thêm.
      */
-    private fun cleanFresh(target: Target, type: String, old: Set<String>, since: Instant, own: (JsonObject) -> Boolean = { true }) {
+    private fun cleanFresh(target: Target, type: String, old: Set<String>, own: (JsonObject) -> Boolean = { true }) {
         var owned = emptyList<Evidence>()
         wall.waitUntil(EVENT_EVIDENCE_MS) {
-            owned = fresh(eventWindow(target, 10, type), old, since).filter { own(it.event) }
+            owned = fresh(eventWindow(target, 10, type), old).filter { own(it.event) }
             owned.isNotEmpty()
         }
         if (owned.isEmpty()) log.warn("Chưa thấy event của lượt trên camera {}, cần kiểm lại trên AI Events nếu lượt đã chạy", target.id)

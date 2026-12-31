@@ -16,6 +16,13 @@ class PpeApiClient(token: String) : ConfiguredApiClient(token) {
 
     fun rules(cameraId: String): ApiResult = get("/api/ppe/cameras/${pathSegment(cameraId)}/rules")
 
+    /** Gửi yêu cầu kiểm từ chối DELETE trong phạm vi API PPE, chỉ trên fixture test được cấp. */
+    fun deleteFixture(template: String, values: Map<String, String>): ApiResult {
+        val path = ApiCall("DELETE", template, null).with(values.mapValues { pathSegment(it.value) }).path
+        require(path.startsWith("/api/ppe/") && path.none { it in "{}" } && path.split('/').none { it == ".." || it == "." })
+        return delete(path)
+    }
+
     /** Tối đa 5 lượt mới nhất của một camera. */
     fun recent(cameraId: String): ApiResult = get(LOG, mapOf("cameraId" to cameraId, "limit" to RECENT_SIZE))
 

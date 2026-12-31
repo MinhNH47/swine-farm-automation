@@ -1,20 +1,13 @@
 package com.nextrobotics.swinefarm.tests.ppe
 
-import com.nextrobotics.swinefarm.api.client.EventApiClient
-import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
-import com.nextrobotics.swinefarm.api.spec.PpeSpec.Entry
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.common.CompactLogPage
-import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage.Companion.CAMERA
 import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage.Companion.MISSING
 import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage.Companion.STATUS
 import com.nextrobotics.swinefarm.pages.ppe.PpeLogPage.Companion.TIME
-import com.nextrobotics.swinefarm.pages.ppe.PpePage.Tab
-import com.nextrobotics.swinefarm.tests.support.TableFile
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -28,7 +21,7 @@ class PpeLogTest : PpeSupport() {
 
     @Test
     @Tag("TCPPE_017") @Tag("HappyCase")
-    @DisplayName("TCPPE_017 Bố cục Access Log EN: đầu bảng, 4 bộ lọc, 5 cột, không có cột và ô tìm kiếm cũ, mới nhất ở trên, khớp API")
+    @DisplayName("TCPPE_017 Bố cục Access Log EN: đầu bảng, 5 cột, không có Export, mới nhất ở trên, khớp API")
     fun TCPPE_017() {
         open()
         val before = numbers(1)
@@ -40,8 +33,7 @@ class PpeLogTest : PpeSupport() {
             { assertColor("#FF6900", accessLog.shield(), "Bước 2: icon khiên") },
             { assertNotNull(accessLog.badge(), "Bước 2: có ô số tổng dòng") },
             { assertPaint(listOf("#F3F4F6", "#4A5565"), accessLog.badgePaint(), "Bước 2: ô tổng") },
-            { assertPaint(listOf(WHITE, "#101828"), export?.paint, "Bước 2: Export") },
-            { assertTrue(accessLog.outlined() && accessLog.exportHasDownloadIcon() && accessLog.exportOnRight(), "Bước 2: Export dạng viền, icon tải, bên phải") },
+            { assertEquals(null, export, "Bước 2: không có Export") },
         )
         val headers = accessLog.headers()
         assertEquals(emptyList<String>(), headers.filter { header -> OLD_COLUMNS.any { it in header } }, "Bước 3: cột cũ còn hiện")
@@ -52,24 +44,25 @@ class PpeLogTest : PpeSupport() {
             assertColor(GRAY_TEXT, it.color, "Bước 3: chữ tiêu đề cột")
             assertColor("#F9FAFB", it.background, "Bước 3: nền tiêu đề cột")
         }
-        assertEquals(4, accessLog.filterCount(), "Bước 4: số bộ lọc")
-        assertFalse(accessLog.hasSearch(), "Bước 4: không có ô tìm kiếm")
-        assertDevText("SF_TCPPE_EN_LOG_FILTERS", accessLog.filterTexts(), 4, "4 bộ lọc trạng thái, ngày, camera, khu vực")
-
         val badge = accessLog.badge()
         val rows = accessLog.rows()
         accessLog.clickHeader(TIME)
         val reordered = accessLog.waitUntil(LIVE_LIMIT) { accessLog.rows() != rows }
-        val all = entries(6)
-        if (accessLog.badge() != badge || (all.size != badge && numbers(6) != before)) {
-            blocked(5, "có lượt mới trong lúc đối chiếu, cần chạy lại khi nguồn lượt đứng yên")
+        val all = entries(5)
+        if (accessLog.badge() != badge || (all.size != badge && numbers(5) != before)) {
+            blocked(4, "có lượt mới trong lúc đối chiếu, cần chạy lại khi nguồn lượt đứng yên")
         }
         assertAll(
-            { assertFalse(reordered, "Bước 5: bấm TIME không đổi thứ tự") },
-            { assertTrue(all.zipWithNext().all { (a, b) -> a.at >= b.at }, "Bước 6: API trả mới nhất trước") },
-            { assertEquals(all.size, badge, "Bước 6: số lượt của API bằng ô tổng") },
+            { assertFalse(reordered, "Bước 4: bấm TIME không đổi thứ tự") },
+            { assertTrue(all.zipWithNext().all { (a, b) -> a.at >= b.at }, "Bước 5: API trả mới nhất trước") },
+            { assertEquals(all.size, badge, "Bước 5: số lượt của API bằng ô tổng") },
         )
-        assertTrue(rows.size <= all.size && rows.zip(all).all { (row, entry) -> isRowOf(row, entry) && row.text(STATUS) == statusText(entry.status, 6) }, "Bước 5, 6: từng dòng đúng thứ tự của API")
+        val listed = rows.toMutableList()
+        while (accessLog.nextPageEnabled()) {
+            assertTrue(accessLog.openNextPage() && listed.size < all.size, "Bước 5: mở trang kế tiếp")
+            listed.addAll(accessLog.rows().also { assertTrue(it.isNotEmpty(), "Bước 5: có dòng trên trang kế tiếp") })
+        }
+        assertTrue(listed.size == all.size && listed.zip(all).all { (row, entry) -> isRowOf(row, entry) && row.text(STATUS) == statusText(entry.status) }, "Bước 4, 5: từng dòng đúng thứ tự của API")
         finishWithBlockers()
     }
 
@@ -121,7 +114,7 @@ class PpeLogTest : PpeSupport() {
     /** Lượt không đủ điều kiện quan sát chỉ kiểm khi trang đang có, theo chữ và màu dev cung cấp. */
     private fun assertUndetermined(rows: List<Row>) {
         val other = rows.firstOrNull { it.text(STATUS) !in setOf(COMPLIANT, NON_COMPLIANT) } ?: return
-        val text = devTexts(UNDETERMINED_KEY, 3, "chữ trạng thái không xác định")?.first() ?: return
+        val text = UNKNOWN
         assertEquals(text, other.text(STATUS), "Bước 3: trạng thái không xác định")
         val colors = devParts("SF_TCPPE_UNDETERMINED_COLORS", 3, 3, "màu nhãn không xác định") ?: return
         assertPaint(colors, accessLog.paint(other, STATUS, text), "Bước 3: nhãn $text")
@@ -129,7 +122,7 @@ class PpeLogTest : PpeSupport() {
 
     @Test
     @Tag("TCPPE_019") @Tag("HappyCase")
-    @DisplayName("TCPPE_019 Mọi dòng có icon mắt; hộp bằng chứng có trạng thái, camera, giờ, ảnh, đường dẫn đúng mẫu, tải được ảnh .jpg")
+    @DisplayName("TCPPE_019 Mọi dòng có icon mắt; hộp bằng chứng có trạng thái, camera, giờ, ảnh, đường dẫn đúng mẫu, không có nút tải")
     fun TCPPE_019() {
         open()
         openLog(1)
@@ -145,16 +138,14 @@ class PpeLogTest : PpeSupport() {
         val path = openEvidence(missed, 3)
         val style = accessLog.evidenceLineStyle(path)
         assertAll(
-            { assertTrue(accessLog.evidenceControlsOnRight(), "Bước 3: icon tải và X góc phải") },
+            { assertTrue(accessLog.evidenceControlsOnRight(), "Bước 3: chỉ có X góc phải") },
             { assertColor("#0F172B", accessLog.evidence().imageBorder, "Bước 3: viền khung ảnh") },
             { assertEquals(true, style?.monospace, "Bước 3: đường dẫn chữ đơn cách") },
             { assertColor("#99A1AF", style?.color, "Bước 3: màu đường dẫn") },
         )
-        val file = accessLog.pressEvidenceDownload(DOWNLOAD_LIMIT).singleOrNull()
-        assertTrue(file != null && file.name.endsWith(".jpg", ignoreCase = true) && isImage(file.bytes), "Bước 4: tải đúng 1 ảnh .jpg")
+        assertTrue(accessLog.closeEvidence(), "Bước 4: X đóng hộp")
+        openEvidence(passed, 5)
         assertTrue(accessLog.closeEvidence(), "Bước 5: X đóng hộp")
-        openEvidence(passed, 6)
-        assertTrue(accessLog.closeEvidence(), "Bước 6: X đóng hộp")
     }
 
     /** Mở hộp bằng chứng của [row], kiểm đúng lượt và trả đường dẫn ảnh. */
@@ -174,94 +165,24 @@ class PpeLogTest : PpeSupport() {
         return evidence.lines.first(name::matches)
     }
 
-    /** Bước 4, 5 cần môi trường riêng chưa có lượt; mỗi lần chạy kiểm một môi trường, phần còn lại ghi blocker. */
-    @Test
-    @Tag("TCPPE_020") @Tag("HappyCase")
-    @DisplayName("TCPPE_020 Export 6 cột, đủ số dòng, False Positive đúng theo event; nhật ký rỗng thì file chỉ có dòng tiêu đề")
-    fun TCPPE_020() {
-        if (EnvConfig.boolean("SF_TCPPE_EMPTY_ENV", false)) {
-            open()
-            ppe.openTab(Tab.LOG)
-            assertTrue(accessLog.waitForTable(OPEN_LIMIT), "Bước 4: tab Access Log hiện bảng")
-            assertTrue(entries(4).isEmpty(), "Bước 4: môi trường chưa có lượt")
-            assertTrue(accessLog.waitUntil { accessLog.badge() == 0 } && accessLog.rows().isEmpty(), "Bước 4: ô tổng 0, bảng không có dòng")
-            assertEquals(0, exported(5).size, "Bước 5: file chỉ có dòng tiêu đề")
-            block("Bước 1, 2, 3 cần chạy thêm ở môi trường có nhật ký")
-        } else {
-            exportWithRows()
-            block("Bước 4, 5 cần chạy thêm ở môi trường chưa có lượt với SF_TCPPE_EMPTY_ENV=true")
-        }
-        finishWithBlockers()
-    }
-
-    private fun exportWithRows() {
-        val event = requireConfig("SF_TCPPE_FALSE_POSITIVE_EVENT_ID")
-        val all = entries(1)
-        val marked = all.singleOrNull { it.event == event } ?: blocked(1, "SF_TCPPE_FALSE_POSITIVE_EVENT_ID cần gắn với đúng 1 lượt trong nhật ký")
-        val states = eventStates()
-        if (states[event] != EventsPage.FALSE_POSITIVE) blocked(1, "event cần đang ở trạng thái False Positive")
-        open()
-        openLog(1)
-        val badge = accessLog.badge()
-        assertNotNull(badge, "Bước 1: ô tổng")
-        val rows = exported(2)
-        if (accessLog.badge() != badge) blocked(2, "có lượt mới trong lúc xuất file, cần chạy lại khi nguồn lượt đứng yên")
-        assertAll(
-            { assertEquals(badge, rows.size, "Bước 2: số dòng bằng ô tổng") },
-            { assertTrue(rows.all { it.size == EXPORT.size && UPDATED_TIME.matches(it.first()) }, "Bước 2: đủ ô, Time dạng dd/mm/yyyy hh:mm:ss") },
-        )
-        val shown = rows.groupBy({ it[0] to it[2] }, { it.last() })
-        assertEquals(listOf("Yes"), shown[keyOf(marked)], "Bước 3: False Positive của lượt đã đánh báo động giả")
-        // Chỉ so các lượt biết chắc trạng thái event; hai lượt cùng giây, cùng camera thì so cả nhóm.
-        val known = all.groupBy(::keyOf).filterValues { group -> group.all { it.event == null || it.event in states } }
-        val wrong = known.filter { (key, group) -> shown[key]?.sorted() != group.map { flagOf(it, states) }.sorted() }
-        assertEquals(0, wrong.size, "Bước 3: số lượt có False Positive khác trạng thái event")
-    }
-
-    private fun keyOf(entry: Entry): Pair<String, String> = TimeText.vietnamLines(entry.at).joinToString(" ") to entry.camera
-
-    private fun flagOf(entry: Entry, states: Map<String?, String?>): String =
-        if (states[entry.event] == EventsPage.FALSE_POSITIVE) "Yes" else "No"
-
-    private fun eventStates(): Map<String?, String?> =
-        EventResponseSpec.items(assertOk(EventApiClient(tokenOf()).use { it.list() }, 1, "API events"))
-            .associate { EventResponseSpec.id(it) to EventResponseSpec.status(it) }
-
-    /** Các dòng dữ liệu trong file xuất, sau khi kiểm dòng tiêu đề. */
-    private fun exported(step: Int): List<List<String>> {
-        val file = accessLog.pressExport(DOWNLOAD_LIMIT).singleOrNull()
-        assertNotNull(file, "Bước $step: tải đúng 1 file")
-        val lines = TableFile.rows(file) ?: blocked(step, "file xuất không phải CSV hoặc XLSX, cần dev chốt định dạng")
-        assertEquals(EXPORT, lines.firstOrNull(), "Bước $step: 6 cột đúng thứ tự")
-        return lines.drop(1)
-    }
-
     @Test
     @Tag("TCPPE_022") @Tag("SecurityPermissionCase")
-    @DisplayName("TCPPE_022 Operator xem được nhật ký và bằng chứng; icon tải, Export bị khóa, API tải và Xuất trả 403")
+    @DisplayName("TCPPE_022 Operator xem được nhật ký và bằng chứng; không có tải hay Export, API đọc trả 200")
     fun TCPPE_022() {
         open(Role.OPERATOR)
         openLog(1)
         val entry = entries(1).firstOrNull { it.evidence != null } ?: blocked(1, "cần ít nhất 1 lượt có ảnh bằng chứng")
         assertTrue(accessLog.openEvidence(rowOf(entry, 2)) && accessLog.waitForEvidenceContent(), "Bước 2: hộp bằng chứng mở, xem được nội dung")
-        val download = accessLog.evidenceDownload()
-        assertTrue(download != null && !download.enabled && download.dimmed, "Bước 3: icon tải hiện nhưng mờ")
-        assertNoDownload(3) { accessLog.pressEvidenceDownload(NO_DOWNLOAD_WINDOW) }
+        assertTrue(accessLog.evidenceControlsOnRight(), "Bước 3: chỉ có X bên phải hộp")
         assertTrue(accessLog.closeEvidence(), "Bước 3: X đóng hộp")
-        val export = accessLog.export()
-        assertTrue(export != null && !export.enabled && export.dimmed, "Bước 4: Export hiện nhưng mờ")
-        assertNoDownload(4) { accessLog.pressExport(NO_DOWNLOAD_WINDOW) }
+        assertEquals(null, accessLog.export(), "Bước 4: không có Export")
         assertTrue(entries(5, Role.OPERATOR).isNotEmpty(), "Bước 5: API trả danh sách lượt")
-        devCall("SF_TCPPE_API_EVIDENCE", 6, mapOf("id" to entry.id, "evidence" to entry.evidence.orEmpty()))
-            ?.let { assertForbidden(it, 6, "API tải bằng chứng") }
-        devCall("SF_TCPPE_API_EXPORT", 7)?.let { assertForbidden(it, 7, "API Xuất nhật ký") }
         finishWithBlockers()
     }
 
     private companion object {
         const val EYE = "lucide-eye"
         val OLD_COLUMNS = listOf("ACTION", "GATE", "PERSON", "OPERATOR", "CONFIDENCE")
-        val EXPORT = listOf("Time", "Gate", "Camera", "PPE Status", "Missing Item", "False Positive")
         val DAY_CLOCK = Regex("""([01]\d|2[0-3]):[0-5]\d:[0-5]\d""")
     }
 }

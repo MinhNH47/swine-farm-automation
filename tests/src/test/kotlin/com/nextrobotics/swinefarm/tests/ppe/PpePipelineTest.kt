@@ -38,10 +38,10 @@ class PpePipelineTest : PpeLiveSupport() {
             { assertTrue(ppe.canChoose(ZONE) && ppe.canChoose(CAMERA), "Bước 5: Zone và Camera mở khóa") },
         )
         val before = recent(camera, 6)
-        assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before, 7) }, "Bước 7: khối khớp API sau khi tắt")
+        assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before) }, "Bước 7: khối khớp API sau khi tắt")
         confirm(6, "after-stop", listOf(camera.code, "Phát video mẫu 30 giây khi pipeline đã tắt, ghi mốc lúc phát xong"))
         assertFalse(ppe.waitUntil(LIVE_LIMIT) { added(before, recent(camera, 6)).isNotEmpty() }, "Bước 6: không có lượt mới sau khi tắt pipeline")
-        assertTrue(showsRecent(before, 7), "Bước 7: khối không có dòng mới")
+        assertTrue(showsRecent(before), "Bước 7: khối không có dòng mới")
         finishWithBlockers()
     }
 
@@ -128,11 +128,11 @@ class PpePipelineTest : PpeLiveSupport() {
         val latest = recent(camera, 6)
         assertAll(
             { assertTrue(latest.zipWithNext().all { (a, b) -> a.at >= b.at }, "Bước 6: API trả mới nhất trước") },
-            { assertTrue(showsRecent(latest, 6), "Bước 6: khối khớp thứ tự và trạng thái của API") },
+            { assertTrue(showsRecent(latest), "Bước 6: khối khớp thứ tự và trạng thái của API") },
         )
         val request = video.refresh(PpeApiClient.LOG)
         assertEquals(200, request?.status, "Bước 7: icon tải lại gọi API lượt gần đây")
-        assertTrue(ppe.waitUntil { showsRecent(latest, 7) }, "Bước 7: giữ thứ tự mới nhất ở trên")
+        assertTrue(ppe.waitUntil { showsRecent(latest) }, "Bước 7: giữ thứ tự mới nhất ở trên")
         stop(camera, 8)
         finishWithBlockers()
     }

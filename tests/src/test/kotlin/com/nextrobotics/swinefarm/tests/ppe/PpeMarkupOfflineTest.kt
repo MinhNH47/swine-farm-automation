@@ -92,35 +92,12 @@ class PpeMarkupOfflineTest {
         assertTrue(row.photo)
     }
 
-    private fun colour(name: String, trash: Boolean) = """<div><p>$name</p><p>95–140°</p>""" +
-        (if (trash) """<button onclick="document.title='$name'"><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button>""" else "") + "</div>"
-
-    private fun colourDialog(rows: String) = body("") + """<div class="fixed inset-0" role="dialog"><h2>Uniform colours for this camera</h2>
-        <div style="display:flex"><div><h3>Colour library</h3>$rows</div><div><h3>Uniform sets</h3></div></div></div>"""
-
-    @Test
-    fun colourWithoutTrashNeverUsesAnotherRow() = withMarkup(colourDialog(colour("TC1", false) + colour("Shared", true))) { tab ->
-        val dialog = UniformColoursPage(tab)
-        assertFalse(dialog.trashColour("TC1"))
-        assertEquals("", tab.title())
-        assertNull(dialog.colourTrash("TC1"))
-        assertFalse(dialog.colourLooks().all { it.trash })
-        assertTrue(dialog.trashColour("Shared"))
-        assertEquals("Shared", tab.title())
-    }
-
-    @Test
-    fun repeatedColourNameIsNotTrashed() = withMarkup(colourDialog(colour("TC1", true) + colour("TC1", true))) { tab ->
-        assertFalse(UniformColoursPage(tab).trashColour("TC1"))
-        assertEquals("", tab.title())
-    }
-
     @Test
     fun uniformColoursDialog() = withMarkup(
         body("") + """<div class="fixed inset-0" role="dialog"><div><svg class="lucide lucide-shirt" width="9" height="9" style="color:#155DFC"></svg>
         <h2>Uniform colours for this camera</h2><p>C-1</p><button><svg class="lucide lucide-x" width="9" height="9"></svg></button></div>
         <div style="display:flex"><div><h3>Colour library</h3>
-        <div><i style="background:green;display:inline-block;width:9px;height:9px"></i><p>Green</p><p style="font-family:monospace">95–140°</p><p>2</p><button><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button></div>
+        <div><i style="background:green;display:inline-block;width:9px;height:9px"></i><p>Green</p><p style="font-family:monospace">95–140°</p><p>2</p></div>
         <div><i style="background:gray;display:inline-block;width:9px;height:9px"></i><p>White</p><p style="font-family:monospace">no hue</p><button><svg class="lucide lucide-trash-2" width="9" height="9"></svg></button></div>
         <div class="border-dashed"><input><button>From a gamut</button><button>From a code</button><button>From a photo</button><button>Red</button><button>Blue</button><button disabled>Add colour</button></div></div>
         <div><h3>Uniform sets</h3><table><tr><th>Set</th><th>Shirt</th><th>Trousers</th><th>Boots</th><th></th></tr>
@@ -131,11 +108,11 @@ class PpeMarkupOfflineTest {
         val dialog = UniformColoursPage(tab)
         assertTrue(dialog.isOpen() && dialog.shows("C-1") && dialog.hasCross() && dialog.hasDashedForm())
         assertEquals(listOf(Colour("Green", "95–140°", 2), Colour("White", "no hue", null)), dialog.colours())
-        assertTrue(dialog.colourLooks().all { it.swatch && it.trash && it.range?.monospace == true })
+        assertTrue(dialog.colourLooks().all { it.swatch && it.range?.monospace == true })
         assertEquals(listOf("Red", "Blue"), dialog.samples())
         assertEquals(UniformColoursPage.HEADERS, dialog.setHeaders())
         assertEquals(listOf(SetRow("Set one", listOf("Green", "Green", "— not checked —"), true)), dialog.sets())
-        assertEquals(true, dialog.colourTrash("White")?.enabled)
+        assertEquals(listOf(false, true), dialog.colourLooks().map { it.trash })
         assertEquals(false, dialog.state(UniformColoursPage.ADD_COLOUR)?.enabled)
     }
 
@@ -168,7 +145,7 @@ class PpeMarkupOfflineTest {
         log(
             "<td></td>",
             """<div role="dialog" style="position:fixed;top:0;left:0;width:600px"><div style="display:flex;justify-content:space-between"><h2>Non-compliant</h2>
-            <div><button><svg class="lucide lucide-download" width="9" height="9"></svg></button><button><svg class="lucide lucide-x" width="9" height="9"></svg></button></div></div>
+            <div><button><svg class="lucide lucide-x" width="9" height="9"></svg></button></div></div>
             <p>C-1 · 10:00:09</p><p style="font-family:monospace">ppe/C-1/2026-12-24/100009_worker-1.jpg</p></div>""",
         ),
     ) { tab ->

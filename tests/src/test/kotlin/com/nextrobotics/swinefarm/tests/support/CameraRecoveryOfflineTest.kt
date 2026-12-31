@@ -59,7 +59,7 @@ class CameraRecoveryOfflineTest {
     fun measuresFromTheWrittenTime() {
         val operator = Operator(root) { _, waited -> if (waited > 0.3) now() else null }
         assertPasses { verify(operator) { online, waited -> waited > if (online) 1.0 else 0.8 } }
-        assertTrue(Files.readAllLines(operator.ready(REPLUGGED) ?: root).last().startsWith("Ghi giờ đúng lúc"))
+        assertTrue(Files.readAllLines(operator.ready(REPLUGGED) ?: root).any { it.startsWith("Ghi giờ đúng lúc") })
     }
 
     /** Tệp xác nhận tới sau khi API đã đổi nhưng ghi đúng giờ thao tác. */
@@ -257,7 +257,7 @@ class CameraRecoveryOfflineTest {
             recovery.verify({ online ->
                 val ready = operator.ready((if (online) outage.restore else outage.lose).label)
                 ready != null && reached(online, operator.secondsSince(ready))
-            }, { true }, onChange)
+            }, { true }, onChange = onChange)
         }
     }
 

@@ -91,6 +91,7 @@ class PigCountingPage(tab: Page? = null) : BasePage(tab) {
     fun value(name: String) = field(name).inputValue()
     fun count() = parent(label("AI Count")).getByText(Pattern.compile("^[0-9,]+$")).first()
         .innerText().trim().takeIf { COUNT.matches(it) }?.replace(",", "")?.toIntOrNull()
+
     private fun resultPanel() = label("Difference").locator(
         "xpath=ancestor::*[.//*[normalize-space()='Duration'] and .//*[normalize-space()='AI Count']][1]")
 

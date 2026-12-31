@@ -57,11 +57,18 @@ abstract class WallAlertSupport : CameraFlowSupport() {
 
     /** Ô của [target] có nhãn Alert và viền đỏ khi [active], không có cả hai khi không. */
     protected fun alertIs(target: Target, active: Boolean): Boolean =
-        wall.alertStyle(target.name, target.zone).let { (it.label != null) == active && it.redBorder == active }
+        wall.alertMatches(target.name, target.zone, active)
 
     // ── Event ─────────────────────────────────────────────────────────────────
 
-    protected fun eventWindow(target: Target, step: Int, type: String? = null): EventWindow =
+    protected fun eventWindow(target: Target, step: Int, type: String? = null): EventWindow {
+        var snapshot: EventWindow? = null
+        assertTrue(wall.waitUntil { readEventWindow(target, step, type).also { snapshot = it } != null },
+            "Bước $step: cần một lượt đọc event đủ và ổn định")
+        return requireNotNull(snapshot)
+    }
+
+    private fun readEventWindow(target: Target, step: Int, type: String?): EventWindow? =
         EventApiClient(tokenOf(), qaOrigin()).use { api ->
             val records = mutableListOf<Evidence>()
             var expectedTotal: Int? = null
@@ -74,13 +81,13 @@ abstract class WallAlertSupport : CameraFlowSupport() {
                 val page = EventResponseSpec.list(result)
                 assertNotNull(page, "Bước $step: API events có items, total, offset và limit")
                 if (expectedTotal == null) expectedTotal = page.total
-                assertEquals(expectedTotal, page.total, "Bước $step: tập event phải ổn định khi đọc phân trang")
+                if (expectedTotal != page.total) return@use null
                 assertEquals(records.size, page.offset, "Bước $step: offset kết quả")
                 assertTrue(page.items.isNotEmpty() || page.total == records.size, "Bước $step: trang event còn dữ liệu")
                 records += evidence(page.items, target, type, step)
             } while (records.size < expectedTotal)
             assertEquals(expectedTotal, records.size, "Bước $step: đọc đủ danh sách event")
-            assertEquals(records.size, records.map(Evidence::id).toSet().size, "Bước $step: ID event phải duy nhất")
+            if (records.size != records.map(Evidence::id).toSet().size) return@use null
             EventWindow(records.size, records)
         }
 

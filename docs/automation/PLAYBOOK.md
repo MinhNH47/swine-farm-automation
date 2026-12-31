@@ -409,3 +409,10 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 - [PB-167] Mất tín hiệu hình khác mất mạng: kết nối RTSP vẫn giữ nên thời hạn báo Offline là khóa riêng `SF_CAMERA_SIGNAL_LOSS_SECONDS`. Test không tự biết RTSP còn giữ hay không, người đổi luồng phải kiểm trước khi xác nhận. Dùng `CameraOutage.blackPicture`, đọc đủ hai thời hạn trước yêu cầu đầu tiên. Phạm vi TCWALL_016. Đã kiểm offline ngày 27/12/2026, chưa chạy web.
 - [PB-168] Không dọn dữ liệu bằng `AutoCloseable { ... }.use` khi thân ca có thể Blocked: `use` giữ lỗi của thân, lỗi khi dọn chỉ nằm trong suppressed nên ca báo Blocked dù dữ liệu còn sót. Dùng `onTeardown`, đăng ký trước thao tác ghi. Phạm vi TCWALL_010. TCWALL_008, 009 còn dùng cách cũ. Viết ngày 27/12/2026.
 - [PB-169] `EventsPage.chooseAllTime` đọc bộ lọc một lần, gọi ngay sau `navigate` thì trang chưa vẽ xong và trả false. Bọc bằng `waitUntil` hoặc chờ dòng dữ liệu trước. Phạm vi WallAlertSupport.openEventTab. Viết ngày 27/12/2026, chưa chạy web.
+
+
+## Nhóm TC30B · 30/12/2026
+
+- [PB-204] TCPPE_013–015. Sau khi Save, đóng và mở lại hộp để kiểm API và dữ liệu UI. Màu và bộ được tạo với mã riêng của lượt. Khi UI không có thao tác xóa, người quản lý fixture gỡ đúng mục qua checkpoint và automation đọc lại. Với ca kiểm từ chối DELETE, chỉ gửi request đã xác nhận trên fixture cách ly, kiểm cả mã từ chối lẫn dữ liệu còn tồn tại.
+- [PB-205] TCPPE_020, 023–025 và TCPERF_002, 006. Với nhiều camera, kiểm đúng ID, Zone và lựa chọn trên giao diện trước thao tác. Dùng hai tab khi PPE khóa lựa chọn trong lúc chạy. Đối chiếu bộ theo từng ID và khu vực. Khi thao tác pipeline ở vùng dùng chung, ghi trạng thái camera khác trước khi bấm và kiểm lại trước khi dọn.
+- [PB-206] TCWALL_008–010, 014–016. Đọc nhãn Alert và viền cùng một lần đánh giá DOM. Bấm theo href của mã event. Lấy ID có trước trên camera fixture riêng để không so hai đồng hồ khi nhận diện event mới. Đọc lại tập phân trang khi tổng đổi. Tách dọn dữ liệu qua onTeardown và ghi thời gian UI đổi sau API.

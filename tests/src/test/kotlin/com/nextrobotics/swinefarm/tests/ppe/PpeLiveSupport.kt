@@ -30,18 +30,18 @@ abstract class PpeLiveSupport : PpeSupport() {
     protected val video = PpeVideoPage()
 
     /** Camera được phép bật, tắt. Pipeline chung batch thì Blocked vì sẽ dừng cả camera của người khác. */
-    protected fun dedicatedCamera(): Camera {
+    protected fun dedicatedCamera(key: String = "SF_TCPPE_CAMERA_ID"): Camera {
         if (!EnvConfig.boolean("SF_TCPPE_PIPELINE_DEDICATED", false)) {
             blocked(1, "cần camera PPE không chung batch với camera khác (SF_TCPPE_PIPELINE_DEDICATED=true)")
         }
         startLimit()
-        return stoppedCamera()
+        return stoppedCamera(key)
     }
 
     /** Camera riêng và người thao tác sẵn sàng phát video; kiểm trước khi mở web. */
-    protected fun sampledCamera(): Camera {
+    protected fun sampledCamera(key: String = "SF_TCPPE_CAMERA_ID"): Camera {
         requireConfig(checkpointKey)
-        return dedicatedCamera()
+        return dedicatedCamera(key)
     }
 
     // ── Pipeline ──────────────────────────────────────────────────────────────
@@ -53,6 +53,7 @@ abstract class PpeLiveSupport : PpeSupport() {
     }
 
     protected fun start(camera: Camera, step: Int) {
+        assertEquals(listOf(camera.zone, camera.label), selection(), "Bước $step: đúng camera trước khi bật pipeline")
         keepStopped(camera)
         issueStart { ppe.pressButton(START) }
         assertTrue(ppe.waitUntil(startLimit()) { pipeline(camera.code, step) == PipelineState.RUNNING }, "Bước $step: API ghi pipeline đang chạy")
@@ -111,11 +112,11 @@ abstract class PpeLiveSupport : PpeSupport() {
     }
 
     protected fun shownRecent(): List<PpeVideoPage.Recent> =
-        video.recent(listOfNotNull(COMPLIANT, NON_COMPLIANT, EnvConfig.optional(UNDETERMINED_KEY)))
+        video.recent(listOf(COMPLIANT, NON_COMPLIANT, UNKNOWN))
 
     /** Khối "Recent PPE results" có đúng các lượt [entries], cùng thứ tự. */
-    protected fun showsRecent(entries: List<Entry>, step: Int): Boolean =
-        shownRecent().map { it.clock to it.status } == entries.map { TimeText.vietnamLines(it.at).last() to statusText(it.status, step) }
+    protected fun showsRecent(entries: List<Entry>): Boolean =
+        shownRecent().map { it.clock to it.status } == entries.map { TimeText.vietnamLines(it.at).last() to statusText(it.status) }
 
     /**
      * Nhờ dev phát [scenario] rồi kiểm đúng [count] lượt mới vào đầu khối trong 5 giây tính từ mốc người rời vùng.
@@ -126,28 +127,42 @@ abstract class PpeLiveSupport : PpeSupport() {
         camera: Camera, step: Int, label: String, scenario: String, count: Int = 1, alsoShown: (List<Entry>) -> Boolean = { true },
     ): List<Entry> {
         val before = recent(camera, step)
-        assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before, step) }, "Bước $step: khối khớp API trước khi phát")
+        assertTrue(ppe.waitUntil(OPEN_LIMIT) { showsRecent(before) }, "Bước $step: khối khớp API trước khi phát")
         val document = ppe.documentIdentity()
-        val deadline = confirm(step, label, listOf(camera.code, scenario, LEFT_ZONE)).plusMillis(LIVE_LIMIT)
+        var latest = before
+        var firstMatch: Instant? = null
+        var unexpected = false
+        fun observe(): Boolean {
+            latest = recent(camera, step)
+            val fresh = added(before, latest)
+            val same = latest.map { it.id } == before.map { it.id } && showsRecent(before)
+            if (count == 0) {
+                unexpected = unexpected || !same
+                return unexpected
+            }
+            if (fresh.size == count && showsRecent(latest) && alsoShown(fresh)) {
+                if (firstMatch == null) firstMatch = Instant.now()
+            }
+            return firstMatch != null
+        }
+        val request = requestAction(label, listOf(camera.code, scenario, LEFT_ZONE))
+        val at = checkpoints().await(request, observe = { observe() })
+            ?: blocked(step, "hết hạn chờ dev xác nhận $label")
+        val deadline = at.plusMillis(LIVE_LIMIT)
         val left = Duration.between(Instant.now(), deadline).toMillis()
+        if (left > 0 && (count == 0 || firstMatch == null)) ppe.waitUntil(left, ::observe)
+        observe()
+        assertEquals(document, ppe.documentIdentity(), "Bước $step: trang không tải lại")
         if (count == 0) {
-            val appeared = ppe.waitUntil(left.coerceAtLeast(LATE_WINDOW)) { recent(camera, step).map { it.id } != before.map { it.id } }
-            assertTrue(!appeared && showsRecent(before, step), "Bước $step: không có lượt mới")
+            assertFalse(unexpected, "Bước $step: không có lượt mới")
             return emptyList()
         }
-        var latest = before
-        val shown = ppe.waitUntil(if (left > 0) left else LATE_WINDOW) {
-            latest = recent(camera, step)
-            added(before, latest).let { it.size == count && showsRecent(latest, step) && alsoShown(it) }
-        }
-        val late = Instant.now().isAfter(deadline)
+        val fresh = added(before, latest)
         assertAll(
-            { assertEquals(count, added(before, latest).size, "Bước $step: số lượt mới") },
-            { assertTrue(shown, "Bước $step: lượt mới hiện đủ trên trang trong 5 giây") },
-            { assertEquals(document, ppe.documentIdentity(), "Bước $step: trang không tải lại") },
+            { assertEquals(count, fresh.size, "Bước $step: số lượt mới") },
+            { assertTrue(firstMatch?.isAfter(deadline) == false, "Bước $step: lượt mới hiện đủ trên trang trong 5 giây") },
         )
-        if (late) block("Bước $step chưa đo được mức 5 giây: tệp confirmed đến muộn hoặc đọc trang quá 5 giây sau mốc dev")
-        return added(before, latest)
+        return fresh
     }
 
     protected fun assertScored(entries: List<Entry>, step: Int, status: Status, missing: List<PpeSpec.Item>) = assertAll(
@@ -166,7 +181,6 @@ abstract class PpeLiveSupport : PpeSupport() {
         const val FULL_SET = "Công nhân mặc đủ 1 bộ đồng phục đã cấu hình, đứng trong vùng rồi ra"
         const val MISSING = "Missing: "
         private const val LEFT_ZONE = "Ghi mốc giờ lúc người rời vùng hoặc hết đoạn video"
-        private const val LATE_WINDOW = 1_000L
     }
 }
 

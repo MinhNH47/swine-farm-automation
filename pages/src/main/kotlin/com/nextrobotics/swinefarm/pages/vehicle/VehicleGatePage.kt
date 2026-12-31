@@ -98,6 +98,9 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
         return CameraRow(row.visibleLines(), checkbox(row).isChecked, row.button(DRAW).first().isEnabled)
     }
 
+    fun selectedCameraCount(): Int =
+        drawButtons().locator("xpath=ancestor::*[.//input[@type='checkbox']][1]").locator("input[type=checkbox]:checked").count()
+
     fun setCamera(code: String, checked: Boolean) = checkbox(cameraRow(code)).setChecked(checked)
 
     /** Bấm ô tick mà không chờ trạng thái đổi: khi pipeline đang chạy web thêm hoặc gỡ camera trước. */

@@ -249,7 +249,8 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
     fun setFalsePositive(marker: String) = button(rowForDetection(marker), MARK_FALSE_POSITIVE).click()
 
     fun changeStatusById(id: String, status: String): Boolean {
-        val row = dataRows().all().singleOrNull { eventId(it) == id } ?: return false
+        val row = rowForEventId(id)
+        if (row.count() != 1) return false
         val action = when (status) {
             RESOLVED -> RESOLVED
             FALSE_POSITIVE -> MARK_FALSE_POSITIVE
@@ -261,12 +262,19 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     /** Bấm icon mắt ở dòng của event [id]; false khi trang đang hiện không có đúng một dòng đó. */
     fun clickViewById(id: String): Boolean {
-        val row = dataRows().all().singleOrNull { eventId(it) == id } ?: return false
+        val row = rowForEventId(id)
+        if (row.count() != 1) return false
         viewLink(row).click()
         return true
     }
 
-    fun hasEventId(id: String): Boolean = dataRows().all().count { eventId(it) == id } == 1
+    fun hasEventId(id: String): Boolean = rowForEventId(id).count() == 1
+
+    private fun rowForEventId(id: String): Locator {
+        val suffix = com.google.gson.JsonPrimitive("/$id").toString()
+        return dataRows().filter(Locator.FilterOptions().setHas(page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(EVENT_CODE))
+            .and(page.locator("a[href$=$suffix]"))))
+    }
 
     private fun eventId(row: Locator): String? = codeLink(row).getAttribute("href")?.substringAfterLast('/')
 
@@ -608,12 +616,7 @@ class EventsPage(tab: Page? = null) : BasePage(tab) {
 
     fun viewAt(index: Int) = viewLink(dataRows().nth(index)).click()
 
-    fun viewById(id: String): Boolean {
-        val row = dataRows().all().singleOrNull { codeLink(it).getAttribute("href")?.substringAfterLast('/') == id }
-            ?: return false
-        viewLink(row).click()
-        return true
-    }
+    fun viewById(id: String): Boolean = clickViewById(id)
     fun codeAt(index: Int) = codeLink(dataRows().nth(index)).click()
     fun browserBack() { page.goBack() }
 

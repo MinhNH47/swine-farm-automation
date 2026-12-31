@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.performance
 
 import com.nextrobotics.swinefarm.api.client.*
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState.*
 import com.nextrobotics.swinefarm.core.base.ApiResult
@@ -22,9 +23,6 @@ class ResponseTimeTest : PerformanceSupport() {
         val ppe = config("READY_12", step).split("&&")
         return { ppe.all(view::shown) }
     }
-
-    private fun pipeline(service: String, step: Int) =
-        PipelinePage(service, config("${service}_ZONE", step), config("${service}_LABEL", step))
 
     @Test
     @Tag("TCPERF_001")
@@ -89,9 +87,9 @@ class ResponseTimeTest : PerformanceSupport() {
             },
             // Bước 6
             {
-                val camera = fixture("PPE", 6)
-                EdgeSystemApiClient(token).use { initial(6, it.ppeCameraState(camera)) }
-                blocked(6, "chờ gộp TCPPE")
+                val api = PpeApiClient(token)
+                onTeardown("đóng API PPE", api::close)
+                exercise("PPE", 11, 6, api::state)
             }
         )
     }
@@ -109,7 +107,34 @@ class ResponseTimeTest : PerformanceSupport() {
 
     private fun exercise(service: String, route: Int, step: Int, state: (String) -> ApiResult) {
         val id = fixture(service, step)
-        val panel = pipeline(service, step)
+        val inventory = CameraApiClient(tokenOf()).use { CameraListSpec.completeManagementList(it.list()) }
+            ?: blocked(step, "cần danh sách camera đầy đủ trước khi thao tác pipeline")
+        val target = inventory.singleOrNull { it.identity == id && it.reportedStatus.equals("Online", true) }
+            ?: blocked(step, "camera fixture cần Online và thuộc đúng Zone")
+        val zone = target.zone ?: blocked(step, "camera fixture thiếu khu vực")
+        val label = if (service == "PPE") "${target.name ?: blocked(step, "camera fixture thiếu tên")} ($id)"
+            else config("${service}_LABEL", step)
+        if (service != "PPE" && config("${service}_ZONE", step) != zone) blocked(step, "vùng cấu hình không khớp camera fixture")
+        val panel = PipelinePage(service, zone, label, id)
+        if (label !in setOf(id, target.name, "${target.name} ($id)")) blocked(step, "nhãn camera chưa khớp ID fixture")
+        val peers = inventory.filter { it.zone == zone && it.identity != id }.map {
+            it.identity ?: blocked(step, "camera khác cùng vùng thiếu ID")
+        }
+        fun peerStates() = peers.associateWith { peer ->
+            val response = state(peer)
+            if (response.status == 404) null
+            else {
+                verify(response.status == 200, step, "không đọc được trạng thái camera cùng vùng")
+                VehicleGateSpec.pipelineState(response) ?: blocked(step, "trạng thái camera cùng vùng chưa rõ")
+            }
+        }
+        val originalPeers = peerStates()
+        if (originalPeers.values.any { it == RUNNING }) {
+            blocked(step, "cần vùng test không có camera khác đang chạy pipeline của dịch vụ này")
+        }
+        if (service in setOf("VEH", "PPE") && !EnvConfig.boolean("SF_TCPERF_${service}_ISOLATED", false)) {
+            blocked(step, "cần dev xác nhận thao tác chỉ áp dụng cho camera fixture")
+        }
         val frame = if (service == "FMON") config("FMON_GREEN", step) else null
         fun select() {
             view.navigate(routes[route])
@@ -122,7 +147,8 @@ class ResponseTimeTest : PerformanceSupport() {
         var restored = false
         onTeardown("tắt lại $service") {
             if (!restored) {
-                select()
+                if (!panel.selected()) select()
+                verify(peerStates() == originalPeers, step, "dừng dọn vì trạng thái camera khác cùng vùng đã đổi")
                 val pace = Pace()
                 var sent = false
                 verify(view.waitUntil(15000) {
@@ -139,6 +165,7 @@ class ResponseTimeTest : PerformanceSupport() {
             val n = if (step != 1) step else if (running) 2 else 3
             val pace = Pace()
             var reached = false
+            verify(panel.selected() && peerStates() == originalPeers, n, "chỉ thao tác khi đúng camera và camera khác cùng vùng giữ trạng thái")
             val started = System.nanoTime()
             panel.press(running)
             verify(observeWithin(view, started, 3000) {
@@ -150,6 +177,7 @@ class ResponseTimeTest : PerformanceSupport() {
                 reached && panel.matches(running, frame) && document == view.documentIdentity() && view.currentPath() == routes[route]
             }, n, "$service API, nút và khung xanh phải đổi trong 3 giây trên cùng trang")
         }
+        verify(peerStates() == originalPeers, step, "camera khác cùng vùng giữ nguyên trạng thái")
         restored = true
     }
 
@@ -225,7 +253,7 @@ class ResponseTimeTest : PerformanceSupport() {
         // Bước 1
         login()
         navBar.clickMenu(NavBarPage.FACEID_MENU_EN)
-        val panel = pipeline("FACE", 1)
+        val panel = PipelinePage("FACE", config("FACE_ZONE", 1), config("FACE_LABEL", 1))
         verify(panel.select() && panel.face.waitForLiveVideo(10000) && panel.face.runningFrame() != null,
             1, "cần luồng trực tiếp và pipeline đang chạy")
         // Bước 2

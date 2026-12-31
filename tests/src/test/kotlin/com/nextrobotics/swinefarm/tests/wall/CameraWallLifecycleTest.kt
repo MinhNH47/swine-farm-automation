@@ -6,6 +6,9 @@ import com.nextrobotics.swinefarm.api.spec.DashboardSpec
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWizardPage.Step
 import com.nextrobotics.swinefarm.tests.camera.CameraFlowSupport
+import com.nextrobotics.swinefarm.tests.support.cameraCheckpoints
+import java.time.Duration
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -32,6 +35,7 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
             "Bước 1: box Total Cameras đã tải đủ để ghi T0")
         val document = wall.documentIdentity()
 
+        val signalCheckpoints = cameraCheckpoints(testId, 4)
         withOwnedCamera(fixture) {
             switchToTab(0)
             openAdd(fixture)
@@ -44,23 +48,50 @@ class CameraWallLifecycleTest : CameraFlowSupport() {
             assertTrue(models.none { wizard.modelSelected(it) }, "Bước 2: không chọn mô hình AI")
             next(wizard, Step.CONFIRM, 2)
             assertTrue(wizard.submitEnabled(), "Bước 2: nút thêm bật khi xác thực và luồng đã đạt")
-            val submitted = System.nanoTime()
+            val signal = signalCheckpoints.request("camera-send-signal", listOf(
+                fixture.id, "Ghi giờ camera bắt đầu gửi tín hiệu về Edge sau Deploy, theo đồng hồ UTC của máy chạy test.",
+            ))
+            log.info("Bước 4: chờ ghi mốc camera gửi tín hiệu tại {}", signal.label)
+            val submitted = Instant.now()
             assertTrue(wizard.submit(ADD_AND_DEPLOY), "Bước 2: tạo camera fixture qua wizard thành công")
-            assertTrue(observeWithin(management, submitted, APPEAR_MS) { management.hasCamera(fixture.id) },
-                "Bước 2: Camera Management hiện đúng mã fixture")
-
+            var listed = false
+            var totalAt: Instant? = null
+            var liveAt: Instant? = null
+            var previous: Double? = null
+            fun sample() {
+                if (!listed) listed = management.hasCamera(fixture.id)
+                if (totalAt == null && total(wall) == before.size + 1) totalAt = Instant.now()
+                if (liveAt == null) {
+                    val position = wall.playbackPosition(fixture.name, fixture.zone)
+                    val last = previous
+                    previous = position
+                    if (last != null && position != null && position > last &&
+                        wall.tileBadge(fixture.name, fixture.zone) == LIVE && wall.alertMatches(fixture.name, fixture.zone, false)) {
+                        liveAt = Instant.now()
+                    }
+                }
+            }
             switchToTab(1)
-            assertTrue(wall.waitUntil(APPEAR_MS) { total(wall) == before.size + 1 }, "Bước 3: Total Cameras tăng 1, không cần F5")
+            val initialBudget = Duration.between(Instant.now(), submitted.plusMillis(APPEAR_MS)).toMillis()
+            if (initialBudget > 0) wall.waitUntil(initialBudget) { sample(); listed && totalAt != null && liveAt != null }
+            sample()
+            assertTrue(listed, "Bước 2: Camera Management hiện mã fixture")
+            val counted = totalAt
+            assertNotNull(counted, "Bước 3: Total Cameras tăng 1, không cần F5")
             assertEquals(document, wall.documentIdentity(), "Bước 3: Camera Wall giữ nguyên document")
-            val viewingTile = System.nanoTime()
-            var firstFrame: Double? = null
-            assertTrue(observeWithin(wall, viewingTile, APPEAR_MS) {
-                val position = wall.playbackPosition(fixture.name, fixture.zone)
-                val previous = firstFrame
-                if (previous == null) firstFrame = position
-                previous != null && position != null && position > previous &&
-                    wall.tileBadge(fixture.name, fixture.zone) == LIVE && wall.alertStyle(fixture.name, fixture.zone).label == null
-            }, "Bước 4: đúng ô và khu vực, có LIVE và hình phát trong 10 giây, không có Alert")
+            log.info("Bước 3: Total Cameras tăng sau {} ms kể từ lúc bấm Deploy", Duration.between(submitted, counted).toMillis())
+
+            val signalAt = signalCheckpoints.confirmation(signal)
+                ?: if (liveAt?.let { it <= submitted.plusMillis(APPEAR_MS) } == true) submitted
+                else signalCheckpoints.await(signal, observe = ::sample)
+                ?: blocked(4, "cần giờ camera thực sự gửi tín hiệu để kết luận hạn 10 giây")
+            val budget = Duration.between(Instant.now(), signalAt.plusMillis(APPEAR_MS)).toMillis()
+            if (liveAt == null && budget > 0) wall.waitUntil(budget) { sample(); liveAt != null }
+            val live = liveAt
+            assertNotNull(live, "Bước 4: ô đúng camera và khu vực, LIVE có hình chạy và không có Alert")
+            val elapsed = Duration.between(signalAt, live).toMillis()
+            assertTrue(elapsed in 0..APPEAR_MS, "Bước 4: hình chạy trong 10 giây từ lúc camera gửi tín hiệu")
+            log.info("Bước 4: thấy video {} ms từ mốc đo, {} ms từ lúc bấm Deploy", elapsed, Duration.between(submitted, live).toMillis())
 
             val after = completeCameraList(5)
             val owned = after.singleOrNull { it.identity == fixture.id }

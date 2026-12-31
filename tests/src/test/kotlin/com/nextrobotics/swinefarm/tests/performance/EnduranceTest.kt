@@ -1,5 +1,9 @@
 package com.nextrobotics.swinefarm.tests.performance
 
+import com.nextrobotics.swinefarm.api.client.PpeApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
+import com.nextrobotics.swinefarm.pages.ppe.PpePage
+import com.nextrobotics.swinefarm.pages.ppe.UniformColoursPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
 import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import org.junit.jupiter.api.DisplayName
@@ -211,11 +215,45 @@ class EnduranceTest : EdgePerformanceSupport() {
         }, {
             // Bước 6
             val expected = measure("UNIFORMS", 6) { uniforms(farm) }
-            verifyUniforms(expected, readUniforms())
+            verifyUniforms(expected, readUniforms(farm))
         })
     }
 
-    private fun readUniforms(): List<Uniform> = blocked(6, "chờ gộp TCPPE")
+    private fun readUniforms(farm: Farm): List<Uniform> {
+        val inventory = PpeApiClient(tokenOf()).use { api ->
+            val result = api.cameras()
+            verify(result.status == 200, 6, "API camera PPE trả 200")
+            CameraListSpec.completeManagementList(result) ?: blocked(6, "thiếu danh sách camera PPE đầy đủ")
+        }
+        verify(inventory.size == farm.ppeCount && inventory.map { it.identity }.toSet().size == farm.ppeCount,
+            6, "cần đúng số camera PPE riêng biệt của $farm")
+        val ppe = PpePage()
+        val dialog = UniformColoursPage()
+        return inventory.map { camera ->
+            val id = camera.identity ?: blocked(6, "camera PPE thiếu ID")
+            val name = camera.name ?: blocked(6, "camera PPE thiếu tên")
+            val area = camera.zone ?: blocked(6, "camera PPE thiếu khu vực")
+            val label = "$name ($id)"
+            ppe.navigate(PpePage.PATH)
+            verify(ppe.waitForTitle(PpePage.TITLE, 10000), 6, "trang PPE hiển thị")
+            if (ppe.selected(PpePage.ZONE) != area) ppe.choose(PpePage.ZONE, area)
+            if (ppe.selected(PpePage.CAMERA) != label) {
+                verify(ppe.waitUntil { label in ppe.options(PpePage.CAMERA) && ppe.canChoose(PpePage.CAMERA) },
+                    6, "cần chọn đúng camera PPE $id")
+                ppe.choose(PpePage.CAMERA, label)
+            }
+            verify(ppe.selected(PpePage.ZONE) == area && ppe.selected(PpePage.CAMERA) == label,
+                6, "đúng khu vực và camera PPE $id")
+            ppe.open(PpePage.Tool.COLOURS)
+            verify(dialog.waitForOpen(10000) && dialog.shows(id), 6, "hộp đồng phục thuộc camera $id")
+            verify(dialog.waitUntil { dialog.sets().isNotEmpty() }, 6, "camera PPE $id có bộ đồng phục")
+            val observed = dialog.sets().singleOrNull()?.name
+            verify(!observed.isNullOrBlank(), 6, "camera PPE $id có đúng một bộ hợp lệ theo danh sách CP")
+            dialog.press(UniformColoursPage.CLOSE)
+            verify(dialog.waitUntil { !dialog.isOpen() }, 6, "hộp đồng phục đã đóng")
+            Uniform(id, area, requireNotNull(observed))
+        }
+    }
 
     private fun checkLabels(step: Int, key: String, count: Int? = null) {
         view.navigate(routes[4])

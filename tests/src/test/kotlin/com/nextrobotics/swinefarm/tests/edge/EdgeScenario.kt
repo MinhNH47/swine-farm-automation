@@ -5,7 +5,6 @@ import com.nextrobotics.swinefarm.api.spec.EdgeSystemSpec
 import com.nextrobotics.swinefarm.api.spec.UserListSpec
 import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
-import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.common.ConfirmDialogPage
 import com.nextrobotics.swinefarm.pages.common.EdgeDevicesPage
@@ -348,7 +347,6 @@ abstract class EdgeScenario : BlockerTest() {
 }
 
 /** Xanh lá, cho TC chỉ nêu tên màu: kênh lục trội hẳn hai kênh kia, nên không nhận vàng chanh, xanh ngọc, nền gần trắng hay gần đen. */
-internal val CssColor.Rgba.isGreen: Boolean get() = a > 0 && g >= 80 && maxOf(r, b) <= g * 0.75
 
 /** Mã thoát [code] đứng riêng trong chữ hiển thị, không lẫn với giờ hh:mm hay số khác. */
 internal fun exitCodePattern(code: String): Regex = Regex("""(?<![\d:])${Regex.escape(code)}(?![\d:])""")

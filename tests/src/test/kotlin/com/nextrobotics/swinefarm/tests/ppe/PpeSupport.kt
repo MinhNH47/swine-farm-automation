@@ -125,20 +125,17 @@ abstract class PpeSupport : PipelineTestSupport() {
     }
 
     /** Camera chính của module, pipeline chưa chạy. */
-    protected fun stoppedCamera(): Camera = cameraOf("SF_TCPPE_CAMERA_ID").also {
+    protected fun stoppedCamera(key: String = "SF_TCPPE_CAMERA_ID"): Camera = cameraOf(key).also {
         if (pipeline(it.code, 1) != PipelineState.STOPPED) blocked(1, "pipeline PPE của ${it.code} cần đang tắt")
     }
 
     // ── Đối chiếu lượt với bảng ───────────────────────────────────────────────
 
-    protected fun statusText(status: Status, step: Int): String = when (status) {
+    protected fun statusText(status: Status): String = when (status) {
         Status.COMPLIANT -> COMPLIANT
         Status.NON_COMPLIANT -> NON_COMPLIANT
-        Status.UNDETERMINED -> requireUndetermined(step)
+        Status.UNDETERMINED -> UNKNOWN
     }
-
-    private fun requireUndetermined(step: Int): String =
-        devTexts(UNDETERMINED_KEY, step, "chữ trạng thái không xác định")?.first() ?: blocked(step, "thiếu $UNDETERMINED_KEY")
 
     /** Dòng của bảng ứng với [entry]: đúng giờ, camera. Hai lượt cùng giây của một camera thì trả cả hai. */
     protected fun isRowOf(row: Row, entry: Entry): Boolean =
@@ -156,8 +153,8 @@ abstract class PpeSupport : PipelineTestSupport() {
 
     protected companion object {
         const val COMPLIANT = "Compliant"
-        const val NON_COMPLIANT = "Non-compliant"
-        const val UNDETERMINED_KEY = "SF_TCPPE_EN_UNDETERMINED"
+        const val NON_COMPLIANT = "Violation"
+        const val UNKNOWN = "Unknown"
         const val LIVE_LIMIT = 5_000L
     }
 }

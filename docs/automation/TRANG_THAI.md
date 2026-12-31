@@ -1,5 +1,7 @@
 # Tình trạng project automation Swine Farm
 
+30/12/2026 · Nhóm B trên `sua/ppe-perf-wall-3012` đối chiếu 50 mã live gồm 25 TCPPE, 9 TCPERF và 16 TCWALL. Thay bốn kịch bản PPE theo bản hiện hành, hoàn thành phần chọn camera và kiểm bộ đồng phục của PERF, sửa các lỗi review WALL. Chờ kiểm cuối và review độc lập. [Bàn giao TC30B](handoff/TC30B.md).
+
 29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
 
 Bản gộp gồm 20 module, 488 TC_ID. Build và secretScan đạt. Chạy offline 9 lớp liên quan đạt 87/87, không lỗi hoặc bỏ qua. Dry-run mặc định 849 bài (468 mã), manual 22 bài (20 mã), không thiếu hoặc trùng mã. Đã bổ sung bàn giao TCCOMPAT ở `4fd1dc6a`. Chưa chạy web.

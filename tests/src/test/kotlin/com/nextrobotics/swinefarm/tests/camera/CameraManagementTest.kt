@@ -23,6 +23,7 @@ import com.nextrobotics.swinefarm.tests.support.AppTest
 import com.nextrobotics.swinefarm.tests.support.CameraRecovery
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.cameraCheckpoints
+import com.nextrobotics.swinefarm.tests.support.cameraReached
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.sameRow
 import org.junit.jupiter.api.Assertions.assertAll
@@ -980,11 +981,7 @@ class CameraManagementTest : AppTest() {
         assertEquals(ONLINE, camera.rowStatus(id)?.label, "Bước 1: camera Online")
         val recovery = CameraRecovery(camera, cameraCheckpoints(testId, 2), listOfNotNull(id, camera.rowDetails(id)?.name), log)
         CameraApiClient(browserToken(2)).use { api ->
-            recovery.verify({ online ->
-                val result = api.list()
-                result.status == 200 && CameraListSpec.managementCameras(result)
-                    .singleOrNull { it.identity == id }?.cameraStatus == (if (online) "online" else "offline")
-            }, { online ->
+            recovery.verify({ online -> cameraReached(online, id, if (online) 6 else 3, api.list()) }, { online ->
                 val difference = if (online) 0 else 1
                 val values = camera.metrics().map { it.value }
                 values.getOrNull(1) == active - difference && values.getOrNull(2) == inactive + difference &&

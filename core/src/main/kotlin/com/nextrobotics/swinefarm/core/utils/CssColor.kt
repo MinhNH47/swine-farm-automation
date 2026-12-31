@@ -36,6 +36,9 @@ object CssColor {
         /** Xanh dương: sắc độ 190°–255°, bão hòa từ 40%, không trong suốt. */
         val isBlue: Boolean get() = a > 0 && saturation >= 0.4 && hue in 190.0..255.0
 
+        /** Xanh lá của chữ và chấm trạng thái; xanh phải trội hơn đỏ và lam. */
+        val isGreen: Boolean get() = a > 0 && g >= 80 && maxOf(r, b) <= g * 0.75
+
         val isOrange: Boolean get() = a > 0 && saturation >= 0.4 && hue in 20.0..<45.0
 
         val isYellow: Boolean get() = a > 0 && saturation >= 0.4 && hue in 45.0..70.0
@@ -66,7 +69,7 @@ object CssColor {
     private const val SOLID_ALPHA = 200
     private const val PAIR_WATCH_MS = 120_000
 
-    private const val TO_RGBA_FN = """
+    const val TO_RGBA_FN = """
         function toRgba(v) {
           const c = document.createElement('canvas'); c.width = 1; c.height = 1;
           const x = c.getContext('2d', { willReadFrequently: true });
@@ -186,7 +189,7 @@ object CssColor {
         return intArrayOf(full.substring(0, 2).toInt(16), full.substring(2, 4).toInt(16), full.substring(4, 6).toInt(16))
     }
 
-    private fun toRgba(result: Any?): Rgba {
+    fun toRgba(result: Any?): Rgba {
         val m = result as Map<*, *>
         fun n(k: String) = (m[k] as Number).toInt()
         return Rgba(n("r"), n("g"), n("b"), n("a"), m["raw"]?.toString().orEmpty())

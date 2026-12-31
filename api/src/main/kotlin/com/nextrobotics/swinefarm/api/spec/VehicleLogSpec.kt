@@ -81,19 +81,12 @@ object VehicleGateSpec {
     fun zones(result: ApiResult): List<Zone>? {
         if (!result.isSuccess || result.json == null) return null
         return ResponseSpec.items(result.json).map { zone ->
-            val points = zone.get("points")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            val points = zone.get("points")?.points() ?: return null
             val kind = zone.firstText("type", "kind", "zoneType")
             Zone(
                 if (kind?.contains("vehicle", ignoreCase = true) == true) ZoneType.VEHICLE else ZoneType.ALGORITHM, kind,
                 zone.firstText("name", "label"),
-                points.map { point ->
-                    when {
-                        point.isJsonArray && point.asJsonArray.size() == 2 -> point.asJsonArray.let { it[0].asDouble to it[1].asDouble }
-                        point.isJsonObject && point.asJsonObject.has("x") && point.asJsonObject.has("y") ->
-                            point.asJsonObject.let { it["x"].asDouble to it["y"].asDouble }
-                        else -> return null
-                    }
-                },
+                points,
             )
         }
     }

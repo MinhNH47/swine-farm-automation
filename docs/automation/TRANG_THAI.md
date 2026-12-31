@@ -1,6 +1,14 @@
 # Tình trạng project automation Swine Farm
 
-30/12/2026 · Nhóm A trên `sua/veh-fmon-fpz-3012` đã đối chiếu Testcases live A404:I504. Có 101 mã gồm TCVEH 66, TCFMON 25, TCFPZ 10. Build, dry-run và kiểm tên hàm/tag/DisplayName đạt. Chờ review độc lập. Chưa chạy web. 31/12, Rin chọn để TCFMON_012/014 Chờ xác nhận F425/F427. Hai ca giữ mã, Blocked trước khi kiểm máy chủ hoặc mở trình duyệt, không tính Đạt. TCVEH_059 bước 4/6 có checkpoint mở đúng lượt trên màn do dev xác nhận và đối chiếu mốc đèn tắt. Xem [TC30A](handoff/TC30A.md).
+31/12/2026 · Đã gộp sáu nhánh vào `integration/automation`. Kết luận review Đạt ở mức code và offline trong phạm vi đã kiểm. Có **22 module, 533 TC_ID**. Đã đối chiếu 151 mã thuộc sáu module với Testcases. **TCFMON_012 và TCFMON_014 chờ xác nhận** tại F425 và F427 theo quyết định của Rin. Hai ca dừng trước khi kết nối máy chủ hay mở trình duyệt và không tính Đạt.
+
+- [Nhóm A](handoff/TC30A.md) gồm TCVEH 66 ca, TCFMON 25 ca và TCFPZ 10 ca. Code `14dac996`, [review](handoff/REVIEW_TC30A.md) `b32e00bc`. Kiểm độc lập có 113 bài offline đạt, 0 lỗi và 2 ca chờ xác nhận.
+
+- [Nhóm B](handoff/TC30B.md) gồm TCPPE 25 ca, TCPERF 9 ca và TCWALL 16 ca. Code riêng `da27da55`, gộp A ở `148c070d`, sửa sau review ở `b5600519`. [Review](handoff/REVIEW_TC30B.md) `e70251f5`. Lượt đầu có 109 bài offline đạt, lượt kiểm lại có 36 bài đạt. Cả hai lượt đều xác nhận hai ca TCFMON dừng đúng điều kiện.
+
+Bản tích hợp đã qua build, secretScan và 78/78 bài offline thuộc 12 lớp. Dry-run mặc định phát hiện 1011 bài (496 mã), bật riêng manual có 39 bài (37 mã). Không thiếu, dư hoặc trùng mã trong phạm vi kiểm. Các lượt offline có bài trùng nhau, không cộng dồn. Chưa chạy web, tải thật hay thử trên thiết bị tại trại.
+
+## Lịch sử đến ngày 29/12/2026
 
 29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
 
@@ -11,8 +19,10 @@ Rà 8 ca thay đổi trên sheet ngày 29/12. Đã sửa TCINS_010, TCDASH_003, 
 Còn chờ sửa hoặc review trước khi gộp TCVEH, TCFMON, TCFPZ, TCWALL, TCPPE và TCPERF. TCPERF có bản `996cd074`, chưa duyệt toàn module. TCPERF_002 và TCPERF_006 bước 6 còn chờ TCPPE.
 
 Đã gỡ FaceLogPage.hasSearch và search vì TCFACE_010 đọc cột CAMERA qua nhiều trang.
+28/12/2026 · TCPERF_001–009 đã viết trên `sua/tcperf-tc2138` (`0d56d210`, `62667a70`, `d8ff77a3`). Bổ sung 28/12 cho TCPERF_003, TCPERF_006 và R4 tại `f0705883` được review Đạt ở `36b8ebf1` trên `review/tcperf-281226`. Chạy lại 10/10 bài offline đạt trên `b4f1cf55`, quét bí mật đạt. Đã sửa R1–R11 của review `38e161fa` tới `d6990590`, 356/356 offline đạt, dry-run đủ 9 mã, quét bí mật đạt. Bản 15:24 ngày 28/12 tại `7ee2c5fe` cập nhật 006, 007 và kiểm lại 003. Build đạt, 359/359 offline đạt, dry-run 9/9 mã và 497 mã toàn dự án không trùng, quét bí mật đạt. Chờ review lại toàn module. Chưa gộp, chưa chạy web. Cần file đo và cấu hình từ dev. TCPERF_002 và TCPERF_006 bước 6 chờ gộp TCPPE để kiểm giao diện. [Bàn giao](handoff/TCPERF_TC2138.md).
 
 27/12/2026 19:45 · Tạm dừng đợt cập nhật theo Testcases 21:38. Đã gộp 12/22 module vào `integration/automation`: TCLOG, TCUXUI, TCLANG, TCNAV, TCDASH (còn 040 chờ TCVEH), TCEVT, TCUSER, TCROLE, TCEDG, TCCAM, TCCPB, TCFACE. Đã có code, chưa review Đạt nên chưa gộp: `sua/tcfmon-tc2138` `cb4f2eb1` (chờ review lượt 2), `sua/tcfpz-tc2138` `786ec6e7` (chờ review lượt 1), `fix/tcveh-tc25` `b3af3a0a` (đã commit phần sửa lượt 2, chưa kiểm đủ và chưa cập nhật bàn giao), `sua/tcwall-tc2138` `93cb5fb6` (chưa sửa theo review lượt 1). Chưa mở: TCPIG, TCPPE, TCINS, TCCOMPAT, TCSEC, TCPERF. Chưa chạy web.
+27/12/2026 · TCWALL theo Testcases 21:38 trên `sua/tcwall-tc2138` từ `b8fda57`, code `cd1920f`, `97516ac`, `ab1cfb5`, `03afccc`, đủ 16 ca: gỡ 2 ca điện thoại, sửa 003, 010, 014, 015, viết mới 016. 014–016 gắn `manual`. `97516ac` sửa R14–R16 của TCCAM. Đã gộp `integration/automation` `3d1c87c` ở `c669825`. Chưa chạy web, chờ review lượt 1. [Bàn giao](handoff/TCWALL_TC2138.md)
 
 27/12/2026 · TCVEH theo Testcases 21:38 trên `fix/tcveh-tc25` từ `14eb3e2`, đã gộp `integration/automation` `ba17d1e` ở `a6438a9`, `b8fda57` ở `28d79bb`, code `b1caa1b`, `7c91245`, `fca6ded`, `fe696bc`, `3d383cd`, `4604967`, `52efb60`, `6302145`, sửa R1–R14 của review lượt 1 (`57e334f`) ở `b7bcf55`, `ddccba6`, có 61/62 ca (054 chờ BA). Sửa 003, 013–018, 020, 028, viết mới 059–062. Bốn commit đầu cập nhật 001–058 theo sheet 25/12: thay 029, 048, 049, 051, 052, viết mới 053, 055–058. Build, 342/342 bài offline, dry-run 61 mã TCVEH (2 ca `manual`) và 817 bài toàn dự án (475 mã), secretScan đạt. Chưa chạy web, chờ review lượt 2, chưa tích hợp. 013 bước 7 chờ dev cấp tín hiệu cổng, trong lúc chờ hỏi người trực. 6 ca đăng ký xe cần `SF_TCVEH_CREATE_VEHICLES=true`, mỗi lượt để lại 12 xe. 059 còn bước 4, 6 vì chưa biết mở lượt xe ở màn nào thì đèn tắt. Ca có lượt xe cần dev phát, 059, 060 bật loa và đèn thật, 045 gửi một lệnh xóa: hỏi trước lần chạy đầu. TCDASH_040 làm tiếp sau khi nhánh này được gộp. Xem [TCVEH_TC2138](handoff/TCVEH_TC2138.md).
 
@@ -107,7 +117,7 @@ Dùng [Tổng hợp automation](TONG_HOP_AUTOMATION.md) để báo cáo coverage
 
 - 26/12/2026 · TCEVT theo bản 21:38 ở nhánh `sua/tcevt-tc2138`, code `b0c2e4d`: 38 mã, sửa 14, viết mới 032, 033, 035–038, 5 ca `manual`. Review lượt 2 `3b2d6c6` cần sửa, đã sửa R13–R19 và phần còn lại của R6, độ lệch bấm giờ còn chờ Q109. Dry-run đủ 38 mã, 115 bài offline đạt, chưa chạy web, chờ review lượt 3. [Bàn giao](handoff/TCEVT_TC2138.md)
 - TCEVT_001–033 đã tích hợp từ `tcevt`, package `tests.events` và tag `TCEVT`. Điểm dừng về broker, camera thứ hai, nguồn AI cô lập, môi trường rỗng, mẫu P95 và clip bằng chứng ghi cùng kết quả từng nhóm. [Bàn giao TCEVT](handoff/TCEVT_001_033.md)
-- TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
+- TCWALL có 16 ca theo Testcases 21:38 ngày 25/12/2026, xem [TCWALL_TC2138](handoff/TCWALL_TC2138.md). Trạng thái cũ của bản 17 ca: TCWALL_001–007 đã tích hợp từ `tcwall`, package `tests.wall`, tag `TCWALL`. Đã xác minh và cấu hình hai mã camera Online/Offline cùng trường `status` khớp web. Chờ gán Edge, xác nhận luồng hình của camera Online và phụ đề EN cho TCWALL_001. [Bàn giao TCWALL](handoff/TCWALL_001_007.md)
 - 23/12/2026 · `fix/tcwall-complete23` bổ sung TCWALL_008–010, 015 và rà đủ 13 ca cũ theo Testcases dòng 227–243. Cả 17 ca **Chưa chạy**. Thử nghiệm QA cần fixture phần cứng có Edge, phiên cô lập, endpoint bằng chứng PPE Low/Pig Counting và nhãn EN do dev xác nhận. [Bàn giao WALL_COMPLETE23](handoff/WALL_COMPLETE23.md)
 
 Lượt code TCEVT sau kiểm và chạy lại riêng 002, 009 có **4 Pass · 4 Fail · 0 Skip · 25 Blocked**. Compile và Secret scan đạt. Broker chưa nhận CONNECT dù API nhận camera FaceID. Xem bảng kết quả, điều kiện fixture và các lệch Expected trong file bàn giao TCEVT.
@@ -133,7 +143,7 @@ Ngày 16/12/2026, JUnit dry run nhận **238 TC_ID duy nhất thuộc 11 module*
 | TCDASH | 36 | tcdash |
 | TCEVT | 38 | `sua/tcevt-tc2138` `b0c2e4d`, chờ review lượt 3 và gộp. Bản trước `tcevt` · merge `ae7117a` |
 | TCCPB | 13 | `tccpb` · merge `036942c` |
-| TCWALL | 7 | `tcwall` · `e632dd0` |
+| TCWALL | 16 | `sua/tcwall-tc2138` `03afccc`, chờ review và gộp. Bản trước `tcwall` · `e632dd0` |
 | TCCAM | 8 | `tccam` · `2771083` |
 | TCEDG | 21 | `tcedg` · `564f8cf` |
 | TCINS | 11 | `tcins` · `9f7aceb` |
@@ -289,6 +299,10 @@ TCEDG_001–021 ở nhánh `tcedg`, baseline `c557b6f4`. Testcases chuyển từ
 | `VehicleMobileTest`, `VehicleLogPage.exportIsRightOfTitle`, phần Export và tải bằng chứng của `VehicleLogTest`, `RegisteredVehiclesPage.Filter`, `filterOptions`, `selectFilter`, cột `POLICY`, `EditField.NOTE`, `VehicleRegistrationPage.Field.POLICY`, `VehicleWhitelistSpec.accessPolicy`, `VehicleZoneDialog.Type.ALGORITHM` (xóa 27/12/2026) | — | Testcases bỏ ca điện thoại, Export, chính sách ra vào của TCVEH, vùng thuật toán tách thành 3 loại vùng. Bản cũ: `git show ba17d1e:<đường dẫn file>` |
 | Khóa `SF_TCVEH_EMPTY_ENV`, `SF_TCVEH_CSV_POLICIES`, `SF_TCVEH_API_EVIDENCE`, `SF_TCVEH_API_LIST_EXPORT`, `SF_TCVEH_API_LOG_EXPORT`, `SF_TCVEH_EN_NO_VEHICLE_ZONE`, `SF_TCVEH_EN_GATE_POLICY`, `SF_TCVEH_EN_LOG_FILTERS`, `SF_TCVEH_EN_MANUAL_PLATE`, `SF_TCVEH_EN_POLICIES`, `SF_TCVEH_EN_ZONE_DIALOG`, `SF_TCVEH_EN_ZONE_LEGEND` (xóa 27/12/2026) | — | Không ca TCVEH nào còn đọc |
 | `EventResponseSpec.Summary`, `summary` (xóa 26/12/2026) | — | Tên trường box đã đổi theo ngày. Dùng `integers` với `SF_TCEVT_SUMMARY_FIELDS` và `falsePositiveRate` |
+| `CameraWallTest.mobileWall`, `mobilePanelsFit`, tham số `mobile` của `prepare`, `CameraWallPage.tableScrollable` (xóa 27/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCWALL. Bản cũ: `git show b8fda57:<đường dẫn file>` |
+| `AppTest.verifyCameraRecovery`, `CameraApiClient.remove` (xóa 27/12/2026) | — | Dùng `CameraRecovery`, `RefusedDeletes`. Bản cũ: `git show b8fda57:<đường dẫn file>` |
+| `CameraManagementPage.openDeleteById`, `deleteStyle`, `confirmDelete`, `CameraWallAlertTest.savedPigBatch`, `PigCountingSpec.hasBatchInHistory` (xóa 27/12/2026) | — | Web không có thao tác xóa camera. Phiên bị Reset nay nằm trong lịch sử với Status "Cancelled". Bản cũ: `git show b8fda57:<đường dẫn file>` |
+
 | `fmon/MobileTest`, `MonitoringLogPage.fits`, `scrollOffset`, `MonitoringVideoPage.recentBelow` (xóa 27/12/2026) | — | Testcases bỏ 2 ca điện thoại của TCFMON. Bản cũ: `git show ba17d1e:<đường dẫn file>` |
 | `MonitoringLogPage`: `date`, `day`, `changeDate`, `select`, `choose`, `selected`, `exportOnRight`, `outlined`, `style`, `lockedEye`, `tryEye`; hàm riêng `change`, `dayEntries`, `logView`, `compareVisible`, `exported` của `AccessLogTest`; `MonitoringSupport.assertRefreshGet`, `filterCamera`; khóa `SF_TCFMON_FILTERS`, `SF_TCFMON_CAMERA_PARAM` (xóa 27/12/2026) | — | Access Log không còn bộ lọc, Export. Dùng `MonitoringLogWalk` để tìm lượt, `MonitoringSupport.entries` để đọc API |
 | `ActiveZonePage.frames`, `anchor`, `MonitoringSpec.vertices`, khóa `SF_TCFMON_ANCHOR`, `SF_TCFMON_ZONE_HELP` (xóa 27/12/2026) | — | Hộp vùng không còn ô điểm neo, số khung. Dùng `MonitoringSpec.anchor`, `minFrames`, `zone` |

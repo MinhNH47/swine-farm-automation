@@ -35,7 +35,10 @@ internal class WallMotion(private val targets: Set<Pair<String, String>>) {
 }
 
 /** Giữ các mẫu trong lúc chờ người thao tác ghi giờ, kể cả khi video còn phát phần đệm trước khi cắm dây. */
-internal class WallHistory(private val targets: Set<Pair<String, String>>) {
+internal class WallHistory(
+    private val targets: Set<Pair<String, String>>,
+    private val limit: Duration = NETWORK_RECOVERY_LIMIT,
+) {
     private val pending = ArrayDeque<Pair<Instant, List<CameraWallPage.Tile>>>()
     private val motion = WallMotion(targets)
     private var seen: Instant? = null
@@ -53,13 +56,16 @@ internal class WallHistory(private val targets: Set<Pair<String, String>>) {
             if (motion.observe(tiles)) seen = at
             if (motion.missing) missingAt = at
         }
-        if (missingAt?.let { it >= since.latest + NETWORK_RECOVERY_LIMIT } == true) return false
-        return seen?.let { since.within(NETWORK_RECOVERY_LIMIT, missingAt, it) }
+        if (missingAt?.let { it >= since.latest + limit } == true) return false
+        return seen?.let { since.within(limit, missingAt, it) }
     }
 }
 
-internal class WallRecovery(private val wall: CameraWallPage, private val targets: Set<Pair<String, String>>) {
-    private val history = WallHistory(targets)
+internal class WallRecovery(
+    private val wall: CameraWallPage, private val targets: Set<Pair<String, String>>,
+    private val limit: Duration = NETWORK_RECOVERY_LIMIT,
+) {
+    private val history = WallHistory(targets, limit)
 
     fun requireLive(step: Int) {
         val baseline = WallMotion(targets)
@@ -74,7 +80,7 @@ internal class WallRecovery(private val wall: CameraWallPage, private val target
     }
 
     fun verify(step: Int, since: ActionTime) {
-        val remaining = Duration.between(Instant.now(), since.latest + NETWORK_RECOVERY_LIMIT).toMillis()
+        val remaining = Duration.between(Instant.now(), since.latest + limit).toMillis()
         if (history.result(since) == null && remaining > 0) wall.waitUntil(remaining) {
             observe()
             history.result(since) != null
@@ -83,6 +89,6 @@ internal class WallRecovery(private val wall: CameraWallPage, private val target
         if (history.result(since) == null) observe()
         val inTime = history.result(since)
             ?: blockedAt(step, "không xác định được thời điểm có hình do sai số giờ khôi phục hoặc nhịp lấy mẫu")
-        assertTrue(inTime, "Bước $step: Camera Wall chưa phát lại đủ video trong 2 phút từ lúc có mạng")
+        assertTrue(inTime, "Bước $step: Camera Wall chưa phát lại đủ video trong ${limit.seconds} giây từ lúc khôi phục")
     }
 }

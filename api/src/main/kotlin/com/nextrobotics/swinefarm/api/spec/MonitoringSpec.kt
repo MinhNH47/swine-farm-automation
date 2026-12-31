@@ -36,17 +36,9 @@ object MonitoringSpec {
         }
     }
 
-    private fun fields(names: String, count: Int) =
-        names.split('|').takeIf { it.size == count && it.distinct().size == count && it.none(String::isBlank) }
+    private fun fields(names: String, count: Int) = fieldNames(names, count)?.takeIf { it.distinct().size == count }
 
-    private fun data(response: ApiResult) = response.json?.takeIf { it.isJsonObject }?.asJsonObject?.let {
-        it.objectAt("data") ?: it
-    }
-
-    fun summary(response: ApiResult, names: String): List<Int>? {
-        val obj = data(response) ?: return null
-        return fields(names, 4)?.map { obj.get(it)?.toString()?.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return null }
-    }
+    fun summary(response: ApiResult, names: String): List<Int>? = response.counts(names, 4)
 
     /** null khi không có danh sách đỉnh đọc được; không đồng nghĩa với "chưa vẽ vùng". */
     fun zone(response: ApiResult): SavedZone? {
@@ -67,6 +59,9 @@ object MonitoringSpec {
         json.isJsonObject -> json.asJsonObject.entrySet().any { hasPolygon(it.value) }
         else -> false
     }
+
+    private fun data(response: ApiResult): JsonObject? =
+        response.payload()?.takeIf { it.isJsonObject }?.asJsonObject
 
     fun anchor(response: ApiResult): String? = data(response)?.text("anchor")
     fun minFrames(response: ApiResult): Int? = ResponseSpec.integerField(data(response), "minFrames")
@@ -94,7 +89,7 @@ object MonitoringSpec {
     fun entries(response: ApiResult, names: String): List<Entry>? {
         val keys = fields(names, 7) ?: return null
         val root = response.json ?: return null
-        val holder = data(response) ?: root
+        val holder = response.payload() ?: root
         val array = when {
             holder.isJsonArray -> holder.asJsonArray
             holder.isJsonObject -> holder.asJsonObject.entrySet().singleOrNull { it.value.isJsonArray }?.value?.asJsonArray

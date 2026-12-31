@@ -98,6 +98,9 @@ class VehicleGatePage(tab: Page? = null) : PanelPage(tab) {
         return CameraRow(row.visibleLines(), checkbox(row).isChecked, row.button(DRAW).first().isEnabled)
     }
 
+    fun selectedCameraCount(): Int =
+        drawButtons().locator("xpath=ancestor::*[.//input[@type='checkbox']][1]").locator("input[type=checkbox]:checked").count()
+
     fun cameraLines(code: String): List<String> = linesOf(cameraRow(code))
 
     fun isTicked(code: String): Boolean = checkbox(cameraRow(code)).and(page.locator(":checked")).count() > 0

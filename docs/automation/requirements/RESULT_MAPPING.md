@@ -22,6 +22,16 @@ Kết quả lưu dưới mã TCLANG_021–024 trong bảng dưới là của cá
 
 TCCAM_013, 035, 036 cũ (xóa camera có xác nhận, hai ca điện thoại) đã bỏ khỏi Testcases. Kết quả của ba ca này không gán cho mã hiện tại: 013 kiểm không nhóm quyền nào xóa được camera, 035 và 036 là camera ngừng sử dụng, chưa có code. TCCAM_037 là ca mới. TCCAM_002, 011 bỏ thao tác xóa, 015, 033 đổi thời gian Offline và kết nối lại, 027 đổi cách gỡ camera test. TCCAM_017, 018 chỉ đổi lời. Kết quả cũ của 002, 011, 015, 018, 027, 033 chỉ giữ làm lịch sử.
 
+## Mã TCWALL đổi ngày 25/12/2026
+
+TCWALL_016, 017 cũ (điện thoại) đã bỏ khỏi Testcases, chưa có kết quả nào. TCWALL_016 hiện tại là kịch bản khác: camera còn kết nối nhưng mất tín hiệu hình. TCWALL_003, 010, 014, 015 đổi Steps hoặc Expected, kết quả Blocked của 003 trong bảng dưới chỉ giữ làm lịch sử. Kết quả của 001, 002, 004–007 vẫn gán đúng mã.
+
+Testcases live ngày 30/12/2026 đặt TCWALL ở dòng 224–239. Số dòng trong bảng dưới là của lần đồng bộ ngày 11/12.
+
+## Mã TCPPE dùng lại ngày 30/12/2026
+
+TCPPE_020 trước đây kiểm Export. TCPPE_023 và 024 trước đây kiểm Android, iOS. Ba mã hiện tại kiểm lần lượt tính độc lập của PPE và phiên đếm heo, camera chưa có vùng PPE, và bộ đồng phục riêng của từng camera. TCPPE_025 là ca mới cho trạng thái Unknown. Giữ kết quả kịch bản cũ trong lịch sử nếu có. Bản A–I ngày 30/12 nằm ở dòng 537–561, chưa chạy web cho các kịch bản mới.
+
 ## Mã TCNAV đổi ngày 25/12/2026
 
 Kết quả lưu dưới mã TCNAV_013, 016–019 trong bảng dưới là của các ca đã bỏ khỏi Testcases, không gán cho TCNAV_013 hiện tại (không có thao tác xóa, API từ chối lệnh xóa). TCNAV_012 nay kiểm hộp khởi động lại dịch vụ AI thay cho hộp xóa camera. TCNAV_004, 006 đổi sang Farm Manager, 006 đổi trang đích sau khi đăng nhập lại, 009 đổi giờ ở khối Live. Kết quả cũ của 004, 006, 009, 012 chỉ giữ làm lịch sử. TCNAV_005, 008 chỉ thêm bước MFA ở Pre-condition. Dấu vân tay của 001, 002, 003, 007, 010, 011, 014, 015 không đổi.

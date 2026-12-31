@@ -18,9 +18,7 @@ class MonitoringPage(tab: Page? = null) : AccessModulePage(tab) {
     fun openLive() = openTab(exactly(LIVE))
     fun boxes() = LABELS.mapNotNull(::boxState)
     fun values() = LABELS.mapNotNull(::boxValue)
-    fun boxLabels(): List<String> = content().getByText(exactly(LABELS.first())).first().evaluate(
-        """e => Array.from(e.closest('[class*=rounded]').parentElement.children).filter(c=>c.offsetWidth).map(c=>c.innerText.trim())"""
-    ).let { raw -> (raw as List<*>).map { it.toString().lineSequence().firstOrNull { line -> line in LABELS }.orEmpty() } }
+    fun boxLabels(): List<String> = boxLabels(LABELS)
     fun subtitleColor() = colorOf(heading().locator("xpath=following-sibling::p[1]"), "color")
     fun iconColor() = heading().locator("xpath=..").locator("svg.lucide-scan-face").first()
         .takeIf { it.isVisible && it.evaluate("e=>e.getBoundingClientRect().right<=e.parentElement.querySelector('h1').getBoundingClientRect().left") == true }

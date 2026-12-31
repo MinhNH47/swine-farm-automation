@@ -10,7 +10,6 @@ import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.core.utils.TimeText
-import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
 import com.nextrobotics.swinefarm.pages.events.EventsPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
@@ -39,7 +38,6 @@ import java.time.Duration as Elapsed
  */
 abstract class VehiclePassSupport : VehicleTestSupport() {
     protected val events = EventsPage()
-    protected val layout = LayoutPage()
 
     /** Ba giá trị đầu theo thứ tự của `SF_TCVEH_EN_OUTCOMES`, `SF_TCVEH_LOG_VALUES`; không xác định có khóa riêng. */
     protected enum class Outcome { PASSED, FAILED, NOT_APPLICABLE, UNDETERMINED }
@@ -439,11 +437,6 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     protected fun requireNoOtherEvent(before: EventBoard, scope: PassScope, step: Int, nextPlate: String? = null) {
         val others = otherEvents(before, scope, step, nextPlate)
         if (others.isNotEmpty()) blocked(step, EventBoard.otherEventNote(others))
-    }
-
-    protected fun unreadBadge(step: Int): Int {
-        val text = layout.bellBadgeText() ?: return 0
-        return text.toIntOrNull() ?: blocked(step, "số chuông đang là $text, không đo được mức tăng 1")
     }
 
     /** Để trôi tới [end], trang vẫn nhận sự kiện trong lúc chờ. */

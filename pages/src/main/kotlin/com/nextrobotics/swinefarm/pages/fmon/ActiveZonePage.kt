@@ -75,11 +75,18 @@ class ActiveZonePage(private val name: String = "Active zone", tab: Page? = null
     ) == true
 
     fun click(text: String) = action(text).click()
+    /** Bấm bằng chuột kể cả khi nút đang khóa. */
+    fun force(text: String) = press(action(text))
     fun state(text: String) = stateOf(action(text))
     fun tools() = listOf(NEW, UNDO, CLEAR, CLOSE).all { isOutlined(action(it)) } &&
         action(SAVE).locator("svg.lucide-save").isVisible
     fun title(code: String) = modal().getByText(exactly(name)).isVisible &&
         modal().getByText(exactly(code)).isVisible && modal().locator("svg.lucide-x").first().isVisible
+    fun frames() = modal().locator("input[type=number]").inputValue()
+    fun anchor() = shownValue(modal().locator("select"))
+    fun anchors(): List<String> = optionTexts(modal().locator("select"))
+    /** Màu dòng [text] trong hộp; null khi không hiện. */
+    fun lineColor(text: String) = modal().getByText(exactly(text)).filter(visible()).first().takeIf { it.isVisible }?.let { colorOf(it, "color") }
 
     /** Ô nhập, ô chọn đang hiện trong hộp. */
     fun fieldCount() = modal().locator("input:visible, select:visible, textarea:visible, [role=combobox]:visible, [role=spinbutton]:visible").count()

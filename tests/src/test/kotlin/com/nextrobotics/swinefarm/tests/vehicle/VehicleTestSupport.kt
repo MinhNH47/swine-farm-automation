@@ -24,7 +24,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage.SubTab
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleZoneDialog
-import com.nextrobotics.swinefarm.tests.support.AccessTestSupport
+import com.nextrobotics.swinefarm.tests.support.PipelineTestSupport
 import com.nextrobotics.swinefarm.tests.support.VehicleFixtures
 import com.nextrobotics.swinefarm.tests.support.blockedAt
 import org.junit.jupiter.api.Assertions.assertAll
@@ -40,7 +40,7 @@ internal fun requireVehicleCreation(step: Int = 1, key: String = CREATE_VEHICLES
 }
 
 /** Mở trang, kiểm fixture qua API và trả lại cấu hình cho các test Vehicle Access Control. */
-abstract class VehicleTestSupport : AccessTestSupport() {
+abstract class VehicleTestSupport : PipelineTestSupport() {
     override val startSecondsKey = "SF_TCVEH_START_SECONDS"
     override val checkpointKey = "SF_TCVEH_CHECKPOINT_DIR"
 
@@ -292,16 +292,8 @@ abstract class VehicleTestSupport : AccessTestSupport() {
 
     /** Mở lại trang bằng System Admin để thao tác trả lại không phụ thuộc bước test dừng hay tài khoản đang đăng nhập. */
     protected fun reopenModule() {
-        vehicle.setViewport(1440, 900)
-        vehicle.navigate(VehicleAccessPage.PATH)
-        val signedOut = !vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT)
-        if (signedOut || sessionRole != Role.SYSTEM_ADMIN) {
-            if (!signedOut) navBar.logout()
-            loginAs()
-            sessionRole = Role.SYSTEM_ADMIN
-            vehicle.navigate(VehicleAccessPage.PATH)
-            assertTrue(vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT), "Trả lại: mở lại Vehicle Access Control")
-        }
+        reopenAsAdmin(vehicle, VehicleAccessPage.PATH, VehicleAccessPage.TITLE_EN)
+        assertTrue(vehicle.waitForTitle(VehicleAccessPage.TITLE_EN, OPEN_LIMIT), "Trả lại: mở lại Vehicle Access Control")
     }
 
     private fun reopenGate(gate: Gate) {

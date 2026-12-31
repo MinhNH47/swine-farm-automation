@@ -17,7 +17,6 @@ import com.nextrobotics.swinefarm.pages.camera.CameraWallPage
 import com.nextrobotics.swinefarm.pages.camera.CameraWallPage.Mode
 import com.nextrobotics.swinefarm.pages.common.DashboardPage
 import com.nextrobotics.swinefarm.tests.support.AppTest
-import com.nextrobotics.swinefarm.tests.support.SharedCameras
 import com.nextrobotics.swinefarm.tests.support.below
 import com.nextrobotics.swinefarm.tests.support.leftOf
 import com.nextrobotics.swinefarm.tests.support.near
@@ -165,13 +164,13 @@ class CameraWallTest : AppTest() {
 
     @Test
     @Tag("TCWALL_003") @Tag("HappyCase")
-    @DisplayName("TCWALL_003 — Đối chiếu số camera giữa Camera Wall, Camera Management, Dashboard và API")
+    @DisplayName("TCWALL_003 Total bằng Online cộng Offline, With Alerts đếm camera còn event Critical, High chưa xử lý; số khớp API, Camera Management và Dashboard")
     fun TCWALL_003() {
         val fixture = prepare(statusStep = 2)
         openWall()
         val counts = metrics(1)
         assertEquals(counts.total, counts.online + counts.offline, "Bước 1: Total = Online + Offline")
-        assertTrue(counts.alerts <= counts.online, "Bước 1: With Alerts không lớn hơn Online")
+        assertTrue(counts.alerts <= counts.total, "Bước 1: With Alerts không lớn hơn Total")
 
         val records = cameras(cameraResponse(2), 2)
         assertEquals(counts.total, records.size, "Bước 2: Tổng camera từ API")
@@ -461,105 +460,6 @@ class CameraWallTest : AppTest() {
         }
     }
 
-    @Test
-    @Tag("TCWALL_016") @Tag("HappyCase") @Tag("Android")
-    @DisplayName("TCWALL_016 Xem lớn và xoay Camera Wall trên Android")
-    fun TCWALL_016() = mobileWall()
-
-    @Test
-    @Tag("TCWALL_017") @Tag("HappyCase") @Tag("iOS")
-    @DisplayName("TCWALL_017 Xem lớn và xoay Camera Wall trên iOS")
-    fun TCWALL_017() = mobileWall()
-
-    @Test
-    @Tag("TCWALL_014") @Tag("RecoveryCase")
-    @DisplayName("TCWALL_014 Mất mạng 30 giây, phục hồi 60 giây và đồng bộ Camera Wall")
-    fun TCWALL_014() {
-        qaOrigin()
-        val id = config(2, RECOVERY_ID, "Cần camera QA riêng được phép tháo/cắm dây")
-        val fixture = prepare(statusStep = 3)
-        val camera = verifyFixture(fixture.cameras, id, ONLINE, RECOVERY_ID)
-        SharedCameras.keyOf(id, camera.name, RECOVERY_ID)?.let { blocked(2, "Camera tháo/cắm dây không được trùng camera của $it") }
-        openWall()
-        assertTile(camera, 1)
-        val initial = metrics(1)
-        val name = name(camera)
-        assertEquals(LIVE, wall.tileBadge(name, camera.zone), "Bước 1: camera đang LIVE")
-        val token = loginPage.storedSessionToken()
-        assertNotNull(token, "Bước 1: thiếu phiên UI")
-        var observedOnline: Boolean? = null
-        var readingList = false
-        var firstFrame: Double? = null
-        CameraApiClient(token).use { api ->
-            verifyCameraRecovery(wall, apiMatches = { online ->
-                val step = if (online) 6 else 3
-                val response = api.list()
-                assertEquals(200, response.status, "Bước $step: GET camera")
-                val row = cameras(response, step).singleOrNull { it.camera.identity == id }
-                row?.camera?.status == (if (online) ONLINE else OFFLINE)
-            }, uiMatches = { online ->
-                if (observedOnline != online) {
-                    observedOnline = online
-                    if (wall.tableVisible()) wall.selectMode(Mode.GRID)
-                    readingList = false
-                    firstFrame = null
-                }
-                if (!readingList) {
-                    val difference = if (online) 0 else 1
-                    val counts = wall.metrics().associate { it.label to it.number }
-                    val status = wall.tileBadge(name, camera.zone)
-                    val matchesTile = if (online) {
-                        val current = wall.playbackPosition(name, camera.zone)
-                        val previous = firstFrame
-                        if (previous == null) firstFrame = current
-                        status == LIVE && previous != null && current != null && current > previous
-                    } else status == OFFLINE_BADGE && wall.tileSignal(name, camera.zone) == NO_SIGNAL
-                    if (!matchesTile || counts[ONLINE] != initial.online - difference ||
-                        counts[OFFLINE] != initial.offline + difference) return@verifyCameraRecovery false
-                    wall.selectMode(Mode.LIST)
-                    readingList = true
-                }
-                wall.tableRows().singleOrNull { it.cameraId == id }?.status == if (online) ONLINE else OFFLINE
-            }, apiPollMs = 5_000, checkpointDetails = listOf("Camera QA: $id"))
-        }
-    }
-
-    private fun mobileWall() {
-        val camera = prepare(mobile = true).online
-        wall.setViewport(NARROW, TALL)
-        val start = System.nanoTime()
-        openWall()
-        assertTrue(within(start) { navBar.mobileMenuVisible() && !navBar.mobileSidebarVisible() },
-            "Bước 1: mở trong 10 giây với sidebar thu gọn")
-        assertTile(camera, 2)
-        val columns = wall.gridColumns() ?: 0
-        assertTrue(columns in 1 until GRID_COLUMNS && !wall.hasHorizontalScroll() &&
-            mobilePanelsFit(NARROW),
-            "Bước 2: lưới ít hơn bốn cột, box vừa chiều ngang")
-        wall.selectMode(Mode.LIST)
-        assertTrue(wall.waitUntil { wall.tableVisible() && wall.tableScrollable() && !wall.hasHorizontalScroll() },
-            "Bước 3: chỉ cuộn ngang bảng")
-        openLarge(camera, 4, fromList = true, video = true)
-        wall.closeWithX()
-        checkClosed(5, Mode.LIST)
-        wall.setViewport(TALL, NARROW)
-        wall.selectMode(Mode.GRID)
-        assertTile(camera, 6)
-        assertTrue(mobilePanelsFit(TALL), "Bước 6: lưới đã trở lại và các ô, box vừa nội dung màn ngang")
-        assertFalse(wall.hasHorizontalScroll(), "Bước 7: màn ngang không tràn")
-        openLarge(camera, 7, fromList = false)
-        assertTrue(wall.clickOutside(), "Bước 8: bấm vào nền tối bên ngoài khung")
-        checkClosed(8, Mode.GRID)
-    }
-
-    private fun mobilePanelsFit(width: Int): Boolean {
-        val tiles = wall.gridBounds()
-        val metrics = wall.metrics()
-        return tiles.isNotEmpty() && metrics.size == 4 && (tiles + metrics.map { it.bounds }).all {
-            it != null && it.x >= -1 && it.x + it.width <= width + 1
-        }
-    }
-
     private fun openLarge(camera: Camera, step: Int, fromList: Boolean, video: Boolean = false) {
         val start = System.nanoTime()
         if (fromList) wall.openListCamera(camera.identity.orEmpty()) else wall.expandTile(name(camera), camera.zone)
@@ -600,12 +500,12 @@ class CameraWallTest : AppTest() {
             "Bước $step: đóng khung, giữ chế độ và bộ lọc")
     }
 
-    private fun prepare(statusStep: Int? = null, mobile: Boolean = false): Fixture {
+    private fun prepare(statusStep: Int? = null): Fixture {
         val onlineId = config(1, ONLINE_ID, "Cần mã camera Online có hình và đã gán Edge")
         val offlineId = config(1, OFFLINE_ID, "Cần mã camera Offline ổn định và đã gán Edge")
         if (onlineId == offlineId) blocked(1, "Cần hai mã camera khác nhau")
-        if (!mobile) wall.setViewport(1440, 900)
-        loginAs(waitForSidebar = !mobile)
+        wall.setViewport(1440, 900)
+        loginAs()
         val response = cameraResponse(1)
         val expectedField = EnvConfig.optional(STATUS_FIELD)
         val expectedRecords = readCameras(response, expectedField)
@@ -855,9 +755,6 @@ class CameraWallTest : AppTest() {
         private const val EN_SUBTITLE = "SF_TCWALL_EN_SUBTITLE"
         private const val STATUS_FIELD = "SF_TCWALL_STATUS_FIELD"
         private const val LIST_HEADERS = "SF_TCWALL_EN_LIST_HEADERS"
-        private const val RECOVERY_ID = "SF_TCWALL_RECOVERY_CAMERA_ID"
-        private const val NARROW = 390
-        private const val TALL = 844
         private const val ZONE_HEADER = "ZONE"
         private const val ALERTS_HEADER = "WITH ALERTS"
         private const val STREAM_STATUS_FIELD = "streamStatus"

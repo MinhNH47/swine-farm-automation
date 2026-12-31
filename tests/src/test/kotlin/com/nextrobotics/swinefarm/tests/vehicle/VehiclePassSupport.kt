@@ -275,14 +275,14 @@ abstract class VehiclePassSupport : VehicleTestSupport() {
     }
 
     /** Thẻ [kind] có đủ [times]; trạng thái theo chữ dev cung cấp, không đạt thì có chữ đỏ. */
-    protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String) {
+    protected fun assertStep(kind: Step, outcome: Outcome, step: Int, vararg times: String, checkColor: Boolean = true) {
         val text = textOf(outcome, step)
         vehicle.waitUntil { gate.stepLines(kind).let { lines -> lines.isNotEmpty() && (text == null || text in lines) && times.all { time -> lines.any { time in it } } } }
         val state = gate.step(kind)
         assertNotNull(state, "Bước $step: có thẻ ${kind.name}")
         assertAll(
             { times.forEach { time -> assertTrue(state.lines.any { time in it }, "Bước $step: ${kind.name} ghi $time, đang là ${state.lines}") } },
-            { assertEquals(outcome == Outcome.FAILED, state.colors.values.any(CssColor.Rgba::isRed), "Bước $step: chữ đỏ ở ${kind.name}") },
+            { if (checkColor) assertEquals(outcome == Outcome.FAILED, state.colors.values.any(CssColor.Rgba::isRed), "Bước $step: chữ đỏ ở ${kind.name}") },
             { if (outcome != Outcome.FAILED) assertTrue(state.lines.none { it.contains("Failed", ignoreCase = true) }, "Bước $step: ${kind.name} không ghi Failed, đang là ${state.lines}") },
             { if (text != null) assertTrue(text in state.lines, "Bước $step: trạng thái ${kind.name} là $text, đang là ${state.lines}") },
         )

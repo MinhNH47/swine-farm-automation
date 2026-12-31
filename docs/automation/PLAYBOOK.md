@@ -433,4 +433,6 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 
 - Các lượt dùng chung biển số đối chiếu bằng khu vực, biển và giờ giữa hai lần phát. Chốt dòng nhật ký cho lượt trước khi phát lượt kế tiếp. Event đối chiếu thêm mã riêng, không suy từ mỗi tên hiển thị. Áp dụng TCVEH_054, 063–065, bổ sung PB-162.
 - TCVEH_058 dùng cùng mốc cắm lại dây cho Camera Management và Camera Wall. Giữ mẫu trong lúc chờ xác nhận, sau đó chỉ xét mẫu thuộc cửa sổ hai phút. Thiếu mốc phân biệt được thì Blocked, theo PB-203.
-- Đối chứng AI ngoài trang gửi kết quả thực tế cùng với mốc, kể cả khi sai kỳ vọng. TCFPZ_008 dùng số lượt tại hai điểm để phân biệt lỗi áp dụng vùng, thiếu bằng chứng và lỗi hoàn nguyên. TCFMON_014 ghi số frame liên tiếp có tâm mặt trong vùng để xác thực dữ liệu bước 3.
+- Đối chứng AI ngoài trang gửi kết quả thực tế cùng với mốc, kể cả khi sai kỳ vọng. TCFPZ_008 dùng số lượt tại hai điểm để phân biệt lỗi áp dụng vùng, thiếu bằng chứng và lỗi hoàn nguyên. TCFMON_014 lưu số frame liên tiếp có tâm mặt trong vùng để xác thực bước 3. Khi ca được mở lại, dùng mốc box mới cho bước 4 để đánh giá riêng nếu tiền điều kiện của bước 3 thiếu.
+- Ca có tiền điều kiện mâu thuẫn và Rin đã chọn chờ xác nhận thì giữ TC_ID và luồng test. Chặn qua `checkPreconditions` trước cả bước kiểm máy chủ và tạo trình duyệt. TCFMON_012/014 đang chờ F425/F427.
+- Với TCVEH_065, đặc tả dữ liệu phân biệt lượt dừng trước cách ly với trường thời lượng ngoài phạm vi kiểm. Đối chiếu giá trị UI/API biểu diễn chưa cách ly theo cấu hình của dev.

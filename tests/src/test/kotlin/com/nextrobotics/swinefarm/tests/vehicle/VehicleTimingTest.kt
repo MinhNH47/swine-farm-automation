@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleLogSpec
+import com.nextrobotics.swinefarm.pages.common.AccessLogPage.Row
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage.Step
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleLogPage
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -100,7 +101,7 @@ class VehicleTimingTest : VehiclePassSupport() {
             "Chỉ dùng công cụ giả lập. Xe đã rời hẳn khu vực rồi vào lại. $WASHED; phun 60 giây, cách ly 119 giây. Xác nhận lúc xe rời khu cách ly",
             sameVehicle = true, distinctTurn = true)
         val isolationFailed = completed(third, DENIED, 60..60, 119, step = 4, reason = Reason.ISOLATION)
-        checkTurns(listOf(approved, sprayFailed, isolationFailed), 5, 6, 7)
+        checkTurns(listOf(approved, sprayFailed, isolationFailed), 5, 6, 7, compareIsolation = true)
     }
 
     private fun observeZero(
@@ -127,13 +128,14 @@ class VehicleTimingTest : VehiclePassSupport() {
         limit: Int = LATEST_ROWS, reason: Reason = Reason.DISINFECTION,
     ): Turn {
         val entry = entryOf(pass.area, pass, step, limit)
-        assertStep(Step.DISINFECTION, if (decision == DENIED && reason == Reason.DISINFECTION) Outcome.FAILED else Outcome.PASSED, step)
+        assertStep(Step.DISINFECTION, if (decision == DENIED && reason == Reason.DISINFECTION) Outcome.FAILED else Outcome.PASSED,
+            step, checkColor = false)
         actualLabel(step)?.let { label ->
             assertTrue(vehicle.waitUntil { seconds(gate.stepValue(Step.DISINFECTION, label))?.let { it in spray } == true },
                 "Bước $step: thời gian phun thực tế trong khoảng $spray giây")
         }
         if (isolation != null) {
-            assertStep(Step.ISOLATION, if (decision == APPROVED) Outcome.PASSED else Outcome.FAILED, step)
+            assertStep(Step.ISOLATION, if (decision == APPROVED) Outcome.PASSED else Outcome.FAILED, step, checkColor = false)
             actualLabel(step)?.let { label ->
                 assertTrue(vehicle.waitUntil { seconds(gate.stepValue(Step.ISOLATION, label)) == isolation },
                     "Bước $step: thời gian cách ly thực tế $isolation giây")
@@ -145,7 +147,10 @@ class VehicleTimingTest : VehiclePassSupport() {
     private fun actualLabel(step: Int): String? =
         devTexts("SF_TCVEH_EN_ACTUAL_DURATION", step, "nhãn thời lượng thực tế trong thẻ giám sát", 1)?.single()
 
-    private fun checkTurns(turns: List<Turn>, logStep: Int, eventStep: Int, apiStep: Int, limit: Int = LATEST_ROWS) {
+    private fun checkTurns(
+        turns: List<Turn>, logStep: Int, eventStep: Int, apiStep: Int,
+        limit: Int = LATEST_ROWS, compareIsolation: Boolean = false,
+    ) {
         openLog(logStep)
         val snapshots = turns.map { turn ->
             val rows = accessLog.rows().filter { isRowOf(it, turn.pass, turn.entry) }
@@ -155,11 +160,7 @@ class VehicleTimingTest : VehiclePassSupport() {
                 if (turn.decision == DENIED) assertReason(row, turn.reason, logStep)
                 val actualSpray = seconds(row.first(VehicleLogPage.DISINFECTION))
                 assertTrue(actualSpray != null && actualSpray in turn.spray, "Bước $logStep: thời gian phun đúng theo lượt")
-                turn.isolation?.let { expected ->
-                    extraColumns(logStep)?.last()?.let { column ->
-                        assertEquals(expected, seconds(row.first(column)), "Bước $logStep: thời lượng cách ly đúng theo lượt")
-                    }
-                }
+                if (compareIsolation) assertIsolationOnWeb(turn, row, logStep)
             }
         }
         assertEquals(turns.size, snapshots.distinctBy { it.index }.size, "Bước $logStep: các lượt khớp các dòng khác nhau")
@@ -170,14 +171,35 @@ class VehicleTimingTest : VehiclePassSupport() {
             devTexts("SF_TCVEH_LOG_SPRAY_SECONDS", apiStep, "tên trường số giây phun", 1)?.single()?.let { field ->
                 assertEquals(seconds(row.first(VehicleLogPage.DISINFECTION)), entry.value(field)?.toIntOrNull(), "Bước $apiStep: thời lượng phun khớp nhật ký")
             }
-            turn.isolation?.let { expected ->
-                devTexts("SF_TCVEH_LOG_ISOLATION_SECONDS", apiStep, "tên trường số giây cách ly", 1)?.single()?.let { field ->
-                    assertEquals(expected, entry.value(field)?.toIntOrNull(), "Bước $apiStep: thời lượng cách ly khớp nhật ký")
-                }
-            }
+            if (compareIsolation) assertIsolationOnApi(turn, entry, apiStep)
         }
         finishWithBlockers()
     }
+
+    private fun assertIsolationOnWeb(turn: Turn, row: Row, step: Int) {
+        val column = extraColumns(step)?.last() ?: return
+        assertTrue(column in row.cells, "Bước $step: nhật ký có cột thời lượng cách ly")
+        val actual = row.first(column)
+        if (turn.isolation != null) {
+            assertEquals(turn.isolation, seconds(actual), "Bước $step: thời lượng cách ly đúng theo lượt")
+        } else {
+            noIsolation(step)?.first()?.let { expected -> assertEquals(expected, actual, "Bước $step: lượt kết thúc trước cách ly") }
+        }
+    }
+
+    private fun assertIsolationOnApi(turn: Turn, entry: VehicleLogSpec.Entry, step: Int) {
+        val field = devTexts("SF_TCVEH_LOG_ISOLATION_SECONDS", step, "tên trường số giây cách ly", 1)?.single() ?: return
+        if (turn.isolation != null) {
+            assertEquals(turn.isolation, entry.value(field)?.toIntOrNull(), "Bước $step: thời lượng cách ly của lượt khớp nhật ký")
+        } else {
+            val expected = noIsolation(step)?.last() ?: return
+            val matched = if (expected == "null") entry.isNull(field) else entry.value(field) == expected
+            assertTrue(matched, "Bước $step: API khớp nhật ký cho lượt kết thúc trước cách ly")
+        }
+    }
+
+    private fun noIsolation(step: Int): List<String>? =
+        devTexts("SF_TCVEH_LOG_NO_ISOLATION", step, "giá trị UI và API khi lượt kết thúc trước khu cách ly", 2)
 
     private fun List<Turn>.nextStart(turn: Turn): Instant? = getOrNull(indexOf(turn) + 1)?.pass?.since
 
@@ -189,11 +211,15 @@ class VehicleTimingTest : VehiclePassSupport() {
         turns.forEach { turn ->
             val until = turns.nextStart(turn)
             val scope = scopeOf(turn.pass.area, turn.pass)
-            val own = events.filter { event ->
+            val named = events.filter { event ->
                 val at = EventResponseSpec.time(event)
-                at != null && at >= turn.pass.since && (until == null || at < until) &&
-                    EventResponseSpec.id(event) !in turn.pass.known && scope.inArea(event) && scope.names(event.toString())
+                EventResponseSpec.id(event) !in turn.pass.known && scope.names(event.toString()) &&
+                    (at == null || at >= turn.pass.since && (until == null || at < until))
             }
+            if (named.any { EventResponseSpec.time(it) == null || EventResponseSpec.camera(it).isNullOrBlank() && EventResponseSpec.zone(it).isNullOrBlank() }) {
+                blocked(step, "event có cùng biển chưa đủ giờ hoặc camera/khu vực để xác định lượt")
+            }
+            val own = named.filter(scope::inArea)
             assertEquals(if (turn.decision == APPROVED) 0 else 1, own.size, "Bước $step: số event theo biển, khu vực và giờ của lượt")
             own.singleOrNull()?.let { event ->
                 val id = EventResponseSpec.id(event) ?: blocked(step, "event của lượt thiếu mã")

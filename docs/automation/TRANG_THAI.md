@@ -1,6 +1,6 @@
 # Tình trạng project automation Swine Farm
 
-30/12/2026 · Nhóm A trên `sua/veh-fmon-fpz-3012` đã đối chiếu Testcases live A404:I504. Có 101 mã gồm TCVEH 66, TCFMON 25, TCFPZ 10. Build, dry-run và kiểm tên hàm/tag/DisplayName đạt. Chờ review độc lập. Chưa chạy web. TCFMON_012/014 theo H/I khi camera đích đang chạy, chờ Rin chốt mâu thuẫn ở F425/F427. TCVEH_059 bước 4/6 chờ dev xác nhận màn mở lượt. Xem [TC30A](handoff/TC30A.md).
+30/12/2026 · Nhóm A trên `sua/veh-fmon-fpz-3012` đã đối chiếu Testcases live A404:I504. Có 101 mã gồm TCVEH 66, TCFMON 25, TCFPZ 10. Build, dry-run và kiểm tên hàm/tag/DisplayName đạt. Chờ review độc lập. Chưa chạy web. 31/12, Rin chọn để TCFMON_012/014 Chờ xác nhận F425/F427. Hai ca giữ mã, Blocked trước khi kiểm máy chủ hoặc mở trình duyệt, không tính Đạt. TCVEH_059 bước 4/6 có checkpoint mở đúng lượt trên màn do dev xác nhận và đối chiếu mốc đèn tắt. Xem [TC30A](handoff/TC30A.md).
 
 29/12/2026 · Đã tích hợp 34 ca trên `cap-nhat-tc-2812` (bản sửa `42ccfae8` sau [review TC2812](handoff/REVIEW_TC2812.md) `bf33f031`, bổ sung `faae09a1` và `f812305d`). [Review TC2912](handoff/REVIEW_TC2912.md) `e2b6e1ae` Đạt ở mức code và offline, đã đóng R1. Lượt đầu 134/134 bài đạt, lượt kiểm lại 60/60 bài đạt. [Bàn giao TC2912](handoff/TC2912.md).
 

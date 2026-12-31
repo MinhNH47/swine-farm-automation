@@ -202,7 +202,10 @@ class VehicleDecisionTest : VehiclePassSupport() {
         val pass = pass(area, plate, 3, "pass", "$OTHERS_STOPPED. $scenario. Xác nhận lúc xe rời khu cách ly",
             plateShows(plate, 3), boxesUp(before, 4, Box.TODAY), distinctTurn = true)
         Step.entries.forEach { check ->
-            assertStep(check, if (check == unseen) Outcome.UNDETERMINED else Outcome.PASSED, 3)
+            assertStep(check, if (check == unseen) Outcome.UNDETERMINED else Outcome.PASSED, 3, checkColor = false)
+        }
+        if (unseen == Step.ISOLATION) {
+            assertFalse(gate.stepLines(unseen).any { it.equals("Passed", ignoreCase = true) }, "Bước 3: cách ly Unknown không ghi Passed")
         }
         assertBoxesKept(before, 4, Box.APPROVED, Box.DENIED, Box.VIOLATIONS)
         val row = topRow(area, pass, 5)

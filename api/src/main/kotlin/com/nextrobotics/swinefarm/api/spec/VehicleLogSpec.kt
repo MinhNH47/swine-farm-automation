@@ -22,6 +22,7 @@ object VehicleLogSpec {
 
         /** Giá trị trường do dev cung cấp, viết dạng chuỗi. */
         fun value(field: String): String? = fields.get(field)?.takeIf { it.isJsonPrimitive }?.asString
+        fun isNull(field: String): Boolean = fields.get(field)?.isJsonNull == true
 
         /** `not_performed`, `NotPerformed` và `Not Performed` là cùng một giá trị. */
         private fun normalized(text: String): String = when (text.filter(Char::isLetter).lowercase()) {

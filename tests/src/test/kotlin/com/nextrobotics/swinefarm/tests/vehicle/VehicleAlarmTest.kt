@@ -2,6 +2,7 @@ package com.nextrobotics.swinefarm.tests.vehicle
 
 import com.google.gson.JsonObject
 import com.nextrobotics.swinefarm.api.spec.EventResponseSpec
+import com.nextrobotics.swinefarm.api.spec.VehicleWhitelistSpec
 import com.nextrobotics.swinefarm.api.spec.VehicleGateSpec.PipelineState
 import com.nextrobotics.swinefarm.core.utils.TimeText
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
@@ -13,6 +14,7 @@ import com.nextrobotics.swinefarm.tests.support.AlarmLog.Companion.LIGHT_OFF_LIM
 import com.nextrobotics.swinefarm.tests.support.EventFixtures
 import com.nextrobotics.swinefarm.tests.support.EventFixtures.CameraFixture
 import com.nextrobotics.swinefarm.tests.support.InstallationCheckpoints
+import com.nextrobotics.swinefarm.tests.support.answer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.Duration as Elapsed
 
 /**
@@ -75,20 +78,69 @@ class VehicleAlarmTest : VehiclePassSupport() {
     private fun isolateFully(lane: Lane, plate: String, passes: MutableList<Pass>, waiting: Int, due: Int, lit: Int?, opened: Int) {
         val pass = send(lane, plate, passes, waiting, "Ở khu cách ly ${STAY.seconds} giây. Xác nhận NGAY KHI xe vào khu cách ly, xe vẫn ở lại đủ thời gian")
         val enough = pass.done.plus(REQUIRED)
-        pauseUntil(pass.done.plus(STAY))
-        block("Bước $opened chưa mở lượt xe được: cần dev xác nhận mở ở màn nào thì đèn ở ${lane.spot.title} tắt")
-        val others = loudEvents(pass, due)
-        atEachSpot(due, "luot-${passes.size}", pass.since) { spot, log ->
-            if (spot != lane.spot) return@atEachSpot assertSilent(spot, log, pass.since, due, others)
-            requireFresh(spot, log, pass.since, due)
-            assertAll(
-                { assertEquals(emptyList<String>(), log.switchedOn(pass.since, pass.done.plus(QUIET)), "Bước $waiting: loa, đèn ở ${spot.title} bật trước giây thứ ${QUIET.seconds}") },
-                { assertNull(log.sirenStart(enough), "Bước $due: loa ở ${spot.title} phát trong 5 giây sau khi xe đủ 1 phút cách ly") },
-                { assertNull(log.lightStart(enough), "Bước $due: đèn ở ${spot.title} sáng trong 5 giây sau khi xe đủ 1 phút cách ly") },
-                { assertNull(log.sirenOnce(), "Bước $due: loa ở ${spot.title} phát 1 lần rồi tự tắt sau 3 đến 5 giây") },
-                { if (lit != null) assertTrue(log.litThrough(enough.plus(KEPT_LIT)), "Bước $lit: đèn ở ${spot.title} vẫn sáng khi chưa mở lượt xe") },
-            )
+        val firstOpen = enough.plusMillis(LIVE_LIMIT)
+        val readyToOpen = if (lit == null) firstOpen else firstOpen + KEPT_LIT
+        var opening: IsolationOpening? = null
+        independently(
+            { opening = recordIsolationOpening(pass, opened, readyToOpen, passes.size) },
+            {
+                pauseUntil(pass.done.plus(STAY))
+                val others = loudEvents(pass, due)
+                atEachSpot(due, "luot-${passes.size}", pass.since) { spot, log ->
+                    if (spot != lane.spot) return@atEachSpot assertSilent(spot, log, pass.since, due, others)
+                    requireFresh(spot, log, pass.since, due)
+                    assertAll(
+                        { assertEquals(emptyList<String>(), log.switchedOn(pass.since, pass.done.plus(QUIET)), "Bước $waiting: loa, đèn ở ${spot.title} bật trước giây thứ ${QUIET.seconds}") },
+                        { assertNull(log.sirenStart(enough), "Bước $due: loa ở ${spot.title} phát trong 5 giây sau khi xe đủ 1 phút cách ly") },
+                        { assertNull(log.lightStart(enough), "Bước $due: đèn ở ${spot.title} sáng trong 5 giây sau khi xe đủ 1 phút cách ly") },
+                        { assertNull(log.sirenOnce(), "Bước $due: loa ở ${spot.title} phát 1 lần rồi tự tắt sau 3 đến 5 giây") },
+                        { if (lit != null) assertTrue(log.litThrough(readyToOpen), "Bước $lit: đèn ở ${spot.title} vẫn sáng khi chưa mở lượt xe") },
+                        { opening?.let { assertNull(log.lightUntil(it.openedAt), "Bước $opened: đèn ở ${spot.title} tắt khi mở lượt") } },
+                    )
+                }
+            },
+            { opening?.let { assertOpenedTurn(it, pass, opened) } },
+        )
+    }
+
+    private data class IsolationOpening(val openedAt: Instant, val area: String, val plate: String, val arrival: Instant)
+
+    /** Người tại chỗ mở đúng lượt trên màn dev chỉ định rồi ghi lại thông tin thật của lượt đang hiện. */
+    private fun recordIsolationOpening(pass: Pass, step: Int, earliest: Instant, ordinal: Int): IsolationOpening? {
+        pauseUntil(earliest)
+        val request = requestAction("mo-luot-$ordinal", listOf(
+            "Mở đúng lượt $ordinal trên màn xem lượt cách ly do dev xác nhận. Chỉ thao tác sau khi nhận tệp ready.",
+            "Khu vực cần mở: ${pass.area.zone}. Biển cần mở: ${pass.plate}. Mốc xe vào khu cách ly: ${pass.done}.",
+            "Ghi 4 trường cách nhau bằng |: giờ bấm mở theo ISO | khu vực đang hiện | biển đang hiện | giờ xe tới đang hiện (ISO, giờ Việt Nam).",
+            "Nếu màn đã được dev xác nhận nhưng không mở được lượt, ghi khong-mo. Nếu chưa được xác nhận màn nào, không ghi kết quả.",
+        ))
+        fun report(): String? = request.answer({}) { body -> body.trim().takeIf { it.isNotEmpty() } }
+        val remaining = Elapsed.between(Instant.now(), pass.done + STAY).toMillis()
+        if (remaining > 0) vehicle.waitUntil(remaining) { report() != null }
+        val content = report()
+        if (content == null) {
+            block("Bước $step thiếu xác nhận màn mở lượt hoặc dữ liệu đúng của lượt đang cách ly")
+            return null
         }
+        assertTrue(AlarmLog.plain(content) != "khong-mo", "Bước $step: màn đã xác nhận mở được lượt cách ly")
+        val fields = content.split('|').map(String::trim)
+        val at = fields.firstOrNull()?.let(TimeText::parseInstant)
+        val arrival = fields.getOrNull(3)?.let(TimeText::parseInstant)
+        if (fields.size != 4 || at == null || arrival == null || at < request.issued.truncatedTo(ChronoUnit.SECONDS) ||
+            at > Instant.now() || at > pass.done + STAY) {
+            block("Bước $step cần giờ bấm mở và giờ xe tới đúng định dạng, mở trong lúc lượt còn cách ly")
+            return null
+        }
+        return IsolationOpening(at, fields[1], fields[2], arrival)
+    }
+
+    private fun assertOpenedTurn(opening: IsolationOpening, pass: Pass, step: Int) {
+        val entry = entryOf(pass.area, pass, step, LATEST_ROWS)
+        assertAll(
+            { assertTrue(opening.area == pass.area.zone, "Bước $step: màn chi tiết hiện đúng khu vực") },
+            { assertTrue(VehicleWhitelistSpec.samePlate(opening.plate, pass.plate), "Bước $step: màn chi tiết hiện đúng biển của lượt") },
+            { assertEquals(entry.time?.truncatedTo(ChronoUnit.SECONDS), opening.arrival.truncatedTo(ChronoUnit.SECONDS), "Bước $step: giờ xe tới khớp lượt nhật ký") },
+        )
     }
 
     @Test
@@ -236,7 +288,7 @@ class VehicleAlarmTest : VehiclePassSupport() {
         leftOn += AlarmSpot.entries - absent
         val start = if (passes.isEmpty()) "Lượt 1" else "Lượt 2, phát sau khi xe đã rời hẳn khu vực ở ${AlarmSpot.TST.title}"
         val scenario = "$start, ở khu vực ${lane.area.zone} (${lane.spot.title}), không dùng xe đang cách ly thật. $OTHERS_STOPPED ngoài 2 khu vực xe. $WASHED; $SPRAYED. $isolation"
-        return pass(lane.area, plate, step, "luot-${passes.size + 1}", scenario, sameVehicle = true).also(passes::add)
+        return pass(lane.area, plate, step, "luot-${passes.size + 1}", scenario, sameVehicle = true, distinctTurn = true).also(passes::add)
     }
 
     /** Bước 7: kết quả cách ly của 2 lượt trên API. */

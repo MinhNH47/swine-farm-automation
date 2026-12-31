@@ -45,6 +45,12 @@ abstract class MonitoringSupport : AccessTestSupport() {
     override val captureSessionArtifacts = false
     override val checkpointKey = "SF_TCFMON_CHECKPOINT_DIR"
     override val startSecondsKey = "SF_TCFMON_START_SECONDS"
+
+    override fun checkPreconditions() {
+        val cell = PENDING_PIPELINE_PRECONDITIONS[testId] ?: return
+        blocked(1, "chờ Rin xác nhận trạng thái pipeline ở Testcases!$cell vì cùng ô ghi điều kiện chạy và dừng")
+    }
+
     protected val view = MonitoringPage()
     protected val video = MonitoringVideoPage()
     protected val table = MonitoringLogPage()
@@ -306,6 +312,8 @@ abstract class MonitoringSupport : AccessTestSupport() {
     }
 
     protected companion object {
+        private val PENDING_PIPELINE_PRECONDITIONS = mapOf("TCFMON_012" to "F425", "TCFMON_014" to "F427")
+
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(TimeText.VN_ZONE)
         const val BLUE = "#155DFC"
 

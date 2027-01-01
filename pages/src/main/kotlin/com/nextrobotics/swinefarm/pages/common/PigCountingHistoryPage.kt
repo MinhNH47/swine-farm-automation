@@ -113,16 +113,20 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     fun eyeLocked(row: Int) = eye(row).isVisible && eye(row).isDisabled
     fun eyeColor(row: Int) = colorOf(eye(row), "color")
     fun openEvidence(row: Int) = eye(row).click()
+
+    fun hasEnabledAction(batch: String, label: String): Boolean = bodyRows().filter(
+        Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL, Page.GetByRoleOptions().setName(batch).setExact(true))),
+    ).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).let { it.isVisible && it.isEnabled }
     fun evidenceText() = evidence().innerText()
-    fun closeVideo(touch: Boolean) {
+    fun closeVideo() {
         val close = evidence().locator("button:has(svg.lucide-x)").first()
-        if (touch) close.tap() else close.click()
+        close.click()
     }
 
-    fun openPigVideo(touch: Boolean): Boolean {
+    fun openPigVideo(): Boolean {
         val eye = page.locator("button:visible:enabled:has(svg.lucide-eye)").first()
         if (!appears(eye)) return false
-        if (touch) eye.tap() else eye.click()
+        eye.click()
         return true
     }
 
@@ -151,10 +155,10 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
 
     fun seekResult() = video().getAttribute("data-compat-seek")?.toDoubleOrNull()
 
-    fun play(touch: Boolean = false) {
+    fun play() {
         val play = evidence().locator("button:has(svg.lucide-play), button:has(svg.lucide-circle-play)").first()
         val target = if (play.isVisible) play else video()
-        if (touch) target.tap() else target.click()
+        target.click()
     }
     fun playback() = video().evaluate("v => v.currentTime") as Number
     fun duration() = video().evaluate("v => v.duration") as Number

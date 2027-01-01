@@ -1,9 +1,21 @@
 # Tình trạng project automation Swine Farm
 
+## Tích hợp ngày 01/01/2027
+
+Nhánh `integration/automation` có **565 TC_ID thuộc 23 module**. Thêm 34 mã và bỏ TCCOMPAT_007/008 theo Testcases A29:A593. Cả hai nhóm đã qua review độc lập về code và kiểm tra offline.
+
+- [TC01A](handoff/TC01A.md) · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836`
+- [TC01B](handoff/TC01B.md) · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553`
+
+Build và secretScan đạt. 95/95 bài offline thuộc 15 lớp đạt, không bỏ qua bài nào. Dry-run mặc định nhận 496 mã trong 1.029 bài, nhóm `manual` nhận 69 mã trong 71 bài. Tổng cộng 565 mã khớp Testcases, không thiếu, dư hoặc trùng. Trong 34 mã mới có 2 mã mặc định (TCPIG_031 và TCLOG_030) và 32 mã `manual`.
+
+Chưa chạy web hay nghiệm thu tại trại. TCPIG_027–029 cần thao tác UI/Postman và bằng chứng, TCACC_002 cần chốt cỡ mẫu. Các ca MFA cần tài khoản QA và cấu hình. TCSEC_004 còn Blocked ở phần tác động chuỗi gốc, TCSEC_007 đối chiếu báo cáo có sẵn, TCSEC_010 kiểm UI, GET và dấu vân tay báo cáo. Không dùng kết quả TCLOG_027–030 cũ cho MFA. TCFMON_012 và TCFMON_014 tiếp tục chờ xác nhận F425 và F427.
+
 ## Nhóm TC01A ngày 01/01/2027
 
-Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` có 17 mã mới theo Testcases live. TCACC_001–007, TCPIG_026–032, TCDASH_040 và TCFACE_047/048 đều có test. Chưa chạy tại trại. TCPIG_031 thu mặc định, 16 ca còn lại bật `manual`. Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt. Chờ review độc lập, các fixture và bằng chứng theo [bàn giao TC01A](handoff/TC01A.md).
+Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` có 17 mã mới theo Testcases live. TCACC_001–007, TCPIG_026–032, TCDASH_040 và TCFACE_047/048 đều có test. Chưa chạy tại trại. TCPIG_031 thu mặc định, 16 ca còn lại bật `manual`. Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt. Đã review và tích hợp. Còn chờ các fixture và bằng chứng theo [bàn giao TC01A](handoff/TC01A.md).
 
+## Lịch sử tích hợp tháng 12/2026
 
 31/12/2026 · Đã gộp sáu nhánh vào `integration/automation`. Kết luận review Đạt ở mức code và offline trong phạm vi đã kiểm. Có **22 module, 533 TC_ID**. Đã đối chiếu 151 mã thuộc sáu module với Testcases. **TCFMON_012 và TCFMON_014 chờ xác nhận** tại F425 và F427 theo quyết định của Rin. Hai ca dừng trước khi kết nối máy chủ hay mở trình duyệt và không tính Đạt.
 
@@ -398,3 +410,10 @@ Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), ch
 
 ## TCSEC · 24/12/2026
 Nhánh `tcsec` từ 1486aaa. [4/7 ca](handoff/TCSEC_001_007.md) có code (001, 002, 003, 005), không có partial. 004 và 006 chờ `tcppe` gộp vào integration, 007 chờ Q66 và đã có [hướng dẫn ZAP](handoff/TCSEC_007_ZAP.md). Review Đạt lượt 3 `79a534b` tại `656bfc6`, R15 và R16 mức Thấp sửa sau đó. Compile, 9 bài offline, dry-run 4 và 479 mã toàn dự án, secretScan đạt. Chưa chạy web. 001 và 002 chờ dev cấp request, Q78 chờ Rin chốt. `independently`, `readForRestore`, `confirmedCall`, `requireDefaultPermissions`, `settle` đã chuyển lên `BlockerTest`.
+
+
+## Nhánh TC01B · 01/01/2027
+
+Nhánh `sua/ins-log-cam-role-sec-0101` thêm 17 mã TCINS, TCLOG, TCCAM, TCROLE và TCSEC. Bỏ TCCOMPAT_007/008 theo cột A live, giữ lịch sử. Build qua, kiểm offline đạt 44/44, dry-run phát hiện 17 mã mới và 6 mã Tương thích còn hiệu lực. Secret scan đạt. Chưa chạy web, chưa có kết quả hiện trường. TCFMON_012/014 vẫn chờ quyết định theo F425/F427. [Bàn giao TC01B](handoff/TC01B.md)
+
+Hàm mobile đã gỡ từ TC Tương thích gồm `CompatibilityTest.phone`, `CameraWallPage.tapPlay`, `NavBarPage.tapMenu` và điều khiển drawer chỉ dùng ở hai ca đã bỏ. Các ca đếm heo còn dùng hồ sơ thiết bị giả lập theo tag Android/iOS. Khi có yêu cầu khôi phục hai kịch bản Tương thích, lấy lại từ lịch sử `6af71f68` và đối chiếu mã live trước.

@@ -134,8 +134,6 @@ class CameraWallPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun hasPlay(name: String, zone: String?): Boolean = playButton(wallTile(name, zone)).isVisible
-    fun tapPlay(name: String) = playButton(wallTile(name, null)).tap()
-
     fun clickPlay(name: String, zone: String?, timeoutMs: Number) =
         playButton(wallTile(name, zone)).click(Locator.ClickOptions().setTimeout(timeoutMs.toDouble()))
 

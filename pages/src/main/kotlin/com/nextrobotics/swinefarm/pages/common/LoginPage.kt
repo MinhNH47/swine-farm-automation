@@ -356,6 +356,9 @@ class LoginPage(tab: Page? = null) : BasePage(tab) {
 
     fun feedbackVisible(text: String): Boolean = exactText(text).isVisible
 
+    fun mfaConfirmationDisabled(label: String): Boolean =
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(label).setExact(true)).let { it.isVisible && it.isDisabled }
+
     /** Khi lỗi cũ còn hiện, tìm lần từ chối mới ở response hoặc thay đổi của chính dòng lỗi. */
     fun submitAndWaitForFreshRejection(text: String): Boolean {
         val current = exactText(text)

@@ -237,6 +237,18 @@ class EventDetailPage(tab: Page? = null) : BasePage(tab) {
         )?.let { (it as? Number)?.toDouble() }
     }
 
+    /** Xác nhận ảnh đã giải mã hoặc video thực sự phát, thay vì chỉ có nút phát. */
+    fun waitForPlayableEvidence(timeoutMs: Number): Boolean {
+        if (!waitUntil(timeoutMs) { photosLoaded() || hasClip() }) return false
+        if (photosLoaded()) return true
+        if (playAvailable()) play()
+        var previous = evidencePlaybackPosition()
+        return waitUntil(timeoutMs) {
+            val current = evidencePlaybackPosition() ?: return@waitUntil false
+            (previous?.let { current > it } == true).also { previous = current }
+        }
+    }
+
     fun playback(): Playback? {
         val video = evidence().locator("video").first()
         if (!video.isVisible) return null

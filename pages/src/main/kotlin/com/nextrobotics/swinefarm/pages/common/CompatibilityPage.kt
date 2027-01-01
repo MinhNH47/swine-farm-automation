@@ -9,9 +9,7 @@ class CompatibilityPage : BasePage() {
     private fun button(name: String) = page.getByRole(AriaRole.BUTTON,
         Page.GetByRoleOptions().setName(name).setExact(true)).first()
 
-    fun press(name: String, touch: Boolean = false) {
-        if (touch) button(name).tap() else button(name).click()
-    }
+    fun press(name: String) = button(name).click()
 
     fun browserInfo(): String {
         val browser = checkNotNull(page.context().browser())

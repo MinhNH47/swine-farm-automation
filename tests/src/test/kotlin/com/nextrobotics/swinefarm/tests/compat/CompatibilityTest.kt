@@ -28,16 +28,10 @@ class CompatibilityTest : AppTest() {
     private val pig = PigCountingHistoryPage()
     private val face = FaceLogPage()
     private val gaps = mutableListOf<String>()
-    private var mobile = false
     private lateinit var environment: String
 
     override fun browserTarget(profile: DeviceProfile): BrowserTarget {
         if (!EnvConfig.boolean("SF_TCCOMPAT_QA", false)) blocked("chỉ chạy trên QA riêng")
-        mobile = profile.isMobile
-        if (mobile) {
-            environment = "giả lập $profile"
-            return BrowserTarget(profile.engine)
-        }
         val selection = Compatibility.select(EnvConfig.optional("SF_TCCOMPAT_TARGET").orEmpty(),
             testId.takeLast(3).toInt() in 4..6)
         environment = "$selection"
@@ -73,7 +67,7 @@ class CompatibilityTest : AppTest() {
         verify(1, view.waitForPath("/", LIMIT) &&
             view.waitUntil { ready(0) } && elapsed(start) <= LIMIT, "Dashboard / trong 10 giây")
         verify(1, view.localStorageItem("cpf_lang") == "en", "EN")
-        if (!mobile) verify(1, navBar.waitForSidebar() && navBar.menuNames() == MENU_EN, "12 mục EN")
+        verify(1, navBar.waitForSidebar() && navBar.menuNames() == MENU_EN, "12 mục EN")
     }
 
     private fun ready(i: Int): Boolean {
@@ -100,28 +94,15 @@ class CompatibilityTest : AppTest() {
         }
     }
 
-    private fun drawer(step: Int) {
-        verify(step, navBar.mobileMenuVisible(), "nút ≡")
-        navBar.tapMobileMenu()
-        verify(step, view.waitUntil { navBar.mobileSidebarVisible() && navBar.menuNames() == MENU_EN },
-            "mở đủ $ADMIN_MENU_COUNT mục")
-    }
-
-    private fun visit(i: Int, step: Int, direct: Boolean = false, opened: Boolean = false) {
+    private fun visit(i: Int, step: Int, direct: Boolean = false) {
         val path = routes[i]
         val name = MENU_EN[i]
         val where = "$name $path"
-        if (mobile && !opened) drawer(step)
         val start = System.nanoTime()
-        when {
-            direct -> view.navigate(path)
-            mobile -> navBar.tapMenu(name)
-            else -> navBar.clickMenu(name, settleMs = 0)
-        }
+        if (direct) view.navigate(path) else navBar.clickMenu(name, settleMs = 0)
         verify(step, view.waitUntil(LIMIT) { view.currentPath() == path && ready(i) && view.settled() } &&
             view.currentPath() == path && (direct || elapsed(start) <= LIMIT), "$where đủ nội dung")
-        if (mobile) verify(step, view.waitUntil { !navBar.mobileSidebarVisible() }, "$where tự đóng sidebar")
-        if (direct || mobile) verify(step, !view.hasHorizontalScroll() && view.sectionsFit(false, false),
+        if (direct) verify(step, !view.hasHorizontalScroll() && view.sectionsFit(false, false),
             "$where không tràn hay chồng khối")
     }
 
@@ -222,33 +203,6 @@ class CompatibilityTest : AppTest() {
         }, "ô cùng kích thước, đều và không bị cắt")
     }
 
-    @Test @Tag("TCCOMPAT_007") @Tag("Android")
-    @DisplayName("TCCOMPAT_007 Điều hướng và phát video trên Android giả lập")
-    fun TCCOMPAT_007() = phone()
-
-    @Test @Tag("TCCOMPAT_008") @Tag("iOS")
-    @DisplayName("TCCOMPAT_008 Điều hướng và phát video trên iOS giả lập")
-    fun TCCOMPAT_008() = phone()
-
-    private fun phone() {
-        login(390, 844)
-        view.navigate("/")
-        verify(1, view.waitUntil { ready(0) && navBar.mobileMenuVisible() } && !navBar.mobileSidebarVisible(),
-            "sidebar ẩn dọc")
-        drawer(2)
-        routes.indices.forEach { visit(it, 3, opened = it == 0) }
-        independent { live(4) }
-        independent { movie() }
-        val document = view.documentIdentity()
-        view.setViewport(844, 390)
-        verify(6, layout.viewportMatches(844, 390) && view.documentIdentity() == document, "xoay cùng tab")
-        routes.indices.forEach { visit(it, 6) }
-        view.reload()
-        verify(7, view.waitUntil { ready(PPE) && navBar.mobileMenuVisible() } && !navBar.mobileSidebarVisible()
-            && layout.viewportMatches(844, 390), "sidebar ẩn ngang sau reload")
-        finish()
-    }
-
     @Test @Tag("TCCOMPAT_002")
     @DisplayName("TCCOMPAT_002 Phát trực tiếp, xem lại và xem ảnh, video bằng chứng")
     fun TCCOMPAT_002() {
@@ -276,13 +230,12 @@ class CompatibilityTest : AppTest() {
             blocked("Bước $step: camera không Online")
         verify(step, wall.hasPlay(name, null), "nút phát camera")
         val start = System.nanoTime()
-        if (mobile) wall.tapPlay(name) else wall.clickPlay(name, null, LIMIT)
+        wall.clickPlay(name, null, LIMIT)
         var first: Double? = null
         verify(step, view.waitUntil(LIMIT) {
             val pos = wall.playbackPosition(name, null) ?: return@waitUntil false
             pos > (first ?: pos.also { first = it })
         } && elapsed(start) <= LIMIT, "hình chạy trong 10 giây")
-        if (mobile) return
         val clock = wall.tileClock(name, null)
         verify(step, clock != null && view.waitUntil { wall.tileClock(name, null)?.let { it != clock } == true }, "đồng hồ chạy")
         wall.expandTile(name, null)
@@ -319,29 +272,27 @@ class CompatibilityTest : AppTest() {
 
     private fun movie() {
         visit(PIG, 5)
-        if (mobile) view.press(PigCountingHistoryPage.HISTORY, true) else pig.openHistory()
-        if (!pig.openPigVideo(mobile)) blocked("Bước 5: thiếu phiên có video")
-        verify(5, view.waitUntil { view.dialogVisible() } && (!mobile || view.dialogFits()), "hộp video")
-        pig.play(mobile)
+        pig.openHistory()
+        if (!pig.openPigVideo()) blocked("Bước 5: thiếu phiên có video")
+        verify(5, view.waitUntil { view.dialogVisible() }, "hộp video")
+        pig.play()
         var start: Double? = null
         verify(5, view.waitUntil {
             val t = pig.moviePosition()?.toDouble() ?: return@waitUntil false
             t > (start ?: t.also { start = it })
         }, "video phiên đếm phát")
-        if (!mobile) {
-            val duration = pig.duration().toDouble()
-            if (!duration.isFinite() || duration < 4) blocked("Bước 6: cần video đủ dài để tua")
-            val before = pig.playback().toDouble()
-            pig.seekMiddle(before / duration)
-            var after: Double? = null
-            verify(6, view.waitUntil(3000) {
-                val position = pig.moviePosition()?.toDouble() ?: return@waitUntil false
-                if (after == null && near(pig.seekResult(), duration / 2, 1.0) && near(position, duration / 2, 1.0)) after = position
-                after?.let { position > it + 0.1 } == true
-            }, "phát tiếp sau khi kéo tới giữa video")
-        }
-        pig.closeVideo(mobile)
-        verify(if (mobile) 5 else 6, view.waitUntil { !view.dialogVisible() }, "đóng video")
+        val duration = pig.duration().toDouble()
+        if (!duration.isFinite() || duration < 4) blocked("Bước 6: cần video đủ dài để tua")
+        val before = pig.playback().toDouble()
+        pig.seekMiddle(before / duration)
+        var after: Double? = null
+        verify(6, view.waitUntil(3000) {
+            val position = pig.moviePosition()?.toDouble() ?: return@waitUntil false
+            if (after == null && near(pig.seekResult(), duration / 2, 1.0) && near(position, duration / 2, 1.0)) after = position
+            after?.let { position > it + 0.1 } == true
+        }, "phát tiếp sau khi kéo tới giữa video")
+        pig.closeVideo()
+        verify(6, view.waitUntil { !view.dialogVisible() }, "đóng video")
     }
 
     @Test @Tag("TCCOMPAT_003")

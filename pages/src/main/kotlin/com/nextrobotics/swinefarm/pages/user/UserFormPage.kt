@@ -100,6 +100,8 @@ class UserFormPage(tab: Page? = null) : BasePage(tab) {
 
     fun submit() = footerButtons().last().click()
 
+    fun cancel() = dialog().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Cancel").setExact(true)).click()
+
     /** Bấm vào [shownText] trong hộp xem rồi gõ [typed]. */
     fun typeOver(shownText: String, typed: String) {
         dialog().getByText(shownText, Locator.GetByTextOptions().setExact(true)).first().click()

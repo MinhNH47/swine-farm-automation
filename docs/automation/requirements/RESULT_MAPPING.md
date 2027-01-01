@@ -340,3 +340,15 @@ Ngày 11/12/2026, giờ Việt Nam. Round 2 đã đọc lại khớp 193 dòng c
 | TCDASH_031 | TCDASH_036 | Blocked | Rà lại theo requirement Dashboard ngày 09/12. |
 | TCDASH_034 | TCDASH_039 | Blocked | Rà lại theo requirement Dashboard ngày 09/12. |
 | TCDASH_035 | TCDASH_040 | Blocked | Rà lại theo requirement Dashboard ngày 09/12. |
+
+
+## Đối chiếu thay đổi ngày 01/01/2027 · TC01B
+
+| Mã lúc chạy hoặc bàn giao | Mã live | Kết quả cũ | Căn cứ |
+| --- | --- | --- | --- |
+| TCCOMPAT_007 Android giả lập | — | Giữ lịch sử bàn giao 25/12, chưa chạy QA | A562–567 là TCCOMPAT_001–006, A568 là TCPERF_001. |
+| TCCOMPAT_008 iOS giả lập | — | Giữ lịch sử bàn giao 25/12, chưa chạy QA | Không có hàng live để chuyển kết quả. |
+| TCROLE_014 điện thoại | TCROLE_014 nghiệm thu ma trận | Chưa có kết quả để chuyển | A355 là kịch bản ma trận bốn nhóm, khác kịch bản đã bỏ. |
+| TCLOG_027–030 mã lịch sử | TCLOG_027–030 MFA | Giữ các dòng cũ trong lịch sử | A70–73 là kịch bản MFA hiện tại, không gán kết quả theo mã trùng. |
+
+Bản nhóm B chỉ chạy kiểm build, offline và dry-run. Giữ kết quả trên sheet ở trạng thái hiện tại. [Bàn giao](../handoff/TC01B.md)

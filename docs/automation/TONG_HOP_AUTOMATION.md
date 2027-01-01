@@ -1,8 +1,19 @@
 # Tổng hợp automation Swine Farm
 
+## Tích hợp ngày 01/01/2027
+
+Nhánh `integration/automation` có **565 TC_ID thuộc 23 module**. Thêm 34 mã và bỏ TCCOMPAT_007/008 theo Testcases A29:A593. Cả hai nhóm đã qua review độc lập về code và kiểm tra offline.
+
+- [TC01A](handoff/TC01A.md) · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836`
+- [TC01B](handoff/TC01B.md) · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553`
+
+Build và secretScan đạt. 95/95 bài offline thuộc 15 lớp đạt, không bỏ qua bài nào. Dry-run mặc định nhận 496 mã trong 1.029 bài, nhóm `manual` nhận 69 mã trong 71 bài. Tổng cộng 565 mã khớp Testcases, không thiếu, dư hoặc trùng. Trong 34 mã mới có 2 mã mặc định (TCPIG_031 và TCLOG_030) và 32 mã `manual`.
+
+Chưa chạy web hay nghiệm thu tại trại. TCPIG_027–029 cần thao tác UI/Postman và bằng chứng, TCACC_002 cần chốt cỡ mẫu. Các ca MFA cần tài khoản QA và cấu hình. TCSEC_004 còn Blocked ở phần tác động chuỗi gốc, TCSEC_007 đối chiếu báo cáo có sẵn, TCSEC_010 kiểm UI, GET và dấu vân tay báo cáo. Không dùng kết quả TCLOG_027–030 cũ cho MFA. TCFMON_012 và TCFMON_014 tiếp tục chờ xác nhận F425 và F427.
+
 ## Nhóm TC01A ngày 01/01/2027
 
-Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` · [Bàn giao TC01A](handoff/TC01A.md) · Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt · Chờ review độc lập và tích hợp.
+Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` · [Bàn giao TC01A](handoff/TC01A.md) · Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt · Đã review và tích hợp.
 
 |Module|Ca mới|Kết quả sản phẩm|
 |---|---|---|
@@ -11,6 +22,7 @@ Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` · [Bàn giao TC01A](handoff
 |TCDASH|1, 040|Chưa chạy, cần khu vực test cô lập và lịch qua nửa đêm|
 |TCFACE|2, 047–048|Chưa chạy, cần người, camera và hồ sơ QA|
 
+## Lịch sử tích hợp tháng 12/2026
 
 31/12/2026 · Đã gộp sáu nhánh vào `integration/automation`. Kết luận review Đạt ở mức code và offline trong phạm vi đã kiểm. Có **22 module, 533 TC_ID**. Đã đối chiếu 151 mã thuộc sáu module với Testcases. **TCFMON_012 và TCFMON_014 chờ xác nhận** tại F425 và F427 theo quyết định của Rin. Hai ca dừng trước khi kết nối máy chủ hay mở trình duyệt và không tính Đạt.
 
@@ -112,27 +124,28 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | Module | TC_ID có code | Số ca | Nhánh và mốc đối chiếu | Tích hợp |
 |---|---|---:|---|---|
 | TCPERF · Hiệu năng và độ ổn định | `TCPERF_001–009` | 9 | [TC30B](handoff/TC30B.md) `b5600519` · [Review](handoff/REVIEW_TC30B.md) `e70251f5` | Đã gộp 31/12, chưa chạy web. |
-| TCLOG · Đăng nhập và phiên | `TCLOG_001–026, 031–034` | 30 | Trên `fix/tclog-tc25` (`a1ca661`) có 30/34 mã theo sheet 25/12: 001–026, 031–034. 027–030 (MFA) chờ BA, dev. Compile, dry-run 25 + 5 manual và secretScan đạt. Review lượt 2 `919a855` Đạt, tích hợp 25/12/2026. [TCLOG_TC25](handoff/TCLOG_TC25.md) · Bản trước: `tclog-n2-n5` · `1cd04e3` · `fix/audit16` (`01ba19d`) · `fix/tclog-live` (`a2a463f`, `bc05594`) · review `8eac9fa` Đạt phần sửa vòng 2. Compile, dry-run 30/32 và secretScan đạt. Kết quả 30 ca Fail do không kết nối được máy chủ ngày 18/12 cần chạy lại vì bộ kiểm kết nối cũ có thể báo nhầm (PB-061). [Bàn giao](handoff/TCLOG_LIVE_18.md) · tích hợp 22/12/2026 | Có |
+| TCLOG · Đăng nhập và phiên | `TCLOG_001–034` | 34 | 01/01/2027 · [TC01B](handoff/TC01B.md) 027–030 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 | TCUXUI · Giao diện, chuông và sidebar | `TCUXUI_001–030` | 30 | [Đối chiếu sheet 25/12](handoff/TCUXUI_TC25.md) trên fix/tcuxui-tc25, code `6d54107`, dry-run 30 mã, review lượt 3 `a9669ac` Đạt, tích hợp 25/12/2026 · [Typography](handoff/TCUXUI_036.md) trên feat/tcuxui-036, code `c2363e9` review Đạt `35b84e4`, dry-run 36, kiểm offline đạt, thiếu 19 trường GEN-14 · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) · [sidebar 12](handoff/TCUXUI_12_DEC21.md) trên fix/sidebar-12-dec21 từ cc74f8f, code `eabf432` review Đạt `2d3f05c`, dry-run 36 mã TCUXUI và kiểm offline đạt, chưa chạy QA. [006](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp | Có |
 | TCNAV · Điều hướng | `TCNAV_001–015` | 15 | [Theo Testcases 21:38 ngày 25/12](handoff/TCNAV_TC2138.md) đã gộp vào `integration/automation`, code `d57c9c1`, `b3ea756`, `b17f1fc`, `cee630e`, `ddb7fcf`, sửa sau review lượt 1 ở `0a82a2a`, `bc164f5`, `3b75e40`, dry-run 15 mã, [review Đạt lượt 2](handoff/REVIEW_TCNAV_TC2138.md) `edb8dc7`, chưa chạy web. Bản 19 ca trước đó: `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Bản 19 ca: có. Bản 15 ca: chưa |
 | TCLANG · Ngôn ngữ | `TCLANG_001–021` | 21 | [Đối chiếu sheet 25/12](handoff/TCLANG_TC25.md) trên fix/tclang-tc25, code `7f71036`, `d7089fc`, `13e9d49`, `992e25d`, dry-run 21 mã, review lượt 3 `5276b55` Đạt, tích hợp 25/12/2026 · `aa65b29` · review `c78bf4d` · `integration/automation` · `749be74` · `fix/audit16` (`01ba19d`) | Có |
-| TCDASH · Dashboard | `TCDASH_001–039, 041, 042` | 41 | [Bản theo sheet 21:38 ngày 25/12](handoff/TCDASH_TC2138.md) đã gộp vào `integration/automation`, code `0ddb03e`, có 001–039, 041, 042, dry-run 41 mã, [review Đạt lượt 2](handoff/REVIEW_TCDASH_TC2138.md) `5d2fc6d`, lượt 1 `1cf85e6` Cần sửa, đã sửa R1–R14, chờ review lượt 2, chưa tích hợp. Bản đang tích hợp: `e7ca487` · review `8e2b227` · `tcdash` · `49dc019` · `fix/audit16` (`01ba19d`) | Có |
+| TCDASH · Dashboard | `TCDASH_001–042` | 42 | 01/01/2027 · [TC01A](handoff/TC01A.md) 040 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
 | TCEVT · AI Events | `TCEVT_001–038` | 38 | đã gộp vào `integration/automation` · [Bàn giao](handoff/TCEVT_TC2138.md) · code `b0c2e4d`, 5 ca manual, [review Đạt lượt 3](handoff/REVIEW_TCEVT_TC2138.md) `cecda03`, chưa chạy trên web. Bản 001–034 cũ `82930b5` đã tích hợp ở `c538d4f` | Chưa |
 | TCCPB · Camera Playback | `TCCPB_001–016` | 16 | [Theo Testcases 21:38 ngày 25/12](handoff/TCCPB_TC2138.md) đã gộp vào `integration/automation`, code `044410e`, `3b872c8`, `32badfc`, `6d172f9`, sửa theo review lượt 1 `e3d323f` ở `d17ef05`, `4cc9e3b`, `f70c6cc`, theo review lượt 2 `2f82619` ở `e31b814`, `e7856ae`, `b2dfcac`, `30aa025`, `2628d98`, `4443b97`, `48d9868`, dry-run 16 mã, 013–016 cần bật manual, [review Đạt lượt 3](handoff/REVIEW_TCCPB_TC2138.md) `f232117`, chưa chạy web. Bản 13 ca trước đó: `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Bản 13 ca: có. Bản 16 ca: chưa |
 | TCWALL · Camera Wall | `TCWALL_001–016` | 16 | [TC30B](handoff/TC30B.md) `b5600519` · [Review](handoff/REVIEW_TC30B.md) `e70251f5` | Đã gộp 31/12, chưa chạy web. |
-| TCCAM · Camera Management | `TCCAM_001–034, 037` | 35 | [Theo Testcases 21:38 ngày 25/12](handoff/TCCAM_TC2138.md) đã gộp vào `integration/automation`, code `8cc8d2a`, `2550cb1`, `545e41d`, sửa sau review lượt 1 ở `b059227`, `9a41e0d`, `3af60e1`, `2f3def3`, sau lượt 2 ở `c004b38`, `267789b`, `d33b9b1`, dry-run 35/37 mã, 035 và 036 chờ dev, [review Đạt lượt 3](handoff/REVIEW_TCCAM_TC2138.md) `4650eb9`, chưa chạy web. Bản 36 ca trước đó: `fix/tccam-complete22` · `e4f64ee` · review `a99629a` · [bàn giao](handoff/CAM_COMPLETE22.md) | Bản 36 ca: có. Bản 35 ca: chưa |
+| TCCAM · Camera Management | `TCCAM_001–037` | 37 | 01/01/2027 · [TC01B](handoff/TC01B.md) 035–036 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–020` | 20 | [Theo Testcases 21:38 ngày 25/12](handoff/TCEDG_TC2138.md) đã gộp vào `integration/automation`, code `a615744` (sửa theo review lượt 1 `6a8cf9f`), dry-run 20 mã (2 ca `manual`), [review Đạt lượt 2](handoff/REVIEW_TCEDG_TC2138.md) `06291b7`, chưa chạy web. Bản 25 ca trước đó: `a6f4743` · review `846233e` · tích hợp `c538d4f` | Bản 25 ca: có. Bản 20 ca: chưa |
-| TCINS · Installation & Setup | `TCINS_001–011` | 11 | `tcins` · code `310b06f` · review `322cfc8` · bàn giao `9f7aceb` · merge `46e2e5d` · [007/009](handoff/SIDEBAR_12_SOURCE.md) code 31d6308 review 237af95 Đạt trên fix/sidebar-12-dec21, đã tích hợp · `fix/audit16` (`01ba19d`) · [rà 17/12](handoff/TCINS_001_011.md) `ac963f0` review [Đạt](handoff/REVIEW_TCINS_001_011.md) `6ac9dd9`, tích hợp 23/12/2026 | Có |
+| TCINS · Installation & Setup | `TCINS_001–015` | 15 | 01/01/2027 · [TC01B](handoff/TC01B.md) 012–015 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 | TCUSER · User Management | `TCUSER_001–029` | 29 | [Theo Testcases 21:38 ngày 25/12](handoff/TCUSER_TC2138.md) đã gộp vào `integration/automation`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, dry-run 29 mã (4 ca `manual`). Review lượt 1 `b6345b4` Cần sửa, đã sửa ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`, [review Đạt lượt 2](handoff/REVIEW_TCUSER_TC2138.md) `4ccc8b7`, chưa chạy web. Bản 15 ca trước đó: [bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Bản 15 ca: có. Bản 29 ca: chưa |
 | TCVEH · Vehicle Access Control | `TCVEH_001–066` | 66 | [TC30A](handoff/TC30A.md) `14dac996` · [Review](handoff/REVIEW_TC30A.md) `b32e00bc` | Đã gộp 31/12, chưa chạy web. |
-| TCFACE · FaceID Access Control | `TCFACE_001–046` | 46 | [Theo Testcases 21:38 ngày 25/12](handoff/TCFACE_TC2138.md) đã gộp vào `integration/automation`, code `68c0054`, `7704a35`, `416fdec`, `e85ce97`, `9e7bb59`, `4d68b59`, `76a70c4`, `6f753bf`, `e1b5fb0`, `90fe412`, `c5e32f3`, review lượt 1 `3a8e6b8` Cần sửa, đã sửa R1–R10 ở `253da32`, `1a04758`, `f6b0af4`, `6dfd459`, dry-run 46 mã, chưa chạy web, [review Đạt lượt 2](handoff/REVIEW_TCFACE_TC2138.md) `5aff8933`, chưa tích hợp. Bản đang tích hợp: `tcface` · [Bàn giao](handoff/TCFACE_001_046.md) · code `7232c08` · [review](handoff/REVIEW_TCFACE_001_046.md) Đạt lượt 6 `fc42190` cho `c7db0a6`, còn R29, R33 mức Thấp xem lại ở lần chạy 033 đầu tiên. 7 ca partial. Compile, dry-run, secretScan đạt, chưa chạy trên web | Có |
+| TCFACE · FaceID Access Control | `TCFACE_001–048` | 48 | 01/01/2027 · [TC01A](handoff/TC01A.md) 047–048 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
 | TCFPZ · Face placement zone | `TCFPZ_001–010` | 10 | [TC30A](handoff/TC30A.md) `14dac996` · [Review](handoff/REVIEW_TC30A.md) `b32e00bc` | Đã gộp 31/12, chưa chạy web. |
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | [TC30A](handoff/TC30A.md) `14dac996` · [Review](handoff/REVIEW_TC30A.md) `b32e00bc` | Đã gộp 31/12, chưa chạy web. 012 và 014 chờ xác nhận. |
-| TCROLE · Role-based Access Control | `TCROLE_001–013` | 13 | [Theo Testcases 21:38 ngày 25/12](handoff/TCROLE_TC2138.md) đã gộp vào `integration/automation`, code `2e37aa2`, `7dbad4a`, `da840bd`, `8ffac5e`, `f520c14`, `a2eb3e7`, `becb5d5`, `06bfb97`, dry-run 13 mã, [review Đạt lượt 1](handoff/REVIEW_TCROLE_TC2138.md) `775a690`, chưa chạy web. Bản 13 ca trước đó (001–003, 005–008, 010–015): `tcrole` nền tcfpz 1ffaa52 · [Bàn giao](handoff/TCROLE_001_015.md) · chưa viết 004, 009 (chờ chốt), 014, 015 partial. Compile, dry-run 13/430, secretScan đạt, chưa chạy trên web · review [Đạt lượt 2](handoff/REVIEW_TCROLE_001_015.md) `429431f` tại `853c513`, R12–R14 sửa sau đó | Bản trước: có. Bản này: chưa |
-| TCPIG · Pig Counting | `TCPIG_001–025` | 25 | `tcpig` · [code](handoff/TCPIG_001_025.md) `ed27e65` · [review vòng 4](handoff/REVIEW_TCPIG_001_025.md) `6e3ed24` Đạt offline, 13/13 bài kiểm, dry-run đủ 25 mã. 18 đủ luồng chờ fixture, [7 partial](handoff/TCPIG_CAN_TRA_LOI.md), chưa chạy QA. | Có |
-| TCSEC · Security & Data Protection | `TCSEC_001, 002, 003, 005` | 4 | `tcsec` nền 1486aaa · code `8590136`, `b4bec3d` · [Bàn giao](handoff/TCSEC_001_007.md) · chưa viết 004, 006 (chờ tcppe gộp), 007 (chờ Q66). Compile, 9/9 offline, dry-run 4/479, secretScan đạt, chưa chạy trên web · review [Đạt lượt 3](handoff/REVIEW_TCSEC_001_007.md) `79a534b` tại `656bfc6`, R15, R16 sửa sau đó · tích hợp 25/12/2026 | Có |
+| TCROLE · Role-based Access Control | `TCROLE_001–014` | 14 | 01/01/2027 · [TC01B](handoff/TC01B.md) 014 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
+| TCPIG · Pig Counting | `TCPIG_001–032` | 32 | 01/01/2027 · [TC01A](handoff/TC01A.md) 026–032 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
+| TCACC · Nghiệm thu độ chính xác | `TCACC_001–007` | 7 | 01/01/2027 · [TC01A](handoff/TC01A.md) 001–007 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
+| TCSEC · Security & Data Protection | `TCSEC_001–010` | 10 | 01/01/2027 · [TC01B](handoff/TC01B.md) 004 và 006–010 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 | TCPPE · PPE Compliance | `TCPPE_001–025` | 25 | [TC30B](handoff/TC30B.md) `b5600519` · [Review](handoff/REVIEW_TC30B.md) `e70251f5` | Đã gộp 31/12, chưa chạy web. |
-| TCCOMPAT · Tương thích | `TCCOMPAT_001–008` | 8 | [Bàn giao](handoff/TCCOMPAT_001_008.md) `a6f65e5` · [Review](handoff/REVIEW_TCCOMPAT_001_008.md) `d827e95` | Đã gộp 25/12. |
+| TCCOMPAT · Tương thích | `TCCOMPAT_001–006` | 6 | 01/01/2027 · [TC01B](handoff/TC01B.md) bỏ 007–008 theo Testcases · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 
 ## Đối chiếu TC_ID với Testcases live
 
@@ -224,3 +237,17 @@ Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm 
 - Sau khi bàn giao code, review hoặc tích hợp, cập nhật dòng tương ứng, mốc đối chiếu TC_ID và tổng số ca duy nhất. Dùng hồ sơ bàn giao để ghi chi tiết từng bước, lỗi và fixture.
 ## TCCOMPAT · tccompat · 25/12/2026
 [Bàn giao](handoff/TCCOMPAT_001_008.md) từ 7041940, 8/8 mã, compile và 7 kiểm offline đạt, dry-run thu 8. QA 0/14, review lượt 2 `d827e95` Đạt ở `a6f65e5`, tích hợp 25/12/2026.
+
+
+## Nhóm B · 01/01/2027
+
+Nhánh `sua/ins-log-cam-role-sec-0101` đối chiếu A–I live ngày 01/01. Tăng 17 mã và bỏ hai mã Tương thích. Kết quả trong nhánh là build, 44/44 bài offline, dry-run đúng 23 mã và secretScan đạt. Đã review và tích hợp. Chờ chạy hiện trường theo [bàn giao TC01B](handoff/TC01B.md).
+
+| Module | Phạm vi nhánh | Số mã của module sau thay đổi | Trạng thái |
+| --- | --- | ---: | --- |
+| TCINS | 012–015 | 15 | Đã biên dịch, cần kiểm ở hai trại |
+| TCLOG | 027–030 | 34 | Đã biên dịch, cần môi trường có MFA và ba tài khoản QA |
+| TCCAM | 035–036 | 37 | Đã biên dịch, cần hai camera QA được cấp |
+| TCROLE | 014 | 14 | Đã biên dịch, cần hồ sơ ma trận và bốn tài khoản |
+| TCSEC | 004, 006–010 | 10 | Đã biên dịch, cần chứng cứ đã lọc và hợp đồng nhật ký |
+| TCCOMPAT | Còn 001–006, rút hai ca mobile | 6 | Dry-run còn đúng sáu mã |

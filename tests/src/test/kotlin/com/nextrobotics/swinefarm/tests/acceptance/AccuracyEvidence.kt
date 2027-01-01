@@ -37,6 +37,14 @@ internal fun pairTurns(standard: List<StandardTurn>, actual: List<ActualTurn>): 
     return standard.map { it to byKey.getValue(it.key) }
 }
 
+internal fun monitoringStrangerEvidenceIsValid(rows: List<Pair<StandardTurn, ActualTurn>>): Boolean {
+    val received = rows.mapNotNull { (standard, actual) ->
+        actual.takeIf { standard.eligible && standard.expected == "Denied" && it.id.isNotBlank() }
+    }
+    return received.all { it.severity == "Critical" && it.eventId.isNotBlank() && it.image.isNotBlank() } &&
+        received.distinctBy { it.eventId }.size == received.size
+}
+
 internal fun timedOutcome(seconds: Int): String? = when {
     seconds < 0 -> error("Cần số giây thực tế")
     seconds < 54 -> "Failed"

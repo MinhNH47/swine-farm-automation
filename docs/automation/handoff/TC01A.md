@@ -8,7 +8,7 @@ Ngày 01/01/2027 · Đọc Testcases live khoảng 10:08, đọc lại 16:06 kh�
 |---|---|---|
 | TCACC_001 | 577 | FaceID 2 trại, 10 người/trại, 5 lượt trước và 5 lượt sau đăng ký/người, 200 lượt hợp lệ. Tối đa 2 sai. Đối chiếu đúng hồ sơ Active → Disabled. Xuất 50 mã lượt cho TCPERF_007. |
 | TCACC_002 | 578 | Hai mẫu lạ và hết hạn, giữ toàn bộ lượt trong mẫu, xác minh quyết định và lý do theo từng nhóm, nhầm người hoặc cho qua nhầm ≤1%. Dev/CP chốt số mẫu. |
-| TCACC_003 | 579 | Face Monitoring, 2 quen và 2 lạ, mỗi người tối đa 3 lượt và có tối thiểu 1 lượt đúng. Event Critical và ảnh cho lượt lạ, lượt quen Low chỉ ở nhật ký, không có AI Event cho bất kỳ lượt người đã đăng ký. |
+| TCACC_003 | 579 | Face Monitoring, 2 quen và 2 lạ, mỗi người tối đa 3 lượt và có tối thiểu 1 lượt đúng. Event Critical và ảnh cho mỗi lượt lạ đủ điều kiện có dòng nhật ký. Lượt quen Low chỉ ở nhật ký, không có AI Event cho bất kỳ lượt người đã đăng ký. |
 | TCACC_004 | 580 | LPR 100 lượt, mỗi trại 20 xe nhóm A tại tiền sát trùng và 15 xe nhóm B ở cả hai vị trí, ≤1 sai; đối chiếu cả biển số. |
 | TCACC_005 | 581 | Pig Counting 100 phiên hai trại, AI Count đúng từng phiên, ≤1 sai. Kiểm mã lô theo mã chạy, chiều và đúng một dòng lịch sử. |
 | TCACC_006 | 582 | PPE 200 lượt hai trại ở hai cổng, 10 người/trại × 5 Compliant + 5 Violation, ≤2 sai. Đối chiếu 5 event High, ảnh, món thiếu/sai với chuẩn. |
@@ -50,7 +50,7 @@ gradlew.bat :tests:secretScan
 | Phạm vi | Kết quả | Ghi chú |
 |---|---|---|
 | Build | Đạt | Build không chạy test web |
-| Offline | Lượt đầu 79/79 bài thuộc 9 lớp. Lượt sửa 43/43 bài thuộc 5 lớp. Cả hai có 0 lỗi và 0 bỏ qua. | Các lớp theo lệnh trên |
+| Offline | Lượt đầu 79/79 bài thuộc 9 lớp. Lượt sửa 43/43 bài thuộc 5 lớp. Kiểm lại R2 đạt 6/6 bài AccuracyEvidenceTest. Các lượt có 0 lỗi và 0 bỏ qua. | Các lớp theo lệnh trên |
 | Dry-run | 17/17 mã, không thiếu, dư hoặc trùng | Đối chiếu 17 mã với tên hàm, tag, DisplayName và Scenario Type |
 | Quét bí mật | Đạt sau offline, dry-run và trước commit | Không đưa tệp môi trường hay bằng chứng trại vào Git |
 | 17 mã Testcases | Chưa chạy tại trại | Cần dữ liệu và lịch chạy; không có kết quả Pass của sản phẩm |
@@ -79,3 +79,4 @@ gradlew.bat :tests:secretScan
 |---|---|---|
 | Rà sơ bộ | Sửa | Hoàn nguyên trước thao tác ghi, đối chiếu mẫu/người/trại/biển, chọn event PPE trước khi kiểm ảnh, 10 giây hình tiến thực, đối chiếu PDF từng trường và giới hạn Dashboard theo mốc event. |
 | Lượt 1 trên 4a942f6a | Sửa | TCACC_002 giữ toàn bộ mẫu lạ và hết hạn. TCACC_003 kiểm AI Events trên mọi lượt của người đã đăng ký. TCDASH_040 chờ tới 00:01 trên cùng document. FaceID xác minh ảnh tải được. TCPIG_032 giữ quyền hoàn nguyên nếu Start hoặc POST sai khi Offline. |
+| R2 trên b05f9c0 | Sửa | Kiểm event Critical và ảnh của mọi lượt lạ đủ điều kiện đã nhận, kể cả lượt nhận dạng sai. Giữ phép mỗi người có ít nhất một lượt đúng riêng. |

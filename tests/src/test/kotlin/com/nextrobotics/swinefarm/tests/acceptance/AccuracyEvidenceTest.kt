@@ -45,6 +45,26 @@ class AccuracyEvidenceTest {
         assertThrows(AssertionError::class.java) { Measurement("R1", 2, csv.dropLast(1) + "R1,T50,2").exportedTurns() }
     }
 
+    @Test
+    fun checksEveryReceivedStrangerEvenIfTheRecognitionWasWrong() {
+        val correct = actual("a", "1").copy(eventId = "E1", severity = "Critical", image = "image-1")
+        val mistaken = actual("b", "2").copy(result = "Approved", eventId = "E2", severity = "Critical", image = "image-2")
+        val rows = listOf(
+            standard("a") to correct,
+            standard("b") to mistaken,
+            standard("blurred").copy(eligible = false) to actual("blurred", "3"),
+            standard("missed") to actual("missed", ""),
+            standard("known").copy(expected = "Approved") to actual("known", "4"),
+        )
+        assertTrue(monitoringStrangerEvidenceIsValid(rows))
+        for (invalid in listOf(mistaken.copy(eventId = ""), mistaken.copy(eventId = correct.eventId),
+            mistaken.copy(severity = "High"), mistaken.copy(image = ""))) {
+            assertFalse(monitoringStrangerEvidenceIsValid(rows.map { (plan, actual) ->
+                plan to if (actual.id == mistaken.id) invalid else actual
+            }))
+        }
+    }
+
     private fun standard(key: String) = StandardTurn(key, "farm", "point", "subject", true, "Denied", 50, 0, "", "")
     private fun actual(key: String, id: String) = ActualTurn(key, id, Instant.EPOCH, 1, "Denied",
         "Unknown Face", "", "", "", "", "", 0, 0)

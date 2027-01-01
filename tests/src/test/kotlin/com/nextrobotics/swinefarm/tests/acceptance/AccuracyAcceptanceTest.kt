@@ -106,23 +106,18 @@ class AccuracyAcceptanceTest {
             assertEquals(2, byPerson.values.count { it.first().first.expected == "Denied" }, "Bước 2: Hai người lạ")
             assertTrue(rows.none { (standard, actual) -> standard.expected == "Approved" && actual.eventId.isNotBlank() },
                 "Bước 4: Không có event AI Events của người đã đăng ký ở bất kỳ lượt nào")
-            val ids = mutableSetOf<String>()
             for (trials in byPerson.values) {
                 val correct = trials.filter { (standard, actual) ->
                     standard.eligible && actual.id.isNotBlank() && actual.result == standard.expected &&
                         (standard.expected != "Approved" || actual.person == standard.subject)
                 }
                 assertTrue(correct.isNotEmpty(), "Bước 3: Mỗi người có ít nhất một lượt đúng trong nhật ký")
-                correct.forEach { (standard, actual) ->
-                    if (standard.expected == "Approved") {
-                        assertEquals("Low", actual.severity, "Bước 4: Lượt quen có mức Low trong nhật ký")
-                    } else {
-                        assertEquals("Critical", actual.severity, "Bước 4: Lượt lạ có event Critical")
-                        assertTrue(actual.eventId.isNotBlank() && ids.add(actual.eventId) && actual.image.isNotBlank(),
-                            "Bước 4: Mỗi lượt Critical khớp một event có ảnh")
-                    }
+                correct.filter { it.first.expected == "Approved" }.forEach { (_, actual) ->
+                    assertEquals("Low", actual.severity, "Bước 4: Lượt quen có mức Low trong nhật ký")
                 }
             }
+            assertTrue(monitoringStrangerEvidenceIsValid(rows),
+                "Bước 4: Mỗi lượt lạ đủ điều kiện đã nhận có một event Critical riêng và ảnh")
         }
     }
 

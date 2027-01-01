@@ -22,31 +22,6 @@ class SecurityHandoverTest {
     }
 
     @Test
-    @Tag("TCSEC_006")
-    @DisplayName("TCSEC_006 Bằng chứng ảnh và video chỉ đọc được khi có phiên đăng nhập")
-    fun TCSEC_006() {
-        val capture = HandoverEvidence.open("TCSEC_006")
-        val path = capture.text(1, "face.relativePath")
-        capture.check(1, "face.relativePath", FACE_PATH.matches(path))
-        for ((index, kind) in MEDIA.withIndex()) {
-            val step = index + 1
-            val reference = capture.text(step, "$kind.mediaRef")
-            capture.equal(4, "$kind.anonymousBrowserRef", reference)
-            capture.equal(5, "$kind.anonymousApiRef", reference)
-            capture.check(step, "$kind.authorizedStatus", capture.number(step, "$kind.authorizedStatus") in 200L..299L)
-            capture.check(step, "$kind.authorizedBytes", capture.number(step, "$kind.authorizedBytes") > 0)
-            capture.yes(step, "$kind.authorizedRendered")
-            capture.no(4, "$kind.anonymousRendered", "$kind.anonymousBrowserCookie", "$kind.anonymousBrowserToken")
-            val authenticatedRequired = capture.number(4, "$kind.anonymousBrowserStatus") in DENIED ||
-                capture.text(4, "$kind.anonymousBrowserFinalPath") == "/login"
-            capture.check(4, "$kind.anonymousBrowserStatus", authenticatedRequired)
-            capture.check(5, "$kind.anonymousApiStatus", capture.number(5, "$kind.anonymousApiStatus") in DENIED)
-            capture.no(5, "$kind.anonymousApiFile", "$kind.anonymousApiAuthorization", "$kind.anonymousApiCookie")
-        }
-        capture.check(5, "mediaRef", MEDIA.map { capture.text(1, "$it.mediaRef") }.distinct().size == MEDIA.size)
-    }
-
-    @Test
     @Tag("TCSEC_007")
     @DisplayName("TCSEC_007 Đối chiếu báo cáo bảo mật mã nguồn, thư viện và web của bản cài")
     fun TCSEC_007() {
@@ -89,9 +64,6 @@ class SecurityHandoverTest {
             "/edge-devices", "/applications/face-monitoring", "/applications/vehicle-access-control",
             "/applications/pig-counting", "/applications/ppe-compliance",
         )
-        val FACE_PATH = Regex("""faceid/captures_sightings_[0-9_-]+_[0-9:_-]+_[A-Za-z0-9-]+_t\d+_[A-Za-z0-9_-]+\.jpg""")
-        val MEDIA = listOf("face", "counting", "ppe")
-        val DENIED = setOf(401L, 403L)
         val REPORTS = listOf("source", "dependencies", "web")
     }
 }

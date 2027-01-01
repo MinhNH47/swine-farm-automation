@@ -1,5 +1,16 @@
 # Tổng hợp automation Swine Farm
 
+## Đợt 1 trên nhánh `sua/wave1-eight`
+
+| Module | Mã | Trạng thái |
+|---|---|---|
+| TCCAM | 035–036 | Chờ review và fixture QA |
+| TCPIG | 027 | Chờ review, hợp đồng biểu mẫu và bốn phiên QA |
+| TCROLE | 014 | Chờ review, hai tài liệu nghiệm thu và tài khoản QA |
+| TCSEC | 006, 008–010 | Chờ review và fixture QA. 008 còn thao tác UI cần khớp cột H |
+
+Xem [bàn giao đợt 1](handoff/WAVE1.md). Chưa tích hợp hoặc chạy web.
+
 ## Tích hợp ngày 01/01/2027
 
 Nhánh `integration/automation` có **565 TC_ID thuộc 23 module**. Thêm 34 mã và bỏ TCCOMPAT_007/008 theo Testcases A29:A593. Cả hai nhóm đã qua review độc lập về code và kiểm tra offline.

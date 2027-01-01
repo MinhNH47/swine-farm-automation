@@ -1,8 +1,9 @@
 package com.nextrobotics.swinefarm.tests.role
 
 import com.nextrobotics.swinefarm.api.client.UserApiClient
+import com.nextrobotics.swinefarm.api.client.CameraApiClient
+import com.nextrobotics.swinefarm.api.spec.CameraListSpec
 import com.nextrobotics.swinefarm.api.spec.PermissionGroupSpec
-import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.pages.camera.CameraManagementPage
 import com.nextrobotics.swinefarm.pages.common.DeleteControlsPage
@@ -24,8 +25,7 @@ import com.nextrobotics.swinefarm.pages.vehicle.RegisteredVehiclesPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleAccessPage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleGatePage
 import com.nextrobotics.swinefarm.pages.vehicle.VehicleRegistrationPage
-import com.nextrobotics.swinefarm.tests.support.BlockerTest
-import com.nextrobotics.swinefarm.tests.support.HandoverEvidence
+import com.nextrobotics.swinefarm.tests.support.WaveOneTest
 import com.nextrobotics.swinefarm.tests.support.PermissionMatrix
 import com.nextrobotics.swinefarm.tests.support.devValues
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,9 +37,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 
 @Tag("TCROLE")
-@Tag("manual")
-class RoleAcceptanceTest : BlockerTest() {
-    override val captureSessionArtifacts = false
+@Tag("wave1")
+class RoleAcceptanceTest : WaveOneTest() {
     private val layout = LayoutPage()
     private val face = FaceAccessPage()
     private val faceForm = FaceRegistrationPage()
@@ -58,19 +57,17 @@ class RoleAcceptanceTest : BlockerTest() {
     private val form = UserFormPage()
     private val removals = DeleteControlsPage()
 
+    override fun checkPreconditions() {
+        super.checkPreconditions()
+        requireQaAccounts(*Role.entries.toTypedArray())
+    }
+
     @Test
     @Tag("TCROLE_014") @Tag("E2ECase")
     @DisplayName("TCROLE_014 Nghiệm thu đủ bốn nhóm theo ma trận quyền đã ký")
     fun TCROLE_014() {
-        val evidence = HandoverEvidence.open(testId)
-        for (group in Role.entries) {
-            for (channel in listOf("web", "api")) {
-                evidence.check(1, "report.${group.name}.$channel",
-                    evidence.list(1, "report.${group.name}.$channel") == (1..12).map { "$it:pass" })
-            }
-        }
-        evidence.check(1, "report.matrix", evidence.text(1, "report.matrix") == evidence.text(1, "signed.matrix"))
-        evidence.yes(1, "signed.bothParties")
+        val records = AcceptanceDocuments.read(requireConfig("SF_WAVE1_ROLE_SIGNED_MATRIX"),
+            requireConfig("SF_WAVE1_ROLE_SUBMITTED_REPORT"))
 
         val path = requireConfig(AUDIT_PATH)
         val title = requireConfig(AUDIT_TITLE)
@@ -78,19 +75,22 @@ class RoleAcceptanceTest : BlockerTest() {
         val camera = requireConfig(CAMERA)
         val zone = requireConfig(ZONE)
         val activeEvent = requireConfig(EVENT)
+        val eventTypeLabel = requireConfig("SF_WAVE1_ROLE_EVENT_TYPE_LABEL")
+        val eventType = requireConfig("SF_WAVE1_ROLE_EVENT_TYPE")
         val service = requireConfig(SERVICE)
         val batch = requireConfig(BATCH)
         val createForm = requireConfig(FORM_LABEL)
         val keys = PermissionMatrix.values(PermissionMatrix.API_KEYS, 10)
         val expectedApi = PermissionMatrix.defaults(keys, devValues(PermissionMatrix.API_LEVELS, 10, Role.entries.size))
 
-        loginPage.open()
-        loginPage.setViewport(1440, 900)
-        if (EnvConfig.headless) blocked(2, "cần trình duyệt hiển thị cho người giữ tài khoản System Admin")
-        log.info("Bước 2: người giữ tài khoản System Admin tự đăng nhập và xác nhận MFA nếu được yêu cầu.")
-        if (!loginPage.waitUntil(OPERATOR_MS) { ready(Role.SYSTEM_ADMIN) }) blocked(2, "chưa đăng nhập System Admin")
-        val baseline = permissions(browserToken(loginPage), 1)
-        if (PermissionMatrix.differences(expectedApi, baseline).isNotEmpty()) blocked(1, "quyền trước nghiệm thu khác ma trận đã ký")
+        records.check(expectedApi)
+        signInQa(Role.SYSTEM_ADMIN, 2)
+        val cameras = CameraApiClient(browserToken(loginPage), apiOrigin).use { it.list() }
+        assertEquals(200, cameras.status, "Bước 2: danh sách camera QA tải được")
+        val cameraFixture = CameraListSpec.managementCameras(cameras).singleOrNull { it.identity == camera }
+        if (cameraFixture?.cameraStatus?.equals("online", ignoreCase = true) != true || cameraFixture.pipelines.isNullOrEmpty()) {
+            blocked(3, "cần camera fixture Online đã gán AI service")
+        }
         var adminMatrix: Map<String, Map<String, String>>? = null
         independently(*Role.entries.mapIndexed { index, role ->
             {
@@ -99,12 +99,11 @@ class RoleAcceptanceTest : BlockerTest() {
                     if (navBar.isLogoutVisible()) navBar.logout()
                     assertTrue(loginPage.waitForPath(LoginPage.PATH, LIMIT) && !loginPage.hasStoredToken(),
                         "Bước $step: phiên trước đã đăng xuất và xóa token khỏi trình duyệt")
-                    assertTrue(loginPage.loginAndWait(credentialsOf(role), LIMIT) && loginPage.waitUntil(LIMIT) { ready(role) },
-                        "Bước $step: đăng nhập đúng nhóm")
+                    signInQa(role, step)
                 }
                 inspectSidebar(role, step)
                 inspectRecords(role, step + 1, batch, createForm)
-                inspectOperations(role, step + 1, path, title, camera, zone, activeEvent, service)
+                inspectOperations(role, step + 1, path, title, camera, zone, activeEvent, eventTypeLabel, eventType, service)
                 inspectUsers(role, step + 1)
                 if (role == Role.SYSTEM_ADMIN) {
                     // Logout thu hồi token theo TCLOG_022. Đọc ma trận khi phiên Admin còn hiệu lực.
@@ -116,9 +115,6 @@ class RoleAcceptanceTest : BlockerTest() {
         assertNotNull(observed, "Bước 10: đã đọc ma trận API trong phiên System Admin")
         assertTrue(PermissionMatrix.differences(expectedApi, observed).isEmpty(), "Bước 10: quyền của bốn nhóm đúng ma trận")
     }
-
-    private fun ready(role: Role) = loginPage.currentPath() == "/" &&
-        navBar.isSidebarShown() && navBar.accountCard().role == GROUPS[role.ordinal]
 
     private fun inspectSidebar(role: Role, step: Int) {
         val expected = if (role == Role.OPERATOR) MENU_EN - NavBarPage.USER_MANAGEMENT_EN else MENU_EN
@@ -164,12 +160,14 @@ class RoleAcceptanceTest : BlockerTest() {
         assertTrue(history.hasEnabledAction(batch, createForm), "Bước $step: có thể lập biểu mẫu của phiên đã chốt")
     }
 
-    private fun inspectOperations(role: Role, step: Int, path: String, title: String, camera: String, zone: String, eventId: String, service: String) {
+    private fun inspectOperations(role: Role, step: Int, path: String, title: String, camera: String, zone: String,
+                                  eventId: String, eventTypeLabel: String, eventType: String, service: String) {
         val canOperate = role != Role.OPERATOR
         visit(NavBarPage.EVENTS_MENU_EN, step)
         event.open(eventId)
         assertTrue(event.waitForContent(LIMIT) && event.details()?.status == "New", "Bước $step: fixture là event chưa xử lý")
         assertPageSettled(event, step)
+        assertEquals(eventType, event.informationValue(eventTypeLabel), "Bước $step: đúng loại event thông thường do QA cấp")
         for (label in EVENT_ACTIONS) {
             assertEquals(canOperate, label in event.actionNames() && !event.actionDisabled(label), "Bước $step: quyền $label")
         }
@@ -189,7 +187,13 @@ class RoleAcceptanceTest : BlockerTest() {
         assertEquals(canOperate, gate.canStart() || gate.canStop(), "Bước $step: quyền thao tác pipeline")
         assertEquals(canOperate, gate.drawState(camera)?.enabled == true, "Bước $step: quyền Draw zone")
         VehicleGatePage.Duration.entries.forEach { kind ->
-            assertTrue(gate.duration(kind) != null, "Bước $step: hiển thị cấu hình ${kind.name}")
+            val duration = gate.duration(kind)
+            assertNotNull(duration, "Bước $step: hiển thị cấu hình ${kind.name}")
+            if (canOperate && duration.editable) {
+                val previous = duration.value.toIntOrNull()
+                assertNotNull(previous, "Bước $step: đọc được thời lượng trước khi kiểm nút lưu")
+                gate.typeDuration(kind, (if (previous > 1) previous - 1 else previous + 1).toString())
+            }
             assertEquals(canOperate, gate.canSaveDuration(kind), "Bước $step: quyền lưu ${kind.name}")
         }
 
@@ -226,9 +230,9 @@ class RoleAcceptanceTest : BlockerTest() {
         assertNotNull(lower, "Bước $step: có tài khoản nhóm dưới trong bảng")
         assertEquals(admin, users.deleteEnabled(lower.email) == true, "Bước $step: quyền xóa tài khoản nhóm dưới")
         if (admin) {
-            val ownGroup = users.rows().firstOrNull { it.group == GROUPS.first() }
-            assertNotNull(ownGroup, "Bước $step: có dòng System Admin")
-            assertFalse(users.deleteEnabled(ownGroup.email) == true, "Bước $step: không được xóa System Admin")
+            val ownGroup = users.rows().filter { it.group == GROUPS.first() }
+            assertTrue(ownGroup.isNotEmpty(), "Bước $step: có dòng System Admin")
+            assertTrue(ownGroup.none { users.deleteEnabled(it.email) == true }, "Bước $step: không được xóa System Admin")
         }
         users.openAdd()
         assertTrue(form.waitUntil { form.isOpen() }, "Bước $step: mở form Add User")
@@ -245,7 +249,7 @@ class RoleAcceptanceTest : BlockerTest() {
         assertTrue(removals.onPage().isEmpty(), "Bước $step: không có thao tác xóa $what")
 
     private fun permissions(token: String, step: Int): Map<String, Map<String, String>> {
-        val response = UserApiClient(token).use { it.permissionGroups() }
+        val response = UserApiClient(token, apiOrigin).use { it.permissionGroups() }
         assertEquals(200, response.status, "Bước $step: GET /api/permission-groups trả 200")
         val matrix = PermissionGroupSpec.matrices(response)
         assertNotNull(matrix, "Bước $step: danh sách quyền có đúng dạng ma trận")
@@ -262,7 +266,6 @@ class RoleAcceptanceTest : BlockerTest() {
         const val BATCH = "SF_TC01B_ROLE_BATCH"
         const val FORM_LABEL = "SF_TC01B_ROLE_FORM_LABEL"
         const val LIMIT = 10_000L
-        const val OPERATOR_MS = 180_000L
         const val VEHICLE = "Vehicle Access Control"
         const val PIG = "Pig Counting"
         const val EDGE = "Edge Devices"

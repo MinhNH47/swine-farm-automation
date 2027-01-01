@@ -31,17 +31,20 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 @Tag("TCCAM")
-@Tag("manual")
+@Tag("wave1")
 class CameraAiShutdownTest : PlaybackTestSupport() {
     private lateinit var cameraKey: String
     private lateinit var cameraId: String
     private lateinit var stoppedLabel: String
 
     override fun checkPreconditions() {
+        qaOrigin("SF_WAVE1_QA_ORIGIN")
         qaOrigin()
         if (!EnvConfig.boolean(DESIGNATED, false)) blocked(1, "cần $DESIGNATED=true cho camera QA tách biệt")
         cameraKey = if (testId == "TCCAM_035") LIVE_CAMERA else RECORDED_CAMERA
         cameraId = requireConfig(cameraKey)
+        val otherCamera = EnvConfig.optional(if (cameraKey == LIVE_CAMERA) RECORDED_CAMERA else LIVE_CAMERA)
+        if (cameraId == otherCamera) blocked(1, "hai ca cần hai mã camera QA khác nhau")
         stoppedLabel = requireConfig(STOPPED_LABEL)
     }
 
@@ -56,9 +59,11 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         wall.navigate(CameraWallPage.PATH)
         assertTrue(wall.waitUntil { wall.tiles().count { it.name == name } == 1 }, "Bước 1: Camera Wall có đúng một ô của camera QA")
         val tile = wall.tiles().single { it.name == name }
+        assertEquals(original.zone, tile.location, "Bước 1: ô Camera Wall khớp khu vực của mã camera QA")
         assertTrue(wall.waitUntil(LIMIT) { total(wall) != null }, "Bước 1: đọc được Total Cameras")
         val before = total(wall)
-        assertTrue((before ?: 0) > 0, "Bước 1: camera QA nằm trong tổng camera")
+        assertNotNull(before, "Bước 1: đọc số tổng Camera Wall")
+        assertTrue(before > 0, "Bước 1: tập camera trên Camera Wall có chứa camera QA")
         assertLive(wall, name, tile.location, 1)
 
         val management = CameraManagementPage(openNewTab())
@@ -111,11 +116,14 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         val replay = playRecorded(range, day, 5)
         assertTrue(Duration.between(initial, replay).abs() <= Duration.ofSeconds(5),
             "Bước 5: giờ nguồn ở lần phát lại khớp đoạn đã chọn")
-        val first = eventList(sample.limit, 6).filter { EventResponseSpec.id(it) == sample.id }
-        val latest = if (first.isEmpty() && sample.limit < CameraApiClient.LIST_LIMIT) {
+        val first = eventList(50, 6).filter { EventResponseSpec.id(it) == sample.id }
+        val latest = if (first.isEmpty()) {
             eventList(CameraApiClient.LIST_LIMIT, 6).filter { EventResponseSpec.id(it) == sample.id }
         } else first
-        assertTrue(latest.singleOrNull()?.let(EventResponseSpec::camera) == cameraId, "Bước 6: GET /api/events còn đúng mã event và mã camera")
+        val saved = latest.singleOrNull()
+        assertNotNull(saved, "Bước 6: GET /api/events còn đúng mã event")
+        assertTrue(EventResponseSpec.camera(saved) == cameraId && EventResponseSpec.time(saved) == sample.at,
+            "Bước 6: event trên API giữ nguyên mã camera và thời điểm")
         restore()
     }
 
@@ -131,7 +139,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         }
     }
 
-    private fun cameraResult(): ApiResult = CameraApiClient(browserToken(loginPage)).use { it.list() }
+    private fun cameraResult(): ApiResult = CameraApiClient(browserToken(loginPage), qaOrigin()).use { it.list() }
 
     private fun camera(step: Int): ManagementCamera {
         val result = cameraResult()
@@ -187,7 +195,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         }
     }
 
-    private data class EventSample(val id: String, val limit: Int)
+    private data class EventSample(val id: String, val at: java.time.Instant)
 
     private fun existingEvent(step: Int): EventSample {
         val now = runTime.toInstant()
@@ -201,13 +209,14 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
                     } == true
             }
             val id = row?.let(EventResponseSpec::id)
-            if (id != null) return EventSample(id, limit)
+            val at = row?.let(EventResponseSpec::time)
+            if (id != null && at != null) return EventSample(id, at)
         }
         blocked(step, "$cameraKey thiếu event có ảnh hoặc video trong 7 ngày ở GET /api/events")
     }
 
     private fun eventList(limit: Int, step: Int): List<com.google.gson.JsonObject> {
-        val response = EventApiClient(browserToken(loginPage)).use { it.list(limit) }
+        val response = EventApiClient(browserToken(loginPage), qaOrigin()).use { it.list(limit) }
         assertEquals(200, response.status, "Bước $step: GET /api/events trả 200")
         return EventResponseSpec.items(response)
     }

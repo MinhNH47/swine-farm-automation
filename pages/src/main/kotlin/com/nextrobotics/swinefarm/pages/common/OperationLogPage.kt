@@ -13,16 +13,30 @@ class OperationLogPage(tab: Page? = null) : BasePage(tab) {
         row.getByRole(AriaRole.CELL).allInnerTexts().map(String::trim)
     }
 
+    fun displaysDenial(text: String): Boolean = page.getByText(text, Page.GetByTextOptions().setExact(true)).first().isVisible
+
+    fun openFirstDetail(label: String) = table().locator("tbody tr").first()
+        .getByRole(AriaRole.BUTTON, com.microsoft.playwright.Locator.GetByRoleOptions().setName(label).setExact(true)).click()
+
+    fun detailVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
+
     fun tableVisible(): Boolean = table().isVisible
 
     fun bulkSelectionVisible(): Boolean = table().locator("input[type=checkbox]:visible, [role=checkbox]:visible").first().isVisible
 
     fun editOrDeleteControls(): List<String> =
-        onSameTab(::DeleteControlsPage).onPage() + page.locator(EDIT_CONTROLS).all().map { "edit" }
+        onSameTab(::DeleteControlsPage).onPage() + page.locator(EDIT_CONTROLS).all().map { "edit" } +
+            listOf(AriaRole.BUTTON, AriaRole.LINK).flatMap { role ->
+                page.getByRole(role, Page.GetByRoleOptions().setName(MUTATION_LABEL)).all()
+                    .filter { it.isVisible }.map { "edit/delete" }
+            }
 
     private fun table() = page.getByRole(AriaRole.TABLE).first()
 
     private companion object {
-        const val EDIT_CONTROLS = "main button[title*=edit i]:visible, main button[aria-label*=edit i]:visible, main button:has(svg.lucide-pencil):visible, main button:has(svg.lucide-square-pen):visible"
+        val MUTATION_LABEL = java.util.regex.Pattern.compile("^(Edit|Delete|Sửa|Xóa)(\\s+.*)?$", java.util.regex.Pattern.CASE_INSENSITIVE)
+        const val EDIT_CONTROLS = "button[title*=edit i]:visible, button[aria-label*=edit i]:visible, " +
+            "button:has(svg.lucide-pencil):visible, button:has(svg.lucide-square-pen):visible, button:has(svg.lucide-trash):visible, " +
+            "button:has(svg.lucide-trash-2):visible"
     }
 }

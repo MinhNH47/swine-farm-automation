@@ -20,46 +20,6 @@ import org.junit.jupiter.api.Test
 @Tag("E2ECase")
 class PigConfirmationFieldTest {
     @Test
-    @Tag("TCPIG_027")
-    @DisplayName("TCPIG_027 Lập biểu mẫu chỉ cho phiên đã chốt, đúng dữ liệu, số AI và chênh lệch khóa")
-    fun TCPIG_027() {
-        val labels = FormLabels.read()
-        val run = PigForms("TCPIG_027")
-        val code = formRunCode()
-        val open = run.read(1, "p2-open", "Mở Counting History, mở biểu mẫu mới phiên P2 Discrepancy; ghi dòng phiên và các ô biểu mẫu", "fromHistory", "form")
-        val history = open.rows("fromHistory").single()
-        val form = open.rows("form").single()
-        assertEquals(labels.pending, form.text("status"), "Bước 1: Biểu mẫu chờ xác nhận")
-        assertEquals("Discrepancy", history.text("status"), "Bước 1: Phiên P2 có chênh lệch")
-        assertEquals("Outbound", history.text("direction"), "Bước 1: Phiên P2 chiều xuất")
-        val expected = sessionFields.map(history::text)
-        assertTrue(expected.none(String::isBlank) && code in history.text("batch"), "Bước 2: P2 thuộc lượt hiện tại, có đủ dữ liệu chênh lệch")
-        assertEquals(expected, sessionFields.map(form::text), "Bước 2: Tất cả trường khớp phiên P2")
-        val readOnly = run.read(3, "p2-attempt-edit", "Thử gõ số khác vào AI Count và Difference rồi ghi giá trị thực tế", "aiCount", "difference")
-        assertEquals(listOf(form.text("aiCount"), form.text("difference")),
-            listOf(readOnly.text("aiCount"), readOnly.text("difference")), "Bước 3: Hai ô không sửa được")
-        val saved = run.read(4, "p2-save", "Nhập $driver và $plate, lưu biểu mẫu P2", "id", "status")
-        assertEquals(labels.pending, saved.text("status"), "Bước 4: Đã lưu, chờ xác nhận")
-        assertTrue(saved.text("id").isNotBlank(), "Bước 4: Có mã biểu mẫu sau lưu")
-        val reopened = run.read(5, "p2-reopen", "Đóng và mở lại biểu mẫu. Ghi bố cục theo thứ tự nhóm và trường của mẫu CP", "id", "driver", "plate", "layout", "form")
-        assertEquals(saved.text("id"), reopened.text("id"), "Bước 5: Mở lại đúng biểu mẫu")
-        assertEquals(listOf(driver, plate), listOf(reopened.text("driver"), reopened.text("plate")), "Bước 5: Giữ tài xế và biển số")
-        assertEquals(required("SF_TCPIG_027_CP_LAYOUT", 5), reopened.text("layout"), "Bước 5: Bố cục theo mẫu CP")
-        assertEquals(expected, sessionFields.map(reopened.rows("form").single()::text), "Bước 5: Giữ toàn bộ trường phiên sau lưu")
-        val matched = run.read(6, "p1-matched", "Mở và lưu biểu mẫu của P1 Matched", "id", "direction", "difference", "reason", "status")
-        assertTrue(matched.text("id").isNotBlank() && matched.text("id") != saved.text("id"), "Bước 6: Lưu P1 thành mã riêng")
-        assertEquals(listOf("Inbound", "0", "", labels.pending),
-            listOf("direction", "difference", "reason", "status").map(matched::text), "Bước 6: Chiều nhập, chênh lệch 0 và lý do trống")
-        val locked = run.read(7, "p3-p4", "Đọc trạng thái và khả năng tạo biểu mẫu của P3 tự dừng chưa chốt và P4 đã hủy", "p3Status", "p4Status", "p3CanCreate", "p4CanCreate", "p4Id")
-        assertEquals(listOf("STOPPED", "Cancelled"), listOf(locked.text("p3Status"), locked.text("p4Status")), "Bước 7: Hai fixture đúng trạng thái")
-        assertFalse(locked.flag("p3CanCreate") || locked.flag("p4CanCreate"), "Bước 7: Không tạo được biểu mẫu")
-        val reject = run.read(8, "p4-rejection", "Dùng endpoint dev cấp để lập biểu mẫu cho P4; ghi mã HTTP và kiểm lại danh sách", "target", "status", "forms")
-        assertEquals(locked.text("p4Id"), reject.text("target"), "Bước 8: Request gửi tới P4")
-        assertEquals(rejection("SF_TCPIG_027_CREATE_ERROR", 8), reject.int("status"), "Bước 8: API từ chối")
-        assertEquals(0, reject.int("forms"), "Bước 8: P4 không có biểu mẫu")
-    }
-
-    @Test
     @Tag("TCPIG_028")
     @DisplayName("TCPIG_028 Hai chữ ký khóa biểu mẫu, lưu ý kiến và đính chính tạo phiên bản mới")
     fun TCPIG_028() {

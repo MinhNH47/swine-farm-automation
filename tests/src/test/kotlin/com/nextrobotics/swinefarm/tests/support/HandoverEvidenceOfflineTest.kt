@@ -1,14 +1,10 @@
 package com.nextrobotics.swinefarm.tests.support
 
-import com.google.gson.JsonParser
-import com.nextrobotics.swinefarm.core.config.Role
 import com.nextrobotics.swinefarm.tests.installation.checkAlarm
 import com.nextrobotics.swinefarm.tests.security.ExpectedOperation
 import com.nextrobotics.swinefarm.tests.security.LITERAL_SAMPLE
 import com.nextrobotics.swinefarm.tests.security.assertLiteralMarkup
-import com.nextrobotics.swinefarm.tests.security.auditSnapshot
 import com.nextrobotics.swinefarm.tests.security.matches
-import com.nextrobotics.swinefarm.tests.security.verifyImmutabilityReport
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -109,41 +105,6 @@ class HandoverEvidenceOfflineTest {
         assertFalse(matches(row, expected.copy(note = "Different")))
     }
 
-    @Test
-    fun deniedMutationsNeedAllFourRolesAndUnchangedResult() {
-        val snapshot = auditSnapshot(JsonParser.parseString("""{"id":"row-A","value":"original"}""").asJsonObject)
-        val reordered = auditSnapshot(JsonParser.parseString("""{"value":"original","id":"row-A"}""").asJsonObject)
-        assertEquals(snapshot, reordered)
-        val report = buildString {
-            for (role in Role.entries) {
-                appendLine("edit.${role.name}.target=row-A")
-                appendLine("edit.${role.name}.status=403")
-                appendLine("delete.${role.name}.target=row-A")
-                appendLine("delete.${role.name}.status=405")
-            }
-            appendLine("before.status=200")
-            appendLine("after.status=200")
-            appendLine("before.id=row-A")
-            appendLine("after.id=row-A")
-            appendLine("before.snapshot=$snapshot")
-            appendLine("after.snapshot=$snapshot")
-            appendLine("before.total=10")
-            appendLine("after.total=11")
-        }
-        verifyImmutabilityReport(fixture(report), "row-A", snapshot)
-        assertThrows(AssertionError::class.java) {
-            verifyImmutabilityReport(fixture(report.replace("delete.OPERATOR.status=405", "delete.OPERATOR.status=200")), "row-A", snapshot)
-        }
-        assertThrows(AssertionError::class.java) {
-            verifyImmutabilityReport(fixture(report.replace("after.snapshot=$snapshot", "after.snapshot=changed-checksum")), "row-A", snapshot)
-        }
-        assertThrows(AssertionError::class.java) {
-            verifyImmutabilityReport(fixture(report.replace("after.total=11", "after.total=9")), "row-A", snapshot)
-        }
-        assertThrows(AssertionError::class.java) {
-            verifyImmutabilityReport(fixture(report), "row-A", "changed-current-row")
-        }
-    }
 
     private fun fixture(body: String) = HandoverEvidence.parse("TCSEC_010", header("TCSEC_010") + body)
     private fun header(id: String) = "case=$id\nformat=1\nrun=run-A\nrelease=qa-build-1\n"

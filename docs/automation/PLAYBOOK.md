@@ -454,3 +454,11 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 - Đối chứng AI ngoài trang gửi kết quả thực tế cùng với mốc, kể cả khi sai kỳ vọng. TCFPZ_008 dùng số lượt tại hai điểm để phân biệt lỗi áp dụng vùng, thiếu bằng chứng và lỗi hoàn nguyên. TCFMON_014 lưu số frame liên tiếp có tâm mặt trong vùng để xác thực bước 3. Khi ca được mở lại, dùng mốc box mới cho bước 4 để đánh giá riêng nếu tiền điều kiện của bước 3 thiếu.
 - Ca có tiền điều kiện mâu thuẫn và Rin đã chọn chờ xác nhận thì giữ TC_ID và luồng test. Chặn qua `checkPreconditions` trước cả bước kiểm máy chủ và tạo trình duyệt. TCFMON_012/014 đang chờ F425/F427.
 - Với TCVEH_065, đặc tả dữ liệu phân biệt lượt dừng trước cách ly với trường thời lượng ngoài phạm vi kiểm. Đối chiếu giá trị UI/API biểu diễn chưa cách ly theo cấu hình của dev.
+
+
+## TC01B · 01/01/2027
+
+- [PB-260] Chứng cứ đã lưu phải có mã TC, mã lượt và bản cài khớp nguồn độc lập. Biên nhận MFA chỉ dùng bí danh tài khoản, mốc thời gian, trạng thái và có hay không có token phiên. Chương trình không đọc mã hoặc mật khẩu từ biên nhận. Ca cần nhập MFA tắt toàn bộ ảnh, trace và video của phiên kiểm. Phạm vi TCLOG_027–029, TCINS và TCROLE. Kiểm đọc hợp đồng bằng `HandoverEvidenceOfflineTest`.
+- [PB-261] Khi tắt tất cả AI của một camera, lưu toàn bộ cặp dịch vụ và trạng thái, đăng ký khôi phục trước lần tắt đầu tiên. Lúc thông báo đã phục hồi, đọc lại đúng tập trước đó, kể cả dịch vụ vốn dừng. Phát lại camera phải có khung hình tiến, cùng camera, ô giờ và ngày nguồn. Với ô 23:30, dùng số giây tính từ đầu ô để xử lý qua nửa đêm. Phạm vi TCCAM_035–036.
+- [PB-262] Nhật ký thao tác đối chiếu từng mã, tác nhân, thời điểm và đối tượng với bằng chứng thao tác gốc. Quyền chỉ đọc kiểm GET, UI và bản ghi hiện tại. Khi đối chiếu báo cáo chống sửa/xóa đã cấp, so dấu vân tay dòng với dữ liệu thực và cả hai ảnh chụp trạng thái của báo cáo. Phạm vi TCSEC_008–010. Bằng chứng trắng hoặc thiếu lượt được xếp Blocked.
+- [PB-263] Kiểm loa và đèn ở trại theo điểm kích hoạt xác định, thời điểm còi bật/tắt và đèn bật riêng. Đối chiếu đúng ID event Critical/High với lần báo đầu tiên, sau đó xác minh độ phủ bản ghi ở cả hai camera tới hết khoảng mất Internet. Phạm vi TCINS_012/014.

@@ -2,6 +2,9 @@
 25/12/2026 · Đối chiếu lại lúc 10:57 ICT · Nhánh `tccompat` từ `7041940`.
 
 ## Testcase
+
+01/01/2027 · Dòng Testcases A562–567 chỉ còn TCCOMPAT_001–006. Hai ca giả lập 007/008 đã rút khỏi code và bộ lọc chạy. Phần bàn giao và kết quả bên dưới là lịch sử của mốc 25/12/2026. Xem [bàn giao TC01B](TC01B.md).
+
 Testcases live A28, A565:A574, A566:I573. TCCOMPAT_001–008 lần lượt dòng 566–573, Happy Case. Hai biên TCPPE_026 và TCPERF_001. Đủ 8 hàm, tag, tiền tố DisplayName và ID Gradle, không đổi mã.
 
 Review UI v2 tab 01, 02 GEN-04/19, 03 NAV-SHELL-05/11/20, 05 và 06 từ dòng 188. SRS v0.3 giới hạn LAN trên máy tính và TV. Giữ hồi quy theo sheet. Q02 chờ quyết định mobile, Q03 chờ quyết định trình duyệt và phiên bản Windows bắt buộc. Không có Req ID COMPAT riêng.
@@ -26,8 +29,6 @@ $env:SF_TCCOMPAT_TARGET='WIN11_EDGE'; .\gradlew.bat :tests:test --rerun-tasks --
 # Trên máy tương ứng chọn WIN10_CHROME hoặc WIN11_CHROME
 $env:SF_TCCOMPAT_TARGET='WIN11_CHROME'
 .\gradlew.bat :tests:test --rerun-tasks --tests "*CompatibilityTest.TCCOMPAT_004" --tests "*CompatibilityTest.TCCOMPAT_005" --tests "*CompatibilityTest.TCCOMPAT_006"
-.\gradlew.bat :tests:test --rerun-tasks --tests "*CompatibilityTest.TCCOMPAT_007"
-.\gradlew.bat :tests:test --rerun-tasks --tests "*CompatibilityTest.TCCOMPAT_008"
 ```
 
 Dev chuẩn bị các khóa sau, đều có tiền tố SF_TCCOMPAT_ và chỉ chứa dữ liệu QA.

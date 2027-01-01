@@ -75,10 +75,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
     /** first là nút EN, second là nút VI. */
     fun languageSelectionWatch(): CssColor.PairWatch = CssColor.recordedBluePair(languageButton("EN"))
 
-    fun tapMenu(name: String) {
-        menuItem(name).tap()
-    }
-
     /** Sau logout ở tab khác, điều hướng về Login có thể xảy ra trong lúc bấm menu. */
     fun clickMenuIfSignedIn(name: String) {
         if (currentPath() == LoginPage.PATH) return
@@ -146,10 +142,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
             return s.pointerEvents !== 'none' && Number(s.opacity) === 1;
         }""") == true
     }
-
-    fun mobileMenuVisible(): Boolean = mobileMenu().isVisible
-
-    fun tapMobileMenu() = mobileMenu().tap()
 
     fun mobileSidebarVisible(): Boolean = nav().evaluateAll("""els => els.some(e => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
@@ -380,7 +372,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
     private fun nav(): Locator = navigationAreas().first()
 
-    private fun mobileMenu(): Locator = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(MOBILE_MENU))
         .or(page.locator("button:has(svg.lucide-menu)")).first()
 
     private fun menuLinks(): Locator = nav().getByRole(AriaRole.LINK)
@@ -455,7 +446,6 @@ class NavBarPage(tab: Page? = null) : BasePage(tab) {
 
         private val LOGOUT_NAME = Pattern.compile("^(sign out|log ?out|đăng xuất)$", Pattern.CASE_INSENSITIVE)
         private val TOGGLE_NAME = Pattern.compile("^((collapse|expand) sidebar|thu gọn.*|mở rộng.*)$", Pattern.CASE_INSENSITIVE)
-        private val MOBILE_MENU = Pattern.compile("^(?:open |toggle )?(?:menu|sidebar|navigation)$", Pattern.CASE_INSENSITIVE)
 
         private const val TEXT_WEIGHT_JS = """e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let leaf = e;
             for (let t = w.nextNode(); t; t = w.nextNode()) { if (t.textContent.trim()) { leaf = t.parentElement; break; } }

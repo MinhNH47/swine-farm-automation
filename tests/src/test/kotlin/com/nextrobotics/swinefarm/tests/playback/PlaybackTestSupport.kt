@@ -314,7 +314,7 @@ abstract class PlaybackTestSupport : CameraActionSupport() {
         val segmentReady = range == null || (remainingMs() > 0 && playback.waitUntil(remainingMs()) {
             val firstClock = LocalTime.parse(range.substringBefore('–'))
             playback.playerHeading()?.contains(range) == true &&
-                overlayTime()?.toLocalTime()?.let { it in firstClock..<firstClock.plusMinutes(30) } == true
+                overlayTime()?.toLocalTime()?.let { Duration.between(firstClock, it).seconds in 0..<SLOT_SECONDS.toLong() } == true
         })
         val running = segmentReady && remainingMs() > 0 && playback.waitForProgress(null, remainingMs())
         val elapsed = Duration.ofNanos(System.nanoTime() - startNanos)

@@ -393,3 +393,10 @@ Nhánh `tcrole` trên `tcfpz` 1ffaa52. [13/15 ca](handoff/TCROLE_001_015.md), ch
 
 ## TCSEC · 24/12/2026
 Nhánh `tcsec` từ 1486aaa. [4/7 ca](handoff/TCSEC_001_007.md) có code (001, 002, 003, 005), không có partial. 004 và 006 chờ `tcppe` gộp vào integration, 007 chờ Q66 và đã có [hướng dẫn ZAP](handoff/TCSEC_007_ZAP.md). Review Đạt lượt 3 `79a534b` tại `656bfc6`, R15 và R16 mức Thấp sửa sau đó. Compile, 9 bài offline, dry-run 4 và 479 mã toàn dự án, secretScan đạt. Chưa chạy web. 001 và 002 chờ dev cấp request, Q78 chờ Rin chốt. `independently`, `readForRestore`, `confirmedCall`, `requireDefaultPermissions`, `settle` đã chuyển lên `BlockerTest`.
+
+
+## Nhánh TC01B · 01/01/2027
+
+Nhánh `sua/ins-log-cam-role-sec-0101` thêm 17 mã TCINS, TCLOG, TCCAM, TCROLE và TCSEC. Bỏ TCCOMPAT_007/008 theo cột A live, giữ lịch sử. Build qua, kiểm offline đạt 43/43, dry-run phát hiện 17 mã mới và 6 mã Tương thích còn hiệu lực. Secret scan đạt. Chưa chạy web, chưa có kết quả hiện trường. TCFMON_012/014 vẫn chờ quyết định theo F425/F427. [Bàn giao TC01B](handoff/TC01B.md)
+
+Hàm mobile đã gỡ từ TC Tương thích gồm `CompatibilityTest.phone`, `CameraWallPage.tapPlay`, `NavBarPage.tapMenu` và điều khiển drawer chỉ dùng ở hai ca đã bỏ. Các ca đếm heo còn dùng hồ sơ thiết bị giả lập theo tag Android/iOS. Khi có yêu cầu khôi phục hai kịch bản Tương thích, lấy lại từ lịch sử `6af71f68` và đối chiếu mã live trước.

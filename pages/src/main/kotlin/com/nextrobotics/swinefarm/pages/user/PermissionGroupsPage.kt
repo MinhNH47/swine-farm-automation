@@ -107,6 +107,7 @@ class PermissionGroupsPage(tab: Page? = null) : BasePage(tab) {
     fun deniedColor(): CssColor.Rgba = colorOf(matrix().locator("tbody $DENIED").first(), "color")
 
     fun clickColumnIcon(group: Int) = columnHeader(group).locator("button").click()
+    fun canEditColumn(group: Int): Boolean = columnHeader(group).locator("button:has(svg.lucide-pencil)").let { it.isVisible && it.isEnabled }
 
     /** Bấm bằng chuột vào icon khóa hoặc icon bút ở đầu cột, kể cả khi icon không bấm được. */
     fun pressColumnIcon(group: Int) = columnHeader(group).locator("svg").click(PRESS_LOCKED)

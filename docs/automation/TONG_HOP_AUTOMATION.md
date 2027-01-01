@@ -212,3 +212,17 @@ Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm 
 - Sau khi bàn giao code, review hoặc tích hợp, cập nhật dòng tương ứng, mốc đối chiếu TC_ID và tổng số ca duy nhất. Dùng hồ sơ bàn giao để ghi chi tiết từng bước, lỗi và fixture.
 ## TCCOMPAT · tccompat · 25/12/2026
 [Bàn giao](handoff/TCCOMPAT_001_008.md) từ 7041940, 8/8 mã, compile và 7 kiểm offline đạt, dry-run thu 8. QA 0/14, review lượt 2 `d827e95` Đạt ở `a6f65e5`, tích hợp 25/12/2026.
+
+
+## Nhóm B · 01/01/2027
+
+Nhánh `sua/ins-log-cam-role-sec-0101` đối chiếu A–I live ngày 01/01. Tăng 17 mã và bỏ hai mã Tương thích. Kết quả trong nhánh là build, 43/43 bài offline, dry-run đúng 23 mã và secretScan đạt. Chờ review độc lập và chạy hiện trường theo [bàn giao TC01B](handoff/TC01B.md).
+
+| Module | Phạm vi nhánh | Số mã của module sau thay đổi | Trạng thái |
+| --- | --- | ---: | --- |
+| TCINS | 012–015 | 15 | Đã biên dịch, cần kiểm ở hai trại |
+| TCLOG | 027–030 | 34 | Đã biên dịch, cần môi trường có MFA và ba tài khoản QA |
+| TCCAM | 035–036 | 37 | Đã biên dịch, cần hai camera QA được cấp |
+| TCROLE | 014 | 14 | Đã biên dịch, cần hồ sơ ma trận và bốn tài khoản |
+| TCSEC | 004, 006–010 | 10 | Đã biên dịch, cần chứng cứ đã lọc và hợp đồng nhật ký |
+| TCCOMPAT | Còn 001–006, rút hai ca mobile | 6 | Dry-run còn đúng sáu mã |

@@ -251,6 +251,7 @@ class CameraManagementPage(tab: Page? = null) : BasePage(tab) {
     }
 
     fun openEditById(id: String) = editByIdButton(id).click()
+    fun editByIdEnabled(id: String): Boolean = editByIdButton(id).let { it.isVisible && it.isEnabled }
     private fun editByIdButton(id: String) = actionCellById(id).locator("button:has(svg[class*='lucide-settings'])")
     private fun actionCellById(id: String) = cell(cameraIdRow(id), Column.ACTIONS)
 

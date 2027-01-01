@@ -27,7 +27,7 @@ A568 đã là TCPERF_001. TCCOMPAT_007/008 giả lập điện thoại đã bỏ
 
 ## Cấu hình khi chạy tại QA hoặc trại
 
-Cài Chrome và viewport theo Testcases. Dùng PB-012 để tránh trùng tài khoản và thiết bị giữa các lượt. Mốc trong bằng chứng lấy từ nguồn quan sát đã cấp, dưới dạng UTC ISO 8601. Lưu tệp ngoài worktree theo tên `<TC_ID>.properties`, một khóa bằng một giá trị trên mỗi dòng UTF-8. Danh sách ngăn cách bằng `|`, giá trị `-` biểu thị danh sách rỗng. Biến `SF_TC01B_EVIDENCE_DIR` trỏ tới thư mục chứng cứ. Đặt `SF_TC01B_EVIDENCE_RUN` và `SF_TC01B_RELEASE` từ lịch QA/bản triển khai, độc lập với tệp. Lỗi phân tích chỉ hiện tên trường. Mỗi tệp bắt đầu với:
+Cài Chrome và viewport theo Testcases. Dùng PB-012 để tránh trùng tài khoản và thiết bị giữa các lượt. Mốc trong bằng chứng lấy từ nguồn quan sát đã cấp, dưới dạng UTC ISO 8601. Lưu tệp ngoài worktree theo tên `<TC_ID>.properties`, một khóa bằng một giá trị trên mỗi dòng UTF-8. Tệp có thể có BOM ở đầu, như khi lưu từ PowerShell. Danh sách ngăn cách bằng `|`, giá trị `-` biểu thị danh sách rỗng. Biến `SF_TC01B_EVIDENCE_DIR` trỏ tới thư mục chứng cứ. Đặt `SF_TC01B_EVIDENCE_RUN` và `SF_TC01B_RELEASE` từ lịch QA/bản triển khai, độc lập với tệp. Lỗi phân tích chỉ hiện tên trường. Mỗi tệp bắt đầu với:
 
 ```properties
 case=TCLOG_027
@@ -73,7 +73,7 @@ $bash='C:/Program Files/Git/bin/bash.exe'
 | Phạm vi | Kết quả | Ghi chú |
 | --- | --- | --- |
 | Build và secretScan | Đạt | Dùng EnvConfig từ cấu hình gốc qua biến đường dẫn. |
-| Offline trọng tâm | 43/43 | Tám lớp, 7 bài mới. |
+| Offline trọng tâm | 44/44 | Tám lớp, 8 bài mới. |
 | Dry-run | 23 mã | 17 mã nhóm B và 6 mã TCCOMPAT, không thực thi thân test. |
 | 17 mã bàn giao | Chưa chạy hiện trường | Cần cấp các kịch bản vận hành, tài liệu thật, màn MFA, thiết bị và hợp đồng nhật ký. |
 
@@ -93,3 +93,4 @@ $bash='C:/Program Files/Git/bin/bash.exe'
 | CAM036 và TCINS012 | Kiểm ngày trên overlay video, số mẫu video tiến, loại và mức độ event, đồng hồ loa/đèn từ một biến cố cùng ID. |
 | Tag và phát hiện ca | TCSEC_008 là E2ECase. TCLOG_030 được phát hiện ở suite mặc định. |
 | TCROLE_014 · thời điểm GET ma trận | Đọc ma trận lúc hoàn tất kiểm System Admin, trước khi đăng xuất. Giữ đối chiếu ở bước 10 để mỗi nhóm chỉ cần đăng nhập một lần. |
+| Biên nhận UTF-8 trên Windows | Nhận BOM ở đầu tệp và kiểm hồi quy cho BOM đầu tệp lẫn BOM nằm trước một khóa ở giữa tệp. |

@@ -216,7 +216,7 @@ Requirement ngày 07/12/2026 đổi sidebar sang 12 mục. Với các ca kiểm 
 
 ## Nhóm B · 01/01/2027
 
-Nhánh `sua/ins-log-cam-role-sec-0101` đối chiếu A–I live ngày 01/01. Tăng 17 mã và bỏ hai mã Tương thích. Kết quả trong nhánh là build, 43/43 bài offline, dry-run đúng 23 mã và secretScan đạt. Chờ review độc lập và chạy hiện trường theo [bàn giao TC01B](handoff/TC01B.md).
+Nhánh `sua/ins-log-cam-role-sec-0101` đối chiếu A–I live ngày 01/01. Tăng 17 mã và bỏ hai mã Tương thích. Kết quả trong nhánh là build, 44/44 bài offline, dry-run đúng 23 mã và secretScan đạt. Chờ review độc lập và chạy hiện trường theo [bàn giao TC01B](handoff/TC01B.md).
 
 | Module | Phạm vi nhánh | Số mã của module sau thay đổi | Trạng thái |
 | --- | --- | ---: | --- |

@@ -397,6 +397,6 @@ Nhánh `tcsec` từ 1486aaa. [4/7 ca](handoff/TCSEC_001_007.md) có code (001, 0
 
 ## Nhánh TC01B · 01/01/2027
 
-Nhánh `sua/ins-log-cam-role-sec-0101` thêm 17 mã TCINS, TCLOG, TCCAM, TCROLE và TCSEC. Bỏ TCCOMPAT_007/008 theo cột A live, giữ lịch sử. Build qua, kiểm offline đạt 43/43, dry-run phát hiện 17 mã mới và 6 mã Tương thích còn hiệu lực. Secret scan đạt. Chưa chạy web, chưa có kết quả hiện trường. TCFMON_012/014 vẫn chờ quyết định theo F425/F427. [Bàn giao TC01B](handoff/TC01B.md)
+Nhánh `sua/ins-log-cam-role-sec-0101` thêm 17 mã TCINS, TCLOG, TCCAM, TCROLE và TCSEC. Bỏ TCCOMPAT_007/008 theo cột A live, giữ lịch sử. Build qua, kiểm offline đạt 44/44, dry-run phát hiện 17 mã mới và 6 mã Tương thích còn hiệu lực. Secret scan đạt. Chưa chạy web, chưa có kết quả hiện trường. TCFMON_012/014 vẫn chờ quyết định theo F425/F427. [Bàn giao TC01B](handoff/TC01B.md)
 
 Hàm mobile đã gỡ từ TC Tương thích gồm `CompatibilityTest.phone`, `CameraWallPage.tapPlay`, `NavBarPage.tapMenu` và điều khiển drawer chỉ dùng ở hai ca đã bỏ. Các ca đếm heo còn dùng hồ sơ thiết bị giả lập theo tag Android/iOS. Khi có yêu cầu khôi phục hai kịch bản Tương thích, lấy lại từ lịch sử `6af71f68` và đối chiếu mã live trước.

@@ -29,6 +29,13 @@ class HandoverEvidenceOfflineTest {
     }
 
     @Test
+    fun acceptsUtf8BomOnlyAtStartOfFile() {
+        val evidence = HandoverEvidence.parse("TCSEC_010", "\uFEFF" + header("TCSEC_010") + "check.ok=true")
+        assertTrue(evidence.flag(1, "check.ok"))
+        assertThrows(AssertionError::class.java) { fixture("\uFEFFcheck.ok=true") }
+    }
+
+    @Test
     fun evidenceIsBoundToCaseRunAndInstalledRelease() {
         val evidence = fixture("check.ok=true")
         evidence.requireRun("run-A", "qa-build-1")

@@ -88,7 +88,7 @@ internal class HandoverEvidence private constructor(private val values: Map<Stri
 
         fun parse(testId: String, text: String): HandoverEvidence {
             val values = mutableMapOf<String, String>()
-            text.lineSequence().map(String::trim).forEachIndexed { index, line ->
+            text.removePrefix("\uFEFF").lineSequence().map(String::trim).forEachIndexed { index, line ->
                 if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
                 val key = line.substringBefore('=')
                 val value = line.substringAfter('=', "").trim()

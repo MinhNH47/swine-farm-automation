@@ -1,5 +1,17 @@
 # Tổng hợp automation Swine Farm
 
+## Nhóm TC01A ngày 01/01/2027
+
+Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` · [Bàn giao TC01A](handoff/TC01A.md) · Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt · Chờ review độc lập và tích hợp.
+
+|Module|Ca mới|Kết quả sản phẩm|
+|---|---|---|
+|TCACC|7, 001–007|Chưa chạy, cần mẫu nghiệm thu hai trại và chứng cứ dev/CP|
+|TCPIG|7, 026–032|Chưa chạy, cần hợp đồng biểu mẫu, camera và fixture riêng|
+|TCDASH|1, 040|Chưa chạy, cần khu vực test cô lập và lịch qua nửa đêm|
+|TCFACE|2, 047–048|Chưa chạy, cần người, camera và hồ sơ QA|
+
+
 31/12/2026 · Đã gộp sáu nhánh vào `integration/automation`. Kết luận review Đạt ở mức code và offline trong phạm vi đã kiểm. Có **22 module, 533 TC_ID**. Đã đối chiếu 151 mã thuộc sáu module với Testcases. **TCFMON_012 và TCFMON_014 chờ xác nhận** tại F425 và F427 theo quyết định của Rin. Hai ca dừng trước khi kết nối máy chủ hay mở trình duyệt và không tính Đạt.
 
 - [Nhóm A](handoff/TC30A.md) gồm TCVEH 66 ca, TCFMON 25 ca và TCFPZ 10 ca. Code `14dac996`, [review](handoff/REVIEW_TC30A.md) `b32e00bc`. Kiểm độc lập có 113 bài offline đạt, 0 lỗi và 2 ca chờ xác nhận.

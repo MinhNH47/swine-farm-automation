@@ -19,6 +19,10 @@ object ResponseSpec {
     }
 
     /** Tổng số dòng server đang lưu; null khi API không trả trường tổng. */
+    /** Chuỗi thật trên object gốc; dùng với khóa do hợp đồng API cung cấp. */
+    fun stringField(json: JsonElement?, key: String): String? =
+        json?.takeIf { it.isJsonObject }?.asJsonObject?.text(key)
+
     fun total(json: JsonElement?): Int? = listOf("total", "totalItems", "totalCount").firstNotNullOfOrNull { integerField(json, it) }
 
     private val LIST_KEYS = listOf("items", "data", "events", "results", "content", "rows", "users", "cameras")

@@ -163,7 +163,7 @@ abstract class PigSessionSupport : PigSupport() {
         return awaitSaved(a, step, finalCount)
     }
 
-    private fun awaitSaved(a: Attempt, step: Int, finalCount: Int): Entry {
+    protected fun awaitSaved(a: Attempt, step: Int, finalCount: Int): Entry {
         var saved = owned(a, step)
         assertTrue(ui.waitUntil {
             if (!saved.session.saved) saved = owned(a, step)

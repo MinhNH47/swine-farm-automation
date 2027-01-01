@@ -22,6 +22,15 @@ class PigCountingPage(tab: Page? = null) : BasePage(tab) {
 
     private fun stream() = page.locator("video:visible").first()
     private fun overlay() = page.locator("svg polygon:visible").first()
+    fun videoFrame(): Double? = stream().takeIf { it.isVisible }?.evaluate(
+        "video => video.readyState >= 2 && video.videoWidth > 0 && !video.paused ? video.currentTime : null",
+    )?.let { (it as Number).toDouble() }
+
+    fun hasRegionOutline(): Boolean = overlay().isVisible
+
+    fun showsNotice(text: String): Boolean = page.locator("[role=alert], [role=status]")
+        .getByText(text, Locator.GetByTextOptions().setExact(true)).first().isVisible
+
     fun streamColor() = effectiveBackground(stream())
     fun regionStroke() = colorOf(overlay(), "stroke")
     fun dashed() = overlay().evaluate("""e => {

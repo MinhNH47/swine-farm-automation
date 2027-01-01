@@ -135,9 +135,16 @@ class FaceProfilesPage(tab: Page? = null) : RegisteredListPage(tab) {
     fun editIsLocked(field: EditField): Boolean = !editControl(field).isEditable
 
     fun typeEdit(field: EditField, value: String) = withoutValue("ô ${field.name}") {
-        if (field == EditField.VALID_FROM || field == EditField.VALID_TO) typeDate(editControl(field), value) else typeInto(editControl(field), value)
+        val control = editControl(field)
+        when (field) {
+            EditField.GATE -> control.selectOption(SelectOption().setLabel(value))
+            EditField.VALID_FROM, EditField.VALID_TO -> typeDate(control, value)
+            else -> typeInto(control, value)
+        }
     }
 
+    fun gateOptions(): List<String> = optionTexts(editControl(EditField.GATE))
+    fun gateIsEmpty(): Boolean = editControl(EditField.GATE).inputValue().isEmpty()
     fun editError(field: EditField): FieldError? = errorOf(editControl(field))
 
     fun photoOptions(): List<String> = optionTexts(photoSelect())

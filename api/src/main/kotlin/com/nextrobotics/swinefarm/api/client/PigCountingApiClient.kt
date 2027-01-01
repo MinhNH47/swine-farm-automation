@@ -4,6 +4,8 @@ import com.nextrobotics.swinefarm.core.base.ApiResult
 import com.nextrobotics.swinefarm.core.base.BaseApiClient
 
 class PigCountingApiClient(token: String?, targetOrigin: String? = null) : BaseApiClient(token, targetOrigin) {
+    fun startSession(body: Map<String, Any>): ApiResult = post("/api/pig-counting/sessions", body)
+
     fun sessions(): ApiResult = get("/api/pig-counting/sessions")
     fun sessions(offset: Int): ApiResult = get("/api/pig-counting/sessions",
         if (offset == 0) mapOf("limit" to 200) else mapOf("limit" to 200, "offset" to offset))

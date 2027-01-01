@@ -1,5 +1,13 @@
 # Playbook automation Swine Farm
 
+## Nhóm TC01A ngày 01/01/2027
+
+- [PB-250] Chốt bảng chuẩn riêng trước checkpoint phát mẫu. Ghép bằng mã lượt, kiểm riêng tập bị loại và tập hợp lệ, đối chiếu mã sản phẩm với timestamp trong lần chạy. Giữ mẫu theo trại, người, vị trí và giai đoạn. · Phạm vi TCACC_001–007 · Kiểm offline phần ghép mẫu, trùng ID, biên dung sai và mẫu xuất TCPERF_007 · Cập nhật 01/01/2027.
+- [PB-251] Theo dõi Dashboard ngay trong lúc dev phát lượt. Chốt hạn từ timestamp của event và giữ nguyên document cho phép đo qua nửa đêm. · Phạm vi TCDASH_040 · Đã biên dịch; cần lịch 23:30–00:05 · Cập nhật 01/01/2027.
+- [PB-252] Kiểm PDF biểu mẫu theo vùng của từng ô, kể cả vùng trống. Đối chiếu thêm hai nét chữ ký độc lập từ ảnh trên web. · Phạm vi TCPIG_029 · Kiểm offline PDF tráo số và tự điền ô trống · Cập nhật 01/01/2027.
+- [PB-253] Trước Start, quan sát hình tiến hết cửa sổ 10 giây, đồng thời giữ AI Count và theo dõi request POST. Sau gián đoạn camera, tính cả UI Camera Wall và quản lý camera từ mốc phục hồi. · Phạm vi TCPIG_031–032 · Đã biên dịch; chờ camera QA · Cập nhật 01/01/2027.
+
+
 Camera 22/12/2026 · Tách cửa sổ lưu 30 ngày khỏi số ngày fixture có bản ghi. Ca ngắt rồi nối lại camera (TCCAM_015, TCWALL_014, 016) dùng CameraRecovery (PB-118, PB-166). Xem handoff/CAM22.md.
 
 Mỗi dòng 1 quy tắc: `[PB-xxx] quy tắc · Phạm vi · Bằng chứng · Có ích · Có hại · Cập nhật`.

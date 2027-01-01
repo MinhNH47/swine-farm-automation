@@ -1,5 +1,10 @@
 # Tình trạng project automation Swine Farm
 
+## Nhóm TC01A ngày 01/01/2027
+
+Nhánh `sua/acc-pig-dash-face-0101` từ `6af71f68` có 17 mã mới theo Testcases live. TCACC_001–007, TCPIG_026–032, TCDASH_040 và TCFACE_047/048 đều có test. Chưa chạy tại trại. TCPIG_031 thu mặc định, 16 ca còn lại bật `manual`. Build, 79/79 bài offline, dry-run 17/17 mã và secretScan đạt. Chờ review độc lập, các fixture và bằng chứng theo [bàn giao TC01A](handoff/TC01A.md).
+
+
 31/12/2026 · Đã gộp sáu nhánh vào `integration/automation`. Kết luận review Đạt ở mức code và offline trong phạm vi đã kiểm. Có **22 module, 533 TC_ID**. Đã đối chiếu 151 mã thuộc sáu module với Testcases. **TCFMON_012 và TCFMON_014 chờ xác nhận** tại F425 và F427 theo quyết định của Rin. Hai ca dừng trước khi kết nối máy chủ hay mở trình duyệt và không tính Đạt.
 
 - [Nhóm A](handoff/TC30A.md) gồm TCVEH 66 ca, TCFMON 25 ca và TCFPZ 10 ca. Code `14dac996`, [review](handoff/REVIEW_TC30A.md) `b32e00bc`. Kiểm độc lập có 113 bài offline đạt, 0 lỗi và 2 ca chờ xác nhận.

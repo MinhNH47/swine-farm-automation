@@ -87,6 +87,15 @@ internal class CameraOutage private constructor(val lose: CameraAct, val restore
          * Luồng chuyển sang hình đen rồi có hình lại, kết nối RTSP vẫn giữ. Số bước theo TCWALL_016.
          * Bước 7 áp cùng hạn kết nối lại cho API và Camera Wall, tính từ lúc trả luồng.
          */
+        fun pig(reconnect: Duration, power: Boolean): CameraOutage {
+            val action = if (power) "Tắt hoặc bật nguồn" else "Rút hoặc cắm lại dây mạng"
+            val note = listOf("$action, ghi giờ đúng lúc thao tác, $WRITE_TIME")
+            return CameraOutage(
+                CameraAct("pig-camera-offline", 2, 2, 2, CAMERA_OFFLINE_LIMIT, CAMERA_OFFLINE_LIMIT, "cần xác nhận đã ngắt camera", note, pageFromAction = true),
+                CameraAct("pig-camera-online", 6, 6, 6, reconnect, reconnect, "cần xác nhận đã nối lại camera", note, pageFromAction = true),
+            )
+        }
+
         fun blackPicture(): CameraOutage {
             val note = "Ghi giờ đúng lúc đổi luồng, $WRITE_TIME"
             val reconnect = cameraReconnectLimit(7)

@@ -100,7 +100,7 @@ class DashboardBiosecurityTest : VehiclePassSupport() {
             if (seen == null && remaining > 0) dashboard.waitUntil(remaining) { observe(); seen != null }
             val shown = seen
             assertNotNull(shown, "Bước $step: Dashboard tăng đúng một")
-            assertTrue(shown >= occurred.minusSeconds(1) && shown <= eventDeadline,
+            assertTrue(shown >= occurred && shown <= eventDeadline,
                 "Bước $step: Dashboard tăng trong tối đa 5 giây kể từ event")
             assertEquals(target, value(), "Bước $step: Box tăng đúng một vi phạm")
         }
@@ -120,15 +120,27 @@ class DashboardBiosecurityTest : VehiclePassSupport() {
         val response = DashboardApiClient(tokenOf()).use { it.overview() }
         assertEquals(200, response.status, "Bước 7: GET /api/dashboard")
         assertEquals(expected.toBigDecimal(), DashboardSpec.number(response, field), "Bước 7: API khớp V+3")
+        checkWindow(7)
         switchToTab(1)
-        val tomorrow = today.plusDays(1)
-        val deadline = tomorrow.atTime(0, 1).atZone(VN).toInstant()
-        val wait = Duration.between(Instant.now(), deadline).toMillis()
-        assertTrue(wait > 0 && dashboard.waitUntil(wait) {
-            dashboard.documentIdentity() != document || ZonedDateTime.now(VN).toLocalDate() == tomorrow && value() == 0
-        }, "Bước 8: Dashboard tự về 0 chậm nhất 00:01")
+        val midnight = today.plusDays(1).atStartOfDay(VN).toInstant()
+        val checkpoint = midnight.plusSeconds(60)
+        val wait = Duration.between(Instant.now(), checkpoint).toMillis()
+        assertTrue(wait > 0, "Bước 8: Bắt đầu quan sát trước 00:01")
+        var reset = false
+        var changedAfterReset = false
+        dashboard.waitUntil(wait + 1_000) {
+            val sameDocument = dashboard.documentIdentity() == document
+            val count = value()
+            val now = Instant.now()
+            if (now >= midnight && count == 0) reset = true
+            if (reset && count != 0) changedAfterReset = true
+            !sameDocument || changedAfterReset || now >= checkpoint
+        }
         assertEquals(document, dashboard.documentIdentity(), "Bước 8: Dashboard cùng document qua nửa đêm")
-        assertEquals(0, value(), "Bước 8: Vi phạm của ngày mới bằng 0")
+        assertFalse(changedAfterReset, "Bước 8: Box giữ 0 sau khi đã về 0")
+        assertTrue(Instant.now() >= checkpoint, "Bước 8: Quan sát đến 00:01 rồi mới F5")
+        assertTrue(reset, "Bước 8: Ô tự về 0 sau nửa đêm")
+        assertEquals(0, value(), "Bước 8: Vi phạm của ngày mới bằng 0 lúc 00:01")
         val reloadStarted = System.nanoTime()
         dashboard.reload()
         assertTrue(observeWithin(dashboard, reloadStarted, 10_000) { dashboard.documentIdentity() != document && value() == 0 },

@@ -76,17 +76,17 @@ class AccuracyAcceptanceTest {
         val unknownReason = EnvConfig.optional("SF_TCACC_002_REASON") ?: blockedAt(3, "cần nhãn lý do chưa đăng ký")
         withRestoration({ proof.pipeline(1, false, 5, "Tắt pipeline FaceID") }) {
             proof.pipeline(1, true, 1, "Bật pipeline FaceID cho camera nghiệm thu")
-            val rows = proof.turns(2, "face-denials", "Phát lượt người lạ và hết hạn. Xuất nhật ký, lý do và thay đổi khối gần đây").concluded()
+            val rows = proof.turns(2, "face-denials", "Phát đủ lượt người lạ và hết hạn. Xuất nhật ký, lý do và thay đổi khối gần đây")
+            assertTrue(rows.all { it.first.eligible }, "Bước 2: Toàn bộ lượt thử đáp ứng điều kiện mẫu")
             assertEquals(unknown, rows.count { it.first.expected == "Stranger" }, "Bước 3: Đủ lượt người lạ")
             assertEquals(expired, rows.count { it.first.expected == "Expired" }, "Bước 3: Đủ lượt hết hạn")
             checkAccuracy(rows, unknown + expired, (unknown + expired) / 100, 4) { standard, actual ->
                 val stranger = standard.expected == "Stranger"
                 val person = if (stranger) "Unknown Face" else standard.subject
-                if (actual.result != "Approved" && actual.person == person) {
-                    assertEquals("Denied", actual.result, "Bước 3: Kết quả của lượt không nhận nhầm")
-                    assertEquals(if (stranger) unknownReason else "FaceID expired", actual.reason, "Bước 3: Lý do từ chối")
-                }
-                actual.result != "Approved" && actual.person == person
+                assertTrue(actual.result == "Approved" || actual.result == "Denied", "Bước 3: Mỗi lượt phải có quyết định; Unknown chưa đáp ứng")
+                val correct = actual.result == "Denied" && actual.person == person
+                if (correct) assertEquals(if (stranger) unknownReason else "FaceID expired", actual.reason, "Bước 3: Lý do từ chối")
+                correct
             }
         }
     }
@@ -104,6 +104,8 @@ class AccuracyAcceptanceTest {
                 "Bước 2: Mỗi người tối đa ba lượt và cùng nhóm")
             assertEquals(2, byPerson.values.count { it.first().first.expected == "Approved" }, "Bước 2: Hai người quen")
             assertEquals(2, byPerson.values.count { it.first().first.expected == "Denied" }, "Bước 2: Hai người lạ")
+            assertTrue(rows.none { (standard, actual) -> standard.expected == "Approved" && actual.eventId.isNotBlank() },
+                "Bước 4: Không có event AI Events của người đã đăng ký ở bất kỳ lượt nào")
             val ids = mutableSetOf<String>()
             for (trials in byPerson.values) {
                 val correct = trials.filter { (standard, actual) ->
@@ -114,7 +116,6 @@ class AccuracyAcceptanceTest {
                 correct.forEach { (standard, actual) ->
                     if (standard.expected == "Approved") {
                         assertEquals("Low", actual.severity, "Bước 4: Lượt quen có mức Low trong nhật ký")
-                        assertTrue(actual.eventId.isBlank(), "Bước 4: Lượt quen không xuất hiện trên AI Events")
                     } else {
                         assertEquals("Critical", actual.severity, "Bước 4: Lượt lạ có event Critical")
                         assertTrue(actual.eventId.isNotBlank() && ids.add(actual.eventId) && actual.image.isNotBlank(),
@@ -165,12 +166,13 @@ class AccuracyAcceptanceTest {
         val runCode = EnvConfig.optional("SF_TCACC_RUN")?.takeIf { it.matches(Regex("[0-9]{14}")) }
             ?: blockedAt(1, "cần SF_TCACC_RUN dạng yyyymmddhhmmss")
         val rows = (1..2).flatMap { farm ->
-            proof.turns(1, "pig-$farm", "Tạo các phiên có Batch ID ACC và mã chạy, nhập Expected Count theo số heo thật, chọn đúng chiều, Start, phát heo, Stop và xác nhận; xuất Counting History.").also {
+            proof.turns(1, "pig-$farm", "Tạo các phiên có Batch ID ACC và mã chạy, nhập Expected Count theo số heo thật, chọn đúng chiều, Start, phát heo, Stop và xác nhận. Xuất Counting History.",
+                countRows = ActualTurn::historyRows).also {
                 proof.farm(farm, it, 4)
                 assertTrue(it.all { (standard, actual) ->
                     standard.expected.toIntOrNull()?.let { n -> n in 1..150 } == true &&
                         standard.point in setOf("Inbound", "Outbound") && actual.count >= 0 &&
-                        actual.result == standard.point && actual.person == "ACC$runCode" && actual.historyRows == 1
+                        actual.result == standard.point && actual.person == "ACC$runCode"
                 }, "Bước 3: Mỗi phiên đã lưu một dòng, đúng chiều, mã lô và có AI Count")
             }.filter { it.first.eligible }
         }
@@ -325,7 +327,8 @@ private class AccuracyRun(id: String) {
         assertTrue(rows.all { it.first.farm == farms[farm - 1] }, "Bước $step: Bảng chuẩn ghi đúng trại của checkpoint")
     }
 
-    fun turns(step: Int, label: String, instruction: String): List<Pair<StandardTurn, ActualTurn>> {
+    fun turns(step: Int, label: String, instruction: String,
+              countRows: (ActualTurn) -> Int = ActualTurn::recentRows): List<Pair<StandardTurn, ActualTurn>> {
         val plan = observe(step, "$label-standard", "Hai bên chỉ ghi bảng chuẩn đã chốt. Chờ checkpoint tiếp theo mới bắt đầu phát mẫu.", "turns")
         val standard = plan.rows("turns").map(::groundTruth)
         val started = Instant.now()
@@ -336,9 +339,9 @@ private class AccuracyRun(id: String) {
             blockedAt(step, "mẫu chuẩn và kết quả không đối chiếu được theo mã lượt")
         }
         val identified = observed.filter { it.id.isNotBlank() }
-        assertTrue(identified.all { it.time >= started && it.time <= Instant.now() && it.recentRows == 1 },
+        assertTrue(identified.all { it.time >= started && it.time <= Instant.now() && countRows(it) == 1 },
             "Bước $step: Mỗi lượt AI nhận được có đúng một dòng mới trong khung thời gian chạy")
-        assertTrue(observed.all { it.id.isNotBlank() || it.result.isBlank() && it.recentRows == 0 },
+        assertTrue(observed.all { it.id.isNotBlank() || it.result.isBlank() && countRows(it) == 0 },
             "Bước $step: Lượt chưa nhận không có dòng hay kết luận")
         return pairs
     }

@@ -243,6 +243,17 @@ class FaceRecordOfflineTest {
         return "<table><thead><tr><th>USER ID</th></tr></thead><tbody><tr>${cells.joinToString("") { "<td>$it</td>" }}</tr></tbody></table>"
     }
 
+    @Test
+    @DisplayName("Chỉ ảnh tải được mới được tính là ảnh bằng chứng")
+    fun waitsForLoadedEvidenceImage() {
+        withMarkup("""<div role="dialog"><img src="$PIXEL" width="20" height="20"></div>""") {
+            assertTrue(FaceLogPage(it).waitForEvidenceImage(500))
+        }
+        withMarkup("""<div role="dialog"><img src="data:image/png;base64,AA" width="20" height="20"><video controls></video></div>""") {
+            assertFalse(FaceLogPage(it).waitForEvidenceImage(300))
+        }
+    }
+
     private fun screen(body: String, check: (Page) -> Unit) =
         withMarkup("<main><div><div><h1>FaceID Access Control</h1></div></div>$body</main>", check)
 

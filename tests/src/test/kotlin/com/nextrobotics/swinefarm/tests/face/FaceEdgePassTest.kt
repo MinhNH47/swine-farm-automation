@@ -135,7 +135,7 @@ class FaceEdgePassTest : FaceRecordSupport() {
 
     private fun checkPhoto(row: Row, step: Int) {
         assertTrue(accessLog.openEvidence(row), "Bước $step: Mở ảnh từ chính dòng của lượt")
-        assertTrue(accessLog.waitForEvidenceContent(), "Bước $step: Tải được ảnh bằng chứng của lượt")
+        assertTrue(accessLog.waitForEvidenceImage(), "Bước $step: Tải được ảnh bằng chứng của lượt")
         assertTrue(accessLog.closeEvidence(), "Bước $step: Đóng ảnh")
     }
 

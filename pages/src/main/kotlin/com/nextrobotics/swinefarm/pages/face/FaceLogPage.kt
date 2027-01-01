@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.BoundingBox
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage
 import com.nextrobotics.swinefarm.pages.common.CellStyle
@@ -56,7 +57,14 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
 
     fun pressEye(row: Row) = press(eye(row))
 
-    fun evidenceIsOpen(): Boolean = viewer().locator("img").first().isVisible
+    fun evidenceIsOpen(): Boolean = evidenceImage().isVisible
+
+    fun waitForEvidenceImage(timeoutMs: Number = EnvConfig.defaultTimeoutMs): Boolean = waitUntil(timeoutMs) {
+        val image = evidenceImage()
+        image.isVisible && image.evaluate("image => image.complete && image.naturalWidth > 0") == true
+    }
+
+    private fun evidenceImage() = viewer().locator("img").first()
 
     fun evidenceBox(): EvidenceBox {
         val title = viewer().getByRole(AriaRole.HEADING).first()
@@ -74,7 +82,7 @@ class FaceLogPage(tab: Page? = null) : AccessLogPage(tab) {
     }
 
     /** Dấu vân tay nội dung ảnh trong hộp, để so ảnh mà không lưu ảnh; null khi trang không đọc lại được tệp ảnh. */
-    fun evidenceFingerprint(): String? = viewer().locator("img").first().evaluate(
+    fun evidenceFingerprint(): String? = evidenceImage().evaluate(
         """async image => {
             try {
                 const response = await fetch(image.currentSrc);

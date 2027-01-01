@@ -159,7 +159,7 @@ class PigFieldSessionTest : PigSessionSupport() {
         prepare()
         livePreview(camera, 1)
         assertTrue(ui.enabled(START), "Bước 1: Start bấm được")
-        if (sessions(1).any { it.camera == camera && it.session.stop == null }) blocked(1, "Camera đã có phiên")
+        val offlineAttempt = guard(camera, batch, 2).also { it.mayBeRejected = true }
         val target = cameras(1).single { it.cameraId == camera }
         val management = CameraManagementPage(openNewTab())
         management.navigate(CameraManagementPage.PATH)
@@ -191,6 +191,7 @@ class PigFieldSessionTest : PigSessionSupport() {
                             assertEquals(status, response.status, "Bước 4: API từ chối tạo phiên")
                             assertEquals(error, ResponseSpec.stringField(response.json, errorField), "Bước 4: Lý do camera mất kết nối")
                             assertFalse(sessions(5).any { it.batch == batch }, "Bước 5: Không có phiên mã lô thử")
+                            offlineAttempt.finished = true
                         }
                     },
                 )

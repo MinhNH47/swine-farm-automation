@@ -19,6 +19,7 @@ abstract class PigSessionSupport : PigSupport() {
         var id: String? = null
         var finished = false
         var submitted = false
+        var mayBeRejected = false
         var expected = 50
     }
 
@@ -180,6 +181,7 @@ abstract class PigSessionSupport : PigSupport() {
         val failures = attempts.asReversed().filterNot { it.finished }.mapNotNull { a ->
             runCatching {
                 val rows = sessions(1).filter { it.camera == a.camera && it.id !in a.before }
+                if (a.mayBeRejected && rows.none { it.batch == a.code }) return@runCatching
                 if (rows.none { it.id == a.id } && a.id != null && a.submitted && rows.none { it.session.stop == null }) return@runCatching
                 val entry = owned(a, 1)
                 if (entry.session.saved) error("Phiên đã lưu ngoài dự kiến, giữ lại để kiểm tra")

@@ -89,15 +89,16 @@ class RoleAcceptanceTest : BlockerTest() {
         if (EnvConfig.headless) blocked(2, "cần trình duyệt hiển thị cho người giữ tài khoản System Admin")
         log.info("Bước 2: người giữ tài khoản System Admin tự đăng nhập và xác nhận MFA nếu được yêu cầu.")
         if (!loginPage.waitUntil(OPERATOR_MS) { ready(Role.SYSTEM_ADMIN) }) blocked(2, "chưa đăng nhập System Admin")
-        val adminToken = browserToken(loginPage)
-        val baseline = permissions(adminToken, 1)
+        val baseline = permissions(browserToken(loginPage), 1)
         if (PermissionMatrix.differences(expectedApi, baseline).isNotEmpty()) blocked(1, "quyền trước nghiệm thu khác ma trận đã ký")
+        var adminMatrix: Map<String, Map<String, String>>? = null
         independently(*Role.entries.mapIndexed { index, role ->
             {
                 val step = index * 2 + 2
                 if (index > 0) {
                     if (navBar.isLogoutVisible()) navBar.logout()
-                    assertTrue(loginPage.waitForPath(LoginPage.PATH, LIMIT), "Bước $step: phiên trước đã đăng xuất")
+                    assertTrue(loginPage.waitForPath(LoginPage.PATH, LIMIT) && !loginPage.hasStoredToken(),
+                        "Bước $step: phiên trước đã đăng xuất và xóa token khỏi trình duyệt")
                     assertTrue(loginPage.loginAndWait(credentialsOf(role), LIMIT) && loginPage.waitUntil(LIMIT) { ready(role) },
                         "Bước $step: đăng nhập đúng nhóm")
                 }
@@ -105,10 +106,15 @@ class RoleAcceptanceTest : BlockerTest() {
                 inspectRecords(role, step + 1, batch, createForm)
                 inspectOperations(role, step + 1, path, title, camera, zone, activeEvent, service)
                 inspectUsers(role, step + 1)
+                if (role == Role.SYSTEM_ADMIN) {
+                    // Logout thu hồi token theo TCLOG_022. Đọc ma trận khi phiên Admin còn hiệu lực.
+                    adminMatrix = permissions(browserToken(loginPage), 10)
+                }
             }
         }.toTypedArray())
-        val after = permissions(adminToken, 10)
-        assertTrue(PermissionMatrix.differences(expectedApi, after).isEmpty(), "Bước 10: quyền của bốn nhóm đúng ma trận")
+        val observed = adminMatrix
+        assertNotNull(observed, "Bước 10: đã đọc ma trận API trong phiên System Admin")
+        assertTrue(PermissionMatrix.differences(expectedApi, observed).isEmpty(), "Bước 10: quyền của bốn nhóm đúng ma trận")
     }
 
     private fun ready(role: Role) = loginPage.currentPath() == "/" &&

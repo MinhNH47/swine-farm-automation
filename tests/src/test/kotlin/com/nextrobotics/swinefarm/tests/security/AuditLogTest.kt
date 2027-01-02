@@ -115,11 +115,8 @@ class AuditLogTest : WaveOneTest() {
         if (points.size < 3 || points.distinct().size != points.size || points.any { pair ->
                 pair.size != 2 || pair.any { it == null || it !in 0.05..0.95 }
             }) blocked(5, "cần ít nhất ba điểm khác nhau nằm trong ảnh PPE")
-        val photo = runCatching { java.nio.file.Path.of(replacements.getValue("facePhoto")).toRealPath() }.getOrNull()
-        val extension = photo?.fileName?.toString()?.substringAfterLast('.')?.lowercase()
-        if (photo == null || !java.nio.file.Files.isRegularFile(photo) || extension !in setOf("png", "jpg", "jpeg")) {
-            blocked(2, "chưa có ảnh người tình nguyện QA được cấp để đăng ký")
-        }
+        val photo = requireFixturePhoto(replacements.getValue("facePhoto"), 2)
+        replacements["facePhoto"] = photo.toString()
         val operations = objectAt(plan, "operations", 1)
         if (operations.keySet() != ACTIONS.map { it.name }.toSet()) blocked(1, "thiếu hoặc dư thao tác trong hợp đồng")
         contracts = ACTIONS.associate { action ->
@@ -186,9 +183,10 @@ class AuditLogTest : WaveOneTest() {
             onTeardown("trả fixture QA " + item.key) {
                 retryRestore(3, log) {
                     fun restored() = runCatching { readValue(adminToken, item.read, item.field, 12) == snapshot }.getOrNull()
-                    if (!restorationStays(admin, RESTORE_WINDOW, ::restored)) {
+                    fun stable() = restorationStays(admin, RESTORE_WINDOW, ::restored) && restored() == true
+                    if (!stable()) {
                         send(adminToken, materialize(item.request, replacements, snapshot, 12), 12)
-                        assertTrue(admin.waitUntil { restored() == true } && restorationStays(admin, RESTORE_WINDOW, ::restored),
+                        assertTrue(admin.waitUntil { restored() == true } && stable(),
                             "Bước 12: trạng thái fixture đã khớp và giữ đúng giá trị ban đầu")
                     }
                 }

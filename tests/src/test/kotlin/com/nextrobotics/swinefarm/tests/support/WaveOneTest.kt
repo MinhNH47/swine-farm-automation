@@ -36,6 +36,15 @@ abstract class WaveOneTest : BlockerTest() {
         return login
     }
 
+    protected fun requireFixturePhoto(file: String, step: Int): java.nio.file.Path {
+        val photo = runCatching { java.nio.file.Path.of(file).toRealPath() }.getOrNull()
+        val extension = photo?.fileName?.toString()?.substringAfterLast('.')?.lowercase()
+        if (photo == null || !java.nio.file.Files.isRegularFile(photo) || extension !in setOf("png", "jpg", "jpeg")) {
+            blocked(step, "chưa có ảnh tình nguyện viên QA được cấp cho form FaceID")
+        }
+        return photo
+    }
+
     protected fun requireIsolatedDeployment(step: Int) {
         if (!EnvConfig.boolean("SF_WAVE1_DISPOSABLE", false)) {
             blocked(step, "cần triển khai QA dùng một lần với SF_WAVE1_DISPOSABLE=true")

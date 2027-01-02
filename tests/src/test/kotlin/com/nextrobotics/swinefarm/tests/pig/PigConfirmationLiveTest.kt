@@ -98,20 +98,25 @@ class PigConfirmationLiveTest : WaveOneTest() {
         assertTrue(history.waitForTable() && history.waitUntil { sessions.all { history.sessionFields(it) != null } },
             "Bước 1: tìm đủ bốn dòng phiên QA ở Counting History")
         val rows = sessions.associateWith { id ->
-            val row = history.sessionFields(id) ?: error("Bước 1: mất dòng phiên fixture")
-            val visible = columns.mapNotNull { (key, name) -> row[name.uppercase()]?.let { key to it } }.toMap()
-            val missing = columns.keys - visible.keys
-            if (missing.isEmpty()) visible else sessionSource(token, id, missing) + visible
+            history.sessionFields(id) ?: error("Bước 1: mất dòng phiên fixture")
         }
-        assertTrue(rows.values.all { runCode in it.getValue("batch") }, "Bước 1: bốn phiên thuộc mã chạy riêng")
+        fun value(id: String, key: String) = rows.getValue(id)[columns.getValue(key).uppercase()]
+            ?: blocked(1, "Counting History cần cột $key để nhận dạng bốn phiên")
+        assertTrue(sessions.all { runCode in value(it, "batch") }, "Bước 1: bốn phiên thuộc mã chạy riêng")
+        val statuses = sessions.associateWith { value(it, "status") }
         assertEquals(listOf("Matched", "Discrepancy", actions.getValue("stopped"), "Cancelled"),
-            sessions.map { rows.getValue(it).getValue("status") }, "Bước 1: đúng trạng thái bốn phiên đã cấp")
+            sessions.map(statuses::getValue), "Bước 1: đúng trạng thái bốn phiên đã cấp")
+        val p2Visible = SESSION_FIELDS.mapNotNull { key ->
+            rows.getValue(p2)[columns.getValue(key).uppercase()]?.let { key to it }
+        }.toMap()
         assertTrue(sessions.all { findForms(token, it, 1).isEmpty() },
             "Bước 1: cả bốn phiên chưa có biểu mẫu trước khi thử")
 
+        val required = SESSION_FIELDS.toSet() - p2Visible.keys
+        val p2Fields = if (required.isEmpty()) p2Visible else sessionSource(token, p2, required) + p2Visible
+        val expected = SESSION_FIELDS.map(p2Fields::getValue)
         openForm(p2, "create", 1)
         assertPending(1)
-        val expected = SESSION_FIELDS.map(rows.getValue(p2)::getValue)
         assertTrue(expected.none(String::isBlank) && read("direction", 2) == "Outbound",
             "Bước 2: P2 chiều xuất có đủ dữ liệu phiên")
         assertEquals(expected, SESSION_FIELDS.map { read(it, 2) }, "Bước 2: đủ mười hai trường khớp phiên P2")
@@ -148,7 +153,7 @@ class PigConfirmationLiveTest : WaveOneTest() {
         for (session in listOf(p3, p4)) {
             assertTrue(history.waitUntil { history.sessionFields(session) != null }, "Bước 7: tìm lại đúng dòng phiên")
             val status = history.sessionFields(session)?.get(columns.getValue("status").uppercase())
-            assertEquals(rows.getValue(session).getValue("status"), status, "Bước 7: phiên vẫn chưa chốt hoặc đã hủy")
+            assertEquals(statuses.getValue(session), status, "Bước 7: phiên vẫn chưa chốt hoặc đã hủy")
             assertFalse(history.sessionActionEnabled(session, actions.getValue("create")),
                 "Bước 7: phiên chưa chốt và phiên đã hủy không có thao tác lập biểu mẫu khả dụng")
         }

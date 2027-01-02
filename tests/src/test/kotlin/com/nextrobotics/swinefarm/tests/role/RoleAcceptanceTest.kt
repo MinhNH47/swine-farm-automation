@@ -15,6 +15,9 @@ import com.nextrobotics.swinefarm.pages.common.OperationLogPage
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
 import com.nextrobotics.swinefarm.pages.face.FaceAccessPage
+import com.nextrobotics.swinefarm.pages.face.FaceCapturePage
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import java.nio.file.Path
 import com.nextrobotics.swinefarm.pages.face.FaceProfilesPage
 import com.nextrobotics.swinefarm.pages.face.FaceRegistrationPage
 import com.nextrobotics.swinefarm.pages.user.PermissionGroupsPage
@@ -43,6 +46,9 @@ class RoleAcceptanceTest : WaveOneTest() {
     private val layout = LayoutPage()
     private val face = FaceAccessPage()
     private val faceForm = FaceRegistrationPage()
+    private val faceCapture = FaceCapturePage()
+    private lateinit var photo: Path
+    private var validationPath: String? = null
     private val faceProfiles = FaceProfilesPage()
     private val vehicles = VehicleAccessPage()
     private val vehicleForm = VehicleRegistrationPage()
@@ -61,6 +67,11 @@ class RoleAcceptanceTest : WaveOneTest() {
     override fun checkPreconditions() {
         super.checkPreconditions()
         requireQaAccounts(*Role.entries.toTypedArray())
+        photo = requireFixturePhoto(requireConfig("SF_WAVE1_ROLE_FACE_PHOTO"), 3)
+        validationPath = EnvConfig.optional("SF_WAVE1_ROLE_FACE_VALIDATE_PATH")?.takeIf(String::isNotBlank)
+        if (validationPath?.let { !it.startsWith("/api/") || !LOCAL_PATH.matches(it) } == true) {
+            blocked(3, "đường dẫn xác thực ảnh QA phải là API nội bộ đã được dev xác nhận không lưu dữ liệu")
+        }
     }
 
     @Test
@@ -138,8 +149,13 @@ class RoleAcceptanceTest : WaveOneTest() {
         face.openTab(FaceAccessPage.Tab.REGISTRATION)
         faceForm.openSubTab(FaceRegistrationPage.SubTab.MANUAL)
         assertTrue(faceForm.waitForForm(LIMIT), "Bước $step: mở form FaceID")
-        assertEquals(matrix.register, faceForm.submit()?.enabled == true, "Bước $step: Register FaceID khả dụng")
-        faceForm.openSubTab(FaceRegistrationPage.SubTab.PROFILES)
+        val unexpected = faceCapture.prepareWithoutSaving(apiOrigin, validationPath) {
+            prepareFace(step)
+            assertTrue(faceForm.waitUntil { faceCapture.showsPhoto() && (faceForm.submit()?.enabled == true) == matrix.register },
+                "Bước $step: Register FaceID khả dụng khi dữ liệu hợp lệ")
+            faceForm.openSubTab(FaceRegistrationPage.SubTab.PROFILES)
+        }
+        assertEquals(0, unexpected, "Bước $step: chuẩn bị form FaceID không yêu cầu ghi dữ liệu")
         assertPageSettled(faceProfiles, step)
         val profile = faceProfiles.rows().firstOrNull() ?: blocked(step, "cần có Registered Profiles")
         assertEquals(matrix.editProfiles, faceProfiles.editIcon(profile)?.enabled == true, "Bước $step: quyền sửa hồ sơ khuôn mặt")
@@ -247,6 +263,19 @@ class RoleAcceptanceTest : WaveOneTest() {
         assertTrue(groups.waitUntil { groups.columns().size == GROUPS.size }, "Bước $step: Permission Groups đã tải")
         assertPageSettled(groups, step)
         assertEquals(matrix.editGroups, GROUPS.indices.any(groups::canEditColumn), "Bước $step: quyền sửa Permission Groups")
+    }
+
+    private fun prepareFace(step: Int) {
+        val today = LocalDate.now(VN_ZONE)
+        faceForm.type(FaceRegistrationPage.Field.FULL_NAME, "QA Role " + runId)
+        faceForm.choose(FaceRegistrationPage.Field.ROLE,
+            faceForm.options(FaceRegistrationPage.Field.ROLE).firstOrNull() ?: blocked(step, "form FaceID cần lựa chọn loại vai trò"))
+        faceForm.choose(FaceRegistrationPage.Field.GATE,
+            faceForm.options(FaceRegistrationPage.Field.GATE).firstOrNull() ?: blocked(step, "form FaceID cần lựa chọn cổng"))
+        faceForm.type(FaceRegistrationPage.Field.VALID_FROM, displayDate(today))
+        faceForm.type(FaceRegistrationPage.Field.VALID_TO, displayDate(today.plusDays(7)))
+        if (!faceCapture.acceptsUpload()) blocked(step, "UI chưa hỗ trợ chọn ảnh QA để quan sát nút đăng ký")
+        faceCapture.upload(photo)
     }
 
     private fun prepareVehicle(step: Int) {

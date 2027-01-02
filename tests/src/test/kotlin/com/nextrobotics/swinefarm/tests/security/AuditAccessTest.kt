@@ -93,6 +93,7 @@ class AuditAccessTest : WaveOneTest() {
         val userTokens = Role.entries.drop(1).mapIndexed { index, role ->
             val step = index + 2
             val login = signInQa(role, step, isolated = true)
+            val token = browserToken(login)
             assertPageSettled(login, step)
             assertFalse(title in login.onSameTab(::NavBarPage).menuNames(), "Bước $step: sidebar không có mục nhật ký")
             val deniedPage = login.onSameTab(::OperationLogPage)
@@ -105,7 +106,7 @@ class AuditAccessTest : WaveOneTest() {
                 (deniedPage.currentPath() != observedPath || deniedPage.rows().isEmpty()) &&
                 !(deniedPage.headingVisible(title) && deniedPage.tableVisible()),
                 "Bước $step: không hiện bảng và dữ liệu nhật ký")
-            browserToken(login)
+            token
         }
 
         val permitted = readLog(browserToken(loginPage), 5)

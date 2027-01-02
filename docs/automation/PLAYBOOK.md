@@ -470,3 +470,11 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 - [PB-261] Khi tắt tất cả AI của một camera, lưu toàn bộ cặp dịch vụ và trạng thái, đăng ký khôi phục trước lần tắt đầu tiên. Lúc thông báo đã phục hồi, đọc lại đúng tập trước đó, kể cả dịch vụ vốn dừng. Phát lại camera phải có khung hình tiến, cùng camera, ô giờ và ngày nguồn. Với ô 23:30, dùng số giây tính từ đầu ô để xử lý qua nửa đêm. Phạm vi TCCAM_035–036.
 - [PB-262] Nhật ký thao tác đối chiếu từng mã, tác nhân, thời điểm và đối tượng với bằng chứng thao tác gốc. Quyền chỉ đọc kiểm GET, UI và bản ghi hiện tại. Khi đối chiếu báo cáo chống sửa/xóa đã cấp, so dấu vân tay dòng với dữ liệu thực và cả hai ảnh chụp trạng thái của báo cáo. Phạm vi TCSEC_008–010. Bằng chứng trắng hoặc thiếu lượt được xếp Blocked.
 - [PB-263] Kiểm loa và đèn ở trại theo điểm kích hoạt xác định, thời điểm còi bật/tắt và đèn bật riêng. Đối chiếu đúng ID event Critical/High với lần báo đầu tiên, sau đó xác minh độ phủ bản ghi ở cả hai camera tới hết khoảng mất Internet. Phạm vi TCINS_012/014.
+
+
+## Đợt 1 · 02/01/2027
+
+- Khi kiểm quyền xem bằng chứng, ghi URL từ phản hồi tải ảnh hoặc video của hộp đang mở. Giữ URL đầy đủ trong bộ nhớ. Kiểm mỗi URL trong context ẩn danh mới và request không cookie, không Authorization. Phạm vi TCSEC_006.
+- Khi kiểm nhật ký, dùng mã bản ghi QA đã đánh dấu và deployment dùng một lần cho thao tác ghi. Đối chiếu HTTP từ chối với GET thật trước và sau. Giữ luồng của TCSEC_009 chỉ đọc.
+- Biểu mẫu đã lưu không xóa được. Kiểm bốn phiên và điều kiện chưa có biểu mẫu trước lần tạo đầu tiên, dùng mã phiên riêng cho từng lượt TCPIG_027.
+- Giữ tham chiếu tab hoặc lấy token trước khi mở tab mới. Camera Wall đối chiếu tổng số với danh sách API đầy đủ. Ở trang nhật ký phân trang, chờ theo mã và mốc thao tác mới thay vì số dòng chung. Khi UI rút gọn thời điểm, so cùng bản ghi theo độ chính xác UI hiển thị.

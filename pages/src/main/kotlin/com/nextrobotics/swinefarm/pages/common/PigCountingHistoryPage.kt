@@ -114,6 +114,27 @@ class PigCountingHistoryPage(tab: Page? = null) : BasePage(tab) {
     fun eyeColor(row: Int) = colorOf(eye(row), "color")
     fun openEvidence(row: Int) = eye(row).click()
 
+    fun evidenceRows(sessionId: String): List<Int> = records().mapIndexedNotNull { index, row ->
+        index.takeIf { row.firstOrNull() == sessionId }
+    }
+
+    fun sessionFields(sessionId: String): Map<String, String>? =
+        rowForSession(sessionId).takeIf { it.count() == 1 }?.let { row ->
+            columns().zip(row.getByRole(AriaRole.CELL).allInnerTexts().map(String::trim)).toMap()
+        }
+
+    fun sessionActionEnabled(sessionId: String, label: String): Boolean =
+        sessionAction(sessionId, label).let { it.isVisible && it.isEnabled }
+
+    fun openSessionAction(sessionId: String, label: String) = sessionAction(sessionId, label).click()
+
+    private fun rowForSession(sessionId: String) = bodyRows().filter(Locator.FilterOptions().setHas(
+        page.locator("td:first-child").getByText(sessionId, Locator.GetByTextOptions().setExact(true)),
+    ))
+
+    private fun sessionAction(sessionId: String, label: String) = rowForSession(sessionId)
+        .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true))
+
     fun hasEnabledAction(batch: String, label: String): Boolean = bodyRows().filter(
         Locator.FilterOptions().setHas(page.getByRole(AriaRole.CELL, Page.GetByRoleOptions().setName(batch).setExact(true))),
     ).getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).let { it.isVisible && it.isEnabled }

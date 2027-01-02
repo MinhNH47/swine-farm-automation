@@ -107,12 +107,12 @@ abstract class AppTest : BaseTest() {
         return directory
     }
 
-    protected fun qaOrigin(): String {
-        val configured = requireConfig("SF_CAM_QA_ORIGIN").trimEnd('/')
+    protected fun qaOrigin(key: String = "SF_CAM_QA_ORIGIN"): String {
+        val configured = requireConfig(key).trimEnd('/')
         val uri = runCatching { java.net.URI(configured) }.getOrNull()
         if (uri == null || uri.scheme !in setOf("http", "https") || uri.host == null || uri.rawUserInfo != null ||
             uri.path.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null || configured != EnvConfig.baseUrl.trimEnd('/')) {
-            Assumptions.abort<Nothing>("Blocked: SF_CAM_QA_ORIGIN phải là origin QA đã xác nhận và trùng SF_URL")
+            Assumptions.abort<Nothing>("Blocked: $key phải là origin QA đã xác nhận và trùng SF_URL")
         }
         return configured
     }

@@ -1,5 +1,13 @@
 # Tình trạng project automation Swine Farm
 
+## Đợt 1 đã tích hợp ngày 02/01/2027
+
+Nhánh `sua/wave1-eight` và `review/wave1-eight` đã gộp vào `integration/automation`. [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec`.
+
+Tám ca chuyển từ `manual` sang `wave1` gồm TCCAM_035/036, TCPIG_027, TCROLE_014, TCSEC_006/008/009/010. Dry-run có 504 mã mặc định (gồm đủ 8 mã đợt 1) và 61 mã `manual`. Tổng cộng 565 mã trong 23 module, khớp Testcases, không thiếu, dư hoặc trùng. Build, secretScan và 313/313 bài offline thuộc 42 lớp đạt. Khi kiểm cấu hình QA sai, cả 8 ca dừng trước khi truy cập web.
+
+Chưa chạy 8 ca trên web. Cần cấu hình nguồn QA và tài khoản được cấp, hai camera riêng, dữ liệu media, bốn phiên đếm mới, mẫu CP, ma trận đã ký và báo cáo đã nộp. Chờ dev cung cấp API biểu mẫu, nhật ký và cách dọn hồ sơ thử. TCPIG_027, TCSEC_008 và TCSEC_010 cần môi trường QA dùng một lần. Khi thiếu cấu hình, giữ trạng thái Blocked.
+
 ## Tích hợp ngày 01/01/2027
 
 Nhánh `integration/automation` có **565 TC_ID thuộc 23 module**. Thêm 34 mã và bỏ TCCOMPAT_007/008 theo Testcases A29:A593. Cả hai nhóm đã qua review độc lập về code và kiểm tra offline.

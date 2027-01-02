@@ -1,5 +1,13 @@
 # Tổng hợp automation Swine Farm
 
+## Đợt 1 đã tích hợp ngày 02/01/2027
+
+Nhánh `sua/wave1-eight` và `review/wave1-eight` đã gộp vào `integration/automation`. [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec`.
+
+Tám ca chuyển từ `manual` sang `wave1` gồm TCCAM_035/036, TCPIG_027, TCROLE_014, TCSEC_006/008/009/010. Dry-run có 504 mã mặc định (gồm đủ 8 mã đợt 1) và 61 mã `manual`. Tổng cộng 565 mã trong 23 module, khớp Testcases, không thiếu, dư hoặc trùng. Build, secretScan và 313/313 bài offline thuộc 42 lớp đạt. Khi kiểm cấu hình QA sai, cả 8 ca dừng trước khi truy cập web.
+
+Chưa chạy 8 ca trên web. Cần cấu hình nguồn QA và tài khoản được cấp, hai camera riêng, dữ liệu media, bốn phiên đếm mới, mẫu CP, ma trận đã ký và báo cáo đã nộp. Chờ dev cung cấp API biểu mẫu, nhật ký và cách dọn hồ sơ thử. TCPIG_027, TCSEC_008 và TCSEC_010 cần môi trường QA dùng một lần. Khi thiếu cấu hình, giữ trạng thái Blocked.
+
 ## Tích hợp ngày 01/01/2027
 
 Nhánh `integration/automation` có **565 TC_ID thuộc 23 module**. Thêm 34 mã và bỏ TCCOMPAT_007/008 theo Testcases A29:A593. Cả hai nhóm đã qua review độc lập về code và kiểm tra offline.
@@ -132,7 +140,7 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCEVT · AI Events | `TCEVT_001–038` | 38 | đã gộp vào `integration/automation` · [Bàn giao](handoff/TCEVT_TC2138.md) · code `b0c2e4d`, 5 ca manual, [review Đạt lượt 3](handoff/REVIEW_TCEVT_TC2138.md) `cecda03`, chưa chạy trên web. Bản 001–034 cũ `82930b5` đã tích hợp ở `c538d4f` | Chưa |
 | TCCPB · Camera Playback | `TCCPB_001–016` | 16 | [Theo Testcases 21:38 ngày 25/12](handoff/TCCPB_TC2138.md) đã gộp vào `integration/automation`, code `044410e`, `3b872c8`, `32badfc`, `6d172f9`, sửa theo review lượt 1 `e3d323f` ở `d17ef05`, `4cc9e3b`, `f70c6cc`, theo review lượt 2 `2f82619` ở `e31b814`, `e7856ae`, `b2dfcac`, `30aa025`, `2628d98`, `4443b97`, `48d9868`, dry-run 16 mã, 013–016 cần bật manual, [review Đạt lượt 3](handoff/REVIEW_TCCPB_TC2138.md) `f232117`, chưa chạy web. Bản 13 ca trước đó: `3990df2` · review `38fd92a` · tích hợp `c538d4f` | Bản 13 ca: có. Bản 16 ca: chưa |
 | TCWALL · Camera Wall | `TCWALL_001–016` | 16 | [TC30B](handoff/TC30B.md) `b5600519` · [Review](handoff/REVIEW_TC30B.md) `e70251f5` | Đã gộp 31/12, chưa chạy web. |
-| TCCAM · Camera Management | `TCCAM_001–037` | 37 | 01/01/2027 · [TC01B](handoff/TC01B.md) 035–036 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
+| TCCAM · Camera Management | `TCCAM_001–037` | 37 | 01/01/2027 · [TC01B](handoff/TC01B.md) 035–036 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` · Đợt 1 (035–036) [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec` | Có |
 | TCEDG · Edge Devices | `TCEDG_001–020` | 20 | [Theo Testcases 21:38 ngày 25/12](handoff/TCEDG_TC2138.md) đã gộp vào `integration/automation`, code `a615744` (sửa theo review lượt 1 `6a8cf9f`), dry-run 20 mã (2 ca `manual`), [review Đạt lượt 2](handoff/REVIEW_TCEDG_TC2138.md) `06291b7`, chưa chạy web. Bản 25 ca trước đó: `a6f4743` · review `846233e` · tích hợp `c538d4f` | Bản 25 ca: có. Bản 20 ca: chưa |
 | TCINS · Installation & Setup | `TCINS_001–015` | 15 | 01/01/2027 · [TC01B](handoff/TC01B.md) 012–015 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 | TCUSER · User Management | `TCUSER_001–029` | 29 | [Theo Testcases 21:38 ngày 25/12](handoff/TCUSER_TC2138.md) đã gộp vào `integration/automation`, code `19b5f39`, `aaeeb7d`, `335fd74`, `6a7bdae`, `2dbeb23`, `556965f`, `135b4e8`, dry-run 29 mã (4 ca `manual`). Review lượt 1 `b6345b4` Cần sửa, đã sửa ở `dc47bf3`, `9ac065f`, `8c0e7a7`, `93901e9`, [review Đạt lượt 2](handoff/REVIEW_TCUSER_TC2138.md) `4ccc8b7`, chưa chạy web. Bản 15 ca trước đó: [bàn giao](handoff/TCUSER_001_031.md) · review [Đạt lượt 2](handoff/REVIEW_TCUSER_001_031.md) tại `25db68a`, chưa chạy QA | Bản 15 ca: có. Bản 29 ca: chưa |
@@ -140,10 +148,10 @@ Bản code d32545a có 241 TC_ID duy nhất, 239 thu thập mặc định, thêm
 | TCFACE · FaceID Access Control | `TCFACE_001–048` | 48 | 01/01/2027 · [TC01A](handoff/TC01A.md) 047–048 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
 | TCFPZ · Face placement zone | `TCFPZ_001–010` | 10 | [TC30A](handoff/TC30A.md) `14dac996` · [Review](handoff/REVIEW_TC30A.md) `b32e00bc` | Đã gộp 31/12, chưa chạy web. |
 | TCFMON · Face Monitoring | `TCFMON_001–025` | 25 | [TC30A](handoff/TC30A.md) `14dac996` · [Review](handoff/REVIEW_TC30A.md) `b32e00bc` | Đã gộp 31/12, chưa chạy web. 012 và 014 chờ xác nhận. |
-| TCROLE · Role-based Access Control | `TCROLE_001–014` | 14 | 01/01/2027 · [TC01B](handoff/TC01B.md) 014 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
-| TCPIG · Pig Counting | `TCPIG_001–032` | 32 | 01/01/2027 · [TC01A](handoff/TC01A.md) 026–032 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
+| TCROLE · Role-based Access Control | `TCROLE_001–014` | 14 | 01/01/2027 · [TC01B](handoff/TC01B.md) 014 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` · Đợt 1 (014) [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec` | Có |
+| TCPIG · Pig Counting | `TCPIG_001–032` | 32 | 01/01/2027 · [TC01A](handoff/TC01A.md) 026–032 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` · Đợt 1 (027) [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec` | Có |
 | TCACC · Nghiệm thu độ chính xác | `TCACC_001–007` | 7 | 01/01/2027 · [TC01A](handoff/TC01A.md) 001–007 · code `a1914d22` · [review Đạt](handoff/REVIEW_TC01A.md) `42b89836` | Có |
-| TCSEC · Security & Data Protection | `TCSEC_001–010` | 10 | 01/01/2027 · [TC01B](handoff/TC01B.md) 004 và 006–010 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
+| TCSEC · Security & Data Protection | `TCSEC_001–010` | 10 | 01/01/2027 · [TC01B](handoff/TC01B.md) 004 và 006–010 · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` · Đợt 1 (006, 008–010) [Bàn giao](handoff/WAVE1.md) `dd8c9249` · [Review Đạt](handoff/REVIEW_WAVE1.md) `928e98ec` | Có |
 | TCPPE · PPE Compliance | `TCPPE_001–025` | 25 | [TC30B](handoff/TC30B.md) `b5600519` · [Review](handoff/REVIEW_TC30B.md) `e70251f5` | Đã gộp 31/12, chưa chạy web. |
 | TCCOMPAT · Tương thích | `TCCOMPAT_001–006` | 6 | 01/01/2027 · [TC01B](handoff/TC01B.md) bỏ 007–008 theo Testcases · code `d4e54b07` · [review Đạt](handoff/REVIEW_TC01B.md) `a756e553` | Có |
 

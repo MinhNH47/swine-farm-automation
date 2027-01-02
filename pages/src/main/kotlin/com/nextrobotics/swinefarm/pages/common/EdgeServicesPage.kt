@@ -102,6 +102,11 @@ class EdgeServicesPage(tab: Page? = null) : BasePage(tab) {
         .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(Pattern.compile("^(X|Close|Đóng)$"))).isVisible
     fun confirmationInputVisible(): Boolean = confirmationInput().isVisible
 
+    fun confirmRestart(container: String, label: String) {
+        confirmationInput().fill(container)
+        confirmation().getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(label).setExact(true)).click()
+    }
+
     private fun usesMonospace(locator: Locator): Boolean =
         locator.evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')") == true
 

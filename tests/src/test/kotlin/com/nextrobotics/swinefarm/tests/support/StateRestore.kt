@@ -1,6 +1,7 @@
 package com.nextrobotics.swinefarm.tests.support
 
 import org.slf4j.Logger
+import com.nextrobotics.swinefarm.core.base.BasePage
 
 /** Lệnh đổi trạng thái: [state] là trạng thái sau lệnh, [limitMs] là thời gian tối đa để API đổi sang trạng thái đó. */
 internal class SentCommand(val state: String, val limitMs: Long)
@@ -38,4 +39,15 @@ internal fun retryRestore(times: Int, log: Logger, restore: () -> Unit) {
         log.warn("Trả lại chưa xong, làm lại: {}", problem.message)
     }
     restore()
+}
+
+/** Xác nhận dữ liệu giữ nguyên suốt cửa sổ theo dõi, kể cả khi lần đọc đầu chưa rõ. */
+internal fun restorationStays(view: BasePage, windowMs: Long, restored: () -> Boolean?): Boolean {
+    var confirmed = false
+    val changed = view.waitUntil(windowMs) {
+        val state = restored()
+        if (state == true) confirmed = true
+        state == false
+    }
+    return confirmed && !changed
 }

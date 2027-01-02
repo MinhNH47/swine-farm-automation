@@ -196,8 +196,9 @@ abstract class PlaybackTestSupport : CameraActionSupport() {
     protected fun configuredCamera(key: String, step: Int): CameraFixture =
         CameraApiClient(tokenOf()).use { cameraFixture(it, fixtureConfig(key, step), step, online = true) }
 
-    protected fun recordedThrough(camera: CameraFixture, date: LocalDate, step: Int): CameraRecordingSpec.Coverage =
-        CameraApiClient(tokenOf()).use { recordings(it, camera, date, step) }
+    protected fun recordedThrough(
+        camera: CameraFixture, date: LocalDate, step: Int, token: String = tokenOf(), origin: String? = null,
+    ): CameraRecordingSpec.Coverage = CameraApiClient(token, origin).use { recordings(it, camera, date, step) }
 
     protected fun chooseCamera(camera: CameraFixture, step: Int, assertLabel: Boolean = false) {
         rememberWorkspace(step)

@@ -66,6 +66,31 @@ class FaceCapturePage(tab: Page? = null) : FaceScreenPage(tab) {
 
     fun upload(photo: Path) = chooseFile(fileInput().first(), photo)
 
+    /** Chỉ cho phép thao tác đọc và API xác thực ảnh không lưu dữ liệu trong lúc kiểm nút đăng ký. */
+    fun prepareWithoutSaving(origin: String, validationPath: String?, action: () -> Unit): Int {
+        var blocked = 0
+        val allRequests = "**/*"
+        val filter = java.util.function.Consumer<com.microsoft.playwright.Route> { route ->
+            val request = route.request()
+            val isValidation = validationPath != null && request.method() == "POST" &&
+                request.url().substringBefore('?') == origin + validationPath
+            if (request.method() in setOf("GET", "HEAD", "OPTIONS") || isValidation) {
+                route.fallback()
+            } else {
+                blocked++
+                route.abort()
+            }
+        }
+        page.route(allRequests, filter)
+        try {
+            action()
+        } finally {
+            page.unroute(allRequests, filter)
+        }
+        return blocked
+    }
+
+
     /** Lý do ảnh bị từ chối: nhãn nền đỏ trong khung ảnh, hoặc dòng chữ đỏ trong khối; null khi không có. */
     fun problem(): String? = label()?.takeIf { it.paint.background.isRed }?.text
         ?: area().locator("p:visible, span:visible, small:visible, div:visible, li:visible").all().firstOrNull {

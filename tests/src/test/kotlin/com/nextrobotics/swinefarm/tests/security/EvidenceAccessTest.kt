@@ -1,6 +1,8 @@
 package com.nextrobotics.swinefarm.tests.security
 
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.config.EnvConfig
+import com.nextrobotics.swinefarm.api.client.AnonymousMediaClient
 import com.nextrobotics.swinefarm.pages.common.AccessLogPage
 import com.nextrobotics.swinefarm.pages.common.EvidenceMediaPage
 import com.nextrobotics.swinefarm.pages.common.EvidenceMediaPage.Kind
@@ -50,7 +52,7 @@ class EvidenceAccessTest : WaveOneTest() {
         faceApp.navigate(FaceAccessPage.PATH)
         faceApp.openTab(FaceAccessPage.Tab.LOG)
         val faceRow = findImageRow(face, faceFixture, FaceLogPage.CAMERA, FaceLogPage.TIME, 1)
-        val photo = recorder.observe(Kind.IMAGE, origin, faceFixture.prefix) {
+        val photo = recorder.observe(Kind.IMAGE, origin, faceFixture.prefix, blobFile("FACE", 1)) {
             assertTrue(face.openEvidence(faceRow), "Bước 1: mở hộp ảnh của lượt FaceID QA")
         }
         assertNotNull(photo, "Bước 1: ảnh FaceID đã tải và có phản hồi Network cho đúng media")
@@ -61,7 +63,7 @@ class EvidenceAccessTest : WaveOneTest() {
         history.openHistory()
         assertTrue(history.waitForTable() && history.waitUntil { history.evidenceRows(sessionId).size == 1 },
             "Bước 2: tìm đúng phiên QA trong Counting History")
-        val video = recorder.observe(Kind.VIDEO, origin, videoPrefix) {
+        val video = recorder.observe(Kind.VIDEO, origin, videoPrefix, blobFile("PIG", 2)) {
             history.openEvidence(history.evidenceRows(sessionId).single())
         }
         assertNotNull(video, "Bước 2: video phiên QA tải được và có phản hồi Network tương ứng")
@@ -71,7 +73,7 @@ class EvidenceAccessTest : WaveOneTest() {
         ppeApp.navigate(PpePage.PATH)
         ppeApp.openTab(PpePage.Tab.LOG)
         val ppeRow = findImageRow(ppe, ppeFixture, PpeLogPage.CAMERA, PpeLogPage.TIME, 3)
-        val ppePhoto = recorder.observe(Kind.IMAGE, origin, ppeFixture.prefix) {
+        val ppePhoto = recorder.observe(Kind.IMAGE, origin, ppeFixture.prefix, blobFile("PPE", 3)) {
             assertTrue(ppe.openEvidence(ppeRow), "Bước 3: mở hộp ảnh của lượt PPE QA")
         }
         assertNotNull(ppePhoto, "Bước 3: ảnh PPE tải được và có phản hồi Network tương ứng")
@@ -85,7 +87,7 @@ class EvidenceAccessTest : WaveOneTest() {
                 "Bước 4: phiên ẩn danh không xem được tệp bằng chứng")
         }
         for (address in addresses) {
-            val response = recorder.getWithoutSession(address)
+            val response = AnonymousMediaClient.read(address.requestUri())
             assertTrue(response.status in DENIED && response.errorContent, "Bước 5: GET không xác thực bị từ chối và không trả file")
         }
     }
@@ -109,6 +111,12 @@ class EvidenceAccessTest : WaveOneTest() {
         mediaPrefix(kind, step),
     )
 
+    private fun blobFile(kind: String, step: Int): String? {
+        val file = EnvConfig.optional("SF_WAVE1_MEDIA_" + kind + "_FILE")?.takeIf(String::isNotBlank) ?: return null
+        if (!FILE.matches(file) || file in setOf(".", "..")) blocked(step, "cần tên tệp QA để nhận dạng media được mở bằng blob")
+        return file
+    }
+
     private fun mediaPrefix(kind: String, step: Int): String {
         val prefix = requireConfig("SF_WAVE1_MEDIA_" + kind + "_PREFIX")
         if (!PREFIX.matches(prefix)) blocked(step, "cần tiền tố đường dẫn media cùng origin")
@@ -116,6 +124,7 @@ class EvidenceAccessTest : WaveOneTest() {
     }
 
     private companion object {
+        val FILE = Regex("[A-Za-z0-9._-]+")
         val PREFIX = Regex("/(?:[A-Za-z0-9_-]+/)+")
         val FACE_PATH = Regex("""faceid/captures_sightings_[0-9_-]+_[0-9_-]+_[A-Za-z0-9_-]+_t[0-9]+_[A-Za-z0-9_-]+[.]jpg""")
         val DENIED = setOf(401, 403)

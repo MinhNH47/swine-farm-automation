@@ -28,6 +28,7 @@ internal class AcceptanceDocuments private constructor(private val signed: JsonO
         val report = section(submitted, "results")
         for (role in Role.entries) {
             val signedRows = section(matrixRows, role.name)
+            val requirement = RoleAcceptanceMatrix(role).documentRows()
             val usage = section(report, role.name)
             for (channel in listOf("web", "api")) {
                 val testedRows = section(usage, channel)
@@ -37,7 +38,7 @@ internal class AcceptanceDocuments private constructor(private val signed: JsonO
                 for (key in rowIds) {
                     val expected = signature(signedRows, key)
                     val entry = section(testedRows, key)
-                    assertTrue(expected.isNotBlank() && signature(entry, "expected") == expected &&
+                    assertTrue(expected == requirement.getValue(key) && signature(entry, "expected") == expected &&
                         signature(entry, "observed") == expected && signature(entry, "result") == "pass",
                         "Bước 1: kết quả báo cáo của từng chức năng khớp nội dung đã ký")
                 }
@@ -61,7 +62,7 @@ internal class AcceptanceDocuments private constructor(private val signed: JsonO
         }
 
         private fun resolve(path: String): Path =
-            runCatching { Path.of(path).toRealPath() }.getOrNull()?.takeIf { Files.isRegularFile(it) }
+            runCatching { Path.of(path).toRealPath() }.getOrNull()?.takeIf { Files.isRegularFile(it) && it.fileName.toString().endsWith(".json", ignoreCase = true) }
                 ?: blockedAt(1, "chưa có tài liệu nghiệm thu gốc đã cấp")
 
         private fun document(path: Path): JsonObject =

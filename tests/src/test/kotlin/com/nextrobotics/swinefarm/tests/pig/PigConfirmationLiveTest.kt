@@ -1,10 +1,12 @@
 package com.nextrobotics.swinefarm.tests.pig
 
 import com.google.gson.JsonParser
+import com.google.gson.JsonElement
 import com.nextrobotics.swinefarm.api.client.ApiCall
 import com.nextrobotics.swinefarm.api.client.ConfiguredApiClient
 import com.nextrobotics.swinefarm.api.spec.ResponseSpec
 import com.nextrobotics.swinefarm.core.config.Role
+import com.nextrobotics.swinefarm.core.config.EnvConfig
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
 import com.nextrobotics.swinefarm.pages.pig.PigConfirmationFormPage
 import com.nextrobotics.swinefarm.pages.pig.PigCountingPage
@@ -34,6 +36,8 @@ class PigConfirmationLiveTest : WaveOneTest() {
     private lateinit var lookupArray: String
     private lateinit var formIdField: String
     private lateinit var sessionIdField: String
+    private var sourceLookup: String? = null
+    private var sourceFields: Map<String, String>? = null
     private var rejectedStatus: Int = 0
 
     override fun checkPreconditions() {
@@ -48,6 +52,9 @@ class PigConfirmationLiveTest : WaveOneTest() {
         }
         columns = mapping("SF_WAVE1_PIG_HISTORY_COLUMNS", SESSION_FIELDS + "status", 2)
         fields = mapping("SF_WAVE1_PIG_FORM_FIELDS", SESSION_FIELDS + listOf("status", "driver", "plate"), 2)
+        if (columns.values.map(String::uppercase).toSet().size != columns.size || fields.values.toSet().size != fields.size) {
+            blocked(2, "mỗi trường phiên cần cột hoặc selector riêng")
+        }
         actions = mapping("SF_WAVE1_PIG_FORM_LABELS", listOf("create", "open", "save", "close", "pending", "stopped"), 1)
         layoutSelector = requireConfig("SF_WAVE1_PIG_LAYOUT_SELECTOR")
         layout = requireConfig("SF_TCPIG_027_CP_LAYOUT").split('|').map(String::trim)
@@ -67,6 +74,14 @@ class PigConfirmationLiveTest : WaveOneTest() {
             (createForCancelled.body != null && runCatching { JsonParser.parseString(createForCancelled.body).isJsonObject }.getOrNull() != true)) {
             blocked(8, "cần POST biểu mẫu và body đúng hợp đồng nội bộ")
         }
+        val source = EnvConfig.optional("SF_WAVE1_PIG_SESSION_LOOKUP")?.takeIf(String::isNotBlank)
+        if (source != null) {
+            if (!source.contains("{id}") || !formPath(source.replace("{id}", sessions.first()))) {
+                blocked(2, "cần API chi tiết phiên nội bộ nhận đúng mã phiên")
+            }
+            sourceLookup = source
+            sourceFields = mapping("SF_WAVE1_PIG_SESSION_FIELDS", SESSION_FIELDS, 2)
+        }
         rejectedStatus = requireConfig("SF_TCPIG_027_CREATE_ERROR").toIntOrNull()?.takeIf { it in 400..499 }
             ?: blocked(8, "cần mã HTTP 4xx do dev chốt")
     }
@@ -84,7 +99,9 @@ class PigConfirmationLiveTest : WaveOneTest() {
             "Bước 1: tìm đủ bốn dòng phiên QA ở Counting History")
         val rows = sessions.associateWith { id ->
             val row = history.sessionFields(id) ?: error("Bước 1: mất dòng phiên fixture")
-            columns.mapValues { (_, name) -> row[name.uppercase()] ?: blocked(2, "thiếu cột Counting History theo hợp đồng") }
+            val visible = columns.mapNotNull { (key, name) -> row[name.uppercase()]?.let { key to it } }.toMap()
+            val missing = columns.keys - visible.keys
+            if (missing.isEmpty()) visible else sessionSource(token, id, missing) + visible
         }
         assertTrue(rows.values.all { runCode in it.getValue("batch") }, "Bước 1: bốn phiên thuộc mã chạy riêng")
         assertEquals(listOf("Matched", "Discrepancy", actions.getValue("stopped"), "Cancelled"),
@@ -183,6 +200,28 @@ class PigConfirmationLiveTest : WaveOneTest() {
         }.also { assertEquals(array?.asJsonArray?.size(), it.size, "Bước $step: tất cả phần tử tuân thủ schema") }
     }
 
+    private fun sessionSource(token: String, id: String, missing: Set<String>): Map<String, String> {
+        if ("status" in missing) blocked(2, "thiếu cột status ở Counting History")
+        val lookup = sourceLookup ?: blocked(2, "Counting History thiếu trường nguồn " + missing.joinToString())
+        val fields = sourceFields ?: blocked(2, "cần ánh xạ trường API chi tiết phiên")
+        val result = ConfiguredApiClient(token, apiOrigin).use { it.send(ApiCall("GET", lookup.replace("{id}", id), null)) }
+        assertEquals(200, result.status, "Bước 2: API chi tiết phiên fixture trả 200")
+        val session = result.json
+        assertEquals(id, sourceValue(session, fields.getValue("session")), "Bước 2: dữ liệu nguồn thuộc đúng phiên")
+        return missing.associateWith { name ->
+            sourceValue(session, fields.getValue(name)) ?: blocked(2, "thiếu trường nguồn $name trong UI và API chi tiết phiên")
+        }
+    }
+
+    private fun sourceValue(root: JsonElement?, path: String): String? {
+        val value = path.split('.').fold(root) { node, key -> node?.takeIf { it.isJsonObject }?.asJsonObject?.get(key) }
+        return when {
+            value?.isJsonNull == true -> ""
+            value?.isJsonPrimitive == true -> value.asString
+            else -> null
+        }
+    }
+
     private fun mapping(key: String, keys: List<String>, step: Int): Map<String, String> {
         val raw = requireConfig(key)
         val objectValue = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull()
@@ -194,7 +233,11 @@ class PigConfirmationLiveTest : WaveOneTest() {
         }
     }
 
-    private fun formPath(path: String) = path.startsWith("/api/pig-counting/") && PATH.matches(path)
+    private fun formPath(path: String): Boolean {
+        val uri = runCatching { java.net.URI(path) }.getOrNull() ?: return false
+        return !uri.isAbsolute && uri.rawAuthority == null && uri.rawFragment == null &&
+            uri.rawPath.startsWith("/api/pig-counting/") && PATH.matches(uri.rawPath)
+    }
 
     private companion object {
         const val DRIVER = "Trần Văn Bình"

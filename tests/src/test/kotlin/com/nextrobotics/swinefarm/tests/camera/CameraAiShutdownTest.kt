@@ -36,6 +36,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
     private lateinit var cameraKey: String
     private lateinit var cameraId: String
     private lateinit var stoppedLabel: String
+    private lateinit var sessionToken: String
 
     override fun checkPreconditions() {
         qaOrigin("SF_WAVE1_QA_ORIGIN")
@@ -53,9 +54,10 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
     @DisplayName("TCCAM_035 Tắt toàn bộ dịch vụ AI mà Camera Wall vẫn phát và tổng camera giữ nguyên")
     fun TCCAM_035() {
         login()
+        sessionToken = browserToken(loginPage)
         val original = fixture(1)
         val name = original.name ?: blocked(1, "$cameraKey thiếu tên")
-        val wall = CameraWallPage(openNewTab())
+        val wall = loginPage.newTab().onSameTab(::CameraWallPage)
         wall.navigate(CameraWallPage.PATH)
         assertTrue(wall.waitUntil { wall.tiles().count { it.name == name } == 1 }, "Bước 1: Camera Wall có đúng một ô của camera QA")
         val tile = wall.tiles().single { it.name == name }
@@ -63,10 +65,13 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         assertTrue(wall.waitUntil(LIMIT) { total(wall) != null }, "Bước 1: đọc được Total Cameras")
         val before = total(wall)
         assertNotNull(before, "Bước 1: đọc số tổng Camera Wall")
-        assertTrue(before > 0, "Bước 1: tập camera trên Camera Wall có chứa camera QA")
+        val list = CameraListSpec.completeManagementList(cameraResult())
+        assertNotNull(list, "Bước 1: cần đủ danh sách camera và tổng để đối chiếu Camera Wall")
+        assertTrue(list.any { it.identity == cameraId } && before == list.size,
+            "Bước 1: Total Cameras bằng tập camera API đầy đủ có mã camera QA")
         assertLive(wall, name, tile.location, 1)
 
-        val management = CameraManagementPage(openNewTab())
+        val management = loginPage.newTab().onSameTab(::CameraManagementPage)
         val restore = stopAi(management, original, 2, 3, 6)
         assertLive(wall, name, tile.location, 4)
         assertEquals(before, total(wall), "Bước 4: Total Cameras giữ nguyên sau khi tắt hết AI")
@@ -79,10 +84,11 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
     @DisplayName("TCCAM_036 Event và bản ghi hôm qua vẫn xem được sau khi tắt toàn bộ dịch vụ AI")
     fun TCCAM_036() {
         login()
+        sessionToken = browserToken(loginPage)
         val original = fixture(1)
         val name = original.name ?: blocked(1, "$cameraKey thiếu tên")
         val zone = original.zone ?: blocked(2, "$cameraKey thiếu khu vực")
-        val events = EventsPage(openNewTab())
+        val events = loginPage.newTab().onSameTab(::EventsPage)
         val detail = events.onSameTab(::EventDetailPage)
         val sample = existingEvent(1)
         val before = eventRow(events, sample.id, 1)
@@ -93,7 +99,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
 
         val fixture = CameraFixture(cameraId, name, zone)
         val day = runTime.toLocalDate().minusDays(1)
-        val coverage = recordedThrough(fixture, day, 2)
+        val coverage = recordedThrough(fixture, day, 2, sessionToken, qaOrigin())
         showRecordings(fixture, day, 2)
         val range = playback.slots().firstNotNullOfOrNull { slot ->
             if (!slot.enabled || !slot.style.background.matches(RECORDED)) return@firstNotNullOfOrNull null
@@ -103,7 +109,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         } ?: blocked(2, "chưa có ô bản ghi hôm qua khớp cả UI và API")
         val initial = playRecorded(range, day, 2)
 
-        val management = CameraManagementPage(openNewTab())
+        val management = loginPage.newTab().onSameTab(::CameraManagementPage)
         val restore = stopAi(management, original, 3, 3, 7)
         val after = eventRow(events, sample.id, 4)
         assertTrue(before == after, "Bước 4: đúng dòng event, mã, tên, camera và giờ vẫn giữ nguyên")
@@ -139,7 +145,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
         }
     }
 
-    private fun cameraResult(): ApiResult = CameraApiClient(browserToken(loginPage), qaOrigin()).use { it.list() }
+    private fun cameraResult(): ApiResult = CameraApiClient(sessionToken, qaOrigin()).use { it.list() }
 
     private fun camera(step: Int): ManagementCamera {
         val result = cameraResult()
@@ -216,7 +222,7 @@ class CameraAiShutdownTest : PlaybackTestSupport() {
     }
 
     private fun eventList(limit: Int, step: Int): List<com.google.gson.JsonObject> {
-        val response = EventApiClient(browserToken(loginPage), qaOrigin()).use { it.list(limit) }
+        val response = EventApiClient(sessionToken, qaOrigin()).use { it.list(limit) }
         assertEquals(200, response.status, "Bước $step: GET /api/events trả 200")
         return EventResponseSpec.items(response)
     }

@@ -277,15 +277,8 @@ abstract class VehicleTestSupport : PipelineTestSupport() {
      * Theo dõi ít nhất [STABLE_WINDOW] ms rồi mới kết luận đã về giá trị cũ, vì lệnh còn đang xử lý thì API vẫn trả giá trị cũ.
      * [restored] trả null khi chưa đọc được; cần ít nhất một lần đọc đúng và không lần nào lệch.
      */
-    protected fun stays(restored: () -> Boolean?, windowMs: Long = STABLE_WINDOW): Boolean {
-        var confirmed = false
-        val changed = vehicle.waitUntil(windowMs.coerceAtLeast(STABLE_WINDOW)) {
-            val state = restored()
-            if (state == true) confirmed = true
-            state == false
-        }
-        return confirmed && !changed
-    }
+    protected fun stays(restored: () -> Boolean?, windowMs: Long = STABLE_WINDOW): Boolean =
+        com.nextrobotics.swinefarm.tests.support.restorationStays(vehicle, windowMs.coerceAtLeast(STABLE_WINDOW), restored)
 
     /** Chờ tới khi [restored] đúng rồi theo dõi thêm bằng [stays]. */
     protected fun returned(restored: () -> Boolean?): Boolean = vehicle.waitUntil { restored() == true } && stays(restored)

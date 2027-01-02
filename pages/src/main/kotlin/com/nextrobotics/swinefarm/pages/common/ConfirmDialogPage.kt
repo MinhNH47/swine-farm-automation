@@ -8,7 +8,7 @@ import com.nextrobotics.swinefarm.core.base.BasePage
 import com.nextrobotics.swinefarm.core.utils.CssColor
 import java.util.regex.Pattern
 
-class ConfirmDialogPage(private val title: String? = null) : BasePage() {
+class ConfirmDialogPage(private val title: String? = null, tab: com.microsoft.playwright.Page? = null) : BasePage(tab) {
     data class OutlineStyle(val background: CssColor.Rgba, val text: CssColor.Rgba, val border: CssColor.Rgba)
 
     fun isOpen(): Boolean = panel().isVisible

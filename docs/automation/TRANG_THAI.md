@@ -2,7 +2,7 @@
 
 ## Đợt 1 ngày 02/01/2027
 
-Nhánh `sua/wave1-eight` đổi luồng của TCCAM_035/036, TCPIG_027, TCROLE_014, TCSEC_006/008/009/010. Tám mã dùng tag `wave1` và kiểm origin QA trước trình duyệt. Chưa chạy web. TCPIG_027, TCSEC_008 và TCSEC_010 cần triển khai QA dùng một lần. TCSEC_008 còn cần khớp các thao tác UI ở bước 2–5 và 8. [Bàn giao](handoff/WAVE1.md).
+Nhánh `sua/wave1-eight` đổi luồng của TCCAM_035/036, TCPIG_027, TCROLE_014, TCSEC_006/008/009/010. Tám mã dùng tag `wave1` và kiểm origin QA trước trình duyệt. Chưa chạy web. TCPIG_027, TCSEC_008 và TCSEC_010 cần triển khai QA dùng một lần. TCSEC_008 dùng UI thật cho 20 thao tác, đối chiếu nhật ký và đăng ký hoàn nguyên theo snapshot. Chờ hợp đồng dev và kết luận review vòng 2. [Bàn giao](handoff/WAVE1.md).
 
 ## Tích hợp ngày 01/01/2027
 

@@ -7,7 +7,7 @@
 | TCCAM | 035–036 | Chờ review và fixture QA |
 | TCPIG | 027 | Chờ review, hợp đồng biểu mẫu và bốn phiên QA |
 | TCROLE | 014 | Chờ review, hai tài liệu nghiệm thu và tài khoản QA |
-| TCSEC | 006, 008–010 | Chờ review và fixture QA. 008 còn thao tác UI cần khớp cột H |
+| TCSEC | 006, 008–010 | Chờ review vòng 2 và các fixture, API nhật ký và API dọn QA |
 
 Xem [bàn giao đợt 1](handoff/WAVE1.md). Chưa tích hợp hoặc chạy web.
 

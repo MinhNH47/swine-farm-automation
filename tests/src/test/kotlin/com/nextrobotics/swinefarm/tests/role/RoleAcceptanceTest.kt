@@ -11,7 +11,6 @@ import com.nextrobotics.swinefarm.pages.common.EdgeServicesPage
 import com.nextrobotics.swinefarm.pages.common.LayoutPage
 import com.nextrobotics.swinefarm.pages.common.LoginPage
 import com.nextrobotics.swinefarm.pages.common.NavBarPage
-import com.nextrobotics.swinefarm.pages.common.NavBarPage.Companion.MENU_EN
 import com.nextrobotics.swinefarm.pages.common.OperationLogPage
 import com.nextrobotics.swinefarm.pages.common.PigCountingHistoryPage
 import com.nextrobotics.swinefarm.pages.events.EventDetailPage
@@ -35,6 +34,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import java.time.LocalDate
+import com.nextrobotics.swinefarm.core.utils.TimeText.VN_ZONE
 
 @Tag("TCROLE")
 @Tag("wave1")
@@ -101,10 +102,11 @@ class RoleAcceptanceTest : WaveOneTest() {
                         "Bước $step: phiên trước đã đăng xuất và xóa token khỏi trình duyệt")
                     signInQa(role, step)
                 }
-                inspectSidebar(role, step)
-                inspectRecords(role, step + 1, batch, createForm)
-                inspectOperations(role, step + 1, path, title, camera, zone, activeEvent, eventTypeLabel, eventType, service)
-                inspectUsers(role, step + 1)
+                val matrix = RoleAcceptanceMatrix(role)
+                inspectSidebar(matrix, step)
+                inspectRecords(matrix, step + 1, batch, createForm)
+                inspectOperations(matrix, step + 1, path, title, camera, zone, activeEvent, eventTypeLabel, eventType, service)
+                inspectUsers(matrix, step + 1)
                 if (role == Role.SYSTEM_ADMIN) {
                     // Logout thu hồi token theo TCLOG_022. Đọc ma trận khi phiên Admin còn hiệu lực.
                     adminMatrix = permissions(browserToken(loginPage), 10)
@@ -113,11 +115,12 @@ class RoleAcceptanceTest : WaveOneTest() {
         }.toTypedArray())
         val observed = adminMatrix
         assertNotNull(observed, "Bước 10: đã đọc ma trận API trong phiên System Admin")
-        assertTrue(PermissionMatrix.differences(expectedApi, observed).isEmpty(), "Bước 10: quyền của bốn nhóm đúng ma trận")
+        assertTrue(observed.keys == expectedApi.keys && PermissionMatrix.differences(expectedApi, observed).isEmpty(),
+            "Bước 10: quyền của bốn nhóm đúng ma trận")
     }
 
-    private fun inspectSidebar(role: Role, step: Int) {
-        val expected = if (role == Role.OPERATOR) MENU_EN - NavBarPage.USER_MANAGEMENT_EN else MENU_EN
+    private fun inspectSidebar(matrix: RoleAcceptanceMatrix, step: Int) {
+        val expected = matrix.sidebar
         assertPageSettled(layout, step)
         assertEquals(expected, navBar.menuNames(), "Bước $step: đúng thứ tự và danh sách sidebar")
         for (name in expected) visit(name, step)
@@ -130,26 +133,27 @@ class RoleAcceptanceTest : WaveOneTest() {
         assertPageSettled(layout, step)
     }
 
-    private fun inspectRecords(role: Role, step: Int, batch: String, createForm: String) {
-        val canEdit = role != Role.OPERATOR
+    private fun inspectRecords(matrix: RoleAcceptanceMatrix, step: Int, batch: String, createForm: String) {
         visit(NavBarPage.FACEID_MENU_EN, step)
         face.openTab(FaceAccessPage.Tab.REGISTRATION)
         faceForm.openSubTab(FaceRegistrationPage.SubTab.MANUAL)
-        assertTrue(faceForm.waitForForm(LIMIT) && faceForm.submit()?.enabled == true, "Bước $step: Register FaceID khả dụng")
+        assertTrue(faceForm.waitForForm(LIMIT), "Bước $step: mở form FaceID")
+        assertEquals(matrix.register, faceForm.submit()?.enabled == true, "Bước $step: Register FaceID khả dụng")
         faceForm.openSubTab(FaceRegistrationPage.SubTab.PROFILES)
         assertPageSettled(faceProfiles, step)
         val profile = faceProfiles.rows().firstOrNull() ?: blocked(step, "cần có Registered Profiles")
-        assertEquals(canEdit, faceProfiles.editIcon(profile)?.enabled == true, "Bước $step: quyền sửa hồ sơ khuôn mặt")
+        assertEquals(matrix.editProfiles, faceProfiles.editIcon(profile)?.enabled == true, "Bước $step: quyền sửa hồ sơ khuôn mặt")
         assertNoDelete(step, "hồ sơ khuôn mặt")
 
         visit(VEHICLE, step)
         vehicles.openTab(VehicleAccessPage.Tab.REGISTRATION)
         vehicleForm.openSubTab(VehicleRegistrationPage.SubTab.MANUAL)
-        assertTrue(vehicleForm.waitForForm(LIMIT) && vehicleForm.submit()?.enabled == true, "Bước $step: Register Vehicle khả dụng")
+        prepareVehicle(step)
+        assertEquals(matrix.register, vehicleForm.submit()?.enabled == true, "Bước $step: Register Vehicle khả dụng")
         vehicleForm.openSubTab(VehicleRegistrationPage.SubTab.VEHICLES)
         assertPageSettled(vehicleList, step)
         val vehicle = vehicleList.rows().firstOrNull() ?: blocked(step, "cần có Registered Vehicles")
-        assertEquals(canEdit, vehicleList.action(vehicle, RegisteredVehiclesPage.Action.EDIT)?.enabled == true, "Bước $step: quyền sửa hồ sơ xe")
+        assertEquals(matrix.editProfiles, vehicleList.action(vehicle, RegisteredVehiclesPage.Action.EDIT)?.enabled == true, "Bước $step: quyền sửa hồ sơ xe")
         assertNoDelete(step, "hồ sơ xe")
 
         visit(PIG, step)
@@ -157,26 +161,25 @@ class RoleAcceptanceTest : WaveOneTest() {
         assertTrue(history.waitForTable(), "Bước $step: mở Counting History")
         assertPageSettled(history, step)
         if (history.rows().none { it.id == batch }) blocked(step, "thiếu phiên đã chốt ở $BATCH trên trang đầu")
-        assertTrue(history.hasEnabledAction(batch, createForm), "Bước $step: có thể lập biểu mẫu của phiên đã chốt")
+        assertEquals(matrix.createPigForm, history.hasEnabledAction(batch, createForm), "Bước $step: có thể lập biểu mẫu của phiên đã chốt")
     }
 
-    private fun inspectOperations(role: Role, step: Int, path: String, title: String, camera: String, zone: String,
+    private fun inspectOperations(matrix: RoleAcceptanceMatrix, step: Int, path: String, title: String, camera: String, zone: String,
                                   eventId: String, eventTypeLabel: String, eventType: String, service: String) {
-        val canOperate = role != Role.OPERATOR
         visit(NavBarPage.EVENTS_MENU_EN, step)
         event.open(eventId)
         assertTrue(event.waitForContent(LIMIT) && event.details()?.status == "New", "Bước $step: fixture là event chưa xử lý")
         assertPageSettled(event, step)
         assertEquals(eventType, event.informationValue(eventTypeLabel), "Bước $step: đúng loại event thông thường do QA cấp")
         for (label in EVENT_ACTIONS) {
-            assertEquals(canOperate, label in event.actionNames() && !event.actionDisabled(label), "Bước $step: quyền $label")
+            assertEquals(matrix.reviewEvents, label in event.actionNames() && !event.actionDisabled(label), "Bước $step: quyền $label")
         }
         assertNoDelete(step, "event")
 
         visit(NavBarPage.CAMERA_MANAGEMENT_EN, step)
         assertTrue(cameras.waitUntil { cameras.hasCamera(camera) }, "Bước $step: có camera fixture")
-        assertEquals(canOperate, cameras.addVisible() && !cameras.addLocked(), "Bước $step: quyền thêm camera")
-        assertEquals(canOperate, cameras.editByIdEnabled(camera), "Bước $step: quyền mở cấu hình camera")
+        assertEquals(matrix.configureCameras, cameras.addVisible() && !cameras.addLocked(), "Bước $step: quyền thêm camera")
+        assertEquals(matrix.configureCameras, cameras.editByIdEnabled(camera), "Bước $step: quyền mở cấu hình camera")
         visit(VEHICLE, step)
         vehicles.openTab(VehicleAccessPage.Tab.VERIFICATION)
         assertTrue(gate.waitForPanel(VehicleGatePage.Panel.SETUP, LIMIT), "Bước $step: có Vehicle Gate Setup")
@@ -184,26 +187,26 @@ class RoleAcceptanceTest : WaveOneTest() {
         assertTrue(gate.waitUntil(LIMIT) { gate.selectedZone() == zone && gate.camera(camera) != null },
             "Bước $step: khu vực và camera đã chọn đúng fixture")
         assertPageSettled(gate, step)
-        assertEquals(canOperate, gate.canStart() || gate.canStop(), "Bước $step: quyền thao tác pipeline")
-        assertEquals(canOperate, gate.drawState(camera)?.enabled == true, "Bước $step: quyền Draw zone")
+        assertEquals(matrix.configureCameras, gate.canStart() || gate.canStop(), "Bước $step: quyền thao tác pipeline")
+        assertEquals(matrix.configureCameras, gate.drawState(camera)?.enabled == true, "Bước $step: quyền Draw zone")
         VehicleGatePage.Duration.entries.forEach { kind ->
             val duration = gate.duration(kind)
             assertNotNull(duration, "Bước $step: hiển thị cấu hình ${kind.name}")
-            if (canOperate && duration.editable) {
+            if (matrix.saveGateTimes && duration.editable) {
                 val previous = duration.value.toIntOrNull()
                 assertNotNull(previous, "Bước $step: đọc được thời lượng trước khi kiểm nút lưu")
                 gate.typeDuration(kind, (if (previous > 1) previous - 1 else previous + 1).toString())
             }
-            assertEquals(canOperate, gate.canSaveDuration(kind), "Bước $step: quyền lưu ${kind.name}")
+            assertEquals(matrix.saveGateTimes, gate.canSaveDuration(kind), "Bước $step: quyền lưu ${kind.name}")
         }
 
         visit(EDGE, step)
         edge.openServices()
         assertTrue(edge.waitUntil { edge.rowOrNull(service) != null }, "Bước $step: có dịch vụ fixture")
         assertPageSettled(edge, step)
-        assertEquals(canOperate, edge.restartVisible(service) && edge.restartEnabled(service), "Bước $step: quyền Restart")
+        assertEquals(matrix.restartEdge, edge.restartVisible(service) && edge.restartEnabled(service), "Bước $step: quyền Restart")
 
-        if (role == Role.SYSTEM_ADMIN) {
+        if (matrix.readAudit) {
             operations.navigate(path)
             assertTrue(operations.waitUntil { operations.headingVisible(title) && operations.tableVisible() },
                 "Bước $step: System Admin xem được nhật ký")
@@ -218,8 +221,9 @@ class RoleAcceptanceTest : WaveOneTest() {
         }
     }
 
-    private fun inspectUsers(role: Role, step: Int) {
-        if (role == Role.OPERATOR) {
+    private fun inspectUsers(matrix: RoleAcceptanceMatrix, step: Int) {
+        val role = matrix.role
+        if (!matrix.addUsers) {
             assertFalse(NavBarPage.USER_MANAGEMENT_EN in navBar.menuNames(), "Bước $step: Operator không có User Management")
             return
         }
@@ -228,7 +232,7 @@ class RoleAcceptanceTest : WaveOneTest() {
         assertTrue(users.addEnabled(), "Bước $step: Add User khả dụng")
         val lower = users.rows().firstOrNull { it.group in GROUPS.drop(role.ordinal + 1) }
         assertNotNull(lower, "Bước $step: có tài khoản nhóm dưới trong bảng")
-        assertEquals(admin, users.deleteEnabled(lower.email) == true, "Bước $step: quyền xóa tài khoản nhóm dưới")
+        assertEquals(matrix.deleteLowerUser, users.deleteEnabled(lower.email) == true, "Bước $step: quyền xóa tài khoản nhóm dưới")
         if (admin) {
             val ownGroup = users.rows().filter { it.group == GROUPS.first() }
             assertTrue(ownGroup.isNotEmpty(), "Bước $step: có dòng System Admin")
@@ -236,13 +240,25 @@ class RoleAcceptanceTest : WaveOneTest() {
         }
         users.openAdd()
         assertTrue(form.waitUntil { form.isOpen() }, "Bước $step: mở form Add User")
-        assertEquals(GROUPS.drop(role.ordinal + 1), form.openGroups().map { it.text }, "Bước $step: đúng các lựa chọn nhóm quyền")
+        assertEquals(matrix.addUserGroups, form.openGroups().map { it.text }, "Bước $step: đúng các lựa chọn nhóm quyền")
         form.cancel()
         assertTrue(form.waitUntil { !form.isOpen() }, "Bước $step: hủy form")
         users.openTab(UserManagementPage.Tab.GROUPS)
         assertTrue(groups.waitUntil { groups.columns().size == GROUPS.size }, "Bước $step: Permission Groups đã tải")
         assertPageSettled(groups, step)
-        assertEquals(admin, GROUPS.indices.any(groups::canEditColumn), "Bước $step: quyền sửa Permission Groups")
+        assertEquals(matrix.editGroups, GROUPS.indices.any(groups::canEditColumn), "Bước $step: quyền sửa Permission Groups")
+    }
+
+    private fun prepareVehicle(step: Int) {
+        assertTrue(vehicleForm.waitForForm(LIMIT), "Bước $step: mở form đăng ký xe")
+        val today = LocalDate.now(VN_ZONE)
+        vehicleForm.type(VehicleRegistrationPage.Field.PLATE, "60C-8" + runId.takeLast(4))
+        vehicleForm.choose(VehicleRegistrationPage.Field.TYPE, "Truck")
+        vehicleForm.type(VehicleRegistrationPage.Field.VENDOR, "Wave One QA")
+        vehicleForm.choose(VehicleRegistrationPage.Field.GATE,
+            vehicleForm.firstGate() ?: blocked(step, "form đăng ký xe cần có lựa chọn cổng"))
+        vehicleForm.type(VehicleRegistrationPage.Field.VALID_FROM, displayDate(today))
+        vehicleForm.type(VehicleRegistrationPage.Field.VALID_TO, displayDate(today.plusDays(7)))
     }
 
     private fun assertNoDelete(step: Int, what: String) =

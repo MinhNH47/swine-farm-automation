@@ -477,3 +477,4 @@ PB-203, bổ sung sau R1. Ghi lại mẫu theo giờ đọc suốt lúc chờ x�
 - Khi kiểm quyền xem bằng chứng, ghi URL từ phản hồi tải ảnh hoặc video của hộp đang mở. Giữ URL đầy đủ trong bộ nhớ. Kiểm mỗi URL trong context ẩn danh mới và request không cookie, không Authorization. Phạm vi TCSEC_006.
 - Khi kiểm nhật ký, dùng mã bản ghi QA đã đánh dấu và deployment dùng một lần cho thao tác ghi. Đối chiếu HTTP từ chối với GET thật trước và sau. Giữ luồng của TCSEC_009 chỉ đọc.
 - Biểu mẫu đã lưu không xóa được. Kiểm bốn phiên và điều kiện chưa có biểu mẫu trước lần tạo đầu tiên, dùng mã phiên riêng cho từng lượt TCPIG_027.
+- Giữ tham chiếu tab hoặc lấy token trước khi mở tab mới. Camera Wall đối chiếu tổng số với danh sách API đầy đủ. Ở trang nhật ký phân trang, chờ theo mã và mốc thao tác mới thay vì số dòng chung. Khi UI rút gọn thời điểm, so cùng bản ghi theo độ chính xác UI hiển thị.

@@ -42,6 +42,7 @@ internal object SharedCameras {
         "SF_DASH_OUTAGE_SECOND_IP_CAMERA_ID", "SF_DASH_OUTAGE_SECOND_ANALOG_CAMERA_ID",
         "SF_DASH_OUTAGE_IP_CAMERA_ID", "SF_DASH_OUTAGE_ANALOG_CAMERA_ID",
         "SF_EDGE_PPE_CAMERA_ID",
+        "SF_WAVE1_MEDIA_FACE_CAMERA", "SF_WAVE1_MEDIA_PPE_CAMERA",
     )
 
     /** Khóa chứa nhiều mã camera cách nhau bằng `|`. */

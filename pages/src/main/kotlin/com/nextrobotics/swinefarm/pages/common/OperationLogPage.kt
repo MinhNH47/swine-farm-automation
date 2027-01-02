@@ -15,8 +15,30 @@ class OperationLogPage(tab: Page? = null) : BasePage(tab) {
 
     fun displaysDenial(text: String): Boolean = page.getByText(text, Page.GetByTextOptions().setExact(true)).first().isVisible
 
-    fun openFirstDetail(label: String) = table().locator("tbody tr").first()
-        .getByRole(AriaRole.BUTTON, com.microsoft.playwright.Locator.GetByRoleOptions().setName(label).setExact(true)).click()
+    fun openFirstDetail(label: String) {
+        val row = firstRecord()
+        val matching = row.getByRole(AriaRole.BUTTON, com.microsoft.playwright.Locator.GetByRoleOptions().setName(label).setExact(true))
+            .or(row.getByRole(AriaRole.LINK, com.microsoft.playwright.Locator.GetByRoleOptions().setName(label).setExact(true)))
+        if (label == "row") row.click() else matching.click()
+    }
+
+    fun firstRowDetailActionVisible(): Boolean = firstRecord().evaluate("""row => row.matches('[onclick],[tabindex="0"]') ||
+        [...row.querySelectorAll('button,a,[role=button]')].some(e => e.getClientRects().length &&
+            (e.matches('a,[title*=view i],[aria-label*=view i],[title*=detail i],[aria-label*=detail i]') ||
+                !!e.querySelector('svg.lucide-eye,svg.lucide-external-link')))""") == true
+
+    private fun firstRecord() = table().locator("tbody tr:has(td:nth-child(2)):visible").first()
+
+
+    fun hasNextPage(label: String): Boolean = next(label).let { it.isVisible && it.isEnabled }
+
+    fun openNextPage(label: String): Boolean {
+        val previous = rows()
+        next(label).click()
+        return waitUntil { rows().let { it.isNotEmpty() && it != previous } }
+    }
+
+    private fun next(label: String) = page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(label).setExact(true))
 
     fun detailVisible(): Boolean = page.getByRole(AriaRole.DIALOG).first().isVisible
 
